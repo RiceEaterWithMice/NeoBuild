@@ -1,0 +1,30 @@
+#pragma once
+
+#include "BuildExport.h"
+#include "BuildTypes.h"
+
+#include <cstdint>
+#include <string_view>
+
+// A deliberately restricted view interface for game modules. The host's
+// BuildViewSystem implements this object but keeps RenderFrame(), renderer
+// access and graphics-context operations on the runtime side of the boundary.
+class BUILD_ENGINE_API BuildGameView
+{
+public:
+    virtual ~BuildGameView() = default;
+
+    virtual void SetCamera(const BuildCamera &camera) = 0;
+    virtual const BuildCamera &GetCamera() const noexcept = 0;
+
+    virtual bool DrawLine(float x1, float y1, float x2, float y2,
+                          std::uint8_t paletteColor, float lineWidth = 1.0f) = 0;
+    virtual bool DrawText(float x, float y, std::string_view text,
+                          std::uint8_t paletteColor, bool smallFont = false) = 0;
+    virtual bool DrawRotatedTile(std::uint32_t tile, std::uint8_t palette,
+                                 std::int8_t shade, float centerX, float centerY,
+                                 float width, float height, float angleRadians,
+                                 bool flipX = false, bool flipY = false,
+                                 bool translucent = false) = 0;
+    virtual bool DrawAutomap(const BuildAutomapOptions &options) = 0;
+};

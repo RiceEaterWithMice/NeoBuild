@@ -1,0 +1,70 @@
+#include "KenBuildHud.h"
+
+#include "KenBuildPlayerController.h"
+#include "../KenBuildTiles.h"
+#include "../../../Core/BuildWorld.h"
+#include "../../../Assets/BuildAssetManager.h"
+
+#include <algorithm>
+#include <string>
+
+void KenBuildHud::Render(const BuildGameImports &imports,
+                         const KenBuildPlayerController &player,
+                         bool showAutomap) const
+{
+    if (!imports.world || !imports.view) return;
+    const BuildWorld &world = *imports.world;
+    const float width = static_cast<float>(world.viewport.width);
+    const float height = static_cast<float>(world.viewport.height);
+
+    if (!showAutomap && imports.assets)
+    {
+        const BuildTile *statusBar = imports.assets->GetTile(KenBuildTiles::StatusBar);
+        if (statusBar && statusBar->width > 0 && statusBar->height > 0)
+        {
+            const float scale = std::min(2.0f, width / static_cast<float>(statusBar->width));
+            imports.view->DrawRotatedTile(
+                KenBuildTiles::StatusBar, 0, 0,
+                width * 0.5f,
+                height - static_cast<float>(statusBar->height) * scale * 0.5f,
+                static_cast<float>(statusBar->width) * scale,
+                static_cast<float>(statusBar->height) * scale,
+                0.0f);
+        }
+
+        const float centerX = width * 0.5f;
+        const float centerY = height * 0.5f;
+        imports.view->DrawLine(centerX - 5.0f, centerY, centerX + 5.0f, centerY, 31, 1.0f);
+        imports.view->DrawLine(centerX, centerY - 5.0f, centerX, centerY + 5.0f, 31, 1.0f);
+    } else
+    {
+        BuildAutomapOptions map;
+        map.x = 12.0f;
+        map.y = 12.0f;
+        map.width = std::max(160.0f, width - 24.0f);
+        map.height = std::max(120.0f, height - 48.0f);
+        map.centerX = world.camera.position.x;
+        map.centerY = world.camera.position.y;
+        map.scale = 0.035;
+        map.gridSpacing = 4096.0;
+        map.rotateWithCamera = true;
+        map.showGrid = true;
+        map.showSprites = true;
+        map.showPlayerDirection = true;
+        map.respectVisibility = false;
+        imports.view->DrawAutomap(map);
+    }
+
+    const std::string health = "HEALTH " + std::to_string(player.GetHealth());
+    const std::string inventory = "B " + std::to_string(player.GetBombs()) +
+        "   M " + std::to_string(player.GetMissiles()) +
+        "   G " + std::to_string(player.GetGrabbers());
+    imports.view->DrawText(12.0f, height - 26.0f, health, 31, false);
+    imports.view->DrawText(130.0f, height - 26.0f, inventory, 31, false);
+    if (player.GetFlightTimeSeconds() > 0)
+        imports.view->DrawText(width - 92.0f, height - 26.0f,
+            "FT " + std::to_string(player.GetFlightTimeSeconds()), 31, false);
+    imports.view->DrawText(12.0f, 12.0f, "KENBUILD - WASD/arrows move, SHIFT run, CTRL strafe, SPACE use", 31, true);
+    if (showAutomap)
+        imports.view->DrawText(12.0f, height - 42.0f, "MAP VIEW - KEYPAD ENTER to return", 31, true);
+}

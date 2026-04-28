@@ -1,0 +1,109 @@
+set(RUNTIME_SOURCES
+    Core/BuildModule.cpp
+    Core/BuildWorld.cpp
+    Core/BuildMirrorSystem.cpp
+    Core/BuildEngine.cpp
+    Platform/BuildPlatform.cpp
+    Resources/BuildFileSystem.cpp
+    Resources/BuildLzwCompression.cpp
+    Resources/BuildVoxelLoader.cpp
+    Assets/BuildAssetManager.cpp
+    Assets/BuildArtManager.cpp
+    Assets/BuildMapManager.cpp
+    Assets/BuildPaletteManager.cpp
+    Geometry/BuildGeometry.cpp
+    Geometry/BuildPortalVisibility.cpp
+    Geometry/BuildSpriteSystem.cpp
+    View/BuildViewSystem.cpp
+    Systems/BuildCache.cpp
+    Systems/BuildTimer.cpp
+    Systems/BuildInputSystem.cpp
+    Systems/BuildReliableUdpNetwork.cpp
+    Systems/BuildVoxelSystem.cpp
+    Runtime/BuildGameModule.cpp
+    Runtime/BuildGameManifest.cpp
+    Runtime/BuildApplication.cpp)
+file(GLOB_RECURSE RUNTIME_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
+
+add_library(BuildEngineRuntime SHARED ${RUNTIME_SOURCES} ${RUNTIME_HEADERS})
+source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "Engine" FILES ${RUNTIME_SOURCES} ${RUNTIME_HEADERS})
+
+add_library(BuildGameSDK INTERFACE)
+target_include_directories(BuildGameSDK INTERFACE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}> $<INSTALL_INTERFACE:include/BuildEngine>)
+set_target_properties(BuildGameSDK PROPERTIES EXPORT_NAME BuildGameSDK)
+target_link_libraries(BuildGameSDK INTERFACE BuildEngineRuntime)
+
+target_include_directories(BuildEngineRuntime PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}> $<INSTALL_INTERFACE:include/BuildEngine>)
+target_compile_definitions(BuildEngineRuntime PRIVATE BUILD_ENGINE_RUNTIME_BUILD=1)
+
+set_target_properties(BuildEngineRuntime PROPERTIES
+    OUTPUT_NAME BuildEngineRuntime
+    WINDOWS_EXPORT_ALL_SYMBOLS ON
+    CXX_VISIBILITY_PRESET default
+    VISIBILITY_INLINES_HIDDEN OFF)
+
+if(WIN32)
+    target_link_libraries(BuildEngineRuntime PRIVATE ws2_32)
+else()
+    target_link_libraries(BuildEngineRuntime PRIVATE ${CMAKE_DL_LIBS})
+endif()
+
+if(BUILD_ENGINE_SDL2_FOUND)
+    target_compile_definitions(BuildEngineRuntime PUBLIC BUILD_ENGINE_HAS_SDL2=1)
+    if(BUILD_ENGINE_SDL2_TARGET)
+        target_link_libraries(BuildEngineRuntime PUBLIC ${BUILD_ENGINE_SDL2_TARGET})
+    else()
+        target_include_directories(BuildEngineRuntime PUBLIC ${SDL2_INCLUDE_DIRS})
+        target_link_libraries(BuildEngineRuntime PUBLIC ${SDL2_LIBRARIES})
+    endif()
+else()
+    message(STATUS "SDL2 not found; BuildEngineHost will support headless execution only")
+endif()
+
+if(BUILD_ENGINE_ENABLE_OPENGL_RENDERER)
+    if(NOT BUILD_ENGINE_SDL2_FOUND)
+        message(FATAL_ERROR "The OpenGL host renderer requires the SDL2 window/context backend")
+    endif()
+    find_package(OpenGL REQUIRED)
+    target_sources(BuildEngineRuntime PRIVATE Renderer/BuildOpenGLRenderer.cpp)
+    source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "Engine" FILES Renderer/BuildOpenGLRenderer.cpp)
+    target_link_libraries(BuildEngineRuntime PUBLIC OpenGL::GL)
+    if(TARGET OpenGL::GLU)
+        target_link_libraries(BuildEngineRuntime PUBLIC OpenGL::GLU)
+        target_compile_definitions(BuildEngineRuntime PUBLIC BUILD_ENGINE_HAS_GLU=1)
+    else()
+        message(WARNING "OpenGL GLU was not found; nested sector holes use the outer-contour fallback")
+    endif()
+    target_compile_definitions(BuildEngineRuntime PUBLIC BUILD_ENGINE_HAS_OPENGL_RENDERER=1)
+endif()
+
+if(BUILD_ENGINE_BUILD_HOST)
+    set(HOST_SOURCES Host/Main.cpp)
+    add_executable(BuildEngineHost ${HOST_SOURCES})
+    target_link_libraries(BuildEngineHost PRIVATE BuildEngineRuntime)
+    set_target_properties(BuildEngineHost PROPERTIES OUTPUT_NAME "BuildEngine")
+    source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "Host" FILES ${HOST_SOURCES})
+endif()
+
+include(CMakePackageConfigHelpers)
+
+install(TARGETS BuildEngineRuntime BuildGameSDK
+    EXPORT BuildEngineTargets
+    RUNTIME DESTINATION .
+    LIBRARY DESTINATION .
+    ARCHIVE DESTINATION lib
+    INCLUDES DESTINATION include/BuildEngine)
+set_target_properties(BuildEngineRuntime PROPERTIES INSTALL_RPATH "$ORIGIN")
+
+if(BUILD_ENGINE_BUILD_HOST)
+    install(TARGETS BuildEngineHost RUNTIME DESTINATION .)
+    set_target_properties(BuildEngineHost PROPERTIES INSTALL_RPATH "$ORIGIN")
+endif()
+
+install(DIRECTORY SDK Core Platform Resources Assets Geometry Renderer View Systems DESTINATION include/BuildEngine FILES_MATCHING PATTERN "*.h")
+install(EXPORT BuildEngineTargets FILE BuildEngineTargets.cmake NAMESPACE BuildEngine:: DESTINATION lib/cmake/BuildEngine)
+set(BUILD_ENGINE_PACKAGE_NEEDS_SDL2 ${BUILD_ENGINE_SDL2_FOUND})
+set(BUILD_ENGINE_PACKAGE_NEEDS_OPENGL ${BUILD_ENGINE_ENABLE_OPENGL_RENDERER})
+configure_package_config_file(cmake/BuildEngineConfig.cmake.in "${CMAKE_CURRENT_BINARY_DIR}/BuildEngineConfig.cmake" INSTALL_DESTINATION lib/cmake/BuildEngine)
+write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/BuildEngineConfigVersion.cmake" VERSION ${PROJECT_VERSION} COMPATIBILITY SameMajorVersion)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/BuildEngineConfig.cmake" "${CMAKE_CURRENT_BINARY_DIR}/BuildEngineConfigVersion.cmake" DESTINATION lib/cmake/BuildEngine)

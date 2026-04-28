@@ -1,0 +1,113 @@
+# Architecture
+
+## Ownership model
+
+`BuildEngine` owns one `BuildWorld`, its built-in modules and optional injected implementations. A host constructs an engine instance, configures optional implementations, calls `Initialize()`, then obtains object pointers through `GetExports()`.
+
+During initialization, a stable `BuildEngineImports` structure is populated with typed C++ object pointers and passed to each module. `BuildEngineExports` publishes the engine-owned modules to the host. These tables are not function-pointer dispatch tables. Their pointers remain valid only while the owning engine is alive and initialized; `Shutdown()` shuts modules down in reverse order and clears the published pointers.
+
+No `BUILD.H` bridge, C ABI forwarding function, singleton or global engine state is provided. A host that needs multiple worlds creates multiple `BuildEngine` instances.
+
+## Module relationships
+
+```text
+BuildEngine
+├── BuildWorld
+├── BuildPlatform
+├── BuildFileSystem
+├── BuildCompression (injected; default BuildLzwCompression)
+├── BuildPaletteManager
+├── BuildAssetManager
+├── BuildArtManager
+├── BuildMapManager
+├── BuildGeometry
+│   ├── BuildIntersection
+│   └── BuildCollision
+├── BuildPortalVisibility
+├── BuildSpriteSystem
+├── BuildMirrorSystem
+├── BuildVoxelSystem
+│   ├── BuildVoxelLoader
+│   └── BuildVoxelMeshBuilder
+├── BuildRenderer (optional injected implementation)
+│   └── BuildOpenGLRenderer (optional fixed-function backend)
+├── BuildViewSystem
+├── BuildCache
+├── BuildTimer
+└── BuildNetwork (optional injected implementation)
+```
+
+`BuildGeometry` uses inheritance to expose shared geometry/intersection/collision behavior under one module lifetime. `BuildOpenGLRenderer` is a concrete `BuildRenderer`. `BuildMirrorSystem` stores per-map wall mirror registrations; it delegates reflection mathematics to `BuildGeometry` and the render pass to `BuildOpenGLRenderer`. `BuildVoxelSystem` owns parsed voxel assets and generated meshes; `BuildSpriteSystem` stores each sprite's asset identifier and scale. The renderer consumes voxel assets without owning or duplicating them.
+
+## Data ownership
+
+- `BuildWorld`: map records, sprites, camera/viewport, tile/ART metadata, palette lookups, shade/translucency tables, tables and automap visibility data.
+- `BuildFileSystem`: mounted GRP metadata, archive streams and file operations.
+- `BuildAssetManager`: tile storage and shared table loading.
+- `BuildArtManager` / `BuildMapManager`: ART/map decoding and serialization. A successful map replacement clears mirror registrations because those point to wall indices from the previous world.
+- `BuildPaletteManager`: source palette/lookup derivation, brightness and nearest-color queries.
+- `BuildGeometry` / `BuildPortalVisibility`: spatial queries, movement/hitscan and per-column visible portal intervals.
+- `BuildMirrorSystem`: mirror wall registrations, reflectivity, resolution scale, enabled state and sidedness.
+- `BuildVoxelSystem`: KVX decoded mip/slab data, embedded voxel palettes and generated surface meshes. It prevents removal of assets still referenced by live sprites; `Clear()` resets sprite attachments before releasing assets.
+- `BuildOpenGLRenderer`: GL texture objects, per-mirror reflection textures, active mirror-pass state and draw passes. The host owns the GL context, window and buffer swap.
+- `BuildViewSystem`: camera/viewport orchestration and queued overlay commands; screenshot encoding uses renderer readback.
+- `BuildCache`, `BuildTimer`, `BuildReliableUdpNetwork`: their own cache entries, scheduled events, socket/peer/reliability state.
+
+`BuildWorld::resourceRevision` advances when tile/palette resources change. The GL renderer invalidates its cached tile textures on the next frame while the host context is current. Mirror textures are allocated per active registered surface and released when the surface is removed or the mirror list becomes empty on the next render.
+
+## Mirror render flow
+
+1. `BuildMirrorSystem` registers a wall index after validating it against the current world.
+2. `BuildOpenGLRenderer` scans visibility from the real camera and selects registered mirrors in visible sectors.
+3. For each selected mirror, `BuildGeometry::ReflectCameraAcrossWall()` computes the virtual camera. The renderer configures a clip plane at the mirror wall, skips only that target mirror wall, and renders the scene from the reflected camera.
+4. The renderer copies the reflected back-buffer image to a texture sized according to the surface's resolution scale.
+5. The real camera matrices are restored to project the mirror quad into the main view. The main world is rendered, then the saved reflection texture is composited onto the mirror opening.
+6. Recursive reflections are not rendered. Other registered mirrors are rendered as ordinary wall geometry during the active mirror pass.
+
+The implementation uses the fixed-function `glCopyTexSubImage2D` path instead of framebuffer objects, preserving the OpenGL 1.x backend target. This requires the host's current double-buffered rendering context and costs an extra world render per visible mirror.
+
+## Voxel asset flow
+
+1. The host asks `BuildVoxelSystem::Load()` to read a `.kvx` file through the asset manager/filesystem or calls `LoadData()` with bytes.
+2. `BuildVoxelLoader` validates each mip header, fixed-point pivot, X/XY column offset table, slab run and final palette block. It only commits a fully valid asset.
+3. `BuildVoxelMeshBuilder` converts each mip's slab colors and exposed-face flags into a renderable surface mesh.
+4. The host creates a `BuildSprite` and calls `BuildSpriteSystem::SetVoxelAsset()` to associate the loaded asset and set the voxel sprite alignment flags.
+5. `BuildOpenGLRenderer` selects a mip by distance, rotates/translates mesh vertices using the sprite transform and applies the embedded palette, active brightness, optional game palette lookup, sprite shade and face shade.
+
+The published KVX format description specifies that the low six bits of each slab visibility byte represent exposed faces, but does not name the bit-to-axis order. The renderer's present face ordering is an engine convention pending verification against representative assets and reference output.
+
+## Lifecycle and dependency rules
+
+1. The host creates and makes its rendering context current before engine initialization when an OpenGL renderer is injected.
+2. `BuildEngine` populates import/export pointers before module initialization.
+3. Modules initialize in dependency order. Modules must not retain pointers after engine shutdown.
+4. The renderer requires a current GL context for initialization, rendering, texture invalidation and shutdown.
+5. `BuildReliableUdpNetwork` requires an explicit configured player count/local slot and explicit `SetPeer()` addresses before receiving data from peers.
+6. Shutdown runs in reverse initialization order, closes network resources, releases renderer resources while the host context is current, clears the world and invalidates imports/exports.
+
+## ABI and dependencies
+
+The public engine API is C++17 and uses fixed-width integer types for serialized map records. The game-facing SDK uses `BuildGameImports`, not the complete host `BuildEngineImports` table. The legacy `BUILD.H` global arrays and C function surface are intentionally not part of this project. C++ sources contain no anonymous namespace blocks and no `extern "C"` compatibility exports.
+
+The core target does not depend on OpenGL. `BUILD_ENGINE_ENABLE_OPENGL_RENDERER=ON` adds the optional OpenGL 1.x backend and links `OpenGL::GL`; `OpenGL::GLU` is linked when available for multi-contour tessellation. Without GLU, nested holes are not supported by the fallback triangulator.
+
+
+## Standalone host and game modules
+
+The distributable application is split into three build products:
+
+- `BuildEngineRuntime` is a shared C++ runtime that owns the engine implementation and is linked by both the host executable and game modules. Keeping one shared runtime is important: game DLL calls must operate on the host's actual engine objects and vtables rather than a private static copy.
+- `BuildEngine.exe` owns the process-level loop, native window/context, event polling, platform-to-engine input translation, frame timing, render invocation and presentation. SDL2 is an optional window backend; without SDL2 the host runs headless. The OpenGL renderer is enabled separately and requires the SDL2 context backend.
+- `BuildGameSDK` supplies the public headers and shared-runtime link dependency. It is installed as the CMake target `BuildEngine::BuildGameSDK`. A game is a shared library that implements `BuildGame` and exports the single `BuildGame_GetAPI` bootstrap symbol. `Examples/GameModuleTemplate` is a standalone CMake project showing this workflow.
+
+`BuildGameModule` loads the game library, validates its API version and export-table size, creates the game object, and calls `Initialize()` with typed engine imports. During shutdown it calls the game's `Shutdown()`, invokes the module-owned destroy function, and only then unloads the library. This keeps allocation/deallocation on the same side of the module boundary.
+
+A game manifest (`game.json`) contains its identifier, display name, module filename, SDK API version and content directory. The module path and content root are resolved relative to the manifest. `BuildGameImports` is a restricted subset of engine services: it exposes world/assets/geometry/input/view-command services but not `BuildPlatform`, native window handles, the GL context or the concrete renderer. `BuildGameView` is a narrow interface implemented by `BuildViewSystem`; it lets games set a camera and queue view commands without calling the host's `RenderFrame()` or owning presentation. The host currently runs one active game module per process; module hot reload and an interactive game browser are not part of this first host milestone.
+
+The ABI is intentionally a C++ ABI after the single C-linkage bootstrap symbol. The host and game module must be built for the same architecture and compatible compiler, standard library and CRT configuration. For MSVC, use the same toolset and runtime-library setting for `BuildEngineRuntime`, `BuildEngineHost` and all game DLLs.
+
+### KenBuild game module
+
+`Games/KenBuild/KenBuildGame` is the primary game module, built independently from `BuildEngine.exe`. It uses the original KenBuild resource conventions (`stuff.dat`, `tiles000.art`, `nukeland.map`, `tables.dat`, `palette.dat`, `lookup.dat`, and optional KVX assets) and the original player sprite/tile identities. Its current port includes the player controller, 280 Hz / 3-tick gameplay cadence, BUILD 16.14 movement-vector conversion, sector trigger tags 1/2, door tags 6/7/8, switch interactions, AL-to-Evil-AL interaction, health/ammunition/flight pickups with respawn behavior, water-fountain healing and an initial HUD.
+
+The module is a partial gameplay port, not a full KenBuild release. Weapon selection/firing, projectiles, enemy AI and status-list simulation, full damage/death/respawn, the remaining sector tag families, audio/music, save/load, full HUD/OSD behavior and `.def` processing remain outstanding. Original game content is intentionally excluded. `Games/SampleGame` remains as a minimal generic module-loader regression target; it is not the primary game example.

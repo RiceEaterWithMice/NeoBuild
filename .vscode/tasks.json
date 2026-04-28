@@ -1,0 +1,136 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build (x64 debug)",
+            "type": "process",
+            "command": "${env:windir}\\System32\\cmd.exe",
+            "args": [
+                "/d",
+                "/s",
+                "/c",
+                "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
+                "x64",
+                "win64-debug"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": "$msCompile",
+            "presentation": {
+                "clear": true
+            }
+        },
+        {
+            "label": "Build (x64 release)",
+            "type": "process",
+            "command": "${env:windir}\\System32\\cmd.exe",
+            "args": [
+                "/d",
+                "/s",
+                "/c",
+                "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
+                "x64",
+                "win64-release"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "build",
+            "problemMatcher": "$msCompile",
+            "presentation": {
+                "clear": true
+            }
+        },
+        {
+            "label": "Build (x86 debug)",
+            "type": "process",
+            "command": "${env:windir}\\System32\\cmd.exe",
+            "args": [
+                "/d",
+                "/s",
+                "/c",
+                "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
+                "x86",
+                "win86-debug"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "build",
+            "problemMatcher": "$msCompile",
+            "presentation": {
+                "clear": true
+            }
+        },
+        {
+            "label": "Build (x86 release)",
+            "type": "process",
+            "command": "${env:windir}\\System32\\cmd.exe",
+            "args": [
+                "/d",
+                "/s",
+                "/c",
+                "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
+                "x86",
+                "win86-release"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "build",
+            "problemMatcher": "$msCompile",
+            "presentation": {
+                "clear": true
+            }
+        },
+        {
+            "label": "Reconfigure (x64 debug)",
+            "type": "process",
+            "command": "${env:windir}\\System32\\cmd.exe",
+            "args": [
+                "/d",
+                "/s",
+                "/c",
+                "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
+                "x64",
+                "win64-debug",
+                "configure"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "build",
+            "problemMatcher": [],
+            "presentation": {
+                "clear": true
+            }
+        },
+        {
+            "label": "Clean (x64 debug)",
+            "type": "process",
+            "command": "${env:windir}\\System32\\cmd.exe",
+            "args": [
+                "/d",
+                "/s",
+                "/c",
+                "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
+                "x64",
+                "win64-debug",
+                "clean"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "build",
+            "problemMatcher": [],
+            "presentation": {
+                "clear": true
+            }
+        }
+    ]
+}

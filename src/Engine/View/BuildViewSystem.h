@@ -1,0 +1,42 @@
+#pragma once
+
+#include "../Core/BuildExport.h"
+
+#include "../Core/BuildModule.h"
+#include "../Core/BuildGameInterfaces.h"
+#include "../Core/BuildTypes.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <string_view>
+#include <vector>
+
+class BUILD_ENGINE_API BuildViewSystem : public BuildModule, public BuildGameView
+{
+public:
+    bool SetViewport(std::uint32_t width, std::uint32_t height);
+    void SetCamera(const BuildCamera &camera) override;
+    const BuildCamera &GetCamera() const noexcept override;
+    bool RenderFrame();
+
+    bool DrawLine(float x1, float y1, float x2, float y2, std::uint8_t paletteColor,
+                  float lineWidth = 1.0f) override;
+    bool DrawText(float x, float y, std::string_view text, std::uint8_t paletteColor,
+                  bool smallFont = false) override;
+    bool DrawRotatedTile(std::uint32_t tile, std::uint8_t palette, std::int8_t shade,
+                         float centerX, float centerY, float width, float height,
+                         float angleRadians, bool flipX = false, bool flipY = false,
+                         bool translucent = false) override;
+    bool DrawAutomap(const BuildAutomapOptions &options) override;
+    void ClearOverlay() noexcept;
+    std::size_t GetPendingOverlayCount() const noexcept;
+    bool CaptureScreenshot(const std::filesystem::path &path);
+
+private:
+    bool AddClippedLine(float x1, float y1, float x2, float y2,
+                        const BuildAutomapOptions &clip, std::uint8_t color);
+
+    BuildCamera camera_;
+    std::vector<BuildOverlayCommand> overlayCommands_;
+};

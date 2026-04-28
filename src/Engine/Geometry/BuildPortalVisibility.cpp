@@ -1,0 +1,414 @@
+#include "BuildPortalVisibility.h"
+
+#include "BuildGeometry.h"
+#include "../Core/BuildWorld.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <deque>
+#include <map>
+#include <set>
+#include <utility>
+
+static constexpr double BuildPortalPi = 3.1415926535897932384626433832795;
+static constexpr double BuildPortalZScale = 1.0 / 16.0;
+static constexpr double BuildPortalNearDistance = 64.0;
+
+static double BuildPortalLerp(double first, double second, double amount) noexcept
+{
+    return first + (second - first) * amount;
+}
+
+static std::int32_t BuildPortalClampScreenY(double value, std::uint32_t height) noexcept
+{
+    const double maximum = static_cast<double>(height);
+    return static_cast<std::int32_t>(std::clamp(std::lround(value), 0l,
+                                                static_cast<long>(maximum)));
+}
+
+bool BuildPortalVisibility::Initialize(const BuildEngineImports &imports)
+{
+    if (!BuildModule::Initialize(imports)) return false;
+    if (!imports.world || !imports.geometry)
+    {
+        BuildModule::Shutdown();
+        return false;
+    }
+    return true;
+}
+
+void BuildPortalVisibility::Shutdown() noexcept
+{
+    sectorStates_.clear();
+    scissorRectangles_.clear();
+    scannedWidth_ = 0;
+    scannedHeight_ = 0;
+    BuildModule::Shutdown();
+}
+
+bool BuildPortalVisibility::AddInterval(BuildPortalColumn &column,
+                                        BuildPortalInterval interval)
+{
+    if (interval.bottom <= interval.top) return false;
+
+    const std::vector<BuildPortalInterval> previous = column.intervals;
+    column.intervals.push_back(interval);
+    std::sort(column.intervals.begin(), column.intervals.end(),
+        [](const BuildPortalInterval &left, const BuildPortalInterval &right)
+        {
+            return left.top < right.top ||
+                (left.top == right.top && left.bottom < right.bottom);
+        });
+
+    std::vector<BuildPortalInterval> merged;
+    merged.reserve(column.intervals.size());
+    for (const BuildPortalInterval &current : column.intervals)
+    {
+        if (merged.empty() || current.top > merged.back().bottom)
+        {
+            merged.push_back(current);
+            continue;
+        }
+        merged.back().bottom = std::max(merged.back().bottom, current.bottom);
+    }
+    column.intervals = std::move(merged);
+
+    if (previous.size() != column.intervals.size()) return true;
+    for (std::size_t index = 0; index < previous.size(); ++index)
+        if (previous[index].top != column.intervals[index].top ||
+            previous[index].bottom != column.intervals[index].bottom)
+            return true;
+    return false;
+}
+
+bool BuildPortalVisibility::IsPortalCloseToCamera(const BuildWall &wall,
+                                                  const BuildCamera &camera) const noexcept
+{
+    if (!imports_ || !imports_->world || wall.point2 >= imports_->world->walls.size()) return false;
+    const BuildWall &next = imports_->world->walls[wall.point2];
+    const double x0 = static_cast<double>(wall.x) - camera.position.x;
+    const double y0 = static_cast<double>(wall.y) - camera.position.y;
+    const double x1 = static_cast<double>(next.x) - camera.position.x;
+    const double y1 = static_cast<double>(next.y) - camera.position.y;
+    const double dx = x1 - x0;
+    const double dy = y1 - y0;
+    const double lengthSquared = dx * dx + dy * dy;
+    if (lengthSquared <= 1.0) return false;
+
+    const double projection = -(x0 * dx + y0 * dy) / lengthSquared;
+    if (projection < -0.25 || projection > 1.25) return false;
+    const double cross = x0 * y1 - x1 * y0;
+    return cross * cross <= lengthSquared * BuildPortalNearDistance * BuildPortalNearDistance;
+}
+
+bool BuildPortalVisibility::ProjectPortal(
+    std::size_t sectorIndex, const BuildWall &wall, const BuildCamera &camera,
+    const BuildViewport &viewport, double nearPlane, std::int32_t &x0,
+    std::int32_t &x1, std::array<double, 4> &currentCeiling,
+    std::array<double, 4> &currentFloor, std::array<double, 4> &nextCeiling,
+    std::array<double, 4> &nextFloor) const
+{
+    if (!imports_ || !imports_->world || !imports_->geometry ||
+        sectorIndex >= imports_->world->sectors.size() || wall.point2 >= imports_->world->walls.size() ||
+        wall.nextSector < 0 || static_cast<std::size_t>(wall.nextSector) >= imports_->world->sectors.size())
+        return false;
+
+    const BuildWorld &world = *imports_->world;
+    const BuildWall &nextWall = world.walls[wall.point2];
+    const double angle = static_cast<double>(camera.angle & 2047) * (2.0 * BuildPortalPi / 2048.0);
+    const double cosine = std::cos(angle);
+    const double sine = std::sin(angle);
+
+    const auto toView = [&](double x, double y)
+    {
+        const double dx = x - camera.position.x;
+        const double dy = y - camera.position.y;
+        return BuildVector2{ dy * cosine - dx * sine, dx * cosine + dy * sine };
+    };
+
+    double mapX0 = wall.x;
+    double mapY0 = wall.y;
+    double mapX1 = nextWall.x;
+    double mapY1 = nextWall.y;
+    BuildVector2 view0 = toView(mapX0, mapY0);
+    BuildVector2 view1 = toView(mapX1, mapY1);
+    if (view0.y <= nearPlane && view1.y <= nearPlane) return false;
+
+    if (view0.y <= nearPlane)
+    {
+        const double amount = (nearPlane - view0.y) / (view1.y - view0.y);
+        mapX0 = BuildPortalLerp(mapX0, mapX1, amount);
+        mapY0 = BuildPortalLerp(mapY0, mapY1, amount);
+        view0.x = BuildPortalLerp(view0.x, view1.x, amount);
+        view0.y = nearPlane;
+    }
+    if (view1.y <= nearPlane)
+    {
+        const double amount = (nearPlane - view1.y) / (view0.y - view1.y);
+        mapX1 = BuildPortalLerp(mapX1, mapX0, amount);
+        mapY1 = BuildPortalLerp(mapY1, mapY0, amount);
+        view1.x = BuildPortalLerp(view1.x, view0.x, amount);
+        view1.y = nearPlane;
+    }
+
+    const double horizontalFov = std::clamp(camera.fieldOfView, 30.0, 140.0) *
+        (BuildPortalPi / 180.0);
+    const double aspect = viewport.aspect > 0.0
+        ? viewport.aspect
+        : static_cast<double>(viewport.width) / std::max(1u, viewport.height);
+    const double verticalFov = 2.0 * std::atan(std::tan(horizontalFov * 0.5) / aspect);
+    const double focalX = static_cast<double>(viewport.width) /
+        (2.0 * std::tan(horizontalFov * 0.5));
+    const double focalY = static_cast<double>(viewport.height) /
+        (2.0 * std::tan(verticalFov * 0.5));
+    const double centerX = static_cast<double>(viewport.width) * 0.5;
+    double screenX0 = centerX + view0.x * focalX / view0.y;
+    double screenX1 = centerX + view1.x * focalX / view1.y;
+    const bool reverse = screenX1 < screenX0;
+    if (std::abs(screenX1 - screenX0) < 1.0e-6) return false;
+    if (reverse)
+    {
+        std::swap(view0, view1);
+        std::swap(mapX0, mapX1);
+        std::swap(mapY0, mapY1);
+        std::swap(screenX0, screenX1);
+    }
+
+    const double horizon = static_cast<double>(camera.horizon) *
+        static_cast<double>(viewport.height) / 200.0;
+    const auto projectY = [&](double z, double depth)
+    {
+        const double relativeZ = (z - camera.position.z) * BuildPortalZScale;
+        return horizon + relativeZ * focalY / std::max(1.0, depth);
+    };
+
+    x0 = static_cast<std::int32_t>(std::floor(screenX0));
+    x1 = static_cast<std::int32_t>(std::ceil(screenX1));
+    if (x1 < 0 || x0 >= static_cast<std::int32_t>(viewport.width) || x1 <= x0)
+        return false;
+
+    const std::int32_t x0Clamped = std::max(0, x0);
+    const std::int32_t x1Clamped = std::min(static_cast<std::int32_t>(viewport.width) - 1, x1);
+    const std::int32_t mapX0Rounded = static_cast<std::int32_t>(std::llround(mapX0));
+    const std::int32_t mapY0Rounded = static_cast<std::int32_t>(std::llround(mapY0));
+    const std::int32_t mapX1Rounded = static_cast<std::int32_t>(std::llround(mapX1));
+    const std::int32_t mapY1Rounded = static_cast<std::int32_t>(std::llround(mapY1));
+
+    const double currentCeiling0 = imports_->geometry->GetCeilingZ(
+        static_cast<std::int32_t>(sectorIndex), mapX0Rounded, mapY0Rounded);
+    const double currentCeiling1 = imports_->geometry->GetCeilingZ(
+        static_cast<std::int32_t>(sectorIndex), mapX1Rounded, mapY1Rounded);
+    const double currentFloor0 = imports_->geometry->GetFloorZ(
+        static_cast<std::int32_t>(sectorIndex), mapX0Rounded, mapY0Rounded);
+    const double currentFloor1 = imports_->geometry->GetFloorZ(
+        static_cast<std::int32_t>(sectorIndex), mapX1Rounded, mapY1Rounded);
+    const double neighborCeiling0 = imports_->geometry->GetCeilingZ(
+        wall.nextSector, mapX0Rounded, mapY0Rounded);
+    const double neighborCeiling1 = imports_->geometry->GetCeilingZ(
+        wall.nextSector, mapX1Rounded, mapY1Rounded);
+    const double neighborFloor0 = imports_->geometry->GetFloorZ(
+        wall.nextSector, mapX0Rounded, mapY0Rounded);
+    const double neighborFloor1 = imports_->geometry->GetFloorZ(
+        wall.nextSector, mapX1Rounded, mapY1Rounded);
+
+    currentCeiling = { projectY(currentCeiling0, view0.y), projectY(currentCeiling1, view1.y),
+                       screenX0, screenX1 };
+    currentFloor = { projectY(currentFloor0, view0.y), projectY(currentFloor1, view1.y),
+                     screenX0, screenX1 };
+    nextCeiling = { projectY(neighborCeiling0, view0.y), projectY(neighborCeiling1, view1.y),
+                    screenX0, screenX1 };
+    nextFloor = { projectY(neighborFloor0, view0.y), projectY(neighborFloor1, view1.y),
+                  screenX0, screenX1 };
+    x0 = x0Clamped;
+    x1 = x1Clamped;
+    return true;
+}
+
+bool BuildPortalVisibility::Scan(const BuildCamera &camera, const BuildViewport &viewport)
+{
+    if (!imports_ || !imports_->world || !imports_->geometry ||
+        viewport.width == 0 || viewport.height == 0)
+        return false;
+
+    const BuildWorld &world = *imports_->world;
+    scannedWidth_ = viewport.width;
+    scannedHeight_ = viewport.height;
+    sectorStates_.clear();
+    sectorStates_.resize(world.sectors.size());
+    scissorRectangles_.clear();
+    scissorRectangles_.resize(world.sectors.size());
+    for (BuildPortalSectorState &state : sectorStates_)
+        state.columns.resize(viewport.width);
+
+    std::int32_t startSector = camera.sector;
+    if (startSector < 0 || static_cast<std::size_t>(startSector) >= world.sectors.size())
+        startSector = imports_->geometry->FindSector({ camera.position.x, camera.position.y });
+    const BuildPortalInterval fullScreen{ 0, static_cast<std::int32_t>(viewport.height) };
+    if (startSector < 0 || static_cast<std::size_t>(startSector) >= world.sectors.size())
+    {
+        for (BuildPortalSectorState &state : sectorStates_)
+        {
+            state.visible = true;
+            for (BuildPortalColumn &column : state.columns)
+                column.intervals.push_back(fullScreen);
+        }
+        BuildScissorRectangles();
+        return true;
+    }
+
+    for (BuildPortalColumn &column : sectorStates_[static_cast<std::size_t>(startSector)].columns)
+        column.intervals.push_back(fullScreen);
+    sectorStates_[static_cast<std::size_t>(startSector)].visible = true;
+
+    std::deque<std::int32_t> queue;
+    std::vector<bool> queued(world.sectors.size(), false);
+    queue.push_back(startSector);
+    queued[static_cast<std::size_t>(startSector)] = true;
+
+    const double nearPlane = BuildPortalNearDistance;
+    std::size_t iterations = 0;
+    const std::size_t iterationLimit = std::max<std::size_t>(world.sectors.size() * 16u, 1024u);
+    while (!queue.empty() && iterations++ < iterationLimit)
+    {
+        const std::int32_t sectorIndex = queue.front();
+        queue.pop_front();
+        queued[static_cast<std::size_t>(sectorIndex)] = false;
+        const BuildSector &sector = world.sectors[static_cast<std::size_t>(sectorIndex)];
+        const std::uint64_t end = static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount;
+        if (end > world.walls.size()) continue;
+        const BuildPortalSectorState &parent = sectorStates_[static_cast<std::size_t>(sectorIndex)];
+
+        for (std::uint64_t wallIndex = sector.firstWall; wallIndex < end; ++wallIndex)
+        {
+            const BuildWall &wall = world.walls[static_cast<std::size_t>(wallIndex)];
+            if (wall.nextSector < 0 || static_cast<std::size_t>(wall.nextSector) >= world.sectors.size() ||
+                wall.point2 >= world.walls.size())
+                continue;
+            const std::size_t nextWallIndex = wall.nextWall >= 0 &&
+                static_cast<std::size_t>(wall.nextWall) < world.walls.size()
+                ? static_cast<std::size_t>(wall.nextWall) : 0u;
+            const bool maskedPair = (wall.flags & 16u) != 0 ||
+                (wall.nextWall >= 0 && static_cast<std::size_t>(wall.nextWall) < world.walls.size() &&
+                 (world.walls[nextWallIndex].flags & 16u) != 0);
+            if ((wall.flags & 32u) != 0 && !maskedPair) continue;
+
+            BuildPortalSectorState &child = sectorStates_[static_cast<std::size_t>(wall.nextSector)];
+            bool changed = false;
+            if (IsPortalCloseToCamera(wall, camera))
+            {
+                for (std::size_t x = 0; x < parent.columns.size(); ++x)
+                    for (const BuildPortalInterval &interval : parent.columns[x].intervals)
+                        changed = AddInterval(child.columns[x], interval) || changed;
+            }
+            else
+            {
+                std::int32_t x0 = 0;
+                std::int32_t x1 = -1;
+                std::array<double, 4> currentCeiling{};
+                std::array<double, 4> currentFloor{};
+                std::array<double, 4> nextCeiling{};
+                std::array<double, 4> nextFloor{};
+                if (!ProjectPortal(static_cast<std::size_t>(sectorIndex), wall, camera, viewport,
+                                   nearPlane, x0, x1, currentCeiling, currentFloor,
+                                   nextCeiling, nextFloor))
+                    continue;
+
+                for (std::int32_t x = x0; x <= x1; ++x)
+                {
+                    const double amount = (static_cast<double>(x) - currentCeiling[2]) /
+                        (currentCeiling[3] - currentCeiling[2]);
+                    const std::int32_t top = BuildPortalClampScreenY(std::max(
+                        BuildPortalLerp(currentCeiling[0], currentCeiling[1], amount),
+                        BuildPortalLerp(nextCeiling[0], nextCeiling[1], amount)), viewport.height);
+                    const std::int32_t bottom = BuildPortalClampScreenY(std::min(
+                        BuildPortalLerp(currentFloor[0], currentFloor[1], amount),
+                        BuildPortalLerp(nextFloor[0], nextFloor[1], amount)), viewport.height);
+                    if (bottom <= top) continue;
+                    for (const BuildPortalInterval &parentInterval :
+                         parent.columns[static_cast<std::size_t>(x)].intervals)
+                    {
+                        const BuildPortalInterval opening{
+                            std::max(top, parentInterval.top),
+                            std::min(bottom, parentInterval.bottom)
+                        };
+                        changed = AddInterval(child.columns[static_cast<std::size_t>(x)], opening) || changed;
+                    }
+                }
+            }
+
+            if (changed)
+            {
+                child.visible = true;
+                if (!queued[static_cast<std::size_t>(wall.nextSector)])
+                {
+                    queue.push_back(wall.nextSector);
+                    queued[static_cast<std::size_t>(wall.nextSector)] = true;
+                }
+            }
+        }
+    }
+
+    BuildScissorRectangles();
+    return true;
+}
+
+void BuildPortalVisibility::BuildScissorRectangles()
+{
+    scissorRectangles_.assign(sectorStates_.size(), {});
+    for (std::size_t sector = 0; sector < sectorStates_.size(); ++sector)
+    {
+        const auto &columns = sectorStates_[sector].columns;
+        std::map<std::pair<std::int32_t, std::int32_t>, std::int32_t> active;
+        for (std::int32_t x = 0; x <= static_cast<std::int32_t>(scannedWidth_); ++x)
+        {
+            std::set<std::pair<std::int32_t, std::int32_t>> current;
+            if (x < static_cast<std::int32_t>(scannedWidth_))
+            {
+                for (const BuildPortalInterval &interval : columns[static_cast<std::size_t>(x)].intervals)
+                    if (interval.bottom > interval.top)
+                        current.emplace(interval.top, interval.bottom);
+            }
+
+            for (auto iterator = active.begin(); iterator != active.end();)
+            {
+                if (current.find(iterator->first) != current.end())
+                {
+                    ++iterator;
+                    continue;
+                }
+                const std::int32_t startX = iterator->second;
+                const std::int32_t width = x - startX;
+                const std::int32_t top = iterator->first.first;
+                const std::int32_t height = iterator->first.second - top;
+                if (width > 0 && height > 0)
+                    scissorRectangles_[sector].push_back({ startX, top, width, height });
+                iterator = active.erase(iterator);
+            }
+
+            if (x < static_cast<std::int32_t>(scannedWidth_))
+            {
+                for (const auto &interval : current)
+                    if (active.find(interval) == active.end()) active.emplace(interval, x);
+            }
+        }
+    }
+}
+
+const std::vector<BuildPortalSectorState> &BuildPortalVisibility::GetSectorStates() const noexcept
+{
+    return sectorStates_;
+}
+
+const BuildPortalSectorState *BuildPortalVisibility::GetSectorState(std::size_t sector) const noexcept
+{
+    return sector < sectorStates_.size() ? &sectorStates_[sector] : nullptr;
+}
+
+const std::vector<BuildPortalScissor> &BuildPortalVisibility::GetScissorRectangles(
+    std::size_t sector) const noexcept
+{
+    static const std::vector<BuildPortalScissor> empty;
+    return sector < scissorRectangles_.size() ? scissorRectangles_[sector] : empty;
+}

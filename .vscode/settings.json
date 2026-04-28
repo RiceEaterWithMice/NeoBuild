@@ -1,0 +1,33 @@
+{
+    "terminal.integrated.profiles.windows": {
+        "Command Prompt": {
+            "path": "${env:windir}\\System32\\cmd.exe",
+            "icon": "terminal-cmd"
+        },
+        "Developer Command Prompt": {
+            "path": "${env:windir}\\System32\\cmd.exe",
+            "args": [
+                "/k",
+                "call .vscode\\scripts\\devcmd.cmd x64"
+            ],
+            "icon": "terminal-cmd"
+        }
+    },
+    "terminal.integrated.cwd": "${workspaceFolder}",
+    "terminal.integrated.defaultProfile.windows": "Command Prompt",
+    "terminal.integrated.scrollback": 10000,
+    "terminal.integrated.enablePersistentSessions": true,
+    "search.exclude": {
+        "**/build": true,
+        "**/out": true
+    },
+    "files.watcherExclude": {
+        "**/build/**": true,
+        "**/out/**": true
+    },
+    "cmake.configureOnOpen": false,
+    "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+    "C_Cpp.errorSquiggles": "enabled",
+    "C_Cpp.intelliSenseEngine": "default",
+    "editor.formatOnSave": false
+}

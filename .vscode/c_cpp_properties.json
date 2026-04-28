@@ -1,0 +1,19 @@
+{
+    "configurations": [
+        {
+            "name": "Duke3DX x64",
+            "configurationProvider": "ms-vscode.cmake-tools",
+            "intelliSenseMode": "windows-msvc-x64",
+            "cStandard": "c89",
+            "cppStandard": "c++17"
+        },
+        {
+            "name": "Duke3DX x86",
+            "configurationProvider": "ms-vscode.cmake-tools",
+            "intelliSenseMode": "windows-msvc-x86",
+            "cStandard": "c89",
+            "cppStandard": "c++17"
+        }
+    ],
+    "version": 4
+}

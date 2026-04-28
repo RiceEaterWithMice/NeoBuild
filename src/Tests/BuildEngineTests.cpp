@@ -1,0 +1,1062 @@
+#include "../Core/BuildEngine.h"
+#include "../Assets/BuildArtManager.h"
+#include "../Assets/BuildMapManager.h"
+#include "../Resources/BuildLzwCompression.h"
+#include "../Resources/BuildVoxel.h"
+#include "../Core/BuildMirrorSystem.h"
+#include "../Geometry/BuildPortalVisibility.h"
+#include "../Systems/BuildReliableUdpNetwork.h"
+#include "../Systems/BuildTimer.h"
+#include "../View/BuildViewSystem.h"
+#include "../Runtime/BuildGameManifest.h"
+#include "../SDK/BuildGame.h"
+#include "../Systems/BuildInputSystem.h"
+
+#include <algorithm>
+#include <array>
+#include <iterator>
+#include <limits>
+#include <cassert>
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <vector>
+#include <thread>
+#include <chrono>
+
+static void AppendU16(std::vector<std::uint8_t> &data, std::uint16_t value)
+{
+    data.push_back(static_cast<std::uint8_t>(value & 0xffu));
+    data.push_back(static_cast<std::uint8_t>((value >> 8) & 0xffu));
+}
+
+static void AppendU32(std::vector<std::uint8_t> &data, std::uint32_t value)
+{
+    data.push_back(static_cast<std::uint8_t>(value & 0xffu));
+    data.push_back(static_cast<std::uint8_t>((value >> 8) & 0xffu));
+    data.push_back(static_cast<std::uint8_t>((value >> 16) & 0xffu));
+    data.push_back(static_cast<std::uint8_t>((value >> 24) & 0xffu));
+}
+
+static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
+{
+    const BuildEngineImports &imports = engine.GetImports();
+    const BuildEngineExports &exports = engine.GetExports();
+    assert(imports.engine == &engine);
+    assert(imports.world == &engine.GetWorld());
+    assert(imports.assets == exports.assets);
+    assert(imports.art == exports.art);
+    assert(imports.maps == exports.maps);
+    assert(exports.engine == &engine);
+    assert(exports.world == &engine.GetWorld());
+    assert(exports.fileSystem != nullptr);
+    assert(exports.assets != nullptr);
+    assert(exports.art != nullptr);
+    assert(exports.maps != nullptr);
+    assert(exports.geometry != nullptr);
+    assert(exports.sprites != nullptr);
+#if !defined(BUILD_ENGINE_HAS_OPENGL_RENDERER)
+    assert(exports.renderer == nullptr);
+#else
+    assert(exports.renderer != nullptr);
+#endif
+    assert(exports.network != nullptr);
+    assert(exports.input != nullptr);
+
+    BuildWorld &world = engine.GetWorld();
+    world.sectors.push_back(BuildSector{ 0, 4, -100, 100 });
+    world.walls = {
+        BuildWall{ 0, 0, 1 },
+        BuildWall{ 10, 0, 2 },
+        BuildWall{ 10, 10, 3 },
+        BuildWall{ 0, 10, 0 }
+    };
+
+    assert(exports.mirrors != nullptr);
+    std::uint64_t mirrorId = 0;
+    assert(exports.mirrors->AddSurface(0, mirrorId, 0.8f, 0.75f));
+    assert(mirrorId != 0);
+    assert(exports.mirrors->IsMirrorWall(0));
+    assert(exports.mirrors->FindSurface(mirrorId) != nullptr);
+    assert(exports.mirrors->SetReflectivity(mirrorId, 0.5f));
+    assert(exports.mirrors->SetResolutionScale(mirrorId, 0.5f));
+    assert(!exports.mirrors->SetReflectivity(mirrorId, std::numeric_limits<float>::quiet_NaN()));
+    assert(exports.mirrors->SetEnabled(mirrorId, false));
+    assert(!exports.mirrors->IsMirrorWall(0));
+    std::uint64_t duplicateMirrorId = 0;
+    assert(!exports.mirrors->AddSurface(0, duplicateMirrorId));
+    assert(exports.mirrors->SetEnabled(mirrorId, true));
+    assert(exports.mirrors->IsMirrorWall(0));
+    assert(!exports.mirrors->AddSurface(0, mirrorId));
+    assert(exports.mirrors->RemoveSurface(mirrorId));
+    assert(!exports.mirrors->IsMirrorWall(0));
+    assert(!exports.mirrors->AddSurface(99, mirrorId));
+
+    assert(exports.geometry->IsInsideSector(0, BuildVector2{ 5.0, 5.0 }));
+    assert(!exports.geometry->IsInsideSector(0, BuildVector2{ 15.0, 5.0 }));
+    assert(exports.geometry->FindSector(BuildVector2{ 5.0, 5.0 }) == 0);
+
+    BuildSprite sprite;
+    sprite.sector = 0;
+    const std::int32_t spriteIndex = exports.sprites->Create(sprite);
+    assert(spriteIndex == 0);
+    assert(exports.sprites->Get(0) != nullptr);
+    assert(exports.sprites->Destroy(0));
+    assert(exports.sprites->Get(0) == nullptr);
+
+    BuildTile tile;
+    tile.width = 2;
+    tile.height = 2;
+    tile.pixels = { 1, 2, 3, 4 };
+    assert(exports.assets->StoreTile(0, std::move(tile)));
+    assert(exports.assets->GetTile(0)->pixels.size() == 4);
+
+    std::array<std::uint8_t, 768> palette{};
+    palette[3] = 255;
+    assert(exports.palette->SetBasePalette(palette));
+    assert(exports.palette->FindNearestColor(255, 0, 0) == 1);
+}
+
+
+static void TestGroupArchives(BuildEngine &engine, const std::filesystem::path &directory)
+{
+    std::filesystem::create_directories(directory);
+    const auto writeGroup = [&](const std::filesystem::path &path, std::uint8_t value)
+    {
+        std::vector<std::uint8_t> archive;
+        const char signature[] = "KenSilverman";
+        archive.insert(archive.end(), signature, signature + 12);
+        AppendU32(archive, 1);
+        const char filename[12] = { 'A', 'S', 'S', 'E', 'T', '.', 'D', 'A', 'T', 0, 0, 0 };
+        archive.insert(archive.end(), filename, filename + 12);
+        AppendU32(archive, 3);
+        archive.insert(archive.end(), { value, static_cast<std::uint8_t>(value + 1),
+                                       static_cast<std::uint8_t>(value + 2) });
+        std::ofstream file(path, std::ios::binary | std::ios::trunc);
+        file.write(reinterpret_cast<const char *>(archive.data()),
+                   static_cast<std::streamsize>(archive.size()));
+        assert(file.good());
+    };
+
+    const auto firstGroup = directory / "first.grp";
+    const auto secondGroup = directory / "second.grp";
+    writeGroup(firstGroup, 10);
+    writeGroup(secondGroup, 20);
+
+    BuildFileSystem *fileSystem = engine.GetExports().fileSystem;
+    assert(fileSystem->MountGroupArchive(firstGroup));
+    assert(fileSystem->MountGroupArchive(secondGroup));
+
+    std::vector<std::uint8_t> data;
+    assert(fileSystem->ReadGroupEntry("asset.dat", data));
+    assert((data == std::vector<std::uint8_t>{ 20, 21, 22 }));
+    assert(engine.GetExports().assets->ReadAsset("ASSET.DAT", data));
+    assert((data == std::vector<std::uint8_t>{ 20, 21, 22 }));
+}
+
+static void TestLzwBlocksAndRecordStreams()
+{
+    BuildLzwCompression compression;
+    std::vector<std::uint8_t> input(BuildLzwCompression::BlockSize);
+    for (std::size_t index = 0; index < input.size(); ++index)
+        input[index] = static_cast<std::uint8_t>((index * 31u + 7u) & 0xffu);
+
+    std::vector<std::uint8_t> encoded;
+    std::vector<std::uint8_t> decoded;
+    assert(compression.Compress(input, encoded));
+    assert(compression.Decompress(encoded, decoded));
+    assert(decoded == input);
+
+    // A minimal dictionary-coded BUILD block: one 8-bit code (ASCII 'A').
+    const std::vector<std::uint8_t> dictionaryBlock = { 1, 0, 1, 1, 65 };
+    assert(compression.Decompress(dictionaryBlock, decoded));
+    assert(decoded == std::vector<std::uint8_t>{ 65 });
+
+    const std::vector<std::uint8_t> records = {
+        10, 20, 30, 40,
+        11, 22, 33, 44,
+        15, 26, 37, 48,
+        1, 2, 3, 4
+    };
+    assert(compression.CompressRecords(records, 4, 4, encoded));
+    assert(compression.DecompressRecords(encoded, 4, 4, decoded));
+    assert(decoded == records);
+
+    std::vector<std::uint8_t> largeRecord(20 * 1024);
+    for (std::size_t index = 0; index < largeRecord.size(); ++index)
+        largeRecord[index] = static_cast<std::uint8_t>(index & 0xffu);
+    assert(compression.CompressRecords(largeRecord, largeRecord.size(), 1, encoded));
+    assert(compression.DecompressRecords(encoded, largeRecord.size(), 1, decoded));
+    assert(decoded == largeRecord);
+
+    // BUILD flushes multi-byte records only at record boundaries. With 10 KB
+    // records each 16 KB LZW block carries exactly one complete record.
+    std::vector<std::uint8_t> wideRecords(3u * 10000u);
+    for (std::size_t index = 0; index < wideRecords.size(); ++index)
+        wideRecords[index] = static_cast<std::uint8_t>((index * 13u) & 0xffu);
+    assert(compression.CompressRecords(wideRecords, 10000, 3, encoded));
+    assert(encoded.size() > 4);
+    assert(encoded[2] == static_cast<std::uint8_t>(10000u & 0xffu));
+    assert(encoded[3] == static_cast<std::uint8_t>(10000u >> 8u));
+    assert(compression.DecompressRecords(encoded, 10000, 3, decoded));
+    assert(decoded == wideRecords);
+}
+
+static std::vector<std::uint8_t> MakeMinimalKvx(bool corruptFinalOffset = false)
+{
+    std::vector<std::uint8_t> mip;
+    AppendU32(mip, 1); // X dimension.
+    AppendU32(mip, 1); // Y dimension.
+    AppendU32(mip, 1); // Z dimension.
+    AppendU32(mip, 0); // X pivot, 8.8 fixed point.
+    AppendU32(mip, 0); // Y pivot, 8.8 fixed point.
+    AppendU32(mip, 0); // Z pivot, 8.8 fixed point.
+    AppendU32(mip, 12); // First X slab-data offset, relative to mip start.
+    AppendU32(mip, corruptFinalOffset ? 32u : 16u); // End of X column.
+    AppendU16(mip, 0); // First slab offset in X column.
+    AppendU16(mip, 4); // End of slab list.
+    mip.insert(mip.end(), { 0, 1, 0x3f, 7 }); // One one-voxel slab, all faces exposed.
+
+    std::vector<std::uint8_t> file;
+    AppendU32(file, static_cast<std::uint32_t>(mip.size()));
+    file.insert(file.end(), mip.begin(), mip.end());
+    file.resize(file.size() + 768u, 0);
+    file[file.size() - 768u + 7u * 3u + 0u] = 63;
+    file[file.size() - 768u + 7u * 3u + 1u] = 32;
+    file[file.size() - 768u + 7u * 3u + 2u] = 16;
+    return file;
+}
+
+static void TestVoxelAssets(BuildEngine &engine)
+{
+    const std::vector<std::uint8_t> data = MakeMinimalKvx();
+    BuildVoxelLoader loader;
+    BuildVoxelAsset decoded;
+    std::string error;
+    assert(loader.Load(data, decoded, &error));
+    assert(error.empty());
+    assert(decoded.mipLevels.size() == 1);
+    assert(decoded.mipLevels[0].width == 1);
+    assert(decoded.mipLevels[0].depth == 1);
+    assert(decoded.mipLevels[0].height == 1);
+    assert(decoded.mipLevels[0].columns.size() == 1);
+    assert(decoded.mipLevels[0].columns[0].slabs.size() == 1);
+    assert(decoded.mipLevels[0].columns[0].slabs[0].colors == std::vector<std::uint8_t>{ 7 });
+    assert(decoded.palette[7u * 3u] == 63);
+    assert(decoded.palette[7u * 3u + 1u] == 32);
+    assert(decoded.palette[7u * 3u + 2u] == 16);
+
+    const std::vector<std::uint8_t> singleMip = MakeMinimalKvx();
+    const std::uint32_t mipBytes = static_cast<std::uint32_t>(singleMip[0]) |
+        (static_cast<std::uint32_t>(singleMip[1]) << 8u) |
+        (static_cast<std::uint32_t>(singleMip[2]) << 16u) |
+        (static_cast<std::uint32_t>(singleMip[3]) << 24u);
+    const std::size_t mipRecordSize = static_cast<std::size_t>(mipBytes) + 4u;
+    std::vector<std::uint8_t> multiMip;
+    multiMip.insert(multiMip.end(), singleMip.begin(),
+                    singleMip.begin() + static_cast<std::ptrdiff_t>(mipRecordSize));
+    multiMip.insert(multiMip.end(), singleMip.begin(),
+                    singleMip.begin() + static_cast<std::ptrdiff_t>(mipRecordSize));
+    multiMip.insert(multiMip.end(), singleMip.end() - 768, singleMip.end());
+    BuildVoxelAsset multipleLevels;
+    assert(loader.Load(multiMip, multipleLevels, &error));
+    assert(multipleLevels.mipLevels.size() == 2);
+
+    BuildVoxelMeshBuilder meshBuilder;
+    BuildVoxelMesh mesh;
+    assert(meshBuilder.Build(decoded.mipLevels[0], mesh));
+    assert(mesh.quads.size() == 6);
+    for (const BuildVoxelQuad &quad : mesh.quads)
+        assert(quad.colorIndex == 7);
+
+    BuildVoxelAsset unchanged;
+    unchanged.name = "unchanged";
+    assert(!loader.Load(MakeMinimalKvx(true), unchanged, &error));
+    assert(unchanged.name == "unchanged");
+    assert(!error.empty());
+
+    BuildVoxelSystem *voxels = engine.GetExports().voxels;
+    assert(voxels != nullptr);
+    const std::int32_t assetId = voxels->LoadData("unit-test.kvx", data, &error);
+    assert(assetId >= 0);
+    assert(voxels->GetAsset(assetId) != nullptr);
+    assert(voxels->GetMesh(assetId) != nullptr);
+    assert(voxels->GetMesh(assetId)->quads.size() == 6);
+    assert(voxels->GetAssetCount() == 1);
+
+    BuildSprite voxelSprite;
+    const std::int32_t voxelSpriteIndex = engine.GetExports().sprites->Create(voxelSprite);
+    assert(voxelSpriteIndex >= 0);
+    assert(engine.GetExports().sprites->SetVoxelAsset(
+        static_cast<std::size_t>(voxelSpriteIndex), assetId, 24.0));
+    const BuildSprite *storedVoxelSprite = engine.GetExports().sprites->Get(
+        static_cast<std::size_t>(voxelSpriteIndex));
+    assert(storedVoxelSprite != nullptr);
+    assert(storedVoxelSprite->voxelAsset == assetId);
+    assert(storedVoxelSprite->voxelScale == 24.0);
+    assert((storedVoxelSprite->flags & 48u) == 48u);
+    assert(!engine.GetExports().sprites->SetVoxelAsset(
+        static_cast<std::size_t>(voxelSpriteIndex), assetId,
+        std::numeric_limits<double>::quiet_NaN()));
+    assert(!voxels->Remove(assetId));
+    assert(engine.GetExports().sprites->ClearVoxelAsset(
+        static_cast<std::size_t>(voxelSpriteIndex)));
+    assert(engine.GetExports().sprites->Get(
+        static_cast<std::size_t>(voxelSpriteIndex))->voxelAsset == -1);
+    assert(engine.GetExports().sprites->Destroy(
+        static_cast<std::size_t>(voxelSpriteIndex)));
+
+    assert(voxels->Remove(assetId));
+    const std::int32_t secondAssetId = voxels->LoadData("clear-test.kvx", data, &error);
+    assert(secondAssetId >= 0);
+    const std::int32_t attachedSpriteIndex = engine.GetExports().sprites->Create(BuildSprite{});
+    assert(attachedSpriteIndex >= 0);
+    assert(engine.GetExports().sprites->SetVoxelAsset(
+        static_cast<std::size_t>(attachedSpriteIndex), secondAssetId));
+    voxels->Clear();
+    const BuildSprite *clearedSprite = engine.GetExports().sprites->Get(
+        static_cast<std::size_t>(attachedSpriteIndex));
+    assert(clearedSprite != nullptr && clearedSprite->voxelAsset == -1);
+    assert((clearedSprite->flags & 48u) == 0);
+    assert(engine.GetExports().sprites->Destroy(
+        static_cast<std::size_t>(attachedSpriteIndex)));
+    assert(voxels->GetAssetCount() == 0);
+    assert(voxels->GetAssetCount() == 0);
+    assert(voxels->GetAsset(assetId) == nullptr);
+}
+
+static void TestArtArchive(BuildEngine &engine, const std::filesystem::path &directory)
+{
+    std::vector<std::uint8_t> art;
+    AppendU32(art, 1); // ART version.
+    AppendU32(art, 1); // Declared tile count.
+    AppendU32(art, 3); // First tile.
+    AppendU32(art, 3); // Last tile.
+    AppendU16(art, 2); // Width.
+    AppendU16(art, 2); // Height.
+    AppendU32(art, 0); // Animation metadata.
+    art.insert(art.end(), { 4, 3, 2, 1 });
+
+    const auto path = directory / "tiles000.art";
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    assert(file.good());
+    file.write(reinterpret_cast<const char *>(art.data()), static_cast<std::streamsize>(art.size()));
+    file.close();
+
+    assert(engine.GetExports().art->LoadArchive(path, 0));
+    const BuildTile *tile = engine.GetExports().assets->GetTile(3);
+    assert(tile != nullptr);
+    assert(tile->width == 2 && tile->height == 2);
+    assert((tile->pixels == std::vector<std::uint8_t>{ 4, 3, 2, 1 }));
+    assert(engine.GetWorld().artTiles[3].valid);
+
+    BuildTile animated;
+    animated.width = 1;
+    animated.height = 1;
+    animated.pixels = { 7 };
+    animated.animation = 2u | 64u;
+    assert(engine.GetExports().assets->StoreTile(4, std::move(animated)));
+    BuildTile animationFrame;
+    animationFrame.width = 1;
+    animationFrame.height = 1;
+    animationFrame.pixels = { 8 };
+    assert(engine.GetExports().assets->StoreTile(6, std::move(animationFrame)));
+    assert(engine.GetExports().art->GetAnimationOffset(4, 0) == 0);
+    assert(engine.GetExports().art->GetAnimationOffset(4, 1) == 1);
+    assert(engine.GetExports().art->GetAnimationOffset(4, 2) == 2);
+    assert(engine.GetExports().art->GetAnimationOffset(4, 3) == 1);
+    assert(engine.GetExports().art->GetAnimatedTile(4, 2) == 6);
+}
+
+static void TestMapRoundTripAndPreservedAssets(BuildEngine &engine,
+                                                const std::filesystem::path &directory)
+{
+    BuildWorld &world = engine.GetWorld();
+    world.sectors = { BuildSector{ 0, 4, -4096, 4096 } };
+    world.walls = {
+        BuildWall{ 0, 0, 1 },
+        BuildWall{ 4096, 0, 2 },
+        BuildWall{ 4096, 4096, 3 },
+        BuildWall{ 0, 4096, 0 }
+    };
+    BuildSprite sprite;
+    sprite.position = { 1024, 2048, 512 };
+    sprite.sector = 0;
+    sprite.status = 1;
+    sprite.texture = 3;
+    world.sprites = { sprite };
+    world.camera.position = { 512.0, 512.0, -1024.0 };
+    world.camera.angle = 256;
+    world.camera.sector = 0;
+
+    // Map replacement must not erase data owned by the tables/palette/assets modules.
+    world.brightnessTable[15 * 64 + 63] = 42;
+    world.textFont[17] = 91;
+    world.translucencyTable[1234] = 77;
+    world.palette[7] = 55;
+    const std::uint64_t frameNumber = world.frameNumber;
+
+    const auto path = directory / "roundtrip.map";
+    assert(engine.GetExports().maps->Save(path));
+
+    std::uint64_t mirrorId = 0;
+    assert(engine.GetExports().mirrors->AddSurface(0, mirrorId));
+    assert(engine.GetExports().mirrors->FindSurface(mirrorId) != nullptr);
+
+    world.sectors.clear();
+    world.walls.clear();
+    world.sprites.clear();
+    assert(engine.GetExports().maps->Load(path));
+    assert(engine.GetExports().mirrors->GetSurfaces().empty());
+
+    assert(world.sectors.size() == 1);
+    assert(world.walls.size() == 4);
+    assert(world.sprites.size() == 1);
+    assert(world.camera.angle == 256);
+    assert(world.camera.sector == 0);
+    assert(engine.GetExports().view->GetCamera().angle == 256);
+    assert(world.sprites[0].position.x == 1024.0);
+    assert(world.brightnessTable[15 * 64 + 63] == 42);
+    assert(world.textFont[17] == 91);
+    assert(world.translucencyTable[1234] == 77);
+    assert(world.palette[7] == 55);
+    assert(world.frameNumber == frameNumber + 1);
+}
+
+
+
+static void TestPaletteFiles(BuildEngine &engine, const std::filesystem::path &directory)
+{
+    std::vector<std::uint8_t> paletteData(768, 0);
+    for (std::size_t index = 0; index < 768; ++index)
+        paletteData[index] = static_cast<std::uint8_t>(index % 64);
+    AppendU16(paletteData, 2);
+    for (std::size_t index = 0; index < 512; ++index)
+        paletteData.push_back(static_cast<std::uint8_t>(index < 256 ? index : 255 - (index - 256)));
+    paletteData.resize(paletteData.size() + 65536, 0);
+    paletteData[770 + 256] = 9;
+    paletteData[770 + 512] = 123;
+
+    const auto palettePath = directory / "palette.dat";
+    {
+        std::ofstream file(palettePath, std::ios::binary | std::ios::trunc);
+        file.write(reinterpret_cast<const char *>(paletteData.data()),
+                   static_cast<std::streamsize>(paletteData.size()));
+        assert(file.good());
+    }
+
+    std::vector<std::uint8_t> lookupData;
+    lookupData.push_back(1);
+    lookupData.push_back(2);
+    for (std::size_t index = 0; index < 256; ++index)
+        lookupData.push_back(static_cast<std::uint8_t>(255 - index));
+    const auto lookupPath = directory / "lookup.dat";
+    {
+        std::ofstream file(lookupPath, std::ios::binary | std::ios::trunc);
+        file.write(reinterpret_cast<const char *>(lookupData.data()),
+                   static_cast<std::streamsize>(lookupData.size()));
+        assert(file.good());
+    }
+
+    BuildPaletteManager *palette = engine.GetExports().palette;
+    assert(palette->LoadPaletteData(palettePath));
+    assert(palette->GetShadeCount() == 2);
+    assert(palette->GetShadeColor(1, 0) == 9);
+    assert(engine.GetWorld().translucencyTable[0] == 123);
+    assert(palette->GetLookup(0) != nullptr);
+    assert(palette->LoadLookupPalettes(lookupPath));
+    const auto *remap = palette->GetLookup(2);
+    assert(remap != nullptr);
+    assert((*remap)[0] == engine.GetWorld().basePalette[255 * 3]);
+    assert((*remap)[3] == engine.GetWorld().basePalette[254 * 3]);
+    assert((*remap)[255 * 3] == engine.GetWorld().basePalette[255 * 3]);
+
+    const std::uint8_t originalComponent = (*remap)[3];
+    assert(palette->SetBrightness(8));
+    const std::uint8_t dimmedComponent = palette->GetLookup(2)->at(3);
+    assert(dimmedComponent <= originalComponent);
+    assert(palette->SetBrightness(8));
+    assert(palette->GetLookup(2)->at(3) == dimmedComponent);
+    assert(palette->SetBrightness(15));
+    assert(palette->GetLookup(2)->at(3) == originalComponent);
+
+    // tables.dat replaces the brightness ramps; active palette lookups must be
+    // rebuilt from their unmodified source colors when the table changes.
+    std::vector<std::uint8_t> tables(2048u * 2u + 1280u + 1024u + 1024u + 16u * 64u, 0);
+    const std::size_t brightnessOffset = 2048u * 2u + 1280u + 1024u + 1024u;
+    tables[brightnessOffset + 15u * 64u + 63u] = 10;
+    const auto tablesPath = directory / "tables.dat";
+    {
+        std::ofstream file(tablesPath, std::ios::binary | std::ios::trunc);
+        file.write(reinterpret_cast<const char *>(tables.data()),
+                   static_cast<std::streamsize>(tables.size()));
+        assert(file.good());
+    }
+    assert(engine.GetExports().assets->LoadTables(tablesPath));
+    assert(engine.GetWorld().palette[21u * 3u] == 10);
+}
+
+static void TestPortalVisibilityAndCollision(BuildEngine &engine)
+{
+    BuildWorld &world = engine.GetWorld();
+    world.sectors = {
+        BuildSector{ 0, 4, -100, 100 },
+        BuildSector{ 4, 4, -100, 100 }
+    };
+    world.walls.clear();
+
+    BuildWall wall0; wall0.x = 0; wall0.y = 0; wall0.point2 = 1;
+    BuildWall wall1; wall1.x = 10; wall1.y = 0; wall1.point2 = 2; wall1.nextSector = 1;
+    BuildWall wall2; wall2.x = 10; wall2.y = 10; wall2.point2 = 3;
+    BuildWall wall3; wall3.x = 0; wall3.y = 10; wall3.point2 = 0;
+
+    BuildWall wall4; wall4.x = 10; wall4.y = 0; wall4.point2 = 5;
+    BuildWall wall5; wall5.x = 20; wall5.y = 0; wall5.point2 = 6;
+    BuildWall wall6; wall6.x = 20; wall6.y = 10; wall6.point2 = 7;
+    BuildWall wall7; wall7.x = 10; wall7.y = 10; wall7.point2 = 4; wall7.nextSector = 0;
+    world.walls = { wall0, wall1, wall2, wall3, wall4, wall5, wall6, wall7 };
+
+    BuildGeometry *geometry = engine.GetExports().geometry;
+    assert(geometry->CanSee({ 5, 5, 0 }, 0, { 15, 5, 0 }, 1));
+
+    // BUILD cansee treats cstat 32 as a one-way visibility blocker.
+    world.walls[1].flags = 32;
+    assert(!geometry->CanSee({ 5, 5, 0 }, 0, { 15, 5, 0 }, 1));
+    world.walls[1].flags = 1;
+
+    const BuildMoveResult clipped = geometry->ClipMove(
+        { 5, 5, 0 }, 0, { 10, 0 }, 1, 10, 10, 1u);
+    assert(clipped.collided);
+    assert(clipped.hitWall == 1);
+    assert(clipped.position.x < 9.1);
+
+    const BuildMoveResult pushed = geometry->PushMove({ 9.5, 5, 0 }, 0, 1, 10, 10, 1u);
+    assert(pushed.collided);
+    assert(pushed.position.x < 9.1);
+
+    // A zero mask permits travel through a connected portal even if the wall has
+    // nonzero cstat bits, matching the caller-selected clip mask semantics.
+    const BuildMoveResult throughPortal = geometry->ClipMove(
+        { 5, 5, 0 }, 0, { 10, 0 }, 1, 10, 10, 0u);
+    assert(!throughPortal.collided);
+    assert(throughPortal.sector == 1);
+    assert(throughPortal.position.x > 14.9);
+
+    world.sectors[0].floorFlags = 2;
+    world.sectors[0].floorSlope = 256;
+    assert(std::abs(geometry->GetFloorZ(0, 5.0, 5.0) - 105.0) < 0.01);
+    const BuildVerticalRange verticalRange = geometry->GetZRange({ 5, 5, 0 }, 0);
+    assert(std::abs(verticalRange.ceilingZ + 100.0) < 0.01);
+    assert(std::abs(verticalRange.floorZ - 105.0) < 0.01);
+    const BuildRayHit floorHit = geometry->HitScan({ 5, 5, 0 }, 0, { 0, 0, 1 }, 200, false);
+    assert(floorHit.hit);
+    assert(floorHit.type == BuildRayHit::Type::Floor);
+    assert(std::abs(floorHit.position.z - 105.0) < 0.01);
+
+    world.sectors[1].floorZ = 200;
+    assert(geometry->NextSectorNeighborZ(0, 150.0, true, true) == 1);
+
+    world.walls[1].flags = 0;
+    const BuildRayHit wallHit = geometry->HitScan({ 5, 5, 0 }, 0, { 1, 0, 0 }, 50, false);
+    assert(wallHit.hit);
+    assert(wallHit.type == BuildRayHit::Type::Wall);
+    assert(wallHit.wall == 5);
+    assert(std::abs(wallHit.position.x - 20.0) < 0.01);
+
+    // HitScan must use the real shape of each BUILD sprite alignment rather than
+    // treating every sprite as a circular face sprite.
+    BuildTile hitTile;
+    hitTile.width = 8;
+    hitTile.height = 8;
+    hitTile.pixels.assign(64, 1);
+    assert(engine.GetExports().assets->StoreTile(10, std::move(hitTile)));
+
+    BuildSprite faceSprite;
+    faceSprite.position = { 8, 5, 16 };
+    faceSprite.sector = 0;
+    faceSprite.texture = 10;
+    faceSprite.flags = 1;
+    faceSprite.xRepeat = 1;
+    faceSprite.yRepeat = 1;
+    world.sprites = { faceSprite };
+    BuildRayHit spriteHit = geometry->HitScan({ 5, 5, 0 }, 0, { 1, 0, 0 }, 50, true);
+    assert(spriteHit.hit && spriteHit.type == BuildRayHit::Type::Sprite);
+    assert(spriteHit.sprite == 0);
+    assert(std::abs(spriteHit.position.x - 8.0) < 0.01);
+
+    BuildSprite wallSprite = faceSprite;
+    wallSprite.position = { 8, 5, 16 };
+    wallSprite.flags = 17; // Wall-aligned, with clip bit one.
+    wallSprite.angle = 0;
+    world.sprites = { wallSprite };
+    spriteHit = geometry->HitScan({ 5, 5, 0 }, 0, { 1, 0, 0 }, 50, true);
+    assert(spriteHit.hit && spriteHit.type == BuildRayHit::Type::Sprite);
+    assert(std::abs(spriteHit.position.x - 8.0) < 0.01);
+
+    BuildSprite floorSprite = faceSprite;
+    floorSprite.position = { 7, 3, -16 };
+    floorSprite.flags = 33; // Floor-aligned, with clip bit one.
+    floorSprite.angle = 0;
+    world.sprites = { floorSprite };
+    spriteHit = geometry->HitScan({ 7, 3, -50 }, 0, { 0, 0, 1 }, 200, true);
+    assert(spriteHit.hit && spriteHit.type == BuildRayHit::Type::Sprite);
+    assert(std::abs(spriteHit.position.z + 16.0) < 0.01);
+    world.sprites.clear();
+
+    world.sectors = {
+        BuildSector{ 0, 4, -4096, 4096 },
+        BuildSector{ 4, 4, -512, 512 }
+    };
+    BuildWall portalWalls[8];
+    portalWalls[0].x = 0; portalWalls[0].y = 0; portalWalls[0].point2 = 1;
+    portalWalls[1].x = 4096; portalWalls[1].y = 0; portalWalls[1].point2 = 2;
+    portalWalls[1].nextWall = 7; portalWalls[1].nextSector = 1;
+    portalWalls[2].x = 4096; portalWalls[2].y = 4096; portalWalls[2].point2 = 3;
+    portalWalls[3].x = 0; portalWalls[3].y = 4096; portalWalls[3].point2 = 0;
+    portalWalls[4].x = 4096; portalWalls[4].y = 0; portalWalls[4].point2 = 5;
+    portalWalls[5].x = 8192; portalWalls[5].y = 0; portalWalls[5].point2 = 6;
+    portalWalls[6].x = 8192; portalWalls[6].y = 4096; portalWalls[6].point2 = 7;
+    portalWalls[7].x = 4096; portalWalls[7].y = 4096; portalWalls[7].point2 = 4;
+    portalWalls[7].nextWall = 1; portalWalls[7].nextSector = 0;
+    world.walls.assign(std::begin(portalWalls), std::end(portalWalls));
+    world.camera.position = { 2048.0, 2048.0, 0.0 };
+    world.camera.angle = 0;
+    world.camera.horizon = 100;
+    world.camera.sector = 0;
+    world.camera.fieldOfView = 90.0;
+    world.viewport = { 640, 480, 4.0 / 3.0 };
+
+    BuildPortalVisibility *portalVisibility = engine.GetExports().portalVisibility;
+    assert(portalVisibility != nullptr);
+    assert(portalVisibility->Scan(world.camera, world.viewport));
+    const BuildPortalSectorState *farSector = portalVisibility->GetSectorState(1);
+    assert(farSector != nullptr && farSector->visible);
+    const auto &portalScissors = portalVisibility->GetScissorRectangles(1);
+    assert(!portalScissors.empty());
+    std::int32_t maximumPortalHeight = 0;
+    std::int32_t minimumPortalX = static_cast<std::int32_t>(world.viewport.width);
+    std::int32_t maximumPortalX = 0;
+    for (const BuildPortalScissor &rectangle : portalScissors)
+    {
+        maximumPortalHeight = std::max(maximumPortalHeight, rectangle.height);
+        minimumPortalX = std::min(minimumPortalX, rectangle.x);
+        maximumPortalX = std::max(maximumPortalX, rectangle.x + rectangle.width);
+    }
+    assert(maximumPortalHeight > 0);
+    assert(maximumPortalHeight < 40);
+    assert(minimumPortalX == 0);
+    assert(maximumPortalX == static_cast<std::int32_t>(world.viewport.width));
+}
+
+static void TestTimerScheduler(BuildEngine &engine)
+{
+    BuildTimer *timer = engine.GetExports().timer;
+    assert(timer != nullptr);
+    timer->CancelAll();
+
+    int oneShotCalls = 0;
+    const BuildTimer::TimerId oneShot = timer->ScheduleAfter(
+        std::chrono::milliseconds(0), [&](BuildTimer::TimerId) { ++oneShotCalls; });
+    assert(oneShot != 0);
+    assert(timer->Pump() == 1);
+    assert(oneShotCalls == 1);
+    assert(timer->GetScheduledCount() == 0);
+
+    int repeatingCalls = 0;
+    BuildTimer::TimerId repeating = 0;
+    repeating = timer->ScheduleAfter(std::chrono::milliseconds(0),
+        [&](BuildTimer::TimerId id)
+        {
+            ++repeatingCalls;
+            assert(id == repeating);
+            timer->Cancel(id);
+        }, std::chrono::milliseconds(1));
+    assert(timer->Pump() == 1);
+    assert(repeatingCalls == 1);
+    assert(timer->GetScheduledCount() == 0);
+}
+
+static void TestOverlayAndTileOperations(BuildEngine &engine)
+{
+    BuildWorld &world = engine.GetWorld();
+    world.sectors = { BuildSector{ 0, 4, -100, 100 } };
+    world.walls = {
+        BuildWall{ 0, 0, 1 }, BuildWall{ 100, 0, 2 },
+        BuildWall{ 100, 100, 3 }, BuildWall{ 0, 100, 0 }
+    };
+    BuildSprite sprite;
+    sprite.sector = 0;
+    sprite.position = { 50.0, 50.0, 0.0 };
+    sprite.palette = 12;
+    world.sprites = { sprite };
+    world.camera.position = { 50.0, 50.0, 0.0 };
+    world.camera.angle = 0;
+
+    BuildTile source;
+    source.width = 2;
+    source.height = 2;
+    source.pixels = { 1, 2, 3, 4 };
+    BuildTile destination;
+    destination.width = 2;
+    destination.height = 2;
+    destination.pixels = { 0, 0, 0, 0 };
+    assert(engine.GetExports().assets->StoreTile(0, std::move(source)));
+    assert(engine.GetExports().assets->StoreTile(1, std::move(destination)));
+    assert(engine.GetExports().assets->CopyTileRegion(0, 0, 0, 2, 2, 1, 0, 0));
+    assert(engine.GetExports().assets->GetTile(1)->pixels ==
+           std::vector<std::uint8_t>({ 1, 2, 3, 4 }));
+    assert(engine.GetExports().assets->RotateSquareTile(1));
+    assert(engine.GetExports().assets->GetTile(1)->pixels ==
+           std::vector<std::uint8_t>({ 2, 4, 1, 3 }));
+
+    BuildViewSystem *view = engine.GetExports().view;
+    assert(view != nullptr);
+    BuildAutomapOptions options;
+    options.x = 10.0f;
+    options.y = 20.0f;
+    options.width = 160.0f;
+    options.height = 120.0f;
+    options.centerX = 50.0;
+    options.centerY = 50.0;
+    options.scale = 1.0;
+    options.showGrid = true;
+    assert(view->DrawAutomap(options));
+    assert(view->DrawText(4.0f, 4.0f, "BUILD", 15));
+    assert(view->DrawRotatedTile(1, 0, 0, 80.0f, 60.0f, 32.0f, 32.0f, 0.5f));
+    assert(view->GetPendingOverlayCount() > 4);
+    view->ClearOverlay();
+    assert(view->GetPendingOverlayCount() == 0);
+}
+
+
+class TestRenderer final : public BuildRenderer
+{
+public:
+    bool Resize(const BuildViewport &viewport) override
+    {
+        viewport_ = viewport;
+        return true;
+    }
+
+    bool BeginFrame(const BuildWorld &, const BuildCamera &) override
+    {
+        frameActive_ = true;
+        return true;
+    }
+
+    bool RenderWorld(const BuildWorld &) override
+    {
+        return frameActive_;
+    }
+
+    bool RenderOverlays(const BuildWorld &,
+                        const std::vector<BuildOverlayCommand> &commands) override
+    {
+        lastOverlayCount_ = commands.size();
+        return frameActive_;
+    }
+
+    bool EndFrame() override
+    {
+        const bool wasActive = frameActive_;
+        frameActive_ = false;
+        return wasActive;
+    }
+
+    bool ReadFrameRGBA(std::vector<std::uint8_t> &pixels) override
+    {
+        pixels = {
+            255, 0, 0, 255, 0, 255, 0, 255,
+            0, 0, 255, 255, 255, 255, 255, 255
+        };
+        return viewport_.width == 2 && viewport_.height == 2;
+    }
+
+    std::size_t GetLastOverlayCount() const noexcept { return lastOverlayCount_; }
+
+private:
+    BuildViewport viewport_{};
+    bool frameActive_ = false;
+    std::size_t lastOverlayCount_ = 0;
+};
+
+static void TestViewRendererIntegration(const std::filesystem::path &directory)
+{
+    auto renderer = std::make_unique<TestRenderer>();
+    TestRenderer *rendererPtr = renderer.get();
+    BuildEngine engine({}, std::move(renderer));
+    assert(engine.Initialize());
+
+    BuildViewSystem *view = engine.GetExports().view;
+    assert(view != nullptr);
+    assert(view->SetViewport(2, 2));
+    assert(view->DrawText(0.0f, 0.0f, "OK", 15));
+    assert(view->DrawLine(0.0f, 0.0f, 1.0f, 1.0f, 12));
+    assert(view->RenderFrame());
+    assert(rendererPtr->GetLastOverlayCount() == 2);
+
+    const auto screenshot = directory / "frame.bmp";
+    assert(view->CaptureScreenshot(screenshot));
+    std::ifstream file(screenshot, std::ios::binary);
+    assert(file.good());
+    std::array<std::uint8_t, 54> header{};
+    file.read(reinterpret_cast<char *>(header.data()), static_cast<std::streamsize>(header.size()));
+    assert(file.gcount() == static_cast<std::streamsize>(header.size()));
+    assert(header[0] == 'B' && header[1] == 'M');
+    assert(header[18] == 2 && header[22] == 2);
+    engine.Shutdown();
+}
+
+static void TestGeometryUtilities()
+{
+    BuildEngine engine;
+    assert(engine.Initialize());
+    BuildWorld &world = engine.GetWorld();
+    world.sectors = { BuildSector{ 0, 4, -1024, 0 } };
+    world.walls = {
+        BuildWall{ 0, 0, 1 }, BuildWall{ 100, 0, 2 },
+        BuildWall{ 100, 100, 3 }, BuildWall{ 0, 100, 0 }
+    };
+    world.walls[1].lotag = 42;
+    world.camera.position = { 10.0, 10.0, 0.0 };
+    world.camera.angle = 0;
+    world.camera.sector = 0;
+
+    BuildGeometry *geometry = engine.GetExports().geometry;
+    BuildCollision *collision = geometry;
+    assert(geometry->FindLastWall(0) == 3);
+    assert(geometry->FindLastWall(1) == 0);
+    assert(geometry->FindSectorOfWall(2) == 0);
+    assert(collision->WallFront(0, 2) == 1);
+
+    BuildSprite sprite;
+    sprite.position = { 10.0, 10.0, 0.0 };
+    sprite.sector = 0;
+    const std::int32_t spriteIndex = engine.GetExports().sprites->Create(sprite);
+    assert(spriteIndex == 0);
+    assert(collision->SpriteWallFront(0, 0));
+
+    const BuildVector2 rotated = geometry->RotatePoint({ 0.0, 0.0 }, { 10.0, 0.0 }, 512);
+    assert(std::abs(rotated.x) < 0.01);
+    assert(std::abs(rotated.y - 10.0) < 0.01);
+
+    assert(geometry->AlignFloorSlope(0, 0, 100, 100));
+    assert(std::abs(geometry->GetFloorZ(0, 0, 100) - 100.0) < 0.1);
+
+    const int boxResult = geometry->ClipInsideBoxLine(50, 50,
+        BuildVector2{ 0.0, 50.0 }, BuildVector2{ 100.0, 50.0 }, 5);
+    assert(boxResult != 0);
+
+    BuildMirrorCamera mirror;
+    assert(geometry->ReflectCameraAcrossWall(world.camera, 0, mirror));
+    assert(std::abs(mirror.camera.position.x - 10.0) < 0.001);
+    assert(std::abs(mirror.camera.position.y + 10.0) < 0.001);
+    assert(mirror.camera.angle == 0);
+    assert(mirror.mirrorWall == 0);
+    world.camera.angle = 512;
+    assert(geometry->ReflectCameraAcrossWall(world.camera, 0, mirror));
+    assert(mirror.camera.angle == 1536);
+    assert(std::abs(mirror.camera.position.y + 10.0) < 0.001);
+    world.camera.angle = 0;
+
+    const BuildNearTagResult tag = collision->FindNearTag(
+        { 50.0, 50.0, 0.0 }, 0, 0, 100.0);
+    assert(tag.found);
+    assert(tag.wall == 1);
+    assert(tag.lotag == 42);
+
+    assert(geometry->MoveWallPoint(0, -10, 0));
+    assert(world.walls[0].x == -10);
+    assert(world.walls[0].y == 0);
+    engine.Shutdown();
+}
+
+
+static void TestInputSystem(BuildEngine &engine)
+{
+    BuildInputSystem *input = engine.GetExports().input;
+    assert(input != nullptr);
+
+    BuildInputEvent keyDown;
+    keyDown.type = BuildInputEventType::KeyDown;
+    keyDown.scanCode = 17;
+    input->ProcessEvent(keyDown);
+    assert(input->IsKeyDown(17));
+    assert(input->WasKeyPressed(17));
+
+    input->ResetFrameState();
+    assert(input->IsKeyDown(17));
+    assert(!input->WasKeyPressed(17));
+
+    BuildInputEvent keyUp;
+    keyUp.type = BuildInputEventType::KeyUp;
+    keyUp.scanCode = 17;
+    input->ProcessEvent(keyUp);
+    assert(!input->IsKeyDown(17));
+    assert(input->WasKeyReleased(17));
+}
+
+static void TestGameManifest(const std::filesystem::path &directory)
+{
+    std::filesystem::create_directories(directory);
+    const auto manifestPath = directory / "game.json";
+    {
+        std::ofstream manifest(manifestPath, std::ios::binary | std::ios::trunc);
+        manifest << "{\n"
+                 << "  \"id\": \"test-game\",\n"
+                 << "  \"name\": \"Test Game\",\n"
+                 << "  \"version\": \"1.2.3\",\n"
+                 << "  \"apiVersion\": " << BuildGameApiVersion << ",\n"
+                 << "  \"module\": \"TestGame.dll\",\n"
+                 << "  \"contentDirectory\": \"Data\"\n"
+                 << "}\n";
+        assert(manifest.good());
+    }
+
+    BuildGameManifest loader;
+    BuildGameManifestData parsed;
+    std::string error;
+    assert(loader.Load(manifestPath, parsed, &error));
+    assert(parsed.id == "test-game");
+    assert(parsed.name == "Test Game");
+    assert(parsed.version == "1.2.3");
+    assert(parsed.apiVersion == BuildGameApiVersion);
+    assert(parsed.module == std::filesystem::path("TestGame.dll"));
+    assert(parsed.contentDirectory == std::filesystem::path("Data"));
+
+    const auto invalidPath = directory / "invalid-game.json";
+    {
+        std::ofstream manifest(invalidPath, std::ios::binary | std::ios::trunc);
+        manifest << "{ \"id\": \"bad\", \"name\": \"Bad\", \"module\": \"bad.dll\", \"apiVersion\": 0 }";
+    }
+    assert(!loader.Load(invalidPath, parsed, &error));
+}
+
+static void TestReliableUdpNetwork()
+{
+    auto networkAOwner = std::make_unique<BuildReliableUdpNetwork>();
+    auto networkBOwner = std::make_unique<BuildReliableUdpNetwork>();
+    BuildReliableUdpNetwork *networkA = networkAOwner.get();
+    BuildReliableUdpNetwork *networkB = networkBOwner.get();
+
+    BuildEngine engineA({}, {}, std::move(networkAOwner));
+    BuildEngine engineB({}, {}, std::move(networkBOwner));
+    assert(engineA.Initialize());
+    assert(engineB.Initialize());
+
+    constexpr std::uint16_t PortA = 46731;
+    constexpr std::uint16_t PortB = 46732;
+    networkA->ConfigureSession(2, 0);
+    networkB->ConfigureSession(2, 1);
+    assert(!networkA->SetPeer(2, "127.0.0.1", PortB));
+    assert(!networkA->SetPeer(0, "127.0.0.1", PortB));
+    networkA->SetTimeouts(std::chrono::milliseconds(40), std::chrono::milliseconds(500));
+    networkB->SetTimeouts(std::chrono::milliseconds(40), std::chrono::milliseconds(500));
+    assert(networkA->Open(PortA));
+    assert(networkB->Open(PortB));
+    assert(networkA->SetPeer(1, "127.0.0.1", PortB));
+    assert(networkB->SetPeer(0, "127.0.0.1", PortA));
+
+    const std::vector<std::uint8_t> request = { 0, 1, 2, 3, 0xfe, 0xff };
+    const std::vector<std::uint8_t> secondRequest = { 5, 4, 3, 2, 1 };
+    assert(networkA->Send(1, request));
+    assert(networkA->Send(1, secondRequest));
+
+    BuildNetworkPacket received;
+    const auto deadlineB = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (!networkB->Receive(received) && std::chrono::steady_clock::now() < deadlineB)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    assert(received.peer == 0);
+    assert(received.payload == request);
+    const auto secondDeadlineB = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    bool receivedSecond = false;
+    while (!receivedSecond && std::chrono::steady_clock::now() < secondDeadlineB)
+    {
+        if (networkB->Receive(received))
+            receivedSecond = received.peer == 0 && received.payload == secondRequest;
+        else
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    assert(receivedSecond);
+
+    const std::vector<std::uint8_t> response = { 9, 8, 7, 6 };
+    assert(networkB->Send(0, response));
+    BuildNetworkPacket returned;
+    const auto deadlineA = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (!networkA->Receive(returned) && std::chrono::steady_clock::now() < deadlineA)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    assert(returned.peer == 1);
+    assert(returned.payload == response);
+    assert(networkA->GetQueuedPacketCount() == 0);
+
+    // The next packet from A carries the cumulative receive sequence back to B,
+    // acknowledging B's response without inventing a separate ack-only datagram.
+    const std::vector<std::uint8_t> acknowledgementCarrier = { 0xaa };
+    assert(networkA->Send(1, acknowledgementCarrier));
+    const auto ackDeadlineB = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    bool receivedCarrier = false;
+    while (!receivedCarrier && std::chrono::steady_clock::now() < ackDeadlineB)
+    {
+        if (networkB->Receive(received))
+            receivedCarrier = received.peer == 0 && received.payload == acknowledgementCarrier;
+        else
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    assert(receivedCarrier);
+    assert(networkB->GetQueuedPacketCount() == 0);
+
+    // A configured peer must not be impersonated by an unexpected source address.
+    assert(!networkA->IsPeerTimedOut(1));
+
+    engineA.Shutdown();
+    engineB.Shutdown();
+}
+
+int main()
+{
+    BuildEngine first;
+    BuildEngine second;
+    assert(first.Initialize());
+    assert(second.Initialize());
+    assert(&first.GetWorld() != &second.GetWorld());
+
+    TestEngineOwnershipAndGeometry(first);
+    TestVoxelAssets(first);
+    TestTimerScheduler(first);
+    TestOverlayAndTileOperations(first);
+    TestInputSystem(first);
+    TestReliableUdpNetwork();
+    TestGroupArchives(first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
+    TestLzwBlocksAndRecordStreams();
+    TestGeometryUtilities();
+    TestGameManifest(std::filesystem::temp_directory_path() / "build_engine_game_manifest_tests");
+
+    BuildEngine collisionEngine;
+    assert(collisionEngine.Initialize());
+    TestPortalVisibilityAndCollision(collisionEngine);
+    collisionEngine.Shutdown();
+
+    const std::filesystem::path directory = std::filesystem::temp_directory_path() / "build_engine_v2_tests";
+    std::filesystem::create_directories(directory);
+    TestViewRendererIntegration(directory);
+    TestArtArchive(first, directory);
+    TestPaletteFiles(first, directory);
+    TestMapRoundTripAndPreservedAssets(first, directory);
+
+    assert(first.GetExports().cache->Insert("test", std::vector<std::uint8_t>{ 1, 2, 3 }));
+    const auto cached = first.GetExports().cache->Find("test");
+    assert(cached && cached->size() == 3);
+
+    first.Shutdown();
+    assert(!first.IsInitialized());
+    assert(first.Initialize());
+    std::vector<std::uint8_t> unmountedData;
+    assert(!first.GetExports().fileSystem->ReadGroupEntry("ASSET.DAT", unmountedData));
+    assert(second.IsInitialized());
+    second.Shutdown();
+    std::error_code error;
+    std::filesystem::remove_all(directory, error);
+    std::filesystem::remove_all(std::filesystem::temp_directory_path() / "build_engine_game_manifest_tests", error);
+    return 0;
+}
