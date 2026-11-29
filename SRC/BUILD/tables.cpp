@@ -9,18 +9,18 @@
 // -----------------------------------------------------------------------------
 // Engine initialization, file/data loading.
 // -----------------------------------------------------------------------------
-static unsigned char buildgl_to_build6(unsigned char v)
+unsigned char buildgl_to_build6(unsigned char v)
 {
     // BUILD palettes are normally 0..63. Accept 0..255 input too.
     return static_cast<unsigned char>((v > 63) ? (v >> 2) : v);
 }
 
-static unsigned short buildgl_read_u16le(const unsigned char b[2])
+unsigned short buildgl_read_u16le(const unsigned char b[2])
 {
     return static_cast<unsigned short>(b[0] | (static_cast<unsigned short>(b[1]) << 8));
 }
 
-static void buildgl_make_identity_palookup(char* table, long shades)
+void buildgl_make_identity_palookup(char* table, long shades)
 {
     if (!table || shades <= 0) return;
 

@@ -31,7 +31,7 @@ LRESULT CALLBACK Engine_KeyboardWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPAR
         }
     }
 
-    static bool createWindow(int width, int height, const char* title)
+    bool createWindow(int width, int height, const char* title)
     {
         if (g.ready)
         {
@@ -104,7 +104,7 @@ LRESULT CALLBACK Engine_KeyboardWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPAR
         return true;
     }
 
-    static void destroy()
+    void destroy()
     {
         if (g.hglrc)
         {
@@ -125,7 +125,7 @@ LRESULT CALLBACK Engine_KeyboardWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPAR
         g.ready = false;
     }
 
-    static void pump()
+    void pump()
     {
         MSG msg;
         while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))

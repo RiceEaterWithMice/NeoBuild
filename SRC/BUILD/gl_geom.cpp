@@ -8,7 +8,7 @@
 
 namespace buildgl
 {
-    static long slopeZ(short sectnum, long x, long y, bool ceiling)
+    long slopeZ(short sectnum, long x, long y, bool ceiling)
     {
         if (sectnum < 0 || sectnum >= numsectors) return 0;
         sectortype& sec = sector[sectnum];
@@ -28,7 +28,7 @@ namespace buildgl
         return z + scale(heinum, j, len);
     }
 
-    static std::vector<std::vector<int>> collectLoops(short sectnum)
+    std::vector<std::vector<int>> collectLoops(short sectnum)
     {
         std::vector<std::vector<int>> loops;
         if (sectnum < 0 || sectnum >= numsectors) return loops;
@@ -57,14 +57,14 @@ namespace buildgl
         return loops;
     }
 
-    static double area2(const std::vector<Vec2>& p)
+    double area2(const std::vector<Vec2>& p)
     {
         double a = 0.0;
         for (size_t i = 0, j = p.size() - 1; i < p.size(); j = i++)
             a += (p[j].x * p[i].y - p[i].x * p[j].y);
         return a * 0.5;
     }
-    static double cross(const Vec2& a, const Vec2& b, const Vec2& c)
+    double cross(const Vec2& a, const Vec2& b, const Vec2& c)
     {
         return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
     }
@@ -75,7 +75,7 @@ namespace buildgl
         const double c3 = cross(c, a, p);
         return (c1 >= -1e-7 && c2 >= -1e-7 && c3 >= -1e-7);
     }
-    static std::vector<int> triangulate(const std::vector<Vec2>& points)
+    std::vector<int> triangulate(const std::vector<Vec2>& points)
     {
         std::vector<int> out;
         const int n = static_cast<int>(points.size());

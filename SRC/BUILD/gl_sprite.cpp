@@ -29,7 +29,7 @@ namespace buildgl
 #define BUILDGL_FLOOR_SPRITE_DEPTH_BIAS 0.0015f
 #endif
 
-    static void renderSprites()
+    void renderSprites()
     {
         struct Item
         {

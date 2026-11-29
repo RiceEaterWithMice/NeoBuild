@@ -70,27 +70,27 @@ namespace buildfile
     {
         return _open(path, _O_RDONLY | _O_BINARY);
     }
-    static int osOpenWritePath(const char* path)
+    int osOpenWritePath(const char* path)
     {
         return _open(path, _O_CREAT | _O_TRUNC | _O_WRONLY | _O_BINARY, _S_IREAD | _S_IWRITE);
     }
-    static int osOpenAppendPath(const char* path)
+    int osOpenAppendPath(const char* path)
     {
         return _open(path, _O_CREAT | _O_APPEND | _O_WRONLY | _O_BINARY, _S_IREAD | _S_IWRITE);
     }
-    static int osReadHandle(int fd, void* buf, long len)
+    int osReadHandle(int fd, void* buf, long len)
     {
         return _read(fd, buf, static_cast<unsigned int>(len));
     }
-    static int osWriteHandle(int fd, const void* buf, long len)
+    int osWriteHandle(int fd, const void* buf, long len)
     {
         return _write(fd, buf, static_cast<unsigned int>(len));
     }
-    static long osSeekHandle(int fd, long off, int whence)
+    long osSeekHandle(int fd, long off, int whence)
     {
         return static_cast<long>(_lseek(fd, off, whence));
     }
-    static int osCloseHandle(int fd)
+    int osCloseHandle(int fd)
     {
         return _close(fd);
     }
@@ -99,33 +99,33 @@ namespace buildfile
     {
         return open(path, O_RDONLY);
     }
-    static int osOpenWritePath(const char* path)
+    int osOpenWritePath(const char* path)
     {
         return open(path, O_CREAT | O_TRUNC | O_WRONLY, 0644);
     }
-    static int osOpenAppendPath(const char* path)
+    int osOpenAppendPath(const char* path)
     {
         return open(path, O_CREAT | O_APPEND | O_WRONLY, 0644);
     }
-    static int osReadHandle(int fd, void* buf, long len)
+    int osReadHandle(int fd, void* buf, long len)
     {
         return static_cast<int>(read(fd, buf, static_cast<size_t>(len)));
     }
-    static int osWriteHandle(int fd, const void* buf, long len)
+    int osWriteHandle(int fd, const void* buf, long len)
     {
         return static_cast<int>(write(fd, buf, static_cast<size_t>(len)));
     }
-    static long osSeekHandle(int fd, long off, int whence)
+    long osSeekHandle(int fd, long off, int whence)
     {
         return static_cast<long>(lseek(fd, off, whence));
     }
-    static int osCloseHandle(int fd)
+    int osCloseHandle(int fd)
     {
         return close(fd);
     }
 #endif
 
-    static int tryOpenDiskReadHandle(const char* filename)
+    int tryOpenDiskReadHandle(const char* filename)
     {
         if (!filename || !filename[0]) return -1;
 
@@ -142,7 +142,7 @@ namespace buildfile
         return osOpenReadPath(lower.c_str());
     }
 
-    static bool groupEntryExists(const char* filename)
+    bool groupEntryExists(const char* filename)
     {
         const std::string want = normalizeName(filename);
         if (want.empty()) return false;
@@ -199,7 +199,7 @@ namespace buildfile
         return fd;
     }
 
-    static int openGroupAsDiskCompatibleHandle(const char* filename)
+    int openGroupAsDiskCompatibleHandle(const char* filename)
     {
         const std::string want = normalizeName(filename);
         if (want.empty()) return -1;

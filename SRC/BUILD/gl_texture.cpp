@@ -8,7 +8,7 @@
 
 namespace buildgl
 {
-    static std::string makeArtName(int fileNum)
+    std::string makeArtName(int fileNum)
     {
         std::string path = artfilename[0] ? artfilename : "tiles000.art";
 
@@ -53,7 +53,7 @@ namespace buildgl
         return dir + leaf;
     }
 
-    static void markTileDirty(short tilenum)
+    void markTileDirty(short tilenum)
     {
         if ((unsigned short)tilenum >= MAXTILES) return;
         for (int pal = 0; pal < MAXPALOOKUPS; ++pal)
@@ -73,13 +73,13 @@ namespace buildgl
             g.texDirty[tile][palnum] = 1;
     }
 
-    static void markAllTexturesDirty()
+    void markAllTexturesDirty()
     {
         for (short tile = 0; tile < MAXTILES; ++tile)
             markTileDirty(tile);
     }
 
-    static void purgeTextureCache()
+    void purgeTextureCache()
     {
         if (g.ready && g.hdc && g.hglrc)
             wglMakeCurrent(g.hdc, g.hglrc);
@@ -117,7 +117,7 @@ namespace buildgl
     static std::array<std::array<unsigned char, 256>, MAXPALOOKUPS> lookupPal{};
     static std::array<unsigned char, MAXPALOOKUPS> lookupPalReady{};
 
-    static void resetLookupPalettes()
+    void resetLookupPalettes()
     {
         for (int pal = 0; pal < MAXPALOOKUPS; ++pal)
         {
@@ -127,7 +127,7 @@ namespace buildgl
         }
     }
 
-    static void installLookupPalette(unsigned char palnum, const unsigned char* table)
+    void installLookupPalette(unsigned char palnum, const unsigned char* table)
     {
         const int pal = static_cast<int>(palnum);
         if (pal < 0 || pal >= MAXPALOOKUPS || !table) return;
@@ -137,7 +137,7 @@ namespace buildgl
         markPaletteDirty(pal);
     }
 
-    static void installIdentityLookupPalette(long palnum)
+    void installIdentityLookupPalette(long palnum)
     {
         if (palnum < 0 || palnum >= MAXPALOOKUPS) return;
         for (int i = 0; i < 256; ++i)
@@ -146,7 +146,7 @@ namespace buildgl
         markPaletteDirty(palnum);
     }
 
-    static void loadLookupDatPalettes()
+    void loadLookupDatPalettes()
     {
         short fil = ::kopen4load((char*)"lookup.dat", 0);
         if (fil < 0) fil = ::kopen4load((char*)"LOOKUP.DAT", 0);
@@ -188,13 +188,13 @@ namespace buildgl
         return idx;
     }
 
-    static bool tileHasArt(short tilenum)
+    bool tileHasArt(short tilenum)
     {
         return (unsigned short)tilenum < MAXTILES &&
             tilesizx[tilenum] > 0 && tilesizy[tilenum] > 0;
     }
 
-    static void ensureFallbackTile(short tilenum)
+    void ensureFallbackTile(short tilenum)
     {
         if (tilenum < 0 || tilenum >= MAXTILES) return;
         if (tilesizx[tilenum] > 0 && tilesizy[tilenum] > 0 && waloff[tilenum]) return;
@@ -257,7 +257,7 @@ namespace buildgl
         g.texDirty[tilenum][palSlot] = 0;
     }
 
-    static bool bindTilePal(short tilenum, unsigned char palnum, bool allowFallback = true)
+    bool bindTilePal(short tilenum, unsigned char palnum, bool allowFallback = true)
     {
         if (tilenum < 0 || tilenum >= MAXTILES)
         {
@@ -305,12 +305,12 @@ namespace buildgl
         return static_cast<float>(max(1L, powSize));
     }
 
-    static float panningToTexels(short tilenum, unsigned char pan, bool yAxis)
+    float panningToTexels(short tilenum, unsigned char pan, bool yAxis)
     {
         return static_cast<float>(pan) * tilePanningScale(tilenum, yAxis) / 256.0f;
     }
 
-    static void calcFloorTex(short tilenum, const sectortype& sec, bool ceiling, long x, long y, float& u, float& v)
+    void calcFloorTex(short tilenum, const sectortype& sec, bool ceiling, long x, long y, float& u, float& v)
     {
         const float tw = static_cast<float>(max(1L, tilesizx[tilenum]));
         const float th = static_cast<float>(max(1L, tilesizy[tilenum]));
@@ -362,7 +362,7 @@ namespace buildgl
         v = vPix / th;
     }
 
-    static void texFloor(short tilenum, const sectortype& sec, bool ceiling, long x, long y)
+    void texFloor(short tilenum, const sectortype& sec, bool ceiling, long x, long y)
     {
         float u = 0.0f, v = 0.0f;
         calcFloorTex(tilenum, sec, ceiling, x, y, u, v);

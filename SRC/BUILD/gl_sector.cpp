@@ -8,7 +8,7 @@
 
 namespace buildgl
 {
-    static void vertexBuild(long x, long y, long z)
+    void vertexBuild(long x, long y, long z)
     {
         Vec3 v = buildToGl(x, y, z);
         glVertex3f(v.x, v.y, v.z);
@@ -186,7 +186,7 @@ namespace buildgl
         glEnd();
     }
 
-    static void renderParallaxSky()
+    void renderParallaxSky()
     {
         const SkySelection sky = selectParallaxSky();
         if (!sky.valid) return;
@@ -458,7 +458,7 @@ namespace buildgl
         return out;
     }
 
-    static void renderSectorSurface(short sectnum, bool ceiling)
+    void renderSectorSurface(short sectnum, bool ceiling)
     {
         if (sectnum < 0 || sectnum >= numsectors) return;
         sectortype& sec = sector[sectnum];

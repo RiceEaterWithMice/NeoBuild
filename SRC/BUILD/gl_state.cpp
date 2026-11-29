@@ -67,6 +67,8 @@ namespace buildgl
 #define BUILDGL_FP_OFF_POT_BACKING 0
 #endif
 
+    static constexpr int FP_OFF_WIDTH = (BUILDGL_FP_OFF_WIDTH > 0) ? BUILDGL_FP_OFF_WIDTH : 320;
+    static constexpr int FP_OFF_HEIGHT = (BUILDGL_FP_OFF_HEIGHT > 0) ? BUILDGL_FP_OFF_HEIGHT : 200;
     static constexpr float Z_SCALE = 1.0f / BUILDGL_Z_SCALE_DIVISOR;
 
 
@@ -106,7 +108,7 @@ namespace buildgl
         int fpOffTexH = 0;
     } g;
 
-    static void syncClientSize(int width, int height, bool resetView)
+    void syncClientSize(int width, int height, bool resetView)
     {
         g.w = max(1, width);
         g.h = max(1, height);
@@ -123,33 +125,33 @@ namespace buildgl
             ::setview(0, 0, xdim - 1, ydim - 1);
     }
 
-    static Vec3 buildToGl(long x, long y, long z)
+    Vec3 buildToGl(long x, long y, long z)
     {
         return Vec3{ static_cast<float>(x) * XY_SCALE, static_cast<float>(-z) * Z_SCALE, static_cast<float>(y) * XY_SCALE };
     }
-    static double radFromBuildAngle(short ang)
+    double radFromBuildAngle(short ang)
     {
         return (static_cast<double>(ang & 2047) * 2.0 * PI) / 2048.0;
     }
-    static float shadeFactor(long shade)
+    float shadeFactor(long shade)
     {
         float f = 1.0f - static_cast<float>(shade) / 64.0f;
         if (f < 0.18f) f = 0.18f;
         if (f > 1.25f) f = 1.25f;
         return f;
     }
-    static void glColorShade(long shade, float alpha = 1.0f)
+    void glColorShade(long shade, float alpha = 1.0f)
     {
         const float f = shadeFactor(shade);
         glColor4f(f, f, f, alpha);
     }
 
-    static double clampDouble(double v, double lo, double hi)
+    double clampDouble(double v, double lo, double hi)
     {
         return (v < lo) ? lo : ((v > hi) ? hi : v);
     }
 
-    static double computeVerticalFovDegrees(double aspect)
+    double computeVerticalFovDegrees(double aspect)
     {
         aspect = clampDouble(aspect, 0.10, 10.0);
 
@@ -162,7 +164,7 @@ namespace buildgl
         return clampDouble(verticalFov * 180.0 / PI, 30.0, 120.0);
     }
 
-    static double horizToPitchSlope(long horiz, double verticalFovDegrees)
+    double horizToPitchSlope(long horiz, double verticalFovDegrees)
     {
         // globalhoriz is centered on 100 in the classic 320x200 view. Convert it
         // to a view slope using the actual vertical FOV instead of assuming a
@@ -171,12 +173,12 @@ namespace buildgl
         return (100.0 - static_cast<double>(horiz)) * (halfFovSlope / 100.0);
     }
 
-    static float clampFloat(float v, float lo, float hi)
+    float clampFloat(float v, float lo, float hi)
     {
         return (v < lo) ? lo : ((v > hi) ? hi : v);
     }
 
-    static signed char signedPicanmByte(short pic, int shift)
+    signed char signedPicanmByte(short pic, int shift)
     {
         if ((unsigned short)pic >= MAXTILES) return 0;
         return static_cast<signed char>((picanm[pic] >> shift) & 255);
@@ -235,7 +237,7 @@ namespace buildgl
         return clampFloat(density, 0.0f, BUILDGL_FOG_MAX_DENSITY);
     }
 
-    static void applySectorFog(short sectnum)
+    void applySectorFog(short sectnum)
     {
         const float density = fogDensityForSector(sectnum);
         if (density <= 0.0f)
@@ -265,13 +267,13 @@ namespace buildgl
 #define BUILDGL_AUTOMAP_VIRTUAL_HEIGHT 200.0
 #endif
 
-    static long scaleAutomapDeltaX(long x)
+    long scaleAutomapDeltaX(long x)
     {
         return static_cast<long>(std::lround(
             static_cast<double>(x) * static_cast<double>(max(1, g.w)) / BUILDGL_AUTOMAP_VIRTUAL_WIDTH));
     }
 
-    static long scaleAutomapDeltaY(long y)
+    long scaleAutomapDeltaY(long y)
     {
         return static_cast<long>(std::lround(
             static_cast<double>(y) * static_cast<double>(max(1, g.h)) / BUILDGL_AUTOMAP_VIRTUAL_HEIGHT));

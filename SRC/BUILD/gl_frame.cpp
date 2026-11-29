@@ -8,7 +8,7 @@
 
 namespace buildgl
 {
-    static void begin3D()
+    void begin3D()
     {
         if (!g.ready) createWindow(static_cast<int>(xdim), static_cast<int>(ydim), "Duke Nukem 3D");
         pump();
@@ -56,7 +56,7 @@ namespace buildgl
         g.maskedDrawn = false;
     }
 
-    static void renderOpaque()
+    void renderOpaque()
     {
         if (!g.frameActive || g.opaqueDrawn) return;
 
@@ -74,7 +74,7 @@ namespace buildgl
         g.opaqueDrawn = true;
     }
 
-    static void renderMasks()
+    void renderMasks()
     {
         if (!g.frameActive || g.maskedDrawn) return;
         renderWalls(true);
@@ -82,7 +82,7 @@ namespace buildgl
         g.maskedDrawn = true;
     }
 
-    static void begin2D()
+    void begin2D()
     {
         if (!g.ready) createWindow(static_cast<int>(xdim), static_cast<int>(ydim), "Duke Nukem 3D");
         wglMakeCurrent(g.hdc, g.hglrc);
@@ -104,7 +104,7 @@ namespace buildgl
         glEnable(GL_TEXTURE_2D);
         glEnable(GL_ALPHA_TEST);
     }
-    static void end2D()
+    void end2D()
     {
         glMatrixMode(GL_MODELVIEW);
         glPopMatrix();

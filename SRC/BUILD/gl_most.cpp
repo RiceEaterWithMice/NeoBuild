@@ -136,7 +136,7 @@ namespace buildgl
         return true;
     }
 
-    static bool mostProjectPortal(short sectnum, int wi, BuildMostSpan& out)
+    bool mostProjectPortal(short sectnum, int wi, BuildMostSpan& out)
     {
         if (!mostProjectWallBase(sectnum, wi, out))
             return false;
@@ -165,7 +165,7 @@ namespace buildgl
         return true;
     }
 
-    static void mostLoadState(const MostState& state)
+    void mostLoadState(const MostState& state)
     {
         const int width = mostActiveWidth();
         for (int x = 0; x < width; ++x)
@@ -175,7 +175,7 @@ namespace buildgl
         }
     }
 
-    static int mostCountOpenColumns(const MostState& state)
+    int mostCountOpenColumns(const MostState& state)
     {
         int count = 0;
         const int width = mostActiveWidth();
@@ -185,7 +185,7 @@ namespace buildgl
         return count;
     }
 
-    static bool mostRangeStillVisible(const MostState& state, const BuildMostSpan& span)
+    bool mostRangeStillVisible(const MostState& state, const BuildMostSpan& span)
     {
         if (!span.valid)
             return false;
@@ -214,7 +214,7 @@ namespace buildgl
         return false;
     }
 
-    static bool mostBuildChildThroughPortal(const MostState& parent, const BuildMostSpan& span, MostState& child)
+    bool mostBuildChildThroughPortal(const MostState& parent, const BuildMostSpan& span, MostState& child)
     {
         const int width = mostActiveWidth();
         for (int x = 0; x < width; ++x)
@@ -262,7 +262,7 @@ namespace buildgl
         return any;
     }
 
-    static void mostCopyState(const MostState& src, MostState& dst)
+    void mostCopyState(const MostState& src, MostState& dst)
     {
         const int width = mostActiveWidth();
         for (int x = 0; x < width; ++x)
@@ -272,7 +272,7 @@ namespace buildgl
         }
     }
 
-    static bool mostPortalIsCloseToView(int wi)
+    bool mostPortalIsCloseToView(int wi)
     {
         if (wi < 0 || wi >= numwalls)
             return false;
@@ -301,7 +301,7 @@ namespace buildgl
         return (cross * cross) <= (len2 * closeDist * closeDist);
     }
 
-    static bool mostWallIsMaskedPortalPair(int wi)
+    bool mostWallIsMaskedPortalPair(int wi)
     {
         if (wi < 0 || wi >= numwalls)
             return false;
@@ -354,7 +354,7 @@ namespace buildgl
             umost[x] = dmost[x];
     }
 
-    static void mostInitFullScreen(MostState& state)
+    void mostInitFullScreen(MostState& state)
     {
         const int width = mostActiveWidth();
         const short bottom = static_cast<short>(max(0L, ydim - 1));
@@ -369,7 +369,7 @@ namespace buildgl
         }
     }
 
-    static void mostInitFullScreen()
+    void mostInitFullScreen()
     {
         MostState state;
         mostInitFullScreen(state);

@@ -134,7 +134,7 @@ namespace buildgl
         }
     }
 
-    static bool haveScannedSectors()
+    bool haveScannedSectors()
     {
         const int nbytes = (numsectors + 7) >> 3;
         for (int i = 0; i < nbytes; ++i)
@@ -143,7 +143,7 @@ namespace buildgl
         return false;
     }
 
-    static bool sectorScanned(short sectnum)
+    bool sectorScanned(short sectnum)
     {
         if (sectnum < 0 || sectnum >= numsectors)
             return false;
@@ -385,7 +385,7 @@ namespace buildgl
         }
     }
 
-    static void renderWalls(bool transparent)
+    void renderWalls(bool transparent)
     {
         if (transparent)
         {

@@ -48,7 +48,7 @@ namespace buildgl
         return g.fpOffBuffer.data();
     }
 
-    static long fpOffCompatibility(void* source)
+    long fpOffCompatibility(void* source)
     {
         unsigned char* owned = ensureFpOffBuffer();
         g.fpOffDirtyThisFrame = true;
@@ -124,7 +124,7 @@ namespace buildgl
         }
     }
 
-    static void drawFpOffOverlayIfDirty()
+    void drawFpOffOverlayIfDirty()
     {
         if (!g.fpOffDirtyThisFrame || !g.ready) return;
 
@@ -164,7 +164,7 @@ namespace buildgl
         g.fpOffDirtyThisFrame = false;
     }
 
-    static void draw2DLine(long x1, long y1, long x2, long y2, unsigned char col)
+    void draw2DLine(long x1, long y1, long x2, long y2, unsigned char col)
     {
         begin2D();
         glDisable(GL_TEXTURE_2D);
