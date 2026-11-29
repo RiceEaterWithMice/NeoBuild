@@ -67,8 +67,6 @@ namespace buildgl
 #define BUILDGL_FP_OFF_POT_BACKING 0
 #endif
 
-    static constexpr int FP_OFF_WIDTH = (BUILDGL_FP_OFF_WIDTH > 0) ? BUILDGL_FP_OFF_WIDTH : 320;
-    static constexpr int FP_OFF_HEIGHT = (BUILDGL_FP_OFF_HEIGHT > 0) ? BUILDGL_FP_OFF_HEIGHT : 200;
     static constexpr float Z_SCALE = 1.0f / BUILDGL_Z_SCALE_DIVISOR;
 
 

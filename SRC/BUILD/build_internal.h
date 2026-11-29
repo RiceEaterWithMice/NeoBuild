@@ -8,6 +8,25 @@
 #include "build_common.h"
 
 // Engine globals that live in core.cpp but are shared across modules.
+    extern unsigned char basepalette[768];
+    extern bool basepalettevalid;
+    extern short umost[MAXXDIM];
+    extern short maskwall[MAXWALLSB];
+    extern long maskwallcnt;
+    extern linetype clipit[MAXCLIPNUM];
+    extern short clipobjectval[MAXCLIPNUM];
+    extern short clipsectorlist[MAXCLIPNUM];
+    extern short clipnum, clipsectnum;
+    extern short hitwalls[4];
+    extern long hitscangoalx, hitscangoaly;
+    extern long curbrightness;
+    extern long lastageclock;
+    extern char artfilename[260];
+    extern long numtilefiles;
+    extern long inpreparemirror, mirrorsx1, mirrorsx2, mirrorsy1, mirrorsy2;
+    extern long pointhighlight, linehighlight, highlightcnt, editstatus;
+    extern long permanentupdate, buffermode, origbuffermode, validmodecnt;
+
 extern long clipmoveboxtracenum;
 #define BUILDCACHE_MAXOBJECTS 9216
 struct cactype { long* hand; long leng; char* lock; };
@@ -52,6 +71,8 @@ namespace buildgl
     // Shared renderer constants.
     inline constexpr double PI = 3.1415926535897932384626433832795;
     inline constexpr float XY_SCALE = 1.0f / BUILDGL_XY_SCALE_DIVISOR;
+    inline constexpr int FP_OFF_WIDTH = (BUILDGL_FP_OFF_WIDTH > 0) ? BUILDGL_FP_OFF_WIDTH : 320;
+    inline constexpr int FP_OFF_HEIGHT = (BUILDGL_FP_OFF_HEIGHT > 0) ? BUILDGL_FP_OFF_HEIGHT : 200;
 
     // Renderer entry points shared across the renderer modules.
     void syncClientSize(int width, int height, bool resetView);
