@@ -28,10 +28,43 @@ foreach(OUT_CONFIG DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
     set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_${OUT_CONFIG} "${DUKE3DX_LIB_DIR}")
 endforeach()
 
+set(DUKE3DX_ENGINE_SOURCES
+    BUILD/build_common.h
+    BUILD/build_internal.h
+    BUILD/core.cpp
+    BUILD/file.cpp
+    BUILD/gl_state.cpp
+    BUILD/gl_window.cpp
+    BUILD/gl_geom.cpp
+    BUILD/gl_texture.cpp
+    BUILD/gl_sector.cpp
+    BUILD/gl_wall.cpp
+    BUILD/gl_sprite.cpp
+    BUILD/gl_frame.cpp
+    BUILD/gl_2d.cpp
+    BUILD/gl_most.cpp
+    BUILD/tables.cpp
+    BUILD/palette_load.cpp
+    BUILD/board.cpp
+    BUILD/engine.cpp
+    BUILD/sprites.cpp
+    BUILD/sector.cpp
+    BUILD/collision.cpp
+    BUILD/zrange.cpp
+    BUILD/view2d.cpp
+    BUILD/text2d.cpp
+    BUILD/screen2d.cpp
+    BUILD/palette_api.cpp
+    BUILD/util.cpp
+    BUILD/misc.cpp
+    BUILD/cache.cpp
+    BUILD/timer.cpp
+    BUILD/net.cpp
+)
+
 set(DUKE3DX_SOURCES
     ACTORS.CPP
     ANIMLIB.CPP
-    BUILD.CPP
     CONFIG.CPP
     GAME.CPP
     GAMEDEF.CPP
@@ -79,11 +112,12 @@ set(DUKE3DX_HEADERS
 
 add_executable(duke3dx
     ${DUKE3DX_SOURCES}
+    ${DUKE3DX_ENGINE_SOURCES}
     ${DUKE3DX_HEADERS}
 )
 
 add_executable(editor WIN32
-    BUILD.CPP
+    ${DUKE3DX_ENGINE_SOURCES}
     EDITOR.CPP
 )
 
