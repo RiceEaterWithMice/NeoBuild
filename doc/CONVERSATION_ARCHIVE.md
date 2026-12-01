@@ -143,3 +143,8 @@ The user then asked:
 > save the full conversation, memory, notes, and progress you do in a doc/ in the repo
 
 This documentation folder is the response to that request. Its scope and limitations are stated in the index because the full verbatim history of older conversations was not available in the active context.
+
+
+## Archive delivery record
+
+The archive requested in this conversation was added to the repository in five Markdown files under doc/ on branch docs/session-archive-and-project-memory. The initial documentation commit is 5be176ad16dff0efbf42279d510b94d8d6626b68. The docs-only pull request is PR #7: https://github.com/RiceEaterWithMice/NeoBuild/pull/7. It was open and unmerged at the time of writing. The files were fetched back from the branch and verified after creation.
