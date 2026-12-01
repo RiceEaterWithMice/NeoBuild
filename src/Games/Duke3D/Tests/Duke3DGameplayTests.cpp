@@ -1398,6 +1398,8 @@ static void TestWeaponVisualDefinitions()
     BuildGameImports imports = MakeGameImports(engine.GetImports());
     Duke3DPlayerController player;
     Require(player.Initialize(imports), "weapon visual player initializes");
+    Require(player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol),
+            "pistol can be selected for weapon visual validation");
     Duke3DActorSystem actors;
     Require(actors.Initialize(imports), "weapon visual actor system initializes");
     Duke3DWeaponSystem weapons;
