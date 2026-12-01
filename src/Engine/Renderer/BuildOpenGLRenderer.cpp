@@ -319,7 +319,7 @@ bool BuildOpenGLRenderer::ConfigureCamera(const BuildCamera &camera, bool reflec
     const double halfHeight = std::tan(verticalFov * 0.5) * nearPlane;
     const double halfWidth = halfHeight * aspect;
     const double horizon = static_cast<double>(std::clamp(camera.horizon, 0, 200)) / 200.0;
-    const double frustumTop = halfHeight * 2.0 * (1.0 - horizon);
+    const double frustumTop = halfHeight * 2.0 * horizon;
     const double frustumBottom = frustumTop - halfHeight * 2.0;
 
     glMatrixMode(GL_PROJECTION);
