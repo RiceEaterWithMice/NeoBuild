@@ -201,6 +201,8 @@ bool BuildPlatform::CreateWindow(const BuildWindowOptions &options, std::string 
 void BuildPlatform::DestroyWindow() noexcept
 {
 #if defined(BUILD_ENGINE_HAS_SDL2)
+    if (mouseCaptured_ && window_) SetMouseCapture(false);
+    mouseCaptured_ = false;
     if (window_ || graphicsContext_ || ownsSdl_) SDL_StopTextInput();
     if (graphicsContext_)
     {
@@ -334,18 +336,15 @@ bool BuildPlatform::SetMouseCapture(bool captured)
 {
 #if defined(BUILD_ENGINE_HAS_SDL2)
     if (!window_) return false;
+    if (mouseCaptured_ == captured) return true;
+
     SDL_Window *window = static_cast<SDL_Window *>(window_);
-    if (captured)
-    {
-        if (SDL_SetRelativeMouseMode(SDL_TRUE) != 0) return false;
-        SDL_SetWindowGrab(window, SDL_TRUE);
-        SDL_ShowCursor(SDL_DISABLE);
-    } else
-    {
-        SDL_SetRelativeMouseMode(SDL_FALSE);
-        SDL_SetWindowGrab(window, SDL_FALSE);
-        SDL_ShowCursor(SDL_ENABLE);
-    }
+    if (SDL_SetRelativeMouseMode(captured ? SDL_TRUE : SDL_FALSE) != 0)
+        return false;
+
+    SDL_SetWindowGrab(window, captured ? SDL_TRUE : SDL_FALSE);
+    SDL_ShowCursor(captured ? SDL_DISABLE : SDL_ENABLE);
+    mouseCaptured_ = captured;
     return true;
 #else
     (void)captured;
