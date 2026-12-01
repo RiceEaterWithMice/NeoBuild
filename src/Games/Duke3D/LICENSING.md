@@ -1,48 +1,64 @@
-# Duke3D module licensing record
+# Duke3D licensing notes
 
-## Source boundary
+## Original Duke3D source
 
-The supplied Duke3D v1.5 archive identifies the original game source as GPL
-software. Its `README.TXT` says the original game data files remain under
-3D Realms' separate terms and must not be redistributed. The source-file
-headers in `source/` state GPL version 2 or, at the recipient's choice, any
-later version.
+The Duke3D v1.5 release says its game source is covered by the GNU GPL
+version 2 or, at your choice, a later version. Its README also says that the
+original game data is still owned by 3D Realms and must not be redistributed
+without separate permission.
 
-This module contains new C++ code written for the BuildGameSDK. No original
-Duke3D source file, original game script, map, ART archive, sound, music or
-other game data is copied into this directory. The archive was used to confirm
-its release terms and to identify the size and broad parts of the porting task;
-its game implementation files were not used as a code template.
+The menu, status bar, player and tile-name files in that release were used to
+check how the original game behaves and which ART tile numbers it uses. The
+C++ files in this module were written for BuildGameSDK. This work did not copy
+original C source files, CON scripts, maps, ART files, sounds, music or other
+game assets into the module.
 
-This record does not certify a formal clean-room process. The same work session
-had access to the archive's file inventory and licensing notices. A strict
-clean-room process would keep the implementation author away from the original
-source and give them only a separately prepared behavior and format
-specification. For a commercial release, keep that separation and the review
-record documented.
+This is not a formal clean-room record: the person making these changes read
+the original source directly. Do not describe this work as clean-room
+development. Keep the source reference and this note with the project so a
+reviewer can see what was consulted.
 
-## Dual-licensing requirements
+## Ken Silverman's BUILD code
 
-The engine archive contains a GPL version 3 license document at
-`.github/LICENSE.md`, but it does not contain a clear root-level licensing
-policy or a contributor-rights policy. Confirm the intended scope of that
-license before publishing this module.
+The Duke3D archive also contains a separate BUILD editor source file named
+`SRC/BUILD.C`. Its header points to a separate `BUILDLIC.TXT` for its terms.
+The copy of the archive in the repository does not include that license file,
+so its terms cannot be checked from the supplied copy.
 
-A separate commercial license can be offered only for code whose copyright
-the commercial licensor controls. Before enabling dual licensing:
+The Duke3D work in this branch does not copy code from `SRC/BUILD.C`. Do not
+copy, adapt or ship that file, or other Ken Silverman files with unclear terms,
+until the correct license is found and reviewed. The Duke3D README credits
+Ken for allowing some BUILD source to be included in that release; that is not
+a blanket license for every BUILD file or for a new commercial use.
 
-1. Identify the copyright holder for every project-owned file.
-2. Obtain contributor copyright assignments or a signed agreement that gives
-the project owner the rights needed to offer a commercial license.
-3. Keep third-party code and its required notices under its own license.
-4. Keep original Duke3D source and original game data out of this module unless
-   you have separate permission and have completed a license review.
-5. Publish the exact commercial license terms and a clear per-file license
-   notice. Do not use an undefined `LicenseRef` as a substitute for those terms.
-6. Have a software licensing lawyer review the final distribution, especially
-   the relationship between the game DLL, the GPL-licensed engine and any
-   bundled third-party libraries.
+## Dual licensing the project
 
-The current implementation should be treated as project code under the
-project's confirmed license. This file is a licensing record, not a commercial
-license grant and not legal advice.
+The repository has GPL version 3 text at `.github/LICENSE.md`, but there is
+no root `LICENSE` file or simple file-by-file license policy. Confirm which
+project files that GPL text is meant to cover before making a release. A file
+inside `.github` does not, by itself, make the licensing of every source file
+clear.
+
+To offer a commercial license as well as a free license:
+
+1. Make a list of every project file and who owns its copyright.
+2. Get a signed agreement from each contributor that gives the project owner
+   the rights needed to offer both licenses. A note saying that someone
+   contributed code is not the same as permission to relicense it.
+3. Keep SDL2, Dear ImGui, OpenAL Soft and other third-party code under their
+   own licenses and keep their notices with them.
+4. Keep the original Duke3D data separate. The GPL on the game source does not
+   give permission to sell or redistribute the original art, maps, music or
+   sounds.
+5. Find and review the separate BUILD license before using any Ken-authored
+   source. Do not guess what its terms say.
+6. Publish the exact commercial terms and a clear license notice for each
+   part of the product. Have a software lawyer review how the game DLL, engine
+   and third-party libraries are distributed together.
+
+A commercial license can only cover code whose rights the seller controls.
+Offering a second license does not cancel GPL rights already given to people
+who received the code.
+
+This file records the source checks made for this module. It is not a license
+grant or legal advice.
