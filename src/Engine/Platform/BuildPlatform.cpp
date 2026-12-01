@@ -249,6 +249,13 @@ bool BuildPlatform::PollEvents(std::vector<BuildInputEvent> &events)
             case SDL_WINDOWEVENT:
                 if (nativeEvent.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
                 {
+                    if (mouseCaptured_)
+                    {
+                        SDL_SetRelativeMouseMode(SDL_FALSE);
+                        SDL_SetWindowGrab(static_cast<SDL_Window *>(window_), SDL_FALSE);
+                        SDL_ShowCursor(SDL_ENABLE);
+                        mouseCaptured_ = false;
+                    }
                     event.type = BuildInputEventType::FocusLost;
                 } else if (nativeEvent.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
                     nativeEvent.window.event == SDL_WINDOWEVENT_RESIZED)
