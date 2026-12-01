@@ -221,7 +221,10 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
                 game.OnResize(static_cast<std::uint32_t>(event.width),
                               static_cast<std::uint32_t>(event.height));
             }
-            if (!overlayConsumed) game.HandleInput(event);
+            // Window focus events must reach the game even while the console owns input.
+            if (!overlayConsumed || event.type == BuildInputEventType::FocusLost ||
+                event.type == BuildInputEventType::FocusGained)
+                game.HandleInput(event);
         }
         if (quitRequested_) break;
 
