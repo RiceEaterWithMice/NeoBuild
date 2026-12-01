@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Duke3DPlayerState.h"
+#include "Duke3DSoundBank.h"
 #include <SDK/BuildGame.h>
 
 #include <cstddef>
@@ -78,7 +79,7 @@ struct Duke3DActorDefinition
 class Duke3DActorSystem final
 {
 public:
-    bool Initialize(const BuildGameImports &imports);
+    bool Initialize(const BuildGameImports &imports, Duke3DSoundBank *sounds = nullptr);
     void Shutdown() noexcept;
 
     bool RegisterDefinition(const Duke3DActorDefinition &definition);
@@ -153,6 +154,7 @@ private:
     void RemoveActorFromWorld(Actor &actor) noexcept;
 
     const BuildGameImports *imports_ = nullptr;
+    Duke3DSoundBank *sounds_ = nullptr;
     std::unordered_map<std::int32_t, Duke3DActorDefinition> definitions_;
     std::vector<Actor> actors_;
     std::vector<Projectile> projectiles_;

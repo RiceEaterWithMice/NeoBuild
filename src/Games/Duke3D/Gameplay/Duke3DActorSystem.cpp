@@ -46,12 +46,13 @@ bool ParseActorRole(const std::string &name, Duke3DActorRole &role)
 }
 }
 
-bool Duke3DActorSystem::Initialize(const BuildGameImports &imports)
+bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundBank *sounds)
 {
     if (!imports.world || !imports.geometry || !imports.sprites)
         return false;
 
     imports_ = &imports;
+    sounds_ = sounds;
     actors_.clear();
     projectiles_.clear();
     impacts_.clear();
@@ -117,6 +118,7 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports)
 void Duke3DActorSystem::Shutdown() noexcept
 {
     imports_ = nullptr;
+    sounds_ = nullptr;
     definitions_.clear();
     actors_.clear();
     projectiles_.clear();
@@ -205,12 +207,12 @@ bool Duke3DActorSystem::ApplyDamage(std::size_t spriteIndex,
         actor->effectRemaining = 0.0;
         RemoveActorFromWorld(*actor);
         ++killCount_;
-        if (imports_->audio) imports_->audio->Play("enemy_death");
+        if (sounds_) sounds_->Play("enemy_death");
     } else
     {
         actor->state = Duke3DActorState::Pain;
         actor->stateTimer = definition ? definition->painDuration : 0.2;
-        if (imports_->audio) imports_->audio->Play("enemy_pain");
+        if (sounds_) sounds_->Play("enemy_pain");
     }
     return true;
 }
@@ -552,7 +554,7 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
             } else if (definition->contactDamage > 0)
             {
                 player.Damage(definition->contactDamage, Duke3DDamageType::Melee);
-                if (imports_->audio) imports_->audio->Play("player_pain");
+                if (sounds_) sounds_->Play("player_pain");
                 actor.attackCooldown = definition->attackInterval;
             }
         }
@@ -616,7 +618,7 @@ void Duke3DActorSystem::LaunchProjectile(const Actor &actor,
         ? static_cast<std::int32_t>(std::ceil(definition.projectileDamage * 1.5))
         : definition.projectileDamage;
     projectile.impactTile = definition.impactTile;
-    if (imports_->audio) imports_->audio->Play("enemy_fire");
+    if (sounds_) sounds_->Play("enemy_fire");
     if (definition.projectileTile >= 0)
         projectile.spriteIndex = AcquireProjectileSprite(definition.projectileTile,
             projectile.position, projectile.sector);
@@ -675,7 +677,7 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
         if (hitPlayer)
         {
             player.Damage(projectile.damage, Duke3DDamageType::Projectile);
-            if (imports_->audio) imports_->audio->Play("player_pain");
+            if (sounds_) sounds_->Play("player_pain");
             impactPosition = { nearestX, nearestY, nearestZ };
             impacted = true;
         } else if (hit.hit)
@@ -691,7 +693,7 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
         if (impacted)
         {
             projectile.active = false;
-            if (imports_->audio) imports_->audio->Play("enemy_impact");
+            if (sounds_) sounds_->Play("enemy_impact");
             if (projectile.spriteIndex >= 0 && projectile.impactTile >= 0)
             {
                 BuildSprite *visual = imports_->sprites->Get(

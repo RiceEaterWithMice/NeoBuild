@@ -1,6 +1,7 @@
 #pragma once
 
 #include <SDK/BuildGame.h>
+#include "Duke3DSoundBank.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -27,7 +28,8 @@ public:
 
     bool Initialize(const BuildGameImports &imports,
                     Duke3DPlayerController &player,
-                    Duke3DWorldInteraction &interactions);
+                    Duke3DWorldInteraction &interactions,
+                    Duke3DSoundBank *sounds = nullptr);
     void Shutdown() noexcept;
     bool RegisterWallMover(std::int16_t lotag, std::int16_t hitag,
                            std::int32_t wallIndex, double moveX,
@@ -84,6 +86,7 @@ private:
     const BuildGameImports *imports_ = nullptr;
     Duke3DPlayerController *player_ = nullptr;
     Duke3DWorldInteraction *interactions_ = nullptr;
+    Duke3DSoundBank *sounds_ = nullptr;
     std::vector<Rule> rules_;
     std::vector<WallMotion> wallMotions_;
     std::vector<double> hazardCooldowns_;

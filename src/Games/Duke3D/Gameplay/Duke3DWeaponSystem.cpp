@@ -36,7 +36,8 @@ constexpr std::size_t WeaponCount = static_cast<std::size_t>(Duke3DWeapon::Count
 bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
                                     Duke3DPlayerController &player,
                                     Duke3DActorSystem &actors,
-                                    Duke3DWorldObjectSystem *worldObjects)
+                                    Duke3DWorldObjectSystem *worldObjects,
+                                     Duke3DSoundBank *sounds)
 {
     if (!imports.world || !imports.geometry) return false;
 
@@ -44,6 +45,7 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     player_ = &player;
     actors_ = &actors;
     worldObjects_ = worldObjects;
+    sounds_ = sounds;
     projectiles_.clear();
     impacts_.clear();
     visuals_.assign(WeaponCount, WeaponVisual{});
@@ -65,6 +67,7 @@ void Duke3DWeaponSystem::Shutdown() noexcept
     player_ = nullptr;
     actors_ = nullptr;
     worldObjects_ = nullptr;
+    sounds_ = nullptr;
     visuals_.clear();
     fireCooldown_ = 0.0;
     fireAnimationRemaining_ = 0.0;
@@ -793,7 +796,7 @@ void Duke3DWeaponSystem::ShowImpact(Projectile &projectile,
 
 void Duke3DWeaponSystem::PlaySound(const std::string &name, const char *fallback) noexcept
 {
-    if (!imports_ || !imports_->audio || name.empty()) return;
-    if (!imports_->audio->Play(name) && fallback && name != fallback)
-        imports_->audio->Play(fallback);
+    if (!sounds_ || name.empty()) return;
+    if (!sounds_->Play(name) && fallback && name != fallback)
+        sounds_->Play(fallback);
 }
