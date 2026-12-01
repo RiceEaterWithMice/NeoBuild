@@ -1160,6 +1160,15 @@ static void TestGameFlowAndMenu()
                 menu.GetSelectedDifficulty() == 2,
             "skill selection starts a new game at the chosen difficulty");
 
+    menu.OpenMain(false);
+    for (int index = 0; index < 4; ++index) menu.HandleInput(down);
+    menu.HandleInput(enter);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Help,
+            "main menu opens its Help screen");
+    menu.HandleInput(escape);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
+            "Escape returns from Help to the main menu");
+
     menu.OpenPause();
     menu.HandleInput(down);
     Require(menu.GetSelection() == 1, "pause menu moves selection down");
