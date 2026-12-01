@@ -175,7 +175,10 @@ bool BuildDebugOverlay::ProcessEvent(const BuildInputEvent &event)
         else if (event.key == BuildKey::LeftAlt || event.key == BuildKey::RightAlt)
             io.AddKeyEvent(ImGuiMod_Alt, pressed);
 
-        if (pressed && !event.repeat && event.key == BuildKey::Grave)
+        // Some keyboard layouts report the key as text rather than the Grave enum.
+        const bool graveKey = event.key == BuildKey::Grave ||
+            event.keyCode == 96 || event.keyCode == 126;
+        if (pressed && !event.repeat && graveKey)
         {
             ToggleConsole();
             focusCommandInput_ = consoleOpen_;
