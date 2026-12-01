@@ -81,6 +81,58 @@ bool Duke3DPickupSystem::Initialize(const BuildGameImports &imports)
     definitions_.clear();
     collectedCount_ = 0;
 
+    // These common item tiles work out of the box. The text file below can
+    // replace any of them or add items for custom maps.
+    RegisterDefinition({ 53, Duke3DPickupKind::Health, 30, 0 });
+    RegisterDefinition({ 100, Duke3DPickupKind::Health, 50, 0 });
+    RegisterDefinition({ 51, Duke3DPickupKind::Health, 10, 0 });
+    RegisterDefinition({ 52, Duke3DPickupKind::Health, 20, 0 });
+    RegisterDefinition({ 54, Duke3DPickupKind::Armor, 50, 0 });
+    RegisterDefinition({ 40, Duke3DPickupKind::Ammo, 12,
+                         static_cast<std::int32_t>(Duke3DAmmo::Bullets) });
+    RegisterDefinition({ 49, Duke3DPickupKind::Ammo, 10,
+                         static_cast<std::int32_t>(Duke3DAmmo::Shells) });
+    RegisterDefinition({ 44, Duke3DPickupKind::Ammo, 5,
+                         static_cast<std::int32_t>(Duke3DAmmo::Rockets) });
+    RegisterDefinition({ 47, Duke3DPickupKind::Ammo, 5,
+                         static_cast<std::int32_t>(Duke3DAmmo::PipeBombs) });
+    RegisterDefinition({ 45, Duke3DPickupKind::Ammo, 20,
+                         static_cast<std::int32_t>(Duke3DAmmo::ShrinkerCells) });
+    RegisterDefinition({ 42, Duke3DPickupKind::Ammo, 30,
+                         static_cast<std::int32_t>(Duke3DAmmo::DevastatorRounds) });
+    RegisterDefinition({ 37, Duke3DPickupKind::Ammo, 20,
+                         static_cast<std::int32_t>(Duke3DAmmo::FreezerCells) });
+
+    RegisterDefinition({ 21, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::Pistol) });
+    RegisterDefinition({ 28, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::Shotgun) });
+    RegisterDefinition({ 22, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::Chaingun) });
+    RegisterDefinition({ 23, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::RPG) });
+    RegisterDefinition({ 26, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::PipeBomb) });
+    RegisterDefinition({ 25, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::Shrinker) });
+    RegisterDefinition({ 29, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::Devastator) });
+    RegisterDefinition({ 27, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::TripMine) });
+    RegisterDefinition({ 24, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::FreezeRay) });
+
+    RegisterDefinition({ 55, Duke3DPickupKind::Inventory, 1,
+                         static_cast<std::int32_t>(Duke3DInventoryItem::Steroids) });
+    RegisterDefinition({ 57, Duke3DPickupKind::Inventory, 1,
+                         static_cast<std::int32_t>(Duke3DInventoryItem::Jetpack) });
+    RegisterDefinition({ 56, Duke3DPickupKind::Inventory, 1,
+                         static_cast<std::int32_t>(Duke3DInventoryItem::ScubaGear) });
+    RegisterDefinition({ 59, Duke3DPickupKind::Inventory, 1,
+                         static_cast<std::int32_t>(Duke3DInventoryItem::NightVision) });
+    RegisterDefinition({ 61, Duke3DPickupKind::Inventory, 1,
+                         static_cast<std::int32_t>(Duke3DInventoryItem::ProtectiveBoots) });
+
     std::string definitionText;
     if (!Duke3DReadTextFile(imports, "DUKE3D.PICKUPS", definitionText))
         return true;
