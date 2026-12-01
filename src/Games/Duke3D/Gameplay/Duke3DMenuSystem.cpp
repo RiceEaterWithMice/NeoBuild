@@ -8,6 +8,7 @@
 #include <array>
 #include <iterator>
 #include <cmath>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -25,9 +26,12 @@ void DrawMenuTile(BuildGameView &view, BuildAssetManager *assets,
                   float scale, float maximumWidth = 0.0f,
                   float maximumHeight = 0.0f)
 {
-    if (!assets) return;
+    if (!assets)
+        throw std::runtime_error("Duke3D menu requires the asset manager");
     const BuildTile *tile = assets->GetTile(tileIndex);
-    if (!tile || tile->width == 0 || tile->height == 0) return;
+    if (!tile || tile->width == 0 || tile->height == 0)
+        throw std::runtime_error("Duke3D menu is missing required ART tile " +
+                                 std::to_string(tileIndex));
 
     float width = static_cast<float>(tile->width) * scale;
     float height = static_cast<float>(tile->height) * scale;
