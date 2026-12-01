@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <vector>
 #include <thread>
 #include <chrono>
@@ -1228,39 +1229,38 @@ static void TestLongStepStaysInsideRoom(BuildEngine &engine)
 int main()
 {
     std::cerr << "[engine-tests] enter main\n";
-    BuildEngine first;
+    auto first = std::make_unique<BuildEngine>();
     std::cerr << "[engine-tests] first engine constructed\n";
-    BuildEngine second;
+    auto second = std::make_unique<BuildEngine>();
     std::cerr << "[engine-tests] second engine constructed\n";
-    assert(first.ConfigureRenderer(nullptr));
+    assert(first->ConfigureRenderer(nullptr));
     std::cerr << "[engine-tests] first renderer configured\n";
-    assert(second.ConfigureRenderer(nullptr));
+    assert(second->ConfigureRenderer(nullptr));
     std::cerr << "[engine-tests] second renderer configured\n";
-    assert(first.Initialize());
+    assert(first->Initialize());
     std::cerr << "[engine-tests] first engine initialized\n";
-    assert(second.Initialize());
+    assert(second->Initialize());
     std::cerr << "[engine-tests] second engine initialized\n";
-    assert(&first.GetWorld() != &second.GetWorld());
+    assert(&first->GetWorld() != &second->GetWorld());
     std::cerr << "[engine-tests] engine worlds checked\n";
 
-    std::cerr << "[engine-tests] TestEngineOwnershipAndGeometry\n";
-    TestEngineOwnershipAndGeometry(first);
+    TestEngineOwnershipAndGeometry(*first);
     std::cerr << "[engine-tests] TestVoxelAssets\n";
-    TestVoxelAssets(first);
+    TestVoxelAssets(*first);
     std::cerr << "[engine-tests] TestTimerScheduler\n";
-    TestTimerScheduler(first);
+    TestTimerScheduler(*first);
     std::cerr << "[engine-tests] TestOverlayAndTileOperations\n";
-    TestOverlayAndTileOperations(first);
+    TestOverlayAndTileOperations(*first);
     std::cerr << "[engine-tests] TestInputSystem\n";
-    TestInputSystem(first);
+    TestInputSystem(*first);
     std::cerr << "[engine-tests] TestConsole\n";
-    TestConsole(first);
+    TestConsole(*first);
     std::cerr << "[engine-tests] TestReliableUdpNetwork\n";
     TestReliableUdpNetwork();
     std::cerr << "[engine-tests] TestGroupArchives\n";
-    TestGroupArchives(first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
+    TestGroupArchives(*first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
     std::cerr << "[engine-tests] TestCaseInsensitiveLookup\n";
-    TestCaseInsensitiveLookup(first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
+    TestCaseInsensitiveLookup(*first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
     std::cerr << "[engine-tests] TestLzwBlocksAndRecordStreams\n";
     TestLzwBlocksAndRecordStreams();
     std::cerr << "[engine-tests] TestGeometryUtilities\n";
@@ -1268,37 +1268,37 @@ int main()
     std::cerr << "[engine-tests] TestGameManifest\n";
     TestGameManifest(std::filesystem::temp_directory_path() / "build_engine_game_manifest_tests");
 
-    BuildEngine collisionEngine;
-    assert(collisionEngine.ConfigureRenderer(nullptr));
-    assert(collisionEngine.Initialize());
+    auto collisionEngine = std::make_unique<BuildEngine>();
+    assert(collisionEngine->ConfigureRenderer(nullptr));
+    assert(collisionEngine->Initialize());
     std::cerr << "[engine-tests] TestPortalVisibilityAndCollision\n";
-    TestPortalVisibilityAndCollision(collisionEngine);
+    TestPortalVisibilityAndCollision(*collisionEngine);
     std::cerr << "[engine-tests] TestLongStepStaysInsideRoom\n";
-    TestLongStepStaysInsideRoom(collisionEngine);
-    collisionEngine.Shutdown();
+    TestLongStepStaysInsideRoom(*collisionEngine);
+    collisionEngine->Shutdown();
 
     const std::filesystem::path directory = std::filesystem::temp_directory_path() / "build_engine_v2_tests";
     std::filesystem::create_directories(directory);
     std::cerr << "[engine-tests] TestViewRendererIntegration\n";
     TestViewRendererIntegration(directory);
     std::cerr << "[engine-tests] TestArtArchive\n";
-    TestArtArchive(first, directory);
+    TestArtArchive(*first, directory);
     std::cerr << "[engine-tests] TestPaletteFiles\n";
-    TestPaletteFiles(first, directory);
+    TestPaletteFiles(*first, directory);
     std::cerr << "[engine-tests] TestMapRoundTripAndPreservedAssets\n";
-    TestMapRoundTripAndPreservedAssets(first, directory);
+    TestMapRoundTripAndPreservedAssets(*first, directory);
 
-    assert(first.GetExports().cache->Insert("test", std::vector<std::uint8_t>{ 1, 2, 3 }));
-    const auto cached = first.GetExports().cache->Find("test");
+    assert(first->GetExports().cache->Insert("test", std::vector<std::uint8_t>{ 1, 2, 3 }));
+    const auto cached = first->GetExports().cache->Find("test");
     assert(cached && cached->size() == 3);
 
-    first.Shutdown();
-    assert(!first.IsInitialized());
-    assert(first.Initialize());
+    first->Shutdown();
+    assert(!first->IsInitialized());
+    assert(first->Initialize());
     std::vector<std::uint8_t> unmountedData;
-    assert(!first.GetExports().fileSystem->ReadGroupEntry("ASSET.DAT", unmountedData));
-    assert(second.IsInitialized());
-    second.Shutdown();
+    assert(!first->GetExports().fileSystem->ReadGroupEntry("ASSET.DAT", unmountedData));
+    assert(second->IsInitialized());
+    second->Shutdown();
     std::error_code error;
     std::filesystem::remove_all(directory, error);
     std::filesystem::remove_all(std::filesystem::temp_directory_path() / "build_engine_game_manifest_tests", error);
