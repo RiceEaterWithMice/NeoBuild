@@ -83,6 +83,7 @@ public:
     void Shutdown() noexcept;
 
     bool RegisterDefinition(const Duke3DActorDefinition &definition);
+    void SetDifficulty(std::uint8_t difficulty) noexcept;
     std::size_t BuildActorsFromMap();
     bool ApplyDamage(std::size_t spriteIndex, std::int32_t amount) noexcept;
     bool ApplyEffect(std::size_t spriteIndex, Duke3DActorEffect effect,
@@ -109,6 +110,7 @@ private:
     {
         std::size_t spriteIndex = 0;
         std::int32_t health = 0;
+        std::int32_t maximumHealth = 0;
         double attackCooldown = 0.0;
         double stateTimer = 0.0;
         double effectRemaining = 0.0;
@@ -160,4 +162,5 @@ private:
     std::vector<Projectile> projectiles_;
     std::vector<ImpactEffect> impacts_;
     std::size_t killCount_ = 0;
+    std::uint8_t difficulty_ = 1;
 };
