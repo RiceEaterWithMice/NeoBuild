@@ -706,7 +706,9 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
 
 void Duke3DGame::FixedUpdate(double deltaSeconds)
 {
-    if (!imports_ || !initialized_) return;
+    if (!imports_ || !initialized_ || !sessionStarted_ || menu_.IsOpen()) return;
+    // Relative mouse input is enabled only while the player is in the level.
+    imports_->view->SetMouseCapture(true);
     const bool wasPlayingDemo =
         replay_.GetMode() == Duke3DReplaySystem::Mode::Playback;
     if (wasPlayingDemo)
@@ -781,7 +783,7 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
 void Duke3DGame::Update(double deltaSeconds)
 {
     (void)deltaSeconds;
-    if (!imports_ || !initialized_ ||
+    if (!imports_ || !initialized_ || !sessionStarted_ || menu_.IsOpen() ||
         gameFlow_.GetState() != Duke3DGameFlow::State::Playing ||
         episode_.GetStage() != Duke3DEpisodeSystem::Stage::Playing)
         return;
@@ -796,15 +798,23 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
         context.RequestQuit();
         requestQuit_ = false;
     }
-    hud_.Render(*imports_, player_.GetState(), showAutomap_, scripts_.GetMessage(),
-                &weapons_, player_.GetDamageFlashAlpha(), player_.GetDamageFlashColor());
-    if (gameFlow_.GetState() == Duke3DGameFlow::State::Paused)
+
+    if (sessionStarted_)
+        hud_.Render(*imports_, player_.GetState(), showAutomap_, scripts_.GetMessage(),
+                    &weapons_, player_.GetDamageFlashAlpha(), player_.GetDamageFlashColor());
+
+    if (menu_.IsOpen())
     {
-        menu_.Render(*imports_->view, imports_->world->viewport.width,
+        const std::int32_t lives = sessionStarted_ ? player_.GetState().GetLives() : 3;
+        const std::int32_t score = sessionStarted_ ? player_.GetState().GetScore() : 0;
+        menu_.Render(*imports_->view, imports_->assets,
+                     imports_->world->viewport.width,
                      imports_->world->viewport.height, settings_,
-                     player_.GetState().GetLives(), player_.GetState().GetScore());
+                     lives, score, menuMessage_);
         return;
     }
+
+    if (!sessionStarted_) return;
     if (gameFlow_.GetState() == Duke3DGameFlow::State::Dying ||
         gameFlow_.GetState() == Duke3DGameFlow::State::GameOver)
     {
@@ -850,9 +860,9 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
 
 bool Duke3DGame::SaveGame(const std::string &path, std::string *error) const
 {
-    if (!imports_ || !initialized_)
+    if (!imports_ || !initialized_ || !sessionStarted_)
     {
-        if (error) *error = "game is not running";
+        if (error) *error = "there is no active game to save";
         return false;
     }
     return saveSystem_.Save(*imports_, player_.GetState(), actors_, interactions_,
@@ -863,17 +873,35 @@ bool Duke3DGame::LoadGame(const std::string &path, std::string *error)
 {
     if (!imports_ || !initialized_)
     {
-        if (error) *error = "game is not running";
+        if (error) *error = "game is not initialized";
         return false;
     }
+
+    std::string savedMap;
+    if (!saveSystem_.GetMapName(*imports_, path, savedMap, error))
+        return false;
+
+    // A save can be opened from the main menu, so load its map before applying
+    // the rest of the saved player and level state.
+    if (!sessionStarted_ || savedMap != imports_->world->mapName)
+    {
+        if (!StartMap(savedMap))
+        {
+            if (error) *error = "could not load the map stored in the save: " + savedMap;
+            return false;
+        }
+    }
+
     if (!saveSystem_.Load(*imports_, player_.GetMutableState(), actors_,
-                          interactions_, pickups_, scripts_, worldSimulation_, worldObjects_, episode_, path, error))
+                          interactions_, pickups_, scripts_, worldSimulation_,
+                          worldObjects_, episode_, path, error))
         return false;
 
     weapons_.ResetTransientState();
     actors_.ResetTransientState();
     observedKillCount_ = actors_.GetKillCount();
     observedPickupCount_ = pickups_.GetCollectedCount();
+    sessionStarted_ = true;
     return true;
 }
 
