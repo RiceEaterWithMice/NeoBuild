@@ -23,7 +23,7 @@
 
 namespace
 {
-constexpr std::uint32_t SaveVersion = 8;
+constexpr std::uint32_t SaveVersion = 7;
 constexpr std::size_t MaximumSaveSize = 32u * 1024u * 1024u;
 constexpr std::uint32_t MaximumVariableCount = 64;
 constexpr std::uint32_t MaximumActorCount = 4096;
@@ -206,7 +206,6 @@ void WriteSprite(ByteWriter &writer, const BuildSprite &sprite)
     writer.I32(sprite.extra);
     writer.I32(sprite.voxelAsset);
     writer.Double(sprite.voxelScale);
-    writer.U8(sprite.renderHidden ? 1 : 0);
 }
 
 bool ReadSprite(ByteReader &reader, BuildSprite &sprite)
@@ -215,7 +214,6 @@ bool ReadSprite(ByteReader &reader, BuildSprite &sprite)
     std::int32_t xOffset = 0, yOffset = 0, angle = 0, owner = 0;
     std::int32_t xVelocity = 0, yVelocity = 0, zVelocity = 0;
     std::int32_t lotag = 0, hitag = 0, extra = 0, voxelAsset = 0;
-    std::uint8_t renderHidden = 0;
     if (!reader.Double(sprite.position.x) || !reader.Double(sprite.position.y) ||
         !reader.Double(sprite.position.z) || !reader.I32(sector) ||
         !reader.I32(status) || !reader.I32(texture) || !reader.U16(sprite.flags) ||
@@ -226,8 +224,7 @@ bool ReadSprite(ByteReader &reader, BuildSprite &sprite)
         !reader.I32(xVelocity) || !reader.I32(yVelocity) ||
         !reader.I32(zVelocity) || !reader.I32(lotag) || !reader.I32(hitag) ||
         !reader.I32(extra) || !reader.I32(voxelAsset) ||
-        !reader.Double(sprite.voxelScale) || !reader.U8(renderHidden) ||
-        renderHidden > 1)
+        !reader.Double(sprite.voxelScale))
         return false;
 
     if (sector < INT16_MIN || sector > INT16_MAX || status < INT16_MIN || status > INT16_MAX ||
@@ -255,7 +252,6 @@ bool ReadSprite(ByteReader &reader, BuildSprite &sprite)
     sprite.hitag = static_cast<std::int16_t>(hitag);
     sprite.extra = static_cast<std::int16_t>(extra);
     sprite.voxelAsset = voxelAsset;
-    sprite.renderHidden = renderHidden != 0;
     return true;
 }
 
