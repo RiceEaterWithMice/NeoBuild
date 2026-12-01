@@ -5,6 +5,7 @@
 #include <Core/BuildWorld.h>
 
 #include <algorithm>
+#include <stdexcept>
 #include <string>
 
 namespace
@@ -15,71 +16,6 @@ constexpr std::uint32_t HealthBoxTile = 30;
 constexpr std::uint32_t InventoryBoxTile = 33;
 constexpr std::uint32_t AmmoBoxTile = 31;
 constexpr std::uint32_t CrosshairTile = 2523;
-
-const char *GetWeaponName(Duke3DWeapon weapon) noexcept
-{
-    switch (weapon)
-    {
-    case Duke3DWeapon::Kick: return "KICK";
-    case Duke3DWeapon::Pistol: return "PISTOL";
-    case Duke3DWeapon::Shotgun: return "SHOTGUN";
-    case Duke3DWeapon::Chaingun: return "CHAINGUN";
-    case Duke3DWeapon::RPG: return "RPG";
-    case Duke3DWeapon::PipeBomb: return "PIPE BOMB";
-    case Duke3DWeapon::Shrinker: return "SHRINKER";
-    case Duke3DWeapon::Devastator: return "DEVASTATOR";
-    case Duke3DWeapon::TripMine: return "TRIP MINE";
-    case Duke3DWeapon::FreezeRay: return "FREEZE RAY";
-    case Duke3DWeapon::Expander: return "EXPANDER";
-    default: return "UNKNOWN";
-    }
-}
-
-std::string BuildAmmoStatus(const Duke3DPlayerState &player)
-{
-    return "AMMO B:" + std::to_string(player.GetAmmo(Duke3DAmmo::Bullets)) +
-        " S:" + std::to_string(player.GetAmmo(Duke3DAmmo::Shells)) +
-        " R:" + std::to_string(player.GetAmmo(Duke3DAmmo::Rockets)) +
-        " P:" + std::to_string(player.GetAmmo(Duke3DAmmo::PipeBombs)) +
-        " SH:" + std::to_string(player.GetAmmo(Duke3DAmmo::ShrinkerCells)) +
-        " D:" + std::to_string(player.GetAmmo(Duke3DAmmo::DevastatorRounds)) +
-        " M:" + std::to_string(player.GetAmmo(Duke3DAmmo::TripMines)) +
-        " F:" + std::to_string(player.GetAmmo(Duke3DAmmo::FreezerCells)) +
-        " E:" + std::to_string(player.GetAmmo(Duke3DAmmo::ExpanderCells));
-}
-
-std::string BuildInventoryStatus(const Duke3DPlayerState &player)
-{
-    std::string status = "INV:";
-    const auto appendItem = [&](Duke3DInventoryItem item, const char *name)
-    {
-        const std::int32_t count = player.GetInventoryCount(item);
-        if (count <= 0) return;
-        status += " ";
-        status += name;
-        status += ":";
-        status += std::to_string(count);
-    };
-
-    appendItem(Duke3DInventoryItem::Medkit, "MED");
-    appendItem(Duke3DInventoryItem::Steroids, "STR");
-    appendItem(Duke3DInventoryItem::Jetpack, "JET");
-    appendItem(Duke3DInventoryItem::ScubaGear, "SCUBA");
-    appendItem(Duke3DInventoryItem::NightVision, "NV");
-    appendItem(Duke3DInventoryItem::ProtectiveBoots, "BOOTS");
-    if (status == "INV:") status += " NONE";
-    return status;
-}
-
-std::string BuildKeycardStatus(const Duke3DPlayerState &player)
-{
-    std::string status = "KEYS:";
-    if (player.HasKeycard(Duke3DKeycard::Red)) status += "R";
-    if (player.HasKeycard(Duke3DKeycard::Blue)) status += "B";
-    if (player.HasKeycard(Duke3DKeycard::Yellow)) status += "Y";
-    if (status == "KEYS:") status += " NONE";
-    return status;
-}
 
 float GetUiScale(const BuildWorld &world) noexcept
 {
@@ -102,9 +38,12 @@ void DrawTile(BuildGameView &view, BuildAssetManager *assets, std::uint32_t tile
               float x, float y, float scale, std::uint8_t palette = 0,
               std::int8_t shade = 0, float maximumHeight = 0.0f)
 {
-    if (!assets) return;
+    if (!assets)
+        throw std::runtime_error("Duke3D HUD requires the asset manager");
     const BuildTile *tile = assets->GetTile(tileIndex);
-    if (!tile || tile->width == 0 || tile->height == 0) return;
+    if (!tile || tile->width == 0 || tile->height == 0)
+        throw std::runtime_error("Duke3D HUD is missing required ART tile " +
+                                 std::to_string(tileIndex));
 
     float width = static_cast<float>(tile->width) * scale;
     float height = static_cast<float>(tile->height) * scale;
@@ -120,7 +59,8 @@ void DrawTile(BuildGameView &view, BuildAssetManager *assets, std::uint32_t tile
 void DrawNumber(BuildGameView &view, BuildAssetManager *assets,
                 std::int32_t number, float x, float y, float scale)
 {
-    if (!assets) return;
+    if (!assets)
+        throw std::runtime_error("Duke3D HUD requires the asset manager");
     const std::string digits = std::to_string(std::max(0, number));
     float totalWidth = 0.0f;
     for (char digit : digits)
@@ -128,9 +68,10 @@ void DrawNumber(BuildGameView &view, BuildAssetManager *assets,
         const std::size_t tileIndex = DigitalNumberTile +
             static_cast<std::size_t>(digit - '0');
         const BuildTile *tile = assets->GetTile(tileIndex);
-        totalWidth += tile && tile->width > 0
-            ? static_cast<float>(tile->width) * scale + scale
-            : 5.0f * scale;
+        if (!tile || tile->width == 0 || tile->height == 0)
+            throw std::runtime_error("Duke3D HUD is missing required ART number tile " +
+                                     std::to_string(tileIndex));
+        totalWidth += static_cast<float>(tile->width) * scale + scale;
     }
 
     float positionX = x - totalWidth * 0.5f;
@@ -140,10 +81,8 @@ void DrawNumber(BuildGameView &view, BuildAssetManager *assets,
             static_cast<std::uint32_t>(digit - '0');
         const BuildTile *tile = assets->GetTile(tileIndex);
         if (!tile || tile->width == 0 || tile->height == 0)
-        {
-            positionX += 5.0f * scale;
-            continue;
-        }
+            throw std::runtime_error("Duke3D HUD is missing required ART number tile " +
+                                     std::to_string(tileIndex));
 
         const float width = static_cast<float>(tile->width) * scale;
         const float height = static_cast<float>(tile->height) * scale;
@@ -285,25 +224,27 @@ void Duke3DHud::Render(const BuildGameImports &imports,
         DrawTile(view, assets, 2471, offsetX + 281.0f * scale,
                  offsetY + 190.0f * scale, scale, 0, 0);
 
-    if (!showAutomap && assets)
+    if (!showAutomap)
     {
-        const std::int32_t weaponTile = weapons ? weapons->GetHudTile() : -1;
-        if (weaponTile >= 0)
-        {
-            const BuildTile *tile = assets->GetTile(static_cast<std::size_t>(weaponTile));
-            if (tile && tile->width > 0 && tile->height > 0)
-            {
-                const float targetHeight = std::min(height * 0.48f,
-                    static_cast<float>(tile->height) * scale * 2.4f);
-                const float aspect = static_cast<float>(tile->width) /
-                    static_cast<float>(tile->height);
-                const float targetWidth = targetHeight * aspect;
-                const float recoil = weapons->GetHudRecoil();
-                view.DrawRotatedTile(static_cast<std::uint32_t>(weaponTile),
-                    0, 0, centerX, height - targetHeight * 0.42f + recoil * 18.0f,
-                    targetWidth, targetHeight, 0.0f);
-            }
-        }
+        if (!weapons)
+            throw std::runtime_error("Duke3D HUD requires the weapon system");
+        const std::int32_t weaponTile = weapons->GetHudTile();
+        if (weaponTile < 0)
+            throw std::runtime_error("Duke3D weapon HUD tile is not configured");
+        const BuildTile *tile = assets->GetTile(static_cast<std::size_t>(weaponTile));
+        if (!tile || tile->width == 0 || tile->height == 0)
+            throw std::runtime_error("Duke3D is missing required weapon ART tile " +
+                                     std::to_string(weaponTile));
+
+        const float targetHeight = std::min(height * 0.48f,
+            static_cast<float>(tile->height) * scale * 2.4f);
+        const float aspect = static_cast<float>(tile->width) /
+            static_cast<float>(tile->height);
+        const float targetWidth = targetHeight * aspect;
+        const float recoil = weapons->GetHudRecoil();
+        view.DrawRotatedTile(static_cast<std::uint32_t>(weaponTile),
+            0, 0, centerX, height - targetHeight * 0.42f + recoil * 18.0f,
+            targetWidth, targetHeight, 0.0f);
 
         DrawTile(view, assets, CrosshairTile, centerX, centerY,
                  scale, 0, 0, 18.0f * scale);
@@ -312,15 +253,7 @@ void Duke3DHud::Render(const BuildGameImports &imports,
     if (!message.empty())
         view.DrawText(12.0f, 12.0f, message, 31, false);
 
-    const std::string playerStatus =
-        "HP:" + std::to_string(player.GetHealth()) +
-        " ARM:" + std::to_string(player.GetArmor()) +
-        " WPN:" + GetWeaponName(player.GetCurrentWeapon()) +
-        " AMMO:" + std::to_string(player.GetCurrentAmmo()) +
-        " LIVES:" + std::to_string(player.GetLives()) +
-        " SCORE:" + std::to_string(player.GetScore());
-    view.DrawText(12.0f, height - 38.0f, playerStatus, 31, true);
-    view.DrawText(12.0f, height - 26.0f, BuildAmmoStatus(player), 31, true);
-    view.DrawText(12.0f, height - 14.0f,
-        BuildInventoryStatus(player) + "  " + BuildKeycardStatus(player), 31, true);
+    view.DrawText(12.0f, height - 8.0f,
+        "LIVES " + std::to_string(player.GetLives()) +
+        "   SCORE " + std::to_string(player.GetScore()), 31, true);
 }
