@@ -57,6 +57,7 @@ static void TestSnap()
 static void TestAddSector()
 {
     BuildEngine engine;
+    assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
     EditorDocument doc(engine);
     std::string error;
@@ -91,6 +92,7 @@ static void TestAddSector()
 static void TestLinkingAndSplit()
 {
     BuildEngine engine;
+    assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
     EditorDocument doc(engine);
 
@@ -141,6 +143,7 @@ static void TestLinkingAndSplit()
 static void TestDeleteSector()
 {
     BuildEngine engine;
+    assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
     EditorDocument doc(engine);
 
@@ -182,6 +185,7 @@ static void TestDeleteSector()
 static void TestSprites()
 {
     BuildEngine engine;
+    assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
     EditorDocument doc(engine);
     assert(doc.AddSector(Square(0, 0, 1024, 1024, true), -8192, 8192, 0, 0, 0) == 0);
@@ -203,6 +207,7 @@ static void TestSprites()
 static void TestUndoRedo()
 {
     BuildEngine engine;
+    assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
     EditorDocument doc(engine);
     assert(!doc.CanUndo() && !doc.CanRedo());
@@ -248,6 +253,7 @@ static void TestUndoRedo()
 static void TestSaveLoad(const fs::path &directory)
 {
     BuildEngine engine;
+    assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
     EditorDocument doc(engine);
     assert(doc.AddSector(Square(0, 0, 1024, 1024, true), -8192, 8192, 4, 5, 6) == 0);
@@ -285,6 +291,7 @@ static void TestSaveLoad(const fs::path &directory)
 static void TestFixtureMap(const fs::path &fixtures)
 {
     BuildEngine engine;
+    assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
     EditorDocument doc(engine);
     std::string error;
@@ -308,6 +315,7 @@ static void TestFixtureMap(const fs::path &fixtures)
 static void TestUiSmoke()
 {
     BuildEngine engine;
+    assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
     EditorDocument doc(engine);
 

@@ -45,7 +45,7 @@ bool WriteArtFixture(const std::filesystem::path &path)
 bool WriteMapFixture(const std::filesystem::path &directory)
 {
     BuildEngine engine;
-    if (!engine.Initialize()) return false;
+    if (!engine.ConfigureRenderer(nullptr) || !engine.Initialize()) return false;
 
     engine.GetExports().platform->SetGameContentDirectory(directory);
     BuildWorld &world = engine.GetWorld();

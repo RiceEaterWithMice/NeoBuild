@@ -935,6 +935,7 @@ static void TestViewRendererIntegration(const std::filesystem::path &directory)
 static void TestGeometryUtilities()
 {
     BuildEngine engine;
+    assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
     BuildWorld &world = engine.GetWorld();
     world.sectors = { BuildSector{ 0, 4, -1024, 0 } };
@@ -1098,6 +1099,8 @@ static void TestReliableUdpNetwork()
 
     BuildEngine engineA({}, {}, std::move(networkAOwner));
     BuildEngine engineB({}, {}, std::move(networkBOwner));
+    assert(engineA.ConfigureRenderer(nullptr));
+    assert(engineB.ConfigureRenderer(nullptr));
     assert(engineA.Initialize());
     assert(engineB.Initialize());
 
@@ -1220,6 +1223,8 @@ int main()
 {
     BuildEngine first;
     BuildEngine second;
+    assert(first.ConfigureRenderer(nullptr));
+    assert(second.ConfigureRenderer(nullptr));
     assert(first.Initialize());
     assert(second.Initialize());
     assert(&first.GetWorld() != &second.GetWorld());
@@ -1238,6 +1243,7 @@ int main()
     TestGameManifest(std::filesystem::temp_directory_path() / "build_engine_game_manifest_tests");
 
     BuildEngine collisionEngine;
+    assert(collisionEngine.ConfigureRenderer(nullptr));
     assert(collisionEngine.Initialize());
     TestPortalVisibilityAndCollision(collisionEngine);
     TestLongStepStaysInsideRoom(collisionEngine);
