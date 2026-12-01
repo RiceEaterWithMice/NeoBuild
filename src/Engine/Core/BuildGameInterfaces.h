@@ -16,6 +16,10 @@ public:
 
     virtual void SetCamera(const BuildCamera &camera) = 0;
     virtual const BuildCamera &GetCamera() const noexcept = 0;
+    // One-shot: the next RenderFrame draws from this camera while the simulation camera
+    // (GetCamera) is left untouched. Used to render interpolated positions between fixed steps.
+    // Not pure so game modules built against older headers keep their vtable layout.
+    virtual void SetRenderCamera(const BuildCamera &camera) { (void)camera; }
 
     virtual bool DrawLine(float x1, float y1, float x2, float y2,
                           std::uint8_t paletteColor, float lineWidth = 1.0f) = 0;

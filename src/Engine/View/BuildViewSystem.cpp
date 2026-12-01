@@ -124,6 +124,12 @@ void BuildViewSystem::SetCamera(const BuildCamera &camera)
     if (imports_ && imports_->world) imports_->world->camera = camera;
 }
 
+void BuildViewSystem::SetRenderCamera(const BuildCamera &camera)
+{
+    renderCamera_ = camera;
+    hasRenderCamera_ = true;
+}
+
 const BuildCamera &BuildViewSystem::GetCamera() const noexcept
 {
     return imports_ && imports_->world ? imports_->world->camera : camera_;
@@ -133,6 +139,22 @@ bool BuildViewSystem::RenderFrame()
 {
     if (!imports_ || !imports_->world || !imports_->renderer) return false;
     BuildWorld &world = *imports_->world;
+
+    // The renderer reads world.camera, so swap the override in for the frame and restore after.
+    struct CameraOverride
+    {
+        BuildCamera &target;
+        BuildCamera saved;
+        bool active;
+        CameraOverride(BuildCamera &camera, const BuildCamera &override, bool use)
+            : target(camera), saved(camera), active(use)
+        {
+            if (active) target = override;
+        }
+        ~CameraOverride() { if (active) target = saved; }
+    } cameraOverride(world.camera, renderCamera_, hasRenderCamera_);
+    hasRenderCamera_ = false;
+
     if (!imports_->renderer->BeginFrame(world, world.camera)) return false;
     const bool rendered = imports_->renderer->RenderWorld(world);
     const bool overlays = rendered && imports_->renderer->RenderOverlays(world, overlayCommands_);

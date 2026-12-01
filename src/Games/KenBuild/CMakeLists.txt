@@ -2,6 +2,7 @@ set(KENBUILD_SOURCES
     KenBuildGame.cpp
     Gameplay/KenBuildPlayerController.cpp
     Gameplay/KenBuildInteractionSystem.cpp
+    Gameplay/KenBuildSound.cpp
     Gameplay/KenBuildHud.cpp)
 file(GLOB_RECURSE KENBUILD_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
 
@@ -12,9 +13,8 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "KenBuild" FILES ${KENBUILD
 set_target_properties(KenBuildGame PROPERTIES
     PREFIX ""
     OUTPUT_NAME "KenBuildGame"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/Games/KenBuild"
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/Games/KenBuild"
     BUILD_RPATH "$ORIGIN/../../bin")
+build_engine_set_module_directory(KenBuildGame "${CMAKE_BINARY_DIR}/Games/KenBuild")
 
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/Games/KenBuild")
 file(COPY Data DESTINATION "${CMAKE_BINARY_DIR}/Games/KenBuild")
@@ -27,17 +27,19 @@ if(BUILD_TESTING)
         ${KENBUILD_TEST_SOURCES}
         Gameplay/KenBuildPlayerController.cpp
         Gameplay/KenBuildInteractionSystem.cpp
+        Gameplay/KenBuildSound.cpp
     )
     target_link_libraries(kenbuild_gameplay_tests PRIVATE BuildEngineRuntime)
-    source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "KenBuild/Tests"
-        FILES ${KENBUILD_TEST_SOURCES}
-              Gameplay/KenBuildPlayerController.cpp
-              Gameplay/KenBuildInteractionSystem.cpp)
+    target_include_directories(kenbuild_gameplay_tests PRIVATE ${CMAKE_SOURCE_DIR})
+    source_group("KenBuild/Tests" FILES ${KENBUILD_TEST_SOURCES}
+        Gameplay/KenBuildPlayerController.cpp
+        Gameplay/KenBuildInteractionSystem.cpp
+        Gameplay/KenBuildSound.cpp)
     add_test(NAME kenbuild_gameplay_tests COMMAND kenbuild_gameplay_tests)
 endif()
 
 if(BUILD_TESTING AND BUILD_ENGINE_BUILD_HOST)
-    file(COPY ${CMAKE_SOURCE_DIR}/tests/fixtures/KenBuild/Data/
+    file(COPY ${CMAKE_SOURCE_DIR}/Tests/fixtures/KenBuild/Data/
         DESTINATION "${CMAKE_BINARY_DIR}/Games/KenBuild/TestData")
     configure_file(game-test.json.in
         "${CMAKE_BINARY_DIR}/Games/KenBuild/game-test.json" @ONLY)

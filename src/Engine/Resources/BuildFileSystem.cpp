@@ -6,6 +6,7 @@
 #include <cctype>
 #include <fstream>
 #include <limits>
+#include <system_error>
 
 void BuildFileSystem::Shutdown() noexcept
 {
@@ -33,10 +34,53 @@ static std::uint32_t ReadU32LE(const std::uint8_t *bytes)
             (static_cast<std::uint32_t>(bytes[3]) << 24);
 }
 
+// Build data ships with upper-case names (STUFF.DAT, NUKELAND.MAP) that games ask for in any
+// case. Case-sensitive file systems need a match against the directory contents; an exact match
+// is always preferred so existing behavior is unchanged.
+static std::filesystem::path BuildMatchExistingCase(const std::filesystem::path &path)
+{
+    std::error_code error;
+    if (std::filesystem::exists(path, error)) return path;
+
+    const auto lower = [](std::string text)
+    {
+        for (char &c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return text;
+    };
+
+    std::filesystem::path result = path.root_path();
+    for (const std::filesystem::path &part : path.relative_path())
+    {
+        const std::filesystem::path candidate = result / part;
+        if (std::filesystem::exists(candidate, error))
+        {
+            result = candidate;
+            continue;
+        }
+        const std::string wanted = lower(part.string());
+        bool found = false;
+        std::filesystem::directory_iterator iterator(
+            result.empty() ? std::filesystem::path(".") : result, error);
+        if (!error)
+        {
+            for (const std::filesystem::directory_entry &entry : iterator)
+            {
+                if (lower(entry.path().filename().string()) != wanted) continue;
+                result /= entry.path().filename();
+                found = true;
+                break;
+            }
+        }
+        if (!found) return path;
+    }
+    return result;
+}
+
 bool BuildFileSystem::ReadFile(const std::filesystem::path &path, std::vector<std::uint8_t> &data) const
 {
     if (!imports_ || !imports_->platform) return false;
-    const std::filesystem::path resolved = imports_->platform->ResolvePath(path);
+    const std::filesystem::path resolved =
+        BuildMatchExistingCase(imports_->platform->ResolvePath(path));
     std::ifstream file(resolved, std::ios::binary | std::ios::ate);
     if (!file) return false;
 
@@ -71,7 +115,8 @@ bool BuildFileSystem::WriteFile(const std::filesystem::path &path, const std::ve
 bool BuildFileSystem::MountGroupArchive(const std::filesystem::path &path)
 {
     if (!imports_ || !imports_->platform) return false;
-    const std::filesystem::path resolved = imports_->platform->ResolvePath(path);
+    const std::filesystem::path resolved =
+        BuildMatchExistingCase(imports_->platform->ResolvePath(path));
     std::ifstream file(resolved, std::ios::binary | std::ios::ate);
     if (!file) return false;
 

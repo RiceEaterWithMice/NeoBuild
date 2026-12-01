@@ -2,8 +2,8 @@
 
 #include "KenBuildPlayerController.h"
 #include "../KenBuildTiles.h"
-#include "../../../Core/BuildWorld.h"
-#include "../../../Assets/BuildAssetManager.h"
+#include <Core/BuildWorld.h>
+#include <Assets/BuildAssetManager.h>
 
 #include <algorithm>
 #include <string>
@@ -17,19 +17,24 @@ void KenBuildHud::Render(const BuildGameImports &imports,
     const float width = static_cast<float>(world.viewport.width);
     const float height = static_cast<float>(world.viewport.height);
 
+    // The status bar spans the window width and sits on the bottom edge. Its
+    // height is capped so a very wide window does not bury the 3D view.
+    float barTop = height;
+    float barHeight = 0.0f;
     if (!showAutomap && imports.assets)
     {
         const BuildTile *statusBar = imports.assets->GetTile(KenBuildTiles::StatusBar);
         if (statusBar && statusBar->width > 0 && statusBar->height > 0)
         {
-            const float scale = std::min(2.0f, width / static_cast<float>(statusBar->width));
+            const float scale = std::min(width / static_cast<float>(statusBar->width),
+                                         height / 4.0f / static_cast<float>(statusBar->height));
+            const float drawWidth = static_cast<float>(statusBar->width) * scale;
+            barHeight = static_cast<float>(statusBar->height) * scale;
+            barTop = height - barHeight;
             imports.view->DrawRotatedTile(
                 KenBuildTiles::StatusBar, 0, 0,
-                width * 0.5f,
-                height - static_cast<float>(statusBar->height) * scale * 0.5f,
-                static_cast<float>(statusBar->width) * scale,
-                static_cast<float>(statusBar->height) * scale,
-                0.0f);
+                width * 0.5f, barTop + barHeight * 0.5f,
+                drawWidth, barHeight, 0.0f);
         }
 
         const float centerX = width * 0.5f;
@@ -59,12 +64,15 @@ void KenBuildHud::Render(const BuildGameImports &imports,
     const std::string inventory = "B " + std::to_string(player.GetBombs()) +
         "   M " + std::to_string(player.GetMissiles()) +
         "   G " + std::to_string(player.GetGrabbers());
-    imports.view->DrawText(12.0f, height - 26.0f, health, 31, false);
-    imports.view->DrawText(130.0f, height - 26.0f, inventory, 31, false);
+    // Text is vertically centred in the bar (the font is 8 pixels tall), or
+    // near the bottom edge when the automap replaces the bar.
+    const float textY = barHeight > 0.0f ? barTop + (barHeight - 8.0f) * 0.5f : height - 26.0f;
+    imports.view->DrawText(width * 0.03f, textY, health, 31, false);
+    imports.view->DrawText(width * 0.2f, textY, inventory, 31, false);
     if (player.GetFlightTimeSeconds() > 0)
-        imports.view->DrawText(width - 92.0f, height - 26.0f,
+        imports.view->DrawText(width * 0.9f - 24.0f, textY,
             "FT " + std::to_string(player.GetFlightTimeSeconds()), 31, false);
-    imports.view->DrawText(12.0f, 12.0f, "KENBUILD - WASD/arrows move, SHIFT run, CTRL strafe, SPACE use", 31, true);
+    imports.view->DrawText(12.0f, 12.0f, "KENBUILD - ARROWS move, SHIFT run, RCTRL+LEFT/RIGHT or , . strafe, SPACE use, ESC quit", 31, true);
     if (showAutomap)
         imports.view->DrawText(12.0f, height - 42.0f, "MAP VIEW - KEYPAD ENTER to return", 31, true);
 }

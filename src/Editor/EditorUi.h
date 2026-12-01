@@ -1,0 +1,137 @@
+#pragma once
+
+#include "EditorDocument.h"
+
+#include <imgui.h>
+
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+
+// Dear ImGui front end for EditorDocument. It issues ImGui calls only; window,
+// GL context and event handling belong to the host (EditorMain.cpp), so the
+// same code runs under the null ImGui backend in tests.
+class EditorUi
+{
+public:
+    enum class Tool { Select, DrawSector, AddSprite, PlayerStart };
+
+    // Uploads RGBA8 pixels and returns an opaque texture handle (0 = failure).
+    using TextureUploader = std::function<std::uint64_t(const std::uint8_t *rgba, int width, int height)>;
+    using TextureReleaser = std::function<void(std::uint64_t handle)>;
+
+    explicit EditorUi(EditorDocument &document);
+    ~EditorUi();
+
+    EditorUi(const EditorUi &) = delete;
+    EditorUi &operator=(const EditorUi &) = delete;
+
+    void SetTextureCallbacks(TextureUploader upload, TextureReleaser release);
+    // Call between ImGui::NewFrame() and ImGui::Render().
+    void Draw();
+
+    bool WantsQuit() const noexcept { return quitConfirmed_; }
+    void RequestQuit();
+    void SetStartDirectory(const std::filesystem::path &directory);
+    void Post(const std::string &message);
+
+    // Exposed so the host can show it in a title bar and tests can inspect it.
+    Tool GetTool() const noexcept { return tool_; }
+    void SetTool(Tool tool);
+    void ClearTextures();
+    // Centers and zooms the view on the whole map at the next frame.
+    void FitView() noexcept { fitRequested_ = true; }
+    const std::string &GetTitle() const noexcept { return windowTitle_; }
+
+private:
+    enum class Pending { None, New, Open, Quit };
+    enum class DialogMode { None, Open, SaveAs };
+
+    void DrawMenuBar();
+    void DrawViewport();
+    void DrawInspector();
+    void DrawTileBrowser();
+    void DrawMessages();
+    void DrawDialogs();
+    void HandleShortcuts();
+
+    void DrawGridAndGeometry(ImDrawList *drawList, ImVec2 origin, ImVec2 size);
+    void HandleViewportInput(ImVec2 origin, ImVec2 size, bool hovered);
+    void FinishSectorDraft();
+
+    void SectorInspector();
+    void WallInspector();
+    void SpriteInspector();
+    void CameraInspector();
+
+    bool Commit(bool changed);
+    void RunPending(Pending action);
+    void RequestAction(Pending action);
+    void DoSave();
+    void DoSaveAs(const std::filesystem::path &path);
+    void DoOpen(const std::filesystem::path &path);
+    void UpdateTitle();
+
+    // Coordinate transforms. Map y grows downward, like Build's own 2D mode.
+    double ToMapX(float screenX, float originX, float width) const noexcept;
+    double ToMapY(float screenY, float originY, float height) const noexcept;
+    float ToScreenX(double mapX, float originX, float width) const noexcept;
+    float ToScreenY(double mapY, float originY, float height) const noexcept;
+
+    std::uint64_t ThumbnailFor(std::size_t tile);
+
+    EditorDocument &doc_;
+    TextureUploader upload_;
+    TextureReleaser release_;
+    std::map<std::size_t, std::uint64_t> thumbnails_;
+    int uploadsThisFrame_ = 0;
+
+    Tool tool_ = Tool::Select;
+    double centerX_ = 0.0;
+    double centerY_ = 0.0;
+    double zoom_ = 0.05; // pixels per map unit
+    int grid_ = 512;
+    bool snap_ = true;
+    bool showGrid_ = true;
+    bool showSprites_ = true;
+    bool showTiles_ = true;
+    bool showInspector_ = true;
+    bool showMessages_ = true;
+
+    std::vector<EditorPoint> draft_;
+    bool fitRequested_ = false;
+    bool dragging_ = false;
+    bool dragEditStarted_ = false;
+    double dragStartX_ = 0.0;
+    double dragStartY_ = 0.0;
+    std::int32_t dragVertex_ = -1;
+    std::int32_t dragSprite_ = -1;
+
+    // Defaults used for new sectors and sprites.
+    std::int32_t newCeilingZ_ = -16384;
+    std::int32_t newFloorZ_ = 16384;
+    int currentTile_ = 0;
+    int tileColumns_ = 4;
+    int tileFilter_ = 0;
+    int tilePage_ = 0;
+    int playerAngle_ = 0;
+
+    std::uint32_t lastEditedItem_ = 0;
+
+    Pending pending_ = Pending::None;
+    bool openUnsavedPopup_ = false;
+    bool quitConfirmed_ = false;
+
+    DialogMode dialogMode_ = DialogMode::None;
+    bool openDialogPopup_ = false;
+    std::filesystem::path dialogDirectory_;
+    std::string dialogName_;
+
+    std::vector<std::string> messages_;
+    std::vector<std::string> problems_;
+    bool showProblems_ = false;
+    std::string windowTitle_;
+};

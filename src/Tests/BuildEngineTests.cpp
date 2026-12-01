@@ -1,21 +1,22 @@
-#include "../Core/BuildEngine.h"
-#include "../Assets/BuildArtManager.h"
-#include "../Assets/BuildMapManager.h"
-#include "../Resources/BuildLzwCompression.h"
-#include "../Resources/BuildVoxel.h"
-#include "../Core/BuildMirrorSystem.h"
-#include "../Geometry/BuildPortalVisibility.h"
-#include "../Systems/BuildReliableUdpNetwork.h"
-#include "../Systems/BuildTimer.h"
-#include "../View/BuildViewSystem.h"
-#include "../Runtime/BuildGameManifest.h"
-#include "../SDK/BuildGame.h"
-#include "../Systems/BuildInputSystem.h"
+#include <Core/BuildEngine.h>
+#include <Assets/BuildArtManager.h>
+#include <Assets/BuildMapManager.h>
+#include <Resources/BuildLzwCompression.h>
+#include <Resources/BuildVoxel.h>
+#include <Core/BuildMirrorSystem.h>
+#include <Geometry/BuildPortalVisibility.h>
+#include <Systems/BuildReliableUdpNetwork.h>
+#include <Systems/BuildTimer.h>
+#include <View/BuildViewSystem.h>
+#include <Runtime/BuildGameManifest.h>
+#include <SDK/BuildGame.h>
+#include <Systems/BuildInputSystem.h>
 
 #include <algorithm>
 #include <array>
 #include <iterator>
 #include <limits>
+#undef NDEBUG
 #include <cassert>
 #include <cmath>
 #include <cstdint>
@@ -1013,6 +1014,53 @@ static void TestReliableUdpNetwork()
     engineB.Shutdown();
 }
 
+static void TestCaseInsensitiveLookup(BuildEngine &engine, const std::filesystem::path &directory)
+{
+    const std::filesystem::path root = directory / "case_lookup";
+    std::error_code error;
+    std::filesystem::remove_all(root, error);
+    std::filesystem::create_directories(root / "Data", error);
+    {
+        std::ofstream file(root / "Data" / "NUKELAND.MAP", std::ios::binary);
+        file.write("abc", 3);
+    }
+    BuildFileSystem *files = engine.GetExports().fileSystem;
+    std::vector<std::uint8_t> bytes;
+    assert(files->ReadFile(root / "Data" / "NUKELAND.MAP", bytes) && bytes.size() == 3); // exact
+    assert(files->ReadFile(root / "data" / "nukeland.map", bytes) && bytes.size() == 3); // any case
+    assert(files->ReadFile(root / "DATA" / "NukeLand.Map", bytes) && bytes.size() == 3);
+    assert(!files->ReadFile(root / "data" / "missing.map", bytes));
+    assert(!files->ReadFile(root / "nodir" / "nukeland.map", bytes));
+    std::filesystem::remove_all(root, error);
+}
+
+static void TestLongStepStaysInsideRoom(BuildEngine &engine)
+{
+    BuildWorld &world = engine.GetWorld();
+    world.sectors = { BuildSector{ 0, 4, -100, 100 }, BuildSector{ 4, 4, -100, 100 } };
+    BuildWall w[8];
+    const std::int32_t xs[8] = { 0, 10, 10, 0, 10, 20, 20, 10 };
+    const std::int32_t ys[8] = { 0, 0, 10, 10, 0, 0, 10, 10 };
+    for (int i = 0; i < 8; ++i)
+    {
+        w[i].x = xs[i];
+        w[i].y = ys[i];
+        w[i].point2 = static_cast<std::uint16_t>(i < 4 ? (i + 1) % 4 : 4 + (i - 3) % 4);
+    }
+    w[1].nextSector = 1;
+    w[7].nextSector = 0;
+    world.walls.assign(w, w + 8);
+
+    BuildGeometry *geometry = engine.GetExports().geometry;
+    // One 100-unit step across the open portal and into the far wall used to land outside
+    // both sectors. It has to end inside the second sector, clear of its far wall.
+    const BuildMoveResult far = geometry->ClipMove({ 5, 5, 0 }, 0, { 100, 0 }, 1, 10, 10, 0u);
+    assert(far.sector == 1);
+    assert(geometry->FindSector({ far.position.x, far.position.y }, 1) == 1);
+    assert(far.position.x < 19.5);
+    assert(far.collided);
+}
+
 int main()
 {
     BuildEngine first;
@@ -1028,6 +1076,7 @@ int main()
     TestInputSystem(first);
     TestReliableUdpNetwork();
     TestGroupArchives(first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
+    TestCaseInsensitiveLookup(first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
     TestLzwBlocksAndRecordStreams();
     TestGeometryUtilities();
     TestGameManifest(std::filesystem::temp_directory_path() / "build_engine_game_manifest_tests");
@@ -1035,6 +1084,7 @@ int main()
     BuildEngine collisionEngine;
     assert(collisionEngine.Initialize());
     TestPortalVisibilityAndCollision(collisionEngine);
+    TestLongStepStaysInsideRoom(collisionEngine);
     collisionEngine.Shutdown();
 
     const std::filesystem::path directory = std::filesystem::temp_directory_path() / "build_engine_v2_tests";

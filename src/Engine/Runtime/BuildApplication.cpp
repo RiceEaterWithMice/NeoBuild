@@ -62,6 +62,12 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
         return false;
     }
 
+#if defined(BUILD_ENGINE_HAS_SDL2)
+    // Headless runs keep the default silent backend.
+    if (!windowOptions.headless && options.enableAudio)
+        engine_.ConfigureAudioBackend(std::make_unique<BuildSdlAudioBackend>());
+#endif
+
     if (!engine_.Initialize())
     {
         if (error) *error = "Engine subsystem initialization failed";
@@ -114,6 +120,7 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
     BuildViewSystem *view = engineImports.view;
     BuildRenderer *renderer = engineImports.renderer;
     BuildTimer *timer = imports.timer;
+    BuildAudio *audio = imports.audio;
 
     if (platform.IsHeadless() && options.maximumFrames == 0)
     {
@@ -174,6 +181,7 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
             accumulator = std::fmod(accumulator, fixedStep);
 
         game.Update(deltaSeconds);
+        if (audio) audio->Update();
 
         BuildGameFrameContext frame;
         frame.engine = &imports;

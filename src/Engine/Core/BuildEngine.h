@@ -23,6 +23,7 @@
 #include "../Systems/BuildTimer.h"
 #include "../Systems/BuildNetwork.h"
 #include "../Systems/BuildVoxelSystem.h"
+#include "../Audio/BuildAudio.h"
 
 #include <memory>
 #include <vector>
@@ -32,7 +33,8 @@ class BUILD_ENGINE_API BuildEngine final
 public:
     BuildEngine(std::unique_ptr<BuildCompression> compression = {},
                 std::unique_ptr<BuildRenderer> renderer = {},
-                std::unique_ptr<BuildNetwork> network = {});
+                std::unique_ptr<BuildNetwork> network = {},
+                std::unique_ptr<BuildAudioBackend> audioBackend = {});
     ~BuildEngine();
 
     BuildEngine(const BuildEngine &) = delete;
@@ -41,6 +43,7 @@ public:
     BuildEngine &operator=(BuildEngine &&) = delete;
 
     bool ConfigureRenderer(std::unique_ptr<BuildRenderer> renderer);
+    bool ConfigureAudioBackend(std::unique_ptr<BuildAudioBackend> backend);
     bool Initialize();
     void Shutdown() noexcept;
     bool IsInitialized() const noexcept;
@@ -73,6 +76,7 @@ private:
     BuildCache cache_;
     BuildTimer timer_;
     BuildInputSystem input_;
+    BuildAudio audio_;
     std::unique_ptr<BuildNetwork> network_;
 
     BuildEngineImports imports_;

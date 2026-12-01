@@ -72,10 +72,11 @@ and `ATTRIBUTION.md` before supplying or redistributing assets.
 - Continuous water-fountain healing, status-bar art, HUD text, inventory and
   flight-time readouts, and automap toggle.
 - Optional voxel attachment for player and brown-monster sprite tiles.
+- Sound effects from the original `WAVES.KWV` bank (inside `stuff.dat`, or a loose `waves.kwv`): pickup, door/sector and switch sounds with pan, distance attenuation and pitch jitter. A missing bank leaves the game silent. Distance attenuation and the pitch random source are approximations, not the original mixer.
 
 This is still a partial KenBuild port, not a complete port of the original
 game. In particular, weapon firing/projectiles, enemy AI and status-list
-simulation, sound/music, save/load/replay, multiplayer game rules, remaining
+simulation, music (`.KDM`; the bank's instrument samples are loaded but no KDM sequencer exists), remaining sound events (weapons, damage, monsters), save/load/replay, multiplayer game rules, remaining
 sector tags (including warp, swing, revolve and subway behavior), all original
 HUD effects, and `.def` processing are not yet implemented. See
 `ATTRIBUTION.md` for source references and port scope.

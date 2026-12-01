@@ -33,6 +33,7 @@ Implemented from source behavior and conventions:
 - Pickup identities and health/ammunition/flight-time quantities, respawn
   durations, and status-12 permanent pickup behavior.
 - HUD/inventory values and optional voxel asset attachment conventions.
+- Sound event names, pitch and volume values for pickups, doors and switches, and the layout of the `WAVES.KWV` sample bank (version, count, 32-byte entry headers, concatenated unsigned 8-bit samples at 11025 Hz), as read from `game.c` and `kdmeng.c` in Ken Silverman's source. The loader and playback code are new; no original source or sound data is included, and the bank is read from the user's own `stuff.dat`.
 
 New C++ implementation details include the `BuildGame` module class, the
 player controller, the interaction system, pickup lifecycle management,

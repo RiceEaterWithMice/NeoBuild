@@ -18,6 +18,7 @@ public:
     bool SetViewport(std::uint32_t width, std::uint32_t height);
     void SetCamera(const BuildCamera &camera) override;
     const BuildCamera &GetCamera() const noexcept override;
+    void SetRenderCamera(const BuildCamera &camera) override;
     bool RenderFrame();
 
     bool DrawLine(float x1, float y1, float x2, float y2, std::uint8_t paletteColor,
@@ -38,5 +39,7 @@ private:
                         const BuildAutomapOptions &clip, std::uint8_t color);
 
     BuildCamera camera_;
+    BuildCamera renderCamera_;
+    bool hasRenderCamera_ = false;
     std::vector<BuildOverlayCommand> overlayCommands_;
 };

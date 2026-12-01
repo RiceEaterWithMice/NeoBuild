@@ -1,11 +1,12 @@
 #include "KenBuildInteractionSystem.h"
 
 #include "KenBuildPlayerController.h"
+#include "KenBuildSound.h"
 #include "../KenBuildTiles.h"
-#include "../../../Core/BuildWorld.h"
-#include "../../../Geometry/BuildGeometry.h"
-#include "../../../Systems/BuildInputSystem.h"
-#include "../../../Assets/BuildAssetManager.h"
+#include <Core/BuildWorld.h>
+#include <Geometry/BuildGeometry.h>
+#include <Systems/BuildInputSystem.h>
+#include <Assets/BuildAssetManager.h>
 
 #include <algorithm>
 #include <cmath>
@@ -164,6 +165,57 @@ void KenBuildInteractionSystem::UpdateWaterFountain()
     }
 }
 
+void KenBuildInteractionSystem::SayAt(const char *name, std::int32_t frequency, std::int32_t volume, double x, double y)
+{
+    if (sound_) sound_->Play(name, frequency, volume, x, y);
+}
+
+void KenBuildInteractionSystem::SayAtSector(const char *name, std::int32_t frequency, std::int32_t volume, std::size_t sectorIndex)
+{
+    if (!sound_) return;
+    const BuildWorld &world = *imports_->world;
+    if (sectorIndex >= world.sectors.size()) return;
+    // The original played door sounds at the average of the sector's wall points.
+    const BuildSector &sector = world.sectors[sectorIndex];
+    double x = 0.0;
+    double y = 0.0;
+    std::uint32_t count = 0;
+    for (std::uint32_t i = 0; i < sector.wallCount && sector.firstWall + i < world.walls.size(); ++i, ++count)
+    {
+        x += world.walls[sector.firstWall + i].x;
+        y += world.walls[sector.firstWall + i].y;
+    }
+    if (count == 0) return;
+    sound_->Play(name, frequency, volume, x / count, y / count);
+}
+
+void KenBuildInteractionSystem::SayPickup(const BuildSprite &sprite)
+{
+    if (!sound_) return;
+    // Pitch and volume follow the original pickup table: small items are loud
+    // and near the recorded pitch, weapons are pitched down.
+    std::int32_t frequency = 4096 + sound_->Jitter(127) - 64;
+    std::int32_t volume = 256;
+    switch (sprite.texture)
+    {
+        case KenBuildTiles::Coin:
+            volume = 192;
+            break;
+        case KenBuildTiles::GiftBox:
+            frequency = 4096 + sound_->Jitter(127) + 256 - ((sprite.xRepeat * sprite.yRepeat) >> 4);
+            volume = 208;
+            break;
+        case KenBuildTiles::Cannon:
+        case KenBuildTiles::Launcher:
+        case KenBuildTiles::GrabCannon:
+            frequency = 3584 + sound_->Jitter(127) - 64;
+            break;
+        default:
+            break;
+    }
+    sound_->Play("getstuff.wav", frequency, volume, sprite.position.x, sprite.position.y);
+}
+
 void KenBuildInteractionSystem::UseTarget()
 {
     BuildWorld &world = *imports_->world;
@@ -179,6 +231,7 @@ void KenBuildInteractionSystem::UseTarget()
         if (wall.lotag == KenBuildWallTags::Switch)
         {
             ActivateSectorHitag(wall.hitag);
+            if (sound_) SayAt("switch.wav", 4096 + sound_->Jitter(255) - 128, 256, wall.x, wall.y);
             bool oneShot = false;
             ToggleSwitchTexture(wall.overTexture, oneShot);
             if (oneShot)
@@ -205,6 +258,7 @@ void KenBuildInteractionSystem::UseTarget()
         if (sprite.lotag == 4)
         {
             ActivateSectorHitag(sprite.hitag);
+            if (sound_) SayAt("switch.wav", 4096 + sound_->Jitter(255) - 128, 256, sprite.position.x, sprite.position.y);
             bool oneShot = false;
             ToggleSwitchTexture(sprite.texture, oneShot);
             if (oneShot)
@@ -333,6 +387,7 @@ void KenBuildInteractionSystem::OperateSector(std::size_t sectorIndex)
     door.targetCeiling = door.targetOpen ? door.openCeiling : door.closedCeiling;
     door.targetFloor = door.targetOpen ? door.openFloor : door.closedFloor;
     door.animating = true;
+    if (sound_) SayAtSector("updowndr.wav", 4096 + sound_->Jitter(255) - 128, 256, sectorIndex);
 }
 
 void KenBuildInteractionSystem::UpdateDoorAnimations()
@@ -444,6 +499,7 @@ void KenBuildInteractionSystem::UpdatePickups()
         }
 
         if (healthAmount > 0) player_->Heal(healthAmount);
+        SayPickup(sprite);
         if (sprite.status == KenBuildSpriteNoRespawn)
         {
             sprite.status = -1;

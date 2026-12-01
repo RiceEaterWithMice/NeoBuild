@@ -1,0 +1,390 @@
+#include "EditorDocument.h"
+#include "EditorUi.h"
+
+#include <imgui.h>
+#include <imgui_impl_null.h>
+
+#undef NDEBUG
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <filesystem>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+static std::vector<EditorPoint> Square(std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, bool clockwise)
+{
+    std::vector<EditorPoint> points{{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+    if (!clockwise) std::reverse(points.begin(), points.end());
+    return points;
+}
+
+static void ExpectSound(const EditorDocument &doc)
+{
+    const std::vector<std::string> problems = doc.Validate();
+    for (const std::string &problem : problems) std::cerr << "problem: " << problem << '\n';
+    assert(problems.empty());
+}
+
+static std::int64_t Area2(const BuildWorld &world, std::size_t sector)
+{
+    const BuildSector &s = world.sectors[sector];
+    std::int64_t area = 0;
+    for (std::uint32_t i = 0; i < s.wallCount; ++i)
+    {
+        const BuildWall &a = world.walls[s.firstWall + i];
+        const BuildWall &b = world.walls[a.point2];
+        area += static_cast<std::int64_t>(a.x) * b.y - static_cast<std::int64_t>(b.x) * a.y;
+    }
+    return area;
+}
+
+static void TestSnap()
+{
+    assert(EditorDocument::Snap(0, 64) == 0);
+    assert(EditorDocument::Snap(31, 64) == 0);
+    assert(EditorDocument::Snap(32, 64) == 64);
+    assert(EditorDocument::Snap(-31, 64) == 0);
+    assert(EditorDocument::Snap(-33, 64) == -64);
+    assert(EditorDocument::Snap(-96, 64) == -64 || EditorDocument::Snap(-96, 64) == -128);
+    assert(EditorDocument::Snap(37, 1) == 37);
+    assert(EditorDocument::Snap(37, 0) == 37);
+}
+
+static void TestAddSector()
+{
+    BuildEngine engine;
+    assert(engine.Initialize());
+    EditorDocument doc(engine);
+    std::string error;
+
+    // Either input winding produces the same stored winding.
+    assert(doc.AddSector(Square(0, 0, 1024, 1024, true), -8192, 8192, 1, 2, 3, &error) == 0);
+    assert(doc.AddSector(Square(2048, 0, 3072, 1024, false), -8192, 8192, 1, 2, 3, &error) == 1);
+    assert(Area2(doc.World(), 0) > 0);
+    assert(Area2(doc.World(), 1) > 0);
+    assert(doc.World().sectors[0].ceilingTexture == 1);
+    assert(doc.World().sectors[0].floorTexture == 2);
+    assert(doc.World().walls[0].texture == 3);
+    ExpectSound(doc);
+
+    // Failures leave the map untouched.
+    const std::size_t walls = doc.World().walls.size();
+    assert(doc.AddSector({{0, 0}, {10, 10}}, -8192, 8192, 0, 0, 0, &error) < 0);
+    assert(doc.AddSector({{0, 0}, {10, 0}, {20, 0}}, -8192, 8192, 0, 0, 0, &error) < 0);
+    assert(error.find("area") != std::string::npos);
+    assert(doc.AddSector({{0, 0}, {100, 100}, {100, 0}, {0, 50}}, -8192, 8192, 0, 0, 0, &error) < 0);
+    assert(error.find("crosses") != std::string::npos);
+    assert(doc.AddSector(Square(5000, 0, 6000, 1000, true), 8192, -8192, 0, 0, 0, &error) < 0);
+    assert(doc.World().walls.size() == walls);
+    assert(doc.World().sectors.size() == 2);
+
+    // Repeated points are collapsed.
+    assert(doc.AddSector({{0, 4096}, {0, 4096}, {512, 4096}, {512, 5000}, {0, 5000}, {0, 4096}}, -8192, 8192, 0, 0, 0, &error) == 2);
+    assert(doc.World().sectors[2].wallCount == 4);
+    ExpectSound(doc);
+}
+
+static void TestLinkingAndSplit()
+{
+    BuildEngine engine;
+    assert(engine.Initialize());
+    EditorDocument doc(engine);
+
+    assert(doc.AddSector(Square(0, 0, 1024, 1024, true), -8192, 8192, 0, 0, 0) == 0);
+    // Shares the x == 1024 edge with the first sector.
+    assert(doc.AddSector(Square(1024, 0, 2048, 1024, true), -8192, 8192, 0, 0, 0) == 1);
+
+    int portals = 0;
+    for (const BuildWall &wall : doc.World().walls) portals += wall.nextWall >= 0 ? 1 : 0;
+    assert(portals == 2);
+    ExpectSound(doc);
+
+    // Find the shared wall of sector 0 and split it.
+    std::int32_t shared = -1;
+    const BuildSector &first = doc.World().sectors[0];
+    for (std::uint32_t i = 0; i < first.wallCount; ++i)
+        if (doc.World().walls[first.firstWall + i].nextWall >= 0) shared = static_cast<std::int32_t>(first.firstWall + i);
+    assert(shared >= 0);
+
+    const std::size_t wallsBefore = doc.World().walls.size();
+    assert(doc.SplitWall(shared, 1024, 512) >= 0);
+    assert(doc.World().walls.size() == wallsBefore + 2);
+    assert(doc.World().sectors[0].wallCount == 5);
+    assert(doc.World().sectors[1].wallCount == 5);
+    ExpectSound(doc);
+
+    // Splitting at an existing vertex is refused.
+    assert(doc.SplitWall(0, doc.World().walls[0].x, doc.World().walls[0].y) < 0);
+
+    // Moving the shared vertex moves it in both sectors.
+    const std::int32_t vertex = doc.PickVertex(1024, 512, 4.0);
+    assert(vertex >= 0);
+    assert(doc.MoveVertex(vertex, 1100, 512));
+    int moved = 0;
+    for (const BuildWall &wall : doc.World().walls) moved += (wall.x == 1100 && wall.y == 512) ? 1 : 0;
+    assert(moved == 2);
+    ExpectSound(doc);
+
+    // Picking.
+    assert(doc.PickVertex(5000, 5000, 10.0) < 0);
+    assert(doc.PickWall(512, 2, 10.0) >= 0);
+    assert(doc.PickSector(512, 512) == 0);
+    assert(doc.PickSector(1500, 512) == 1);
+    assert(doc.PickSector(-500, 512) < 0);
+    assert(doc.SectorOfWall(static_cast<std::int32_t>(doc.World().walls.size()) - 1) == 1);
+}
+
+static void TestDeleteSector()
+{
+    BuildEngine engine;
+    assert(engine.Initialize());
+    EditorDocument doc(engine);
+
+    assert(doc.AddSector(Square(0, 0, 1024, 1024, true), -8192, 8192, 0, 0, 0) == 0);
+    assert(doc.AddSector(Square(1024, 0, 2048, 1024, true), -8192, 8192, 0, 0, 0) == 1);
+    assert(doc.AddSector(Square(2048, 0, 3072, 1024, true), -8192, 8192, 0, 0, 0) == 2);
+    assert(doc.AddSprite(1500, 500, 7) >= 0);
+    assert(doc.AddSprite(2500, 500, 8) >= 0);
+    assert(doc.AddSprite(100, 100, 9) >= 0);
+    assert(doc.World().sprites[1].sector == 2);
+    ExpectSound(doc);
+
+    // Remove the middle sector: its sprite goes, neighbours become solid.
+    assert(doc.DeleteSector(1));
+    assert(doc.World().sectors.size() == 2);
+    assert(doc.World().walls.size() == 8);
+    assert(doc.World().sprites.size() == 2);
+    for (const BuildWall &wall : doc.World().walls) assert(wall.nextWall < 0 && wall.nextSector < 0);
+    assert(doc.World().sprites[0].texture == 8 && doc.World().sprites[0].sector == 1);
+    assert(doc.World().sprites[1].texture == 9 && doc.World().sprites[1].sector == 0);
+    doc.SetPlayerStart(100, 100, 512);
+    assert(doc.World().camera.sector == 0);
+    ExpectSound(doc);
+
+    // Remove the first; the remaining indices shift down.
+    assert(doc.DeleteSector(0));
+    assert(doc.World().sectors.size() == 1);
+    assert(doc.World().sectors[0].firstWall == 0);
+    assert(doc.World().camera.sector == -1);
+    doc.SetPlayerStart(2500, 500, 0);
+    ExpectSound(doc);
+
+    assert(!doc.DeleteSector(5));
+    assert(!doc.DeleteSector(-1));
+    assert(doc.DeleteSector(0));
+    assert(doc.World().walls.empty() && doc.World().sectors.empty());
+}
+
+static void TestSprites()
+{
+    BuildEngine engine;
+    assert(engine.Initialize());
+    EditorDocument doc(engine);
+    assert(doc.AddSector(Square(0, 0, 1024, 1024, true), -8192, 8192, 0, 0, 0) == 0);
+
+    assert(doc.AddSprite(5000, 5000, 1) < 0); // outside every sector
+    const std::int32_t sprite = doc.AddSprite(512, 512, 1);
+    assert(sprite == 0);
+    assert(doc.World().sprites[0].sector == 0);
+    assert(doc.World().sprites[0].position.z == 8192.0);
+    assert(!doc.MoveSprite(0, 5000, 5000)); // leaving the map is refused
+    assert(doc.MoveSprite(0, 256, 256));
+    assert(doc.PickSprite(260, 250, 16.0) == 0);
+    assert(doc.PickSprite(900, 900, 16.0) < 0);
+    assert(doc.DeleteSprite(0));
+    assert(doc.World().sprites.empty());
+    assert(!doc.DeleteSprite(0));
+}
+
+static void TestUndoRedo()
+{
+    BuildEngine engine;
+    assert(engine.Initialize());
+    EditorDocument doc(engine);
+    assert(!doc.CanUndo() && !doc.CanRedo());
+
+    doc.BeginEdit();
+    assert(doc.AddSector(Square(0, 0, 1024, 1024, true), -8192, 8192, 0, 0, 0) == 0);
+    doc.BeginEdit();
+    assert(doc.AddSector(Square(1024, 0, 2048, 1024, true), -8192, 8192, 0, 0, 0) == 1);
+    assert(doc.IsDirty());
+
+    assert(doc.Undo());
+    assert(doc.World().sectors.size() == 1 && doc.World().walls.size() == 4);
+    for (const BuildWall &wall : doc.World().walls) assert(wall.nextWall < 0);
+    ExpectSound(doc);
+    assert(doc.Redo());
+    assert(doc.World().sectors.size() == 2);
+    ExpectSound(doc);
+    assert(doc.Undo() && doc.Undo());
+    assert(doc.World().sectors.empty() && doc.World().walls.empty());
+    assert(!doc.Undo());
+    assert(doc.Redo());
+
+    // A new edit clears the redo stack.
+    doc.BeginEdit();
+    assert(doc.AddSector(Square(0, 2000, 500, 2500, true), -8192, 8192, 0, 0, 0) >= 0);
+    assert(!doc.CanRedo());
+
+    // A failed edit can be discarded without leaving an undo step behind.
+    doc.Undo();
+    doc.Undo();
+    const bool couldUndo = doc.CanUndo();
+    doc.BeginEdit();
+    doc.DiscardEdit();
+    assert(doc.CanUndo() == couldUndo);
+
+    // The undo history is bounded.
+    for (int i = 0; i < 500; ++i) doc.BeginEdit();
+    int steps = 0;
+    while (doc.Undo()) ++steps;
+    assert(steps <= 200);
+}
+
+static void TestSaveLoad(const fs::path &directory)
+{
+    BuildEngine engine;
+    assert(engine.Initialize());
+    EditorDocument doc(engine);
+    assert(doc.AddSector(Square(0, 0, 1024, 1024, true), -8192, 8192, 4, 5, 6) == 0);
+    assert(doc.AddSector(Square(1024, 0, 2048, 1024, true), -8000, 7000, 4, 5, 6) == 1);
+    assert(doc.AddSprite(500, 500, 12) == 0);
+    doc.SetPlayerStart(1500, 500, 1024);
+    doc.World().sectors[1].lotag = 77;
+
+    const fs::path path = directory / "editor_roundtrip.map";
+    std::string error;
+    assert(doc.Save(path, &error));
+    // Build v7 layout: 22-byte header, 40-byte sectors, 32-byte walls, 44-byte sprites.
+    assert(fs::file_size(path) == 22u + 40u * 2u + 2u + 32u * 8u + 2u + 44u * 1u);
+    assert(!doc.IsDirty());
+    assert(doc.GetPath() == path);
+
+    doc.New();
+    assert(doc.World().sectors.empty() && doc.GetPath().empty());
+    assert(doc.Load(path, &error));
+    assert(doc.World().sectors.size() == 2);
+    assert(doc.World().walls.size() == 8);
+    assert(doc.World().sprites.size() == 1);
+    assert(doc.World().sprites[0].texture == 12);
+    assert(doc.World().sectors[1].lotag == 77);
+    assert(doc.World().sectors[1].floorZ == 7000);
+    assert(doc.World().camera.sector == 1);
+    assert(doc.World().camera.angle == 1024);
+    ExpectSound(doc);
+
+    assert(!doc.Load(directory / "does_not_exist.map", &error));
+    assert(!error.empty());
+    fs::remove(path);
+}
+
+static void TestFixtureMap(const fs::path &fixtures)
+{
+    BuildEngine engine;
+    assert(engine.Initialize());
+    EditorDocument doc(engine);
+    std::string error;
+    assert(doc.Load(fixtures / "nukeland.map", &error));
+    assert(!doc.World().sectors.empty());
+    assert(!doc.IsDirty());
+    const std::vector<std::string> problems = doc.Validate();
+    for (const std::string &problem : problems) std::cerr << "fixture problem: " << problem << '\n';
+    assert(problems.empty());
+
+    // Validation reports corruption instead of crashing.
+    doc.World().walls[0].nextWall = 2;
+    doc.World().walls[0].nextSector = 0;
+    assert(!doc.Validate().empty());
+    doc.World().walls[0].nextWall = 100000;
+    assert(!doc.Validate().empty());
+    doc.World().sectors[0].wallCount += 50;
+    assert(!doc.Validate().empty());
+}
+
+static void TestUiSmoke()
+{
+    BuildEngine engine;
+    assert(engine.Initialize());
+    EditorDocument doc(engine);
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGui::GetIO().IniFilename = nullptr;
+    ImGui_ImplNull_Init();
+    {
+        EditorUi ui(doc);
+        int uploads = 0;
+        int releases = 0;
+        ui.SetTextureCallbacks(
+            [&uploads](const std::uint8_t *rgba, int w, int h) -> std::uint64_t
+            {
+                assert(rgba != nullptr && w > 0 && h > 0);
+                return static_cast<std::uint64_t>(++uploads);
+            },
+            [&releases](std::uint64_t) { ++releases; });
+
+        // Content so every inspector section has something to draw.
+        doc.BeginEdit();
+        assert(doc.AddSector(Square(0, 0, 1024, 1024, true), -8192, 8192, 0, 0, 0) == 0);
+        assert(doc.AddSprite(512, 512, 1) == 0);
+        doc.Selection().sector = 0;
+        doc.Selection().wall = 0;
+        doc.Selection().sprites.insert(0);
+        doc.Selection().vertices.insert(0);
+
+        // Give the browser a tile.
+        BuildTile tile;
+        tile.width = 4;
+        tile.height = 3;
+        tile.pixels.assign(12, 7);
+        doc.World().tiles.resize(3);
+        doc.World().tiles[2] = tile;
+
+        const EditorUi::Tool tools[] = {EditorUi::Tool::Select, EditorUi::Tool::DrawSector, EditorUi::Tool::AddSprite, EditorUi::Tool::PlayerStart};
+        for (int frame = 0; frame < 12; ++frame)
+        {
+            ui.SetTool(tools[frame % 4]);
+            ImGui_ImplNull_NewFrame();
+            ImGui::NewFrame();
+            ui.Draw();
+            ImGui::Render();
+            ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+        }
+        assert(uploads == 1);       // cached after the first upload
+        assert(!ui.WantsQuit());
+        assert(ui.GetTitle().find("untitled") != std::string::npos);
+        assert(ui.GetTitle().find('*') != std::string::npos); // the edits above made it dirty
+
+        // The inspector must not have altered the document.
+        ExpectSound(doc);
+
+        ui.ClearTextures();
+        assert(releases == 1);
+        ui.SetTextureCallbacks({}, {});
+    }
+    ImGui_ImplNull_Shutdown();
+    ImGui::DestroyContext();
+}
+
+int main()
+{
+    const fs::path fixtures = fs::path(BUILD_TEST_FIXTURE_DIR);
+    const fs::path temporary = fs::temp_directory_path();
+
+    TestSnap();
+    TestAddSector();
+    TestLinkingAndSplit();
+    TestDeleteSector();
+    TestSprites();
+    TestUndoRedo();
+    TestSaveLoad(temporary);
+    TestFixtureMap(fixtures);
+    TestUiSmoke();
+
+    std::cout << "BuildEditor tests passed\n";
+    return 0;
+}

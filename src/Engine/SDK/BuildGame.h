@@ -20,9 +20,10 @@ class BuildVoxelSystem;
 class BuildCache;
 class BuildTimer;
 class BuildInputSystem;
+class BuildAudio;
 class BuildNetwork;
 
-inline constexpr std::uint32_t BuildGameApiVersion = 2;
+inline constexpr std::uint32_t BuildGameApiVersion = 3;
 
 // Restricted game-facing imports. Native platform handles, window creation and
 // the renderer backend are intentionally not exposed to game modules.
@@ -45,6 +46,7 @@ struct BuildGameImports
     BuildCache *cache = nullptr;
     BuildTimer *timer = nullptr;
     BuildInputSystem *input = nullptr;
+    BuildAudio *audio = nullptr;
     BuildNetwork *network = nullptr;
 };
 

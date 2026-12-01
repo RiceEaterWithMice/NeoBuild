@@ -1,9 +1,9 @@
 #include "KenBuildPlayerController.h"
 
-#include "../../../Core/BuildWorld.h"
-#include "../../../Geometry/BuildGeometry.h"
-#include "../../../Geometry/BuildSpriteSystem.h"
-#include "../../../Systems/BuildInputSystem.h"
+#include <Core/BuildWorld.h>
+#include <Geometry/BuildGeometry.h>
+#include <Geometry/BuildSpriteSystem.h>
+#include <Systems/BuildInputSystem.h>
 
 #include <algorithm>
 #include <cmath>
@@ -28,6 +28,7 @@ bool KenBuildPlayerController::Initialize(const BuildGameImports &imports,
     imports_ = &imports;
     playerSprite_ = playerSprite;
     tickAccumulator_ = 0.0;
+    hasPreviousCamera_ = false;
     verticalVelocity_ = 0.0;
     forwardVelocity_ = 0;
     strafeVelocity_ = 0;
@@ -46,6 +47,7 @@ void KenBuildPlayerController::Shutdown() noexcept
     imports_ = nullptr;
     playerSprite_ = -1;
     tickAccumulator_ = 0.0;
+    hasPreviousCamera_ = false;
     verticalVelocity_ = 0.0;
     forwardVelocity_ = 0;
     strafeVelocity_ = 0;
@@ -81,10 +83,42 @@ void KenBuildPlayerController::FixedUpdate(double deltaSeconds)
 
 void KenBuildPlayerController::RunKenBuildTick()
 {
+    previousCamera_ = imports_->world->camera;
+    hasPreviousCamera_ = true;
     UpdateInputVelocity();
     UpdateMovement();
     UpdateVerticalPosition();
     SynchronizePlayerSprite();
+}
+
+BuildCamera KenBuildPlayerController::GetInterpolatedCamera(double extraSeconds) const noexcept
+{
+    if (!imports_ || !imports_->world) return {};
+    const BuildCamera &current = imports_->world->camera;
+    if (!hasPreviousCamera_ || previousCamera_.sector != current.sector) return current;
+
+    // Teleports and other scripted moves change the camera outside the tick; show them at once.
+    constexpr double SnapDistance = 2048.0;
+    constexpr std::int32_t SnapAngle = 128;
+    const double dx = current.position.x - previousCamera_.position.x;
+    const double dy = current.position.y - previousCamera_.position.y;
+    const double dz = current.position.z - previousCamera_.position.z;
+    std::int32_t angleDelta = (current.angle - previousCamera_.angle) & 2047;
+    if (angleDelta > 1024) angleDelta -= 2048;
+    if (std::hypot(dx, dy) > SnapDistance || std::abs(dz) > SnapDistance * 4.0 ||
+        std::abs(angleDelta) > SnapAngle)
+        return current;
+
+    const double alpha = std::clamp((tickAccumulator_ + std::max(0.0, extraSeconds)) /
+                                    KenBuildTickSeconds, 0.0, 1.0);
+    BuildCamera blended = current;
+    blended.position.x = previousCamera_.position.x + dx * alpha;
+    blended.position.y = previousCamera_.position.y + dy * alpha;
+    blended.position.z = previousCamera_.position.z + dz * alpha;
+    blended.angle = (previousCamera_.angle + static_cast<std::int32_t>(std::lround(angleDelta * alpha))) & 2047;
+    blended.horizon = previousCamera_.horizon +
+        static_cast<std::int32_t>(std::lround((current.horizon - previousCamera_.horizon) * alpha));
+    return blended;
 }
 
 void KenBuildPlayerController::UpdateInputVelocity()

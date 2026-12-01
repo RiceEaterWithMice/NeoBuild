@@ -232,7 +232,10 @@ bool BuildPlatform::PollEvents(std::vector<BuildInputEvent> &events)
                 running_ = false;
                 break;
             case SDL_WINDOWEVENT:
-                if (nativeEvent.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
+                if (nativeEvent.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
+                {
+                    event.type = BuildInputEventType::FocusLost;
+                } else if (nativeEvent.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
                     nativeEvent.window.event == SDL_WINDOWEVENT_RESIZED)
                 {
                     event.type = BuildInputEventType::WindowResized;

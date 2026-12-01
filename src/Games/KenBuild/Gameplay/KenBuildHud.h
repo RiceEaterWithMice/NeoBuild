@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../../SDK/BuildGame.h"
+#include <SDK/BuildGame.h>
 
 class KenBuildPlayerController;
 

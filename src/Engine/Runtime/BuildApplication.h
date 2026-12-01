@@ -14,6 +14,7 @@ struct BuildApplicationOptions
 {
     std::filesystem::path gameModule;
     BuildWindowOptions window;
+    bool enableAudio = true;
     std::uint64_t maximumFrames = 0;
     double fixedUpdateSeconds = 1.0 / 60.0;
     std::uint32_t maximumCatchUpSteps = 8;

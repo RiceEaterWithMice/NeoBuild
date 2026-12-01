@@ -34,7 +34,7 @@ void BuildWorld::Reset()
         lookup.fill(0);
     paletteLookupValid.fill(false);
     camera = {};
-    viewport = {};
+    // The viewport belongs to the host window, not to the loaded map, so it survives Reset().
     automapWallVisibility.clear();
     automapSpriteVisibility.clear();
     mapName.clear();

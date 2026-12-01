@@ -88,6 +88,12 @@ public:
     BuildNearTagResult FindNearTag(const BuildVector3 &origin, std::int32_t sector,
                                    std::int32_t angle, double range,
                                    std::uint8_t searchMask = 0x07u) const noexcept;
+
+private:
+    BuildMoveResult ClipMoveStep(const BuildVector3 &position, std::int32_t sector,
+                                 const BuildVector2 &delta, double radius,
+                                 double ceilingClearance, double floorClearance,
+                                 std::uint32_t clipType) const noexcept;
 };
 
 class BUILD_ENGINE_API BuildGeometry final : public BuildIntersection, public BuildCollision

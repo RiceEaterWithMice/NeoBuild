@@ -20,6 +20,10 @@ set(RUNTIME_SOURCES
     Systems/BuildInputSystem.cpp
     Systems/BuildReliableUdpNetwork.cpp
     Systems/BuildVoxelSystem.cpp
+    Audio/BuildSound.cpp
+    Audio/BuildAudioBackend.cpp
+    Audio/BuildAudio.cpp
+    Audio/BuildMusic.cpp
     Runtime/BuildGameModule.cpp
     Runtime/BuildGameManifest.cpp
     Runtime/BuildApplication.cpp)
@@ -38,9 +42,10 @@ target_compile_definitions(BuildEngineRuntime PRIVATE BUILD_ENGINE_RUNTIME_BUILD
 
 set_target_properties(BuildEngineRuntime PROPERTIES
     OUTPUT_NAME BuildEngineRuntime
-    WINDOWS_EXPORT_ALL_SYMBOLS ON
-    CXX_VISIBILITY_PRESET default
+    CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN OFF)
+
+target_compile_options(BuildEngineRuntime PUBLIC $<$<CXX_COMPILER_ID:MSVC>:/wd4251>)
 
 if(WIN32)
     target_link_libraries(BuildEngineRuntime PRIVATE ws2_32)
@@ -83,6 +88,9 @@ if(BUILD_ENGINE_BUILD_HOST)
     target_link_libraries(BuildEngineHost PRIVATE BuildEngineRuntime)
     set_target_properties(BuildEngineHost PROPERTIES OUTPUT_NAME "BuildEngine")
     source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "Host" FILES ${HOST_SOURCES})
+    if(BUILD_ENGINE_SDL2MAIN_TARGET)
+        target_link_libraries(BuildEngineHost PRIVATE ${BUILD_ENGINE_SDL2MAIN_TARGET})
+    endif()
 endif()
 
 include(CMakePackageConfigHelpers)

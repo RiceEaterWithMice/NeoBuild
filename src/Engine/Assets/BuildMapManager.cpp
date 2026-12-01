@@ -189,10 +189,11 @@ bool BuildMapManager::Load(const std::filesystem::path &path)
         std::int32_t x = 0;
         std::int32_t y = 0;
         std::int32_t z = 0;
+        std::uint8_t filler = 0; // padding byte after clipdist in the 44-byte v7 sprite record
         if (!reader.ReadI32(x) || !reader.ReadI32(y) || !reader.ReadI32(z) ||
             !reader.ReadU16(sprite.flags) || !reader.ReadI16(sprite.texture) ||
             !reader.ReadI8(sprite.shade) || !reader.ReadU8(sprite.palette) ||
-            !reader.ReadU8(sprite.clipDistance) || !reader.ReadU8(sprite.xRepeat) ||
+            !reader.ReadU8(sprite.clipDistance) || !reader.ReadU8(filler) || !reader.ReadU8(sprite.xRepeat) ||
             !reader.ReadU8(sprite.yRepeat) || !reader.ReadI8(sprite.xOffset) ||
             !reader.ReadI8(sprite.yOffset) || !reader.ReadI16(sprite.sector) ||
             !reader.ReadI16(sprite.status) || !reader.ReadI16(sprite.angle) ||
@@ -325,6 +326,7 @@ bool BuildMapManager::Save(const std::filesystem::path &path) const
         data.push_back(static_cast<std::uint8_t>(sprite.shade));
         data.push_back(sprite.palette);
         data.push_back(sprite.clipDistance);
+        data.push_back(0);
         data.push_back(sprite.xRepeat);
         data.push_back(sprite.yRepeat);
         data.push_back(static_cast<std::uint8_t>(sprite.xOffset));

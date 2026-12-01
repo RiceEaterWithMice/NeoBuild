@@ -1,11 +1,12 @@
 #pragma once
 
-#include "../../../SDK/BuildGame.h"
+#include <SDK/BuildGame.h>
 
 #include <cstdint>
 #include <vector>
 
 class KenBuildPlayerController;
+class KenBuildSound;
 
 class KenBuildInteractionSystem final
 {
@@ -14,6 +15,8 @@ public:
     void Shutdown() noexcept;
     void HandleInput(const BuildInputEvent &event) noexcept;
     void FixedUpdate(double deltaSeconds);
+    // Optional. A null or empty sound bank leaves the game silent.
+    void SetSound(KenBuildSound *sound) noexcept { sound_ = sound; }
 
 private:
     void RunKenBuildTick();
@@ -25,6 +28,9 @@ private:
     void UpdateDoorAnimations();
     void UpdatePickups();
     void UpdateRespawningPickups();
+    void SayPickup(const BuildSprite &sprite);
+    void SayAt(const char *name, std::int32_t frequency, std::int32_t volume, double x, double y);
+    void SayAtSector(const char *name, std::int32_t frequency, std::int32_t volume, std::size_t sector);
 
     struct DoorAnimation
     {
@@ -43,6 +49,7 @@ private:
 
     const BuildGameImports *imports_ = nullptr;
     KenBuildPlayerController *player_ = nullptr;
+    KenBuildSound *sound_ = nullptr;
     bool usePressed_ = false;
     std::int32_t fountainWall_ = -1;
     std::int32_t fountainClock_ = 0;

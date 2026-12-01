@@ -1,10 +1,11 @@
 #pragma once
 
-#include "../../SDK/BuildGame.h"
+#include <SDK/BuildGame.h>
 
 #include "Gameplay/KenBuildHud.h"
 #include "Gameplay/KenBuildInteractionSystem.h"
 #include "Gameplay/KenBuildPlayerController.h"
+#include "Gameplay/KenBuildSound.h"
 
 #include <cstdint>
 
@@ -28,6 +29,7 @@ private:
     KenBuildPlayerController player_;
     KenBuildInteractionSystem interactions_;
     KenBuildHud hud_;
+    KenBuildSound sound_;
     std::int32_t playerSprite_ = -1;
     bool showAutomap_ = false;
     bool initialized_ = false;

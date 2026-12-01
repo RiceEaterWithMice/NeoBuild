@@ -666,10 +666,45 @@ BuildRayHit BuildCollision::HitScan(const BuildVector3 &origin, std::int32_t sta
     return result;
 }
 
+// A single step only tests the walls of the sector it starts in, so a long step can cross a
+// portal and end inside the far sector's walls. Steps are kept shorter than half the radius so
+// every portal crossing is followed by a clip against the sector that was entered.
 BuildMoveResult BuildCollision::ClipMove(const BuildVector3 &position, std::int32_t sectorIndex,
                                         const BuildVector2 &delta, double radius,
                                         double ceilingClearance, double floorClearance,
                                         std::uint32_t clipType) const noexcept
+{
+    BuildMoveResult result{ position, sectorIndex, false, -1 };
+    if (!imports_ || !imports_->world || sectorIndex < 0 ||
+        static_cast<std::size_t>(sectorIndex) >= imports_->world->sectors.size())
+        return result;
+
+    const double length = std::hypot(delta.x, delta.y);
+    const double maximumStep = std::max(1.0, std::max(0.0, radius) * 0.5);
+    const int steps = static_cast<int>(std::min(256.0, std::ceil(length / maximumStep)));
+    if (steps <= 1) return ClipMoveStep(position, sectorIndex, delta, radius,
+                                        ceilingClearance, floorClearance, clipType);
+
+    const BuildVector2 stepDelta{ delta.x / steps, delta.y / steps };
+    for (int step = 0; step < steps; ++step)
+    {
+        const BuildMoveResult next = ClipMoveStep(result.position, result.sector, stepDelta, radius,
+                                                  ceilingClearance, floorClearance, clipType);
+        result.position = next.position;
+        result.sector = next.sector;
+        if (next.collided)
+        {
+            result.collided = true;
+            result.hitWall = next.hitWall;
+        }
+    }
+    return result;
+}
+
+BuildMoveResult BuildCollision::ClipMoveStep(const BuildVector3 &position, std::int32_t sectorIndex,
+                                            const BuildVector2 &delta, double radius,
+                                            double ceilingClearance, double floorClearance,
+                                            std::uint32_t clipType) const noexcept
 {
     BuildMoveResult result{ position, sectorIndex, false, -1 };
     if (!imports_ || !imports_->world || !imports_->geometry || sectorIndex < 0 ||
@@ -735,7 +770,19 @@ BuildMoveResult BuildCollision::ClipMove(const BuildVector3 &position, std::int3
 
             const double startDistance = BuildDot(BuildSubtract(current, a), inward);
             const double endDistance = BuildDot(BuildSubtract(target, a), inward);
-            if (startDistance >= actorRadius && endDistance < actorRadius)
+            if (startDistance < actorRadius && endDistance < startDistance)
+            {
+                // Already inside the clearance band and still approaching the wall.
+                const double wallT = BuildClamp(BuildDot(BuildSubtract(current, a), segment) /
+                                                segmentLengthSquared, 0.0, 1.0);
+                if (wallT > 0.0 && wallT < 1.0 && earliest > 0.0)
+                {
+                    earliest = 0.0;
+                    collisionNormal = inward;
+                    collisionWall = static_cast<std::int32_t>(wallIndex);
+                }
+            }
+            else if (startDistance >= actorRadius && endDistance < actorRadius)
             {
                 const double denominator = startDistance - endDistance;
                 const double t = (startDistance - actorRadius) / denominator;
@@ -833,10 +880,18 @@ BuildMoveResult BuildCollision::ClipMove(const BuildVector3 &position, std::int3
         if (found >= 0) result.sector = found;
     }
 
+    const std::int32_t found = FindSector(current, result.sector);
+    if (found < 0)
+    {
+        // The step ended outside every sector: keep the last position known to be inside one.
+        result.position = position;
+        result.sector = sectorIndex;
+        result.collided = true;
+        return result;
+    }
     result.position.x = current.x;
     result.position.y = current.y;
-    const std::int32_t found = FindSector(current, result.sector);
-    if (found >= 0) result.sector = found;
+    result.sector = found;
     return result;
 }
 

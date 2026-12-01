@@ -33,6 +33,12 @@ void BuildInputSystem::ProcessEvent(const BuildInputEvent &event) noexcept
         }
         break;
     }
+    case BuildInputEventType::FocusLost:
+        // The matching key-up events go to the other window, so held keys would stay down.
+        keysDown_.fill(false);
+        scanCodesDown_.fill(false);
+        mouseButtonsDown_.fill(false);
+        break;
     case BuildInputEventType::MouseMoved:
         mouseX_ = event.mouseX;
         mouseY_ = event.mouseY;

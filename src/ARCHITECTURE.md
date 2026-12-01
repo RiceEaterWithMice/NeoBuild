@@ -106,8 +106,16 @@ A game manifest (`game.json`) contains its identifier, display name, module file
 
 The ABI is intentionally a C++ ABI after the single C-linkage bootstrap symbol. The host and game module must be built for the same architecture and compatible compiler, standard library and CRT configuration. For MSVC, use the same toolset and runtime-library setting for `BuildEngineRuntime`, `BuildEngineHost` and all game DLLs.
 
+### Audio module
+
+`BuildAudio` is owned by `BuildEngine` like every other module and is initialized with the engine. It splits into `BuildSound` (decoded, immutable sample data and decoders), `BuildAudioBackend` (device output; null and SDL2 implementations), `BuildAudio` (voices, mixer, pan/pitch/reverb, `Render()`) and `BuildMusic` (MIDI sequencer and synthesizer). The backend thread calls `Render()`; one mutex guards the voice list; completion callbacks are queued and run from `Update()` on the game thread. Games reach it only through `BuildGameImports::audio`.
+
+### Editor
+
+`Editor/` holds `EditorDocument` (all editing logic on `BuildWorld`, no UI), `EditorUi` (ImGui calls only, so it runs under `imgui_impl_null` in tests) and `EditorMain.cpp` (SDL2/OpenGL host). The editor links `BuildEngineRuntime` and loads/saves through `BuildMapManager`; it does not use the game SDK or a game module.
+
 ### KenBuild game module
 
-`Games/KenBuild/KenBuildGame` is the primary game module, built independently from `BuildEngine.exe`. It uses the original KenBuild resource conventions (`stuff.dat`, `tiles000.art`, `nukeland.map`, `tables.dat`, `palette.dat`, `lookup.dat`, and optional KVX assets) and the original player sprite/tile identities. Its current port includes the player controller, 280 Hz / 3-tick gameplay cadence, BUILD 16.14 movement-vector conversion, sector trigger tags 1/2, door tags 6/7/8, switch interactions, AL-to-Evil-AL interaction, health/ammunition/flight pickups with respawn behavior, water-fountain healing and an initial HUD.
+`Games/KenBuild/KenBuildGame` is the primary game module, built independently from `BuildEngine.exe`. It uses the original KenBuild resource conventions (`stuff.dat`, `tiles000.art`, `nukeland.map`, `tables.dat`, `palette.dat`, `lookup.dat`, and optional KVX assets) and the original player sprite/tile identities. Its current port includes the player controller, 280 Hz / 3-tick gameplay cadence, BUILD 16.14 movement-vector conversion, sector trigger tags 1/2, door tags 6/7/8, switch interactions, AL-to-Evil-AL interaction, health/ammunition/flight pickups with respawn behavior, water-fountain healing, sound effects from the original `WAVES.KWV` bank (pickups, doors, switches) and an initial HUD.
 
-The module is a partial gameplay port, not a full KenBuild release. Weapon selection/firing, projectiles, enemy AI and status-list simulation, full damage/death/respawn, the remaining sector tag families, audio/music, save/load, full HUD/OSD behavior and `.def` processing remain outstanding. Original game content is intentionally excluded. `Games/SampleGame` remains as a minimal generic module-loader regression target; it is not the primary game example.
+The module is a partial gameplay port, not a full KenBuild release. Weapon selection/firing, projectiles, enemy AI and status-list simulation, full damage/death/respawn, the remaining sector tag families, music (`.KDM`), save/load, full HUD/OSD behavior and `.def` processing remain outstanding. Original game content is intentionally excluded. `Games/SampleGame` remains as a minimal generic module-loader regression target; it is not the primary game example.

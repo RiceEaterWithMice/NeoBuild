@@ -8,9 +8,8 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "SampleGame" FILES ${SAMPLE
 set_target_properties(SampleBuildGame PROPERTIES
     PREFIX ""
     OUTPUT_NAME "SampleBuildGame"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/Games/SampleGame"
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/Games/SampleGame"
     BUILD_RPATH "$ORIGIN/../../bin")
+build_engine_set_module_directory(SampleBuildGame "${CMAKE_BINARY_DIR}/Games/SampleGame")
 
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/Games/SampleGame")
 file(COPY Data DESTINATION "${CMAKE_BINARY_DIR}/Games/SampleGame")

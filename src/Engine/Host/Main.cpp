@@ -1,5 +1,7 @@
 #include "../Runtime/BuildApplication.h"
 
+#include <SDL.h>
+
 #include <charconv>
 #include <cstdint>
 #include <iostream>

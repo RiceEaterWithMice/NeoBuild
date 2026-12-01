@@ -138,6 +138,7 @@ bool BuildGameModule::Load(const std::filesystem::path &path,
     gameImports_.cache = imports.cache;
     gameImports_.timer = imports.timer;
     gameImports_.input = imports.input;
+    gameImports_.audio = imports.audio;
     gameImports_.network = imports.network;
 
     game_ = exports_->CreateGame();

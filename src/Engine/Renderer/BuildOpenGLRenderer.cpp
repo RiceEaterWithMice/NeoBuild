@@ -16,6 +16,9 @@
 #endif
 #include <windows.h>
 #include <GL/gl.h>
+#undef min
+#undef max
+typedef void (CALLBACK *_GLUfuncptr)(void);
 #else
 #include <GL/gl.h>
 #endif
@@ -248,14 +251,6 @@ static std::vector<std::vector<BuildGLPoint2>> BuildGLCollectSectorContours(
 static float BuildGLShade(std::int8_t shade) noexcept
 {
     return std::clamp(1.0f - static_cast<float>(shade) / 64.0f, 0.18f, 1.25f);
-}
-
-static bool BuildGLIsMaskedPortal(const BuildWorld &world, const BuildWall &wall) noexcept
-{
-    if ((wall.flags & 48u) == 48u) return true;
-    if (wall.nextWall < 0 || static_cast<std::size_t>(wall.nextWall) >= world.walls.size())
-        return false;
-    return (world.walls[static_cast<std::size_t>(wall.nextWall)].flags & 48u) == 48u;
 }
 
 static std::size_t BuildGLAnimatedTile(const BuildEngineImports *imports,

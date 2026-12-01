@@ -27,6 +27,8 @@ The shared `BuildEngineRuntime` owns engine subsystems and is linked by both the
 | `Renderer` | Renderer contract and optional fixed-function OpenGL 1.x implementation, including planar mirrors and voxel sprites |
 | `View` | Camera/viewport orchestration, overlays, automap and screenshot writing |
 | `Systems` | Byte-oriented cache, timer scheduler, input state, reliable UDP transport and voxel asset ownership |
+| `Audio` | Software sound mixer, WAV/VOC decoding, MIDI sequencer and synthesizer, output backends (null, SDL2) |
+| `Editor` | Dear ImGui map editor: `EditorDocument` (editing logic), `EditorUi` (ImGui windows), `BuildEditor` (SDL2/OpenGL host) |
 | `tests` | Generated binary fixtures and subsystem regression tests |
 | `Runtime` / `Host` | Game DLL loader, manifest reader, host lifecycle and executable entry point |
 | `SDK` / `Games` | Public game-module SDK, primary KenBuild DLL and generic loader-test DLL |
@@ -75,7 +77,7 @@ In the standalone runtime configuration, the `BuildEngine` executable (built by 
 
 ### Resources and assets
 
-- **Filesystem/GRP:** loose-file read/write, GRP mount/unmount, directory parsing, reverse mount priority, case-normalized names and archive entry reads. File access uses C++ object ownership rather than numeric legacy handles.
+- **Filesystem/GRP:** loose-file read/write (reads fall back to a case-insensitive match on case-sensitive file systems), GRP mount/unmount, directory parsing, reverse mount priority, case-normalized names and archive entry reads. File access uses C++ object ownership rather than numeric legacy handles.
 - **Compression:** bounded BUILD LZW decoder, raw-form block encoder, 16 KB framing and delta-coded record-stream encode/decode. The supplied `compress` routine emits raw-form blocks, so the port does not claim to generate dictionary-compressed output.
 - **ART:** ART v1 header/directory parsing, column-major tile pixels, dimensions, animation metadata, tile replacement/clear/region operations, tile rotation and animation stepping. Sequential `tiles000.art`-style loading is supported.
 - **Maps:** BUILD v7 field-by-field little-endian load/save for sector, wall, sprite and camera/player records. Input is validated before commit; map replacement does not erase palette, tables or loaded tiles. Mirror surface registrations are cleared on a successful map replacement because they refer to wall indices in the previous map.
@@ -214,11 +216,43 @@ Launch KenBuild without `--headless` (after installing its original data files):
 
 On Windows, configure SDL2 through your package manager/toolchain (for example, vcpkg) so CMake can find `SDL2::SDL2`. The runtime and `BuildEngine.exe` are placed together in `bin`; game modules are placed below `Games/<GameName>`. The install step also exports the `BuildEngine::BuildGameSDK` CMake target for external game-module projects.
 
+### Audio
+
+`BuildAudio` (`Audio/`) is an engine module reachable through `BuildEngineImports::audio` and `BuildGameImports::audio`. All mixing happens in software, so output is identical on every platform; a backend only moves finished float stereo to a device. `BuildApplication` attaches the SDL2 backend when windowed and audio is enabled; headless runs and tests use the null backend (`Render()` can be driven directly).
+
+- Sounds: `LoadSound` (WAV PCM 8/16/24/32-bit and float, VOC), `LoadRawSound` (unsigned 8-bit), or `AddSound` for decoded data. Decoders bound every size field and reject truncated input.
+- Voices: `Play()` returns a handle (`> 0`), `0` when every voice is busy with equal or higher priority, `< 0` for a bad sound id. Pan, pitch (cents or Hz), 3D pan, loop points, master volume, reverse stereo and reverb are supported. Finished-voice callbacks are queued and delivered from `Update()`, never from the device thread.
+- Music: `Music()` plays Standard MIDI files (format 0/1/2) through a built-in synthesizer. Other music formats (for example KenBuild's `.KDM`) are not supported.
+- Not verified here: audible output on real hardware. Mixer, decoders, sequencer and the SDL2 backend (dummy driver) are covered by `build_audio_tests`.
+
+API versions: `BuildEngineApiVersion` is 2 and `BuildGameApiVersion` is 3 (both added `audio`). `game.json` files must declare `"apiVersion": 3`.
+
+### Map editor
+
+`BuildEditor` is a cross-platform Dear ImGui editor for BUILD v7 maps (SDL2 + OpenGL 3, GLSL 130). Build with `-DBUILD_ENGINE_BUILD_EDITOR=ON` (default) and SDL2/OpenGL available; `BuildEditorCore` (document + UI) has no platform dependency and is what the tests use.
+
+    BuildEditor [--data <dir with tiles000.art, palette.dat, tables.dat>] [map.map]
+
+- Tools: select/move (vertices, sprites; double-click a wall to split it), draw sector, add sprite, player start. Keys: `1`-`4` tools, `G` grid, `[`/`]` grid size, `F` fit map, `Del` delete, `Ctrl+Z`/`Ctrl+Y`, `Ctrl+S`/`Ctrl+O`/`Ctrl+N`.
+- Sectors are drawn as one loop; winding is normalized, self-crossing and zero-area outlines are rejected, and coincident walls are joined into portals. Moving a vertex moves every vertex at that point.
+- Inspector for sector/wall/sprite fields and flag bits, tile browser with thumbnails, snapshot undo/redo (200 steps), `Check map` structural validation.
+- Limits of this editor: 2D view only (no 3D preview), no sectors with holes/nested loops, no sector splitting or joining, one sector or wall selected at a time.
+
+Round trip is byte-identical for the six original KenBuild maps (see the map-format note in `PORT_STATUS.md`).
+
+### Third-party code
+
+- Dear ImGui (`ThirdParty/imgui`): MIT, see its `LICENSE.txt`.
+- SDL2 (`ThirdParty/SDL2`): zlib license.
+- openal-soft (`ThirdParty/openal-soft`): LGPL; not used by the new audio module, which has no OpenAL dependency.
+- glad (`ThirdParty/glad`): generated loader; its header states `(WTFPL OR CC0-1.0) AND Apache-2.0`.
+- KenBuild behavior is ported from Ken Silverman's game source under `BUILDLIC.TXT`; see `Games/KenBuild/ATTRIBUTION.md`.
+
 ### Primary game example: KenBuild
 
 `Games/KenBuild/KenBuildGame` is a separately compiled game module based on the actual KenBuild game source and its tile/tag conventions. It is not the generic sample renamed: it initializes `nukeland.map`, `tiles000.art` and optional original resources; creates the original player sprite; and implements a documented gameplay slice including movement, sector triggers/doors, switches, AL interaction, pickups/respawning, water fountains and a basic HUD. The generic `SampleBuildGame` remains only as a small ABI/module-loader test.
 
-The KenBuild module is deliberately not described as a complete game port yet. Weapons/projectiles, enemy AI, all remaining sector-tag systems, audio, save/load and other original game systems remain outstanding. Original commercial/game assets are not included; see `Games/KenBuild/Data/README.md` and `Games/KenBuild/ATTRIBUTION.md`. The original `game.c` baseline identifies itself as modified from Ken Silverman's release; preserve the original `BUILDLIC.TXT` terms when using source or content.
+The KenBuild module is deliberately not described as a complete game port yet. Weapons/projectiles, enemy AI, all remaining sector-tag systems, music (`.KDM`), save/load and other original game systems remain outstanding. Original commercial/game assets are not included; see `Games/KenBuild/Data/README.md` and `Games/KenBuild/ATTRIBUTION.md`. The original `game.c` baseline identifies itself as modified from Ken Silverman's release; preserve the original `BUILDLIC.TXT` terms when using source or content.
 
 ### Game module contract
 
@@ -229,7 +263,7 @@ A game manifest looks like this:
     "id": "sample-build-game",
     "name": "Sample BUILD Game",
     "version": "1.0.0",
-    "apiVersion": 2,
+    "apiVersion": 3,
     "module": "SampleBuildGame.dll",
     "contentDirectory": "Data"
 }

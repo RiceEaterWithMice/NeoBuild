@@ -33,7 +33,8 @@ enum class BuildInputEventType : std::uint8_t
     MouseMoved,
     MouseButtonDown,
     MouseButtonUp,
-    MouseWheel
+    MouseWheel,
+    FocusLost
 };
 
 struct BuildInputEvent

@@ -8,7 +8,7 @@ The old global API is intentionally not retained. This table tracks migration of
 | `initgroupfile`, GRP directory parsing, `kopen4load` / `kread` behavior | `BuildFileSystem` | Loose-file access, GRP mount/unmount, directory parsing, reverse mount priority, normalized names and archive entry reads implemented. Numeric legacy file handles removed. |
 | `compress`, `uncompress`, `kdfread`, `dfread`, `dfwrite` | `BuildLzwCompression` | Bounded LZW decoder, raw-form block encoding, 16 KB framing and delta-coded record streams implemented. Dictionary-compressed output is not generated because the supplied `compress` routine writes raw-form records. |
 | `loadpics`, `loadtile`, ART v1 parsing | `BuildArtManager` / `BuildAssetManager` | ART header/directory parsing, column-major pixels, tile metadata/animation, single and sequential archive loading, transactional commit, region/rotation operations and animation stepping implemented. |
-| `loadboard`, `saveboard` | `BuildMapManager` | BUILD v7 field-by-field little-endian load/save with validation and transactional map replacement. Other world assets and tables are preserved. Mirror surface registrations are reset after a successful map replacement. |
+| `loadboard`, `saveboard` | `BuildMapManager` | BUILD v7 field-by-field little-endian load/save with validation and transactional map replacement. Sprite records are 44 bytes including the padding byte after `clipdist`; earlier code omitted it, so no original map with sprites could load. All six original KenBuild maps now load and re-save byte-identically. Other world assets and tables are preserved. Mirror surface registrations are reset after a successful map replacement. |
 | `loadtables`, `loadpalette`, `LOOKUP.DAT` remaps | `BuildAssetManager` / `BuildPaletteManager` | Tables, fallback tables, base palette, shade ramps, translucency, lookup remaps, brightness rebuilding and nearest-color lookup implemented. Runtime tint-generation parity and rare palette behavior still need game-data comparison. |
 | `inside`, `updatesector`, slope queries, `getangle` | `BuildGeometry` | Point-in-sector, sector search, sector-of-wall, slope surface queries, angle and wall geometry helpers implemented. |
 | `wallfront`, `spritewallfront`, rotate/drag point, align slopes, clip box, mirror camera transform | `BuildGeometry` | Typed geometry methods implemented and unit tested. |
@@ -63,7 +63,7 @@ Validation in the current environment: GCC 14.2 Debug and AddressSanitizer/Undef
 |---|---|---|
 | Startup/content | Mount optional `stuff.dat`; load `tiles000.art`, `nukeland.map`, optional tables/palette/lookups and optional `voxel000.kvx` / `voxel001.kvx` | Implemented. Original content is not included; generated fixtures validate the loader only. |
 | Player setup | Tile 120, status 8, cstat 1+256, clip distance 32, x/y repeat 64, owner 4096 | Implemented. |
-| Player movement | Arrow movement/turning, right-control/comma/period strafe, shift run, 280 Hz timer basis, 3-tick update cadence, BUILD 16.14 movement vectors, clip radius 128 and vertical clearances | Implemented as a floating-point runtime adaptation; not bit-exact fixed-point parity. |
+| Player movement | Arrow movement/turning, right-control/comma/period strafe, shift run, 280 Hz timer basis, 3-tick update cadence, BUILD 16.14 movement vectors, clip radius 128 and vertical clearances | Implemented as a floating-point runtime adaptation; not bit-exact fixed-point parity. WASD is not bound. Drawing blends the camera between the last two gameplay ticks (`BuildGameView::SetRenderCamera`) because the 1/60 s host step does not divide the 3/280 s tick; scripted jumps snap. `ClipMove` takes steps under half the clip radius, reverts a step that would end outside every sector and blocks approach while inside the wall clearance band. Held keys are released on window focus loss. |
 | Vertical movement | Gravity/posture, A/Z vertical input, slime-sector posture and flight timer/horizontal boost | Implemented in the current controller slice. Damage/death/rebirth and every original movement edge case remain incomplete. |
 | Sector triggers | One-shot/repeatable trigger tags 1/2 | Implemented for camera-sector entry and hitag activation. |
 | Doors | Sector tags 6/7/8 | Neighbor-height targets, 6-unit step, combined ceiling/floor midpoint and mid-animation reversal implemented and regression tested. |
@@ -71,14 +71,16 @@ Validation in the current environment: GCC 14.2 Debug and AddressSanitizer/Undef
 | AL interaction | Sprite lotag 1 / AL tile to EvilAL tile/status | Basic transformation implemented; full EvilAL AI is not. |
 | Pickups | Coin, diamond, coin-stack, gift box, cannon, launcher, grab cannon and airplane | Health/ammo/flight-time quantities, status-11 respawn and status-12 permanent removal implemented. Full inventory/weapon selection and use are not. |
 | Water fountain | Wall tag 7 | Use texture state and 2-health-per-120-lock-tick healing implemented. |
-| HUD | Health, inventory/flight values and status-bar tile | Initial HUD implementation; original HUD effects, messages, animations and exact artwork layout remain incomplete. |
-| Audio and game rules | — | Not implemented in the game module. |
+| HUD | Health, inventory/flight values and status-bar tile | Laid out from the live viewport (status bar scaled to full width, text positioned on it); the viewport now survives `BuildWorld::Reset()`. Initial HUD implementation; original HUD effects, messages, animations and exact artwork layout remain incomplete. |
+| Audio | `KenBuildSound` | `WAVES.KWV` bank parsing and playback for pickup, door and switch events. Music (`.KDM`), weapon/damage/monster sounds not implemented. |
+| Game rules | — | Not implemented in the game module. |
 
 ### KenBuild validation
 
 - The module is loaded through the same `BuildGame_GetAPI` / `BuildGameSDK` host path as every other game.
+- `kenbuild_gameplay_tests` also covers idle/no-turn and focus-loss key release, running into walls in a closed room (position never leaves the sector) and interpolated-camera evenness/snap. `build_engine_tests` covers case-insensitive loose-file lookup and a long `ClipMove` step across a portal into a far wall.
 - `kenbuild_gameplay_tests` covers pickup values/respawn, permanent pickups, all three door tag types and reversing a door while it is moving.
 - `kenbuild_game_module_smoke` starts the module using generated map/ART fixtures. These fixtures are synthetic and do not prove compatibility with the complete original KenBuild data set.
-- Current configured CTest run: 4/4 tests pass. A real window/GPU run and loading the original KenBuild content still need validation.
+- Current configured CTest run: 6/6 tests pass (default config; with the OpenGL renderer enabled the tests that construct `BuildEngine` need a current GL context and abort headless). A real window/GPU run and loading the original KenBuild content still need validation.
 
 The original KenBuild source reference used for the port is Jonathon Fowler's maintained copy of Ken Silverman's game source, which identifies its modifications and points to `BUILDLIC.TXT`: https://github.com/jonof/jfbuild/tree/master/kenbuild/src. This project does not copy that game implementation wholesale or distribute its assets. Retain and review the original license when using the source/content.

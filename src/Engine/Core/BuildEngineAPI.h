@@ -19,11 +19,12 @@ class BuildViewSystem;
 class BuildCache;
 class BuildTimer;
 class BuildInputSystem;
+class BuildAudio;
 class BuildNetwork;
 class BuildMirrorSystem;
 class BuildVoxelSystem;
 
-inline constexpr std::uint32_t BuildEngineApiVersion = 1;
+inline constexpr std::uint32_t BuildEngineApiVersion = 2;
 
 // Imports are dependencies made available to a module during initialization.
 // They are object pointers, not dispatch tables or C function pointers.
@@ -50,6 +51,7 @@ struct BuildEngineImports
     BuildCache *cache = nullptr;
     BuildTimer *timer = nullptr;
     BuildInputSystem *input = nullptr;
+    BuildAudio *audio = nullptr;
     BuildNetwork *network = nullptr;
 };
 
@@ -78,5 +80,6 @@ struct BuildEngineExports
     BuildCache *cache = nullptr;
     BuildTimer *timer = nullptr;
     BuildInputSystem *input = nullptr;
+    BuildAudio *audio = nullptr;
     BuildNetwork *network = nullptr;
 };

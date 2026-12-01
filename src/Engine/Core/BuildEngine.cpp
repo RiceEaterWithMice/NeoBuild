@@ -7,7 +7,8 @@
 
 BuildEngine::BuildEngine(std::unique_ptr<BuildCompression> compression,
                          std::unique_ptr<BuildRenderer> renderer,
-                         std::unique_ptr<BuildNetwork> network)
+                         std::unique_ptr<BuildNetwork> network,
+                         std::unique_ptr<BuildAudioBackend> audioBackend)
     : compression_(compression ? std::move(compression) : std::make_unique<BuildLzwCompression>()),
 #if defined(BUILD_ENGINE_HAS_OPENGL_RENDERER)
       renderer_(renderer ? std::move(renderer) : std::make_unique<BuildOpenGLRenderer>()),
@@ -16,6 +17,7 @@ BuildEngine::BuildEngine(std::unique_ptr<BuildCompression> compression,
 #endif
       network_(network ? std::move(network) : std::make_unique<BuildReliableUdpNetwork>())
 {
+    audio_.ConfigureBackend(std::move(audioBackend));
     PopulateInterfaces();
 }
 
@@ -45,6 +47,7 @@ void BuildEngine::PopulateInterfaces() noexcept
     imports_.cache = &cache_;
     imports_.timer = &timer_;
     imports_.input = &input_;
+    imports_.audio = &audio_;
     imports_.network = network_.get();
 
     exports_.engine = this;
@@ -66,6 +69,7 @@ void BuildEngine::PopulateInterfaces() noexcept
     exports_.cache = &cache_;
     exports_.timer = &timer_;
     exports_.input = &input_;
+    exports_.audio = &audio_;
     exports_.network = network_.get();
 }
 
@@ -94,6 +98,12 @@ bool BuildEngine::ConfigureRenderer(std::unique_ptr<BuildRenderer> renderer)
     return true;
 }
 
+bool BuildEngine::ConfigureAudioBackend(std::unique_ptr<BuildAudioBackend> backend)
+{
+    if (IsInitialized()) return false;
+    return audio_.ConfigureBackend(std::move(backend));
+}
+
 bool BuildEngine::Initialize()
 {
     if (IsInitialized()) return true;
@@ -116,6 +126,7 @@ bool BuildEngine::Initialize()
         InitializeModule(cache_) &&
         InitializeModule(timer_) &&
         InitializeModule(input_) &&
+        InitializeModule(audio_) &&
         (!renderer_ || InitializeModule(*renderer_)) &&
         InitializeModule(view_) &&
         (!network_ || InitializeModule(*network_));

@@ -1,16 +1,16 @@
 #include "KenBuildGame.h"
 
 #include "KenBuildTiles.h"
-#include "../../Core/BuildWorld.h"
-#include "../../Assets/BuildAssetManager.h"
-#include "../../Assets/BuildArtManager.h"
-#include "../../Assets/BuildMapManager.h"
-#include "../../Assets/BuildPaletteManager.h"
-#include "../../Geometry/BuildSpriteSystem.h"
-#include "../../Resources/BuildFileSystem.h"
-#include "../../Systems/BuildVoxelSystem.h"
-#include "../../View/BuildViewSystem.h"
-#include "../../Core/BuildMirrorSystem.h"
+#include <Core/BuildWorld.h>
+#include <Assets/BuildAssetManager.h>
+#include <Assets/BuildArtManager.h>
+#include <Assets/BuildMapManager.h>
+#include <Assets/BuildPaletteManager.h>
+#include <Geometry/BuildSpriteSystem.h>
+#include <Resources/BuildFileSystem.h>
+#include <Systems/BuildVoxelSystem.h>
+#include <View/BuildViewSystem.h>
+#include <Core/BuildMirrorSystem.h>
 
 #include <iostream>
 #include <string>
@@ -54,6 +54,11 @@ bool KenBuildGame::Initialize(const BuildGameImports &imports)
         Shutdown();
         return false;
     }
+
+    // Sound is optional: without WAVES.KWV or an audio device the game is silent.
+    const std::size_t soundCount = sound_.Initialize(imports);
+    interactions_.SetSound(&sound_);
+    if (soundCount == 0) std::cout << "KenBuild: no sound effects loaded (waves.kwv missing or audio unavailable)\n";
 
     world.camera.horizon = 100;
     world.camera.fieldOfView = 90.0;
@@ -159,6 +164,8 @@ void KenBuildGame::Shutdown() noexcept
 {
     if (!imports_) return;
 
+    interactions_.SetSound(nullptr);
+    sound_.Shutdown();
     interactions_.Shutdown();
     player_.Shutdown();
 
@@ -211,6 +218,9 @@ void KenBuildGame::Update(double deltaSeconds)
 void KenBuildGame::Render(const BuildGameFrameContext &context)
 {
     if (!imports_ || !initialized_ || !context.engine) return;
+    // The simulation camera stays on the gameplay tick; only this frame's drawing is blended.
+    imports_->view->SetRenderCamera(player_.GetInterpolatedCamera(
+        context.interpolation * context.fixedDeltaSeconds));
     hud_.Render(*imports_, player_, showAutomap_);
 }
 
