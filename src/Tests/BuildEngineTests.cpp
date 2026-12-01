@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <vector>
 #include <thread>
 #include <chrono>
@@ -550,12 +551,14 @@ static void TestPaletteFiles(BuildEngine &engine, const std::filesystem::path &d
     }
 
     BuildPaletteManager *palette = engine.GetExports().palette;
+    std::cerr << "[palette-test] LoadPaletteData\n";
     assert(palette->LoadPaletteData(palettePath));
     assert(palette->GetShadeCount() == 2);
     assert(palette->HasShadeTables());
     assert(palette->GetShadeColor(1, 0) == 9);
     assert(engine.GetWorld().translucencyTable[0] == 123);
     assert(palette->GetLookup(0) != nullptr);
+    std::cerr << "[palette-test] LoadLookupPalettes\n";
     assert(palette->LoadLookupPalettes(lookupPath));
     assert(palette->GetAlternatePaletteCount() == 1);
     const auto *alternate = palette->GetAlternatePalette(0);
@@ -588,6 +591,7 @@ static void TestPaletteFiles(BuildEngine &engine, const std::filesystem::path &d
         assert(file.good());
     }
     const std::uint8_t paletteBeforeFailure = engine.GetWorld().basePalette[0];
+    std::cerr << "[palette-test] reject truncated palette\n";
     assert(!palette->LoadPaletteData(truncatedPalettePath));
     assert(engine.GetWorld().basePalette[0] == paletteBeforeFailure);
 
@@ -600,6 +604,7 @@ static void TestPaletteFiles(BuildEngine &engine, const std::filesystem::path &d
                    static_cast<std::streamsize>(malformedLookup.size()));
         assert(file.good());
     }
+    std::cerr << "[palette-test] reject malformed lookup\n";
     assert(!palette->LoadLookupPalettes(malformedLookupPath));
     assert(palette->GetAlternatePaletteCount() == 1);
     assert(palette->SetBrightness(15));
@@ -617,6 +622,7 @@ static void TestPaletteFiles(BuildEngine &engine, const std::filesystem::path &d
                    static_cast<std::streamsize>(tables.size()));
         assert(file.good());
     }
+    std::cerr << "[palette-test] LoadTables\n";
     assert(engine.GetExports().assets->LoadTables(tablesPath));
     assert(engine.GetWorld().palette[21u * 3u] == 10);
 }
@@ -1229,31 +1235,49 @@ int main()
     assert(second.Initialize());
     assert(&first.GetWorld() != &second.GetWorld());
 
+    std::cerr << "[engine-tests] TestEngineOwnershipAndGeometry\n";
     TestEngineOwnershipAndGeometry(first);
+    std::cerr << "[engine-tests] TestVoxelAssets\n";
     TestVoxelAssets(first);
+    std::cerr << "[engine-tests] TestTimerScheduler\n";
     TestTimerScheduler(first);
+    std::cerr << "[engine-tests] TestOverlayAndTileOperations\n";
     TestOverlayAndTileOperations(first);
+    std::cerr << "[engine-tests] TestInputSystem\n";
     TestInputSystem(first);
+    std::cerr << "[engine-tests] TestConsole\n";
     TestConsole(first);
+    std::cerr << "[engine-tests] TestReliableUdpNetwork\n";
     TestReliableUdpNetwork();
+    std::cerr << "[engine-tests] TestGroupArchives\n";
     TestGroupArchives(first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
+    std::cerr << "[engine-tests] TestCaseInsensitiveLookup\n";
     TestCaseInsensitiveLookup(first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
+    std::cerr << "[engine-tests] TestLzwBlocksAndRecordStreams\n";
     TestLzwBlocksAndRecordStreams();
+    std::cerr << "[engine-tests] TestGeometryUtilities\n";
     TestGeometryUtilities();
+    std::cerr << "[engine-tests] TestGameManifest\n";
     TestGameManifest(std::filesystem::temp_directory_path() / "build_engine_game_manifest_tests");
 
     BuildEngine collisionEngine;
     assert(collisionEngine.ConfigureRenderer(nullptr));
     assert(collisionEngine.Initialize());
+    std::cerr << "[engine-tests] TestPortalVisibilityAndCollision\n";
     TestPortalVisibilityAndCollision(collisionEngine);
+    std::cerr << "[engine-tests] TestLongStepStaysInsideRoom\n";
     TestLongStepStaysInsideRoom(collisionEngine);
     collisionEngine.Shutdown();
 
     const std::filesystem::path directory = std::filesystem::temp_directory_path() / "build_engine_v2_tests";
     std::filesystem::create_directories(directory);
+    std::cerr << "[engine-tests] TestViewRendererIntegration\n";
     TestViewRendererIntegration(directory);
+    std::cerr << "[engine-tests] TestArtArchive\n";
     TestArtArchive(first, directory);
+    std::cerr << "[engine-tests] TestPaletteFiles\n";
     TestPaletteFiles(first, directory);
+    std::cerr << "[engine-tests] TestMapRoundTripAndPreservedAssets\n";
     TestMapRoundTripAndPreservedAssets(first, directory);
 
     assert(first.GetExports().cache->Insert("test", std::vector<std::uint8_t>{ 1, 2, 3 }));
