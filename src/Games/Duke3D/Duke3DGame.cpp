@@ -72,27 +72,31 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
         settings_ = {};
     }
     gameFlow_.Reset();
-    menu_.Close();
-
-    if (!StartGameplaySystems())
-    {
-        std::cerr << "Duke3D: unable to initialize gameplay systems\n";
-        Shutdown();
-        return false;
-    }
-
+    sessionStarted_ = false;
     showAutomap_ = false;
-    observedKillCount_ = actors_.GetKillCount();
-    observedPickupCount_ = pickups_.GetCollectedCount();
+    menuMessage_.clear();
+
+    std::vector<std::pair<std::string, std::string>> episodes;
+    for (std::size_t index = 0; index < episode_.GetLevelCount(); ++index)
+    {
+        const Duke3DEpisodeSystem::Level *level = episode_.GetLevelAt(index);
+        if (level) episodes.emplace_back(level->title, level->mapName);
+    }
+    if (episodes.empty())
+        episodes.emplace_back("Episode 1", startingMap_);
+    menu_.SetEpisodes(std::move(episodes));
+    menu_.OpenMain(false);
+    imports_->view->SetMouseCapture(false);
+
+    observedKillCount_ = 0;
+    observedPickupCount_ = 0;
     initialized_ = true;
-    episode_.BeginLevel(imports.world->mapName);
-    scripts_.TriggerMapStart();
     RegisterConsoleCommands();
 
     const BuildWorld &world = *imports.world;
-    std::cout << "Duke3D " << Duke3DGameVersion << " initialized: "
+    std::cout << "Duke3D " << Duke3DGameVersion << " ready: "
               << world.mapName << " (" << world.sectors.size() << " sectors, "
-              << world.walls.size() << " walls)\n";
+              << world.walls.size() << " walls). Select NEW GAME to start.\n";
     return true;
 }
 
@@ -328,8 +332,31 @@ void Duke3DGame::LoadGameSounds()
 
 bool Duke3DGame::LoadStartingMap(const std::string &mapName)
 {
-    if (!imports_ || !imports_->maps) return false;
-    return imports_->maps->Load(mapName);
+    if (!imports_ || !imports_->maps || !imports_->maps->Load(mapName))
+        return false;
+    PrepareMapSpritesForRendering();
+    return true;
+}
+
+void Duke3DGame::PrepareMapSpritesForRendering() noexcept
+{
+    if (!imports_ || !imports_->world) return;
+
+    for (BuildSprite &sprite : imports_->world->sprites)
+    {
+        // These map markers tell the game where things happen. They are not
+        // visible objects, so keep them in the map but leave them out of view.
+        switch (sprite.texture)
+        {
+        case 1: case 2: case 3: case 4: case 5:
+        case 6: case 7: case 8: case 9: case 10: case 13:
+        case 2442: case 2443: case 2444: case 2445:
+            sprite.renderHidden = true;
+            break;
+        default:
+            break;
+        }
+    }
 }
 
 bool Duke3DGame::StartGameplaySystems()
@@ -349,6 +376,7 @@ bool Duke3DGame::StartGameplaySystems()
         ShutdownGameplaySystems();
         return false;
     }
+    actors_.SetDifficulty(difficulty_);
     observedKillCount_ = actors_.GetKillCount();
     observedPickupCount_ = pickups_.GetCollectedCount();
     return true;
@@ -372,12 +400,25 @@ bool Duke3DGame::StartMap(const std::string &mapName)
     if (!imports_ || !imports_->maps) return false;
     const std::string requestedMap = mapName;
     ShutdownGameplaySystems();
-    if (!imports_->maps->Load(requestedMap)) return false;
+    sessionStarted_ = false;
+    if (!LoadStartingMap(requestedMap)) return false;
     if (!StartGameplaySystems()) return false;
     episode_.BeginLevel(imports_->world->mapName);
     scripts_.TriggerMapStart();
     showAutomap_ = false;
+    sessionStarted_ = true;
     return true;
+}
+
+void Duke3DGame::OpenMainMenu() noexcept
+{
+    if (sessionStarted_) ShutdownGameplaySystems();
+    sessionStarted_ = false;
+    gameFlow_.Reset();
+    menu_.OpenMain(false);
+    menuMessage_.clear();
+    if (imports_ && imports_->view)
+        imports_->view->SetMouseCapture(false);
 }
 
 void Duke3DGame::Shutdown() noexcept
@@ -399,6 +440,8 @@ void Duke3DGame::Shutdown() noexcept
     imports_ = nullptr;
     showAutomap_ = false;
     requestQuit_ = false;
+    sessionStarted_ = false;
+    menuMessage_.clear();
     gameFlow_.Reset();
     menu_.Close();
     initialized_ = false;
