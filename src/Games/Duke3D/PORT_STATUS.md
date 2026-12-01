@@ -330,3 +330,31 @@ file access and module lifetime.
 The gameplay systems live inside the game DLL. Engine services are exposed
 through the restricted SDK; game code does not receive native window or
 renderer handles.
+
+
+### Milestone 2.3.0 – map validation and test readiness
+
+- BUILD v7 map loading validates sector wall ownership, closed contours, edge
+  lengths, portal ownership and reciprocal portal links before replacing the
+  active world. Map loads remain transactional when malformed input is found.
+- The player start must lie inside its declared sector. The loader can resolve
+  the containing sector when a saved/declared sector is stale, and rejects
+  starts outside every sector. Map saves apply the same geometry/start checks.
+- ART decoding rejects inconsistent zero dimensions, oversized tile payloads
+  and truncated pixel data before committing an archive. An animation frame
+  that is absent or invalid falls back to the source tile.
+- Palette loading validates shade and translucency table sizes and components.
+  LOOKUP.DAT parsing retains trailing 768-byte alternate palette blocks.
+- The OpenGL indexed-tile path applies loaded shade lookup rows when they are
+  available; its legacy brightness fallback remains for builds/content without
+  those tables.
+- `duke3d_content_check` reports referenced ART tiles missing from the loaded
+  archives. Its `--strict` mode also requires standard table/palette files.
+- `duke3d_module_smoke` generates minimal synthetic ART/map content, loads the
+  actual Duke3D shared module through its manifest, runs four headless frames
+  and checks clean shutdown.
+
+This milestone makes asset and module loading more diagnosable; it does not
+certify original-game map, visual, audio or gameplay compatibility. The
+independent gameplay systems remain configuration-driven and do not interpret
+the original CON bytecode. Original game assets are not distributed here.

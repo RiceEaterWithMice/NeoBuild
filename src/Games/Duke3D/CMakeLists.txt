@@ -48,6 +48,13 @@ foreach(OUTPUT_CONFIG DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
 endforeach()
 
 if(BUILD_TESTING)
+    add_executable(duke3d_module_smoke_tests Tests/Duke3DModuleSmokeTests.cpp)
+    target_link_libraries(duke3d_module_smoke_tests PRIVATE BuildEngineRuntime)
+    target_compile_features(duke3d_module_smoke_tests PRIVATE cxx_std_17)
+    add_dependencies(duke3d_module_smoke_tests Duke3DGame)
+    add_test(NAME duke3d_module_smoke
+        COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>")
+
     add_executable(duke3d_gameplay_tests
         Tests/Duke3DGameplayTests.cpp
         Gameplay/Duke3DPlayerController.cpp

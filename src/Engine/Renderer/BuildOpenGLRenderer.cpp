@@ -253,6 +253,14 @@ static float BuildGLShade(std::int8_t shade) noexcept
     return std::clamp(1.0f - static_cast<float>(shade) / 64.0f, 0.18f, 1.25f);
 }
 
+static float BuildGLShadeMultiplier(const BuildEngineImports *imports,
+                                    std::int8_t shade) noexcept
+{
+    if (imports && imports->palette && imports->palette->HasShadeTables() && shade >= 0)
+        return 1.0f;
+    return BuildGLShade(shade);
+}
+
 static std::size_t BuildGLAnimatedTile(const BuildEngineImports *imports,
                                        const BuildWorld &world, std::size_t tileIndex) noexcept
 {
@@ -360,7 +368,8 @@ bool BuildOpenGLRenderer::BeginFrame(const BuildWorld &world, const BuildCamera 
     return frameActive_;
 }
 
-bool BuildOpenGLRenderer::BindTile(std::size_t tileIndex, std::uint8_t paletteIndex)
+bool BuildOpenGLRenderer::BindTile(std::size_t tileIndex, std::uint8_t paletteIndex,
+                                    std::int8_t shade)
 {
     if (!imports_ || !imports_->assets || !imports_->world || tileIndex >= BuildMaxTiles)
         return false;
@@ -370,7 +379,13 @@ bool BuildOpenGLRenderer::BindTile(std::size_t tileIndex, std::uint8_t paletteIn
         static_cast<std::uint64_t>(tile->width) * tile->height != tile->pixels.size())
         return false;
 
-    const std::uint64_t key = (static_cast<std::uint64_t>(tileIndex) << 8u) | paletteIndex;
+    const bool useShadeTables = imports_->palette && imports_->palette->HasShadeTables();
+    const std::uint16_t shadeCount = useShadeTables ? imports_->palette->GetShadeCount() : 0;
+    const std::uint8_t shadeLevel = useShadeTables
+        ? static_cast<std::uint8_t>(std::clamp<int>(shade, 0,
+            static_cast<int>(shadeCount) - 1)) : 0;
+    const std::uint64_t key = (static_cast<std::uint64_t>(tileIndex) << 16u) |
+        (static_cast<std::uint64_t>(paletteIndex) << 8u) | shadeLevel;
     const auto existing = textures_.find(key);
     if (existing != textures_.end())
     {
@@ -400,7 +415,9 @@ bool BuildOpenGLRenderer::BindTile(std::size_t tileIndex, std::uint8_t paletteIn
                 continue;
             }
 
-            const std::size_t colorOffset = static_cast<std::size_t>(index) * 3u;
+            const std::uint8_t shadedIndex = useShadeTables
+                ? imports_->palette->GetShadeColor(shadeLevel, index) : index;
+            const std::size_t colorOffset = static_cast<std::size_t>(shadedIndex) * 3u;
             for (std::size_t channel = 0; channel < 3; ++channel)
             {
                 const unsigned int component = basePalette[colorOffset + channel];
@@ -441,7 +458,7 @@ void BuildOpenGLRenderer::DrawWallSpan(
     double referenceBottom1, double referenceBottom2)
 {
     if (tileIndex >= BuildMaxTiles ||
-        (bottom1 <= top1 && bottom2 <= top2) || !BindTile(tileIndex, paletteIndex))
+        (bottom1 <= top1 && bottom2 <= top2) || !BindTile(tileIndex, paletteIndex, shade))
         return;
 
     const BuildTile *tile = imports_ && imports_->assets
@@ -510,7 +527,7 @@ void BuildOpenGLRenderer::DrawWallSpan(
         glDepthMask(GL_TRUE);
     }
 
-    const float brightness = BuildGLShade(shade);
+    const float brightness = BuildGLShadeMultiplier(imports_, shade);
     const float opacity = translucent ? static_cast<float>(std::clamp(alpha, 0.0, 1.0)) : 1.0f;
     glColor4f(brightness, brightness, brightness, opacity);
 
@@ -630,7 +647,9 @@ void BuildOpenGLRenderer::DrawParallaxSky(const BuildWorld &world)
     glDisable(GL_ALPHA_TEST);
     glDisable(GL_BLEND);
     glEnable(GL_TEXTURE_2D);
-    glColor4f(BuildGLShade(skyShade), BuildGLShade(skyShade), BuildGLShade(skyShade), 1.0f);
+    glColor4f(BuildGLShadeMultiplier(imports_, skyShade),
+              BuildGLShadeMultiplier(imports_, skyShade),
+              BuildGLShadeMultiplier(imports_, skyShade), 1.0f);
 
     glMatrixMode(GL_PROJECTION);
     glPushMatrix();
@@ -650,7 +669,7 @@ void BuildOpenGLRenderer::DrawParallaxSky(const BuildWorld &world)
         const std::size_t tileIndex = tileForSlot(baseSlot);
         if (tileIndex != boundTile)
         {
-            if (!BindTile(tileIndex, skyPalette)) continue;
+            if (!BindTile(tileIndex, skyPalette, skyShade)) continue;
             boundTile = tileIndex;
         }
 
@@ -702,7 +721,7 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
     const std::size_t baseTile = texture >= 0 ? static_cast<std::size_t>(texture) : BuildMaxTiles;
     const std::size_t tileIndex = baseTile < BuildMaxTiles
         ? BuildGLAnimatedTile(imports_, world, baseTile) : baseTile;
-    const bool textured = tileIndex < BuildMaxTiles && BindTile(tileIndex, palette);
+    const bool textured = tileIndex < BuildMaxTiles && BindTile(tileIndex, palette, shade);
     if (textured) glEnable(GL_TEXTURE_2D);
     else glDisable(GL_TEXTURE_2D);
     const float brightness = BuildGLShade(shade);
@@ -1133,7 +1152,7 @@ void BuildOpenGLRenderer::DrawSprites(const BuildWorld &world)
         }
 
         const std::size_t tileIndex = BuildGLAnimatedTile(imports_, world, static_cast<std::size_t>(sprite.texture));
-        if (!BindTile(tileIndex, sprite.palette)) continue;
+        if (!BindTile(tileIndex, sprite.palette, sprite.shade)) continue;
         const BuildTile *tile = imports_->assets->GetTile(tileIndex);
         if (!tile) continue;
 
@@ -1154,7 +1173,7 @@ void BuildOpenGLRenderer::DrawSprites(const BuildWorld &world)
         const float v0 = flipY ? 1.0f : 0.0f;
         const float v1 = flipY ? 0.0f : 1.0f;
         const bool translucent = (sprite.flags & 2u) != 0;
-        const float shade = BuildGLShade(sprite.shade);
+        const float shade = BuildGLShadeMultiplier(imports_, sprite.shade);
         glColor4f(shade, shade, shade, translucent ? 0.55f : 1.0f);
 
         if (alignment == 32)
@@ -1748,7 +1767,7 @@ bool BuildOpenGLRenderer::RenderOverlays(
 
         if (command.type == BuildOverlayType::TileQuad)
         {
-            if (!BindTile(command.tile, command.palette)) continue;
+            if (!BindTile(command.tile, command.palette, command.shade)) continue;
             glEnable(GL_TEXTURE_2D);
             glEnable(GL_ALPHA_TEST);
             glAlphaFunc(GL_GREATER, 0.0f);
@@ -1761,7 +1780,7 @@ bool BuildOpenGLRenderer::RenderOverlays(
             {
                 glDisable(GL_BLEND);
             }
-            const float shade = BuildGLShade(command.shade);
+            const float shade = BuildGLShadeMultiplier(imports_, command.shade);
             glColor4f(shade, shade, shade, command.translucent ? 0.65f : 1.0f);
             glBegin(GL_QUADS);
             for (const BuildOverlayVertex &vertex : command.vertices)

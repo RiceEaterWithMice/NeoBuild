@@ -86,3 +86,32 @@ The project does not claim formal clean-room certification or grant a separate
 commercial license through this README. Copyright ownership, contributor
 permissions, the scope of the repository license and the relationship between
 the game module and the engine must be reviewed before offering a dual license.
+
+
+## Automated tests
+
+The four Windows presets enable CTest. After building, run:
+
+```bat
+cd src
+ctest --test-dir build/win64-debug --output-on-failure
+```
+
+The Duke3D module smoke test generates temporary, synthetic ART and BUILD map
+files and launches the actual Duke3D module headlessly for four frames. It
+requires no original commercial assets. It verifies module loading and
+shutdown, not original-game compatibility.
+
+## Preparing Duke3D content for testing
+
+Place only game data you are legally entitled to use in the Duke3D content
+directory. Before a graphical session, run the content checker:
+
+```sh
+duke3d_content_check <data-directory> <map-file>
+duke3d_content_check --strict <data-directory> <map-file>
+```
+
+The strict mode checks that the selected map's tile references resolve to ART
+tiles and that the standard tables, palette and lookup files load. A passing
+preflight still needs visual and gameplay testing in a windowed build.

@@ -80,11 +80,18 @@ bool BuildArtManager::DecodeArchive(const std::vector<std::uint8_t> &data,
     decodedTiles.reserve(count);
     decodedInfo.reserve(count);
 
+    constexpr std::uint16_t MaximumArtDimension = 4096;
+    constexpr std::uint64_t MaximumArtTilePixels = 16u * 1024u * 1024u;
     std::uint64_t alignedArchiveBytes = 0;
     for (std::size_t index = 0; index < count; ++index)
     {
+        if ((widths[index] == 0) != (heights[index] == 0) ||
+            widths[index] > MaximumArtDimension || heights[index] > MaximumArtDimension)
+            return false;
+
         const std::uint64_t pixelCount64 = static_cast<std::uint64_t>(widths[index]) * heights[index];
-        if (pixelCount64 > std::numeric_limits<std::size_t>::max()) return false;
+        if (pixelCount64 > MaximumArtTilePixels ||
+            pixelCount64 > std::numeric_limits<std::size_t>::max()) return false;
         const std::size_t pixelCount = static_cast<std::size_t>(pixelCount64);
         if (payloadOffset > data.size() || pixelCount > data.size() - payloadOffset) return false;
 
@@ -222,6 +229,11 @@ std::size_t BuildArtManager::GetAnimatedTile(std::size_t tileIndex,
     const std::int64_t animated = static_cast<std::int64_t>(tileIndex) +
         GetAnimationOffset(tileIndex, clock);
     if (animated < 0 || static_cast<std::uint64_t>(animated) >= imports_->world->tiles.size())
+        return tileIndex;
+
+    const BuildTile &frame = imports_->world->tiles[static_cast<std::size_t>(animated)];
+    if (frame.width == 0 || frame.height == 0 ||
+        static_cast<std::uint64_t>(frame.width) * frame.height != frame.pixels.size())
         return tileIndex;
     return static_cast<std::size_t>(animated);
 }

@@ -9,6 +9,7 @@ void BuildWorld::Reset()
     artTiles.clear();
     shadeLookup.clear();
     paletteShadeCount = 0;
+    shadeLookupValid = false;
     brightnessLevel = 15;
     basePalette.fill(0);
     basePaletteValid = false;
@@ -33,6 +34,7 @@ void BuildWorld::Reset()
     for (auto &lookup : paletteLookupBase)
         lookup.fill(0);
     paletteLookupValid.fill(false);
+    alternatePalettes.clear();
     camera = {};
     // The viewport belongs to the host window, not to the loaded map, so it survives Reset().
     automapWallVisibility.clear();

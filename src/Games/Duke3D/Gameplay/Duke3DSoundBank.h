@@ -5,6 +5,7 @@
 #include <Resources/BuildFileSystem.h>
 
 #include <cstdint>
+#include <filesystem>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -37,7 +38,24 @@ public:
             std::string path;
             if (!(row >> name >> path)) continue;
 
-            const BuildSoundId sound = audio_->LoadSoundFile(path);
+            const std::filesystem::path soundPath(path);
+            if (path.find('\0') != std::string::npos ||
+                soundPath.empty() || soundPath.is_absolute() ||
+                soundPath.has_root_name() || soundPath.has_root_directory())
+                continue;
+
+            bool safePath = true;
+            for (const std::filesystem::path &component : soundPath)
+            {
+                if (component == "..")
+                {
+                    safePath = false;
+                    break;
+                }
+            }
+            if (!safePath) continue;
+
+            const BuildSoundId sound = audio_->LoadSoundFile(soundPath.lexically_normal().string());
             if (sound >= 0)
             {
                 const auto previous = sounds_.find(name);
