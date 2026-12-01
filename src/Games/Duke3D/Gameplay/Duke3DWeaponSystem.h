@@ -117,7 +117,7 @@ private:
     void HideProjectileSprite(std::int32_t spriteIndex) noexcept;
     void ShowImpact(Projectile &projectile, const BuildVector3 &position,
                     std::int32_t sector);
-    void PlaySound(const std::string &name, const char *fallback = nullptr) noexcept;
+    void PlaySound(const std::string &name);
 
     const BuildGameImports *imports_ = nullptr;
     Duke3DSoundBank *sounds_ = nullptr;
