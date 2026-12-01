@@ -37,6 +37,7 @@ static bool ParseUnsigned(std::string_view value, std::uint64_t &result)
 
 int main(int argc, char **argv)
 {
+    std::cerr << "BuildEngine: main entry reached\\n";
     BuildApplicationOptions options;
 #if defined(BUILD_ENGINE_HAS_SDL2) && defined(BUILD_ENGINE_HAS_OPENGL_RENDERER)
     options.window.headless = false;
@@ -103,6 +104,7 @@ int main(int argc, char **argv)
 
     if (showHelp)
     {
+        std::cerr << "BuildEngine: help path reached\\n";
         PrintUsage(argv[0]);
         return 0;
     }
