@@ -1,0 +1,185 @@
+# Development progress and current handoff
+
+Last updated: 2026-12-01
+
+## Current repository state
+
+- Repository: https://github.com/RiceEaterWithMice/NeoBuild
+- Main branch SHA observed during the archive task: 7aafcbfcd8c988b396557eff090242149f019c0a
+- PR #5 — merged: https://github.com/RiceEaterWithMice/NeoBuild/pull/5
+- PR #6 — open, not merged: https://github.com/RiceEaterWithMice/NeoBuild/pull/6
+- PR #6 branch: fix/duke3d-renderer-textures-and-sky
+- PR #6 head SHA: ea25f088a65aaa3e285d41cb87f2439d68846331
+
+The documentation archive itself is being added through a separate docs-only branch and PR so the renderer-fix PR remains focused.
+
+## Completed work: PR #5
+
+PR #5 merged the Duke3D menu/gameplay work. Main areas changed:
+
+### Host input and window behavior
+- Escape handling forwards the key to the current game module rather than forcing a host shutdown.
+- SDL relative mouse capture is available to game views.
+- Mouse capture is released in menus, when the console/overlay takes control, and on focus loss.
+- Focus gained/lost is represented in the input event model and forwarded to the game/ImGui.
+- Duke3D clears held movement/fire keys on focus loss so input does not stick after alt-tab.
+- Grave/tilde console key handling was improved.
+- Desktop ImGui developer overlay support is enabled when supported by the configuration.
+
+### Duke3D menu and game flow
+- Main menu, pause menu, episode selection, skill selection, save/load slots, options, help, credits, and safe quit confirmation.
+- Quit confirmation defaults to No.
+- The first map is deferred until New Game or loading a save.
+- Returning to the main menu clears active map state.
+
+### HUD and tile mapping
+- The HUD moved from a placeholder toward a tile-backed implementation using ART identifiers.
+- Status bar, readouts, health/ammo/inventory boxes, inventory and weapon visuals, keycards, and crosshair have initial mapping.
+- Common enemy/boss mappings were added, including shark, recon, tank, and rotating gun.
+- Pickup definitions were corrected for health, armor, consumables, ammo, inventory, and color-coded access cards.
+- Original ART files are not included in the repository/package.
+
+### Tests and documentation
+- Menu, Help, quit confirmation, focus/input, pickup, ammo, and map behavior tests were added or updated.
+- An RPG ammo assertion was changed to reflect the new default rocket-ammo balance after pickup initialization.
+- Duke3D README, data README, port status, and licensing notes were updated.
+
+### PR #5 verification and handoff
+- All Windows x86/x64 Debug/Release CI configurations passed.
+- The source packaging step succeeded in the x64 Release job.
+- A 35 MB source ZIP, Duke3DX-PR5-source.zip, was delivered in the earlier conversation and passed ZIP integrity testing.
+- PR #5 was merged on 2026-12-01. GitHub reported merge commit 0fc1f40871fd3fee26b77449f681cd54822d22a2.
+
+## Completed work: PR #6 rendering fixes
+
+PR #6 was created after inspecting the repository's newly added screenshots.
+
+### Files changed
+
+- src/Engine/Renderer/BuildOpenGLRenderer.cpp
+- src/Games/Duke3D/Duke3DGame.cpp
+
+### Fix 1 — wall UV coordinates
+
+Before:
+- DrawWallSpan computed texture coordinates such as u0, u1, vTop1, and vBottom1 in normalized texture-coordinate units.
+- The final glTexCoord2d calls divided those already normalized values by tile width and height again.
+
+After:
+- The final calls submit the computed normalized values directly.
+
+Expected effect:
+- Remove the excessive compression of wall texture sampling and the severe streaked appearance visible in the screenshots.
+
+### Fix 2 — floor and ceiling UV coordinates
+
+Before:
+- Surface UVs used point.x / 16.0 and point.y / 16.0, plus panning.
+- Those values were not normalized using the loaded tile's actual dimensions.
+
+After:
+- DrawSectorSurface obtains the animated tile and its width/height.
+- It calculates U and V scales as 1 / (16 * tileWidth) and 1 / (16 * tileHeight).
+- The normalized values are used both in the GLU tessellation path and the fallback ear-clipping path.
+
+Expected effect:
+- Correct the floor and ceiling texture scale for non-square ART tiles as well as common square tiles.
+
+### Fix 3 — Duke3D parallax sky
+
+Before:
+- The game set parallaxTileBits = 8, corresponding to 256 sky slots.
+- The world offsets were left at zero, so the special sky backdrops did not get their original segment offsets.
+
+After:
+- The Duke3D map setup clears sky offsets and sets parallaxTileBits = 3 for eight slots.
+- It identifies known backdrop tile IDs and sets the corresponding offsets and vertical scale:
+  - 78 — CLOUDYOCEAN, vertical scale 65536;
+  - 80 — MOONSKY1, offsets for the moon/landscape panels;
+  - 84 — BIGORBIT1, offsets for the orbital panels;
+  - 89 — LA, offsets for the city sky and vertical scale 17408 (16384 + 1024).
+- Default sky scale is 32768, matching the default backdrop setup behavior recorded from Duke3D source.
+- Sky sector selection now falls back when the camera's own sector has no parallax surface.
+
+The tile IDs and offset layouts were checked against the available Duke3D source references during the session.
+
+### PR #6 commits
+
+- f0143bba5bdbe3dc0525f186aca960a8263427fe
+- 230ca5a46acd24854443079067bf978da94f0b26
+- ea25f088a65aaa3e285d41cb87f2439d68846331
+
+### PR #6 automated validation
+
+Pull-request run:
+https://github.com/RiceEaterWithMice/NeoBuild/actions/runs/46753238353
+
+All four build-and-test jobs passed:
+- Windows x64 Debug — pass;
+- Windows x64 Release — pass;
+- Windows x86 Debug — pass;
+- Windows x86 Release — pass.
+
+Push run:
+https://github.com/RiceEaterWithMice/NeoBuild/actions/runs/46753168257
+
+The final successful head for the two runs was:
+ea25f088a65aaa3e285d41cb87f2439d68846331.
+
+Automated checks do not prove the screenshots look correct in a real Duke3D session.
+
+## Rendering work still required
+
+### Immediate runtime validation
+
+Run the updated build with the user's original Duke3D data files, then capture the same views as the committed screenshots. Check:
+- wall texture scale, direction, panning and repeat;
+- floor and ceiling texture scale, orientation and panning;
+- sky segmentation and panel order for levels using the Moon, Big Orbit, LA, and Cloudy Ocean skies;
+- wall joins and raised platform edges;
+- sprites, including their size, alignment, centering, transparency and depth;
+- masked walls, windows, grates and forcefields;
+- sector portal clipping when looking through doorways and between adjacent sectors.
+
+### Geometry and renderer parity
+
+The map parser was inspected and no record-layout/coordinate bug was confirmed, but these remain potential renderer causes:
+- sector polygon triangulation and contour handling;
+- nested holes and multiple contours, especially where GLU is unavailable;
+- sector surface orientation flags (relative alignment, rotation, flipping and slope-related flags);
+- floor/ceiling slope behavior and mapping origin;
+- upper/lower/masked wall band heights at portal joins;
+- portal visibility intervals and scissor rectangles;
+- sprite alignment and vertical anchoring;
+- camera transform and coordinate handedness;
+- compatibility differences from the original BUILD VSP/most-buffer/wall-bunch drawing algorithm.
+
+The current renderer is an approximation built around OpenGL geometry, portal scissoring, wall bands, and a separate masked-wall/sprite pass. It is not a bit-exact port of the original BUILD renderer.
+
+## Current test limitations
+
+- No live game run against the user's original GRP/ART files was performed during this source investigation.
+- CI validates Windows compilation and automated tests, not visual fidelity.
+- The repository does not yet have captured before/after runtime screenshots proving the fixes.
+- Do not call the renderer or Duke3D implementation fully compatible based only on CI.
+
+## Recommended next steps
+
+1. Pull and build PR #6 or its branch.
+2. Run representative maps with the original GRP/ART assets.
+3. Capture the same scene positions and viewpoints as the four screenshots already in screenshots/.
+4. Compare wall, floor, ceiling, sky, portal, and sprite rendering separately.
+5. Report remaining discrepancies with screenshots and map names.
+6. Add regression fixtures/tests for any deterministic geometry or UV issue found.
+7. Update this progress document and the rendering investigation with actual runtime evidence.
+
+
+## Session archive delivery
+
+The conversation, project memory, development progress, and rendering investigation were archived in five Markdown files under doc/.
+
+- Documentation branch: docs/session-archive-and-project-memory
+- Documentation commit: 5be176ad16dff0efbf42279d510b94d8d6626b68
+- Documentation PR: https://github.com/RiceEaterWithMice/NeoBuild/pull/7
+- PR #7 was open and not merged at the time of this update.
+- The archive is a reconstruction from available session content and saved context, not a verbatim export of unavailable historical messages.
