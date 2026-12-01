@@ -199,8 +199,8 @@ The latest screenshot directory was rechecked on 2026-12-01. The gameplay captur
 - **Sky batches:** the old parallax path opened and closed an OpenGL immediate-mode batch for every screen column. Adjacent columns using the same sky tile are now submitted in one batch.
 - **Wall/surface UVs:** brought forward the outstanding PR #6 fixes for double-divided wall UVs, tile-dimension-aware floor/ceiling UVs, eight parallax slots, backdrop offsets, and visible parallax-sector selection.
 - **Camera look:** removed the world-X pitch rotation that was applied after yaw and replaced it with an off-axis projection frustum whose horizon follows BuildCamera::horizon. This keeps the horizon shift aligned with the portal visibility and sky projection calculations.
-- **HUD fallback:** added three compact status rows for health, armor, weapon/current ammo, all ammunition families, lives, score, inventory counts, and keycards. These values are drawn as text so a missing or mis-mapped ART readout tile no longer hides gameplay state.
-- **Music integration:** the game already ran its fixed-update systems after starting a map; Duke3DGameFlow::Reset sets the state to Playing. The missing part was that the Duke3D game module never called BuildAudio::Music().Play. The sound bank now reads an optional map-to-MIDI manifest named DUKE3D.MUSIC and starts, pauses, resumes, and stops tracks with the game flow. See DUKE3D_MUSIC.md.
+- **HUD assets:** the temporary text-only readout substitute was removed. Required menu/HUD ART tiles are preflighted, and missing artwork is now a fatal error rather than silently omitted.
+- **Music integration:** the game already ran its fixed-update systems after starting a map; Duke3DGameFlow::Reset sets the state to Playing. The sound bank now requires DUKE3D.SOUNDS and DUKE3D.MUSIC, loads every declared WAV/MIDI asset, checks required sound aliases, and starts, pauses, resumes, and stops map tracks with the game flow. See DUKE3D_MUSIC.md.
 
 ### Validation status and limitations
 
@@ -209,3 +209,19 @@ The latest screenshot directory was rechecked on 2026-12-01. The gameplay captur
 - The screenshots do not identify which MIDI file belongs to each map, so no soundtrack mapping was guessed. The new manifest mechanism needs the user's actual MIDI paths.
 - The renderer still is not a complete reproduction of the original BUILD renderer. Sprite projection, slope/rotation/relative-alignment UV rules, portal clipping edge cases, and full ART HUD tile mapping still need runtime comparison.
 - PR #6 remains open and is not merged; this branch carries its source-level UV/sky corrections forward on top of the current main commit, together with the new work.
+
+
+## Strict Duke3D asset policy follow-up
+
+The Duke3D module no longer treats required game artwork or audio as optional:
+
+- Startup now fails when TABLES.DAT, PALETTE.DAT, LOOKUP.DAT, TILES000.ART, DUKE3D.SOUNDS, or DUKE3D.MUSIC is missing or invalid.
+- Every WAV declared by DUKE3D.SOUNDS is loaded at startup. Required actor/player/weapon sound aliases must all exist.
+- Every MIDI path declared by DUKE3D.MUSIC is checked at startup. The selected map must also have a music entry; a missing entry or invalid MIDI is fatal.
+- Menu and HUD tiles, weapon idle/fire tiles, and configured projectile/impact tiles are checked before play.
+- Every ART texture referenced by a loaded map's sectors, walls and sprites is validated before gameplay systems start.
+- Missing assets produce an error and stop the module/map rather than silently skipping a draw, using a generic sound, substituting a default palette, or showing text in place of the HUD.
+- The GRP file itself remains an optional container because loose files are an explicitly supported way to supply the same required assets.
+- Optional gameplay configuration files (actor/pickup/episode/world/script definitions) remain optional. They are not fallback artwork or audio assets; built-in gameplay rules remain the documented starting data for those systems.
+
+The Duke3D content checker is now strict by default. It checks standard palette/table files, audio manifest presence, map texture references, and the module's built-in menu/HUD/weapon ART tile references. The runtime still validates the sound and MIDI contents themselves.
