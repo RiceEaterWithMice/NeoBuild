@@ -331,22 +331,50 @@ static void TestActorsWeaponsAndPickups()
     };
     Require(createDefaultPickup(53, 0, 88.0) >= 0,
             "standard first-aid pickup is created");
-    Require(createDefaultPickup(41, 0, 104.0) >= 0,
+    Require(createDefaultPickup(41, 0, 96.0) >= 0,
             "standard battery ammunition pickup is created");
-    Require(createDefaultPickup(40, 0, 120.0) >= 0,
-            "standard shotgun ammunition pickup is created");
-    Require(createDefaultPickup(60, 21, 136.0) >= 0,
+    Require(createDefaultPickup(40, 0, 104.0) >= 0,
+            "standard loose shotgun ammunition pickup is created");
+    Require(createDefaultPickup(49, 0, 112.0) >= 0,
+            "standard shotgun shell box is created");
+    Require(createDefaultPickup(44, 0, 120.0) >= 0,
+            "standard rocket ammunition pickup is created");
+    Require(createDefaultPickup(45, 0, 128.0) >= 0,
+            "standard expander cell pickup is created");
+    Require(createDefaultPickup(46, 0, 136.0) >= 0,
+            "standard shrinker crystal pickup is created");
+    Require(createDefaultPickup(47, 0, 144.0) >= 0,
+            "standard pipe bomb ammunition pickup is created");
+    Require(createDefaultPickup(42, 0, 152.0) >= 0,
+            "standard devastator ammunition pickup is created");
+    Require(createDefaultPickup(37, 0, 158.0) >= 0,
+            "standard freeze ammunition pickup is created");
+    Require(createDefaultPickup(60, 0, 100.0) >= 0,
+            "standard red access card pickup is created");
+    Require(createDefaultPickup(60, 21, 108.0) >= 0,
             "standard blue access card pickup is created");
-    Require(pickups.FixedUpdate(player) == 4,
-            "built-in Duke3D first-aid, ammo and access-card pickups are recognized");
+    Require(createDefaultPickup(60, 23, 116.0) >= 0,
+            "standard yellow access card pickup is created");
+    Require(pickups.FixedUpdate(player) == 13,
+            "built-in Duke3D health, ammo and access-card pickups are recognized");
     Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 2,
             "Duke3D first-aid tile adds a medkit charge");
     Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 68,
             "Duke3D battery ammo adds shared pistol and chaingun ammunition");
-    Require(player.GetState().GetAmmo(Duke3DAmmo::Shells) == 10,
-            "Duke3D loose ammo tile adds shotgun shells");
-    Require(player.GetState().HasKeycard(Duke3DKeycard::Blue),
-            "Duke3D access-card palette selects the blue keycard");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Shells) == 35,
+            "Duke3D loose ammo and shotgun box add the correct shell amounts");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Rockets) == 50 &&
+                player.GetState().GetAmmo(Duke3DAmmo::ExpanderCells) == 10 &&
+                player.GetState().GetAmmo(Duke3DAmmo::ShrinkerCells) == 10,
+            "Duke3D explosive, expander and shrinker ammo tiles are mapped");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == 30 &&
+                player.GetState().GetAmmo(Duke3DAmmo::DevastatorRounds) == 25 &&
+                player.GetState().GetAmmo(Duke3DAmmo::FreezerCells) == 10,
+            "Duke3D pipe bomb, devastator and freezer ammo tiles are mapped");
+    Require(player.GetState().HasKeycard(Duke3DKeycard::Red) &&
+                player.GetState().HasKeycard(Duke3DKeycard::Blue) &&
+                player.GetState().HasKeycard(Duke3DKeycard::Yellow),
+            "Duke3D access-card palettes select all three keycard colors");
 
     Duke3DWeaponSystem weapons;
     Require(weapons.Initialize(imports, player, actors), "weapon system initializes");
