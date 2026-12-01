@@ -1,6 +1,6 @@
 # Build digest
 
-commit: b8441f0936af
+commit: 0fc1f40871fd
 
 - windows-x64-debug: success
 - windows-x64-release: success
@@ -12,7 +12,7 @@ commit: b8441f0936af
 status: success
 
 errors: 0
-warnings: 0 in 0 kinds
+warnings: 1 in 1 kinds
 
 ### errors
 
@@ -21,13 +21,16 @@ warnings: 0 in 0 kinds
 
 
 ### warning kinds
+
+- [1x] C4996
+  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 
 ## windows-x64-release
 
 status: success
 
 errors: 0
-warnings: 0 in 0 kinds
+warnings: 1 in 1 kinds
 
 ### errors
 
@@ -36,13 +39,16 @@ warnings: 0 in 0 kinds
 
 
 ### warning kinds
+
+- [1x] C4996
+  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 
 ## windows-x86-debug
 
 status: success
 
 errors: 0
-warnings: 0 in 0 kinds
+warnings: 1 in 1 kinds
 
 ### errors
 
@@ -51,13 +57,16 @@ warnings: 0 in 0 kinds
 
 
 ### warning kinds
+
+- [1x] C4996
+  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 
 ## windows-x86-release
 
 status: success
 
 errors: 0
-warnings: 0 in 0 kinds
+warnings: 1 in 1 kinds
 
 ### errors
 
@@ -66,4 +75,7 @@ warnings: 0 in 0 kinds
 
 
 ### warning kinds
+
+- [1x] C4996
+  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 
