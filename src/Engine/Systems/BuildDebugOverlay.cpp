@@ -221,6 +221,14 @@ bool BuildDebugOverlay::ProcessEvent(const BuildInputEvent &event)
         io.AddMouseWheelEvent(static_cast<float>(event.wheelX), static_cast<float>(event.wheelY));
         consumed = consoleOpen_;
         break;
+    case BuildInputEventType::FocusLost:
+        io.AddFocusEvent(false);
+        consumed = consoleOpen_;
+        break;
+    case BuildInputEventType::FocusGained:
+        io.AddFocusEvent(true);
+        consumed = consoleOpen_;
+        break;
     default:
         break;
     }
