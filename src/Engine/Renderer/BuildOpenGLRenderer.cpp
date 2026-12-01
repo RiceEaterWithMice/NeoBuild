@@ -1110,7 +1110,7 @@ void BuildOpenGLRenderer::DrawSprites(const BuildWorld &world)
             (!voxelSprite && (sprite.texture < 0 || sprite.xRepeat == 0 || sprite.yRepeat == 0)) ||
             (voxelSprite && (!imports_->voxels || !imports_->voxels->GetAsset(sprite.voxelAsset) ||
                              !std::isfinite(sprite.voxelScale) || sprite.voxelScale <= 0.0)) ||
-            (sprite.flags & 0x8000u) != 0 || sprite.renderHidden)
+            (sprite.flags & 0x8000u) != 0)
             continue;
 
         const BuildPortalSectorState *sectorState = imports_->portalVisibility->GetSectorState(
