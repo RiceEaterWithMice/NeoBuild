@@ -35,7 +35,7 @@ boundary or planning a commercial release.
 
 - F5 writes a quick save and F9 loads it from `Saves/QUICK.SAV` below the game
   content directory.
-- Version 5 save files record the map identity, camera, player state, sector
+- Version 7 save files record the map identity, camera, player state, sector
   heights, moving wall positions, map sprites, actor state, pickup count,
   active sector and wall movement, hazard cooldowns, breakable object state,
   used switches, keycards, lives, score, episode statistics and script variables.
@@ -52,8 +52,9 @@ boundary or planning a commercial release.
   recovery time.
 - Melee, ranged and passive actor types are supported. Ranged actors can now
   launch moving projectiles when `projectile_speed` is set in their definition.
-- Optional projectile and impact ART tile IDs let the renderer show enemy
-  shots and short impact effects without assuming any original tile mapping.
+- Built-in starter rules recognize common Duke3D enemy tile numbers. Optional
+  projectile and impact ART tile IDs let custom definitions show enemy shots
+  and short impact effects.
 - Damage triggers a pain state. Defeated actors are hidden while their sprite
   slots remain stable for other systems.
 - Frozen actors stop moving until the effect ends. Shrunk actors move more
@@ -89,9 +90,10 @@ boundary or planning a commercial release.
 
 ### Milestone 0.8.0 – combat presentation and sound
 
-- `DUKE3D.WEAPONS` maps each weapon name to optional idle, firing, projectile
-  and impact tile IDs. The HUD displays the configured idle/firing tile and a
-  short recoil movement. No built-in tile numbers are assumed.
+- The weapon system has default view tile numbers for the standard Duke3D
+  weapons. `DUKE3D.WEAPONS` can replace those numbers or add projectile and
+  impact tile IDs. The view still uses a simple idle/firing tile and recoil;
+  it does not animate every original hand, reload and weapon frame.
 - Weapon projectiles, deployed mines, enemy projectiles and brief impact
   effects can use configured map sprite visuals. Runtime-only sprite slots are
   marked separately and do not alter the map sprite layout saved to disk.
@@ -115,9 +117,9 @@ boundary or planning a commercial release.
   `duke_give_ammo` while its module is active. Game modules can register and
   remove commands through the restricted SDK without owning the window or
   renderer.
-- The overlay is optional. Enable the SDL2 window backend, OpenGL renderer and
-  ImGui option in CMake to use the visual interface. Headless builds still
-  build the console service and all game systems without a graphics context.
+- The desktop CMake build enables the ImGui overlay by default when SDL2 and
+  the OpenGL renderer are available. Set `BUILD_ENGINE_ENABLE_IMGUI=OFF` to
+  turn it off. Headless builds still work without a graphics context.
 
 ### Milestone 0.9.0 – keycards and interactive world objects
 
@@ -145,14 +147,14 @@ boundary or planning a commercial release.
 
 ### Milestone 1.1.0 – pause, death and respawn
 
-- `Escape` or `P` opens the pause menu. Gameplay and world animation stop
-  while paused.
+- `Escape` or `P` opens the pause menu. The host now sends Escape to the
+  game instead of treating it as a window-close request.
 - Player death enters a short death screen. If more than one life remains,
   one life is consumed and the current map is reloaded at its start position.
 - Losing the final life enters game over. Enter starts a new game with the
   default player state and the configured episode start map.
-- The pause menu can resume, restart the current level, quick-save, quick-load
-  or quit.
+- The pause menu can resume, restart, save to one of eight slots, load a slot,
+  change player settings, return to the main menu or quit.
 
 ### Milestone 1.2.0 – player settings and pause menu
 
@@ -265,9 +267,12 @@ compatibility-tested Duke3D release.
   not a measured recreation of original weapon balance. The weapon view system
   supports idle and firing tiles plus recoil, not full reload and equip
   animation sequences.
-- Weapon and enemy projectile visuals require a project-owned tile mapping in
-  `DUKE3D.WEAPONS` and `DUKE3D.ACTORS`. If no mapping is supplied, gameplay
-  still works but those projectiles are not drawn as sprites.
+- Common enemy and pickup tile numbers have starter rules, but their health,
+  damage and behavior are simplified values, not measured original-game
+  values. Special enemies and unusual map sprites may still need custom rules.
+- Enemy and weapon projectile visuals still need tile mappings in
+  `DUKE3D.ACTORS` and `DUKE3D.WEAPONS`; the built-in weapon view only covers
+  basic idle and firing tiles.
 - Sound playback requires a build with SDL2 audio and user-supplied WAV files.
   The audio service currently queues complete WAV clips; it is not a full
   positional sound mixer, music player or voice system.
@@ -280,12 +285,20 @@ compatibility-tested Duke3D release.
 - Door, switch, keycard and breakable object behavior uses project-owned tag
   and tile definitions. It is not a complete reproduction of all original
   Duke3D map-object rules.
-- Episode files support default normal/secret routes and explicit tagged route
-  overrides. Conditional route rules, episode selection screens, attract loops
-  and full intermission scoring rules are not implemented.
-- Death and pause handling are a starter game flow. Respawning reloads the
-  current map, and the pause menu is drawn with the engine's basic text/line
-  overlay rather than a finished artwork-based menu.
+- The main menu groups maps named like `E1L1.MAP` into episode choices and
+  lets the player select a skill level. Custom map names appear as their own
+  choices. The menu uses the original title/menu ART tile numbers where
+  available, but it is a new menu system, not a copy of the original code.
+  Attract loops, demo playback from the title screen and full original menu
+  behavior are not implemented.
+- The pause menu and main menu now share one menu system. The HUD draws the
+  original status-bar artwork and digital number tiles where the ART files
+  provide them. It is still a simplified redraw: key animations, exact status
+  bar update rules and all original HUD details are not reproduced.
+- First-person play uses SDL relative mouse capture. The engine releases the
+  mouse in menus and while the developer console is open. Map control markers
+  are hidden with the existing BUILD invisible flag, so they remain in the map
+  without appearing as visible objects.
 - Player settings cover mouse sensitivity, inverted vertical look and always
   run. Keyboard remapping, controller settings, video settings and audio
   options are not yet implemented.
@@ -294,7 +307,7 @@ compatibility-tested Duke3D release.
   remainders, firing input or the engine animation clock.
 - Demo files record input events only; they are not original demo-file compatible
   and do not guarantee deterministic playback across changes. No multiplayer
-  rules, original music/speech, complete original menus or status bar are implemented.
+  rules, original music or speech are included.
 - The content checker verifies whether ART and a requested BUILD version 7 map
   can be loaded, but does not fully parse every gameplay configuration or prove
   that every map and tile set behaves correctly.
@@ -320,7 +333,7 @@ file access and module lifetime.
 - `Duke3DWorldObjectSystem`: keycard doors, switches, breakables and chain-reactive explosives.
 - `Duke3DEpisodeSystem`: level links, exits, intermission and episode stats.
 - `Duke3DGameFlow`: pause, death, respawn and game-over state changes.
-- `Duke3DSettings` / `Duke3DMenuSystem`: saved player options and pause menu.
+- `Duke3DSettings` / `Duke3DMenuSystem`: saved player options and main/pause menus.
 - `Duke3DScriptRuntime`: bounded map events and player rewards.
 - `Duke3DSaveSystem` / `Duke3DSaveSlots`: versioned save data, restoration and fixed numbered slots.
 - `Duke3DReplaySystem`: fixed-frame keyboard and mouse input recording/playback.
@@ -358,3 +371,21 @@ This milestone makes asset and module loading more diagnosable; it does not
 certify original-game map, visual, audio or gameplay compatibility. The
 independent gameplay systems remain configuration-driven and do not interpret
 the original CON bytecode. Original game assets are not distributed here.
+
+### Milestone 2.4.0 – menus and first-person presentation
+
+- The module now opens at a main menu instead of starting the first map during
+  DLL initialization. New Game selects an episode and skill level; Continue
+  loads the quick save; Load Game and Save Game use the eight fixed slots.
+- The pause menu opens with Escape or P and can resume, restart, save, load,
+  change settings, return to the main menu or quit.
+- The HUD uses the Duke3D ART status-bar, digital-number, inventory-icon and
+  weapon-view tile numbers. Missing ART tiles are simply not drawn.
+- Standard enemy and pickup tile numbers have simple built-in starter rules.
+  The optional data files can replace those rules for a particular game setup.
+- Relative mouse capture is enabled during play and released for menus and the
+  ImGui console. Common editor/control markers are hidden with BUILD's existing
+  invisible-sprite flag.
+- The root CMake file now enables the ImGui overlay by default for desktop
+  builds that have SDL2 and OpenGL. It can be disabled with
+  `BUILD_ENGINE_ENABLE_IMGUI=OFF`.
