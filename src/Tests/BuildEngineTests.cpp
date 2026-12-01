@@ -1227,13 +1227,21 @@ static void TestLongStepStaysInsideRoom(BuildEngine &engine)
 
 int main()
 {
+    std::cerr << "[engine-tests] enter main\n";
     BuildEngine first;
+    std::cerr << "[engine-tests] first engine constructed\n";
     BuildEngine second;
+    std::cerr << "[engine-tests] second engine constructed\n";
     assert(first.ConfigureRenderer(nullptr));
+    std::cerr << "[engine-tests] first renderer configured\n";
     assert(second.ConfigureRenderer(nullptr));
+    std::cerr << "[engine-tests] second renderer configured\n";
     assert(first.Initialize());
+    std::cerr << "[engine-tests] first engine initialized\n";
     assert(second.Initialize());
+    std::cerr << "[engine-tests] second engine initialized\n";
     assert(&first.GetWorld() != &second.GetWorld());
+    std::cerr << "[engine-tests] engine worlds checked\n";
 
     std::cerr << "[engine-tests] TestEngineOwnershipAndGeometry\n";
     TestEngineOwnershipAndGeometry(first);
