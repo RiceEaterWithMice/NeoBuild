@@ -88,11 +88,15 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
         }
     };
 
+    const int sharkTiles[] = { 1550 };
     const int lizardTiles[] = { 1680, 1681, 1682, 1715, 1725, 1741, 1742, 1744 };
     const int octabrainTiles[] = { 1820, 1821 };
     const int droneTiles[] = { 1880 };
     const int commanderTiles[] = { 1920, 1921 };
+    const int reconTiles[] = { 1960 };
+    const int tankTiles[] = { 1975 };
     const int pigcopTiles[] = { 2000, 2001, 2045 };
+    const int rotateGunTiles[] = { 2360 };
     const int lizmanTiles[] = { 2120, 2121, 2150, 2160, 2165 };
     const int bossOneTiles[] = { 2630, 2631, 2660, 2670 };
     const int bossTwoTiles[] = { 2710 };
@@ -100,6 +104,8 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
     const int beastTiles[] = { 4610, 4611, 4690 };
     const int bossFourTiles[] = { 4740, 4741 };
 
+    addActors(sharkTiles, std::size(sharkTiles), 60, 90.0, 10, 112.0, 96.0,
+              Duke3DActorAttackType::Melee, 0.0, 10);
     addActors(lizardTiles, std::size(lizardTiles), 35, 70.0, 8, 96.0, 96.0,
               Duke3DActorAttackType::Melee, 0.0, 8);
     addActors(octabrainTiles, std::size(octabrainTiles), 100, 45.0, 10, 760.0, 112.0,
@@ -108,6 +114,10 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
               Duke3DActorAttackType::Ranged, 780.0, 8);
     addActors(commanderTiles, std::size(commanderTiles), 120, 55.0, 12, 900.0, 112.0,
               Duke3DActorAttackType::Ranged, 560.0, 12);
+    addActors(reconTiles, std::size(reconTiles), 100, 65.0, 10, 1024.0, 128.0,
+              Duke3DActorAttackType::Ranged, 720.0, 12, Duke3DActorRole::Guard);
+    addActors(tankTiles, std::size(tankTiles), 250, 28.0, 18, 1200.0, 192.0,
+              Duke3DActorAttackType::Ranged, 520.0, 22, Duke3DActorRole::Boss);
     addActors(pigcopTiles, std::size(pigcopTiles), 80, 60.0, 10, 760.0, 112.0,
               Duke3DActorAttackType::Ranged, 640.0, 10);
     addActors(lizmanTiles, std::size(lizmanTiles), 90, 85.0, 12, 112.0, 112.0,
@@ -122,6 +132,8 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
               Duke3DActorAttackType::Melee, 0.0, 14);
     addActors(bossFourTiles, std::size(bossFourTiles), 650, 52.0, 32, 1024.0, 176.0,
               Duke3DActorAttackType::Ranged, 580.0, 28, Duke3DActorRole::Boss);
+    addActors(rotateGunTiles, std::size(rotateGunTiles), 120, 0.0, 0, 1100.0, 96.0,
+              Duke3DActorAttackType::Ranged, 650.0, 12, Duke3DActorRole::Guard);
 
     std::string definitionText;
     if (Duke3DReadTextFile(imports, "DUKE3D.ACTORS", definitionText))
