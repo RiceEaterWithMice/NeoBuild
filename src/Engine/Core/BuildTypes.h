@@ -99,6 +99,9 @@ struct BuildSprite
     std::int16_t extra = -1;
     std::int32_t voxelAsset = -1;
     double voxelScale = 32.0;
+    // Some game map sprites are only used to control the level. They still stay
+    // in the map and in the gameplay systems, but the renderer should not draw them.
+    bool renderHidden = false;
 };
 
 struct BuildTile
