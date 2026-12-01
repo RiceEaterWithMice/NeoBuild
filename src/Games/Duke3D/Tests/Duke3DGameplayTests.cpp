@@ -1160,6 +1160,10 @@ static void TestGameFlowAndMenu()
                 menu.GetSelectedDifficulty() == 2,
             "skill selection starts a new game at the chosen difficulty");
 
+    BuildInputEvent escape;
+    escape.type = BuildInputEventType::KeyDown;
+    escape.key = BuildKey::Escape;
+
     menu.OpenMain(false);
     for (int index = 0; index < 4; ++index) menu.HandleInput(down);
     menu.HandleInput(enter);
@@ -1174,9 +1178,6 @@ static void TestGameFlowAndMenu()
     Require(menu.GetSelection() == 1, "pause menu moves selection down");
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::RestartLevel,
             "pause menu returns the selected action");
-    BuildInputEvent escape;
-    escape.type = BuildInputEventType::KeyDown;
-    escape.key = BuildKey::Escape;
     Require(menu.HandleInput(escape) == Duke3DMenuSystem::Action::Resume,
             "escape resumes the paused game");
 }
