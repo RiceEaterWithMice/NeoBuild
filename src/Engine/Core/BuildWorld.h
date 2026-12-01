@@ -33,6 +33,7 @@ public:
     std::array<std::uint8_t, 65536> translucencyTable{};
     std::vector<std::uint8_t> shadeLookup;
     std::uint16_t paletteShadeCount = 0;
+    bool shadeLookupValid = false;
     std::uint8_t brightnessLevel = 15;
     std::array<std::uint8_t, 768> basePalette{};
     bool basePaletteValid = false;
@@ -46,6 +47,7 @@ public:
     std::array<std::array<std::uint8_t, 768>, BuildMaxPalettes> paletteLookup{};
     std::array<std::array<std::uint8_t, 768>, BuildMaxPalettes> paletteLookupBase{};
     std::array<bool, BuildMaxPalettes> paletteLookupValid{};
+    std::vector<std::array<std::uint8_t, 768>> alternatePalettes;
 
     BuildCamera camera;
     BuildViewport viewport;

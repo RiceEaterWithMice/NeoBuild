@@ -1,6 +1,10 @@
 #include "../Runtime/BuildApplication.h"
 
-#include <SDL.h>
+#if defined(BUILD_ENGINE_HAS_SDL2)
+    #define SDL_MAIN_HANDLED
+    #include <SDL.h>
+#endif
+
 
 #include <charconv>
 #include <cstdint>
@@ -34,6 +38,9 @@ static bool ParseUnsigned(std::string_view value, std::uint64_t &result)
 
 int main(int argc, char **argv)
 {
+#if defined(BUILD_ENGINE_HAS_SDL2)
+    SDL_SetMainReady();
+#endif
     BuildApplicationOptions options;
 #if defined(BUILD_ENGINE_HAS_SDL2) && defined(BUILD_ENGINE_HAS_OPENGL_RENDERER)
     options.window.headless = false;

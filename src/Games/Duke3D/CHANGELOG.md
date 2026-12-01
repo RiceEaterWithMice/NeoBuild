@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.3.0 – map validation and test readiness
+
+- Hardened BUILD v7 map loading with sector contour, wall ownership, reciprocal
+  portal and sprite-sector validation. Loads remain transactional and reject
+  player starts outside map sectors.
+- Hardened ART decoding against inconsistent dimensions, oversized tiles and
+  truncated data; missing animation frames fall back to their source tile.
+- Validated palette shade/translucency data and retained alternate palette
+  blocks from LOOKUP.DAT. The OpenGL indexed-tile path uses available shade
+  lookup tables.
+- Added strict map texture diagnostics and a real Duke3D DLL smoke test using
+  synthetic content, four headless frames and manifest-based module loading.
+- Corrected standard CTest enablement and SDL-free headless host compilation.
+
+
+
 ## 2.2.0 – ten gameplay and tooling milestones
 
 - Added water, ladder and crouch movement profiles through `DUKE3D.TRAVERSAL`.

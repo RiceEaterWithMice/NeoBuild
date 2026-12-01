@@ -32,6 +32,8 @@ void BuildPaletteManager::InitializeFallback()
 
     constexpr std::uint16_t fallbackShadeCount = 32;
     world.paletteShadeCount = fallbackShadeCount;
+    world.shadeLookupValid = false;
+    world.alternatePalettes.clear();
     world.brightnessLevel = 15;
     world.shadeLookup.resize(static_cast<std::size_t>(fallbackShadeCount) * 256u);
     for (std::size_t shade = 0; shade < fallbackShadeCount; ++shade)
@@ -78,33 +80,39 @@ bool BuildPaletteManager::LoadPaletteData(const std::filesystem::path &path)
 
     const std::size_t shadeBytes = static_cast<std::size_t>(shadeCount) * 256u;
     const std::size_t translucencyOffset = 770u + shadeBytes;
-    if (data.size() < translucencyOffset) return false;
+    constexpr std::size_t translucencyBytes = 256u * 256u;
+    if (translucencyOffset > data.size() ||
+        translucencyBytes > data.size() - translucencyOffset)
+        return false;
 
     BuildWorld &world = *imports_->world;
     std::array<std::uint8_t, 768> basePalette{};
     std::copy_n(data.begin(), basePalette.size(), basePalette.begin());
+    if (std::any_of(basePalette.begin(), basePalette.end(),
+                    [](std::uint8_t value) { return value > 63u; }))
+        return false;
     std::vector<std::uint8_t> shadeLookup(
         data.begin() + 770,
         data.begin() + static_cast<std::ptrdiff_t>(translucencyOffset));
     std::array<std::uint8_t, 65536> translucency{};
-    const std::size_t availableTranslucency = std::min<std::size_t>(
-        translucency.size(), data.size() - translucencyOffset);
-    if (availableTranslucency != 0)
-        std::copy_n(data.begin() + static_cast<std::ptrdiff_t>(translucencyOffset),
-                    availableTranslucency, translucency.begin());
+    std::copy_n(data.begin() + static_cast<std::ptrdiff_t>(translucencyOffset),
+                translucency.size(), translucency.begin());
 
     world.basePalette = basePalette;
     world.palette = basePalette;
     world.basePaletteValid = true;
     world.paletteShadeCount = shadeCount;
     world.shadeLookup = std::move(shadeLookup);
+    world.shadeLookupValid = true;
     world.translucencyTable = translucency;
+    world.paletteLookupBase.fill({});
+    world.paletteLookupValid.fill(false);
     world.paletteLookupBase[0] = basePalette;
     world.paletteLookupValid[0] = true;
+    world.alternatePalettes.clear();
     RebuildActivePalettes();
     return true;
 }
-
 bool BuildPaletteManager::LoadLookupPalettes(const std::filesystem::path &path)
 {
     if (!imports_ || !imports_->world || !imports_->assets) return false;
@@ -115,24 +123,29 @@ bool BuildPaletteManager::LoadLookupPalettes(const std::filesystem::path &path)
     if (!imports_->assets->ReadAsset(path, data) || data.empty()) return false;
 
     const std::size_t count = data[0];
-    if (data.size() != 1u + count * 257u) return false;
+    const std::size_t lookupBytes = 1u + count * 257u;
+    if (lookupBytes > data.size() || (data.size() - lookupBytes) % 768u != 0)
+        return false;
 
-    auto lookupPalettesBase = world.paletteLookupBase;
-    auto lookupReady = world.paletteLookupValid;
+    std::array<std::array<std::uint8_t, 768>, BuildMaxPalettes> lookupPalettesBase{};
+    std::array<bool, BuildMaxPalettes> lookupReady{};
     lookupPalettesBase[0] = world.basePalette;
     lookupReady[0] = true;
+    std::array<bool, BuildMaxPalettes> seen{};
+    seen[0] = true;
 
     std::size_t cursor = 1;
     for (std::size_t entry = 0; entry < count; ++entry)
     {
         const std::size_t paletteIndex = data[cursor++];
-        if (paletteIndex == 0 || paletteIndex >= BuildMaxPalettes) return false;
+        if (paletteIndex == 0 || paletteIndex >= BuildMaxPalettes || seen[paletteIndex])
+            return false;
+        seen[paletteIndex] = true;
 
         std::array<std::uint8_t, 768> paletteBase{};
         for (std::size_t color = 0; color < 256; ++color)
         {
-            // BUILD deliberately leaves transparent index 255 unchanged when
-            // applying LOOKUP.DAT color remaps.
+            // BUILD reserves index 255 for transparency in ART tiles.
             const std::uint8_t remapped = color == 255 ? 255 : data[cursor + color];
             const std::size_t sourceOffset = static_cast<std::size_t>(remapped) * 3u;
             paletteBase[color * 3] = world.basePalette[sourceOffset];
@@ -144,12 +157,26 @@ bool BuildPaletteManager::LoadLookupPalettes(const std::filesystem::path &path)
         lookupReady[paletteIndex] = true;
     }
 
+    std::vector<std::array<std::uint8_t, 768>> alternatePalettes;
+    alternatePalettes.reserve((data.size() - lookupBytes) / 768u);
+    while (cursor < data.size())
+    {
+        std::array<std::uint8_t, 768> alternatePalette{};
+        std::copy_n(data.begin() + static_cast<std::ptrdiff_t>(cursor),
+                    alternatePalette.size(), alternatePalette.begin());
+        if (std::any_of(alternatePalette.begin(), alternatePalette.end(),
+                        [](std::uint8_t value) { return value > 63u; }))
+            return false;
+        alternatePalettes.push_back(alternatePalette);
+        cursor += alternatePalette.size();
+    }
+
     world.paletteLookupBase = std::move(lookupPalettesBase);
     world.paletteLookupValid = lookupReady;
+    world.alternatePalettes = std::move(alternatePalettes);
     RebuildActivePalettes();
     return true;
 }
-
 bool BuildPaletteManager::SetBrightness(std::uint8_t brightness)
 {
     if (!imports_ || !imports_->world) return false;
@@ -194,6 +221,24 @@ std::uint8_t BuildPaletteManager::GetShadeColor(std::uint16_t shade, std::uint8_
 std::uint16_t BuildPaletteManager::GetShadeCount() const noexcept
 {
     return imports_ && imports_->world ? imports_->world->paletteShadeCount : 0;
+}
+
+bool BuildPaletteManager::HasShadeTables() const noexcept
+{
+    return imports_ && imports_->world && imports_->world->shadeLookupValid;
+}
+
+std::size_t BuildPaletteManager::GetAlternatePaletteCount() const noexcept
+{
+    return imports_ && imports_->world ? imports_->world->alternatePalettes.size() : 0;
+}
+
+const std::array<std::uint8_t, 768> *BuildPaletteManager::GetAlternatePalette(
+    std::size_t index) const noexcept
+{
+    if (!imports_ || !imports_->world || index >= imports_->world->alternatePalettes.size())
+        return nullptr;
+    return &imports_->world->alternatePalettes[index];
 }
 
 bool BuildPaletteManager::SetLookup(std::size_t index, const std::array<std::uint8_t, 768> &palette)

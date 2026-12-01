@@ -5,7 +5,9 @@
 #include "../Geometry/BuildGeometry.h"
 #include "../Core/BuildMirrorSystem.h"
 #include "../Resources/BuildFileSystem.h"
+#include "../View/BuildViewSystem.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -95,6 +97,130 @@ static bool BuildMapCoordinate(double value, std::int32_t &result) noexcept
         value > static_cast<double>(std::numeric_limits<std::int32_t>::max()))
         return false;
     result = static_cast<std::int32_t>(value);
+    return true;
+}
+
+static bool BuildMapPointInSector(const BuildWorld &world, std::size_t sectorIndex,
+                                  double x, double y) noexcept
+{
+    if (sectorIndex >= world.sectors.size()) return false;
+    const BuildSector &sector = world.sectors[sectorIndex];
+    const std::uint64_t end = static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount;
+    if (end > world.walls.size()) return false;
+
+    bool inside = false;
+    for (std::uint64_t wallIndex = sector.firstWall; wallIndex < end; ++wallIndex)
+    {
+        const BuildWall &wall = world.walls[static_cast<std::size_t>(wallIndex)];
+        if (wall.point2 < sector.firstWall || wall.point2 >= end) return false;
+        const BuildWall &next = world.walls[wall.point2];
+        const bool crosses = ((static_cast<double>(wall.y) > y) !=
+                              (static_cast<double>(next.y) > y)) &&
+            (x < (static_cast<double>(next.x - static_cast<std::int64_t>(wall.x)) *
+                      (y - wall.y) /
+                      (static_cast<double>(next.y) - wall.y) + wall.x));
+        if (crosses) inside = !inside;
+    }
+    return inside;
+}
+
+static bool BuildValidateMapGeometry(const BuildWorld &world)
+{
+    if (world.sectors.empty() || world.walls.empty() ||
+        world.sectors.size() > BuildMaxSectors || world.walls.size() > BuildMaxWalls ||
+        world.sprites.size() > BuildMaxSprites || !world.IsValid())
+        return false;
+
+    std::vector<std::int32_t> wallSectors(world.walls.size(), -1);
+    for (std::size_t sectorIndex = 0; sectorIndex < world.sectors.size(); ++sectorIndex)
+    {
+        const BuildSector &sector = world.sectors[sectorIndex];
+        const std::uint64_t first = sector.firstWall;
+        const std::uint64_t end = first + sector.wallCount;
+        if (sector.wallCount < 3 || end > world.walls.size()) return false;
+
+        for (std::uint64_t wallIndex = first; wallIndex < end; ++wallIndex)
+        {
+            std::int32_t &owner = wallSectors[static_cast<std::size_t>(wallIndex)];
+            if (owner != -1) return false;
+            owner = static_cast<std::int32_t>(sectorIndex);
+        }
+    }
+
+    if (std::any_of(wallSectors.begin(), wallSectors.end(),
+                    [](std::int32_t owner) { return owner < 0; }))
+        return false;
+
+    for (std::size_t sectorIndex = 0; sectorIndex < world.sectors.size(); ++sectorIndex)
+    {
+        const BuildSector &sector = world.sectors[sectorIndex];
+        const std::uint64_t first = sector.firstWall;
+        const std::uint64_t end = first + sector.wallCount;
+        std::vector<std::uint8_t> visited(sector.wallCount, 0);
+
+        for (std::uint64_t start = first; start < end; ++start)
+        {
+            if (visited[static_cast<std::size_t>(start - first)] != 0) continue;
+
+            std::uint64_t current = start;
+            std::size_t contourLength = 0;
+            for (;;)
+            {
+                if (current < first || current >= end) return false;
+                const std::size_t localIndex = static_cast<std::size_t>(current - first);
+                if (visited[localIndex] != 0)
+                {
+                    if (current != start || contourLength < 3) return false;
+                    break;
+                }
+
+                visited[localIndex] = 1;
+                ++contourLength;
+                const BuildWall &wall = world.walls[static_cast<std::size_t>(current)];
+                if (wall.point2 < first || wall.point2 >= end || wall.point2 == current)
+                    return false;
+                const BuildWall &next = world.walls[wall.point2];
+                if (wall.x == next.x && wall.y == next.y) return false;
+                current = wall.point2;
+                if (current == start)
+                {
+                    if (contourLength < 3) return false;
+                    break;
+                }
+                if (contourLength > sector.wallCount) return false;
+            }
+        }
+    }
+
+    for (std::size_t wallIndex = 0; wallIndex < world.walls.size(); ++wallIndex)
+    {
+        const BuildWall &wall = world.walls[wallIndex];
+        const std::int32_t ownerSector = wallSectors[wallIndex];
+        if (wall.nextWall == -1)
+        {
+            if (wall.nextSector != -1) return false;
+            continue;
+        }
+
+        if (wall.nextWall < 0 || static_cast<std::size_t>(wall.nextWall) >= world.walls.size() ||
+            wall.nextSector < 0 || static_cast<std::size_t>(wall.nextSector) >= world.sectors.size() ||
+            wall.nextWall == static_cast<std::int32_t>(wallIndex) ||
+            wallSectors[static_cast<std::size_t>(wall.nextWall)] != wall.nextSector ||
+            wall.nextSector == ownerSector)
+            return false;
+
+        const BuildWall &paired = world.walls[static_cast<std::size_t>(wall.nextWall)];
+        if (paired.nextWall != static_cast<std::int32_t>(wallIndex) ||
+            paired.nextSector != ownerSector)
+            return false;
+    }
+
+    for (const BuildSprite &sprite : world.sprites)
+    {
+        if (sprite.sector < -1 ||
+            sprite.sector >= static_cast<std::int32_t>(world.sectors.size()))
+            return false;
+    }
     return true;
 }
 
@@ -212,18 +338,35 @@ bool BuildMapManager::Load(const std::filesystem::path &path)
     candidate.sectors = std::move(sectors);
     candidate.walls = std::move(walls);
     candidate.sprites = std::move(sprites);
-    if (!candidate.IsValid()) return false;
+    if (!BuildValidateMapGeometry(candidate)) return false;
 
-    if (camera.sector < -1 || camera.sector >= static_cast<std::int32_t>(candidate.sectors.size()))
-        camera.sector = imports_->geometry
-            ? imports_->geometry->FindSector({ camera.position.x, camera.position.y }) : -1;
+    if (camera.sector < 0 ||
+        camera.sector >= static_cast<std::int32_t>(candidate.sectors.size()) ||
+        !BuildMapPointInSector(candidate, static_cast<std::size_t>(camera.sector),
+                               camera.position.x, camera.position.y))
+    {
+        camera.sector = -1;
+        for (std::size_t sectorIndex = 0; sectorIndex < candidate.sectors.size(); ++sectorIndex)
+        {
+            if (!BuildMapPointInSector(candidate, sectorIndex,
+                                       camera.position.x, camera.position.y))
+                continue;
+            camera.sector = static_cast<std::int32_t>(sectorIndex);
+            break;
+        }
+        if (camera.sector < 0) return false;
+    }
+    camera.angle &= 2047;
 
     BuildWorld &world = *imports_->world;
     world.sectors = std::move(candidate.sectors);
     world.walls = std::move(candidate.walls);
     world.sprites = std::move(candidate.sprites);
     world.camera = camera;
+    world.automapWallVisibility.clear();
+    world.automapSpriteVisibility.clear();
     if (imports_->mirrors) imports_->mirrors->Clear();
+    if (imports_->view) imports_->view->SetCamera(camera);
     world.mapVersion = version;
     world.mapName = path.filename().string();
     ++world.frameNumber;
@@ -234,8 +377,10 @@ bool BuildMapManager::Save(const std::filesystem::path &path) const
 {
     if (!imports_ || !imports_->world || !imports_->fileSystem) return false;
     const BuildWorld &world = *imports_->world;
-    if (!world.IsValid() || world.sectors.size() > BuildMaxSectors ||
-        world.walls.size() > BuildMaxWalls || world.sprites.size() > BuildMaxSprites)
+    if (!BuildValidateMapGeometry(world) || world.camera.sector < 0 ||
+        static_cast<std::size_t>(world.camera.sector) >= world.sectors.size() ||
+        !BuildMapPointInSector(world, static_cast<std::size_t>(world.camera.sector),
+                               world.camera.position.x, world.camera.position.y))
         return false;
 
     std::int32_t playerX = 0;

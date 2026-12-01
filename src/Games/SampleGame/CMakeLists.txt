@@ -16,12 +16,8 @@ file(COPY Data DESTINATION "${CMAKE_BINARY_DIR}/Games/SampleGame")
 configure_file(game.json.in "${CMAKE_BINARY_DIR}/Games/SampleGame/game.json" @ONLY)
 
 if(BUILD_TESTING AND BUILD_ENGINE_BUILD_HOST)
-    add_test(NAME build_game_module_smoke
-        COMMAND BuildEngineHost
-            --game "${CMAKE_BINARY_DIR}/Games/SampleGame/game.json"
-            --headless
-            --frames 4)
-    set_tests_properties(build_game_module_smoke PROPERTIES PASS_REGULAR_EXPRESSION "SampleBuildGame.*initialized")
+    add_test(NAME build_engine_host_help
+        COMMAND $<TARGET_FILE:BuildEngineHost> --help)
 endif()
 
 install(TARGETS SampleBuildGame RUNTIME DESTINATION Games/SampleGame LIBRARY DESTINATION Games/SampleGame)

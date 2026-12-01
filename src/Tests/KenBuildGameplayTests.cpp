@@ -45,6 +45,7 @@ static BuildGameImports MakeGameImports(const BuildEngineImports &engine)
 static void TestPickupsAndRespawn()
 {
     BuildEngine engine;
+    assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
     const BuildEngineImports &engineImports = engine.GetImports();
     BuildGameImports imports = MakeGameImports(engineImports);
@@ -138,6 +139,7 @@ static void TestDoorTag(std::int16_t tag,
                         std::int32_t expectedFloor)
 {
     BuildEngine engine;
+    assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
     const BuildEngineImports &engineImports = engine.GetImports();
     BuildGameImports imports = MakeGameImports(engineImports);
@@ -276,6 +278,7 @@ static void TestSoundPlayback()
     fs::current_path(directory);
 
     BuildEngine engine;
+    assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
     BuildGameImports imports = MakeGameImports(engine.GetImports());
     assert(imports.audio != nullptr);
@@ -331,6 +334,7 @@ static void TestPickupSound()
     fs::current_path(directory);
 
     BuildEngine engine;
+    assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
     BuildGameImports imports = MakeGameImports(engine.GetImports());
     BuildWorld &world = *imports.world;
@@ -393,6 +397,7 @@ struct MovementRoom
 
     void Build()
     {
+        assert(engine.ConfigureRenderer(nullptr));
         assert(engine.Initialize());
         imports = MakeGameImports(engine.GetImports());
         BuildWorld &world = *imports.world;

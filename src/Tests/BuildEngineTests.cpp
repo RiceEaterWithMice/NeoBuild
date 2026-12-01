@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <vector>
 #include <thread>
 #include <chrono>
@@ -57,11 +58,7 @@ static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
     assert(exports.maps != nullptr);
     assert(exports.geometry != nullptr);
     assert(exports.sprites != nullptr);
-#if !defined(BUILD_ENGINE_HAS_OPENGL_RENDERER)
     assert(exports.renderer == nullptr);
-#else
-    assert(exports.renderer != nullptr);
-#endif
     assert(exports.network != nullptr);
     assert(exports.input != nullptr);
     assert(exports.console != nullptr);
@@ -355,6 +352,35 @@ static void TestArtArchive(BuildEngine &engine, const std::filesystem::path &dir
     assert((tile->pixels == std::vector<std::uint8_t>{ 4, 3, 2, 1 }));
     assert(engine.GetWorld().artTiles[3].valid);
 
+    // ART files with one zero dimension or a truncated pixel payload must not
+    // replace tiles that were already loaded successfully.
+    std::vector<std::uint8_t> invalidArt = art;
+    invalidArt[16] = 0;
+    invalidArt[17] = 0;
+    const auto invalidArtPath = directory / "invalid-dimensions.art";
+    {
+        std::ofstream invalidFile(invalidArtPath, std::ios::binary | std::ios::trunc);
+        invalidFile.write(reinterpret_cast<const char *>(invalidArt.data()),
+                          static_cast<std::streamsize>(invalidArt.size()));
+        assert(invalidFile.good());
+    }
+    assert(!engine.GetExports().art->LoadArchive(invalidArtPath, 1));
+    assert(engine.GetExports().assets->GetTile(3)->pixels ==
+           std::vector<std::uint8_t>({ 4, 3, 2, 1 }));
+
+    std::vector<std::uint8_t> truncatedArt = art;
+    truncatedArt.pop_back();
+    const auto truncatedArtPath = directory / "truncated.art";
+    {
+        std::ofstream truncatedFile(truncatedArtPath, std::ios::binary | std::ios::trunc);
+        truncatedFile.write(reinterpret_cast<const char *>(truncatedArt.data()),
+                             static_cast<std::streamsize>(truncatedArt.size()));
+        assert(truncatedFile.good());
+    }
+    assert(!engine.GetExports().art->LoadArchive(truncatedArtPath, 1));
+    assert(engine.GetExports().assets->GetTile(3)->pixels ==
+           std::vector<std::uint8_t>({ 4, 3, 2, 1 }));
+
     BuildTile animated;
     animated.width = 1;
     animated.height = 1;
@@ -370,6 +396,7 @@ static void TestArtArchive(BuildEngine &engine, const std::filesystem::path &dir
     assert(engine.GetExports().art->GetAnimationOffset(4, 1) == 1);
     assert(engine.GetExports().art->GetAnimationOffset(4, 2) == 2);
     assert(engine.GetExports().art->GetAnimationOffset(4, 3) == 1);
+    assert(engine.GetExports().art->GetAnimatedTile(4, 1) == 4);
     assert(engine.GetExports().art->GetAnimatedTile(4, 2) == 6);
 }
 
@@ -404,6 +431,31 @@ static void TestMapRoundTripAndPreservedAssets(BuildEngine &engine,
     const auto path = directory / "roundtrip.map";
     assert(engine.GetExports().maps->Save(path));
 
+    const BuildCamera validCamera = world.camera;
+    world.camera.position.x = 8192.0;
+    assert(!engine.GetExports().maps->Save(directory / "outside-start.map"));
+    world.camera = validCamera;
+
+    std::vector<std::uint8_t> invalidMap;
+    {
+        std::ifstream input(path, std::ios::binary | std::ios::ate);
+        assert(input.good());
+        const std::streamsize size = input.tellg();
+        assert(size > 64);
+        invalidMap.resize(static_cast<std::size_t>(size));
+        input.seekg(0, std::ios::beg);
+        assert(input.read(reinterpret_cast<char *>(invalidMap.data()), size));
+    }
+    invalidMap[64 + 8] = 0xff;
+    invalidMap[64 + 9] = 0x7f;
+    const auto invalidPath = directory / "invalid-geometry.map";
+    {
+        std::ofstream output(invalidPath, std::ios::binary | std::ios::trunc);
+        output.write(reinterpret_cast<const char *>(invalidMap.data()),
+                     static_cast<std::streamsize>(invalidMap.size()));
+        assert(output.good());
+    }
+
     std::uint64_t mirrorId = 0;
     assert(engine.GetExports().mirrors->AddSurface(0, mirrorId));
     assert(engine.GetExports().mirrors->FindSurface(mirrorId) != nullptr);
@@ -412,6 +464,35 @@ static void TestMapRoundTripAndPreservedAssets(BuildEngine &engine,
     world.walls.clear();
     world.sprites.clear();
     assert(engine.GetExports().maps->Load(path));
+    const std::string loadedMapName = world.mapName;
+    const BuildVector3 loadedCameraPosition = world.camera.position;
+    assert(!engine.GetExports().maps->Load(invalidPath));
+
+    std::vector<std::uint8_t> invalidPortalMap;
+    {
+        std::ifstream input(path, std::ios::binary | std::ios::ate);
+        assert(input.good());
+        const std::streamsize size = input.tellg();
+        invalidPortalMap.resize(static_cast<std::size_t>(size));
+        input.seekg(0, std::ios::beg);
+        assert(input.read(reinterpret_cast<char *>(invalidPortalMap.data()), size));
+    }
+    invalidPortalMap[64 + 12] = 1;
+    invalidPortalMap[64 + 13] = 0;
+    invalidPortalMap[64 + 14] = 0;
+    invalidPortalMap[64 + 15] = 0;
+    const auto invalidPortalPath = directory / "invalid-portal.map";
+    {
+        std::ofstream output(invalidPortalPath, std::ios::binary | std::ios::trunc);
+        output.write(reinterpret_cast<const char *>(invalidPortalMap.data()),
+                     static_cast<std::streamsize>(invalidPortalMap.size()));
+        assert(output.good());
+    }
+    assert(!engine.GetExports().maps->Load(invalidPortalPath));
+    assert(world.mapName == loadedMapName);
+    assert(world.sectors.size() == 1 && world.walls.size() == 4);
+    assert(world.camera.position.x == loadedCameraPosition.x);
+    assert(world.camera.position.y == loadedCameraPosition.y);
     assert(engine.GetExports().mirrors->GetSurfaces().empty());
 
     assert(world.sectors.size() == 1);
@@ -455,6 +536,8 @@ static void TestPaletteFiles(BuildEngine &engine, const std::filesystem::path &d
     lookupData.push_back(2);
     for (std::size_t index = 0; index < 256; ++index)
         lookupData.push_back(static_cast<std::uint8_t>(255 - index));
+    for (std::size_t index = 0; index < 768; ++index)
+        lookupData.push_back(static_cast<std::uint8_t>(index % 64u));
     const auto lookupPath = directory / "lookup.dat";
     {
         std::ofstream file(lookupPath, std::ios::binary | std::ios::trunc);
@@ -466,10 +549,17 @@ static void TestPaletteFiles(BuildEngine &engine, const std::filesystem::path &d
     BuildPaletteManager *palette = engine.GetExports().palette;
     assert(palette->LoadPaletteData(palettePath));
     assert(palette->GetShadeCount() == 2);
+    assert(palette->HasShadeTables());
     assert(palette->GetShadeColor(1, 0) == 9);
     assert(engine.GetWorld().translucencyTable[0] == 123);
     assert(palette->GetLookup(0) != nullptr);
     assert(palette->LoadLookupPalettes(lookupPath));
+    assert(palette->GetAlternatePaletteCount() == 1);
+    const auto *alternate = palette->GetAlternatePalette(0);
+    assert(alternate != nullptr);
+    assert((*alternate)[0] == 0);
+    assert((*alternate)[1] == 1);
+    assert(palette->GetAlternatePalette(1) == nullptr);
     const auto *remap = palette->GetLookup(2);
     assert(remap != nullptr);
     assert((*remap)[0] == engine.GetWorld().basePalette[255 * 3]);
@@ -482,6 +572,33 @@ static void TestPaletteFiles(BuildEngine &engine, const std::filesystem::path &d
     assert(dimmedComponent <= originalComponent);
     assert(palette->SetBrightness(8));
     assert(palette->GetLookup(2)->at(3) == dimmedComponent);
+    assert(palette->SetBrightness(15));
+    assert(palette->GetLookup(2)->at(3) == originalComponent);
+
+    std::vector<std::uint8_t> truncatedPalette = paletteData;
+    truncatedPalette.pop_back();
+    const auto truncatedPalettePath = directory / "truncated-palette.dat";
+    {
+        std::ofstream file(truncatedPalettePath, std::ios::binary | std::ios::trunc);
+        file.write(reinterpret_cast<const char *>(truncatedPalette.data()),
+                   static_cast<std::streamsize>(truncatedPalette.size()));
+        assert(file.good());
+    }
+    const std::uint8_t paletteBeforeFailure = engine.GetWorld().basePalette[0];
+    assert(!palette->LoadPaletteData(truncatedPalettePath));
+    assert(engine.GetWorld().basePalette[0] == paletteBeforeFailure);
+
+    std::vector<std::uint8_t> malformedLookup = lookupData;
+    malformedLookup.push_back(1);
+    const auto malformedLookupPath = directory / "malformed-lookup.dat";
+    {
+        std::ofstream file(malformedLookupPath, std::ios::binary | std::ios::trunc);
+        file.write(reinterpret_cast<const char *>(malformedLookup.data()),
+                   static_cast<std::streamsize>(malformedLookup.size()));
+        assert(file.good());
+    }
+    assert(!palette->LoadLookupPalettes(malformedLookupPath));
+    assert(palette->GetAlternatePaletteCount() == 1);
     assert(palette->SetBrightness(15));
     assert(palette->GetLookup(2)->at(3) == originalComponent);
 
@@ -815,6 +932,7 @@ static void TestViewRendererIntegration(const std::filesystem::path &directory)
 static void TestGeometryUtilities()
 {
     BuildEngine engine;
+    assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
     BuildWorld &world = engine.GetWorld();
     world.sectors = { BuildSector{ 0, 4, -1024, 0 } };
@@ -978,6 +1096,8 @@ static void TestReliableUdpNetwork()
 
     BuildEngine engineA({}, {}, std::move(networkAOwner));
     BuildEngine engineB({}, {}, std::move(networkBOwner));
+    assert(engineA.ConfigureRenderer(nullptr));
+    assert(engineB.ConfigureRenderer(nullptr));
     assert(engineA.Initialize());
     assert(engineB.Initialize());
 
@@ -1098,49 +1218,52 @@ static void TestLongStepStaysInsideRoom(BuildEngine &engine)
 
 int main()
 {
-    BuildEngine first;
-    BuildEngine second;
-    assert(first.Initialize());
-    assert(second.Initialize());
-    assert(&first.GetWorld() != &second.GetWorld());
+    auto first = std::make_unique<BuildEngine>();
+    auto second = std::make_unique<BuildEngine>();
+    assert(first->ConfigureRenderer(nullptr));
+    assert(second->ConfigureRenderer(nullptr));
+    assert(first->Initialize());
+    assert(second->Initialize());
+    assert(&first->GetWorld() != &second->GetWorld());
 
-    TestEngineOwnershipAndGeometry(first);
-    TestVoxelAssets(first);
-    TestTimerScheduler(first);
-    TestOverlayAndTileOperations(first);
-    TestInputSystem(first);
-    TestConsole(first);
+    TestEngineOwnershipAndGeometry(*first);
+    TestVoxelAssets(*first);
+    TestTimerScheduler(*first);
+    TestOverlayAndTileOperations(*first);
+    TestInputSystem(*first);
+    TestConsole(*first);
     TestReliableUdpNetwork();
-    TestGroupArchives(first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
-    TestCaseInsensitiveLookup(first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
+    TestGroupArchives(*first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
+    TestCaseInsensitiveLookup(*first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
     TestLzwBlocksAndRecordStreams();
     TestGeometryUtilities();
     TestGameManifest(std::filesystem::temp_directory_path() / "build_engine_game_manifest_tests");
 
-    BuildEngine collisionEngine;
-    assert(collisionEngine.Initialize());
-    TestPortalVisibilityAndCollision(collisionEngine);
-    TestLongStepStaysInsideRoom(collisionEngine);
-    collisionEngine.Shutdown();
+    auto collisionEngine = std::make_unique<BuildEngine>();
+    assert(collisionEngine->ConfigureRenderer(nullptr));
+    assert(collisionEngine->Initialize());
+    TestPortalVisibilityAndCollision(*collisionEngine);
+    TestLongStepStaysInsideRoom(*collisionEngine);
+    collisionEngine->Shutdown();
 
     const std::filesystem::path directory = std::filesystem::temp_directory_path() / "build_engine_v2_tests";
     std::filesystem::create_directories(directory);
     TestViewRendererIntegration(directory);
-    TestArtArchive(first, directory);
-    TestPaletteFiles(first, directory);
-    TestMapRoundTripAndPreservedAssets(first, directory);
+    TestArtArchive(*first, directory);
+    TestPaletteFiles(*first, directory);
+    TestMapRoundTripAndPreservedAssets(*first, directory);
 
-    assert(first.GetExports().cache->Insert("test", std::vector<std::uint8_t>{ 1, 2, 3 }));
-    const auto cached = first.GetExports().cache->Find("test");
+    assert(first->GetExports().cache->Insert("test", std::vector<std::uint8_t>{ 1, 2, 3 }));
+    const auto cached = first->GetExports().cache->Find("test");
     assert(cached && cached->size() == 3);
 
-    first.Shutdown();
-    assert(!first.IsInitialized());
-    assert(first.Initialize());
+    first->Shutdown();
+    assert(!first->IsInitialized());
+    assert(first->Initialize());
     std::vector<std::uint8_t> unmountedData;
-    assert(!first.GetExports().fileSystem->ReadGroupEntry("ASSET.DAT", unmountedData));
-    assert(second.IsInitialized());
-    second.Shutdown();
+    assert(!first->GetExports().fileSystem->ReadGroupEntry("ASSET.DAT", unmountedData));
+    assert(second->IsInitialized());
+    second->Shutdown();
     std::error_code error;
     std::filesystem::remove_all(directory, error);
     std::filesystem::remove_all(std::filesystem::temp_directory_path() / "build_engine_game_manifest_tests", error);

@@ -126,3 +126,34 @@ access the window and renderer directly. Demo recordings contain keyboard and
 mouse input events, not game snapshots, and may differ if timing or content
 changes. The `duke3d_content_check` executable checks a data directory and map
 before a game session is started.
+
+
+## Build and run automated checks
+
+Configure with tests enabled (the Windows presets already do this):
+
+```sh
+cmake -S src -B build -DBUILD_TESTING=ON
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
+
+The `duke3d_module_smoke` test creates temporary synthetic ART and BUILD map
+files, loads the built Duke3D DLL through a manifest, runs four headless frames
+and removes its fixture. It does not need original Duke3D data and does not
+measure original-game compatibility.
+
+## Validate a user-provided data directory
+
+Run the content tool against the selected map:
+
+```sh
+duke3d_content_check <data-directory> <map-file>
+duke3d_content_check --strict <data-directory> <map-file>
+```
+
+The default mode reports missing map-referenced ART tiles and optional
+configuration files. Strict mode returns a failing exit code if referenced
+tiles are missing or standard TABLES.DAT, PALETTE.DAT or LOOKUP.DAT files
+cannot be loaded. This is a structural preflight, not a substitute for
+launching the game and checking the map in the renderer.

@@ -67,6 +67,17 @@ else()
     message(STATUS "SDL2 not found; BuildEngineHost will support headless execution only")
 endif()
 
+if(WIN32 AND BUILD_ENGINE_SDL2_FOUND AND BUILD_ENGINE_SDL2_TARGET)
+    get_target_property(BUILD_ENGINE_SDL2_TARGET_TYPE ${BUILD_ENGINE_SDL2_TARGET} TYPE)
+    if(BUILD_ENGINE_SDL2_TARGET_TYPE STREQUAL "SHARED_LIBRARY")
+        add_custom_command(TARGET BuildEngineRuntime POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "$<TARGET_FILE:${BUILD_ENGINE_SDL2_TARGET}>"
+                "$<TARGET_FILE_DIR:BuildEngineRuntime>"
+            VERBATIM)
+    endif()
+endif()
+
 if(BUILD_ENGINE_ENABLE_OPENGL_RENDERER)
     if(NOT BUILD_ENGINE_SDL2_FOUND)
         message(FATAL_ERROR "The OpenGL host renderer requires the SDL2 window/context backend")
@@ -121,9 +132,6 @@ if(BUILD_ENGINE_BUILD_HOST)
     target_link_libraries(BuildEngineHost PRIVATE BuildEngineRuntime)
     set_target_properties(BuildEngineHost PROPERTIES OUTPUT_NAME "BuildEngine")
     source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "Host" FILES ${HOST_SOURCES})
-    if(BUILD_ENGINE_SDL2MAIN_TARGET)
-        target_link_libraries(BuildEngineHost PRIVATE ${BUILD_ENGINE_SDL2MAIN_TARGET})
-    endif()
 endif()
 
 include(CMakePackageConfigHelpers)

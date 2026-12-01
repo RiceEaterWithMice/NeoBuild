@@ -154,6 +154,7 @@ static void TestTraversalRules()
 static void TestPlayerMovement()
 {
     BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
     Require(engine.Initialize(), "engine initializes for movement test");
 
     BuildWorld &world = engine.GetWorld();
@@ -238,6 +239,7 @@ static void BuildTestRoom(BuildWorld &world)
 static void TestActorsWeaponsAndPickups()
 {
     BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
     Require(engine.Initialize(), "engine initializes for gameplay systems test");
 
     BuildWorld &world = engine.GetWorld();
@@ -369,6 +371,7 @@ static void TestActorsWeaponsAndPickups()
 static void TestActorStateMachine()
 {
     BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
     Require(engine.Initialize(), "engine initializes for actor state test");
 
     BuildWorld &world = engine.GetWorld();
@@ -493,6 +496,7 @@ static void TestActorStateMachine()
 static void TestWeaponAndInventoryFramework()
 {
     BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
     Require(engine.Initialize(), "engine initializes for weapon framework test");
 
     BuildWorld &world = engine.GetWorld();
@@ -646,6 +650,7 @@ static void TestWeaponAndInventoryFramework()
 static void TestTaggedWorldInteraction()
 {
     BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
     Require(engine.Initialize(), "engine initializes for interaction test");
 
     BuildWorld &world = engine.GetWorld();
@@ -674,6 +679,7 @@ static void TestTaggedWorldInteraction()
 static void TestScriptRuntime()
 {
     BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
     Require(engine.Initialize(), "engine initializes for script test");
 
     BuildWorld &world = engine.GetWorld();
@@ -784,6 +790,7 @@ static void TestScriptRuntime()
 static void TestWorldSimulation()
 {
     BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
     Require(engine.Initialize(), "engine initializes for world simulation test");
     BuildWorld &world = engine.GetWorld();
     BuildTestRoom(world);
@@ -843,6 +850,7 @@ static void TestWorldSimulation()
 static void TestWorldObjectsAndKeycards()
 {
     BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
     Require(engine.Initialize(), "engine initializes for world object test");
     BuildWorld &world = engine.GetWorld();
     BuildTestRoom(world);
@@ -1043,6 +1051,7 @@ static void TestEpisodeProgression()
 static void TestPlayerSettingsControls()
 {
     BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
     Require(engine.Initialize(), "engine initializes for player settings test");
     BuildWorld &world = engine.GetWorld();
     BuildTestRoom(world);
@@ -1146,6 +1155,7 @@ static void TestGameFlowAndMenu()
 static void TestEnemyProjectiles()
 {
     BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
     Require(engine.Initialize(), "engine initializes for enemy projectile test");
     BuildWorld &world = engine.GetWorld();
     BuildTestRoom(world);
@@ -1200,6 +1210,7 @@ static void TestEnemyProjectiles()
 static void TestWeaponVisualDefinitions()
 {
     BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
     Require(engine.Initialize(), "engine initializes for weapon visual test");
     BuildWorld &world = engine.GetWorld();
     BuildTestRoom(world);
@@ -1277,6 +1288,7 @@ static void TestWeaponVisualDefinitions()
 static void TestInputReplay()
 {
     BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
     Require(engine.Initialize(), "engine initializes for replay test");
     const BuildGameImports imports = MakeGameImports(engine.GetImports());
     Duke3DReplaySystem replay;
@@ -1351,6 +1363,7 @@ static void TestSaveSlots()
 static void TestSaveAndLoad()
 {
     BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
     Require(engine.Initialize(), "engine initializes for save test");
 
     BuildWorld &world = engine.GetWorld();

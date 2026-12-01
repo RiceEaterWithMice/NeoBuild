@@ -48,7 +48,7 @@ private:
         float reflectivity = 1.0f;
     };
 
-    bool BindTile(std::size_t tileIndex, std::uint8_t paletteIndex);
+    bool BindTile(std::size_t tileIndex, std::uint8_t paletteIndex, std::int8_t shade = 0);
     bool ConfigureCamera(const BuildCamera &camera, bool reflected);
     bool RenderScene(const BuildWorld &world, const BuildCamera &camera,
                      bool reflected, std::int32_t mirrorWall);
