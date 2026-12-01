@@ -16,7 +16,6 @@ constexpr std::uint32_t MenuScreenTile = 2456;
 constexpr std::uint32_t MenuBarTile = 2457;
 constexpr std::uint32_t DukeLogoTile = 2499;
 constexpr std::uint32_t PlutoTile = 2503;
-constexpr std::uint32_t TitleTile = 2486;
 constexpr float MenuWidth = 320.0f;
 constexpr float MenuHeight = 200.0f;
 
@@ -283,17 +282,6 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
 {
     if (!IsOpen()) return Action::None;
 
-    if (event.type == BuildInputEventType::MouseMoved)
-    {
-        const std::size_t count = GetItemCount();
-        const float scale = std::min(
-            static_cast<float>(std::max(1u, event.width)) / MenuWidth,
-            static_cast<float>(std::max(1u, event.height)) / MenuHeight);
-        (void)count;
-        (void)scale;
-        return Action::None;
-    }
-
     if (event.type != BuildInputEventType::KeyDown &&
         event.type != BuildInputEventType::MouseButtonDown)
         return Action::None;
@@ -322,11 +310,19 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
         if (event.key == BuildKey::Home)
         {
             selection_ = 0;
+            if (screen_ == Screen::Episode) selectedEpisode_ = 0;
+            if (screen_ == Screen::Difficulty) selectedDifficulty_ = 0;
+            if (screen_ == Screen::LoadGame || screen_ == Screen::SaveGame)
+                selectedSlot_ = 1;
             return Action::None;
         }
         if (event.key == BuildKey::End)
         {
             selection_ = GetItemCount() == 0 ? 0 : GetItemCount() - 1;
+            if (screen_ == Screen::Episode) selectedEpisode_ = selection_;
+            if (screen_ == Screen::Difficulty) selectedDifficulty_ = static_cast<std::uint8_t>(selection_);
+            if (screen_ == Screen::LoadGame || screen_ == Screen::SaveGame)
+                selectedSlot_ = static_cast<std::uint32_t>(selection_ + 1);
             return Action::None;
         }
         if (event.key != BuildKey::Enter && event.key != BuildKey::KeypadEnter &&
