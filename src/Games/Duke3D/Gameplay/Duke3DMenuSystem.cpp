@@ -210,7 +210,7 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
         case 6:
             parentScreen_ = Screen::Main;
             screen_ = Screen::ConfirmQuit;
-            selection_ = 0;
+            selection_ = 1;
             return Action::None;
         default: return Action::None;
         }
@@ -240,7 +240,7 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
         case 6:
             parentScreen_ = Screen::Pause;
             screen_ = Screen::ConfirmQuit;
-            selection_ = 0;
+            selection_ = 1;
             return Action::None;
         default: return Action::None;
         }
