@@ -1,0 +1,14 @@
+# Optional map interaction rules for the new Duke3D runtime.
+# Copy this file to DUKE3D.INTERACTIONS and use lotag/hitag values from maps
+# that you are allowed to use.
+#
+# Format:
+# lotag hitag ceiling|floor open_position speed
+#
+# Use E while looking at a tagged wall or sprite to activate its rule.
+# A hitag of -1 matches any hitag with the same lotag.
+# The open position is a world Z value. Speed is world units per second.
+# Press E again to send the surface back to its starting position.
+#
+# Example only (not a built-in map rule):
+# 5 -1 ceiling -4096 500

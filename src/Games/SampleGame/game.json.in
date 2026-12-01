@@ -2,7 +2,7 @@
     "id": "sample-build-game",
     "name": "Sample BUILD Game",
     "version": "1.0.0",
-    "apiVersion": 3,
+    "apiVersion": 4,
     "module": "SampleBuildGame@CMAKE_SHARED_LIBRARY_SUFFIX@",
     "contentDirectory": "Data"
 }

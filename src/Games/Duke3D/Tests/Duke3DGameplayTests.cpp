@@ -1,0 +1,1609 @@
+#include "../Duke3DPlayerState.h"
+#include "../Gameplay/Duke3DActorSystem.h"
+#include "../Gameplay/Duke3DPickupSystem.h"
+#include "../Gameplay/Duke3DPlayerController.h"
+#include "../Gameplay/Duke3DTraversalSystem.h"
+#include "../Gameplay/Duke3DWeaponSystem.h"
+#include "../Gameplay/Duke3DWorldInteraction.h"
+#include "../Gameplay/Duke3DWorldSimulation.h"
+#include "../Gameplay/Duke3DWorldObjectSystem.h"
+#include "../Gameplay/Duke3DEpisodeSystem.h"
+#include "../Gameplay/Duke3DGameFlow.h"
+#include "../Gameplay/Duke3DSettings.h"
+#include "../Gameplay/Duke3DMenuSystem.h"
+#include "../Gameplay/Duke3DScriptRuntime.h"
+#include "../Gameplay/Duke3DSaveSystem.h"
+#include "../Gameplay/Duke3DSaveSlots.h"
+#include "../Gameplay/Duke3DReplaySystem.h"
+#include <Core/BuildEngine.h>
+
+#include <cstdlib>
+#include <cmath>
+#include <filesystem>
+#include <map>
+#include <iostream>
+#include <fstream>
+#include <limits>
+
+static void Require(bool condition, const char *message)
+{
+    if (condition) return;
+    std::cerr << "FAILED: " << message << '\n';
+    std::exit(EXIT_FAILURE);
+}
+
+static BuildGameImports MakeGameImports(const BuildEngineImports &engine)
+{
+    BuildGameImports imports;
+    imports.world = engine.world;
+    imports.fileSystem = engine.fileSystem;
+    imports.geometry = engine.geometry;
+    imports.sprites = engine.sprites;
+    imports.view = engine.view;
+    imports.input = engine.input;
+    imports.console = engine.console;
+    imports.audio = engine.audio;
+    return imports;
+}
+
+static void TestPlayerState()
+{
+    Duke3DPlayerState player;
+
+    Require(player.GetHealth() == 100, "player starts with full health");
+    Require(player.GetArmor() == 0, "player starts without armor");
+    Require(player.GetAmmo(Duke3DAmmo::Bullets) == 48, "player starts with pistol ammunition");
+    Require(player.OwnsWeapon(Duke3DWeapon::Kick), "kick is available at the start");
+    Require(player.OwnsWeapon(Duke3DWeapon::Pistol), "pistol is available at the start");
+    Require(!player.OwnsWeapon(Duke3DWeapon::Shotgun), "other weapons are locked at the start");
+
+    player.SetArmor(20);
+    player.Damage(10);
+    Require(player.GetArmor() == 15, "armor absorbs part of incoming damage");
+    Require(player.GetHealth() == 95, "remaining damage reduces health");
+
+    player.AddHealth(20);
+    Require(player.GetHealth() == 100, "health cannot exceed its limit");
+
+    player.AddAmmo(Duke3DAmmo::Bullets, 10);
+    Require(player.GetAmmo(Duke3DAmmo::Bullets) == 58, "ammunition can be collected");
+    Require(player.SpendAmmo(Duke3DAmmo::Bullets, 8), "ammunition can be spent");
+    Require(player.GetAmmo(Duke3DAmmo::Bullets) == 50, "spent ammunition is removed");
+    Require(!player.SpendAmmo(Duke3DAmmo::Bullets, 500), "cannot spend ammunition that is not available");
+
+    player.UnlockWeapon(Duke3DWeapon::Shotgun);
+    Require(player.SelectWeapon(Duke3DWeapon::Shotgun), "unlocked weapon can be selected");
+    Require(player.GetCurrentWeapon() == Duke3DWeapon::Shotgun, "selected weapon is stored");
+    Require(!player.SelectWeapon(Duke3DWeapon::RPG), "locked weapon cannot be selected");
+
+    player.Damage(30);
+    player.AddInventory(Duke3DInventoryItem::Medkit, 2);
+    Require(player.UseInventoryItem(Duke3DInventoryItem::Medkit),
+            "medkit can be used while health is below its limit");
+    Require(player.GetHealth() == 100, "medkit restores health");
+    Require(player.GetInventoryCount(Duke3DInventoryItem::Medkit) == 1,
+            "using a medkit consumes one item");
+    Require(!player.UseInventoryItem(Duke3DInventoryItem::Medkit),
+            "medkit is not consumed when health is already full");
+
+    player.AddInventory(Duke3DInventoryItem::Steroids, 1);
+    player.AddInventory(Duke3DInventoryItem::Jetpack, 1);
+    player.AddInventory(Duke3DInventoryItem::ScubaGear, 1);
+    player.AddInventory(Duke3DInventoryItem::NightVision, 1);
+    player.AddInventory(Duke3DInventoryItem::ProtectiveBoots, 1);
+    Require(player.UseInventoryItem(Duke3DInventoryItem::Steroids),
+            "steroids can be activated");
+    Require(player.GetMovementSpeedMultiplier() > 1.0,
+            "steroids increase the movement speed setting");
+    Require(player.UseInventoryItem(Duke3DInventoryItem::Jetpack),
+            "jetpack can be activated");
+    Require(player.HasJetpackActive(), "jetpack stays active for a limited time");
+    Require(player.UseInventoryItem(Duke3DInventoryItem::ScubaGear) && player.HasScubaActive(),
+            "scuba gear activates underwater movement support");
+    Require(player.UseInventoryItem(Duke3DInventoryItem::NightVision) && player.HasNightVisionActive(),
+            "night vision activates for a limited time");
+    Require(player.UseInventoryItem(Duke3DInventoryItem::ProtectiveBoots) && player.HasProtectiveBootsActive(),
+            "protective boots activate for a limited time");
+    player.UpdateTimedEffects(31.0);
+    Require(!player.HasSteroidsActive() && !player.HasJetpackActive() &&
+            !player.HasScubaActive() && !player.HasNightVisionActive() &&
+            !player.HasProtectiveBootsActive(),
+            "all timed inventory effects expire");
+
+    player.SetArmor(40);
+    const std::int32_t beforeFireDamage = player.GetHealth();
+    player.Damage(20, 0.1);
+    Require(player.GetArmor() == 38 && player.GetHealth() == beforeFireDamage - 18,
+            "damage model allows fire-like damage to bypass most armor");
+}
+
+
+static void TestTraversalRules()
+{
+    Duke3DTraversalSystem traversal;
+    std::string error;
+    Require(traversal.LoadFromText(
+        "water 1 -1 0.55 0.25\n"
+        "ladder 2 7 720\n", &error),
+        "traversal rules parse successfully");
+
+    BuildSector water;
+    water.lotag = 1;
+    water.hitag = 99;
+    Duke3DTraversalProfile profile = traversal.Resolve(water);
+    Require(profile.underwater && !profile.onLadder,
+            "water rule matches sector lotag and wildcard hitag");
+    Require(std::abs(profile.horizontalScale - 0.55) < 0.001 &&
+            std::abs(profile.gravityScale - 0.25) < 0.001,
+            "water profile keeps configured movement and gravity values");
+
+    BuildSector ladder;
+    ladder.lotag = 2;
+    ladder.hitag = 7;
+    profile = traversal.Resolve(ladder);
+    Require(profile.onLadder && std::abs(profile.climbSpeed - 720.0) < 0.001,
+            "ladder rule matches both sector tags");
+    ladder.hitag = 8;
+    Require(!traversal.Resolve(ladder).onLadder,
+            "ladder rule does not match a different hitag");
+
+    Require(!traversal.LoadFromText("water 1 -1 2.0 0.5\n", &error),
+            "traversal rejects a movement scale above one");
+}
+
+static void TestPlayerMovement()
+{
+    BuildEngine engine;
+    Require(engine.Initialize(), "engine initializes for movement test");
+
+    BuildWorld &world = engine.GetWorld();
+    BuildSector room;
+    room.firstWall = 0;
+    room.wallCount = 4;
+    room.ceilingZ = -8192;
+    room.floorZ = 8192;
+    world.sectors.push_back(room);
+    world.walls = {
+        BuildWall{ -4096, -4096, 1 },
+        BuildWall{  4096, -4096, 2 },
+        BuildWall{  4096,  4096, 3 },
+        BuildWall{ -4096,  4096, 0 }
+    };
+    world.camera.position = { 0.0, 0.0, -1536.0 };
+    world.camera.sector = 0;
+    world.camera.angle = 0;
+
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player controller initializes");
+
+    BuildInputEvent forward;
+    forward.type = BuildInputEventType::KeyDown;
+    forward.key = BuildKey::W;
+    player.HandleInput(forward);
+    player.FixedUpdate(1.0 / 60.0);
+    Require(world.camera.position.x > 0.0, "forward input moves the camera");
+
+    BuildInputEvent jump;
+    jump.type = BuildInputEventType::KeyDown;
+    jump.key = BuildKey::Space;
+    player.HandleInput(jump);
+    const double floorPosition = world.camera.position.z;
+    player.FixedUpdate(1.0 / 60.0);
+    Require(world.camera.position.z < floorPosition, "jump input moves the camera upward");
+
+    player.Damage(12, Duke3DDamageType::Electric);
+    Require(player.GetDamageFlashAlpha() > 0.9f && player.GetDamageFlashColor() == 10,
+            "electric damage starts a distinct HUD feedback flash");
+    player.FixedUpdate(0.1);
+    player.FixedUpdate(0.1);
+    Require(player.GetDamageFlashAlpha() < 0.5f,
+            "damage feedback fades over time");
+
+    player.Shutdown();
+    engine.Shutdown();
+}
+
+static void BuildTestRoom(BuildWorld &world)
+{
+    world.sectors.clear();
+    world.walls.clear();
+    world.sprites.clear();
+    world.tiles.clear();
+
+    BuildSector room;
+    room.firstWall = 0;
+    room.wallCount = 4;
+    room.ceilingZ = -8192;
+    room.floorZ = 8192;
+    world.sectors.push_back(room);
+    world.walls = {
+        BuildWall{ -4096, -4096, 1 },
+        BuildWall{  4096, -4096, 2 },
+        BuildWall{  4096,  4096, 3 },
+        BuildWall{ -4096,  4096, 0 }
+    };
+    world.tiles.resize(2);
+    for (BuildTile &tile : world.tiles)
+    {
+        tile.width = 64;
+        tile.height = 128;
+    }
+    world.camera.position = { 0.0, 0.0, -1536.0 };
+    world.camera.sector = 0;
+    world.camera.angle = 0;
+    world.camera.horizon = 100;
+}
+
+static void TestActorsWeaponsAndPickups()
+{
+    BuildEngine engine;
+    Require(engine.Initialize(), "engine initializes for gameplay systems test");
+
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    BuildSprite enemy;
+    enemy.position = { 800.0, 0.0, 8192.0 };
+    enemy.sector = 0;
+    enemy.status = 1;
+    enemy.texture = 0;
+    enemy.flags = 1;
+    enemy.xRepeat = 16;
+    enemy.yRepeat = 32;
+    enemy.clipDistance = 64;
+    const std::int32_t enemyIndex = imports.sprites->Create(enemy);
+    Require(enemyIndex >= 0, "test enemy sprite is created");
+
+    BuildSprite healthPickup;
+    healthPickup.position = { 48.0, 0.0, 8192.0 };
+    healthPickup.sector = 0;
+    healthPickup.status = 1;
+    healthPickup.texture = 1;
+    healthPickup.xRepeat = 16;
+    healthPickup.yRepeat = 16;
+    const std::int32_t pickupIndex = imports.sprites->Create(healthPickup);
+    Require(pickupIndex >= 0, "test health pickup is created");
+
+    BuildSprite inventoryPickup;
+    inventoryPickup.position = { 72.0, 0.0, 8192.0 };
+    inventoryPickup.sector = 0;
+    inventoryPickup.status = 1;
+    inventoryPickup.texture = 2;
+    inventoryPickup.xRepeat = 16;
+    inventoryPickup.yRepeat = 16;
+    const std::int32_t inventoryPickupIndex = imports.sprites->Create(inventoryPickup);
+    Require(inventoryPickupIndex >= 0, "test inventory pickup is created");
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player controller initializes for gameplay systems");
+    player.Damage(25);
+
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes");
+    Duke3DActorDefinition enemyDefinition;
+    enemyDefinition.tile = 0;
+    enemyDefinition.health = 40;
+    enemyDefinition.moveSpeed = 0.0;
+    enemyDefinition.contactDamage = 0;
+    enemyDefinition.attackRange = 96.0;
+    enemyDefinition.collisionRadius = 128.0;
+    Require(actors.RegisterDefinition(enemyDefinition), "actor definition is accepted");
+    Require(actors.BuildActorsFromMap() == 1, "map sprite is registered as an actor");
+
+    Duke3DPickupSystem pickups;
+    Require(pickups.Initialize(imports), "pickup system initializes");
+    Duke3DPickupDefinition healthDefinition;
+    healthDefinition.tile = 1;
+    healthDefinition.kind = Duke3DPickupKind::Health;
+    healthDefinition.amount = 25;
+    Require(pickups.RegisterDefinition(healthDefinition), "pickup definition is accepted");
+    Duke3DPickupDefinition inventoryDefinition;
+    inventoryDefinition.tile = 2;
+    inventoryDefinition.kind = Duke3DPickupKind::Inventory;
+    inventoryDefinition.amount = 1;
+    inventoryDefinition.item = static_cast<std::int32_t>(Duke3DInventoryItem::Medkit);
+    Require(pickups.RegisterDefinition(inventoryDefinition), "inventory pickup definition is accepted");
+    Require(pickups.FixedUpdate(player) == 2, "nearby health and inventory pickups are collected");
+    Require(player.GetState().GetHealth() == 100, "health pickup restores player health");
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 1,
+            "inventory pickup adds a medkit");
+    Require(imports.sprites->Get(static_cast<std::size_t>(inventoryPickupIndex))->texture == -1,
+            "collected inventory pickup is hidden without erasing its sprite slot");
+    Require(imports.sprites->Get(static_cast<std::size_t>(pickupIndex))->texture == -1,
+            "collected pickup is hidden without moving sprite indexes");
+
+    Duke3DWeaponSystem weapons;
+    Require(weapons.Initialize(imports, player, actors), "weapon system initializes");
+    for (std::uint8_t index = 0; index < static_cast<std::uint8_t>(Duke3DWeapon::Count); ++index)
+        Require(Duke3DWeaponSystem::IsWeaponSupported(static_cast<Duke3DWeapon>(index)),
+                "every declared weapon has a firing profile");
+    BuildInputEvent fire;
+    fire.type = BuildInputEventType::MouseButtonDown;
+    fire.mouseButton = 1;
+    weapons.HandleInput(fire);
+    weapons.FixedUpdate(1.0 / 60.0);
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 47,
+            "pistol shot spends one bullet");
+    Require(actors.GetHealth(static_cast<std::size_t>(enemyIndex)) == 20,
+            "pistol ray hit damages the registered actor");
+
+    Require(actors.ApplyDamage(static_cast<std::size_t>(enemyIndex), 20),
+            "actor accepts a final damage hit");
+    Require(actors.GetLivingActorCount() == 0, "dead actor leaves the active actor list");
+    Require(imports.sprites->Get(static_cast<std::size_t>(enemyIndex))->texture == -1,
+            "dead actor is hidden without erasing its sprite slot");
+
+    BuildInputEvent releaseFire;
+    releaseFire.type = BuildInputEventType::MouseButtonUp;
+    releaseFire.mouseButton = 1;
+    weapons.HandleInput(releaseFire);
+    weapons.FixedUpdate(0.1);
+    weapons.FixedUpdate(0.1);
+    weapons.FixedUpdate(0.1);
+    weapons.FixedUpdate(0.1);
+    player.GetMutableState().UnlockWeapon(Duke3DWeapon::RPG);
+    player.GetMutableState().AddAmmo(Duke3DAmmo::Rockets, 1);
+    BuildInputEvent selectRpg;
+    selectRpg.type = BuildInputEventType::KeyDown;
+    selectRpg.key = BuildKey::Digit5;
+    weapons.HandleInput(selectRpg);
+    weapons.FixedUpdate(0.1);
+    weapons.FixedUpdate(0.1);
+    BuildInputEvent fireRocket = fire;
+    weapons.HandleInput(fireRocket);
+    weapons.FixedUpdate(1.0 / 60.0);
+    Require(weapons.GetActiveProjectileCount() == 1,
+            "RPG launches a timed projectile");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Rockets) == 0,
+            "RPG launch spends one rocket");
+
+    weapons.Shutdown();
+    pickups.Shutdown();
+    actors.Shutdown();
+    player.Shutdown();
+    engine.Shutdown();
+}
+
+static void TestActorStateMachine()
+{
+    BuildEngine engine;
+    Require(engine.Initialize(), "engine initializes for actor state test");
+
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    BuildSprite rangedEnemy;
+    rangedEnemy.position = { 800.0, 0.0, 8192.0 };
+    rangedEnemy.sector = 0;
+    rangedEnemy.status = 1;
+    rangedEnemy.texture = 10;
+    rangedEnemy.flags = 1;
+    const std::int32_t rangedIndex = imports.sprites->Create(rangedEnemy);
+    Require(rangedIndex >= 0, "ranged actor sprite is created");
+
+    BuildSprite distantEnemy;
+    distantEnemy.position = { 2400.0, 0.0, 8192.0 };
+    distantEnemy.sector = 0;
+    distantEnemy.status = 1;
+    distantEnemy.texture = 11;
+    distantEnemy.flags = 1;
+    const std::int32_t distantIndex = imports.sprites->Create(distantEnemy);
+    Require(distantIndex >= 0, "distant actor sprite is created");
+
+    BuildSprite patrolEnemy;
+    patrolEnemy.position = { 1600.0, 600.0, 8192.0 };
+    patrolEnemy.sector = 0;
+    patrolEnemy.status = 1;
+    patrolEnemy.texture = 12;
+    patrolEnemy.flags = 1;
+    const std::int32_t patrolIndex = imports.sprites->Create(patrolEnemy);
+    Require(patrolIndex >= 0, "patrol actor sprite is created");
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for actor state test");
+
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for state test");
+
+    Duke3DActorDefinition ranged;
+    ranged.tile = 10;
+    ranged.health = 40;
+    ranged.moveSpeed = 0.0;
+    ranged.contactDamage = 6;
+    ranged.attackRange = 900.0;
+    ranged.collisionRadius = 64.0;
+    ranged.detectionRange = 3000.0;
+    ranged.attackInterval = 0.2;
+    ranged.painDuration = 0.5;
+    ranged.attackType = Duke3DActorAttackType::Ranged;
+    Require(actors.RegisterDefinition(ranged), "ranged actor definition is accepted");
+
+    Duke3DActorDefinition distant;
+    distant.tile = 11;
+    distant.health = 20;
+    distant.moveSpeed = 0.0;
+    distant.contactDamage = 8;
+    distant.attackRange = 96.0;
+    distant.collisionRadius = 64.0;
+    distant.detectionRange = 1000.0;
+    distant.attackType = Duke3DActorAttackType::Melee;
+    Require(actors.RegisterDefinition(distant), "melee actor definition is accepted");
+
+    Duke3DActorDefinition patrol;
+    patrol.tile = 12;
+    patrol.health = 30;
+    patrol.moveSpeed = 120.0;
+    patrol.attackRange = 64.0;
+    patrol.detectionRange = 100.0;
+    patrol.collisionRadius = 48.0;
+    patrol.role = Duke3DActorRole::Patrol;
+    patrol.patrolRadius = 512.0;
+    Require(actors.RegisterDefinition(patrol), "patrol actor definition is accepted");
+    Require(actors.BuildActorsFromMap() == 3, "all configured map actors are registered");
+
+    const double patrolStartX = imports.sprites->Get(static_cast<std::size_t>(patrolIndex))->position.x;
+    actors.FixedUpdate(0.1, player);
+    Require(imports.sprites->Get(static_cast<std::size_t>(patrolIndex))->position.x > patrolStartX,
+            "patrol actor walks toward its configured patrol point when the player is not detected");
+    Require(actors.GetState(static_cast<std::size_t>(rangedIndex)) == Duke3DActorState::Alert,
+            "actor notices the player before attacking");
+    Require(actors.GetState(static_cast<std::size_t>(distantIndex)) == Duke3DActorState::Dormant,
+            "actor stays dormant outside its detection range");
+    actors.FixedUpdate(0.1, player);
+    actors.FixedUpdate(0.1, player);
+    Require(actors.GetState(static_cast<std::size_t>(rangedIndex)) == Duke3DActorState::Attack,
+            "ranged actor enters its attack state");
+    Require(player.GetState().GetHealth() == 94,
+            "ranged actor damages the player when it has a clear path");
+
+    Require(actors.ApplyDamage(static_cast<std::size_t>(rangedIndex), 2),
+            "living actor accepts damage");
+    Require(actors.GetState(static_cast<std::size_t>(rangedIndex)) == Duke3DActorState::Pain,
+            "damage puts the actor into its pain state");
+    Require(actors.ApplyEffect(static_cast<std::size_t>(rangedIndex),
+                Duke3DActorEffect::Frozen, 1.0),
+            "freeze effect can be applied to an actor");
+    actors.FixedUpdate(0.5, player);
+    Require(actors.GetEffect(static_cast<std::size_t>(rangedIndex)) == Duke3DActorEffect::Frozen,
+            "freeze effect remains active for its configured time");
+    Require(actors.ApplyEffect(static_cast<std::size_t>(rangedIndex),
+                Duke3DActorEffect::Shrunk, 3.0),
+            "shrink effect can replace another effect");
+    Require(actors.GetEffect(static_cast<std::size_t>(rangedIndex)) == Duke3DActorEffect::Shrunk,
+            "shrink effect is stored");
+    Require(actors.ApplyEffect(static_cast<std::size_t>(rangedIndex),
+                Duke3DActorEffect::Expanded, 3.0),
+            "expand effect can be applied");
+    const std::int32_t healthBeforeExpandedHit =
+        actors.GetHealth(static_cast<std::size_t>(rangedIndex));
+    Require(actors.ApplyDamage(static_cast<std::size_t>(rangedIndex), 2),
+            "expanded actor accepts damage");
+    Require(actors.GetHealth(static_cast<std::size_t>(rangedIndex)) ==
+                healthBeforeExpandedHit - 3,
+            "expanded actor takes increased damage");
+
+    actors.Shutdown();
+    player.Shutdown();
+    engine.Shutdown();
+}
+
+static void TestWeaponAndInventoryFramework()
+{
+    BuildEngine engine;
+    Require(engine.Initialize(), "engine initializes for weapon framework test");
+
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    BuildSprite target;
+    target.position = { 800.0, 0.0, 8192.0 };
+    target.sector = 0;
+    target.status = 1;
+    target.texture = 0;
+    target.flags = 1;
+    target.xRepeat = 24;
+    target.yRepeat = 32;
+    target.clipDistance = 64;
+    const std::int32_t targetIndex = imports.sprites->Create(target);
+    Require(targetIndex >= 0, "weapon test target is created");
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for weapon framework test");
+
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for weapon framework test");
+    Duke3DActorDefinition targetDefinition;
+    targetDefinition.tile = 0;
+    targetDefinition.health = 500;
+    targetDefinition.moveSpeed = 0.0;
+    targetDefinition.contactDamage = 0;
+    targetDefinition.attackRange = 96.0;
+    targetDefinition.collisionRadius = 64.0;
+    targetDefinition.attackType = Duke3DActorAttackType::Passive;
+    Require(actors.RegisterDefinition(targetDefinition), "weapon test target definition is accepted");
+    Require(actors.BuildActorsFromMap() == 1, "weapon test target is registered");
+
+    Duke3DWeaponSystem weapons;
+    Require(weapons.Initialize(imports, player, actors), "weapon system initializes for framework test");
+    Require(weapons.GetState() == Duke3DWeaponState::Ready,
+            "weapon starts in the ready state");
+
+    auto fire = [&](BuildKey key)
+    {
+        weapons.ResetTransientState();
+        BuildInputEvent select;
+        select.type = BuildInputEventType::KeyDown;
+        select.key = key;
+        weapons.HandleInput(select);
+        if (weapons.GetState() == Duke3DWeaponState::Switching)
+        {
+            weapons.FixedUpdate(0.1);
+            weapons.FixedUpdate(0.1);
+        }
+
+        BuildInputEvent press;
+        press.type = BuildInputEventType::MouseButtonDown;
+        press.mouseButton = 1;
+        weapons.HandleInput(press);
+        weapons.FixedUpdate(0.01);
+
+        BuildInputEvent release;
+        release.type = BuildInputEventType::MouseButtonUp;
+        release.mouseButton = 1;
+        weapons.HandleInput(release);
+    };
+
+    for (std::uint8_t index = 0; index < static_cast<std::uint8_t>(Duke3DWeapon::Count); ++index)
+        Require(Duke3DWeaponSystem::IsWeaponSupported(static_cast<Duke3DWeapon>(index)),
+                "all declared weapons have a working profile");
+
+    Duke3DPlayerState &state = player.GetMutableState();
+    state.UnlockWeapon(Duke3DWeapon::Shrinker);
+    state.AddAmmo(Duke3DAmmo::ShrinkerCells, 1);
+    fire(BuildKey::Digit7);
+    Require(actors.GetEffect(static_cast<std::size_t>(targetIndex)) == Duke3DActorEffect::Shrunk,
+            "shrinker applies its actor effect");
+
+    state.UnlockWeapon(Duke3DWeapon::FreezeRay);
+    state.AddAmmo(Duke3DAmmo::FreezerCells, 1);
+    fire(BuildKey::Digit0);
+    Require(actors.GetEffect(static_cast<std::size_t>(targetIndex)) == Duke3DActorEffect::Frozen,
+            "freeze ray applies its actor effect");
+
+    state.UnlockWeapon(Duke3DWeapon::Expander);
+    state.AddAmmo(Duke3DAmmo::ExpanderCells, 1);
+    const std::int32_t beforeExpander = actors.GetHealth(static_cast<std::size_t>(targetIndex));
+    fire(BuildKey::Minus);
+    Require(actors.GetEffect(static_cast<std::size_t>(targetIndex)) == Duke3DActorEffect::Expanded,
+            "expander applies its actor effect");
+    Require(actors.GetHealth(static_cast<std::size_t>(targetIndex)) == beforeExpander - 12,
+            "expander damage is increased by the target effect");
+
+    state.UnlockWeapon(Duke3DWeapon::RPG);
+    state.AddAmmo(Duke3DAmmo::Rockets, 1);
+    fire(BuildKey::Digit5);
+    Require(weapons.GetActiveProjectileCount() == 1,
+            "RPG creates one moving projectile");
+
+    state.UnlockWeapon(Duke3DWeapon::PipeBomb);
+    state.AddAmmo(Duke3DAmmo::PipeBombs, 1);
+    fire(BuildKey::Digit6);
+    Require(weapons.GetActiveProjectileCount() == 1,
+            "pipe bomb creates one timed projectile");
+
+    state.UnlockWeapon(Duke3DWeapon::Devastator);
+    state.AddAmmo(Duke3DAmmo::DevastatorRounds, 2);
+    fire(BuildKey::Digit8);
+    Require(weapons.GetActiveProjectileCount() == 2,
+            "devastator creates a paired projectile burst");
+
+    state.UnlockWeapon(Duke3DWeapon::TripMine);
+    state.AddAmmo(Duke3DAmmo::TripMines, 1);
+    fire(BuildKey::Digit9);
+    Require(weapons.GetActiveMineCount() == 1,
+            "trip mine is deployed and starts in the armed state sequence");
+    imports.sprites->Get(static_cast<std::size_t>(targetIndex))->position.x = 300.0;
+    for (int index = 0; index < 7; ++index)
+        weapons.FixedUpdate(0.1);
+    Require(weapons.GetActiveMineCount() == 0,
+            "trip mine detonates after an actor enters its trigger radius");
+
+    state.AddInventory(Duke3DInventoryItem::Medkit, 1);
+    state.AddInventory(Duke3DInventoryItem::Steroids, 1);
+    state.AddInventory(Duke3DInventoryItem::Jetpack, 1);
+    player.Damage(20);
+    BuildInputEvent use;
+    use.type = BuildInputEventType::KeyDown;
+    use.key = BuildKey::V;
+    player.HandleInput(use);
+    Require(state.GetHealth() == 100,
+            "the selected medkit can be used through the game input");
+    Require(state.GetInventoryCount(Duke3DInventoryItem::Medkit) == 0,
+            "using an inventory item removes one charge");
+    player.HandleInput(use);
+    Require(state.HasSteroidsActive(), "steroids activate from the inventory controls");
+    player.HandleInput(use);
+    Require(state.HasJetpackActive(), "jetpack activates from the inventory controls");
+    const double beforeThrust = world.camera.position.z;
+    BuildInputEvent thrust;
+    thrust.type = BuildInputEventType::KeyDown;
+    thrust.key = BuildKey::Space;
+    player.HandleInput(thrust);
+    player.FixedUpdate(0.05);
+    Require(world.camera.position.z < beforeThrust,
+            "holding jump makes the active jetpack lift the camera");
+
+    weapons.Shutdown();
+    actors.Shutdown();
+    player.Shutdown();
+    engine.Shutdown();
+}
+
+static void TestTaggedWorldInteraction()
+{
+    BuildEngine engine;
+    Require(engine.Initialize(), "engine initializes for interaction test");
+
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    world.walls[1].lotag = 5;
+    world.walls[1].hitag = 2;
+    world.camera.position.x = 3500.0;
+
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+    Duke3DWorldInteraction interactions;
+    Require(interactions.Initialize(imports), "world interaction system initializes");
+    Require(interactions.RegisterRule(5, 2, true, -4096.0, 2000.0),
+            "tagged ceiling interaction rule is accepted");
+    Require(interactions.Interact(), "looking at a tagged wall activates its rule");
+
+    const std::int32_t closedCeiling = world.sectors[0].ceilingZ;
+    interactions.FixedUpdate(0.1);
+    Require(world.sectors[0].ceilingZ > closedCeiling,
+            "activated ceiling begins moving toward its open position");
+
+    interactions.Shutdown();
+    engine.Shutdown();
+}
+
+
+static void TestScriptRuntime()
+{
+    BuildEngine engine;
+    Require(engine.Initialize(), "engine initializes for script test");
+
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    world.walls[1].lotag = 5;
+    world.walls[1].hitag = 2;
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for script test");
+    player.Damage(25);
+
+    Duke3DWorldInteraction interactions;
+    Require(interactions.Initialize(imports), "interactions initialize for script test");
+    Require(interactions.RegisterRule(5, 2, true, -4096.0, 2000.0),
+            "script test interaction rule is accepted");
+
+    const std::string source =
+        "event map_start\n"
+        "    message \"Welcome to the test map\"\n"
+        "    give health 10\n"
+        "    give armor 20\n"
+        "    give ammo bullets 12\n"
+        "    give weapon shotgun\n"
+        "    give inventory medkit 2\n"
+        "    give inventory jetpack 1\n"
+        "    set door_state 0\n"
+        "end\n"
+        "event use 5 2\n"
+        "    if_eq door_state 0\n"
+        "        message \"Opening door\"\n"
+        "        activate 5 2\n"
+        "        set door_state 1\n"
+        "    else\n"
+        "        message \"Closing door\"\n"
+        "        activate 5 2\n"
+        "        set door_state 0\n"
+        "    endif\n"
+        "end\n"
+        "event actor_killed\n"
+        "    add kills 1\n"
+        "end\n"
+        "event pickup_collected\n"
+        "    add pickups 1\n"
+        "end\n"
+        "event tick 1.0\n"
+        "    add ticks 1\n"
+        "end\n";
+
+    Duke3DScriptRuntime scripts;
+    std::string error;
+    Require(scripts.LoadFromText(imports, player, interactions, source, &error),
+            "script source parses: " );
+    scripts.TriggerMapStart();
+    Require(player.GetState().GetHealth() == 85, "map_start grants health");
+    Require(player.GetState().GetArmor() == 20, "map_start grants armor");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 60,
+            "map_start grants ammunition");
+    Require(player.GetState().OwnsWeapon(Duke3DWeapon::Shotgun),
+            "map_start unlocks a weapon");
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 2,
+            "map_start grants medkits");
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Jetpack) == 1,
+            "map_start grants a jetpack");
+    Require(scripts.GetMessage() == "Welcome to the test map",
+            "script message is kept for the HUD");
+
+    Require(scripts.TriggerUse(5, 2), "matching use event runs");
+    Require(scripts.GetVariables().at("door_state") == 1,
+            "if_eq takes the matching branch");
+    Require(interactions.HasActiveMotion(), "script can activate a tagged world interaction");
+    Require(scripts.GetMessage() == "Opening door", "first use branch sets its message");
+
+    Require(scripts.TriggerUse(5, 2), "second matching use event runs");
+    Require(scripts.GetVariables().at("door_state") == 0,
+            "else branch runs when the condition is false");
+    Require(scripts.GetMessage() == "Closing door", "else branch sets its message");
+
+    scripts.TriggerActorKilled();
+    scripts.TriggerPickupCollected();
+    Require(scripts.GetVariables().at("kills") == 1, "actor_killed event updates a variable");
+    Require(scripts.GetVariables().at("pickups") == 1, "pickup event updates a variable");
+    for (int index = 0; index < 4; ++index) scripts.FixedUpdate(0.25);
+    Require(scripts.GetVariables().at("ticks") == 1, "tick event runs at its configured interval");
+
+    const std::string invalidSource =
+        "event map_start\n"
+        "    if_eq state 1\n"
+        "end\n";
+    Require(!scripts.LoadFromText(imports, player, interactions, invalidSource, &error),
+            "script loader rejects an unfinished conditional block");
+
+    const std::string invalidInventorySource =
+        "event map_start\n"
+        "    give inventory unknown_item 1\n"
+        "end\n";
+    Require(!scripts.LoadFromText(imports, player, interactions,
+                                  invalidInventorySource, &error),
+            "script loader rejects unknown inventory item names");
+
+    scripts.Shutdown();
+    interactions.Shutdown();
+    player.Shutdown();
+    engine.Shutdown();
+}
+
+
+static void TestWorldSimulation()
+{
+    BuildEngine engine;
+    Require(engine.Initialize(), "engine initializes for world simulation test");
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    world.sectors[0].lotag = 5;
+    world.sectors[0].hitag = 7;
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "world simulation player initializes");
+    Duke3DWorldInteraction interactions;
+    Require(interactions.Initialize(imports), "world interaction system initializes");
+    Duke3DWorldSimulation simulation;
+    Require(simulation.Initialize(imports, player, interactions),
+            "world simulation initializes");
+
+    Require(simulation.RegisterHazard(5, 7, 5, 0.1),
+            "hazard rule is accepted");
+    simulation.FixedUpdate(1.0 / 60.0);
+    Require(player.GetState().GetHealth() == 95,
+            "hazard damages the player when entering its sector");
+    simulation.FixedUpdate(0.05);
+    Require(player.GetState().GetHealth() == 95,
+            "hazard waits for its damage interval");
+    simulation.FixedUpdate(0.05);
+    Require(player.GetState().GetHealth() == 90,
+            "hazard applies damage again after its interval");
+
+    Require(simulation.RegisterTransporter(60, 0, { 900.0, 900.0, -1500.0 }, 0, 512),
+            "transporter rule is accepted");
+    Require(simulation.ActivateByTag(60, 0), "transporter activates by tag");
+    Require(world.camera.position.x == 900.0 && world.camera.position.y == 900.0,
+            "transporter moves the camera to its destination");
+    Require(world.camera.angle == 512, "transporter updates the viewing angle");
+
+    const std::int32_t originalWallX = world.walls[0].x;
+    Require(simulation.RegisterWallMover(70, 0, 0, 1024.0, 0.0, 1024.0),
+            "moving wall rule is accepted");
+    Require(simulation.ActivateByTag(70, 0), "moving wall starts from a tag");
+    simulation.FixedUpdate(0.1);
+    Require(world.walls[0].x > originalWallX,
+            "moving wall changes its two end points over time");
+
+    const Duke3DWorldSimulation::SaveState saved = simulation.CaptureSaveState();
+    Require(simulation.ValidateSaveState(saved), "world simulation accepts its own save state");
+    Duke3DWorldSimulation::SaveState invalid = saved;
+    invalid.wallMotions[0].progress = 2.0;
+    Require(!simulation.ValidateSaveState(invalid),
+            "world simulation rejects motion progress outside its range");
+
+    simulation.Shutdown();
+    interactions.Shutdown();
+    player.Shutdown();
+    engine.Shutdown();
+}
+
+
+static void TestWorldObjectsAndKeycards()
+{
+    BuildEngine engine;
+    Require(engine.Initialize(), "engine initializes for world object test");
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    world.sectors[0].lotag = 20;
+    world.sectors[0].hitag = 0;
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    BuildSprite keycardPickup;
+    keycardPickup.position = { 48.0, 0.0, 8192.0 };
+    keycardPickup.sector = 0;
+    keycardPickup.status = 1;
+    keycardPickup.texture = 4;
+    keycardPickup.xRepeat = 16;
+    keycardPickup.yRepeat = 16;
+    const std::int32_t keycardIndex = imports.sprites->Create(keycardPickup);
+    Require(keycardIndex >= 0, "keycard pickup sprite is created");
+
+    BuildSprite breakable;
+    breakable.position = { 900.0, 900.0, 8192.0 };
+    breakable.sector = 0;
+    breakable.status = 1;
+    breakable.texture = 3;
+    breakable.xRepeat = 16;
+    breakable.yRepeat = 16;
+    const std::int32_t breakableIndex = imports.sprites->Create(breakable);
+    Require(breakableIndex >= 0, "breakable map sprite is created");
+
+    BuildSprite barrel;
+    barrel.position = { 1200.0, 900.0, -1536.0 };
+    barrel.sector = 0;
+    barrel.status = 1;
+    barrel.texture = 5;
+    barrel.xRepeat = 16;
+    barrel.yRepeat = 16;
+    const std::int32_t barrelIndex = engine.GetImports().sprites->Create(barrel);
+    Require(barrelIndex >= 0, "first explosive barrel sprite is created");
+    BuildSprite nearbyBarrel = barrel;
+    nearbyBarrel.position.x = 1400.0;
+    const std::int32_t nearbyBarrelIndex = engine.GetImports().sprites->Create(nearbyBarrel);
+    Require(nearbyBarrelIndex >= 0, "second explosive barrel sprite is created");
+    BuildSprite barrelTarget;
+    barrelTarget.position = { 1300.0, 900.0, 8192.0 };
+    barrelTarget.sector = 0;
+    barrelTarget.status = 1;
+    barrelTarget.texture = 6;
+    barrelTarget.xRepeat = 16;
+    barrelTarget.yRepeat = 16;
+    const std::int32_t targetIndex = engine.GetImports().sprites->Create(barrelTarget);
+    Require(targetIndex >= 0, "actor target is placed beside the barrels");
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for world object test");
+    Duke3DWorldInteraction interactions;
+    Require(interactions.Initialize(imports), "world object interactions initialize");
+    Require(interactions.RegisterRule(20, 0, true, -4096.0, 1200.0),
+            "target sector interaction is registered");
+    Duke3DWorldSimulation simulation;
+    Require(simulation.Initialize(imports, player, interactions),
+            "world simulation initializes for world objects");
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "world object actor service initializes");
+    Duke3DActorDefinition blastTarget;
+    blastTarget.tile = 6;
+    blastTarget.health = 100;
+    blastTarget.moveSpeed = 0.0;
+    blastTarget.attackType = Duke3DActorAttackType::Passive;
+    Require(actors.RegisterDefinition(blastTarget), "barrel blast target definition is accepted");
+    Require(actors.BuildActorsFromMap() == 1, "barrel blast target actor is registered");
+    Duke3DWorldObjectSystem objects;
+    Require(objects.Initialize(imports, player, simulation, actors),
+            "world object system initializes");
+
+    Require(objects.RegisterLockedDoor(10, 1, Duke3DKeycard::Red, 20, 0),
+            "red keycard door rule is accepted");
+    Require(objects.RegisterSwitch(30, 1, 20, 0, true),
+            "one-use switch rule is accepted");
+    Require(objects.RegisterBreakableTile(3, 35, -1),
+            "breakable tile rule finds the map sprite");
+    Require(objects.RegisterExplosiveTile(5, 20, 80, 512.0),
+            "explosive tile rule finds map barrels");
+
+    Duke3DPickupSystem pickups;
+    Require(pickups.Initialize(imports), "keycard pickup system initializes");
+    Duke3DPickupDefinition keyDefinition;
+    keyDefinition.tile = 4;
+    keyDefinition.kind = Duke3DPickupKind::Keycard;
+    keyDefinition.item = static_cast<std::int32_t>(Duke3DKeycard::Red);
+    Require(pickups.RegisterDefinition(keyDefinition), "red keycard pickup rule is accepted");
+
+    std::string message;
+    Require(objects.ActivateByTag(10, 1, &message),
+            "locked door handles use without its key");
+    Require(message.find("red keycard") != std::string::npos,
+            "locked door explains which key is missing");
+    Require(pickups.FixedUpdate(player) == 1, "player collects the red keycard pickup");
+    Require(player.GetState().HasKeycard(Duke3DKeycard::Red),
+            "collected keycard is added to player state");
+    Require(objects.ActivateByTag(10, 1, &message),
+            "red keycard opens the linked door");
+    Require(interactions.HasActiveMotion(), "keycard door starts its target sector");
+
+    Require(objects.ActivateByTag(30, 1, &message), "one-use switch activates");
+    Require(message == "Switch activated.", "switch reports successful use");
+    Require(objects.ActivateByTag(30, 1, &message), "used switch still handles another use");
+    Require(message.find("already been used") != std::string::npos,
+            "one-use switch cannot trigger twice");
+
+    Require(objects.ApplyDamage(static_cast<std::size_t>(breakableIndex), 20),
+            "first weapon hit damages the breakable");
+    Require(objects.ApplyDamage(static_cast<std::size_t>(breakableIndex), 20),
+            "second weapon hit destroys the breakable");
+    Require((imports.sprites->Get(static_cast<std::size_t>(breakableIndex))->flags & 0x8000u) != 0,
+            "destroyed breakable sprite is hidden");
+    Require(objects.ApplyDamage(static_cast<std::size_t>(barrelIndex), 25),
+            "weapon hit detonates an explosive barrel");
+    const auto *firstBarrel = imports.sprites->Get(static_cast<std::size_t>(barrelIndex));
+    const auto *secondBarrel = imports.sprites->Get(static_cast<std::size_t>(nearbyBarrelIndex));
+    Require((firstBarrel->flags & 0x8000u) != 0 && (secondBarrel->flags & 0x8000u) != 0,
+            "barrel explosion triggers a nearby barrel chain reaction");
+    Require(actors.GetHealth(static_cast<std::size_t>(targetIndex)) < 100,
+            "barrel blast damages actors within its radius");
+
+    const Duke3DWorldObjectSystem::SaveState saved = objects.CaptureSaveState();
+    Require(objects.ValidateSaveState(saved), "world object system accepts its save state");
+    auto invalid = saved;
+    invalid.breakables[0].health = 10;
+    Require(!objects.ValidateSaveState(invalid),
+            "world object system rejects inconsistent destroyed state");
+
+    objects.Shutdown();
+    actors.Shutdown();
+    pickups.Shutdown();
+    simulation.Shutdown();
+    interactions.Shutdown();
+    player.Shutdown();
+    engine.Shutdown();
+}
+
+static void TestEpisodeProgression()
+{
+    Duke3DEpisodeSystem episode;
+    std::string error;
+    const std::string source =
+        "start E1L1.MAP\n"
+        "level E1L1.MAP \"The First Stage\" 120 E1L2.MAP SECRET.MAP\n"
+        "level E1L2.MAP \"The Last Stage\" 180 - -\n"
+        "exit 100 0 normal\n"
+        "exit 101 -1 secret\n"
+        "exit 102 0 normal BONUS.MAP\n"
+        "level BONUS.MAP \"Bonus Route\" 60 - -\n";
+    Require(episode.LoadFromText(source, &error), "episode definition parses");
+    Require(episode.GetLevelCount() == 3, "episode stores all configured levels and bonus routes");
+    Require(episode.GetStartMap() == "E1L1.MAP", "episode selects its configured start map");
+    episode.BeginLevel("e1l1.map");
+    Require(episode.GetCurrentLevel() && episode.GetCurrentLevel()->title == "The First Stage",
+            "episode finds level information without case differences");
+    episode.FixedUpdate(5.0);
+    episode.AddKill();
+    episode.AddPickup();
+    episode.AddSecret();
+    Require(episode.GetStats().elapsedSeconds == 1.0,
+            "episode timer clamps a large single update");
+    Require(episode.GetStats().kills == 1 && episode.GetStats().pickups == 1 &&
+                episode.GetStats().secrets == 1,
+            "episode tracks player performance");
+
+    Require(episode.TryExit(100, 0), "normal exit starts intermission");
+    Require(episode.GetStage() == Duke3DEpisodeSystem::Stage::Intermission,
+            "normal exit changes the episode stage");
+    Require(episode.Continue(), "intermission can continue to the next map");
+    std::string nextMap;
+    Require(episode.ConsumeTransition(nextMap) && nextMap == "E1L2.MAP",
+            "normal exit selects the next map");
+
+    episode.BeginLevel("E1L1.MAP");
+    Require(episode.TryExit(101, 42), "secret exit accepts its wildcard hitag");
+    Require(episode.GetStats().secrets == 1, "secret exit records a discovered secret");
+    Require(episode.Continue(), "secret exit continues to its secret map");
+    Require(episode.ConsumeTransition(nextMap) && nextMap == "SECRET.MAP",
+            "secret exit selects the secret map");
+
+    episode.BeginLevel("E1L1.MAP");
+    Require(episode.TryExit(102, 0), "explicit route exit is accepted");
+    Require(episode.Continue() && episode.ConsumeTransition(nextMap) &&
+                nextMap == "BONUS.MAP",
+            "explicit exit target overrides the default level route");
+
+    episode.BeginLevel("E1L2.MAP");
+    Require(episode.TryExit(100, 0), "last level exit starts intermission");
+    Require(!episode.Continue() && episode.GetStage() == Duke3DEpisodeSystem::Stage::Complete,
+            "episode ends when the last level has no next map");
+
+    Require(!episode.LoadFromText("start MISSING.MAP\nlevel E1L1.MAP \"Bad\" 20 - -\n", &error),
+            "episode rejects a start map with no level entry");
+}
+
+
+static void TestPlayerSettingsControls()
+{
+    BuildEngine engine;
+    Require(engine.Initialize(), "engine initializes for player settings test");
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for settings test");
+    player.SetMovementOptions(false, 4.0, false);
+    BuildInputEvent look;
+    look.type = BuildInputEventType::MouseMoved;
+    look.deltaX = 1;
+    player.HandleInput(look);
+    player.FixedUpdate(1.0 / 60.0);
+    Require(world.camera.angle == 4,
+            "mouse sensitivity changes horizontal look speed");
+
+    const BuildVector3 start = world.camera.position;
+    BuildInputEvent move;
+    move.type = BuildInputEventType::KeyDown;
+    move.key = BuildKey::W;
+    player.HandleInput(move);
+    player.FixedUpdate(1.0 / 60.0);
+    const double walkDistance = std::hypot(world.camera.position.x - start.x,
+                                           world.camera.position.y - start.y);
+    player.HandleInput(BuildInputEvent{ BuildInputEventType::KeyUp, 0, BuildKey::W });
+    Require(player.TeleportTo(start, 0, 0), "player returns to its test start point");
+    player.SetMovementOptions(true, 2.0, false);
+    player.HandleInput(move);
+    player.FixedUpdate(1.0 / 60.0);
+    const double runDistance = std::hypot(world.camera.position.x - start.x,
+                                          world.camera.position.y - start.y);
+    Require(runDistance > walkDistance,
+            "always-run setting increases movement speed without holding shift");
+
+    player.Shutdown();
+    engine.Shutdown();
+}
+
+static void TestGameFlowAndMenu()
+{
+    Duke3DGameFlow flow;
+    flow.Reset();
+    Require(flow.TogglePause() && flow.GetState() == Duke3DGameFlow::State::Paused,
+            "game flow can pause from play");
+    Require(flow.TogglePause() && flow.GetState() == Duke3DGameFlow::State::Playing,
+            "game flow can resume from pause");
+
+    flow.FixedUpdate(1.0 / 60.0, 0, 3);
+    Require(flow.GetState() == Duke3DGameFlow::State::Dying,
+            "zero health starts the death flow");
+    for (int index = 0; index < 8; ++index)
+        flow.FixedUpdate(0.25, 0, 3);
+    Require(flow.ConsumeRespawnRequest(), "death flow requests a respawn when lives remain");
+    flow.CompleteRespawn();
+    Require(flow.GetState() == Duke3DGameFlow::State::Playing,
+            "completed respawn returns to play");
+
+    flow.FixedUpdate(1.0 / 60.0, 0, 1);
+    for (int index = 0; index < 8; ++index)
+        flow.FixedUpdate(0.25, 0, 1);
+    Require(flow.GetState() == Duke3DGameFlow::State::GameOver,
+            "last death enters game over");
+
+    Duke3DSettings settings;
+    std::string error;
+    Require(settings.LoadFromText("mouse_sensitivity 3.5\ninvert_mouse 1\nalways_run 1\n", &error),
+            "player settings parse");
+    Require(settings.mouseSensitivity == 3.5 && settings.invertMouse && settings.alwaysRun,
+            "player settings values are applied");
+    const std::string savedSettings = settings.ToText();
+    Duke3DSettings loadedSettings;
+    Require(loadedSettings.LoadFromText(savedSettings, &error),
+            "player settings can be serialized and read again");
+    Require(loadedSettings.mouseSensitivity == settings.mouseSensitivity &&
+                loadedSettings.invertMouse == settings.invertMouse &&
+                loadedSettings.alwaysRun == settings.alwaysRun,
+            "settings round trip keeps each option");
+    Require(!loadedSettings.LoadFromText("mouse_sensitivity 99\n", &error),
+            "settings reject values outside their safe range");
+
+    Duke3DMenuSystem menu;
+    menu.Open();
+    BuildInputEvent down;
+    down.type = BuildInputEventType::KeyDown;
+    down.key = BuildKey::Down;
+    menu.HandleInput(down);
+    Require(menu.GetSelection() == 1, "pause menu moves selection down");
+    BuildInputEvent enter;
+    enter.type = BuildInputEventType::KeyDown;
+    enter.key = BuildKey::Enter;
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::RestartLevel,
+            "pause menu returns the selected action");
+    menu.Open();
+    BuildInputEvent escape;
+    escape.type = BuildInputEventType::KeyDown;
+    escape.key = BuildKey::Escape;
+    Require(menu.HandleInput(escape) == Duke3DMenuSystem::Action::Resume,
+            "escape closes the pause menu");
+}
+
+static void TestEnemyProjectiles()
+{
+    BuildEngine engine;
+    Require(engine.Initialize(), "engine initializes for enemy projectile test");
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    BuildSprite enemy;
+    enemy.position = { 1100.0, 0.0, 8192.0 };
+    enemy.sector = 0;
+    enemy.status = 1;
+    enemy.texture = 10;
+    enemy.flags = 1;
+    enemy.xRepeat = 16;
+    enemy.yRepeat = 32;
+    enemy.clipDistance = 32;
+    const std::int32_t enemyIndex = imports.sprites->Create(enemy);
+    Require(enemyIndex >= 0, "ranged enemy sprite is created");
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for enemy projectile test");
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for projectile test");
+    Duke3DActorDefinition ranged;
+    ranged.tile = 10;
+    ranged.health = 100;
+    ranged.moveSpeed = 0.0;
+    ranged.contactDamage = 0;
+    ranged.attackRange = 2048.0;
+    ranged.collisionRadius = 64.0;
+    ranged.detectionRange = 4096.0;
+    ranged.attackInterval = 0.25;
+    ranged.painDuration = 0.1;
+    ranged.attackType = Duke3DActorAttackType::Ranged;
+    ranged.projectileSpeed = 18000.0;
+    ranged.projectileDamage = 9;
+    Require(actors.RegisterDefinition(ranged), "ranged enemy definition is accepted");
+    Require(actors.BuildActorsFromMap() == 1, "ranged enemy is registered");
+
+    for (int frame = 0; frame < 40; ++frame)
+        actors.FixedUpdate(1.0 / 60.0, player);
+
+    Require(player.GetState().GetHealth() < 100,
+            "ranged enemy projectile can hit and damage the player");
+    Require(actors.GetState(static_cast<std::size_t>(enemyIndex)) == Duke3DActorState::Attack,
+            "ranged enemy enters its attack state");
+
+    actors.Shutdown();
+    player.Shutdown();
+    engine.Shutdown();
+}
+
+
+static void TestWeaponVisualDefinitions()
+{
+    BuildEngine engine;
+    Require(engine.Initialize(), "engine initializes for weapon visual test");
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+
+    const std::filesystem::path contentDirectory =
+        std::filesystem::temp_directory_path() / "duke3d_weapon_visual_tests";
+    std::filesystem::create_directories(contentDirectory);
+    engine.GetImports().platform->SetGameContentDirectory(contentDirectory);
+    {
+        std::ofstream definitions(contentDirectory / "DUKE3D.WEAPONS", std::ios::trunc);
+        definitions << "pistol 50 51 -1 -1 pistol_test\n";
+        definitions << "rpg 52 53 54 55 rpg_test\n";
+        Require(definitions.good(), "weapon visual test definitions are written");
+    }
+
+    for (std::size_t tileIndex = 50; tileIndex <= 55; ++tileIndex)
+    {
+        BuildTile tile;
+        tile.width = 32;
+        tile.height = 64;
+        tile.pixels.resize(32u * 64u, 1);
+        Require(engine.GetExports().assets->StoreTile(tileIndex, std::move(tile)),
+                "weapon view tile is stored");
+    }
+
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "weapon visual player initializes");
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "weapon visual actor system initializes");
+    Duke3DWeaponSystem weapons;
+    Require(weapons.Initialize(imports, player, actors),
+            "weapon system reads configured view definitions");
+    Require(weapons.GetHudTile() == 50, "idle weapon tile is selected from configuration");
+
+    BuildInputEvent press;
+    press.type = BuildInputEventType::MouseButtonDown;
+    press.mouseButton = 1;
+    weapons.HandleInput(press);
+    weapons.FixedUpdate(0.01);
+    Require(weapons.GetHudTile() == 51, "firing switches to the configured fire tile");
+    Require(weapons.GetHudRecoil() > 0.0f, "firing starts the weapon recoil animation");
+
+    weapons.ResetTransientState();
+    player.GetMutableState().UnlockWeapon(Duke3DWeapon::RPG);
+    player.GetMutableState().AddAmmo(Duke3DAmmo::Rockets, 1);
+    BuildInputEvent selectRpg;
+    selectRpg.type = BuildInputEventType::KeyDown;
+    selectRpg.key = BuildKey::Digit5;
+    weapons.HandleInput(selectRpg);
+    weapons.FixedUpdate(0.1);
+    weapons.FixedUpdate(0.1);
+    weapons.HandleInput(press);
+    weapons.FixedUpdate(0.01);
+    Require(weapons.GetActiveProjectileCount() == 1,
+            "configured RPG projectile is launched");
+    Require(world.sprites.size() == 2,
+            "projectile visuals are appended after the player sprite");
+    Require(world.sprites.back().texture == 54 && world.sprites.back().extra ==
+                std::numeric_limits<std::int16_t>::min(),
+            "projectile visual uses the configured tile and transient marker");
+
+    BuildInputEvent release;
+    release.type = BuildInputEventType::MouseButtonUp;
+    release.mouseButton = 1;
+    weapons.HandleInput(release);
+    weapons.Shutdown();
+    actors.Shutdown();
+    player.Shutdown();
+    engine.Shutdown();
+    std::error_code error;
+    std::filesystem::remove_all(contentDirectory, error);
+}
+
+static void TestInputReplay()
+{
+    BuildEngine engine;
+    Require(engine.Initialize(), "engine initializes for replay test");
+    const BuildGameImports imports = MakeGameImports(engine.GetImports());
+    Duke3DReplaySystem replay;
+    Require(replay.Initialize(imports), "replay system initializes");
+    Require(replay.BeginRecording("E1L1.MAP"), "replay recording starts for a map");
+
+    BuildInputEvent moveForward;
+    moveForward.type = BuildInputEventType::KeyDown;
+    moveForward.key = BuildKey::W;
+    replay.RecordInput(moveForward);
+    replay.AdvanceFrame();
+
+    BuildInputEvent mouseLook;
+    mouseLook.type = BuildInputEventType::MouseMoved;
+    mouseLook.deltaX = 14;
+    mouseLook.deltaY = -3;
+    replay.RecordInput(mouseLook);
+    replay.AdvanceFrame();
+
+    const std::filesystem::path path =
+        std::filesystem::temp_directory_path() / "duke3d_replay_test.D3D";
+    std::string error;
+    Require(replay.EndRecording(path.string(), &error), "replay recording is saved");
+    Require(replay.GetMode() == Duke3DReplaySystem::Mode::Idle,
+            "replay returns to idle after saving");
+
+    Require(replay.BeginPlayback(path.string(), "e1l1.map", &error),
+            "replay loads with a case-insensitive map match");
+    auto firstFrame = replay.ConsumeCurrentFrame();
+    Require(firstFrame.size() == 1 && firstFrame[0].type == BuildInputEventType::KeyDown &&
+                firstFrame[0].key == BuildKey::W,
+            "replay restores the first frame input");
+    replay.AdvanceFrame();
+    auto secondFrame = replay.ConsumeCurrentFrame();
+    Require(secondFrame.size() == 1 &&
+                secondFrame[0].type == BuildInputEventType::MouseMoved &&
+                secondFrame[0].deltaX == 14 && secondFrame[0].deltaY == -3,
+            "replay restores mouse movement on its recorded frame");
+
+    replay.Stop();
+    Require(!replay.BeginPlayback(path.string(), "OTHER.MAP", &error),
+            "replay rejects a different starting map");
+    std::vector<std::uint8_t> damagedReplay;
+    Require(imports.fileSystem->ReadFile(path, damagedReplay) && damagedReplay.size() > 20,
+            "saved replay can be read for the corruption test");
+    damagedReplay[12] ^= 0x10u;
+    const std::filesystem::path damagedPath =
+        std::filesystem::temp_directory_path() / "duke3d_replay_damaged.D3D";
+    Require(imports.fileSystem->WriteFile(damagedPath, damagedReplay),
+            "damaged replay test file is written");
+    Require(!replay.BeginPlayback(damagedPath.string(), "E1L1.MAP", &error),
+            "replay rejects a file with a broken checksum");
+    std::error_code removeError;
+    std::filesystem::remove(path, removeError);
+    std::filesystem::remove(damagedPath, removeError);
+    replay.Shutdown();
+    engine.Shutdown();
+}
+
+static void TestSaveSlots()
+{
+    std::string path;
+    Require(Duke3DSaveSlots::GetPath(1, path) && path == "Saves/SLOT1.SAV",
+            "first save slot has a fixed safe path");
+    Require(Duke3DSaveSlots::GetPath(8, path) && path == "Saves/SLOT8.SAV",
+            "last save slot has a fixed safe path");
+    Require(!Duke3DSaveSlots::GetPath(0, path) &&
+                !Duke3DSaveSlots::GetPath(9, path),
+            "save slots reject numbers outside the supported range");
+}
+
+static void TestSaveAndLoad()
+{
+    BuildEngine engine;
+    Require(engine.Initialize(), "engine initializes for save test");
+
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    world.mapName = "save-test.map";
+    world.walls[1].lotag = 5;
+    world.walls[1].hitag = 2;
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    BuildSprite enemy;
+    enemy.position = { 900.0, 0.0, 8192.0 };
+    enemy.sector = 0;
+    enemy.status = 1;
+    enemy.texture = 10;
+    enemy.flags = 1;
+    const std::int32_t enemyIndex = imports.sprites->Create(enemy);
+    Require(enemyIndex >= 0, "save test enemy sprite is created");
+
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for save test");
+    Duke3DActorDefinition definition;
+    definition.tile = 10;
+    definition.health = 40;
+    Require(actors.RegisterDefinition(definition), "save test actor definition is accepted");
+    Require(actors.BuildActorsFromMap() == 1, "save test actor is registered");
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for save test");
+    player.Damage(20);
+    player.GetMutableState().AddArmor(15);
+    player.GetMutableState().AddAmmo(Duke3DAmmo::Shells, 9);
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::Medkit, 2);
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::Steroids, 1);
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::Jetpack, 1);
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::ScubaGear, 1);
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::NightVision, 1);
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::ProtectiveBoots, 1);
+    player.GetMutableState().AddKeycard(Duke3DKeycard::Red);
+    player.GetMutableState().SetLives(2);
+    player.GetMutableState().AddScore(400);
+    Require(player.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Steroids),
+            "save test activates steroids");
+    Require(player.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Jetpack),
+            "save test activates jetpack");
+    Require(player.GetMutableState().UseInventoryItem(Duke3DInventoryItem::ScubaGear),
+            "save test activates scuba gear");
+    Require(player.GetMutableState().UseInventoryItem(Duke3DInventoryItem::NightVision),
+            "save test activates night vision");
+    Require(player.GetMutableState().UseInventoryItem(Duke3DInventoryItem::ProtectiveBoots),
+            "save test activates protective boots");
+    Require(actors.ApplyEffect(static_cast<std::size_t>(enemyIndex),
+                Duke3DActorEffect::Shrunk, 8.0),
+            "save test applies an actor condition");
+
+    Duke3DPickupSystem pickups;
+    Require(pickups.Initialize(imports), "pickup system initializes for save test");
+    pickups.RestoreCollectedCount(3);
+
+    Duke3DWorldInteraction interactions;
+    Require(interactions.Initialize(imports), "interactions initialize for save test");
+    Require(interactions.RegisterRule(5, 2, true, -4096.0, 1200.0),
+            "save test interaction rule is accepted");
+    Require(interactions.ActivateByTag(5, 2), "save test starts a moving surface");
+    interactions.FixedUpdate(0.1);
+
+    Duke3DWorldSimulation worldSimulation;
+    Require(worldSimulation.Initialize(imports, player, interactions),
+            "world simulation initializes for save test");
+    BuildSprite savedBarrel;
+    savedBarrel.position = { 3000.0, 3000.0, -1536.0 };
+    savedBarrel.sector = 0;
+    savedBarrel.status = 1;
+    savedBarrel.texture = 11;
+    savedBarrel.xRepeat = 16;
+    savedBarrel.yRepeat = 16;
+    const std::int32_t savedBarrelIndex = imports.sprites->Create(savedBarrel);
+    Require(savedBarrelIndex >= 0, "save test explosive sprite is created");
+    Duke3DWorldObjectSystem worldObjects;
+    Require(worldObjects.Initialize(imports, player, worldSimulation, actors),
+            "world object system initializes for save test");
+    Require(worldObjects.RegisterExplosiveTile(11, 30, 75, 256.0),
+            "save test explosive barrel rule is registered");
+    Require(worldSimulation.RegisterWallMover(5, 2, 1, 1024.0, 0.0, 512.0),
+            "save test moving wall rule is accepted");
+    Require(worldSimulation.ActivateByTag(5, 2), "save test starts a moving wall");
+    worldSimulation.FixedUpdate(0.1);
+
+    Duke3DScriptRuntime scripts;
+    const std::string scriptSource =
+        "event map_start\n"
+        "    set quest_stage 17\n"
+        "end\n";
+    std::string error;
+    Require(scripts.LoadFromText(imports, player, interactions, scriptSource, &error),
+            "save test script parses");
+    scripts.TriggerMapStart();
+
+    BuildSprite transientProjectile;
+    transientProjectile.position = { 128.0, 128.0, 0.0 };
+    transientProjectile.sector = 0;
+    transientProjectile.status = 96;
+    transientProjectile.texture = 123;
+    transientProjectile.extra = std::numeric_limits<std::int16_t>::min();
+    Require(imports.sprites->Create(transientProjectile) >= 0,
+            "transient projectile sprite is appended after map sprites");
+
+    Duke3DEpisodeSystem episode;
+    const std::string episodeText =
+        "start SAVE-TEST.MAP\n"
+        "level SAVE-TEST.MAP \"Save Test\" 120 NEXT.MAP -\n";
+    Require(episode.LoadFromText(episodeText, &error), "save test episode definition parses");
+    episode.BeginLevel(world.mapName);
+    for (int second = 0; second < 12; ++second) episode.FixedUpdate(1.0);
+    episode.AddKill();
+
+    Duke3DSaveSystem saveSystem;
+    const std::filesystem::path savePath = "Duke3D_SaveLoad_Test.sav";
+    Require(saveSystem.Save(imports, player.GetState(), actors, interactions,
+                            pickups, scripts, worldSimulation, worldObjects, episode,
+                            savePath.string(), &error),
+            "game state is saved");
+
+    const double savedCameraX = world.camera.position.x;
+    const std::int32_t savedCeiling = world.sectors[0].ceilingZ;
+    const std::int32_t savedWallX = world.walls[1].x;
+    const double savedEnemyX = imports.sprites->Get(static_cast<std::size_t>(enemyIndex))->position.x;
+    const std::int32_t savedActorHealth = actors.GetHealth(static_cast<std::size_t>(enemyIndex));
+    const double savedSteroidsTime = player.GetState().GetSteroidsRemaining();
+    const double savedScubaTime = player.GetState().GetScubaRemaining();
+    const double savedNightVisionTime = player.GetState().GetNightVisionRemaining();
+    const double savedBootsTime = player.GetState().GetBootsRemaining();
+
+    player.GetMutableState().Damage(50);
+    player.GetMutableState().UpdateTimedEffects(20.0);
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::Medkit, 5);
+    world.camera.position.x = 1800.0;
+    world.sectors[0].ceilingZ = -7000;
+    world.walls[1].x += 256;
+    imports.sprites->Get(static_cast<std::size_t>(enemyIndex))->position.x = 2400.0;
+    actors.ApplyDamage(static_cast<std::size_t>(enemyIndex), 10);
+    Require(worldObjects.ApplyDamage(static_cast<std::size_t>(savedBarrelIndex), 10),
+            "save test changes explosive health before loading");
+    pickups.RestoreCollectedCount(0);
+    scripts.RestoreVariables({ { "quest_stage", 99 } });
+
+    const bool loaded = saveSystem.Load(imports, player.GetMutableState(), actors, interactions,
+                                        pickups, scripts, worldSimulation, worldObjects, episode,
+                                        savePath.string(), &error);
+    if (!loaded) std::cerr << "Save load error: " << error << '\n';
+    Require(loaded, "game state is loaded");
+    Require(player.GetState().GetHealth() == 80, "load restores player health");
+    Require(player.GetState().GetArmor() == 15, "load restores player armor");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Shells) == 9,
+            "load restores ammunition");
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 2,
+            "load restores inventory item counts");
+    Require(player.GetState().HasSteroidsActive() &&
+                player.GetState().GetSteroidsRemaining() == savedSteroidsTime,
+            "load restores timed inventory effects");
+    Require(player.GetState().HasJetpackActive(),
+            "load restores the active jetpack");
+    Require(player.GetState().GetScubaRemaining() == savedScubaTime &&
+                player.GetState().GetNightVisionRemaining() == savedNightVisionTime &&
+                player.GetState().GetBootsRemaining() == savedBootsTime,
+            "load restores scuba, night vision and protective boot timers");
+    Require(worldObjects.CaptureSaveState().explosives.size() == 1 &&
+                worldObjects.CaptureSaveState().explosives[0].health == 30,
+            "load restores explosive barrel health");
+    Require(player.GetState().HasKeycard(Duke3DKeycard::Red),
+            "load restores collected keycards");
+    Require(player.GetState().GetLives() == 2 && player.GetState().GetScore() == 400,
+            "load restores lives and score");
+    Require(world.camera.position.x == savedCameraX, "load restores the player camera");
+    Require(world.sectors[0].ceilingZ == savedCeiling, "load restores sector surface positions");
+    Require(world.walls[1].x == savedWallX, "load restores moving wall positions");
+    Require(worldSimulation.GetActiveWallMoverCount() == 1,
+            "load restores moving wall motion progress");
+    Require(world.sprites.size() == 3,
+            "save data excludes transient projectiles but keeps map, barrel and player sprites");
+    Require(imports.sprites->Get(static_cast<std::size_t>(enemyIndex))->position.x == savedEnemyX,
+            "load restores map sprite positions");
+    Require(actors.GetHealth(static_cast<std::size_t>(enemyIndex)) == savedActorHealth,
+            "load restores actor health");
+    Require(actors.GetEffect(static_cast<std::size_t>(enemyIndex)) == Duke3DActorEffect::Shrunk,
+            "load restores actor status effects");
+    Require(pickups.GetCollectedCount() == 3, "load restores the pickup count");
+    Require(scripts.GetVariables().at("quest_stage") == 17,
+            "load restores script variables");
+    Require(episode.GetStats().elapsedSeconds == 12.0 && episode.GetStats().kills == 1,
+            "load restores episode time and kill count");
+    Require(interactions.HasActiveMotion(), "load restores moving sector state");
+
+    const std::int32_t healthBeforeWrongMapLoad = player.GetState().GetHealth();
+    world.mapName = "another-map.map";
+    Require(!saveSystem.Load(imports, player.GetMutableState(), actors, interactions,
+                             pickups, scripts, worldSimulation, worldObjects, episode, savePath.string(), &error),
+            "load rejects a save from another map");
+    Require(player.GetState().GetHealth() == healthBeforeWrongMapLoad,
+            "rejected map load does not change player state");
+    world.mapName = "save-test.map";
+
+    const std::int16_t originalWallTexture = world.walls[0].texture;
+    world.walls[0].texture = static_cast<std::int16_t>(originalWallTexture + 1);
+    Require(!saveSystem.Load(imports, player.GetMutableState(), actors, interactions,
+                             pickups, scripts, worldSimulation, worldObjects, episode, savePath.string(), &error),
+            "load rejects a save when the map layout changed");
+    world.walls[0].texture = originalWallTexture;
+
+    std::vector<std::uint8_t> damagedSave;
+    Require(imports.fileSystem->ReadFile(savePath, damagedSave) && damagedSave.size() > 16,
+            "saved data can be read for corruption test");
+    damagedSave[12] ^= 0x40u;
+    Require(imports.fileSystem->WriteFile(savePath, damagedSave),
+            "damaged save test data can be written");
+    const std::int32_t healthBeforeDamagedLoad = player.GetState().GetHealth();
+    Require(!saveSystem.Load(imports, player.GetMutableState(), actors, interactions,
+                             pickups, scripts, worldSimulation, worldObjects, episode, savePath.string(), &error),
+            "load rejects a save with a broken check value");
+    Require(player.GetState().GetHealth() == healthBeforeDamagedLoad,
+            "rejected damaged load does not change player state");
+
+    std::error_code removeError;
+    std::filesystem::remove(savePath, removeError);
+    scripts.Shutdown();
+    worldObjects.Shutdown();
+    worldSimulation.Shutdown();
+    interactions.Shutdown();
+    pickups.Shutdown();
+    player.Shutdown();
+    actors.Shutdown();
+    engine.Shutdown();
+}
+
+int main()
+{
+    TestPlayerState();
+    TestPlayerMovement();
+    TestTraversalRules();
+    TestActorsWeaponsAndPickups();
+    TestActorStateMachine();
+    TestWeaponAndInventoryFramework();
+    TestTaggedWorldInteraction();
+    TestScriptRuntime();
+    TestWorldSimulation();
+    TestWorldObjectsAndKeycards();
+    TestEpisodeProgression();
+    TestPlayerSettingsControls();
+    TestGameFlowAndMenu();
+    TestEnemyProjectiles();
+    TestWeaponVisualDefinitions();
+    TestInputReplay();
+    TestSaveSlots();
+    TestSaveAndLoad();
+    std::cout << "Duke3D gameplay tests passed\n";
+    return EXIT_SUCCESS;
+}

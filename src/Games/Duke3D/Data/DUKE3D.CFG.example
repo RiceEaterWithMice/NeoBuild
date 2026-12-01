@@ -1,0 +1,4 @@
+# Player settings. Copy to DUKE3D.CFG to use these values.
+mouse_sensitivity 2.00
+invert_mouse 0
+always_run 0

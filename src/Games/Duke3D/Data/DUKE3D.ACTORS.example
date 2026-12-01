@@ -1,0 +1,21 @@
+# Optional actor definitions for the new Duke3DX runtime.
+# Copy this file to DUKE3D.ACTORS and replace tile numbers with tile numbers
+# from game data that you are allowed to use.
+#
+# Required columns:
+# tile health move_speed attack_damage attack_range collision_radius
+# Optional columns (keep this order):
+# detection_range attack_interval attack_type pain_seconds
+# projectile_speed projectile_damage projectile_tile impact_tile
+# role patrol_radius
+#
+# Attack types: melee, ranged, passive
+# Roles: chaser (default), guard, patrol, boss
+# Guard actors return toward their starting point when the player leaves range.
+# Patrol actors move between their starting point and a point to the right.
+# Boss actors become more aggressive below half health.
+#
+# All tile IDs are examples only. No original mapping is assumed.
+# 1234 60 90 8 112 128 4096 1.0 melee 0.2 0 8 -1 -1 chaser 512
+# 1235 40 70 5 900 96 4096 1.4 ranged 0.35 720 12 1237 1238 boss 512
+# 1236 25 45 0 0 64 2048 1.0 passive 0.0 0 0 -1 -1 patrol 384

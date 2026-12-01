@@ -1,0 +1,12 @@
+# Optional sector movement rules for Duke3DX.
+# Match sectors by lotag and hitag. Use -1 to match any hitag.
+#
+# water <lotag> <hitag> <horizontal_speed_scale> <gravity_scale>
+# ladder <lotag> <hitag> <climb_speed>
+#
+# Values are examples. Assign these tags in maps made for your project.
+# In water, Space swims up and Ctrl swims down. Gravity is reduced.
+# On ladders, W/Up/Space climbs and S/Down/Ctrl descends.
+#
+# water 1 -1 0.55 0.25
+# ladder 2 7 720

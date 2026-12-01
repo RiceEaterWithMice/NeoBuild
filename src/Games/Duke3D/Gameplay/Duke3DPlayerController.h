@@ -1,0 +1,66 @@
+#pragma once
+
+#include "../Duke3DPlayerState.h"
+#include <SDK/BuildGame.h>
+
+#include <array>
+#include <cstdint>
+
+struct Duke3DTraversalProfile;
+
+class Duke3DPlayerController final
+{
+public:
+    bool Initialize(const BuildGameImports &imports);
+    void Shutdown() noexcept;
+    void HandleInput(const BuildInputEvent &event) noexcept;
+    void FixedUpdate(double deltaSeconds);
+    void SetMovementOptions(bool alwaysRun, double mouseSensitivity,
+                            bool invertMouse) noexcept;
+    void SetTraversalProfile(const Duke3DTraversalProfile &profile) noexcept;
+    void ClearInputState() noexcept;
+    bool Respawn() noexcept;
+
+    const Duke3DPlayerState &GetState() const noexcept;
+    Duke3DPlayerState &GetMutableState() noexcept;
+    void Damage(std::int32_t amount, Duke3DDamageType type = Duke3DDamageType::Generic) noexcept;
+    float GetDamageFlashAlpha() const noexcept;
+    std::uint8_t GetDamageFlashColor() const noexcept;
+    void Heal(std::int32_t amount) noexcept;
+    bool TeleportTo(const BuildVector3 &position, std::int32_t sector,
+                    std::int32_t angle) noexcept;
+    bool CycleInventoryItem() noexcept;
+    bool UseSelectedInventoryItem() noexcept;
+    Duke3DInventoryItem GetSelectedInventoryItem() const noexcept;
+
+private:
+    bool IsDown(BuildKey key) const noexcept;
+    void UpdateLook(double deltaSeconds);
+    void UpdateHorizontalMovement(double deltaSeconds);
+    void UpdateVerticalMovement(double deltaSeconds);
+    void UpdatePlayerSprite() noexcept;
+
+    const BuildGameImports *imports_ = nullptr;
+    Duke3DPlayerState state_;
+    std::array<bool, static_cast<std::size_t>(BuildKey::Count)> keysDown_{};
+    std::int32_t playerSprite_ = -1;
+    double verticalSpeed_ = 0.0;
+    std::int32_t mouseDeltaX_ = 0;
+    std::int32_t mouseDeltaY_ = 0;
+    bool jumpRequested_ = false;
+    bool grounded_ = false;
+    bool underwater_ = false;
+    bool onLadder_ = false;
+    double traversalSpeedScale_ = 1.0;
+    double gravityScale_ = 1.0;
+    double ladderClimbSpeed_ = 0.0;
+    double damageFlashRemaining_ = 0.0;
+    Duke3DDamageType lastDamageType_ = Duke3DDamageType::Generic;
+    bool alwaysRun_ = false;
+    bool invertMouse_ = false;
+    double mouseSensitivity_ = 2.0;
+    BuildVector3 spawnPosition_{};
+    std::int32_t spawnSector_ = -1;
+    std::int32_t spawnAngle_ = 0;
+    Duke3DInventoryItem selectedInventoryItem_ = Duke3DInventoryItem::Medkit;
+};

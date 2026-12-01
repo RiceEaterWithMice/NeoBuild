@@ -72,6 +72,19 @@ static BuildKey TranslateSDLKey(SDL_Scancode scanCode) noexcept
     case SDL_SCANCODE_PERIOD: return BuildKey::Period;
     case SDL_SCANCODE_MINUS: return BuildKey::Minus;
     case SDL_SCANCODE_EQUALS: return BuildKey::Equals;
+    case SDL_SCANCODE_GRAVE: return BuildKey::Grave;
+    case SDL_SCANCODE_F1: return BuildKey::F1;
+    case SDL_SCANCODE_F2: return BuildKey::F2;
+    case SDL_SCANCODE_F3: return BuildKey::F3;
+    case SDL_SCANCODE_F4: return BuildKey::F4;
+    case SDL_SCANCODE_F5: return BuildKey::F5;
+    case SDL_SCANCODE_F6: return BuildKey::F6;
+    case SDL_SCANCODE_F7: return BuildKey::F7;
+    case SDL_SCANCODE_F8: return BuildKey::F8;
+    case SDL_SCANCODE_F9: return BuildKey::F9;
+    case SDL_SCANCODE_F10: return BuildKey::F10;
+    case SDL_SCANCODE_F11: return BuildKey::F11;
+    case SDL_SCANCODE_F12: return BuildKey::F12;
     default: return BuildKey::Unknown;
     }
 }

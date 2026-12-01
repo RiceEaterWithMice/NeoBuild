@@ -1,0 +1,28 @@
+# Optional pickup definitions for the new Duke3D runtime.
+# Copy this file to DUKE3D.PICKUPS and replace example tile numbers with tile
+# numbers from game data that you are allowed to use.
+#
+# Formats:
+# tile health amount
+# tile armor amount
+# tile ammo bullets|shells|rockets|pipebombs|shrinker|devastator|tripmines|freezer|expander amount
+# tile weapon kick|pistol|shotgun|chaingun|rpg|pipebomb|shrinker|devastator|tripmine|freezer|expander
+# tile inventory medkit|steroids|jetpack|scuba|nightvision|boots amount
+#
+# Examples only (not built-in Duke3D tile mappings):
+# 1200 health 25
+# 1201 armor 25
+# 1202 ammo shells 10
+# 1203 weapon shotgun
+# 1204 inventory medkit 1
+# 1205 inventory steroids 1
+# 1206 inventory jetpack 1
+
+# Access keycards. A key is kept for the whole episode.
+# <tile> key <red|blue|yellow>
+# 812 key red
+
+# Additional timed inventory items (amount is the number of charges).
+# <tile> inventory scuba 1
+# <tile> inventory nightvision 1
+# <tile> inventory boots 1

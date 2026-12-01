@@ -1,0 +1,332 @@
+# Duke3D port status
+
+`Duke3DGame` is a separately loaded module built for the `BuildGameSDK`. Its
+implementation is new code written against the engine services. It does not
+compile, include or translate the original Duke3D game source files. Original
+game data is not included. See `LICENSING.md` before changing the reference
+boundary or planning a commercial release.
+
+## Implemented
+
+### Engine and player foundation
+
+- A separately loaded `Duke3DGame` DLL using the versioned game entry point.
+- GRP and loose-file access through the engine file system.
+- ART tile archives, palette data, lookup palettes and BUILD map loading.
+- Player health, armor, weapon ownership, ammunition and inventory state.
+- First-person movement, looking, jumping and engine collision checks.
+- Crosshair, configured weapon view tiles, player information and automap.
+
+### Milestone 0.3.0 – gameplay event scripts
+
+- `Duke3DScriptRuntime` loads the optional `DUKE3D.SCRIPT` file.
+- Events run at map start, when the player uses a matching tag, after an actor
+  is killed, after a pickup is collected or at a repeating time interval.
+- Commands can show HUD messages, give health, armor, ammunition, weapons and
+  inventory items, set and add integer variables, run simple `if_eq` / `else`
+  blocks and activate a configured world interaction.
+- The parser limits file size, event count, commands per event, variable count,
+  message length and conditional depth. It does not execute native code or
+  read files.
+- This is a new event format. It does not parse or claim compatibility with
+  the original CON language.
+
+### Milestone 0.4.0 – save and map state
+
+- F5 writes a quick save and F9 loads it from `Saves/QUICK.SAV` below the game
+  content directory.
+- Version 5 save files record the map identity, camera, player state, sector
+  heights, moving wall positions, map sprites, actor state, pickup count,
+  active sector and wall movement, hazard cooldowns, breakable object state,
+  used switches, keycards, lives, score, episode statistics and script variables.
+- A checksum detects damaged files. Loads are rejected when the map identity,
+  layout, sector count, persistent sprite count or actor order does not match.
+- Save data is validated before it is applied. Short-lived projectiles and
+  impact sprites are excluded from saved map sprites and are cleared on load.
+
+### Milestone 0.5.0 – actor and enemy framework
+
+- Actors use dormant, alert, chase, attack, pain and dead states.
+- Definitions can set health, movement speed, contact damage, attack range,
+  collision radius, detection range, attack interval, attack type and pain
+  recovery time.
+- Melee, ranged and passive actor types are supported. Ranged actors can now
+  launch moving projectiles when `projectile_speed` is set in their definition.
+- Optional projectile and impact ART tile IDs let the renderer show enemy
+  shots and short impact effects without assuming any original tile mapping.
+- Damage triggers a pain state. Defeated actors are hidden while their sprite
+  slots remain stable for other systems.
+- Frozen actors stop moving until the effect ends. Shrunk actors move more
+  slowly. Expanded actors take extra damage while the effect lasts.
+- Actor health, state timers and temporary effects are included in save data.
+
+### Milestone 0.6.0 – weapons and inventory
+
+- Firing behavior is defined for all eleven weapon entries: kick, pistol,
+  shotgun, chaingun, RPG, pipe bomb, shrinker, devastator, trip mine, freeze
+  ray and expander.
+- Pistol, shotgun and chaingun use hitscan attacks. RPG, pipe bombs and
+  devastator rounds use moving projectiles. Trip mines are stationary
+  proximity charges.
+- Shrinker, freeze ray and expander apply actor effects through hitscan.
+- Medkits, steroids, a jetpack, scuba gear, night vision and protective boots are available as player inventory items. The last three have timed effects and save their remaining duration.
+- `B` cycles carried items and `V` uses the selected item. `1` through `0`
+  select the first ten weapon entries and `-` selects the expander.
+- Inventory amounts and remaining timed effects are saved. Active projectiles
+  and deployed mines are transient.
+
+### Milestone 0.7.0 – world simulation
+
+- `Duke3DWorldSimulation` reads optional rules from `DUKE3D.WORLD`.
+- Tagged moving-wall rules move a wall and its connected endpoint pair over
+  time. Moving wall positions and progress are saved.
+- Tagged transporters move the player to a configured position and sector,
+  and can set the player's viewing angle.
+- Tagged hazard sectors apply configurable damage at a chosen interval.
+- Existing tagged ceiling and floor movement remains available through
+  `DUKE3D.INTERACTIONS` and can be activated by the script system or the use
+  key. A tag can now activate more than one matching surface rule.
+
+### Milestone 0.8.0 – combat presentation and sound
+
+- `DUKE3D.WEAPONS` maps each weapon name to optional idle, firing, projectile
+  and impact tile IDs. The HUD displays the configured idle/firing tile and a
+  short recoil movement. No built-in tile numbers are assumed.
+- Weapon projectiles, deployed mines, enemy projectiles and brief impact
+  effects can use configured map sprite visuals. Runtime-only sprite slots are
+  marked separately and do not alter the map sprite layout saved to disk.
+- `BuildAudioSystem` is an engine-owned WAV playback service. It reads audio
+  files through the engine file system and converts them to the active SDL
+  audio device format when SDL2 audio is available.
+- `DUKE3D.SOUNDS` maps sound aliases to user-supplied WAV files. Weapon shots,
+  impacts, explosions, enemy reactions and player damage request aliases by
+  name. No sound recordings are bundled with the module.
+
+### Engine developer overlay
+
+- The engine includes a Dear ImGui developer overlay using the repository's
+  existing vendored ImGui dependency and its OpenGL2 renderer backend.
+- The performance panel shows current FPS, frame time and a rolling FPS graph.
+- The Quake-style console opens and closes with `~`. It shows engine and game
+  command output, accepts commands, keeps command history and supports command
+  name completion with Tab. Escape closes the console.
+- Built-in commands are `help`, `clear`, `echo`, `version`, `quit`, `fps` and
+  `toggle_console`. Duke3D also registers `duke_status`, `duke_give_health` and
+  `duke_give_ammo` while its module is active. Game modules can register and
+  remove commands through the restricted SDK without owning the window or
+  renderer.
+- The overlay is optional. Enable the SDL2 window backend, OpenGL renderer and
+  ImGui option in CMake to use the visual interface. Headless builds still
+  build the console service and all game systems without a graphics context.
+
+### Milestone 0.9.0 – keycards and interactive world objects
+
+- Red, blue and yellow keycards can be placed as configurable pickups.
+- Key-locked doors check the player's keycards before activating a linked tag.
+- One-use and repeatable switches can activate configured world targets.
+- Breakable map sprites take weapon damage and can disappear or change to a
+  configured broken tile.
+- Collected keycards, destroyed breakables and one-use switch state are saved.
+- `DUKE3D.OBJECTS` contains world object rules and `DUKE3D.PICKUPS`
+  contains keycard pickup mappings. Explosive sprites can damage nearby actors
+  and the player, and can trigger other configured explosives in the same sector.
+
+### Milestone 1.0.0 – episode progression and intermission
+
+- `Duke3DEpisodeSystem` reads the optional `DUKE3D.EPISODE` file.
+- Episode files select a starting map, give levels display titles and par
+  times, and link normal or secret exits to their destination maps. Individual
+  exit rules can also name a specific target map for bonus routes and branches.
+- Reaching a configured exit shows an intermission summary with elapsed time,
+  kills, collected items and secrets.
+- Continuing the intermission loads the next normal or secret map. An episode
+  with no next map enters its complete screen and can start a new game.
+- Save version 7 stores the current map's time and completion statistics, added inventory timers, and explosive sprite health/detonation state. The save system also provides eight numbered slots alongside quick save/load.
+
+### Milestone 1.1.0 – pause, death and respawn
+
+- `Escape` or `P` opens the pause menu. Gameplay and world animation stop
+  while paused.
+- Player death enters a short death screen. If more than one life remains,
+  one life is consumed and the current map is reloaded at its start position.
+- Losing the final life enters game over. Enter starts a new game with the
+  default player state and the configured episode start map.
+- The pause menu can resume, restart the current level, quick-save, quick-load
+  or quit.
+
+### Milestone 1.2.0 – player settings and pause menu
+
+- `DUKE3D.CFG` stores mouse sensitivity, mouse inversion and always-run.
+- The pause menu changes each setting and writes it back to the settings file.
+- The player controller applies mouse sensitivity, vertical look inversion
+  and always-run behavior.
+- The HUD now displays player lives and score alongside health, armor, weapon,
+  ammunition and inventory information.
+
+### Milestone 1.3.0 – traversal and sector movement
+
+- `Duke3DTraversalSystem` reads water and ladder profiles from
+  `DUKE3D.TRAVERSAL`, matched by sector tags.
+- Water changes horizontal speed and gravity; the player can swim vertically.
+  Ladder profiles provide controlled up/down movement.
+- Crouching reduces movement speed and camera height. Scuba gear improves the
+  player's water movement profile while its timer is active.
+
+### Milestone 1.4.0 – actor roles and behavior tuning
+
+- Actor definitions support chaser, guard, patrol and boss roles.
+- Guards return toward their starting point after the player leaves their
+  detection range. Patrol actors move between their start point and a configured
+  point. Bosses become more aggressive below half health.
+- These roles extend the existing simple actor state machine; they are not a
+  recreation of every original enemy's behavior or animation.
+
+### Milestone 1.5.0 – damage types and player feedback
+
+- Player damage distinguishes melee, projectile, explosion, fire, electric,
+  drowning and falling damage.
+- Armor absorption differs by damage type. Protective boots improve the
+  player's resistance to fire damage.
+- A brief damage flash uses a different color for selected damage types.
+
+### Milestone 1.6.0 – weapon handling
+
+- Weapon selection now uses a short switching state before the new weapon is
+  ready. Firing, cooldown, ready and switching states are exposed to the HUD.
+- The weapon system keeps input handling separate from each weapon's damage
+  and projectile profile.
+
+### Milestone 1.7.0 – expanded inventory
+
+- Added scuba gear, night vision and protective boots as timed inventory items.
+- Pickup definitions and scripts can grant the new items. The HUD displays
+  their active state and remaining time.
+- Save version 6 first added their timers; later version 7 added explosive
+  world state.
+
+### Milestone 1.8.0 – explosive world objects
+
+- `DUKE3D.OBJECTS` supports `explosive <tile> <health> <damage> <radius>`.
+- Weapon hits can detonate configured sprites. Blasts damage nearby actors and
+  the player in the same sector and chain-trigger other configured explosives.
+- Chain reactions use a queue and mark each barrel before processing it, so
+  one blast cannot repeatedly detonate the same object.
+- Explosive health and detonation state are included in save files.
+
+### Milestone 1.9.0 – numbered save slots
+
+- The engine's save system supports eight fixed slots in addition to quick
+  save/load. Console commands are `duke_save_slot <1-8>` and
+  `duke_load_slot <1-8>`.
+- Slot names are generated from a number; user text is never used as a path.
+
+### Milestone 2.0.0 – episode route overrides
+
+- An `exit` rule can include an optional target map:
+  `exit <lotag> <hitag> <normal|secret> <target_map>`.
+- The target must exist as a level entry. This supports bonus stages and
+  explicit branches while retaining each level's default normal and secret
+  destinations.
+
+### Milestone 2.1.0 – input demo recording and playback
+
+- `duke_demo_record <name>` records supported keyboard and mouse input events
+  against fixed-update frame numbers. `duke_demo_stop` writes the demo below
+  `Demos/`, and `duke_demo_play <name>` plays it back on the same starting map.
+- Demo files have a version, event and size limits, map check and checksum.
+  Names are restricted to letters, numbers, underscore and hyphen.
+- Playback can be stopped with F12 or the console. Held player and firing input
+  is cleared when playback ends.
+- This records input, not full game snapshots. It does not guarantee identical
+  results when game data, fixed-update timing or code versions differ.
+
+### Milestone 2.2.0 – content diagnostics
+
+- The `duke3d_content_check` tool accepts a data directory and map filename.
+- It attempts to mount `DUKE3D.GRP`, load ART archives and optional palette/table
+  files, then loads the requested map and reports its version, sectors, walls,
+  sprites and sprites with invalid sector links.
+- It lists optional gameplay configuration files. This is an asset and map
+  loading check, not a full parser or gameplay compatibility certification.
+
+## Current limits
+
+This is a functional development port foundation, not a complete or
+compatibility-tested Duke3D release.
+
+- The original CON language and its complete game rules are not implemented.
+  The new event language has no loops, functions, general expressions,
+  script-created actors or full game-state API.
+- Actor behavior is configurable but still simplified. It does not reproduce
+  every enemy type, boss, friendly actor, attack animation, knockback or full
+  damage response. Enemy projectiles use a simple straight path and basic hit
+  checks rather than a complete physics model.
+- Weapon damage, timing, spread and projectile behavior are starter values,
+  not a measured recreation of original weapon balance. The weapon view system
+  supports idle and firing tiles plus recoil, not full reload and equip
+  animation sequences.
+- Weapon and enemy projectile visuals require a project-owned tile mapping in
+  `DUKE3D.WEAPONS` and `DUKE3D.ACTORS`. If no mapping is supplied, gameplay
+  still works but those projectiles are not drawn as sprites.
+- Sound playback requires a build with SDL2 audio and user-supplied WAV files.
+  The audio service currently queues complete WAV clips; it is not a full
+  positional sound mixer, music player or voice system.
+- World movement rules are data-driven but do not yet cover every original
+  door, lift, switch chain, moving sector, breakable object or transporter
+  behavior. Hazards currently apply simple periodic damage.
+- Inventory supports medkits, steroids, jetpacks, scuba gear, night vision and
+  protective boots. Other original inventory items and complete world effects
+  are not implemented.
+- Door, switch, keycard and breakable object behavior uses project-owned tag
+  and tile definitions. It is not a complete reproduction of all original
+  Duke3D map-object rules.
+- Episode files support default normal/secret routes and explicit tagged route
+  overrides. Conditional route rules, episode selection screens, attract loops
+  and full intermission scoring rules are not implemented.
+- Death and pause handling are a starter game flow. Respawning reloads the
+  current map, and the pause menu is drawn with the engine's basic text/line
+  overlay rather than a finished artwork-based menu.
+- Player settings cover mouse sensitivity, inverted vertical look and always
+  run. Keyboard remapping, controller settings, video settings and audio
+  options are not yet implemented.
+- Save version 7 still does not store active projectiles, deployed mines,
+  impact effects, player jump momentum, selected inventory slot, script timer
+  remainders, firing input or the engine animation clock.
+- Demo files record input events only; they are not original demo-file compatible
+  and do not guarantee deterministic playback across changes. No multiplayer
+  rules, original music/speech, complete original menus or status bar are implemented.
+- The content checker verifies whether ART and a requested BUILD version 7 map
+  can be loaded, but does not fully parse every gameplay configuration or prove
+  that every map and tile set behaves correctly.
+- Full compatibility testing against original maps, tiles, palettes and
+  gameplay behavior has not been completed. The current development
+  environment did not have SDL2/OpenGL development packages, so the ImGui
+  visual branch and actual rendered game session could not be tested here.
+
+## Module layout
+
+Keep game behavior in small game-owned systems. The engine remains responsible
+for window and input delivery, map and ART storage, geometry, rendering, audio,
+file access and module lifetime.
+
+- `Duke3DPlayerController`: player movement, timed inventory effects and input.
+- `Duke3DActorSystem`: actor definitions, states, basic AI, projectile shots,
+  effects and damage.
+- `Duke3DWeaponSystem`: weapon input, hitscan attacks, visible projectiles,
+  impact effects and firing audio requests.
+- `Duke3DPickupSystem`: item collection and player inventory updates.
+- `Duke3DWorldInteraction`: tagged moving surfaces.
+- `Duke3DWorldSimulation`: wall movement, transporters and sector hazards.
+- `Duke3DWorldObjectSystem`: keycard doors, switches, breakables and chain-reactive explosives.
+- `Duke3DEpisodeSystem`: level links, exits, intermission and episode stats.
+- `Duke3DGameFlow`: pause, death, respawn and game-over state changes.
+- `Duke3DSettings` / `Duke3DMenuSystem`: saved player options and pause menu.
+- `Duke3DScriptRuntime`: bounded map events and player rewards.
+- `Duke3DSaveSystem` / `Duke3DSaveSlots`: versioned save data, restoration and fixed numbered slots.
+- `Duke3DReplaySystem`: fixed-frame keyboard and mouse input recording/playback.
+- `Duke3DHud`: player information, configured weapon view tiles, messages
+  and automap.
+
+The gameplay systems live inside the game DLL. Engine services are exposed
+through the restricted SDK; game code does not receive native window or
+renderer handles.

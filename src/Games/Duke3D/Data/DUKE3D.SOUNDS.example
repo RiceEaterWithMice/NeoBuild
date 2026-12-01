@@ -1,0 +1,23 @@
+# Optional sound aliases for user-supplied WAV files.
+# Copy to DUKE3D.SOUNDS and place your own files under Games/Duke3D/Data.
+# Each line contains: sound_alias relative_path_to_wav
+# Do not add commercial game audio unless you have permission to use it.
+pistol_fire Sounds/pistol_fire.wav
+shotgun_fire Sounds/shotgun_fire.wav
+chaingun_fire Sounds/chaingun_fire.wav
+rpg_fire Sounds/rpg_fire.wav
+pipebomb_throw Sounds/pipebomb_throw.wav
+shrinker_fire Sounds/shrinker_fire.wav
+devastator_fire Sounds/devastator_fire.wav
+tripmine_place Sounds/tripmine_place.wav
+freeze_fire Sounds/freeze_fire.wav
+expander_fire Sounds/expander_fire.wav
+kick_fire Sounds/kick_fire.wav
+weapon_fire Sounds/weapon_fire.wav
+bullet_impact Sounds/bullet_impact.wav
+explosion Sounds/explosion.wav
+enemy_pain Sounds/enemy_pain.wav
+enemy_fire Sounds/enemy_fire.wav
+enemy_impact Sounds/enemy_impact.wav
+enemy_death Sounds/enemy_death.wav
+player_pain Sounds/player_pain.wav

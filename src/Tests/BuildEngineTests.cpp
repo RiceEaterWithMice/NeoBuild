@@ -64,6 +64,9 @@ static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
 #endif
     assert(exports.network != nullptr);
     assert(exports.input != nullptr);
+    assert(exports.console != nullptr);
+    assert(exports.debugOverlay != nullptr);
+    assert(exports.audio != nullptr);
 
     BuildWorld &world = engine.GetWorld();
     world.sectors.push_back(BuildSector{ 0, 4, -100, 100 });
@@ -896,6 +899,38 @@ static void TestInputSystem(BuildEngine &engine)
     input->ProcessEvent(keyUp);
     assert(!input->IsKeyDown(17));
     assert(input->WasKeyReleased(17));
+
+    input->ProcessEvent(keyDown);
+    assert(input->IsKeyDown(17));
+    input->ClearState();
+    assert(!input->IsKeyDown(17));
+}
+
+static void TestConsole(BuildEngine &engine)
+{
+    BuildConsole *console = engine.GetExports().console;
+    assert(console != nullptr);
+
+    std::vector<std::string> receivedArguments;
+    assert(console->RegisterCommand("test_command", "Test command", [&receivedArguments](const BuildConsole::Arguments &arguments)
+    {
+        receivedArguments = arguments;
+    }));
+    assert(!console->RegisterCommand("TEST_COMMAND", "Duplicate", [](const BuildConsole::Arguments &) {}));
+    assert(console->ExecuteLine("test_command \"hello world\" 42"));
+    assert(receivedArguments.size() == 2);
+    assert(receivedArguments[0] == "hello world");
+    assert(receivedArguments[1] == "42");
+    assert(!console->ExecuteLine("test_command \"unfinished"));
+    assert(!console->ExecuteLine("missing_command"));
+
+    const std::vector<std::string> log = console->GetLogLines();
+    assert(std::any_of(log.begin(), log.end(), [](const std::string &line)
+    {
+        return line.find("Unknown command") != std::string::npos;
+    }));
+    assert(console->UnregisterCommand("test_command"));
+    assert(!console->UnregisterCommand("test_command"));
 }
 
 static void TestGameManifest(const std::filesystem::path &directory)
@@ -1074,6 +1109,7 @@ int main()
     TestTimerScheduler(first);
     TestOverlayAndTileOperations(first);
     TestInputSystem(first);
+    TestConsole(first);
     TestReliableUdpNetwork();
     TestGroupArchives(first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
     TestCaseInsensitiveLookup(first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");

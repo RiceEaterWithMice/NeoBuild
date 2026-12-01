@@ -24,6 +24,8 @@
 #include "../Systems/BuildNetwork.h"
 #include "../Systems/BuildVoxelSystem.h"
 #include "../Audio/BuildAudio.h"
+#include "../Systems/BuildConsole.h"
+#include "../Systems/BuildDebugOverlay.h"
 
 #include <memory>
 #include <vector>
@@ -76,8 +78,10 @@ private:
     BuildCache cache_;
     BuildTimer timer_;
     BuildInputSystem input_;
+    BuildConsole console_;
     BuildAudio audio_;
     std::unique_ptr<BuildNetwork> network_;
+    BuildDebugOverlay debugOverlay_;
 
     BuildEngineImports imports_;
     BuildEngineExports exports_;

@@ -1,0 +1,15 @@
+# Optional BUILD world rules for the independently written Duke3D module.
+# Copy this file to DUKE3D.WORLD and replace every example value.
+# All numbers are examples; they are not original map tag definitions.
+#
+# wall lotag hitag wall_index move_x move_y speed_per_second
+# Moves the selected wall and its connected endpoint pair.
+wall 70 0 12 1024 0 512
+
+# transport lotag hitag destination_sector x y z angle
+# Angles use BUILD's 0..2047 turn range.
+transport 80 0 2 4096 4096 -1536 512
+
+# hazard lotag hitag damage interval_seconds
+# Use -1 for hitag to match any hitag for the lotag.
+hazard 90 0 5 0.75

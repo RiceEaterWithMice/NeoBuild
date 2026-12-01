@@ -1,0 +1,120 @@
+# Changelog
+
+## 2.2.0 – ten gameplay and tooling milestones
+
+- Added water, ladder and crouch movement profiles through `DUKE3D.TRAVERSAL`.
+- Added chaser, guard, patrol and boss actor roles.
+- Added damage types, armor handling and player damage feedback.
+- Added ready, firing, cooldown and weapon-switching states.
+- Added scuba gear, night vision and protective boots.
+- Added explosive world objects with radius damage and chain reactions.
+- Added eight numbered save slots and console commands.
+- Added explicit episode exit targets for bonus routes and branches.
+- Added fixed-frame keyboard/mouse demo recording and playback.
+- Added `duke3d_content_check` for ART, palette, table and map loading checks.
+- Advanced the save format to version 7 and the game module manifest to 2.2.0.
+
+## 0.8.0 - World simulation, combat presentation and engine overlay
+
+- Added tagged wall movement, transporters and timed sector hazards.
+- Added configurable enemy projectiles, projectile/impact visuals and sound aliases.
+- Added configured weapon idle/firing tiles and recoil display.
+- Added an engine-owned Dear ImGui overlay with a live FPS/frame-time graph and a Quake-style command console.
+- Added Duke3D console commands for player status, health and ammunition.
+- Updated save data to keep moving-wall progress and discard transient projectile sprites.
+
+# Duke3D module changes
+
+## 0.6.0 – weapon and inventory framework
+
+- Added firing profiles for all declared weapon types, including the shrinker,
+  freeze ray, expander, paired devastator rockets and proximity trip mines.
+- Added actor effects for frozen, shrunk and expanded states.
+- Added medkit, steroids and jetpack inventory items, timed effects and input
+  controls for cycling and using inventory.
+- Added inventory rewards to map scripts and inventory pickups.
+- Updated save data to version 2 for the new inventory and actor state fields.
+- Fixed per-configuration module output paths so module smoke tests find the
+  built DLLs in their game folders.
+
+## 0.5.0 – actor and enemy framework
+
+- Added actor states for dormant, alert, chase, attack, pain and death.
+- Added per-actor detection range, attack interval, attack type and pain timing.
+- Added melee, line-of-sight ranged and passive actor behavior.
+- Added temporary frozen, shrunk and expanded effects and save-state support.
+- Added tests for state changes, attacks, effects and actor damage.
+
+## 0.4.0 – map events and save data
+
+- Added map-use events and connected actor death and pickup events to the script runtime.
+- Added F5 quick save and F9 quick load.
+- Save files restore player inventory, camera, sector heights, map sprites, actor health, pickup count, active sector movement and script variables.
+- Added a version, map layout check and file checksum to save files.
+- Added checks that reject damaged saves and saves from a different map layout.
+
+## 0.3.0 – gameplay event scripts
+
+- Added the new `DUKE3D.SCRIPT` event file format.
+- Added map-start, use, actor-killed, pickup-collected and timed events.
+- Added player rewards, HUD messages, integer variables, simple conditions and tagged interaction commands.
+- Added limits to script file size, event count, command count, variable count and conditional depth.
+- Added an example script and usage notes.
+
+The scripting system is a new implementation for this module. It does not parse,
+translate or claim compatibility with the original CON language.
+
+## 0.8.0 – world simulation, combat presentation and engine tools
+
+- Added tagged moving walls, transporters and periodic sector hazards through
+  the new `DUKE3D.WORLD` configuration file.
+- Added moving wall positions and world hazard cooldowns to version 3 saves.
+- Added configurable enemy projectile and impact tile visuals.
+- Added `DUKE3D.WEAPONS` for configurable HUD weapon tiles, firing frames,
+  projectile sprites and impact sprites. Added short recoil movement.
+- Added `DUKE3D.SOUNDS` and the engine-owned SDL2 WAV audio service for
+  user-supplied weapon, impact, explosion and gameplay sounds.
+- Added transient projectile sprite markers so short-lived gameplay sprites
+  do not become part of saved map layouts.
+- Added the optional Dear ImGui OpenGL2 developer overlay, FPS/frame-time
+  panel and rolling FPS graph.
+- Added the engine-owned Quake-style console with `~` toggle, command history,
+  Tab completion, command logging and built-in utility commands.
+- Bumped the engine API to version 3 and the game SDK to version 4; updated
+  every bundled game manifest together.
+- Added tests for weapon tile selection, recoil, projectile visuals, transient
+  sprite save handling and the engine audio service export.
+
+## 0.7.0 – world simulation
+
+- Added configurable moving wall rules, transporters and sector hazards.
+- Connected tagged world simulation to the player use key and world scripts.
+- Added safe save/load handling for moving wall positions and hazard timers.
+- Added map configuration examples and tests for transporter, hazard and wall
+  movement behavior.
+
+
+## 1.2.0 – player settings and pause menu
+
+- Added saved mouse sensitivity, inverted vertical look and always-run options.
+- Added a pause menu for resume, restart, quick save/load, settings and quit.
+- Added lives and score to the player HUD.
+
+## 1.1.0 – pause, death and respawn
+
+- Added pause, dying, respawning and game-over states.
+- Added a short death screen, life use, map reload at the spawn point and new-game restart.
+- Paused player movement, actors, world simulation and map animation.
+
+## 1.0.0 – episode progression
+
+- Added `DUKE3D.EPISODE` for start maps, level titles, par times and normal/secret exits.
+- Added intermission with time, kills, pickups and secrets summary.
+- Added map transitions and episode-complete handling.
+- Updated save files to version 5 and included episode statistics.
+
+## 0.9.0 – keycards and world objects
+
+- Added red, blue and yellow keycard pickups.
+- Added key-locked doors, linked switches and breakable map sprites.
+- Added saved keycard, switch and breakable state.

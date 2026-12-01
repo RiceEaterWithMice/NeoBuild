@@ -18,6 +18,8 @@ set(RUNTIME_SOURCES
     Systems/BuildCache.cpp
     Systems/BuildTimer.cpp
     Systems/BuildInputSystem.cpp
+    Systems/BuildConsole.cpp
+    Systems/BuildDebugOverlay.cpp
     Systems/BuildReliableUdpNetwork.cpp
     Systems/BuildVoxelSystem.cpp
     Audio/BuildSound.cpp
@@ -80,6 +82,37 @@ if(BUILD_ENGINE_ENABLE_OPENGL_RENDERER)
         message(WARNING "OpenGL GLU was not found; nested sector holes use the outer-contour fallback")
     endif()
     target_compile_definitions(BuildEngineRuntime PUBLIC BUILD_ENGINE_HAS_OPENGL_RENDERER=1)
+endif()
+
+if(BUILD_ENGINE_ENABLE_IMGUI)
+    if(BUILD_ENGINE_ENABLE_OPENGL_RENDERER)
+        set(BUILD_ENGINE_IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/imgui")
+        add_library(BuildEngineImGui STATIC
+            "${BUILD_ENGINE_IMGUI_DIR}/imgui.cpp"
+            "${BUILD_ENGINE_IMGUI_DIR}/imgui_draw.cpp"
+            "${BUILD_ENGINE_IMGUI_DIR}/imgui_tables.cpp"
+            "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp"
+            "${BUILD_ENGINE_IMGUI_DIR}/backends/imgui_impl_opengl2.cpp")
+        target_include_directories(BuildEngineImGui PUBLIC "${BUILD_ENGINE_IMGUI_DIR}")
+        target_link_libraries(BuildEngineImGui PUBLIC OpenGL::GL)
+        set_target_properties(BuildEngineImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
+        target_compile_definitions(BuildEngineRuntime PUBLIC BUILD_ENGINE_HAS_IMGUI=1)
+        target_link_libraries(BuildEngineRuntime PRIVATE BuildEngineImGui)
+        source_group(TREE "${BUILD_ENGINE_IMGUI_DIR}" PREFIX "ThirdParty/ImGui"
+            FILES
+                "${BUILD_ENGINE_IMGUI_DIR}/imgui.cpp"
+                "${BUILD_ENGINE_IMGUI_DIR}/imgui_draw.cpp"
+                "${BUILD_ENGINE_IMGUI_DIR}/imgui_tables.cpp"
+                "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp"
+                "${BUILD_ENGINE_IMGUI_DIR}/imgui.h"
+                "${BUILD_ENGINE_IMGUI_DIR}/imconfig.h"
+                "${BUILD_ENGINE_IMGUI_DIR}/imgui_internal.h"
+                "${BUILD_ENGINE_IMGUI_DIR}/backends/imgui_impl_opengl2.cpp"
+                "${BUILD_ENGINE_IMGUI_DIR}/backends/imgui_impl_opengl2.h")
+        message(STATUS "Dear ImGui developer overlay enabled (OpenGL2 backend)")
+    else()
+        message(STATUS "Dear ImGui overlay requested but disabled: enable BUILD_ENGINE_ENABLE_OPENGL_RENDERER")
+    endif()
 endif()
 
 if(BUILD_ENGINE_BUILD_HOST)

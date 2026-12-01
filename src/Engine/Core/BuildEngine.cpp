@@ -49,6 +49,8 @@ void BuildEngine::PopulateInterfaces() noexcept
     imports_.input = &input_;
     imports_.audio = &audio_;
     imports_.network = network_.get();
+    imports_.console = &console_;
+    imports_.debugOverlay = &debugOverlay_;
 
     exports_.engine = this;
     exports_.world = &world_;
@@ -71,6 +73,9 @@ void BuildEngine::PopulateInterfaces() noexcept
     exports_.input = &input_;
     exports_.audio = &audio_;
     exports_.network = network_.get();
+    exports_.console = &console_;
+    exports_.debugOverlay = &debugOverlay_;
+    exports_.audio = &audio_;
 }
 
 void BuildEngine::ClearInterfaces() noexcept
@@ -126,10 +131,12 @@ bool BuildEngine::Initialize()
         InitializeModule(cache_) &&
         InitializeModule(timer_) &&
         InitializeModule(input_) &&
+        InitializeModule(console_) &&
         InitializeModule(audio_) &&
         (!renderer_ || InitializeModule(*renderer_)) &&
         InitializeModule(view_) &&
-        (!network_ || InitializeModule(*network_));
+        (!network_ || InitializeModule(*network_)) &&
+        InitializeModule(debugOverlay_);
 
     if (!success)
     {

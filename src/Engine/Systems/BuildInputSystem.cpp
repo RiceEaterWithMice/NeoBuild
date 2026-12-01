@@ -67,6 +67,20 @@ void BuildInputSystem::ResetFrameState() noexcept
     mouseDeltaY_ = 0;
 }
 
+void BuildInputSystem::ClearState() noexcept
+{
+    scanCodesDown_.fill(false);
+    scanCodesPressed_.fill(false);
+    scanCodesReleased_.fill(false);
+    keysDown_.fill(false);
+    keysPressed_.fill(false);
+    keysReleased_.fill(false);
+    mouseButtonsDown_.fill(false);
+    mouseDeltaX_ = 0;
+    mouseDeltaY_ = 0;
+}
+
+
 bool BuildInputSystem::IsKeyDown(BuildKey key) const noexcept
 {
     const std::size_t index = BuildInputKeyIndex(key);

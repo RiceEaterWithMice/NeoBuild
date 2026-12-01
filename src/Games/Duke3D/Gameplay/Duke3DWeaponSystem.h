@@ -1,0 +1,136 @@
+#pragma once
+
+#include "../Duke3DPlayerState.h"
+#include <SDK/BuildGame.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+class Duke3DActorSystem;
+class Duke3DPlayerController;
+class Duke3DWorldObjectSystem;
+
+enum class Duke3DActorEffect : std::uint8_t;
+
+enum class Duke3DWeaponState : std::uint8_t
+{
+    Ready,
+    Firing,
+    Cooldown,
+    Switching
+};
+
+class Duke3DWeaponSystem final
+{
+public:
+    bool Initialize(const BuildGameImports &imports,
+                    Duke3DPlayerController &player,
+                    Duke3DActorSystem &actors,
+                    Duke3DWorldObjectSystem *worldObjects = nullptr);
+    void Shutdown() noexcept;
+    void HandleInput(const BuildInputEvent &event) noexcept;
+    void FixedUpdate(double deltaSeconds);
+    void ResetTransientState() noexcept;
+    void ClearFireInput() noexcept;
+
+    bool IsFiring() const noexcept;
+    Duke3DWeaponState GetState() const noexcept;
+    float GetSwitchProgress() const noexcept;
+    std::int32_t GetHudTile() const noexcept;
+    float GetHudRecoil() const noexcept;
+    std::size_t GetActiveProjectileCount() const noexcept;
+    std::size_t GetActiveMineCount() const noexcept;
+    static bool IsWeaponSupported(Duke3DWeapon weapon) noexcept;
+
+private:
+    struct WeaponProfile
+    {
+        Duke3DAmmo ammo = Duke3DAmmo::Bullets;
+        std::int32_t ammoCost = 0;
+        std::int32_t damage = 0;
+        std::int32_t pelletCount = 1;
+        std::int32_t projectileCount = 1;
+        double fireInterval = 0.25;
+        double range = 8192.0;
+        double projectileSpeed = 0.0;
+        double projectileGravity = 0.0;
+        double explosionRadius = 0.0;
+        double projectileFuse = 0.0;
+        double mineTriggerRadius = 0.0;
+        double effectDuration = 0.0;
+        Duke3DActorEffect effect = static_cast<Duke3DActorEffect>(0);
+        bool projectile = false;
+        bool proximityMine = false;
+        bool supported = false;
+    };
+
+    struct WeaponVisual
+    {
+        std::int32_t idleTile = -1;
+        std::int32_t fireTile = -1;
+        std::int32_t projectileTile = -1;
+        std::int32_t impactTile = -1;
+        std::string fireSound;
+    };
+
+    struct Projectile
+    {
+        BuildVector3 position{};
+        BuildVector3 velocity{};
+        std::int32_t sector = -1;
+        std::int32_t damage = 0;
+        double explosionRadius = 0.0;
+        double gravity = 0.0;
+        double fuse = 0.0;
+        double triggerRadius = 0.0;
+        double age = 0.0;
+        std::int32_t spriteIndex = -1;
+        std::int32_t impactTile = -1;
+        bool proximityMine = false;
+        bool active = true;
+    };
+
+    static WeaponProfile GetProfile(Duke3DWeapon weapon) noexcept;
+    static const char *GetDefaultFireSound(Duke3DWeapon weapon) noexcept;
+    static bool ParseWeaponName(const std::string &name, Duke3DWeapon &weapon) noexcept;
+    bool LoadVisualDefinitions();
+    std::int32_t GetProjectileTile(Duke3DWeapon weapon) const noexcept;
+    std::int32_t GetImpactTile(Duke3DWeapon weapon) const noexcept;
+    static bool GetWeaponForKey(BuildKey key, Duke3DWeapon &weapon) noexcept;
+    void RequestWeapon(Duke3DWeapon weapon) noexcept;
+    BuildVector3 GetAimDirection(std::int32_t angleOffset = 0,
+                                 double verticalOffset = 0.0) const noexcept;
+    bool FireCurrentWeapon();
+    void FireHitscan(const WeaponProfile &profile);
+    void LaunchProjectile(const WeaponProfile &profile, std::int32_t angleOffset = 0,
+                          std::int32_t projectileTile = -1,
+                          std::int32_t impactTile = -1);
+    void UpdateProjectiles(double deltaSeconds);
+    void Explode(const Projectile &projectile);
+    std::int32_t AcquireProjectileSprite(std::int32_t tile,
+                                         const BuildVector3 &position,
+                                         std::int32_t sector);
+    void HideProjectileSprite(std::int32_t spriteIndex) noexcept;
+    void ShowImpact(Projectile &projectile, const BuildVector3 &position,
+                    std::int32_t sector);
+    void PlaySound(const std::string &name, const char *fallback = nullptr) noexcept;
+
+    const BuildGameImports *imports_ = nullptr;
+    Duke3DPlayerController *player_ = nullptr;
+    Duke3DActorSystem *actors_ = nullptr;
+    Duke3DWorldObjectSystem *worldObjects_ = nullptr;
+    std::vector<Projectile> projectiles_;
+    std::vector<Projectile> impacts_;
+    std::vector<WeaponVisual> visuals_;
+    double fireCooldown_ = 0.0;
+    double fireAnimationRemaining_ = 0.0;
+    double fireAnimationDuration_ = 0.14;
+    double switchDuration_ = 0.18;
+    double switchRemaining_ = 0.0;
+    Duke3DWeapon pendingWeapon_ = Duke3DWeapon::Count;
+    Duke3DWeaponState state_ = Duke3DWeaponState::Ready;
+    bool fireHeld_ = false;
+    bool fireRequested_ = false;
+};

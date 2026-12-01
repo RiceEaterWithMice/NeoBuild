@@ -1,0 +1,161 @@
+#pragma once
+
+#include "../Duke3DPlayerState.h"
+#include <SDK/BuildGame.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <unordered_map>
+#include <vector>
+
+class Duke3DPlayerController;
+
+enum class Duke3DActorState : std::uint8_t
+{
+    Dormant,
+    Alert,
+    Chase,
+    Attack,
+    Pain,
+    Dead
+};
+
+enum class Duke3DActorRole : std::uint8_t
+{
+    Chaser,
+    Guard,
+    Patrol,
+    Boss
+};
+
+enum class Duke3DActorAttackType : std::uint8_t
+{
+    Melee,
+    Ranged,
+    Passive
+};
+
+enum class Duke3DActorEffect : std::uint8_t
+{
+    None,
+    Frozen,
+    Shrunk,
+    Expanded
+};
+
+struct Duke3DActorSaveState
+{
+    std::size_t spriteIndex = 0;
+    std::int32_t health = 0;
+    double attackCooldown = 0.0;
+    double stateTimer = 0.0;
+    double effectRemaining = 0.0;
+    Duke3DActorState state = Duke3DActorState::Dormant;
+    Duke3DActorEffect effect = Duke3DActorEffect::None;
+    bool alive = false;
+};
+
+struct Duke3DActorDefinition
+{
+    std::int32_t tile = -1;
+    std::int32_t health = 1;
+    double moveSpeed = 0.0;
+    std::int32_t contactDamage = 0;
+    double attackRange = 96.0;
+    double collisionRadius = 128.0;
+    double detectionRange = 4096.0;
+    double attackInterval = 1.0;
+    double painDuration = 0.2;
+    double projectileSpeed = 0.0;
+    std::int32_t projectileDamage = 8;
+    std::int32_t projectileTile = -1;
+    std::int32_t impactTile = -1;
+    Duke3DActorAttackType attackType = Duke3DActorAttackType::Melee;
+    Duke3DActorRole role = Duke3DActorRole::Chaser;
+    double patrolRadius = 512.0;
+};
+
+class Duke3DActorSystem final
+{
+public:
+    bool Initialize(const BuildGameImports &imports);
+    void Shutdown() noexcept;
+
+    bool RegisterDefinition(const Duke3DActorDefinition &definition);
+    std::size_t BuildActorsFromMap();
+    bool ApplyDamage(std::size_t spriteIndex, std::int32_t amount) noexcept;
+    bool ApplyEffect(std::size_t spriteIndex, Duke3DActorEffect effect,
+                     double durationSeconds) noexcept;
+    bool HasLivingActorWithinRadius(const BuildVector3 &position, std::int32_t sector,
+                                    double radius) const noexcept;
+    void ApplyRadiusDamage(const BuildVector3 &position, std::int32_t sector,
+                           double radius, std::int32_t damage) noexcept;
+    void FixedUpdate(double deltaSeconds, Duke3DPlayerController &player);
+
+    bool IsActor(std::size_t spriteIndex) const noexcept;
+    std::int32_t GetHealth(std::size_t spriteIndex) const noexcept;
+    Duke3DActorState GetState(std::size_t spriteIndex) const noexcept;
+    Duke3DActorEffect GetEffect(std::size_t spriteIndex) const noexcept;
+    std::size_t GetLivingActorCount() const noexcept;
+    std::size_t GetKillCount() const noexcept;
+    std::size_t GetActiveProjectileCount() const noexcept;
+    void ResetTransientState() noexcept;
+    std::vector<Duke3DActorSaveState> CaptureSaveState() const;
+    bool RestoreSaveState(const std::vector<Duke3DActorSaveState> &state) noexcept;
+
+private:
+    struct Actor
+    {
+        std::size_t spriteIndex = 0;
+        std::int32_t health = 0;
+        double attackCooldown = 0.0;
+        double stateTimer = 0.0;
+        double effectRemaining = 0.0;
+        Duke3DActorState state = Duke3DActorState::Dormant;
+        Duke3DActorEffect effect = Duke3DActorEffect::None;
+        bool alive = true;
+        BuildVector3 homePosition{};
+        bool patrolOutbound = true;
+    };
+
+    struct Projectile
+    {
+        BuildVector3 position{};
+        BuildVector3 velocity{};
+        std::int32_t sector = -1;
+        std::size_t ownerSprite = 0;
+        std::int32_t spriteIndex = -1;
+        std::int32_t impactTile = -1;
+        double age = 0.0;
+        std::int32_t damage = 0;
+        bool active = true;
+    };
+
+    struct ImpactEffect
+    {
+        std::int32_t spriteIndex = -1;
+        double remaining = 0.0;
+    };
+
+    const Duke3DActorDefinition *FindDefinition(std::int32_t tile) const noexcept;
+    Actor *FindActor(std::size_t spriteIndex) noexcept;
+    const Actor *FindActor(std::size_t spriteIndex) const noexcept;
+    void UpdateActor(Actor &actor, double deltaSeconds,
+                    Duke3DPlayerController &player);
+    void LaunchProjectile(const Actor &actor, const BuildSprite &sprite,
+                          const Duke3DActorDefinition &definition,
+                          const BuildCamera &camera);
+    void UpdateProjectiles(double deltaSeconds, Duke3DPlayerController &player);
+    void HideProjectileSprite(std::int32_t spriteIndex) noexcept;
+    std::int32_t AcquireProjectileSprite(std::int32_t tile,
+                                         const BuildVector3 &position,
+                                         std::int32_t sector);
+    void RemoveActorFromWorld(Actor &actor) noexcept;
+
+    const BuildGameImports *imports_ = nullptr;
+    std::unordered_map<std::int32_t, Duke3DActorDefinition> definitions_;
+    std::vector<Actor> actors_;
+    std::vector<Projectile> projectiles_;
+    std::vector<ImpactEffect> impacts_;
+    std::size_t killCount_ = 0;
+};

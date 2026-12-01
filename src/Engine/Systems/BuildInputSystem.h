@@ -11,6 +11,7 @@ class BUILD_ENGINE_API BuildInputSystem : public BuildModule
 public:
     void ProcessEvent(const BuildInputEvent &event) noexcept;
     void ResetFrameState() noexcept;
+    void ClearState() noexcept;
 
     bool IsKeyDown(BuildKey key) const noexcept;
     bool WasKeyPressed(BuildKey key) const noexcept;

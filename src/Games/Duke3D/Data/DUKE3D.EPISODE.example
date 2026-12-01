@@ -1,0 +1,16 @@
+# Episode progression rules for the independently implemented Duke3D module.
+# Copy this file to DUKE3D.EPISODE and replace the example map names with maps
+# that exist in your game data directory or GRP archive.
+
+start E1L1.MAP
+
+# level <map> "display title" <par_seconds> <next_map|-> <secret_map|->
+level E1L1.MAP "Example: First Contact" 420 E1L2.MAP -
+level E1L2.MAP "Example: The Factory" 600 - -
+
+# exit <lotag> <hitag|-1 for any> <normal|secret> [optional_target_map]
+exit 100 0 normal
+exit 101 -1 secret
+
+# A specific route can point to any map that has a level entry.
+# exit 102 0 normal BONUS.MAP

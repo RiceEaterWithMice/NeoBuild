@@ -1,0 +1,51 @@
+# This is a new event file for the Duke3D module.
+# Copy it to DUKE3D.SCRIPT and change the example tags to match your map.
+# It is not the original Duke3D CON language.
+
+# Runs once after the map and gameplay systems are ready.
+event map_start
+    message "Welcome. Find a way out."
+    give inventory medkit 1
+    set door_state 0
+end
+
+# Runs when the player uses a nearby object with lotag 10 and hitag 0.
+event use 10 0
+    if_eq door_state 0
+        message "The door is opening."
+        activate 10 0
+        set door_state 1
+    else
+        message "The door is closing."
+        activate 10 0
+        set door_state 0
+    endif
+end
+
+# Runs once for every actor that is killed.
+event actor_killed
+    add kills 1
+end
+
+# Runs once for every item collected.
+event pickup_collected
+    add pickups 1
+end
+
+# Runs once every five seconds while the map is active.
+event tick 5.0
+    add map_timer 1
+end
+
+# Other commands you can use inside an event:
+#   give health 10
+#   give armor 25
+#   give ammo bullets 12
+#   give weapon shotgun
+#   give inventory medkit 1
+#   give inventory steroids 1
+#   give inventory jetpack 1
+#   set switch_state 1
+#   add switch_state 1
+#   message "A message shown on the HUD"
+#   activate 10 0

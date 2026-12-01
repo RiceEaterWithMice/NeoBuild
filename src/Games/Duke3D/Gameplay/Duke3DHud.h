@@ -1,0 +1,18 @@
+#pragma once
+
+#include "../Duke3DPlayerState.h"
+#include <SDK/BuildGame.h>
+
+class Duke3DWeaponSystem;
+
+class Duke3DHud final
+{
+public:
+    void Render(const BuildGameImports &imports,
+                const Duke3DPlayerState &player,
+                bool showAutomap,
+                const std::string &message = {},
+                const Duke3DWeaponSystem *weapons = nullptr,
+                float damageFlash = 0.0f,
+                std::uint8_t damageColor = 14) const;
+};

@@ -1,0 +1,14 @@
+# Optional weapon view and projectile tiles.
+# Copy this file to DUKE3D.WEAPONS and replace the example tile IDs.
+# Names: kick, pistol, shotgun, chaingun, rpg, pipebomb, shrinker,
+#        devastator, tripmine, freezeray, expander
+#
+# weapon idle_tile fire_tile projectile_tile impact_tile [fire_sound_alias]
+# Use -1 for any tile that should not be drawn. These are placeholders only.
+pistol 100 101 -1 -1 pistol_fire
+shotgun 102 103 -1 -1 shotgun_fire
+rpg 104 105 106 107 rpg_fire
+pipebomb 108 109 110 111 pipebomb_throw
+devastator 112 113 114 115 devastator_fire
+tripmine 116 117 118 119 tripmine_place
+freezeray 120 121 -1 -1 freeze_fire

@@ -1,0 +1,74 @@
+#pragma once
+
+#include "Gameplay/Duke3DActorSystem.h"
+#include "Gameplay/Duke3DHud.h"
+#include "Gameplay/Duke3DPickupSystem.h"
+#include "Gameplay/Duke3DWeaponSystem.h"
+#include "Gameplay/Duke3DWorldInteraction.h"
+#include "Gameplay/Duke3DWorldSimulation.h"
+#include "Gameplay/Duke3DWorldObjectSystem.h"
+#include "Gameplay/Duke3DEpisodeSystem.h"
+#include "Gameplay/Duke3DGameFlow.h"
+#include "Gameplay/Duke3DMenuSystem.h"
+#include "Gameplay/Duke3DSettings.h"
+#include "Gameplay/Duke3DPlayerController.h"
+#include "Gameplay/Duke3DTraversalSystem.h"
+#include "Gameplay/Duke3DScriptRuntime.h"
+#include "Gameplay/Duke3DSaveSystem.h"
+#include "Gameplay/Duke3DSaveSlots.h"
+#include "Gameplay/Duke3DReplaySystem.h"
+#include <SDK/BuildGame.h>
+
+#include <cstdint>
+#include <string>
+
+class Duke3DGame final : public BuildGame
+{
+public:
+    bool Initialize(const BuildGameImports &imports) override;
+    void Shutdown() noexcept override;
+    void HandleInput(const BuildInputEvent &event) override;
+    void FixedUpdate(double deltaSeconds) override;
+    void Update(double deltaSeconds) override;
+    void Render(const BuildGameFrameContext &context) override;
+    void OnResize(std::uint32_t width, std::uint32_t height) override;
+
+    bool SaveGame(const std::string &path, std::string *error = nullptr) const;
+    bool LoadGame(const std::string &path, std::string *error = nullptr);
+
+private:
+    bool LoadGameResources();
+    bool LoadStartingMap(const std::string &mapName);
+    bool StartGameplaySystems();
+    void ShutdownGameplaySystems() noexcept;
+    bool StartMap(const std::string &mapName);
+    void LoadGameSounds();
+    void RegisterConsoleCommands();
+    void UnregisterConsoleCommands() noexcept;
+    void ProcessInput(const BuildInputEvent &event);
+
+    const BuildGameImports *imports_ = nullptr;
+    Duke3DPlayerController player_;
+    Duke3DTraversalSystem traversal_;
+    Duke3DActorSystem actors_;
+    Duke3DWeaponSystem weapons_;
+    Duke3DPickupSystem pickups_;
+    Duke3DWorldInteraction interactions_;
+    Duke3DWorldSimulation worldSimulation_;
+    Duke3DWorldObjectSystem worldObjects_;
+    Duke3DEpisodeSystem episode_;
+    Duke3DGameFlow gameFlow_;
+    Duke3DMenuSystem menu_;
+    Duke3DSettings settings_;
+    Duke3DScriptRuntime scripts_;
+    Duke3DSaveSystem saveSystem_;
+    Duke3DReplaySystem replay_;
+    Duke3DHud hud_;
+    std::size_t observedKillCount_ = 0;
+    std::size_t observedPickupCount_ = 0;
+    std::string startingMap_ = "E1L1.MAP";
+    std::string pendingDemoName_;
+    bool showAutomap_ = false;
+    bool requestQuit_ = false;
+    bool initialized_ = false;
+};

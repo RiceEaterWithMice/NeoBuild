@@ -1,0 +1,21 @@
+# Optional world object rules for the independent Duke3D module.
+#
+# A locked door checks a keycard before activating its target tag. The target
+# should match a ceiling/floor rule in DUKE3D.INTERACTIONS.
+# locked_door <lotag> <hitag> <red|blue|yellow> <target_lotag> <target_hitag>
+# locked_door 120 0 red 220 0
+#
+# Switches activate another tag. "once" remembers its first use; "toggle"
+# allows it to be used again.
+# switch <lotag> <hitag> <target_lotag> <target_hitag> <once|toggle>
+# switch 130 0 230 0 once
+#
+# Breakable map sprites are selected by tile ID. Use -1 for no broken tile;
+# the sprite is hidden when its health reaches zero.
+# breakable <tile> <health> [broken_tile]
+# breakable 900 40 901
+
+# Explosive map sprites take weapon damage. When destroyed they damage nearby
+# actors and the player, then trigger other configured barrels in the blast.
+# explosive <tile> <health> <damage> <radius>
+# explosive 910 30 80 512

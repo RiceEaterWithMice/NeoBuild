@@ -1,4 +1,6 @@
 #include "BuildApplication.h"
+#include "../Systems/BuildConsole.h"
+#include "../Systems/BuildDebugOverlay.h"
 
 #include <algorithm>
 #include <cmath>
@@ -93,6 +95,59 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
         }
     }
 
+    if (exports.console)
+    {
+        BuildConsole *console = exports.console;
+        console->RegisterCommand("help", "List available console commands", [console](const BuildConsole::Arguments &)
+        {
+            console->AddLog("Available commands:");
+            for (const BuildConsoleCommand &command : console->GetCommands())
+            {
+                const std::string description = command.description.empty()
+                    ? std::string{} : " - " + command.description;
+                console->AddLog("  " + command.name + description);
+            }
+        });
+        console->RegisterCommand("clear", "Clear the console output", [console](const BuildConsole::Arguments &)
+        {
+            console->ClearLog();
+        });
+        console->RegisterCommand("echo", "Print text to the console", [console](const BuildConsole::Arguments &arguments)
+        {
+            std::string message;
+            for (const std::string &argument : arguments)
+            {
+                if (!message.empty()) message.push_back(' ');
+                message += argument;
+            }
+            console->AddLog(message);
+        });
+        console->RegisterCommand("version", "Show the engine version", [console](const BuildConsole::Arguments &)
+        {
+            console->AddLog("Build3DX engine runtime - Engine API 3, Game SDK API 4");
+        });
+        console->RegisterCommand("quit", "Close the game", [platform](const BuildConsole::Arguments &)
+        {
+            platform->RequestQuit();
+        });
+        console->RegisterCommand("fps", "Toggle the FPS counter and frame-time graph", [overlay = exports.debugOverlay, console](const BuildConsole::Arguments &)
+        {
+            if (!overlay || !overlay->IsAvailable())
+            {
+                console->AddLog("The ImGui overlay is not available in this build");
+                return;
+            }
+            overlay->TogglePerformance();
+            console->AddLog(std::string("Performance overlay ") +
+                            (overlay->IsPerformanceVisible() ? "enabled" : "disabled"));
+        });
+        console->RegisterCommand("toggle_console", "Open or close the developer console", [overlay = exports.debugOverlay](const BuildConsole::Arguments &)
+        {
+            if (overlay) overlay->ToggleConsole();
+        });
+        console->AddLog("BuildEngine console ready. Press ~ to open it or type 'help'.");
+    }
+
     if (!gameModule_.Load(modulePath, engine_.GetImports(), error))
     {
         engine_.Shutdown();
@@ -121,6 +176,7 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
     BuildRenderer *renderer = engineImports.renderer;
     BuildTimer *timer = imports.timer;
     BuildAudio *audio = imports.audio;
+    BuildDebugOverlay *debugOverlay = engineImports.debugOverlay;
 
     if (platform.IsHeadless() && options.maximumFrames == 0)
     {
@@ -142,13 +198,19 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
 
         for (const BuildInputEvent &event : events)
         {
-            if (input) input->ProcessEvent(event);
+            const bool consoleWasOpen = debugOverlay && debugOverlay->IsConsoleOpen();
+            const bool overlayConsumed = debugOverlay && debugOverlay->ProcessEvent(event);
+            const bool consoleIsOpen = debugOverlay && debugOverlay->IsConsoleOpen();
+            if (input && consoleWasOpen != consoleIsOpen) input->ClearState();
+            if (input && !overlayConsumed) input->ProcessEvent(event);
+
             if (event.type == BuildInputEventType::Quit)
             {
                 quitRequested_ = true;
                 break;
             }
-            if (event.type == BuildInputEventType::KeyDown && event.keyCode == 27)
+            if (!overlayConsumed && event.type == BuildInputEventType::KeyDown &&
+                (event.key == BuildKey::Escape || event.keyCode == 27))
             {
                 quitRequested_ = true;
                 break;
@@ -161,27 +223,37 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
                 game.OnResize(static_cast<std::uint32_t>(event.width),
                               static_cast<std::uint32_t>(event.height));
             }
-            game.HandleInput(event);
+            if (!overlayConsumed) game.HandleInput(event);
         }
         if (quitRequested_) break;
 
         double deltaSeconds = timer ? timer->GetDeltaSeconds() : fixedStep;
         if (!std::isfinite(deltaSeconds) || deltaSeconds < 0.0) deltaSeconds = 0.0;
         deltaSeconds = std::min(deltaSeconds, maximumFrameDelta);
-        accumulator += deltaSeconds;
+        const bool consoleOpen = debugOverlay && debugOverlay->IsConsoleOpen();
+        if (debugOverlay) debugOverlay->PrepareFrame(deltaSeconds);
 
-        std::uint32_t fixedSteps = 0;
-        while (accumulator >= fixedStep && fixedSteps < options.maximumCatchUpSteps)
+        if (consoleOpen)
         {
-            game.FixedUpdate(fixedStep);
-            accumulator -= fixedStep;
-            ++fixedSteps;
+            // The console takes keyboard and mouse control while it is open.
+            accumulator = 0.0;
         }
-        if (fixedSteps == options.maximumCatchUpSteps && accumulator >= fixedStep)
-            accumulator = std::fmod(accumulator, fixedStep);
+        else
+        {
+            accumulator += deltaSeconds;
 
-        game.Update(deltaSeconds);
-        if (audio) audio->Update();
+            std::uint32_t fixedSteps = 0;
+            while (accumulator >= fixedStep && fixedSteps < options.maximumCatchUpSteps)
+            {
+                game.FixedUpdate(fixedStep);
+                accumulator -= fixedStep;
+                ++fixedSteps;
+            }
+            if (fixedSteps == options.maximumCatchUpSteps && accumulator >= fixedStep)
+                accumulator = std::fmod(accumulator, fixedStep);
+
+            game.Update(deltaSeconds);
+        }
 
         BuildGameFrameContext frame;
         frame.engine = &imports;

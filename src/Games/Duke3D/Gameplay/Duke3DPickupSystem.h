@@ -1,0 +1,47 @@
+#pragma once
+
+#include <SDK/BuildGame.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <unordered_map>
+
+class Duke3DPlayerController;
+
+enum class Duke3DPickupKind : std::uint8_t
+{
+    Health,
+    Armor,
+    Ammo,
+    Weapon,
+    Inventory,
+    Keycard
+};
+
+struct Duke3DPickupDefinition
+{
+    std::int32_t tile = -1;
+    Duke3DPickupKind kind = Duke3DPickupKind::Health;
+    std::int32_t amount = 0;
+    std::int32_t item = 0;
+};
+
+class Duke3DPickupSystem final
+{
+public:
+    bool Initialize(const BuildGameImports &imports);
+    void Shutdown() noexcept;
+    bool RegisterDefinition(const Duke3DPickupDefinition &definition);
+    std::size_t FixedUpdate(Duke3DPlayerController &player);
+    std::size_t GetCollectedCount() const noexcept;
+    void RestoreCollectedCount(std::size_t count) noexcept;
+
+private:
+    bool ApplyPickup(const Duke3DPickupDefinition &definition,
+                     Duke3DPlayerController &player) const;
+    void HideSprite(std::size_t index) noexcept;
+
+    const BuildGameImports *imports_ = nullptr;
+    std::unordered_map<std::int32_t, Duke3DPickupDefinition> definitions_;
+    std::size_t collectedCount_ = 0;
+};

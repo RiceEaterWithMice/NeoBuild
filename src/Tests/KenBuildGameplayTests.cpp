@@ -38,6 +38,7 @@ static BuildGameImports MakeGameImports(const BuildEngineImports &engine)
     imports.input = engine.input;
     imports.network = engine.network;
     imports.audio = engine.audio;
+    imports.console = engine.console;
     return imports;
 }
 

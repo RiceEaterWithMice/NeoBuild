@@ -27,6 +27,7 @@ endfunction()
 option(BUILD_ENGINE_BUILD_HOST "Build the BuildEngine host executable" ON)
 option(BUILD_ENGINE_BUILD_SAMPLE_GAME "Build the sample dynamically loaded game module" ON)
 option(BUILD_ENGINE_BUILD_KENBUILD_GAME "Build the KenBuild game module" ON)
+option(BUILD_ENGINE_BUILD_DUKE3D_GAME "Build the Duke3D game module" ON)
 option(BUILD_ENGINE_BUILD_EDITOR "Build the Dear ImGui map editor" ON)
 option(BUILD_ENGINE_ENABLE_SDL2 "Enable the SDL2 window and input backend when SDL2 is available" ON)
 option(BUILD_ENGINE_ENABLE_OPENGL_RENDERER "Build the OpenGL 1.x renderer backend" ON)
@@ -68,6 +69,10 @@ endif()
 
 if(BUILD_ENGINE_BUILD_KENBUILD_GAME)
 	add_subdirectory(Games/KenBuild)
+endif()
+
+if(BUILD_ENGINE_BUILD_DUKE3D_GAME)
+	add_subdirectory(Games/Duke3D)
 endif()
 
 add_subdirectory(Editor)

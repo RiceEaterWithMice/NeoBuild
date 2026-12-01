@@ -1,0 +1,406 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+
+// Keep weapon and ammunition choices separate. Some weapons share ammunition,
+// while others have their own supply.
+enum class Duke3DWeapon : std::uint8_t
+{
+    Kick,
+    Pistol,
+    Shotgun,
+    Chaingun,
+    RPG,
+    PipeBomb,
+    Shrinker,
+    Devastator,
+    TripMine,
+    FreezeRay,
+    Expander,
+    Count
+};
+
+enum class Duke3DAmmo : std::uint8_t
+{
+    Bullets,
+    Shells,
+    Rockets,
+    PipeBombs,
+    ShrinkerCells,
+    DevastatorRounds,
+    TripMines,
+    FreezerCells,
+    ExpanderCells,
+    Count
+};
+
+enum class Duke3DInventoryItem : std::uint8_t
+{
+    Medkit,
+    Steroids,
+    Jetpack,
+    ScubaGear,
+    NightVision,
+    ProtectiveBoots,
+    Count
+};
+
+enum class Duke3DDamageType : std::uint8_t
+{
+    Generic,
+    Melee,
+    Projectile,
+    Explosion,
+    Fire,
+    Electric,
+    Drowning,
+    Fall
+};
+
+enum class Duke3DKeycard : std::uint8_t
+{
+    Red,
+    Blue,
+    Yellow,
+    Count
+};
+
+class Duke3DPlayerState final
+{
+public:
+    using AmmoArray = std::array<std::int32_t, static_cast<std::size_t>(Duke3DAmmo::Count)>;
+    using WeaponArray = std::array<bool, static_cast<std::size_t>(Duke3DWeapon::Count)>;
+    using InventoryArray = std::array<std::int32_t, static_cast<std::size_t>(Duke3DInventoryItem::Count)>;
+    using KeycardArray = std::array<bool, static_cast<std::size_t>(Duke3DKeycard::Count)>;
+
+    struct SaveData
+    {
+        std::int32_t health = 100;
+        std::int32_t armor = 0;
+        Duke3DWeapon currentWeapon = Duke3DWeapon::Pistol;
+        AmmoArray ammunition{};
+        WeaponArray ownedWeapons{};
+        InventoryArray inventory{};
+        KeycardArray keycards{};
+        std::int32_t lives = 3;
+        std::int32_t score = 0;
+        double steroidsRemaining = 0.0;
+        double jetpackRemaining = 0.0;
+        double scubaRemaining = 0.0;
+        double nightVisionRemaining = 0.0;
+        double bootsRemaining = 0.0;
+    };
+
+    Duke3DPlayerState() noexcept
+    {
+        ownedWeapons_.fill(false);
+        ownedWeapons_[static_cast<std::size_t>(Duke3DWeapon::Kick)] = true;
+        ownedWeapons_[static_cast<std::size_t>(Duke3DWeapon::Pistol)] = true;
+        ammunition_.fill(0);
+        ammunition_[static_cast<std::size_t>(Duke3DAmmo::Bullets)] = 48;
+        inventory_.fill(0);
+        keycards_.fill(false);
+    }
+
+    std::int32_t GetHealth() const noexcept { return health_; }
+    std::int32_t GetArmor() const noexcept { return armor_; }
+    Duke3DWeapon GetCurrentWeapon() const noexcept { return currentWeapon_; }
+
+    std::int32_t GetCurrentAmmo() const noexcept
+    {
+        switch (currentWeapon_)
+        {
+        case Duke3DWeapon::Shotgun: return GetAmmo(Duke3DAmmo::Shells);
+        case Duke3DWeapon::RPG: return GetAmmo(Duke3DAmmo::Rockets);
+        case Duke3DWeapon::PipeBomb: return GetAmmo(Duke3DAmmo::PipeBombs);
+        case Duke3DWeapon::Shrinker: return GetAmmo(Duke3DAmmo::ShrinkerCells);
+        case Duke3DWeapon::Devastator: return GetAmmo(Duke3DAmmo::DevastatorRounds);
+        case Duke3DWeapon::TripMine: return GetAmmo(Duke3DAmmo::TripMines);
+        case Duke3DWeapon::FreezeRay: return GetAmmo(Duke3DAmmo::FreezerCells);
+        case Duke3DWeapon::Expander: return GetAmmo(Duke3DAmmo::ExpanderCells);
+        case Duke3DWeapon::Kick: return 0;
+        case Duke3DWeapon::Pistol:
+        case Duke3DWeapon::Chaingun:
+        default: return GetAmmo(Duke3DAmmo::Bullets);
+        }
+    }
+
+    std::int32_t GetAmmo(Duke3DAmmo type) const noexcept
+    {
+        const std::size_t index = static_cast<std::size_t>(type);
+        return index < ammunition_.size() ? ammunition_[index] : 0;
+    }
+
+    bool OwnsWeapon(Duke3DWeapon weapon) const noexcept
+    {
+        const std::size_t index = static_cast<std::size_t>(weapon);
+        return index < ownedWeapons_.size() && ownedWeapons_[index];
+    }
+
+    std::int32_t GetInventoryCount(Duke3DInventoryItem item) const noexcept
+    {
+        const std::size_t index = static_cast<std::size_t>(item);
+        return index < inventory_.size() ? inventory_[index] : 0;
+    }
+
+    bool HasInventoryItem(Duke3DInventoryItem item) const noexcept
+    {
+        return GetInventoryCount(item) > 0;
+    }
+
+    bool HasKeycard(Duke3DKeycard key) const noexcept
+    {
+        const std::size_t index = static_cast<std::size_t>(key);
+        return index < keycards_.size() && keycards_[index];
+    }
+
+    void AddKeycard(Duke3DKeycard key) noexcept
+    {
+        const std::size_t index = static_cast<std::size_t>(key);
+        if (index < keycards_.size()) keycards_[index] = true;
+    }
+
+    std::int32_t GetLives() const noexcept { return lives_; }
+    void SetLives(std::int32_t lives) noexcept { lives_ = Clamp(lives, 0, 99); }
+    void PrepareRespawn() noexcept
+    {
+        health_ = 100;
+        armor_ = 0;
+        steroidsRemaining_ = 0.0;
+        jetpackRemaining_ = 0.0;
+        scubaRemaining_ = 0.0;
+        nightVisionRemaining_ = 0.0;
+        bootsRemaining_ = 0.0;
+    }
+
+    void StartNewGame() noexcept
+    {
+        *this = Duke3DPlayerState{};
+    }
+    bool UseLife() noexcept
+    {
+        if (lives_ <= 0) return false;
+        --lives_;
+        return true;
+    }
+
+    std::int32_t GetScore() const noexcept { return score_; }
+    void AddScore(std::int32_t amount) noexcept
+    {
+        if (amount > 0)
+            score_ = static_cast<std::int32_t>(std::min<std::int64_t>(
+                999999999, static_cast<std::int64_t>(score_) + amount));
+    }
+
+    double GetSteroidsRemaining() const noexcept { return steroidsRemaining_; }
+    double GetJetpackRemaining() const noexcept { return jetpackRemaining_; }
+    double GetScubaRemaining() const noexcept { return scubaRemaining_; }
+    double GetNightVisionRemaining() const noexcept { return nightVisionRemaining_; }
+    double GetBootsRemaining() const noexcept { return bootsRemaining_; }
+    bool HasSteroidsActive() const noexcept { return steroidsRemaining_ > 0.0; }
+    bool HasJetpackActive() const noexcept { return jetpackRemaining_ > 0.0; }
+    bool HasScubaActive() const noexcept { return scubaRemaining_ > 0.0; }
+    bool HasNightVisionActive() const noexcept { return nightVisionRemaining_ > 0.0; }
+    bool HasProtectiveBootsActive() const noexcept { return bootsRemaining_ > 0.0; }
+
+    double GetMovementSpeedMultiplier() const noexcept
+    {
+        return HasSteroidsActive() ? 1.5 : 1.0;
+    }
+
+    void SetArmor(std::int32_t amount) noexcept
+    {
+        armor_ = Clamp(amount, 0, 100);
+    }
+
+    void AddArmor(std::int32_t amount) noexcept
+    {
+        if (amount > 0)
+            armor_ = static_cast<std::int32_t>(std::min<std::int64_t>(
+                100, static_cast<std::int64_t>(armor_) + amount));
+    }
+
+    void AddHealth(std::int32_t amount) noexcept
+    {
+        if (amount > 0 && health_ > 0)
+            health_ = static_cast<std::int32_t>(std::min<std::int64_t>(
+                100, static_cast<std::int64_t>(health_) + amount));
+    }
+
+    void AddAmmo(Duke3DAmmo type, std::int32_t amount) noexcept
+    {
+        const std::size_t index = static_cast<std::size_t>(type);
+        if (amount <= 0 || index >= ammunition_.size()) return;
+        ammunition_[index] = static_cast<std::int32_t>(std::min<std::int64_t>(
+            999, static_cast<std::int64_t>(ammunition_[index]) + amount));
+    }
+
+    bool SpendAmmo(Duke3DAmmo type, std::int32_t amount) noexcept
+    {
+        const std::size_t index = static_cast<std::size_t>(type);
+        if (amount <= 0 || index >= ammunition_.size() || ammunition_[index] < amount)
+            return false;
+
+        ammunition_[index] -= amount;
+        return true;
+    }
+
+    void UnlockWeapon(Duke3DWeapon weapon) noexcept
+    {
+        const std::size_t index = static_cast<std::size_t>(weapon);
+        if (index < ownedWeapons_.size()) ownedWeapons_[index] = true;
+    }
+
+    bool SelectWeapon(Duke3DWeapon weapon) noexcept
+    {
+        if (!OwnsWeapon(weapon)) return false;
+        currentWeapon_ = weapon;
+        return true;
+    }
+
+    void AddInventory(Duke3DInventoryItem item, std::int32_t amount) noexcept
+    {
+        const std::size_t index = static_cast<std::size_t>(item);
+        if (amount <= 0 || index >= inventory_.size()) return;
+        inventory_[index] = static_cast<std::int32_t>(std::min<std::int64_t>(
+            99, static_cast<std::int64_t>(inventory_[index]) + amount));
+    }
+
+    bool UseInventoryItem(Duke3DInventoryItem item) noexcept
+    {
+        const std::size_t index = static_cast<std::size_t>(item);
+        if (index >= inventory_.size() || inventory_[index] <= 0 || health_ <= 0)
+            return false;
+
+        switch (item)
+        {
+        case Duke3DInventoryItem::Medkit:
+            if (health_ >= 100) return false;
+            AddHealth(25);
+            break;
+        case Duke3DInventoryItem::Steroids:
+            steroidsRemaining_ = std::min(120.0, steroidsRemaining_ + 15.0);
+            break;
+        case Duke3DInventoryItem::Jetpack:
+            jetpackRemaining_ = std::min(120.0, jetpackRemaining_ + 15.0);
+            break;
+        case Duke3DInventoryItem::ScubaGear:
+            scubaRemaining_ = std::min(180.0, scubaRemaining_ + 30.0);
+            break;
+        case Duke3DInventoryItem::NightVision:
+            nightVisionRemaining_ = std::min(180.0, nightVisionRemaining_ + 30.0);
+            break;
+        case Duke3DInventoryItem::ProtectiveBoots:
+            bootsRemaining_ = std::min(180.0, bootsRemaining_ + 30.0);
+            break;
+        case Duke3DInventoryItem::Count:
+        default:
+            return false;
+        }
+
+        --inventory_[index];
+        return true;
+    }
+
+    void UpdateTimedEffects(double deltaSeconds) noexcept
+    {
+        if (!std::isfinite(deltaSeconds) || deltaSeconds <= 0.0) return;
+        const double step = std::min(deltaSeconds, 120.0);
+        steroidsRemaining_ = std::max(0.0, steroidsRemaining_ - step);
+        jetpackRemaining_ = std::max(0.0, jetpackRemaining_ - step);
+        scubaRemaining_ = std::max(0.0, scubaRemaining_ - step);
+        nightVisionRemaining_ = std::max(0.0, nightVisionRemaining_ - step);
+        bootsRemaining_ = std::max(0.0, bootsRemaining_ - step);
+    }
+
+    SaveData CaptureSaveData() const noexcept
+    {
+        SaveData data;
+        data.health = health_;
+        data.armor = armor_;
+        data.currentWeapon = currentWeapon_;
+        data.ammunition = ammunition_;
+        data.ownedWeapons = ownedWeapons_;
+        data.inventory = inventory_;
+        data.keycards = keycards_;
+        data.lives = lives_;
+        data.score = score_;
+        data.steroidsRemaining = steroidsRemaining_;
+        data.jetpackRemaining = jetpackRemaining_;
+        data.scubaRemaining = scubaRemaining_;
+        data.nightVisionRemaining = nightVisionRemaining_;
+        data.bootsRemaining = bootsRemaining_;
+        return data;
+    }
+
+    bool RestoreSaveData(const SaveData &data) noexcept
+    {
+        const std::size_t weaponIndex = static_cast<std::size_t>(data.currentWeapon);
+        if (data.health < 0 || data.health > 100 || data.armor < 0 || data.armor > 100 ||
+            weaponIndex >= data.ownedWeapons.size() || !data.ownedWeapons[weaponIndex] ||
+            !std::isfinite(data.steroidsRemaining) || data.steroidsRemaining < 0.0 ||
+            data.steroidsRemaining > 120.0 || !std::isfinite(data.jetpackRemaining) ||
+            data.jetpackRemaining < 0.0 || data.jetpackRemaining > 120.0 ||
+            data.lives < 0 || data.lives > 99 || data.score < 0 || data.score > 999999999)
+            return false;
+        for (std::int32_t amount : data.ammunition)
+            if (amount < 0 || amount > 999) return false;
+        for (std::int32_t amount : data.inventory)
+            if (amount < 0 || amount > 99) return false;
+
+        health_ = data.health;
+        armor_ = data.armor;
+        currentWeapon_ = data.currentWeapon;
+        ammunition_ = data.ammunition;
+        ownedWeapons_ = data.ownedWeapons;
+        inventory_ = data.inventory;
+        keycards_ = data.keycards;
+        lives_ = data.lives;
+        score_ = data.score;
+        steroidsRemaining_ = data.steroidsRemaining;
+        jetpackRemaining_ = data.jetpackRemaining;
+        scubaRemaining_ = data.scubaRemaining;
+        nightVisionRemaining_ = data.nightVisionRemaining;
+        bootsRemaining_ = data.bootsRemaining;
+        ownedWeapons_[static_cast<std::size_t>(Duke3DWeapon::Kick)] = true;
+        return true;
+    }
+
+    void Damage(std::int32_t amount, double armorAbsorption = 0.5) noexcept
+    {
+        if (amount <= 0 || health_ <= 0 || !std::isfinite(armorAbsorption)) return;
+
+        const double ratio = std::clamp(armorAbsorption, 0.0, 1.0);
+        const std::int32_t requestedAbsorption = static_cast<std::int32_t>(
+            std::floor(static_cast<double>(amount) * ratio));
+        const std::int32_t absorbed = std::min(armor_, requestedAbsorption);
+        armor_ -= absorbed;
+        health_ = std::max(0, health_ - (amount - absorbed));
+    }
+
+private:
+    static std::int32_t Clamp(std::int32_t value, std::int32_t minimum,
+                              std::int32_t maximum) noexcept
+    {
+        return value < minimum ? minimum : (value > maximum ? maximum : value);
+    }
+
+    std::int32_t health_ = 100;
+    std::int32_t armor_ = 0;
+    Duke3DWeapon currentWeapon_ = Duke3DWeapon::Pistol;
+    AmmoArray ammunition_{};
+    WeaponArray ownedWeapons_{};
+    InventoryArray inventory_{};
+    KeycardArray keycards_{};
+    std::int32_t lives_ = 3;
+    std::int32_t score_ = 0;
+    double steroidsRemaining_ = 0.0;
+    double jetpackRemaining_ = 0.0;
+    double scubaRemaining_ = 0.0;
+    double nightVisionRemaining_ = 0.0;
+    double bootsRemaining_ = 0.0;
+};

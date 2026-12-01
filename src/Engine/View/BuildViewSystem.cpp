@@ -3,6 +3,7 @@
 #include "../Core/BuildWorld.h"
 #include "../Renderer/BuildRenderer.h"
 #include "../Systems/BuildTimer.h"
+#include "../Systems/BuildDebugOverlay.h"
 
 #include <algorithm>
 #include <array>
@@ -158,9 +159,10 @@ bool BuildViewSystem::RenderFrame()
     if (!imports_->renderer->BeginFrame(world, world.camera)) return false;
     const bool rendered = imports_->renderer->RenderWorld(world);
     const bool overlays = rendered && imports_->renderer->RenderOverlays(world, overlayCommands_);
+    const bool debugOverlay = overlays && (!imports_->debugOverlay || imports_->debugOverlay->RenderFrame());
     const bool ended = imports_->renderer->EndFrame();
     overlayCommands_.clear();
-    if (!rendered || !overlays || !ended) return false;
+    if (!rendered || !overlays || !debugOverlay || !ended) return false;
     ++world.frameNumber;
     ++world.animationClock;
     if (imports_->timer) imports_->timer->Pump();

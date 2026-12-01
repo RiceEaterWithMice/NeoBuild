@@ -18,7 +18,8 @@ enum class BuildKey : std::uint8_t
     Space, Tab, Enter, KeypadEnter, Escape,
     PageUp, PageDown, Home, End,
     Insert, Delete, Backspace,
-    Comma, Period, Minus, Equals,
+    Comma, Period, Minus, Equals, Grave,
+    F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
     Count
 };
 
