@@ -1,5 +1,9 @@
 #include "../Runtime/BuildApplication.h"
 
+#if defined(BUILD_ENGINE_HAS_SDL2)
+    #include <SDL.h>
+#endif
+
 
 #include <charconv>
 #include <cstdint>
