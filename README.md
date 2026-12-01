@@ -1,68 +1,88 @@
 # Duke3DX
 
-**Duke3DX** is a cleanroom reimplementation of the original Build engine used by Duke Nukem 3D, while preserving the original Duke Nukem 3D 1.5 game code with minimal modifications, ported to modern C++ and Win32.
+Duke3DX is a C++17 BUILD-compatible engine runtime with a separately loaded,
+independently implemented Duke Nukem 3D game module.
 
----
+The Duke3D module uses the engine's game SDK and reads original-format game
+content supplied by the user. Original commercial game data is not included.
+The module is a development port: its current feature set and known limits are
+listed in [the port status](src/Games/Duke3D/PORT_STATUS.md).
 
-## Overview
+## Project status
 
-Duke3DX aims to provide a faithful, source-accurate version of Duke Nukem 3D by:
+The repository contains the BuildEngine runtime, a host executable, a map
+editor, the KenBuild module, a sample module and the Duke3D module. The engine
+and game modules are under active development. Do not treat the Duke3D module
+as a complete or compatibility-tested release yet.
 
-- Keeping the original game logic intact
-- Replacing the original Build engine implementation with a cleanroom version
-- Porting the codebase to modern C++
-- Running natively on Win32 systems without DOS dependencies
+Useful project notes:
 
-The goal is **accuracy first**, with modernization only where required for compatibility and stability.
-
----
-
-## Key Features
-
-- Cleanroom implementation of the Build engine
-- Original Duke Nukem 3D 1.5 game code preserved
-- C++ port of legacy C/DOS codebase
-- Win32-native (no DOSBox required)
-- Minimal behavioral changes from vanilla gameplay
-- Designed for further rendering and engine experimentation
-
----
-
-## Project Goals
-
-- Maintain 1:1 gameplay behavior with the original
-- Remove DOS-specific dependencies
-- Provide a stable base for modern rendering backends
-- Enable easier debugging, profiling, and extension
-
----
-
-## Non-Goals
-
-- No gameplay changes or enhancements
-- No rebalancing or modding features (out of scope)
-- No deviation from original mechanics unless required for correctness
-
----
+- [Engine architecture](src/ARCHITECTURE.md)
+- [Duke3D port status](src/Games/Duke3D/PORT_STATUS.md)
+- [Duke3D licensing record](src/Games/Duke3D/LICENSING.md)
+- [Example Duke3D data configuration](src/Games/Duke3D/Data/README.md)
 
 ## Requirements
 
-- Windows (Win32)
+- Windows 10 or newer
 - CMake 3.23 or newer
-- Visual Studio with the Desktop C++ workload (MSVC) and Ninja
+- Ninja
+- Visual Studio with the Desktop C++ workload
+- A matching MSVC environment for the selected x86 or x64 preset
 
----
+Third-party dependencies and their notices are kept under `src/ThirdParty`.
 
-## Building
+## Build on Windows
 
-Configure and build presets for x86/x64 and debug/release live in
-CMakePresets.json (repo root). From the repo root, with the Visual Studio
-developer environment active:
+Open an x64 or x86 Visual Studio Developer Command Prompt from the repository
+root, then run the presets from `src`:
 
-```bash
-cmake --preset win64-release
-cmake --build --preset win64-release
+```bat
+cd src
+cmake --preset win64-debug
+cmake --build --preset win64-debug --parallel 4
+ctest --test-dir build/win64-debug --output-on-failure
 ```
 
-The game (`duke3dx.exe`) and the Build editor (`editor.exe`) end up at
-the repo root, next to `DUKE3D.CFG`.
+Use `win64-release`, `win86-debug` or `win86-release` to select another
+configuration. The presets enable the project test targets.
+
+The host executable and runtime libraries are written to
+`src/build/<preset>/bin`. Game modules are written below
+`src/build/<preset>/Games`.
+
+## Build on Linux
+
+The helper script at the repository root supports GCC and Clang:
+
+```sh
+./cmake_linux.sh gcc debug
+cmake --build build/gcc/debug --parallel
+```
+
+SDL2 and the OpenGL renderer are optional outside the Windows presets. Without
+them, the host can still be built for headless testing.
+
+## Game data
+
+The Duke3D module requires game data that is not included in this repository.
+Use only game data that you are legally entitled to use. The content checker
+can test whether an archive, ART data and a selected map can be loaded:
+
+```sh
+duke3d_content_check <data-directory> <map-file>
+```
+
+This is a loading and structure check, not a full gameplay compatibility test.
+
+## Licensing
+
+The repository stores a GPL-3.0 license text at `.github/LICENSE.md`, while
+third-party components keep their own license notices. The Duke3D module's
+source boundary and remaining licensing questions are recorded in
+[src/Games/Duke3D/LICENSING.md](src/Games/Duke3D/LICENSING.md).
+
+The project does not claim formal clean-room certification or grant a separate
+commercial license through this README. Copyright ownership, contributor
+permissions, the scope of the repository license and the relationship between
+the game module and the engine must be reviewed before offering a dual license.

@@ -1,67 +1,76 @@
 # Duke3DX — agent instructions
 
-Duke3DX is a cleanroom reimplementation of the Build engine running the
-original Duke Nukem 3D 1.5 game code with minimal modifications, ported
-to modern C++ and Win32. Windows only. The build is CMake with the Ninja
-generator and the MSVC toolchain; configure and build presets for
-x86/x64 and debug/release live in CMakePresets.json at the repo root.
+Duke3DX is a C++17 BUILD-compatible engine runtime with a separately loaded
+Duke3D game module. The engine, host, editor and game modules are maintained
+under `src/`. The Duke3D module uses the BuildGameSDK and is described in
+`src/Games/Duke3D/PORT_STATUS.md`.
+
+The Duke3D module's licensing record says its implementation files are new
+code and do not include or translate original Duke3D game source. Do not copy
+or mechanically translate the original game implementation into this module.
+Do not claim the project has formal clean-room certification; see
+`src/Games/Duke3D/LICENSING.md` before making licensing statements. Original
+commercial game data must not be added to the repository without permission.
 
 ## Build
 
-    cmake --preset win64-debug
-    cmake --build --preset win64-debug
-    cmake --preset win64-release
-    cmake --preset win86-debug
+The CMake project and presets are under `src/`. From the repository root,
+activate the matching Visual Studio Developer environment, then run:
 
-- Presets: win64-debug, win64-release, win86-debug, win86-release.
-- The MSVC environment (vcvarsall or msvc-dev-cmd) must be active before
-  invoking cmake; Ninja finds cl.exe through it.
-- Run cmake from the repo root; the top-level CMakeLists.txt defers to SRC.
-- Binaries (duke3dx.exe, editor.exe) land at the repo root next to
-  DUKE3D.CFG; objects and intermediate libs go to build/ and out/.
+    cd src
+    cmake --preset win64-debug
+    cmake --build --preset win64-debug --parallel 4
+    ctest --test-dir build/win64-debug --output-on-failure
+
+Other presets are `win64-release`, `win86-debug` and `win86-release`.
+The presets enable the test targets. Output goes under
+`src/build/<preset>/`.
+
+The Linux helper is run from the repository root:
+
+    ./cmake_linux.sh gcc debug
+    cmake --build build/gcc/debug --parallel
 
 ## Layout
 
-- CMakeLists.txt (repo root) — entry point, only calls add_subdirectory(SRC).
-- SRC/CMakeLists.txt — target definitions: duke3dx (game) and editor
-  (Build editor, WIN32 GUI subsystem). Sources are listed explicitly.
-- CMakePresets.json (repo root) — configure and build presets shared by VS Code
-  and CI.
-- SRC/ — all engine and game sources (Build engine + Duke Nukem 3D 1.5
-  game code, GPL).
+- `.github/workflows/ci-windows.yml` — Windows x86/x64 build and test matrix.
+- `.github/scripts/digest.py` — collects build errors and warnings.
+- `src/CMakeLists.txt` — project targets and feature options.
+- `src/CMakePresets.json` — Windows Ninja configure/build presets.
+- `src/Engine/` — engine runtime, host, services and SDK.
+- `src/Editor/` — map editor.
+- `src/Games/Duke3D/` — independently implemented Duke3D module.
+- `src/Games/KenBuild/` — KenBuild module.
+- `src/Tests/` — engine and editor tests.
 
 ## CI
 
-One workflow builds per push, then a second publishes its results:
+The Windows workflow runs its CMake commands from `src/` because that is
+where the presets and top-level project file live. It writes the build log to
+the repository root so the digest script can collect it.
 
-- build-windows (ci-windows.yml) — matrix of x86/x64 times debug/release,
-  built with CMake presets under MSVC.
-- publish (ci-publish.yml) — after the build finishes, commits
-  build-digest.md and build-windows.log to the repo root.
+Read `build-digest.md` first. Confirm that the commit recorded at the top of
+the digest matches the branch head before using it to diagnose a failure.
+Open `build-windows.log` only when the digest omits the required context.
 
-Working rules:
-
-1. Read build-digest.md first: per-leg status, errors, failure context and warning kinds. Open build-windows.log only when the digest trims a context block you need.
-2. Fix every error AND every warning. The build compiles with /W3 and a small suppression list; a change is not done until the digest shows zero warnings.
-3. Never hand-edit build-digest.md or build-windows.log. They are bot outputs regenerated every run.
-4. [skip ci] in a commit message skips all workflows for that commit. Use it only for pushes that cannot affect the build (docs, notes). Never put it on a code push.
-5. Digest files in the repo root can lag the branch head: the publish job also pushes. Match the commit sha printed at the top of build-digest.md against the branch head before diagnosing.
+Never hand-edit `build-digest.md` or `build-windows.log`; the publish
+workflow regenerates them. Do not add `[skip ci]` to code changes.
 
 ## Code style
 
-- No formatter is configured. Keep new code consistent with the
-  surrounding style, and keep formatting changes in their own commit,
-  never mixed into a functional change.
-- Comments: plain English, only where the code is not self-explanatory.
-  No line-by-line noise, no commented-out code left behind.
-- Edits are surgical and behavior-preserving. No drive-by rewrites or
-  style-only refactors of engine code.
+- Use the surrounding C++17 style.
+- Keep comments in plain English and add them where they explain intent or a
+  non-obvious decision. Avoid line-by-line comments and commented-out code.
+- Make focused changes. Avoid broad formatting or unrelated refactors.
+- Keep game behavior in the game module. Engine code should expose reusable
+  services and should not contain Duke3D-specific rules.
+- Keep new gameplay configuration and save formats bounded and validate
+  external data before applying it.
+- Preserve third-party license notices and update port/licensing documentation
+  when code boundaries or dependencies change.
 
 ## Workflow
 
-- Work on a feature branch, open a PR into main, squash merge when CI is
-  green.
-- Commit messages: plain-English bullet lists. One logical change per
-  commit.
-- After pushing, the publish job may push a digest commit on the same
-  branch; rebase on it instead of discarding it.
+Work on a feature branch, open a pull request into `main`, and merge only
+after the Windows CI build and tests are green. Use a squash merge for a
+completed feature. Keep each commit focused on one logical change.

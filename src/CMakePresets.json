@@ -18,7 +18,8 @@
       },
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "CMAKE_PREFIX_PATH": "${sourceDir}/ThirdParty"
+        "CMAKE_PREFIX_PATH": "${sourceDir}/ThirdParty",
+        "BUILD_ENGINE_ENABLE_TESTING": "ON"
       }
     },
     {
@@ -71,9 +72,21 @@
     }
   ],
   "buildPresets": [
-    { "name": "win64-debug", "configurePreset": "win64-debug" },
-    { "name": "win64-release", "configurePreset": "win64-release" },
-    { "name": "win86-debug", "configurePreset": "win86-debug" },
-    { "name": "win86-release", "configurePreset": "win86-release" }
+    {
+      "name": "win64-debug",
+      "configurePreset": "win64-debug"
+    },
+    {
+      "name": "win64-release",
+      "configurePreset": "win64-release"
+    },
+    {
+      "name": "win86-debug",
+      "configurePreset": "win86-debug"
+    },
+    {
+      "name": "win86-release",
+      "configurePreset": "win86-release"
+    }
   ]
 }

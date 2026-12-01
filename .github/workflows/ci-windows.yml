@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 
-# a new commit cancels the superseded run for the same branch
+# A new commit cancels the superseded run for the same branch.
 concurrency:
   group: build-windows-${{ github.ref }}
   cancel-in-progress: true
@@ -19,9 +19,6 @@ jobs:
     name: windows-${{ matrix.arch }}-${{ matrix.config }}
     runs-on: windows-latest
     strategy:
-      # one failing leg cancels the remaining legs: the digest still
-      # lists every error of the failing leg, and runner time is not
-      # wasted on a doomed build
       fail-fast: true
       matrix:
         arch: [x86, x64]
@@ -44,18 +41,37 @@ jobs:
         with:
           arch: ${{ matrix.arch }}
       - name: configure
+        working-directory: src
         shell: bash
         run: |
           set -o pipefail
-          # Ninja finds cl.exe through the activated MSVC environment
-          cmake --preset ${{ matrix.preset }}-${{ matrix.config }} 2>&1 | tee -a build.log
+          cmake --preset ${{ matrix.preset }}-${{ matrix.config }} 2>&1 | tee -a ../build.log
       - name: build
+        working-directory: src
         shell: bash
         run: |
           set -o pipefail
-          # ninja keeps going on parallel failures, so the digest lists
-          # every failing file in one run
-          cmake --build --preset ${{ matrix.preset }}-${{ matrix.config }} --parallel 4 2>&1 | tee -a build.log
+          cmake --build --preset ${{ matrix.preset }}-${{ matrix.config }} --parallel 4 2>&1 | tee -a ../build.log
+      - name: test
+        working-directory: src
+        shell: bash
+        run: |
+          set -o pipefail
+          ctest --test-dir "build/${{ matrix.preset }}-${{ matrix.config }}" --output-on-failure 2>&1 | tee -a ../build.log
+      - name: package source
+        if: matrix.arch == 'x64' && matrix.config == 'release'
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP "Duke3DX-$env:GITHUB_SHA-source.zip"
+          python .github/scripts/package_source.py $package
+      - name: upload source package
+        if: success() && matrix.arch == 'x64' && matrix.config == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-package-${{ github.sha }}
+          path: ${{ runner.temp }}/Duke3DX-${{ github.sha }}-source.zip
+          if-no-files-found: error
+          retention-days: 7
       - name: digest
         if: always()
         shell: bash
@@ -65,7 +81,7 @@ jobs:
         run: |
           cp build.log "log-$LEG.log" 2>/dev/null || true
           python .github/scripts/digest.py || true
-      - name: upload
+      - name: upload logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
