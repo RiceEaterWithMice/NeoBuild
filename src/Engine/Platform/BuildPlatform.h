@@ -60,6 +60,7 @@ private:
     std::uint32_t windowHeight_ = 0;
     bool headless_ = true;
     bool running_ = false;
+    bool mouseCaptured_ = false;
 #if defined(BUILD_ENGINE_HAS_SDL2)
     bool ownsSdl_ = false;
 #endif
