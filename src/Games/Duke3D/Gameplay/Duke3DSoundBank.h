@@ -5,6 +5,7 @@
 #include <Resources/BuildFileSystem.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdint>
 #include <filesystem>
@@ -16,44 +17,92 @@
 class Duke3DSoundBank final
 {
 public:
-    bool Initialize(const BuildGameImports &imports)
+    bool Initialize(const BuildGameImports &imports, std::string *error = nullptr)
     {
         Shutdown();
-        if (!imports.audio || !imports.fileSystem) return false;
+        if (!imports.audio || !imports.fileSystem)
+        {
+            if (error) *error = "audio and file-system services are required";
+            return false;
+        }
 
         audio_ = imports.audio;
         fileSystem_ = imports.fileSystem;
 
         std::vector<std::uint8_t> data;
-        if (fileSystem_->ReadFile("DUKE3D.SOUNDS", data) ||
-            fileSystem_->ReadGroupEntry("DUKE3D.SOUNDS", data))
+        if (!fileSystem_->ReadFile("DUKE3D.SOUNDS", data) &&
+            !fileSystem_->ReadGroupEntry("DUKE3D.SOUNDS", data))
         {
-            const std::string text(data.begin(), data.end());
-            std::istringstream input(text);
-            std::string line;
-            while (std::getline(input, line))
+            if (error) *error = "required asset DUKE3D.SOUNDS is missing";
+            Shutdown();
+            return false;
+        }
+
+        const std::string text(data.begin(), data.end());
+        std::istringstream input(text);
+        std::string line;
+        std::size_t lineNumber = 0;
+        while (std::getline(input, line))
+        {
+            ++lineNumber;
+            const std::size_t comment = line.find('#');
+            if (comment != std::string::npos) line.erase(comment);
+
+            std::istringstream row(line);
+            std::string name;
+            std::string path;
+            if (!(row >> name))
+                continue;
+            if (!(row >> path) || !IsSafeAssetPath(path))
             {
-                const std::size_t comment = line.find('#');
-                if (comment != std::string::npos) line.erase(comment);
+                if (error) *error = "DUKE3D.SOUNDS line " + std::to_string(lineNumber) +
+                    " has an invalid alias or path";
+                Shutdown();
+                return false;
+            }
 
-                std::istringstream row(line);
-                std::string name;
-                std::string path;
-                if (!(row >> name >> path) || !IsSafeAssetPath(path)) continue;
+            const std::filesystem::path soundPath(path);
+            std::string soundError;
+            const BuildSoundId sound = audio_->LoadSoundFile(
+                soundPath.lexically_normal().string(), &soundError);
+            if (sound < 0)
+            {
+                if (error) *error = "required sound asset '" + path + "' for alias '" +
+                    name + "' could not be loaded: " + soundError;
+                Shutdown();
+                return false;
+            }
 
-                const std::filesystem::path soundPath(path);
-                const BuildSoundId sound = audio_->LoadSoundFile(soundPath.lexically_normal().string());
-                if (sound >= 0)
-                {
-                    const auto previous = sounds_.find(name);
-                    if (previous != sounds_.end())
-                        audio_->UnloadSound(previous->second);
-                    sounds_[name] = sound;
-                }
+            const auto previous = sounds_.find(name);
+            if (previous != sounds_.end())
+                audio_->UnloadSound(previous->second);
+            sounds_[name] = sound;
+        }
+
+        static constexpr std::array<const char *, 16> RequiredSounds = {
+            "enemy_death", "enemy_pain", "player_pain",
+            "kick_fire", "pistol_fire", "shotgun_fire", "chaingun_fire",
+            "rpg_fire", "pipebomb_throw", "shrinker_fire", "devastator_fire",
+            "tripmine_place", "freeze_fire", "expander_fire",
+            "bullet_impact", "explosion"
+        };
+        for (const char *name : RequiredSounds)
+        {
+            if (sounds_.find(name) == sounds_.end())
+            {
+                if (error) *error = "DUKE3D.SOUNDS is missing required sound alias '" +
+                    std::string(name) + "'";
+                Shutdown();
+                return false;
             }
         }
 
-        LoadMusicManifest();
+        if (!LoadMusicManifest(error))
+        {
+            Shutdown();
+            return false;
+        }
+        if (error) error->clear();
         return true;
     }
 
@@ -69,6 +118,11 @@ public:
         audio_ = nullptr;
     }
 
+    bool HasSound(const std::string &name) const noexcept
+    {
+        return sounds_.find(name) != sounds_.end();
+    }
+
     bool Play(const std::string &name) const noexcept
     {
         if (!audio_) return false;
@@ -76,21 +130,40 @@ public:
         return found != sounds_.end() && audio_->Play(found->second) > 0;
     }
 
-    bool PlayMusic(const std::string &mapName)
+    bool PlayMusic(const std::string &mapName, std::string *error = nullptr)
     {
-        if (!audio_ || !fileSystem_) return false;
+        if (!audio_ || !fileSystem_)
+        {
+            if (error) *error = "audio and file-system services are not available";
+            return false;
+        }
 
         audio_->Music().Stop();
         const auto found = musicTracks_.find(NormalizeMapName(mapName));
-        if (found == musicTracks_.end()) return false;
+        if (found == musicTracks_.end())
+        {
+            if (error) *error = "DUKE3D.MUSIC has no track for " + mapName;
+            return false;
+        }
 
         std::vector<std::uint8_t> data;
         if (!fileSystem_->ReadFile(found->second, data) &&
             !fileSystem_->ReadGroupEntry(found->second, data))
+        {
+            if (error) *error = "required MIDI asset '" + found->second +
+                "' for " + mapName + " is missing";
             return false;
+        }
 
-        std::string error;
-        return audio_->Music().Play(data.data(), data.size(), true, &error);
+        std::string musicError;
+        if (!audio_->Music().Play(data.data(), data.size(), true, &musicError))
+        {
+            if (error) *error = "required MIDI asset '" + found->second +
+                "' for " + mapName + " is invalid: " + musicError;
+            return false;
+        }
+        if (error) error->clear();
+        return true;
     }
 
     void StopMusic() noexcept
@@ -130,32 +203,60 @@ private:
         return key;
     }
 
-    void LoadMusicManifest()
+    bool LoadMusicManifest(std::string *error)
     {
-        if (!fileSystem_) return;
+        if (!fileSystem_)
+        {
+            if (error) *error = "file-system service is not available";
+            return false;
+        }
 
         std::vector<std::uint8_t> data;
         if (!fileSystem_->ReadFile("DUKE3D.MUSIC", data) &&
             !fileSystem_->ReadGroupEntry("DUKE3D.MUSIC", data))
-            return;
+        {
+            if (error) *error = "required asset DUKE3D.MUSIC is missing";
+            return false;
+        }
 
         const std::string text(data.begin(), data.end());
         std::istringstream input(text);
         std::string line;
+        std::size_t lineNumber = 0;
         while (std::getline(input, line))
         {
+            ++lineNumber;
             const std::size_t comment = line.find('#');
             if (comment != std::string::npos) line.erase(comment);
 
             std::istringstream row(line);
             std::string mapName;
+            if (!(row >> mapName)) continue;
+
             std::string path;
-            if (!(row >> mapName >> path) || !IsSafeAssetPath(path)) continue;
+            if (!(row >> path) || !IsSafeAssetPath(path))
+            {
+                if (error) *error = "DUKE3D.MUSIC line " + std::to_string(lineNumber) +
+                    " has an invalid map name or path";
+                return false;
+            }
 
             const std::string key = NormalizeMapName(mapName);
-            if (!key.empty())
-                musicTracks_[key] = std::filesystem::path(path).lexically_normal().string();
+            if (key.empty() || musicTracks_.find(key) != musicTracks_.end())
+            {
+                if (error) *error = "DUKE3D.MUSIC line " + std::to_string(lineNumber) +
+                    " has an empty or duplicate map name";
+                return false;
+            }
+            musicTracks_[key] = std::filesystem::path(path).lexically_normal().string();
         }
+
+        if (musicTracks_.empty())
+        {
+            if (error) *error = "required asset DUKE3D.MUSIC contains no map tracks";
+            return false;
+        }
+        return true;
     }
 
     BuildAudio *audio_ = nullptr;
