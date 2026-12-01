@@ -43,6 +43,68 @@ bool ParsePositiveAmount(std::string_view text, std::int32_t &amount)
     const auto result = std::from_chars(begin, end, amount);
     return result.ec == std::errc{} && result.ptr == end && amount > 0;
 }
+
+void ConfigureDuke3DParallaxSky(BuildWorld &world) noexcept
+{
+    world.parallaxTileOffsets.fill(0);
+    world.parallaxTileBits = 3;
+    world.parallaxYScale = 32768;
+
+    const auto isBackdropTile = [](std::int16_t tile)
+    {
+        return tile == 78 || tile == 80 || tile == 84 || tile == 89;
+    };
+    std::int16_t skyTile = -1;
+    for (const BuildSector &sector : world.sectors)
+    {
+        if ((sector.ceilingFlags & 1u) == 0 || sector.ceilingTexture < 0) continue;
+        if (skyTile < 0) skyTile = sector.ceilingTexture;
+        if (isBackdropTile(sector.ceilingTexture))
+            skyTile = sector.ceilingTexture;
+    }
+    if (skyTile < 0)
+    {
+        for (const BuildSector &sector : world.sectors)
+        {
+            if ((sector.floorFlags & 1u) == 0 || sector.floorTexture < 0) continue;
+            if (skyTile < 0) skyTile = sector.floorTexture;
+            if (isBackdropTile(sector.floorTexture))
+                skyTile = sector.floorTexture;
+        }
+    }
+
+    switch (skyTile)
+    {
+    case 78: // CLOUDYOCEAN
+        world.parallaxYScale = 65536;
+        break;
+    case 80: // MOONSKY1
+        world.parallaxTileOffsets[6] = 1;
+        world.parallaxTileOffsets[1] = 2;
+        world.parallaxTileOffsets[4] = 2;
+        world.parallaxTileOffsets[2] = 3;
+        break;
+    case 84: // BIGORBIT1
+        world.parallaxTileOffsets[5] = 1;
+        world.parallaxTileOffsets[6] = 2;
+        world.parallaxTileOffsets[7] = 3;
+        world.parallaxTileOffsets[2] = 4;
+        break;
+    case 89: // LA
+        world.parallaxYScale = 17408;
+        world.parallaxTileOffsets[0] = 1;
+        world.parallaxTileOffsets[1] = 2;
+        world.parallaxTileOffsets[2] = 1;
+        world.parallaxTileOffsets[3] = 3;
+        world.parallaxTileOffsets[4] = 4;
+        world.parallaxTileOffsets[5] = 0;
+        world.parallaxTileOffsets[6] = 2;
+        world.parallaxTileOffsets[7] = 3;
+        break;
+    default:
+        break;
+    }
+}
 }
 
 bool Duke3DGame::Initialize(const BuildGameImports &imports)
@@ -359,7 +421,7 @@ bool Duke3DGame::LoadStartingMap(const std::string &mapName)
     BuildWorld &world = *imports_->world;
     world.camera.horizon = 100;
     world.camera.fieldOfView = 90.0;
-    world.parallaxTileBits = 8;
+    ConfigureDuke3DParallaxSky(world);
     imports_->view->SetCamera(world.camera);
     PrepareMapSpritesForRendering();
     return true;
@@ -432,6 +494,9 @@ bool Duke3DGame::StartMap(const std::string &mapName)
     if (!StartGameplaySystems()) return false;
     episode_.BeginLevel(imports_->world->mapName);
     scripts_.TriggerMapStart();
+    if (!sounds_.PlayMusic(imports_->world->mapName))
+        std::cout << "Duke3D: no valid MIDI track configured for "
+                  << imports_->world->mapName << " in DUKE3D.MUSIC\n";
     showAutomap_ = false;
     sessionStarted_ = true;
     return true;
@@ -439,6 +504,7 @@ bool Duke3DGame::StartMap(const std::string &mapName)
 
 void Duke3DGame::OpenMainMenu() noexcept
 {
+    sounds_.StopMusic();
     if (sessionStarted_) ShutdownGameplaySystems();
     sessionStarted_ = false;
 
@@ -534,6 +600,7 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
         case Duke3DMenuSystem::Action::Resume:
             menu_.Close();
             gameFlow_.Resume();
+            sounds_.ResumeMusic();
             menuMessage_.clear();
             imports_->view->SetMouseCapture(true);
             break;
@@ -706,6 +773,7 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
     {
         if (gameFlow_.TogglePause())
         {
+            sounds_.PauseMusic();
             menu_.OpenPause();
             player_.ClearInputState();
             weapons_.ClearFireInput();
