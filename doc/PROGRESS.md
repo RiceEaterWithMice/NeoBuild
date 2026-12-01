@@ -172,3 +172,14 @@ The current renderer is an approximation built around OpenGL geometry, portal sc
 5. Report remaining discrepancies with screenshots and map names.
 6. Add regression fixtures/tests for any deterministic geometry or UV issue found.
 7. Update this progress document and the rendering investigation with actual runtime evidence.
+
+
+## Session archive delivery
+
+The conversation, project memory, development progress, and rendering investigation were archived in five Markdown files under doc/.
+
+- Documentation branch: docs/session-archive-and-project-memory
+- Documentation commit: 5be176ad16dff0efbf42279d510b94d8d6626b68
+- Documentation PR: https://github.com/RiceEaterWithMice/NeoBuild/pull/7
+- PR #7 was open and not merged at the time of this update.
+- The archive is a reconstruction from available session content and saved context, not a verbatim export of unavailable historical messages.
