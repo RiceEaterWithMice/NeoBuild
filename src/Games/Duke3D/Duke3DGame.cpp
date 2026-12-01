@@ -441,6 +441,24 @@ void Duke3DGame::OpenMainMenu() noexcept
 {
     if (sessionStarted_) ShutdownGameplaySystems();
     sessionStarted_ = false;
+
+    if (imports_ && imports_->world)
+    {
+        BuildWorld &world = *imports_->world;
+        world.sectors.clear();
+        world.walls.clear();
+        world.sprites.clear();
+        world.mapName.clear();
+        world.camera = {};
+        world.camera.position = { 0.0, 0.0, 0.0 };
+        world.camera.horizon = 100;
+        world.camera.fieldOfView = 90.0;
+        world.camera.sector = -1;
+        world.parallaxTileBits = 0;
+        if (imports_->view)
+            imports_->view->SetCamera(world.camera);
+    }
+
     gameFlow_.Reset();
     menu_.OpenMain(false);
     menuMessage_.clear();
