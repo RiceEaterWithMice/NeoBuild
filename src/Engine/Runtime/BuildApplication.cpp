@@ -202,6 +202,8 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
             const bool overlayConsumed = debugOverlay && debugOverlay->ProcessEvent(event);
             const bool consoleIsOpen = debugOverlay && debugOverlay->IsConsoleOpen();
             if (input && consoleWasOpen != consoleIsOpen) input->ClearState();
+            if (consoleWasOpen != consoleIsOpen)
+                platform.SetMouseCapture(false);
             if (input && !overlayConsumed) input->ProcessEvent(event);
 
             if (event.type == BuildInputEventType::Quit)
