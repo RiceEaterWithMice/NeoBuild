@@ -23,7 +23,7 @@
 
 namespace
 {
-constexpr std::uint32_t SaveVersion = 7;
+constexpr std::uint32_t SaveVersion = 8;
 constexpr std::size_t MaximumSaveSize = 32u * 1024u * 1024u;
 constexpr std::uint32_t MaximumVariableCount = 64;
 constexpr std::uint32_t MaximumActorCount = 4096;
@@ -206,6 +206,7 @@ void WriteSprite(ByteWriter &writer, const BuildSprite &sprite)
     writer.I32(sprite.extra);
     writer.I32(sprite.voxelAsset);
     writer.Double(sprite.voxelScale);
+    writer.U8(sprite.renderHidden ? 1 : 0);
 }
 
 bool ReadSprite(ByteReader &reader, BuildSprite &sprite)
@@ -214,6 +215,7 @@ bool ReadSprite(ByteReader &reader, BuildSprite &sprite)
     std::int32_t xOffset = 0, yOffset = 0, angle = 0, owner = 0;
     std::int32_t xVelocity = 0, yVelocity = 0, zVelocity = 0;
     std::int32_t lotag = 0, hitag = 0, extra = 0, voxelAsset = 0;
+    std::uint8_t renderHidden = 0;
     if (!reader.Double(sprite.position.x) || !reader.Double(sprite.position.y) ||
         !reader.Double(sprite.position.z) || !reader.I32(sector) ||
         !reader.I32(status) || !reader.I32(texture) || !reader.U16(sprite.flags) ||
@@ -224,7 +226,8 @@ bool ReadSprite(ByteReader &reader, BuildSprite &sprite)
         !reader.I32(xVelocity) || !reader.I32(yVelocity) ||
         !reader.I32(zVelocity) || !reader.I32(lotag) || !reader.I32(hitag) ||
         !reader.I32(extra) || !reader.I32(voxelAsset) ||
-        !reader.Double(sprite.voxelScale))
+        !reader.Double(sprite.voxelScale) || !reader.U8(renderHidden) ||
+        renderHidden > 1)
         return false;
 
     if (sector < INT16_MIN || sector > INT16_MAX || status < INT16_MIN || status > INT16_MAX ||
@@ -252,6 +255,7 @@ bool ReadSprite(ByteReader &reader, BuildSprite &sprite)
     sprite.hitag = static_cast<std::int16_t>(hitag);
     sprite.extra = static_cast<std::int16_t>(extra);
     sprite.voxelAsset = voxelAsset;
+    sprite.renderHidden = renderHidden != 0;
     return true;
 }
 
@@ -280,6 +284,54 @@ bool Fail(std::string *error, const char *message)
     if (error) *error = message;
     return false;
 }
+}
+
+bool Duke3DSaveSystem::GetMapName(const BuildGameImports &imports,
+                                  const std::string &path,
+                                  std::string &mapName,
+                                  std::string *error) const
+{
+    if (!imports.fileSystem || path.empty())
+        return Fail(error, "save path or engine file service is not available");
+
+    std::vector<std::uint8_t> bytes;
+    if (!imports.fileSystem->ReadFile(path, bytes) ||
+        bytes.size() < 16 || bytes.size() > MaximumSaveSize)
+        return Fail(error, "save file could not be read");
+
+    std::uint64_t storedChecksum = 0;
+    for (unsigned index = 0; index < 8; ++index)
+        storedChecksum |= static_cast<std::uint64_t>(
+            bytes[bytes.size() - 8 + index]) << (index * 8);
+    if (storedChecksum != HashBytes(bytes.data(), bytes.size() - 8))
+        return Fail(error, "save file check failed; the file may be damaged");
+
+    bytes.resize(bytes.size() - 8);
+    ByteReader reader(bytes);
+    std::uint8_t signature[4]{};
+    std::uint32_t version = 0;
+    for (std::uint8_t &byte : signature)
+        if (!reader.U8(byte)) return Fail(error, "save file header is incomplete");
+    if (signature[0] != 'D' || signature[1] != '3' ||
+        signature[2] != 'S' || signature[3] != 'V' ||
+        !reader.U32(version) || version != SaveVersion)
+        return Fail(error, "save file format is not supported");
+
+    std::int32_t mapVersion = 0;
+    std::uint32_t wallCount = 0;
+    std::uint64_t layoutHash = 0;
+    if (!reader.String(mapName, 64) || mapName.empty() ||
+        !reader.I32(mapVersion) || !reader.U32(wallCount) ||
+        !reader.U64(layoutHash))
+        return Fail(error, "save file map information is invalid");
+
+    for (unsigned char character : mapName)
+        if (!std::isalnum(character) && character != '_' &&
+            character != '-' && character != '.')
+            return Fail(error, "save file map name is invalid");
+
+    if (error) error->clear();
+    return true;
 }
 
 bool Duke3DSaveSystem::Save(const BuildGameImports &imports,
