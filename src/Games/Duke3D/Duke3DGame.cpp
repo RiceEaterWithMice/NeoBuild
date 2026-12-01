@@ -341,7 +341,7 @@ bool Duke3DGame::StartGameplaySystems()
         !actors_.Initialize(*imports_, &sounds_) ||
         !pickups_.Initialize(*imports_) ||
         !interactions_.Initialize(*imports_) ||
-        !worldSimulation_.Initialize(*imports_, player_, interactions_) ||
+        !worldSimulation_.Initialize(*imports_, player_, interactions_, &sounds_) ||
         !worldObjects_.Initialize(*imports_, player_, worldSimulation_, actors_) ||
         !weapons_.Initialize(*imports_, player_, actors_, &worldObjects_, &sounds_) ||
         !scripts_.Initialize(*imports_, player_, interactions_))

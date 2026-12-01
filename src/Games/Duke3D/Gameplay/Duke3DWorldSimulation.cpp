@@ -17,13 +17,15 @@
 
 bool Duke3DWorldSimulation::Initialize(const BuildGameImports &imports,
                                        Duke3DPlayerController &player,
-                                       Duke3DWorldInteraction &interactions)
+                                       Duke3DWorldInteraction &interactions,
+                                          Duke3DSoundBank *sounds)
 {
     if (!imports.world || !imports.geometry) return false;
 
     imports_ = &imports;
     player_ = &player;
     interactions_ = &interactions;
+    sounds_ = sounds;
     rules_.clear();
     wallMotions_.clear();
     hazardCooldowns_.clear();
@@ -105,6 +107,7 @@ void Duke3DWorldSimulation::Shutdown() noexcept
     imports_ = nullptr;
     player_ = nullptr;
     interactions_ = nullptr;
+    sounds_ = nullptr;
     rules_.clear();
     wallMotions_.clear();
     hazardCooldowns_.clear();
@@ -265,7 +268,7 @@ void Duke3DWorldSimulation::FixedUpdate(double deltaSeconds)
         if (hazardCooldowns_[index] <= 0.0)
         {
             player_->Damage(rule.damage, Duke3DDamageType::Fire);
-            if (imports_->audio) imports_->audio->Play("player_pain");
+            if (sounds_) sounds_->Play("player_pain");
             hazardCooldowns_[index] = rule.interval;
         }
     }
