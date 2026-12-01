@@ -24,6 +24,7 @@ public:
         LoadGame,
         SaveGame,
         Options,
+        Help,
         Credits,
         ConfirmQuit
     };
