@@ -38,14 +38,14 @@ public:
     bool LoadGame(const std::string &path, std::string *error = nullptr);
 
 private:
-    bool LoadGameResources();
-    bool LoadStartingMap(const std::string &mapName);
+    bool LoadGameResources(std::string *error);
+    bool LoadStartingMap(const std::string &mapName, std::string *error);
     bool StartGameplaySystems();
     void ShutdownGameplaySystems() noexcept;
     bool StartMap(const std::string &mapName);
     void OpenMainMenu() noexcept;
     void PrepareMapSpritesForRendering() noexcept;
-    void LoadGameSounds();
+    bool LoadGameSounds(std::string *error);
     void RegisterConsoleCommands();
     void UnregisterConsoleCommands() noexcept;
     void ProcessInput(const BuildInputEvent &event);
