@@ -33,7 +33,7 @@ episode, then choose a skill level. The episode list groups maps named like
 entry in the list.
 
 The main menu also has **Continue Game** (loads `Saves/QUICK.SAV`), **Load
-Game** (eight numbered slots), **Options**, **Credits** and **Quit**. During a
+Game** (eight numbered slots), **Options**, **Help**, **Credits** and **Quit**. During a
 level, press `Escape` or `P` to open the pause menu. It can resume, restart,
 save, load, change options, return to the main menu or quit.
 
