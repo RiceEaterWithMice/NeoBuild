@@ -471,6 +471,145 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
 {
     if (!imports_ || !initialized_) return;
 
+    // The main menu and pause menu use the same input path. The active screen
+    // decides what Enter, Escape and the arrow keys do.
+    if (menu_.IsOpen())
+    {
+        const Duke3DMenuSystem::Action action = menu_.HandleInput(event);
+        switch (action)
+        {
+        case Duke3DMenuSystem::Action::Resume:
+            menu_.Close();
+            gameFlow_.Resume();
+            menuMessage_.clear();
+            imports_->view->SetMouseCapture(true);
+            break;
+        case Duke3DMenuSystem::Action::StartNewGame:
+        {
+            difficulty_ = menu_.GetSelectedDifficulty();
+            player_.GetMutableState().StartNewGame();
+            const std::string mapName = menu_.GetSelectedEpisodeMap();
+            if (StartMap(mapName))
+            {
+                menu_.Close();
+                gameFlow_.Reset();
+                menuMessage_.clear();
+                imports_->view->SetMouseCapture(true);
+            } else
+                menuMessage_ = "Could not start " + mapName;
+            break;
+        }
+        case Duke3DMenuSystem::Action::ContinueGame:
+        {
+            std::string error;
+            if (LoadGame(QuickSavePath, &error))
+            {
+                menu_.Close();
+                gameFlow_.Reset();
+                menuMessage_.clear();
+                scripts_.SetMessage("Game loaded.");
+                imports_->view->SetMouseCapture(true);
+            } else
+                menuMessage_ = "Continue failed: " + error;
+            break;
+        }
+        case Duke3DMenuSystem::Action::LoadSlot:
+        {
+            std::string savePath;
+            std::string error;
+            if (!Duke3DSaveSlots::GetPath(menu_.GetSelectedSlot(), savePath))
+            {
+                menuMessage_ = "That save slot is not valid.";
+                break;
+            }
+            if (LoadGame(savePath, &error))
+            {
+                menu_.Close();
+                gameFlow_.Reset();
+                menuMessage_.clear();
+                scripts_.SetMessage("Game loaded.");
+                imports_->view->SetMouseCapture(true);
+            } else
+                menuMessage_ = "Load failed: " + error;
+            break;
+        }
+        case Duke3DMenuSystem::Action::SaveSlot:
+        {
+            std::string savePath;
+            std::string error;
+            if (!sessionStarted_)
+            {
+                menuMessage_ = "Start a game before saving.";
+                break;
+            }
+            if (!Duke3DSaveSlots::GetPath(menu_.GetSelectedSlot(), savePath))
+            {
+                menuMessage_ = "That save slot is not valid.";
+                break;
+            }
+            menuMessage_ = SaveGame(savePath, &error)
+                ? "Game saved to slot " + std::to_string(menu_.GetSelectedSlot()) + "."
+                : "Save failed: " + error;
+            break;
+        }
+        case Duke3DMenuSystem::Action::RestartLevel:
+        {
+            if (!sessionStarted_) break;
+            const std::string currentMap = imports_->world->mapName;
+            player_.GetMutableState().PrepareRespawn();
+            if (StartMap(currentMap))
+            {
+                menu_.Close();
+                gameFlow_.Reset();
+                menuMessage_.clear();
+                imports_->view->SetMouseCapture(true);
+            } else
+                menuMessage_ = "Could not restart " + currentMap;
+            break;
+        }
+        case Duke3DMenuSystem::Action::ReturnToMainMenu:
+            OpenMainMenu();
+            break;
+        case Duke3DMenuSystem::Action::ToggleAlwaysRun:
+            settings_.alwaysRun = !settings_.alwaysRun;
+            player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
+                                       settings_.invertMouse);
+            menuMessage_ = settings_.Save(*imports_)
+                ? "Player settings saved." : "Could not save player settings.";
+            break;
+        case Duke3DMenuSystem::Action::ToggleInvertMouse:
+            settings_.invertMouse = !settings_.invertMouse;
+            player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
+                                       settings_.invertMouse);
+            menuMessage_ = settings_.Save(*imports_)
+                ? "Player settings saved." : "Could not save player settings.";
+            break;
+        case Duke3DMenuSystem::Action::SensitivityDown:
+            settings_.mouseSensitivity = std::max(0.1, settings_.mouseSensitivity - 0.1);
+            player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
+                                       settings_.invertMouse);
+            menuMessage_ = settings_.Save(*imports_)
+                ? "Player settings saved." : "Could not save player settings.";
+            break;
+        case Duke3DMenuSystem::Action::SensitivityUp:
+            settings_.mouseSensitivity = std::min(10.0, settings_.mouseSensitivity + 0.1);
+            player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
+                                       settings_.invertMouse);
+            menuMessage_ = settings_.Save(*imports_)
+                ? "Player settings saved." : "Could not save player settings.";
+            break;
+        case Duke3DMenuSystem::Action::Quit:
+            requestQuit_ = true;
+            break;
+        case Duke3DMenuSystem::Action::None:
+        default:
+            break;
+        }
+        return;
+    }
+
+    if (!sessionStarted_) return;
+
     if (episode_.GetStage() == Duke3DEpisodeSystem::Stage::Intermission)
     {
         if (event.type == BuildInputEventType::KeyDown && !event.repeat &&
@@ -509,90 +648,15 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
         return;
     }
 
-    if (gameFlow_.GetState() == Duke3DGameFlow::State::Paused)
-    {
-        const Duke3DMenuSystem::Action action = menu_.HandleInput(event);
-        switch (action)
-        {
-        case Duke3DMenuSystem::Action::Resume:
-            gameFlow_.Resume();
-            break;
-        case Duke3DMenuSystem::Action::RestartLevel:
-        {
-            const std::string currentMap = imports_->world->mapName;
-            player_.GetMutableState().PrepareRespawn();
-            if (StartMap(currentMap))
-            {
-                menu_.Close();
-                gameFlow_.Reset();
-            }
-            break;
-        }
-        case Duke3DMenuSystem::Action::SaveGame:
-        {
-            std::string error;
-            scripts_.SetMessage(SaveGame(QuickSavePath, &error)
-                ? "Game saved." : "Save failed: " + error);
-            break;
-        }
-        case Duke3DMenuSystem::Action::LoadGame:
-        {
-            std::string error;
-            if (LoadGame(QuickSavePath, &error))
-            {
-                gameFlow_.Reset();
-                menu_.Close();
-                scripts_.SetMessage("Game loaded.");
-            } else
-                scripts_.SetMessage("Load failed: " + error);
-            break;
-        }
-        case Duke3DMenuSystem::Action::ToggleAlwaysRun:
-            settings_.alwaysRun = !settings_.alwaysRun;
-            player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
-                                       settings_.invertMouse);
-            scripts_.SetMessage(settings_.Save(*imports_)
-                ? "Player settings saved." : "Could not save player settings.");
-            break;
-        case Duke3DMenuSystem::Action::ToggleInvertMouse:
-            settings_.invertMouse = !settings_.invertMouse;
-            player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
-                                       settings_.invertMouse);
-            scripts_.SetMessage(settings_.Save(*imports_)
-                ? "Player settings saved." : "Could not save player settings.");
-            break;
-        case Duke3DMenuSystem::Action::SensitivityDown:
-            settings_.mouseSensitivity = std::max(0.1, settings_.mouseSensitivity - 0.1);
-            player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
-                                       settings_.invertMouse);
-            scripts_.SetMessage(settings_.Save(*imports_)
-                ? "Player settings saved." : "Could not save player settings.");
-            break;
-        case Duke3DMenuSystem::Action::SensitivityUp:
-            settings_.mouseSensitivity = std::min(10.0, settings_.mouseSensitivity + 0.1);
-            player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
-                                       settings_.invertMouse);
-            scripts_.SetMessage(settings_.Save(*imports_)
-                ? "Player settings saved." : "Could not save player settings.");
-            break;
-        case Duke3DMenuSystem::Action::Quit:
-            requestQuit_ = true;
-            break;
-        case Duke3DMenuSystem::Action::None:
-        default:
-            break;
-        }
-        return;
-    }
-
     if (event.type == BuildInputEventType::KeyDown && !event.repeat &&
         (event.key == BuildKey::Escape || event.key == BuildKey::P))
     {
         if (gameFlow_.TogglePause())
         {
-            menu_.Open();
+            menu_.OpenPause();
             player_.ClearInputState();
             weapons_.ClearFireInput();
+            imports_->view->SetMouseCapture(false);
         }
         return;
     }
