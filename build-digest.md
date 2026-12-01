@@ -1,15 +1,15 @@
 # Build digest
 
-commit: 05b7a6324b48
+commit: 6c24ffdebee8
 
-- windows-x64-debug: failure
-- windows-x64-release: failure
-- windows-x86-debug: failure
-- windows-x86-release: failure
+- windows-x64-debug: success
+- windows-x64-release: success
+- windows-x86-debug: success
+- windows-x86-release: success
 
 ## windows-x64-debug
 
-status: failure
+status: success
 
 errors: 0
 warnings: 0 in 0 kinds
@@ -24,7 +24,7 @@ warnings: 0 in 0 kinds
 
 ## windows-x64-release
 
-status: failure
+status: success
 
 errors: 0
 warnings: 0 in 0 kinds
@@ -39,7 +39,7 @@ warnings: 0 in 0 kinds
 
 ## windows-x86-debug
 
-status: failure
+status: success
 
 errors: 0
 warnings: 0 in 0 kinds
@@ -54,7 +54,7 @@ warnings: 0 in 0 kinds
 
 ## windows-x86-release
 
-status: failure
+status: success
 
 errors: 0
 warnings: 0 in 0 kinds
