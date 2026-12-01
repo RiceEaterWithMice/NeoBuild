@@ -16,7 +16,8 @@ file(COPY Data DESTINATION "${CMAKE_BINARY_DIR}/Games/SampleGame")
 configure_file(game.json.in "${CMAKE_BINARY_DIR}/Games/SampleGame/game.json" @ONLY)
 
 if(BUILD_TESTING AND BUILD_ENGINE_BUILD_HOST)
-    add_test(NAME build_engine_host_help COMMAND BuildEngineHost --help)
+    add_test(NAME build_engine_host_help
+        COMMAND $<TARGET_FILE:BuildEngineHost> --help)
 endif()
 
 install(TARGETS SampleBuildGame RUNTIME DESTINATION Games/SampleGame LIBRARY DESTINATION Games/SampleGame)

@@ -57,7 +57,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          ctest --test-dir "build/${{ matrix.preset }}-${{ matrix.config }}" --timeout 20 --stop-on-failure --output-on-failure 2>&1 | tee -a ../build.log
+          ctest --test-dir "build/${{ matrix.preset }}-${{ matrix.config }}" --timeout 20 --stop-on-failure -V --output-on-failure 2>&1 | tee -a ../build.log
       - name: package source
         if: matrix.arch == 'x64' && matrix.config == 'release'
         shell: pwsh
