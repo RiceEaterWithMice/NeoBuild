@@ -26,3 +26,6 @@ The notes distinguish changes confirmed in the repository or GitHub, findings in
 - Rendering-fix CI: run 46753238353, successful on all four Windows configurations.
 
 For future work, update the relevant document whenever a significant decision, implementation, regression, test result, or remaining limitation changes.
+
+
+The documentation archive is proposed in [PR #7](https://github.com/RiceEaterWithMice/NeoBuild/pull/7) on branch docs/session-archive-and-project-memory. The initial archive commit is 5be176ad16dff0efbf42279d510b94d8d6626b68.
