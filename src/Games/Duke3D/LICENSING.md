@@ -22,8 +22,8 @@ reviewer can see what was consulted.
 
 The Duke3D archive also contains a separate BUILD editor source file named
 `SRC/BUILD.C`. Its header points to a separate `BUILDLIC.TXT` for its terms.
-The copy of the archive in the repository does not include that license file,
-so its terms cannot be checked from the supplied copy.
+The supplied source listing does not show that license file,
+so its terms cannot be checked from the material reviewed here.
 
 The Duke3D work in this branch does not copy code from `SRC/BUILD.C`. Do not
 copy, adapt or ship that file, or other Ken Silverman files with unclear terms,
