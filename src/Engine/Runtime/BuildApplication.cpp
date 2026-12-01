@@ -254,6 +254,7 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
 
             game.Update(deltaSeconds);
         }
+        if (audio) audio->Update();
 
         BuildGameFrameContext frame;
         frame.engine = &imports;

@@ -17,6 +17,7 @@
 #include "Gameplay/Duke3DSaveSystem.h"
 #include "Gameplay/Duke3DSaveSlots.h"
 #include "Gameplay/Duke3DReplaySystem.h"
+#include "Gameplay/Duke3DSoundBank.h"
 #include <SDK/BuildGame.h>
 
 #include <cstdint>
@@ -63,6 +64,7 @@ private:
     Duke3DScriptRuntime scripts_;
     Duke3DSaveSystem saveSystem_;
     Duke3DReplaySystem replay_;
+    Duke3DSoundBank sounds_;
     Duke3DHud hud_;
     std::size_t observedKillCount_ = 0;
     std::size_t observedPickupCount_ = 0;

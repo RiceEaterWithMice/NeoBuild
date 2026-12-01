@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Duke3DPlayerState.h"
+#include "Duke3DSoundBank.h"
 #include <SDK/BuildGame.h>
 
 #include <cstddef>
@@ -28,7 +29,8 @@ public:
     bool Initialize(const BuildGameImports &imports,
                     Duke3DPlayerController &player,
                     Duke3DActorSystem &actors,
-                    Duke3DWorldObjectSystem *worldObjects = nullptr);
+                    Duke3DWorldObjectSystem *worldObjects = nullptr,
+                    Duke3DSoundBank *sounds = nullptr);
     void Shutdown() noexcept;
     void HandleInput(const BuildInputEvent &event) noexcept;
     void FixedUpdate(double deltaSeconds);
@@ -118,6 +120,7 @@ private:
     void PlaySound(const std::string &name, const char *fallback = nullptr) noexcept;
 
     const BuildGameImports *imports_ = nullptr;
+    Duke3DSoundBank *sounds_ = nullptr;
     Duke3DPlayerController *player_ = nullptr;
     Duke3DActorSystem *actors_ = nullptr;
     Duke3DWorldObjectSystem *worldObjects_ = nullptr;

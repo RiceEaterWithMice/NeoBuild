@@ -321,24 +321,9 @@ bool Duke3DGame::LoadGameResources()
 
 void Duke3DGame::LoadGameSounds()
 {
-    if (!imports_ || !imports_->audio || !imports_->audio->IsAvailable()) return;
-
-    std::string soundText;
-    if (!Duke3DReadTextFile(*imports_, "DUKE3D.SOUNDS", soundText)) return;
-    std::istringstream input(soundText);
-    std::string line;
-    while (std::getline(input, line))
-    {
-        const std::size_t comment = line.find('#');
-        if (comment != std::string::npos) line.erase(comment);
-        std::istringstream row(line);
-        std::string name;
-        std::string path;
-        if (!(row >> name >> path)) continue;
-        if (!imports_->audio->LoadWav(name, path))
-            std::cout << "Duke3D: sound '" << name << "' could not be loaded from "
-                      << path << '\n';
-    }
+    if (!imports_) return;
+    if (!sounds_.Initialize(*imports_))
+        std::cout << "Duke3D: sound definitions could not be loaded\n";
 }
 
 bool Duke3DGame::LoadStartingMap(const std::string &mapName)
@@ -353,12 +338,12 @@ bool Duke3DGame::StartGameplaySystems()
     player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
                                settings_.invertMouse);
     if (!traversal_.Initialize(*imports_, player_) ||
-        !actors_.Initialize(*imports_) ||
+        !actors_.Initialize(*imports_, &sounds_) ||
         !pickups_.Initialize(*imports_) ||
         !interactions_.Initialize(*imports_) ||
         !worldSimulation_.Initialize(*imports_, player_, interactions_) ||
         !worldObjects_.Initialize(*imports_, player_, worldSimulation_, actors_) ||
-        !weapons_.Initialize(*imports_, player_, actors_, &worldObjects_) ||
+        !weapons_.Initialize(*imports_, player_, actors_, &worldObjects_, &sounds_) ||
         !scripts_.Initialize(*imports_, player_, interactions_))
     {
         ShutdownGameplaySystems();
@@ -403,6 +388,7 @@ void Duke3DGame::Shutdown() noexcept
     ShutdownGameplaySystems();
     episode_.Shutdown();
     replay_.Shutdown();
+    sounds_.Shutdown();
     pendingDemoName_.clear();
 
     if (imports_->art) imports_->art->Clear();
