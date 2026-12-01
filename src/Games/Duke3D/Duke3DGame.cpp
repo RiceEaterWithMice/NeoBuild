@@ -13,6 +13,8 @@
 #include <Resources/BuildFileSystem.h>
 
 #include <algorithm>
+#include <array>
+#include <initializer_list>
 #include <charconv>
 #include <cctype>
 #include <iostream>
@@ -42,6 +44,82 @@ bool ParsePositiveAmount(std::string_view text, std::int32_t &amount)
     const char *end = begin + text.size();
     const auto result = std::from_chars(begin, end, amount);
     return result.ec == std::errc{} && result.ptr == end && amount > 0;
+}
+
+bool RequireDuke3DTile(BuildAssetManager *assets, std::int32_t tileIndex,
+                       const std::string &source, std::string *error)
+{
+    if (!assets || tileIndex < 0 ||
+        static_cast<std::size_t>(tileIndex) >= BuildMaxTiles)
+    {
+        if (error) *error = source + " references invalid ART tile " +
+            std::to_string(tileIndex);
+        return false;
+    }
+
+    const BuildTile *tile = assets->GetTile(static_cast<std::size_t>(tileIndex));
+    if (!tile || tile->width == 0 || tile->height == 0 ||
+        static_cast<std::uint64_t>(tile->width) * tile->height != tile->pixels.size())
+    {
+        if (error) *error = source + " requires missing or invalid ART tile " +
+            std::to_string(tileIndex);
+        return false;
+    }
+    return true;
+}
+
+bool ValidateDuke3DModuleTiles(BuildAssetManager *assets, std::string *error)
+{
+    static constexpr std::array<std::int32_t, 25> RequiredTiles = {
+        2456, 2457, 2499, 2503,
+        2462, 2472, 2473, 2474, 2475, 2476, 2477, 2478, 2479, 2480, 2481,
+        30, 31, 33, 2460, 2469, 2467, 2468, 2461, 2463, 2471
+    };
+    for (const std::int32_t tile : RequiredTiles)
+        if (!RequireDuke3DTile(assets, tile, "Duke3D menu/HUD", error)) return false;
+    return RequireDuke3DTile(assets, 2523, "Duke3D crosshair", error);
+}
+
+bool ValidateDuke3DMapTiles(const BuildWorld &world, BuildAssetManager *assets,
+                            std::string *error)
+{
+    const auto validate = [&](std::int32_t tile, const char *source)
+    {
+        return tile < 0 || RequireDuke3DTile(assets, tile, source, error);
+    };
+
+    for (std::size_t index = 0; index < world.sectors.size(); ++index)
+    {
+        const BuildSector &sector = world.sectors[index];
+        if (!validate(sector.ceilingTexture, "Map ceiling") ||
+            !validate(sector.floorTexture, "Map floor"))
+        {
+            if (error && !error->empty())
+                *error += " (sector " + std::to_string(index) + ")";
+            return false;
+        }
+    }
+    for (std::size_t index = 0; index < world.walls.size(); ++index)
+    {
+        const BuildWall &wall = world.walls[index];
+        if (!validate(wall.texture, "Map wall") ||
+            !validate(wall.overTexture, "Map masked wall"))
+        {
+            if (error && !error->empty())
+                *error += " (wall " + std::to_string(index) + ")";
+            return false;
+        }
+    }
+    for (std::size_t index = 0; index < world.sprites.size(); ++index)
+    {
+        if (!validate(world.sprites[index].texture, "Map sprite"))
+        {
+            if (error && !error->empty())
+                *error += " (sprite " + std::to_string(index) + ")";
+            return false;
+        }
+    }
+    return true;
 }
 
 void ConfigureDuke3DParallaxSky(BuildWorld &world) noexcept
@@ -122,12 +200,19 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
     }
     imports.world->Reset();
 
-    if (!LoadGameResources())
+    std::string resourceError;
+    if (!LoadGameResources(&resourceError))
     {
+        std::cerr << "Duke3D: " << resourceError << '\n';
         Shutdown();
         return false;
     }
-    LoadGameSounds();
+    if (!LoadGameSounds(&resourceError))
+    {
+        std::cerr << "Duke3D: " << resourceError << '\n';
+        Shutdown();
+        return false;
+    }
     std::string settingsError;
     if (!settings_.Load(*imports_, &settingsError))
     {
@@ -357,37 +442,49 @@ void Duke3DGame::UnregisterConsoleCommands() noexcept
     imports_->console->UnregisterCommand("duke_give_ammo");
 }
 
-bool Duke3DGame::LoadGameResources()
+bool Duke3DGame::LoadGameResources(std::string *error)
 {
-    if (!imports_) return false;
+    if (!imports_)
+    {
+        if (error) *error = "game imports are not available";
+        return false;
+    }
 
-    // The game can use a GRP archive or the same files placed loose in Data.
-    if (!imports_->fileSystem->MountGroupArchive("DUKE3D.GRP"))
-        std::cout << "Duke3D: DUKE3D.GRP was not found; checking loose data files\n";
+    // A GRP is only a container choice; the same required files may be loose.
+    imports_->fileSystem->MountGroupArchive("DUKE3D.GRP");
 
     std::string episodeError;
     if (!episode_.Initialize(*imports_, &episodeError))
     {
-        std::cerr << "Duke3D: episode configuration is invalid: "
-                  << episodeError << '\n';
+        if (error) *error = "invalid DUKE3D.EPISODE: " + episodeError;
         return false;
     }
     if (!episode_.GetStartMap().empty()) startingMap_ = episode_.GetStartMap();
 
     if (!imports_->assets->LoadTables("TABLES.DAT"))
-        std::cout << "Duke3D: TABLES.DAT was not found; engine defaults will be used\n";
+    {
+        if (error) *error = "required asset TABLES.DAT is missing or invalid";
+        return false;
+    }
     if (!imports_->palette->LoadPaletteData("PALETTE.DAT"))
-        std::cout << "Duke3D: PALETTE.DAT was not found; engine defaults will be used\n";
+    {
+        if (error) *error = "required asset PALETTE.DAT is missing or invalid";
+        return false;
+    }
     if (!imports_->palette->LoadLookupPalettes("LOOKUP.DAT"))
-        std::cout << "Duke3D: LOOKUP.DAT was not found; alternate palettes are unavailable\n";
+    {
+        if (error) *error = "required asset LOOKUP.DAT is missing or invalid";
+        return false;
+    }
     imports_->palette->SetBrightness(15);
 
     if (!imports_->art->LoadArchives("TILES000.ART"))
     {
-        std::cerr << "Duke3D: unable to load the ART tile archives\n"
-                  << "Place the original Duke3D data files in Games/Duke3D/Data\n";
+        if (error) *error = "required ART archive TILES000.ART is missing or invalid";
         return false;
     }
+    if (!ValidateDuke3DModuleTiles(imports_->assets, error))
+        return false;
 
     // Keep the title screen clear. The first map is loaded only when the
     // player chooses New Game or opens a save from the menu.
@@ -403,27 +500,32 @@ bool Duke3DGame::LoadGameResources()
     world.camera.sector = -1;
     world.parallaxTileBits = 0;
     imports_->view->SetCamera(world.camera);
+    if (error) error->clear();
     return true;
 }
 
-void Duke3DGame::LoadGameSounds()
+bool Duke3DGame::LoadGameSounds(std::string *error)
 {
-    if (!imports_) return;
-    if (!sounds_.Initialize(*imports_))
-        std::cout << "Duke3D: sound definitions could not be loaded\n";
+    return imports_ && sounds_.Initialize(*imports_, error);
 }
 
-bool Duke3DGame::LoadStartingMap(const std::string &mapName)
+bool Duke3DGame::LoadStartingMap(const std::string &mapName, std::string *error)
 {
     if (!imports_ || !imports_->maps || !imports_->maps->Load(mapName))
+    {
+        if (error) *error = "required map asset '" + mapName + "' is missing or invalid";
         return false;
+    }
 
     BuildWorld &world = *imports_->world;
+    if (!ValidateDuke3DMapTiles(world, imports_->assets, error))
+        return false;
     world.camera.horizon = 100;
     world.camera.fieldOfView = 90.0;
     ConfigureDuke3DParallaxSky(world);
     imports_->view->SetCamera(world.camera);
     PrepareMapSpritesForRendering();
+    if (error) error->clear();
     return true;
 }
 
@@ -490,13 +592,28 @@ bool Duke3DGame::StartMap(const std::string &mapName)
     const std::string requestedMap = mapName;
     ShutdownGameplaySystems();
     sessionStarted_ = false;
-    if (!LoadStartingMap(requestedMap)) return false;
-    if (!StartGameplaySystems()) return false;
+    std::string error;
+    if (!LoadStartingMap(requestedMap, &error))
+    {
+        std::cerr << "Duke3D: " << error << '\n';
+        requestQuit_ = true;
+        return false;
+    }
+    if (!StartGameplaySystems())
+    {
+        std::cerr << "Duke3D: gameplay systems could not be initialized\n";
+        requestQuit_ = true;
+        return false;
+    }
+    if (!sounds_.PlayMusic(imports_->world->mapName, &error))
+    {
+        std::cerr << "Duke3D: " << error << '\n';
+        ShutdownGameplaySystems();
+        requestQuit_ = true;
+        return false;
+    }
     episode_.BeginLevel(imports_->world->mapName);
     scripts_.TriggerMapStart();
-    if (!sounds_.PlayMusic(imports_->world->mapName))
-        std::cout << "Duke3D: no valid MIDI track configured for "
-                  << imports_->world->mapName << " in DUKE3D.MUSIC\n";
     showAutomap_ = false;
     sessionStarted_ = true;
     return true;
