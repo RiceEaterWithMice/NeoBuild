@@ -381,8 +381,10 @@ the original CON bytecode. Original game assets are not distributed here.
   change settings, return to the main menu or quit.
 - The HUD uses the Duke3D ART status-bar, digital-number, inventory-icon and
   weapon-view tile numbers. Missing ART tiles are simply not drawn.
-- Standard enemy and pickup tile numbers have simple built-in starter rules.
-  The optional data files can replace those rules for a particular game setup.
+- Standard Duke3D enemy and pickup tile numbers have built-in starter rules,
+  including sharks, recon craft, tanks, turrets, first-aid kits, ammunition and
+  palette-colored access cards. The optional data files can replace those
+  rules for a particular game setup.
 - Relative mouse capture is enabled during play and released for menus and the
   ImGui console. Common editor/control markers are hidden with BUILD's existing
   invisible-sprite flag.
