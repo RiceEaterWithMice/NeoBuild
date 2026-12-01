@@ -330,6 +330,29 @@ bool BuildPlatform::MakeGraphicsContextCurrent()
 #endif
 }
 
+bool BuildPlatform::SetMouseCapture(bool captured)
+{
+#if defined(BUILD_ENGINE_HAS_SDL2)
+    if (!window_) return false;
+    SDL_Window *window = static_cast<SDL_Window *>(window_);
+    if (captured)
+    {
+        if (SDL_SetRelativeMouseMode(SDL_TRUE) != 0) return false;
+        SDL_SetWindowGrab(window, SDL_TRUE);
+        SDL_ShowCursor(SDL_DISABLE);
+    } else
+    {
+        SDL_SetRelativeMouseMode(SDL_FALSE);
+        SDL_SetWindowGrab(window, SDL_FALSE);
+        SDL_ShowCursor(SDL_ENABLE);
+    }
+    return true;
+#else
+    (void)captured;
+    return false;
+#endif
+}
+
 bool BuildPlatform::HasWindow() const noexcept { return window_ != nullptr; }
 bool BuildPlatform::IsHeadless() const noexcept { return headless_; }
 bool BuildPlatform::IsRunning() const noexcept { return running_; }
