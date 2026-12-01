@@ -426,8 +426,8 @@ static void TestActorsWeaponsAndPickups()
     weapons.FixedUpdate(1.0 / 60.0);
     Require(weapons.GetActiveProjectileCount() == 1,
             "RPG launches a timed projectile");
-    Require(player.GetState().GetAmmo(Duke3DAmmo::Rockets) == 0,
-            "RPG launch spends one rocket");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Rockets) == 50,
+            "RPG launch spends one rocket from the built-in rocket-ammo pickup");
 
     weapons.Shutdown();
     pickups.Shutdown();
