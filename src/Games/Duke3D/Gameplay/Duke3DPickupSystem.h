@@ -24,6 +24,7 @@ struct Duke3DPickupDefinition
     Duke3DPickupKind kind = Duke3DPickupKind::Health;
     std::int32_t amount = 0;
     std::int32_t item = 0;
+    bool keycardFromSpritePalette = false;
 };
 
 class Duke3DPickupSystem final
@@ -38,6 +39,7 @@ public:
 
 private:
     bool ApplyPickup(const Duke3DPickupDefinition &definition,
+                     std::uint8_t spritePalette,
                      Duke3DPlayerController &player) const;
     void HideSprite(std::size_t index) noexcept;
 
