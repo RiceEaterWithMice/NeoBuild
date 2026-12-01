@@ -22,7 +22,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
-#include <iostream>
 #include <memory>
 #include <vector>
 #include <thread>
@@ -59,18 +58,13 @@ static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
     assert(exports.maps != nullptr);
     assert(exports.geometry != nullptr);
     assert(exports.sprites != nullptr);
-#if !defined(BUILD_ENGINE_HAS_OPENGL_RENDERER)
     assert(exports.renderer == nullptr);
-#else
-    assert(exports.renderer != nullptr);
-#endif
     assert(exports.network != nullptr);
     assert(exports.input != nullptr);
     assert(exports.console != nullptr);
     assert(exports.debugOverlay != nullptr);
     assert(exports.audio != nullptr);
 
-    std::cerr << "[ownership-test] world setup\n";
     BuildWorld &world = engine.GetWorld();
     world.sectors.push_back(BuildSector{ 0, 4, -100, 100 });
     world.walls = {
@@ -80,7 +74,6 @@ static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
         BuildWall{ 0, 10, 0 }
     };
 
-    std::cerr << "[ownership-test] mirror checks\n";
     assert(exports.mirrors != nullptr);
     std::uint64_t mirrorId = 0;
     assert(exports.mirrors->AddSurface(0, mirrorId, 0.8f, 0.75f));
@@ -101,12 +94,10 @@ static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
     assert(!exports.mirrors->IsMirrorWall(0));
     assert(!exports.mirrors->AddSurface(99, mirrorId));
 
-    std::cerr << "[ownership-test] geometry checks\n";
     assert(exports.geometry->IsInsideSector(0, BuildVector2{ 5.0, 5.0 }));
     assert(!exports.geometry->IsInsideSector(0, BuildVector2{ 15.0, 5.0 }));
     assert(exports.geometry->FindSector(BuildVector2{ 5.0, 5.0 }) == 0);
 
-    std::cerr << "[ownership-test] sprite checks\n";
     BuildSprite sprite;
     sprite.sector = 0;
     const std::int32_t spriteIndex = exports.sprites->Create(sprite);
@@ -115,7 +106,6 @@ static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
     assert(exports.sprites->Destroy(0));
     assert(exports.sprites->Get(0) == nullptr);
 
-    std::cerr << "[ownership-test] tile checks\n";
     BuildTile tile;
     tile.width = 2;
     tile.height = 2;
@@ -123,12 +113,10 @@ static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
     assert(exports.assets->StoreTile(0, std::move(tile)));
     assert(exports.assets->GetTile(0)->pixels.size() == 4);
 
-    std::cerr << "[ownership-test] palette checks\n";
     std::array<std::uint8_t, 768> palette{};
     palette[3] = 255;
     assert(exports.palette->SetBasePalette(palette));
     assert(exports.palette->FindNearestColor(255, 0, 0) == 1);
-    std::cerr << "[ownership-test] complete\n";
 }
 
 
@@ -559,14 +547,12 @@ static void TestPaletteFiles(BuildEngine &engine, const std::filesystem::path &d
     }
 
     BuildPaletteManager *palette = engine.GetExports().palette;
-    std::cerr << "[palette-test] LoadPaletteData\n";
     assert(palette->LoadPaletteData(palettePath));
     assert(palette->GetShadeCount() == 2);
     assert(palette->HasShadeTables());
     assert(palette->GetShadeColor(1, 0) == 9);
     assert(engine.GetWorld().translucencyTable[0] == 123);
     assert(palette->GetLookup(0) != nullptr);
-    std::cerr << "[palette-test] LoadLookupPalettes\n";
     assert(palette->LoadLookupPalettes(lookupPath));
     assert(palette->GetAlternatePaletteCount() == 1);
     const auto *alternate = palette->GetAlternatePalette(0);
@@ -599,7 +585,6 @@ static void TestPaletteFiles(BuildEngine &engine, const std::filesystem::path &d
         assert(file.good());
     }
     const std::uint8_t paletteBeforeFailure = engine.GetWorld().basePalette[0];
-    std::cerr << "[palette-test] reject truncated palette\n";
     assert(!palette->LoadPaletteData(truncatedPalettePath));
     assert(engine.GetWorld().basePalette[0] == paletteBeforeFailure);
 
@@ -612,7 +597,6 @@ static void TestPaletteFiles(BuildEngine &engine, const std::filesystem::path &d
                    static_cast<std::streamsize>(malformedLookup.size()));
         assert(file.good());
     }
-    std::cerr << "[palette-test] reject malformed lookup\n";
     assert(!palette->LoadLookupPalettes(malformedLookupPath));
     assert(palette->GetAlternatePaletteCount() == 1);
     assert(palette->SetBrightness(15));
@@ -630,7 +614,6 @@ static void TestPaletteFiles(BuildEngine &engine, const std::filesystem::path &d
                    static_cast<std::streamsize>(tables.size()));
         assert(file.good());
     }
-    std::cerr << "[palette-test] LoadTables\n";
     assert(engine.GetExports().assets->LoadTables(tablesPath));
     assert(engine.GetWorld().palette[21u * 3u] == 10);
 }
@@ -1235,64 +1218,39 @@ static void TestLongStepStaysInsideRoom(BuildEngine &engine)
 
 int main()
 {
-    std::cerr << "[engine-tests] enter main\n";
     auto first = std::make_unique<BuildEngine>();
-    std::cerr << "[engine-tests] first engine constructed\n";
     auto second = std::make_unique<BuildEngine>();
-    std::cerr << "[engine-tests] second engine constructed\n";
     assert(first->ConfigureRenderer(nullptr));
-    std::cerr << "[engine-tests] first renderer configured\n";
     assert(second->ConfigureRenderer(nullptr));
-    std::cerr << "[engine-tests] second renderer configured\n";
     assert(first->Initialize());
-    std::cerr << "[engine-tests] first engine initialized\n";
     assert(second->Initialize());
-    std::cerr << "[engine-tests] second engine initialized\n";
     assert(&first->GetWorld() != &second->GetWorld());
-    std::cerr << "[engine-tests] engine worlds checked\n";
 
     TestEngineOwnershipAndGeometry(*first);
-    std::cerr << "[engine-tests] TestVoxelAssets\n";
     TestVoxelAssets(*first);
-    std::cerr << "[engine-tests] TestTimerScheduler\n";
     TestTimerScheduler(*first);
-    std::cerr << "[engine-tests] TestOverlayAndTileOperations\n";
     TestOverlayAndTileOperations(*first);
-    std::cerr << "[engine-tests] TestInputSystem\n";
     TestInputSystem(*first);
-    std::cerr << "[engine-tests] TestConsole\n";
     TestConsole(*first);
-    std::cerr << "[engine-tests] TestReliableUdpNetwork\n";
     TestReliableUdpNetwork();
-    std::cerr << "[engine-tests] TestGroupArchives\n";
     TestGroupArchives(*first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
-    std::cerr << "[engine-tests] TestCaseInsensitiveLookup\n";
     TestCaseInsensitiveLookup(*first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
-    std::cerr << "[engine-tests] TestLzwBlocksAndRecordStreams\n";
     TestLzwBlocksAndRecordStreams();
-    std::cerr << "[engine-tests] TestGeometryUtilities\n";
     TestGeometryUtilities();
-    std::cerr << "[engine-tests] TestGameManifest\n";
     TestGameManifest(std::filesystem::temp_directory_path() / "build_engine_game_manifest_tests");
 
     auto collisionEngine = std::make_unique<BuildEngine>();
     assert(collisionEngine->ConfigureRenderer(nullptr));
     assert(collisionEngine->Initialize());
-    std::cerr << "[engine-tests] TestPortalVisibilityAndCollision\n";
     TestPortalVisibilityAndCollision(*collisionEngine);
-    std::cerr << "[engine-tests] TestLongStepStaysInsideRoom\n";
     TestLongStepStaysInsideRoom(*collisionEngine);
     collisionEngine->Shutdown();
 
     const std::filesystem::path directory = std::filesystem::temp_directory_path() / "build_engine_v2_tests";
     std::filesystem::create_directories(directory);
-    std::cerr << "[engine-tests] TestViewRendererIntegration\n";
     TestViewRendererIntegration(directory);
-    std::cerr << "[engine-tests] TestArtArchive\n";
     TestArtArchive(*first, directory);
-    std::cerr << "[engine-tests] TestPaletteFiles\n";
     TestPaletteFiles(*first, directory);
-    std::cerr << "[engine-tests] TestMapRoundTripAndPreservedAssets\n";
     TestMapRoundTripAndPreservedAssets(*first, directory);
 
     assert(first->GetExports().cache->Insert("test", std::vector<std::uint8_t>{ 1, 2, 3 }));
