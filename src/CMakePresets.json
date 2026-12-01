@@ -19,7 +19,7 @@
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "CMAKE_PREFIX_PATH": "${sourceDir}/ThirdParty",
-        "BUILD_ENGINE_ENABLE_TESTING": "ON"
+        "BUILD_TESTING": "ON"
       }
     },
     {

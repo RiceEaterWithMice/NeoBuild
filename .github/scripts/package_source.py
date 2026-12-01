@@ -33,9 +33,14 @@ def main() -> int:
 
     # The repository also stores an older full-project archive. The current
     # tracked files are the source of truth, so avoid nesting that archive.
+    excluded_paths = {
+        "MyEngineUpdated.zip",
+        "build-digest.md",
+        "build-windows.log",
+    }
     tracked_paths = [
         path for path in tracked_paths
-        if path.as_posix() != "MyEngineUpdated.zip"
+        if path.as_posix() not in excluded_paths
     ]
 
     with zipfile.ZipFile(

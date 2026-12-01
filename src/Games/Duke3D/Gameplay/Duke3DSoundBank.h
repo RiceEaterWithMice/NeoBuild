@@ -2,6 +2,7 @@
 
 #include <Audio/BuildAudio.h>
 #include <SDK/BuildGame.h>
+#include <Resources/BuildFileSystem.h>
 
 #include <cstdint>
 #include <sstream>
@@ -38,7 +39,12 @@ public:
 
             const BuildSoundId sound = audio_->LoadSoundFile(path);
             if (sound >= 0)
+            {
+                const auto previous = sounds_.find(name);
+                if (previous != sounds_.end())
+                    audio_->UnloadSound(previous->second);
                 sounds_[name] = sound;
+            }
         }
         return true;
     }
