@@ -114,10 +114,8 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
     initialized_ = true;
     RegisterConsoleCommands();
 
-    const BuildWorld &world = *imports.world;
-    std::cout << "Duke3D " << Duke3DGameVersion << " ready: "
-              << world.mapName << " (" << world.sectors.size() << " sectors, "
-              << world.walls.size() << " walls). Select NEW GAME to start.\n";
+    std::cout << "Duke3D " << Duke3DGameVersion << " ready. First map: "
+              << startingMap_ << ". Select NEW GAME to start.\n";
     return true;
 }
 
@@ -329,17 +327,19 @@ bool Duke3DGame::LoadGameResources()
         return false;
     }
 
-    if (!LoadStartingMap(startingMap_))
-    {
-        std::cerr << "Duke3D: unable to load " << startingMap_ << "\n"
-                  << "Place the original map files or DUKE3D.GRP in Games/Duke3D/Data\n";
-        return false;
-    }
-
+    // Keep the title screen clear. The first map is loaded only when the
+    // player chooses New Game or opens a save from the menu.
     BuildWorld &world = *imports_->world;
+    world.sectors.clear();
+    world.walls.clear();
+    world.sprites.clear();
+    world.mapName.clear();
+    world.camera = {};
+    world.camera.position = { 0.0, 0.0, 0.0 };
     world.camera.horizon = 100;
     world.camera.fieldOfView = 90.0;
-    world.parallaxTileBits = 8;
+    world.camera.sector = -1;
+    world.parallaxTileBits = 0;
     imports_->view->SetCamera(world.camera);
     return true;
 }
@@ -355,6 +355,12 @@ bool Duke3DGame::LoadStartingMap(const std::string &mapName)
 {
     if (!imports_ || !imports_->maps || !imports_->maps->Load(mapName))
         return false;
+
+    BuildWorld &world = *imports_->world;
+    world.camera.horizon = 100;
+    world.camera.fieldOfView = 90.0;
+    world.parallaxTileBits = 8;
+    imports_->view->SetCamera(world.camera);
     PrepareMapSpritesForRendering();
     return true;
 }
