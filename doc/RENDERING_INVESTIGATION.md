@@ -212,18 +212,26 @@ The previous ConfigureCamera applied a rotation about the global X axis after ya
 
 The portal projector and parallax sky already use the same horizon value as a screen-space vertical offset, so the off-axis frustum keeps those systems aligned. Mouse Y input already updates camera.horizon in Duke3DPlayerController::UpdateLook; this change makes the renderer honor that value without rolling the world around a fixed axis.
 
-## 13. HUD visibility independent of ART readout tiles
+## 13. HUD assets are required
 
-The existing HUD draws tile-based health/ammo numbers, but the screenshots show the bottom bar with several blank or unreadable fields. The follow-up retains the artwork and adds compact text readouts containing:
-
-- health, armor, current weapon, current ammo, lives, and score;
-- all supported ammunition pools;
-- inventory item counts and red/blue/yellow keycard state.
-
-This is a fallback readout, not a claim that the original Duke3D status-bar artwork/layout is now pixel-perfect. The exact tile IDs, palette/shade values, and alignment still need comparison with the user's ART set.
+The temporary text-only status fallback was removed. The Duke3D module now requires its menu/HUD ART tiles, including the status bar, number set, inventory icons, keycard, crosshair, menu artwork, and weapon idle/fire frames. The tile set is validated before play; a missing or invalid tile is fatal rather than silently skipped or replaced with text. This makes the module's asset dependency explicit, but does not claim that the current HUD layout is pixel-perfect.
 
 ## 14. Map music wiring
 
 The game loop and game flow were inspected before treating the map as paused. BuildApplication calls the game fixed-update/update paths, StartMap initializes the player/actors/weapons/scripts/world systems, and Duke3DGameFlow::Reset sets its state to Playing. No source path was found that automatically paused these systems after map startup.
 
-A different gap was confirmed in audio: Duke3DSoundBank loaded effects, but the Duke3D game module did not call BuildAudio::Music().Play for a level. The follow-up adds an optional DUKE3D.MUSIC manifest mapping map names to MIDI paths and ties playback to map start, pause, resume, and return to the main menu. The format is described in DUKE3D_MUSIC.md. No track mapping was inferred from screenshots.
+A different gap was confirmed in audio: Duke3DSoundBank loaded effects, but the Duke3D game module did not call BuildAudio::Music().Play for a level. The follow-up adds required DUKE3D.SOUNDS and DUKE3D.MUSIC manifests. Every declared WAV and MIDI path is checked at initialization, required sound aliases are verified, and a map without a track fails to start. Playback is tied to map start, pause, resume, and return to the main menu. The format is described in DUKE3D_MUSIC.md. No track mapping was inferred from screenshots.
+
+
+## 15. Strict missing-asset behavior
+
+The follow-up removes the Duke3D module's silent asset substitutions and missing-art skips:
+
+- TABLES.DAT, PALETTE.DAT, LOOKUP.DAT, TILES000.ART, DUKE3D.SOUNDS and DUKE3D.MUSIC are required at module startup.
+- Sound aliases and their WAV files are loaded and verified before the main menu opens. No generic weapon-fire alias substitutes for a missing specific sound.
+- Every MIDI path declared by DUKE3D.MUSIC is checked before the game opens; the map being started must have a corresponding entry.
+- The main-menu, HUD and weapon presentation tiles are validated before play.
+- Map wall, sector and sprite ART references are validated immediately after map load. A missing texture prevents the map from starting.
+- Menu/HUD draw helpers now treat missing required tiles as fatal instead of silently omitting those elements. The temporary text HUD fallback has been removed.
+
+DUKE3D.GRP itself is still optional because the engine supports loose-file data directories. Missing a particular required file is fatal regardless of whether the user supplies a GRP or loose files. Optional game-rule configuration files remain optional; they are configuration overrides, not substitute artwork/audio.
