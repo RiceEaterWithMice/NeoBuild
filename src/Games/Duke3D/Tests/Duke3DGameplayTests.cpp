@@ -553,6 +553,44 @@ static void TestActorStateMachine()
     engine.Shutdown();
 }
 
+static void TestBuiltInActorTileMappings()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
+    Require(engine.Initialize(), "engine initializes for built-in actor test");
+
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    const std::int32_t shark = imports.sprites->Create(
+        BuildSprite{ { 700.0, 0.0, 8192.0 }, 0, 1, 1550 });
+    const std::int32_t recon = imports.sprites->Create(
+        BuildSprite{ { 1100.0, 0.0, 8192.0 }, 0, 1, 1960 });
+    const std::int32_t tank = imports.sprites->Create(
+        BuildSprite{ { 1500.0, 0.0, 8192.0 }, 0, 1, 1975 });
+    const std::int32_t turret = imports.sprites->Create(
+        BuildSprite{ { 1900.0, 0.0, 8192.0 }, 0, 1, 2360 });
+    Require(shark >= 0 && recon >= 0 && tank >= 0 && turret >= 0,
+            "built-in enemy test sprites are created");
+
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes with its built-in tile rules");
+    Require(actors.IsActor(static_cast<std::size_t>(shark)),
+            "Duke3D shark tile is recognized as an actor");
+    Require(actors.IsActor(static_cast<std::size_t>(recon)),
+            "Duke3D recon tile is recognized as an actor");
+    Require(actors.IsActor(static_cast<std::size_t>(tank)),
+            "Duke3D tank tile is recognized as an actor");
+    Require(actors.IsActor(static_cast<std::size_t>(turret)),
+            "Duke3D rotating gun tile is recognized as an actor");
+    Require(actors.GetLivingActorCount() == 4,
+            "all built-in enemy sprites enter the actor system");
+
+    actors.Shutdown();
+    engine.Shutdown();
+}
+
 static void TestWeaponAndInventoryFramework()
 {
     BuildEngine engine;
@@ -1717,6 +1755,7 @@ int main()
     TestTraversalRules();
     TestActorsWeaponsAndPickups();
     TestActorStateMachine();
+    TestBuiltInActorTileMappings();
     TestWeaponAndInventoryFramework();
     TestTaggedWorldInteraction();
     TestScriptRuntime();
