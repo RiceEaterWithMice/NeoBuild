@@ -209,12 +209,8 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
                 quitRequested_ = true;
                 break;
             }
-            if (!overlayConsumed && event.type == BuildInputEventType::KeyDown &&
-                (event.key == BuildKey::Escape || event.keyCode == 27))
-            {
-                quitRequested_ = true;
-                break;
-            }
+            // Escape belongs to the active game. The host only quits for a window-close
+            // event or an explicit quit request from the game.
             if (event.type == BuildInputEventType::WindowResized && view &&
                 event.width > 0 && event.height > 0)
             {
