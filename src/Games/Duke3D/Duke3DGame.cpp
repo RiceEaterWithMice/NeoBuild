@@ -50,24 +50,26 @@ void ConfigureDuke3DParallaxSky(BuildWorld &world) noexcept
     world.parallaxTileBits = 3;
     world.parallaxYScale = 32768;
 
+    const auto isBackdropTile = [](std::int16_t tile)
+    {
+        return tile == 78 || tile == 80 || tile == 84 || tile == 89;
+    };
     std::int16_t skyTile = -1;
     for (const BuildSector &sector : world.sectors)
     {
-        if ((sector.ceilingFlags & 1u) != 0)
-        {
+        if ((sector.ceilingFlags & 1u) == 0 || sector.ceilingTexture < 0) continue;
+        if (skyTile < 0) skyTile = sector.ceilingTexture;
+        if (isBackdropTile(sector.ceilingTexture))
             skyTile = sector.ceilingTexture;
-            if (skyTile >= 0) break;
-        }
     }
     if (skyTile < 0)
     {
         for (const BuildSector &sector : world.sectors)
         {
-            if ((sector.floorFlags & 1u) != 0)
-            {
+            if ((sector.floorFlags & 1u) == 0 || sector.floorTexture < 0) continue;
+            if (skyTile < 0) skyTile = sector.floorTexture;
+            if (isBackdropTile(sector.floorTexture))
                 skyTile = sector.floorTexture;
-                if (skyTile >= 0) break;
-            }
         }
     }
 
