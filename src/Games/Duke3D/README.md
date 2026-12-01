@@ -22,34 +22,44 @@ build/bin/BuildEngine --game build/Games/Duke3D/game.json
 ```
 
 On Windows, use the matching Visual Studio build directory and executable.
-The current loader expects `DUKE3D.GRP` or loose game files, a readable
-`TILES000.ART` archive set and the starting map `E1L1.MAP`.
+The current loader expects `DUKE3D.GRP` or loose game files and a
+readable `TILES000.ART` archive set. The default New Game map is `E1L1.MAP`;
+a `DUKE3D.EPISODE` file can define a different start map and episode list.
 
-## Controls
+## Menus and controls
+
+The module opens at the Duke3D main menu. Choose **New Game**, select an
+episode, then choose a skill level. The episode list groups maps named like
+`E1L1.MAP`, `E2L1.MAP` and so on. Maps with custom names appear as their own
+entry in the list.
+
+The main menu also has **Continue Game** (loads `Saves/QUICK.SAV`), **Load
+Game** (eight numbered slots), **Options**, **Help**, **Credits** and **Quit**. During a
+level, press `Escape` or `P` to open the pause menu. It can resume, restart,
+save, load, change options, return to the main menu or quit.
 
 - `W`, `A`, `S`, `D` or arrow keys: move and turn
-- Mouse: look around
+- Mouse: look around; the game captures the mouse while playing and releases it in menus
 - `Shift`: move faster
-- `Ctrl`: move slower
-- `Space`: jump, or rise while the jetpack is active
-- `Ctrl`: slow down on the ground, or descend while the jetpack is active
-- `Left mouse button`: fire
+- `Ctrl`: crouch or descend while the jetpack is active
+- `Space`: jump or rise while the jetpack is active
+- Left mouse button: fire
 - `1` through `0`: select kick, pistol, shotgun, chaingun, RPG, pipe bomb, shrinker, devastator, trip mine or freeze ray
 - `-`: select the expander
 - Mouse wheel: cycle owned and supported weapons
-- `B`: cycle inventory items that you have
+- `B`: cycle carried inventory items
 - `V`: use the selected inventory item
-- `E`: use a nearby configured map object
+- `E`: use a nearby tagged object
 - `Tab`: toggle the automap
-- `F5`: write the quick save to `Saves/QUICK.SAV`
-- `F9`: load the quick save from `Saves/QUICK.SAV`
+- `F5` / `F9`: quick save / quick load
 - `F12`: stop demo playback
-- `Escape` or `P`: open/close the pause menu
-- Pause menu: arrows select; Enter activates; Escape resumes
-- `~`: open or close the engine developer console (when the ImGui overlay is enabled)
+- `~`: open or close the engine developer console (when ImGui is built)
 
-A script message appears below the status line. Save and load messages use the
-same display. Scuba gear, night vision and protective boots are timed items.
+The engine console also releases the mouse while it is open. The game captures
+it again when play resumes. The HUD uses the standard Duke3D ART tile numbers
+for the status bar, number graphics, inventory icons and weapon view. The
+original ART files are not included; place data you are allowed to use in the
+game's Data folder.
 
 ## Gameplay event scripts
 
@@ -90,11 +100,16 @@ animation clock are not saved yet.
 
 ## Connecting map content to gameplay
 
-The module does not guess which tile IDs represent enemies or pickups. Add your
-own definitions to `DUKE3D.ACTORS`, `DUKE3D.PICKUPS` and
-`DUKE3D.INTERACTIONS` using the formats in the matching `.example` files under
-`Data/`. This keeps game rules out of engine code and avoids shipping an
-unverified mapping.
+Common Duke3D enemies, pickups and weapon view tiles have built-in starting
+rules based on the original game's tile numbers. Their health, damage and
+behavior are simplified values, not a full recreation of the original game.
+Add or replace entries in `DUKE3D.ACTORS`, `DUKE3D.PICKUPS` and
+`DUKE3D.WEAPONS` when a map needs different values or extra tile frames.
+
+Use `DUKE3D.INTERACTIONS`, `DUKE3D.WORLD`, `DUKE3D.OBJECTS` and
+`DUKE3D.TRAVERSAL` for map-specific tagged behavior. The matching
+`.example` files under `Data/` show each format. Original map data and
+commercial assets are still supplied separately by the user.
 
 This is an early, independently written gameplay foundation, not a complete
 or compatibility-tested Duke3D port. Read [`PORT_STATUS.md`](PORT_STATUS.md)

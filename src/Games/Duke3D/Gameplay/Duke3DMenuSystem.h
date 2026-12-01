@@ -4,19 +4,41 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
 
+class BuildAssetManager;
 struct Duke3DSettings;
 
 class Duke3DMenuSystem final
 {
 public:
+    enum class Screen : std::uint8_t
+    {
+        Closed,
+        Main,
+        Pause,
+        Episode,
+        Difficulty,
+        LoadGame,
+        SaveGame,
+        Options,
+        Help,
+        Credits,
+        ConfirmQuit
+    };
+
     enum class Action : std::uint8_t
     {
         None,
         Resume,
+        StartNewGame,
+        ContinueGame,
+        LoadSlot,
+        SaveSlot,
         RestartLevel,
-        SaveGame,
-        LoadGame,
+        ReturnToMainMenu,
         ToggleAlwaysRun,
         ToggleInvertMouse,
         SensitivityDown,
@@ -24,17 +46,40 @@ public:
         Quit
     };
 
-    void Open() noexcept;
+    // The episode list comes from DUKE3D.EPISODE. Without that file, the game
+    // still offers its configured starting map as the only episode.
+    void SetEpisodes(std::vector<std::pair<std::string, std::string>> episodes);
+    void OpenMain(bool hasGame) noexcept;
+    void OpenPause() noexcept;
     void Close() noexcept;
     bool IsOpen() const noexcept;
+    Screen GetScreen() const noexcept;
+
     Action HandleInput(const BuildInputEvent &event) noexcept;
-    void Render(BuildGameView &view, std::uint32_t width, std::uint32_t height,
-                const Duke3DSettings &settings, std::int32_t lives,
-                std::int32_t score) const;
+    std::string GetSelectedEpisodeMap() const;
+    std::uint32_t GetSelectedSlot() const noexcept;
+    std::uint8_t GetSelectedDifficulty() const noexcept;
     std::size_t GetSelection() const noexcept;
 
+    void Render(BuildGameView &view, BuildAssetManager *assets,
+                std::uint32_t width, std::uint32_t height,
+                const Duke3DSettings &settings, std::int32_t lives,
+                std::int32_t score, const std::string &message = {}) const;
+
 private:
-    static constexpr std::size_t ItemCount = 9;
+    std::size_t GetItemCount() const noexcept;
+    void MoveSelection(int direction) noexcept;
+    Action Activate() noexcept;
+    void GoBack() noexcept;
+    std::string GetItemLabel(std::size_t index,
+                             const Duke3DSettings &settings) const;
+
+    Screen screen_ = Screen::Closed;
+    Screen parentScreen_ = Screen::Main;
+    std::vector<std::pair<std::string, std::string>> episodes_;
     std::size_t selection_ = 0;
-    bool open_ = false;
+    std::size_t selectedEpisode_ = 0;
+    std::uint8_t selectedDifficulty_ = 1;
+    std::uint32_t selectedSlot_ = 1;
+    bool hasGame_ = false;
 };

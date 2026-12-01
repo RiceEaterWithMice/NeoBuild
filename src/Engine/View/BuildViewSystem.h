@@ -30,6 +30,7 @@ public:
                          float angleRadians, bool flipX = false, bool flipY = false,
                          bool translucent = false) override;
     bool DrawAutomap(const BuildAutomapOptions &options) override;
+    void SetMouseCapture(bool captured) override;
     void ClearOverlay() noexcept;
     std::size_t GetPendingOverlayCount() const noexcept;
     bool CaptureScreenshot(const std::filesystem::path &path);

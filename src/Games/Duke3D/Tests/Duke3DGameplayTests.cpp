@@ -185,6 +185,14 @@ static void TestPlayerMovement()
     player.FixedUpdate(1.0 / 60.0);
     Require(world.camera.position.x > 0.0, "forward input moves the camera");
 
+    BuildInputEvent focusLost;
+    focusLost.type = BuildInputEventType::FocusLost;
+    player.HandleInput(focusLost);
+    const double positionAfterFocusLoss = world.camera.position.x;
+    player.FixedUpdate(1.0 / 60.0);
+    Require(world.camera.position.x == positionAfterFocusLoss,
+            "losing window focus clears held movement keys");
+
     BuildInputEvent jump;
     jump.type = BuildInputEventType::KeyDown;
     jump.key = BuildKey::Space;
@@ -316,6 +324,66 @@ static void TestActorsWeaponsAndPickups()
     Require(imports.sprites->Get(static_cast<std::size_t>(pickupIndex))->texture == -1,
             "collected pickup is hidden without moving sprite indexes");
 
+    const auto createDefaultPickup = [&](std::int32_t tile, std::uint8_t palette,
+                                         double x)
+    {
+        BuildSprite sprite;
+        sprite.position = { x, 0.0, 8192.0 };
+        sprite.sector = 0;
+        sprite.status = 1;
+        sprite.texture = static_cast<std::int16_t>(tile);
+        sprite.palette = palette;
+        sprite.xRepeat = 16;
+        sprite.yRepeat = 16;
+        return imports.sprites->Create(sprite);
+    };
+    Require(createDefaultPickup(53, 0, 88.0) >= 0,
+            "standard first-aid pickup is created");
+    Require(createDefaultPickup(41, 0, 96.0) >= 0,
+            "standard battery ammunition pickup is created");
+    Require(createDefaultPickup(40, 0, 104.0) >= 0,
+            "standard loose shotgun ammunition pickup is created");
+    Require(createDefaultPickup(49, 0, 112.0) >= 0,
+            "standard shotgun shell box is created");
+    Require(createDefaultPickup(44, 0, 120.0) >= 0,
+            "standard rocket ammunition pickup is created");
+    Require(createDefaultPickup(45, 0, 128.0) >= 0,
+            "standard expander cell pickup is created");
+    Require(createDefaultPickup(46, 0, 136.0) >= 0,
+            "standard shrinker crystal pickup is created");
+    Require(createDefaultPickup(47, 0, 144.0) >= 0,
+            "standard pipe bomb ammunition pickup is created");
+    Require(createDefaultPickup(42, 0, 152.0) >= 0,
+            "standard devastator ammunition pickup is created");
+    Require(createDefaultPickup(37, 0, 158.0) >= 0,
+            "standard freeze ammunition pickup is created");
+    Require(createDefaultPickup(60, 0, 100.0) >= 0,
+            "standard red access card pickup is created");
+    Require(createDefaultPickup(60, 21, 108.0) >= 0,
+            "standard blue access card pickup is created");
+    Require(createDefaultPickup(60, 23, 116.0) >= 0,
+            "standard yellow access card pickup is created");
+    Require(pickups.FixedUpdate(player) == 13,
+            "built-in Duke3D health, ammo and access-card pickups are recognized");
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 2,
+            "Duke3D first-aid tile adds a medkit charge");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 68,
+            "Duke3D battery ammo adds shared pistol and chaingun ammunition");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Shells) == 35,
+            "Duke3D loose ammo and shotgun box add the correct shell amounts");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Rockets) == 50 &&
+                player.GetState().GetAmmo(Duke3DAmmo::ExpanderCells) == 10 &&
+                player.GetState().GetAmmo(Duke3DAmmo::ShrinkerCells) == 10,
+            "Duke3D explosive, expander and shrinker ammo tiles are mapped");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == 30 &&
+                player.GetState().GetAmmo(Duke3DAmmo::DevastatorRounds) == 25 &&
+                player.GetState().GetAmmo(Duke3DAmmo::FreezerCells) == 10,
+            "Duke3D pipe bomb, devastator and freezer ammo tiles are mapped");
+    Require(player.GetState().HasKeycard(Duke3DKeycard::Red) &&
+                player.GetState().HasKeycard(Duke3DKeycard::Blue) &&
+                player.GetState().HasKeycard(Duke3DKeycard::Yellow),
+            "Duke3D access-card palettes select all three keycard colors");
+
     Duke3DWeaponSystem weapons;
     Require(weapons.Initialize(imports, player, actors), "weapon system initializes");
     for (std::uint8_t index = 0; index < static_cast<std::uint8_t>(Duke3DWeapon::Count); ++index)
@@ -326,8 +394,8 @@ static void TestActorsWeaponsAndPickups()
     fire.mouseButton = 1;
     weapons.HandleInput(fire);
     weapons.FixedUpdate(1.0 / 60.0);
-    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 47,
-            "pistol shot spends one bullet");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 67,
+            "pistol shot spends one bullet after the built-in battery ammo pickup");
     Require(actors.GetHealth(static_cast<std::size_t>(enemyIndex)) == 20,
             "pistol ray hit damages the registered actor");
 
@@ -358,8 +426,8 @@ static void TestActorsWeaponsAndPickups()
     weapons.FixedUpdate(1.0 / 60.0);
     Require(weapons.GetActiveProjectileCount() == 1,
             "RPG launches a timed projectile");
-    Require(player.GetState().GetAmmo(Duke3DAmmo::Rockets) == 0,
-            "RPG launch spends one rocket");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Rockets) == 50,
+            "RPG launch spends one rocket from the built-in rocket-ammo pickup");
 
     weapons.Shutdown();
     pickups.Shutdown();
@@ -490,6 +558,44 @@ static void TestActorStateMachine()
 
     actors.Shutdown();
     player.Shutdown();
+    engine.Shutdown();
+}
+
+static void TestBuiltInActorTileMappings()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
+    Require(engine.Initialize(), "engine initializes for built-in actor test");
+
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    const std::int32_t shark = imports.sprites->Create(
+        BuildSprite{ { 700.0, 0.0, 8192.0 }, 0, 1, 1550 });
+    const std::int32_t recon = imports.sprites->Create(
+        BuildSprite{ { 1100.0, 0.0, 8192.0 }, 0, 1, 1960 });
+    const std::int32_t tank = imports.sprites->Create(
+        BuildSprite{ { 1500.0, 0.0, 8192.0 }, 0, 1, 1975 });
+    const std::int32_t turret = imports.sprites->Create(
+        BuildSprite{ { 1900.0, 0.0, 8192.0 }, 0, 1, 2360 });
+    Require(shark >= 0 && recon >= 0 && tank >= 0 && turret >= 0,
+            "built-in enemy test sprites are created");
+
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes with its built-in tile rules");
+    Require(actors.IsActor(static_cast<std::size_t>(shark)),
+            "Duke3D shark tile is recognized as an actor");
+    Require(actors.IsActor(static_cast<std::size_t>(recon)),
+            "Duke3D recon tile is recognized as an actor");
+    Require(actors.IsActor(static_cast<std::size_t>(tank)),
+            "Duke3D tank tile is recognized as an actor");
+    Require(actors.IsActor(static_cast<std::size_t>(turret)),
+            "Duke3D rotating gun tile is recognized as an actor");
+    Require(actors.GetLivingActorCount() == 4,
+            "all built-in enemy sprites enter the actor system");
+
+    actors.Shutdown();
     engine.Shutdown();
 }
 
@@ -1133,23 +1239,76 @@ static void TestGameFlowAndMenu()
             "settings reject values outside their safe range");
 
     Duke3DMenuSystem menu;
-    menu.Open();
+    menu.SetEpisodes({
+        { "Episode 1", "E1L1.MAP" },
+        { "Episode 2", "E2L1.MAP" }
+    });
+    menu.OpenMain(false);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
+            "game starts at the main menu");
+    BuildInputEvent enter;
+    enter.type = BuildInputEventType::KeyDown;
+    enter.key = BuildKey::Enter;
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::Episode,
+            "new game opens the episode list");
     BuildInputEvent down;
     down.type = BuildInputEventType::KeyDown;
     down.key = BuildKey::Down;
     menu.HandleInput(down);
-    Require(menu.GetSelection() == 1, "pause menu moves selection down");
-    BuildInputEvent enter;
-    enter.type = BuildInputEventType::KeyDown;
-    enter.key = BuildKey::Enter;
-    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::RestartLevel,
-            "pause menu returns the selected action");
-    menu.Open();
+    Require(menu.GetSelectedEpisodeMap() == "E2L1.MAP",
+            "episode menu keeps the selected map");
+    menu.HandleInput(enter);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Difficulty,
+            "episode selection opens the skill menu");
+    menu.HandleInput(down);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::StartNewGame &&
+                menu.GetSelectedDifficulty() == 2,
+            "skill selection starts a new game at the chosen difficulty");
+
     BuildInputEvent escape;
     escape.type = BuildInputEventType::KeyDown;
     escape.key = BuildKey::Escape;
+
+    menu.OpenMain(false);
+    for (int index = 0; index < 4; ++index) menu.HandleInput(down);
+    menu.HandleInput(enter);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Help,
+            "main menu opens its Help screen");
+    menu.HandleInput(escape);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
+            "Escape returns from Help to the main menu");
+
+    BuildInputEvent end;
+    end.type = BuildInputEventType::KeyDown;
+    end.key = BuildKey::End;
+    menu.OpenMain(false);
+    menu.HandleInput(end);
+    menu.HandleInput(enter);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::ConfirmQuit &&
+                menu.GetSelection() == 1,
+            "quit confirmation defaults to No");
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
+            "confirming No returns to the main menu");
+
+    menu.OpenMain(false);
+    menu.HandleInput(end);
+    menu.HandleInput(enter);
+    BuildInputEvent up;
+    up.type = BuildInputEventType::KeyDown;
+    up.key = BuildKey::Up;
+    menu.HandleInput(up);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::Quit,
+            "choosing Yes returns the quit action");
+
+    menu.OpenPause();
+    menu.HandleInput(down);
+    Require(menu.GetSelection() == 1, "pause menu moves selection down");
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::RestartLevel,
+            "pause menu returns the selected action");
     Require(menu.HandleInput(escape) == Duke3DMenuSystem::Action::Resume,
-            "escape closes the pause menu");
+            "escape resumes the paused game");
 }
 
 static void TestEnemyProjectiles()
@@ -1604,6 +1763,7 @@ int main()
     TestTraversalRules();
     TestActorsWeaponsAndPickups();
     TestActorStateMachine();
+    TestBuiltInActorTileMappings();
     TestWeaponAndInventoryFramework();
     TestTaggedWorldInteraction();
     TestScriptRuntime();

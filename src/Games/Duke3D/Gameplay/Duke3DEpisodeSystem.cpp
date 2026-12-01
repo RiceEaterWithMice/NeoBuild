@@ -190,6 +190,12 @@ std::size_t Duke3DEpisodeSystem::GetLevelCount() const noexcept
     return levels_.size();
 }
 
+const Duke3DEpisodeSystem::Level *Duke3DEpisodeSystem::GetLevelAt(
+    std::size_t index) const noexcept
+{
+    return index < levels_.size() ? &levels_[index] : nullptr;
+}
+
 const Duke3DEpisodeSystem::Level *Duke3DEpisodeSystem::FindLevel(
     const std::string &mapName) const noexcept
 {

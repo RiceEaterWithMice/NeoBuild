@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <iterator>
 #include <sstream>
 #include <string>
 
@@ -58,6 +59,81 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
     impacts_.clear();
     definitions_.clear();
     killCount_ = 0;
+    difficulty_ = 1;
+
+    // These are the standard actor tile numbers, with simple rules so maps
+    // can be played without first writing a separate actor list.
+    const auto addActors = [this](const int *tiles, std::size_t count,
+        std::int32_t health, double speed, std::int32_t contactDamage,
+        double attackRange, double radius, Duke3DActorAttackType attackType,
+        double projectileSpeed, std::int32_t projectileDamage,
+        Duke3DActorRole role = Duke3DActorRole::Chaser)
+    {
+        for (std::size_t index = 0; index < count; ++index)
+        {
+            Duke3DActorDefinition definition;
+            definition.tile = tiles[index];
+            definition.health = health;
+            definition.moveSpeed = speed;
+            definition.contactDamage = contactDamage;
+            definition.attackRange = attackRange;
+            definition.collisionRadius = radius;
+            definition.attackType = attackType;
+            definition.projectileSpeed = projectileSpeed;
+            definition.projectileDamage = projectileDamage;
+            definition.role = role;
+            definition.attackInterval = 1.0;
+            definition.detectionRange = 4096.0;
+            RegisterDefinition(definition);
+        }
+    };
+
+    const int sharkTiles[] = { 1550 };
+    const int lizardTiles[] = { 1680, 1681, 1682, 1715, 1725, 1741, 1742, 1744 };
+    const int octabrainTiles[] = { 1820, 1821 };
+    const int droneTiles[] = { 1880 };
+    const int commanderTiles[] = { 1920, 1921 };
+    const int reconTiles[] = { 1960 };
+    const int tankTiles[] = { 1975 };
+    const int pigcopTiles[] = { 2000, 2001, 2045 };
+    const int rotateGunTiles[] = { 2360 };
+    const int lizmanTiles[] = { 2120, 2121, 2150, 2160, 2165 };
+    const int bossOneTiles[] = { 2630, 2631, 2660, 2670 };
+    const int bossTwoTiles[] = { 2710 };
+    const int bossThreeTiles[] = { 2760 };
+    const int beastTiles[] = { 4610, 4611, 4690 };
+    const int bossFourTiles[] = { 4740, 4741 };
+
+    addActors(sharkTiles, std::size(sharkTiles), 60, 90.0, 10, 112.0, 96.0,
+              Duke3DActorAttackType::Melee, 0.0, 10);
+    addActors(lizardTiles, std::size(lizardTiles), 35, 70.0, 8, 96.0, 96.0,
+              Duke3DActorAttackType::Melee, 0.0, 8);
+    addActors(octabrainTiles, std::size(octabrainTiles), 100, 45.0, 10, 760.0, 112.0,
+              Duke3DActorAttackType::Ranged, 620.0, 10);
+    addActors(droneTiles, std::size(droneTiles), 40, 115.0, 8, 640.0, 64.0,
+              Duke3DActorAttackType::Ranged, 780.0, 8);
+    addActors(commanderTiles, std::size(commanderTiles), 120, 55.0, 12, 900.0, 112.0,
+              Duke3DActorAttackType::Ranged, 560.0, 12);
+    addActors(reconTiles, std::size(reconTiles), 100, 65.0, 10, 1024.0, 128.0,
+              Duke3DActorAttackType::Ranged, 720.0, 12, Duke3DActorRole::Guard);
+    addActors(tankTiles, std::size(tankTiles), 250, 28.0, 18, 1200.0, 192.0,
+              Duke3DActorAttackType::Ranged, 520.0, 22, Duke3DActorRole::Boss);
+    addActors(pigcopTiles, std::size(pigcopTiles), 80, 60.0, 10, 760.0, 112.0,
+              Duke3DActorAttackType::Ranged, 640.0, 10);
+    addActors(lizmanTiles, std::size(lizmanTiles), 90, 85.0, 12, 112.0, 112.0,
+              Duke3DActorAttackType::Melee, 0.0, 12);
+    addActors(bossOneTiles, std::size(bossOneTiles), 350, 40.0, 25, 820.0, 160.0,
+              Duke3DActorAttackType::Ranged, 500.0, 20, Duke3DActorRole::Boss);
+    addActors(bossTwoTiles, std::size(bossTwoTiles), 450, 45.0, 25, 900.0, 160.0,
+              Duke3DActorAttackType::Ranged, 520.0, 22, Duke3DActorRole::Boss);
+    addActors(bossThreeTiles, std::size(bossThreeTiles), 550, 48.0, 30, 960.0, 176.0,
+              Duke3DActorAttackType::Ranged, 540.0, 24, Duke3DActorRole::Boss);
+    addActors(beastTiles, std::size(beastTiles), 75, 105.0, 14, 112.0, 96.0,
+              Duke3DActorAttackType::Melee, 0.0, 14);
+    addActors(bossFourTiles, std::size(bossFourTiles), 650, 52.0, 32, 1024.0, 176.0,
+              Duke3DActorAttackType::Ranged, 580.0, 28, Duke3DActorRole::Boss);
+    addActors(rotateGunTiles, std::size(rotateGunTiles), 120, 0.0, 0, 1100.0, 96.0,
+              Duke3DActorAttackType::Ranged, 650.0, 12, Duke3DActorRole::Guard);
 
     std::string definitionText;
     if (Duke3DReadTextFile(imports, "DUKE3D.ACTORS", definitionText))
@@ -112,6 +188,7 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
     }
 
     BuildActorsFromMap();
+    SetDifficulty(difficulty_);
     return true;
 }
 
@@ -124,6 +201,25 @@ void Duke3DActorSystem::Shutdown() noexcept
     projectiles_.clear();
     impacts_.clear();
     killCount_ = 0;
+}
+
+void Duke3DActorSystem::SetDifficulty(std::uint8_t difficulty) noexcept
+{
+    static constexpr double HealthScale[] = { 0.75, 1.0, 1.25, 1.5 };
+    difficulty_ = std::min<std::uint8_t>(difficulty, 3);
+    const double scale = HealthScale[difficulty_];
+
+    for (Actor &actor : actors_)
+    {
+        const BuildSprite *sprite = imports_ && imports_->sprites
+            ? imports_->sprites->Get(actor.spriteIndex) : nullptr;
+        const Duke3DActorDefinition *definition = sprite
+            ? FindDefinition(sprite->texture) : nullptr;
+        if (!definition) continue;
+        actor.maximumHealth = std::max(1, static_cast<std::int32_t>(
+            std::lround(static_cast<double>(definition->health) * scale)));
+        if (actor.alive) actor.health = actor.maximumHealth;
+    }
 }
 
 bool Duke3DActorSystem::RegisterDefinition(const Duke3DActorDefinition &definition)
@@ -171,6 +267,7 @@ std::size_t Duke3DActorSystem::BuildActorsFromMap()
         Actor actor;
         actor.spriteIndex = index;
         actor.health = definition->health;
+        actor.maximumHealth = definition->health;
         actor.homePosition = sprite.position;
         actor.patrolOutbound = true;
         actors_.push_back(actor);
@@ -553,7 +650,10 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
                     (enragedBoss ? 0.65 : 1.0);
             } else if (definition->contactDamage > 0)
             {
-                player.Damage(definition->contactDamage, Duke3DDamageType::Melee);
+                static constexpr double DamageScale[] = { 0.65, 1.0, 1.25, 1.5 };
+                const std::int32_t damage = std::max(1, static_cast<std::int32_t>(
+                    std::lround(definition->contactDamage * DamageScale[difficulty_])));
+                player.Damage(damage, Duke3DDamageType::Melee);
                 if (sounds_) sounds_->Play("player_pain");
                 actor.attackCooldown = definition->attackInterval;
             }
@@ -614,9 +714,12 @@ void Duke3DActorSystem::LaunchProjectile(const Actor &actor,
     projectile.ownerSprite = actor.spriteIndex;
     const bool enragedBoss = definition.role == Duke3DActorRole::Boss &&
         actor.health * 2 <= definition.health;
+    static constexpr double DamageScale[] = { 0.65, 1.0, 1.25, 1.5 };
+    const std::int32_t baseDamage = static_cast<std::int32_t>(
+        std::ceil(definition.projectileDamage * DamageScale[difficulty_]));
     projectile.damage = enragedBoss
-        ? static_cast<std::int32_t>(std::ceil(definition.projectileDamage * 1.5))
-        : definition.projectileDamage;
+        ? static_cast<std::int32_t>(std::ceil(baseDamage * 1.5))
+        : baseDamage;
     projectile.impactTile = definition.impactTile;
     if (sounds_) sounds_->Play("enemy_fire");
     if (definition.projectileTile >= 0)

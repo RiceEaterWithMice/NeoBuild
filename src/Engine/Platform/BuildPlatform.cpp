@@ -184,6 +184,7 @@ bool BuildPlatform::CreateWindow(const BuildWindowOptions &options, std::string 
     }
     SDL_GL_SetSwapInterval(options.verticalSync ? 1 : 0);
     SDL_StartTextInput();
+    hasFocus_ = true;
 
     int drawableWidth = 0;
     int drawableHeight = 0;
@@ -201,6 +202,8 @@ bool BuildPlatform::CreateWindow(const BuildWindowOptions &options, std::string 
 void BuildPlatform::DestroyWindow() noexcept
 {
 #if defined(BUILD_ENGINE_HAS_SDL2)
+    if (mouseCaptured_ && window_) SetMouseCapture(false);
+    mouseCaptured_ = false;
     if (window_ || graphicsContext_ || ownsSdl_) SDL_StopTextInput();
     if (graphicsContext_)
     {
@@ -223,6 +226,7 @@ void BuildPlatform::DestroyWindow() noexcept
 #endif
     running_ = false;
     headless_ = true;
+    hasFocus_ = false;
     windowWidth_ = 0;
     windowHeight_ = 0;
 }
@@ -247,7 +251,19 @@ bool BuildPlatform::PollEvents(std::vector<BuildInputEvent> &events)
             case SDL_WINDOWEVENT:
                 if (nativeEvent.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
                 {
+                    hasFocus_ = false;
+                    if (mouseCaptured_)
+                    {
+                        SDL_SetRelativeMouseMode(SDL_FALSE);
+                        SDL_SetWindowGrab(static_cast<SDL_Window *>(window_), SDL_FALSE);
+                        SDL_ShowCursor(SDL_ENABLE);
+                        mouseCaptured_ = false;
+                    }
                     event.type = BuildInputEventType::FocusLost;
+                } else if (nativeEvent.window.event == SDL_WINDOWEVENT_FOCUS_GAINED)
+                {
+                    hasFocus_ = true;
+                    event.type = BuildInputEventType::FocusGained;
                 } else if (nativeEvent.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
                     nativeEvent.window.event == SDL_WINDOWEVENT_RESIZED)
                 {
@@ -327,6 +343,27 @@ bool BuildPlatform::MakeGraphicsContextCurrent()
                               static_cast<SDL_GLContext>(graphicsContext_)) == 0;
 #else
     return headless_;
+#endif
+}
+
+bool BuildPlatform::SetMouseCapture(bool captured)
+{
+#if defined(BUILD_ENGINE_HAS_SDL2)
+    if (!window_) return false;
+    if (captured && !hasFocus_) return false;
+    if (mouseCaptured_ == captured) return true;
+
+    SDL_Window *window = static_cast<SDL_Window *>(window_);
+    if (SDL_SetRelativeMouseMode(captured ? SDL_TRUE : SDL_FALSE) != 0)
+        return false;
+
+    SDL_SetWindowGrab(window, captured ? SDL_TRUE : SDL_FALSE);
+    SDL_ShowCursor(captured ? SDL_DISABLE : SDL_ENABLE);
+    mouseCaptured_ = captured;
+    return true;
+#else
+    (void)captured;
+    return false;
 #endif
 }
 

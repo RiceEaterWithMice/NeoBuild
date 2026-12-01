@@ -16,6 +16,8 @@ class Duke3DEpisodeSystem;
 class Duke3DSaveSystem final
 {
 public:
+    bool GetMapName(const BuildGameImports &imports, const std::string &path,
+                     std::string &mapName, std::string *error = nullptr) const;
     bool Save(const BuildGameImports &imports,
               const Duke3DPlayerState &player,
               const Duke3DActorSystem &actors,

@@ -49,6 +49,19 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     projectiles_.clear();
     impacts_.clear();
     visuals_.assign(WeaponCount, WeaponVisual{});
+
+    // Standard ART weapon frames are used unless a game data file overrides them.
+    static constexpr std::int32_t IdleTiles[] = {
+        2521, 2524, 2613, 2536, 2544, 2573, 2556, 2510, 2566, 2548, 2556
+    };
+    static constexpr std::int32_t FireTiles[] = {
+        2521, 2528, 2614, 2537, 2545, 2574, 2557, 2511, 2567, 2549, 2557
+    };
+    for (std::size_t index = 0; index < visuals_.size(); ++index)
+    {
+        visuals_[index].idleTile = IdleTiles[index];
+        visuals_[index].fireTile = FireTiles[index];
+    }
     LoadVisualDefinitions();
     fireCooldown_ = 0.0;
     fireAnimationRemaining_ = 0.0;
@@ -270,7 +283,7 @@ bool Duke3DWeaponSystem::LoadVisualDefinitions()
     if (!imports_) return false;
     std::string definitionText;
     if (!Duke3DReadTextFile(*imports_, "DUKE3D.WEAPONS", definitionText))
-        return false;
+        return true;
 
     std::istringstream input(definitionText);
     std::string line;

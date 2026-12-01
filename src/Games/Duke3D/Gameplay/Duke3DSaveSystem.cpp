@@ -282,6 +282,54 @@ bool Fail(std::string *error, const char *message)
 }
 }
 
+bool Duke3DSaveSystem::GetMapName(const BuildGameImports &imports,
+                                  const std::string &path,
+                                  std::string &mapName,
+                                  std::string *error) const
+{
+    if (!imports.fileSystem || path.empty())
+        return Fail(error, "save path or engine file service is not available");
+
+    std::vector<std::uint8_t> bytes;
+    if (!imports.fileSystem->ReadFile(path, bytes) ||
+        bytes.size() < 16 || bytes.size() > MaximumSaveSize)
+        return Fail(error, "save file could not be read");
+
+    std::uint64_t storedChecksum = 0;
+    for (unsigned index = 0; index < 8; ++index)
+        storedChecksum |= static_cast<std::uint64_t>(
+            bytes[bytes.size() - 8 + index]) << (index * 8);
+    if (storedChecksum != HashBytes(bytes.data(), bytes.size() - 8))
+        return Fail(error, "save file check failed; the file may be damaged");
+
+    bytes.resize(bytes.size() - 8);
+    ByteReader reader(bytes);
+    std::uint8_t signature[4]{};
+    std::uint32_t version = 0;
+    for (std::uint8_t &byte : signature)
+        if (!reader.U8(byte)) return Fail(error, "save file header is incomplete");
+    if (signature[0] != 'D' || signature[1] != '3' ||
+        signature[2] != 'S' || signature[3] != 'V' ||
+        !reader.U32(version) || version != SaveVersion)
+        return Fail(error, "save file format is not supported");
+
+    std::int32_t mapVersion = 0;
+    std::uint32_t wallCount = 0;
+    std::uint64_t layoutHash = 0;
+    if (!reader.String(mapName, 64) || mapName.empty() ||
+        !reader.I32(mapVersion) || !reader.U32(wallCount) ||
+        !reader.U64(layoutHash))
+        return Fail(error, "save file map information is invalid");
+
+    for (unsigned char character : mapName)
+        if (!std::isalnum(character) && character != '_' &&
+            character != '-' && character != '.')
+            return Fail(error, "save file map name is invalid");
+
+    if (error) error->clear();
+    return true;
+}
+
 bool Duke3DSaveSystem::Save(const BuildGameImports &imports,
                             const Duke3DPlayerState &player,
                             const Duke3DActorSystem &actors,

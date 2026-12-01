@@ -81,6 +81,66 @@ bool Duke3DPickupSystem::Initialize(const BuildGameImports &imports)
     definitions_.clear();
     collectedCount_ = 0;
 
+    // These are the standard Duke3D tile numbers. The optional text file
+    // below can replace any of these rules or add map-specific pickups.
+    RegisterDefinition({ 100, Duke3DPickupKind::Health, 50, 0 }); // Atomic health
+    RegisterDefinition({ 51, Duke3DPickupKind::Health, 10, 0 }); // Cola
+    RegisterDefinition({ 52, Duke3DPickupKind::Health, 30, 0 }); // Six-pack
+    RegisterDefinition({ 53, Duke3DPickupKind::Inventory, 1,
+                         static_cast<std::int32_t>(Duke3DInventoryItem::Medkit) });
+    RegisterDefinition({ 54, Duke3DPickupKind::Armor, 50, 0 }); // Shield
+
+    RegisterDefinition({ 37, Duke3DPickupKind::Ammo, 10,
+                         static_cast<std::int32_t>(Duke3DAmmo::FreezerCells) });
+    RegisterDefinition({ 40, Duke3DPickupKind::Ammo, 10,
+                         static_cast<std::int32_t>(Duke3DAmmo::Shells) });
+    RegisterDefinition({ 41, Duke3DPickupKind::Ammo, 20,
+                         static_cast<std::int32_t>(Duke3DAmmo::Bullets) });
+    RegisterDefinition({ 42, Duke3DPickupKind::Ammo, 25,
+                         static_cast<std::int32_t>(Duke3DAmmo::DevastatorRounds) });
+    RegisterDefinition({ 44, Duke3DPickupKind::Ammo, 50,
+                         static_cast<std::int32_t>(Duke3DAmmo::Rockets) });
+    RegisterDefinition({ 45, Duke3DPickupKind::Ammo, 10,
+                         static_cast<std::int32_t>(Duke3DAmmo::ExpanderCells) });
+    RegisterDefinition({ 46, Duke3DPickupKind::Ammo, 10,
+                         static_cast<std::int32_t>(Duke3DAmmo::ShrinkerCells) });
+    RegisterDefinition({ 47, Duke3DPickupKind::Ammo, 30,
+                         static_cast<std::int32_t>(Duke3DAmmo::PipeBombs) });
+    RegisterDefinition({ 49, Duke3DPickupKind::Ammo, 25,
+                         static_cast<std::int32_t>(Duke3DAmmo::Shells) });
+
+    RegisterDefinition({ 21, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::Pistol) });
+    RegisterDefinition({ 28, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::Shotgun) });
+    RegisterDefinition({ 22, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::Chaingun) });
+    RegisterDefinition({ 23, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::RPG) });
+    RegisterDefinition({ 26, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::PipeBomb) });
+    RegisterDefinition({ 25, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::Shrinker) });
+    RegisterDefinition({ 29, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::Devastator) });
+    RegisterDefinition({ 27, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::TripMine) });
+    RegisterDefinition({ 24, Duke3DPickupKind::Weapon, 1,
+                         static_cast<std::int32_t>(Duke3DWeapon::FreezeRay) });
+
+    RegisterDefinition({ 55, Duke3DPickupKind::Inventory, 1,
+                         static_cast<std::int32_t>(Duke3DInventoryItem::Steroids) });
+    RegisterDefinition({ 57, Duke3DPickupKind::Inventory, 1,
+                         static_cast<std::int32_t>(Duke3DInventoryItem::Jetpack) });
+    RegisterDefinition({ 56, Duke3DPickupKind::Inventory, 1,
+                         static_cast<std::int32_t>(Duke3DInventoryItem::ScubaGear) });
+    RegisterDefinition({ 59, Duke3DPickupKind::Inventory, 1,
+                         static_cast<std::int32_t>(Duke3DInventoryItem::NightVision) });
+    RegisterDefinition({ 61, Duke3DPickupKind::Inventory, 1,
+                         static_cast<std::int32_t>(Duke3DInventoryItem::ProtectiveBoots) });
+
+    RegisterDefinition({ 60, Duke3DPickupKind::Keycard, 1, -1, true });
+
     std::string definitionText;
     if (!Duke3DReadTextFile(imports, "DUKE3D.PICKUPS", definitionText))
         return true;
@@ -193,8 +253,14 @@ bool Duke3DPickupSystem::RegisterDefinition(const Duke3DPickupDefinition &defini
         (definition.amount <= 0 || definition.item < 0 ||
          definition.item >= static_cast<std::int32_t>(Duke3DInventoryItem::Count)))
         return false;
+    if (definition.keycardFromSpritePalette &&
+        definition.kind != Duke3DPickupKind::Keycard)
+        return false;
     if (definition.kind == Duke3DPickupKind::Keycard &&
-        (definition.item < 0 || definition.item >= static_cast<std::int32_t>(Duke3DKeycard::Count)))
+        (definition.keycardFromSpritePalette
+            ? definition.item != -1
+            : (definition.item < 0 ||
+               definition.item >= static_cast<std::int32_t>(Duke3DKeycard::Count))))
         return false;
 
     definitions_[definition.tile] = definition;
@@ -232,7 +298,7 @@ std::size_t Duke3DPickupSystem::FixedUpdate(Duke3DPlayerController &player)
                 camera.position, camera.sector, pickupPosition, sprite->sector))
             continue;
 
-        if (!ApplyPickup(found->second, player)) continue;
+        if (!ApplyPickup(found->second, sprite->palette, player)) continue;
         HideSprite(index);
         ++collectedCount_;
         ++collectedThisTick;
@@ -252,6 +318,7 @@ void Duke3DPickupSystem::RestoreCollectedCount(std::size_t count) noexcept
 }
 
 bool Duke3DPickupSystem::ApplyPickup(const Duke3DPickupDefinition &definition,
+                                    std::uint8_t spritePalette,
                                     Duke3DPlayerController &player) const
 {
     Duke3DPlayerState &state = player.GetMutableState();
@@ -292,7 +359,17 @@ bool Duke3DPickupSystem::ApplyPickup(const Duke3DPickupDefinition &definition,
     }
     case Duke3DPickupKind::Keycard:
     {
-        const Duke3DKeycard key = static_cast<Duke3DKeycard>(definition.item);
+        Duke3DKeycard key = Duke3DKeycard::Count;
+        if (definition.keycardFromSpritePalette)
+        {
+            // Duke3D uses palette 0 for red, 21 for blue and 23 for yellow.
+            if (spritePalette == 0) key = Duke3DKeycard::Red;
+            else if (spritePalette == 21) key = Duke3DKeycard::Blue;
+            else if (spritePalette == 23) key = Duke3DKeycard::Yellow;
+        } else
+            key = static_cast<Duke3DKeycard>(definition.item);
+
+        if (key == Duke3DKeycard::Count) return false;
         const bool alreadyOwned = state.HasKeycard(key);
         state.AddKeycard(key);
         return !alreadyOwned;

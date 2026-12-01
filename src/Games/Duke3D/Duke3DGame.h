@@ -43,6 +43,8 @@ private:
     bool StartGameplaySystems();
     void ShutdownGameplaySystems() noexcept;
     bool StartMap(const std::string &mapName);
+    void OpenMainMenu() noexcept;
+    void PrepareMapSpritesForRendering() noexcept;
     void LoadGameSounds();
     void RegisterConsoleCommands();
     void UnregisterConsoleCommands() noexcept;
@@ -70,7 +72,10 @@ private:
     std::size_t observedPickupCount_ = 0;
     std::string startingMap_ = "E1L1.MAP";
     std::string pendingDemoName_;
+    std::string menuMessage_;
+    std::uint8_t difficulty_ = 1;
     bool showAutomap_ = false;
     bool requestQuit_ = false;
     bool initialized_ = false;
+    bool sessionStarted_ = false;
 };

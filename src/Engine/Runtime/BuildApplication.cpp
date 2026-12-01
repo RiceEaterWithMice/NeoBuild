@@ -202,6 +202,8 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
             const bool overlayConsumed = debugOverlay && debugOverlay->ProcessEvent(event);
             const bool consoleIsOpen = debugOverlay && debugOverlay->IsConsoleOpen();
             if (input && consoleWasOpen != consoleIsOpen) input->ClearState();
+            if (consoleWasOpen != consoleIsOpen)
+                platform.SetMouseCapture(false);
             if (input && !overlayConsumed) input->ProcessEvent(event);
 
             if (event.type == BuildInputEventType::Quit)
@@ -209,12 +211,8 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
                 quitRequested_ = true;
                 break;
             }
-            if (!overlayConsumed && event.type == BuildInputEventType::KeyDown &&
-                (event.key == BuildKey::Escape || event.keyCode == 27))
-            {
-                quitRequested_ = true;
-                break;
-            }
+            // Escape belongs to the active game. The host only quits for a window-close
+            // event or an explicit quit request from the game.
             if (event.type == BuildInputEventType::WindowResized && view &&
                 event.width > 0 && event.height > 0)
             {
@@ -223,7 +221,10 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
                 game.OnResize(static_cast<std::uint32_t>(event.width),
                               static_cast<std::uint32_t>(event.height));
             }
-            if (!overlayConsumed) game.HandleInput(event);
+            // Window focus events must reach the game even while the console owns input.
+            if (!overlayConsumed || event.type == BuildInputEventType::FocusLost ||
+                event.type == BuildInputEventType::FocusGained)
+                game.HandleInput(event);
         }
         if (quitRequested_) break;
 

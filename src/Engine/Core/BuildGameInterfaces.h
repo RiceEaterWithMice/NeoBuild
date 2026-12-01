@@ -31,4 +31,8 @@ public:
                                  bool flipX = false, bool flipY = false,
                                  bool translucent = false) = 0;
     virtual bool DrawAutomap(const BuildAutomapOptions &options) = 0;
+
+    // Game modules can ask the host for relative mouse input during first-person play.
+    // The default keeps older game modules working with hosts that do not support it.
+    virtual void SetMouseCapture(bool captured) { (void)captured; }
 };

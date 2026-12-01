@@ -4,6 +4,7 @@
 #include "../Renderer/BuildRenderer.h"
 #include "../Systems/BuildTimer.h"
 #include "../Systems/BuildDebugOverlay.h"
+#include "../Platform/BuildPlatform.h"
 
 #include <algorithm>
 #include <array>
@@ -129,6 +130,12 @@ void BuildViewSystem::SetRenderCamera(const BuildCamera &camera)
 {
     renderCamera_ = camera;
     hasRenderCamera_ = true;
+}
+
+void BuildViewSystem::SetMouseCapture(bool captured)
+{
+    if (imports_ && imports_->platform)
+        imports_->platform->SetMouseCapture(captured);
 }
 
 const BuildCamera &BuildViewSystem::GetCamera() const noexcept
