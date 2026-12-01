@@ -351,7 +351,7 @@ void Duke3DGame::PrepareMapSpritesForRendering() noexcept
         case 1: case 2: case 3: case 4: case 5:
         case 6: case 7: case 8: case 9: case 10: case 13:
         case 2442: case 2443: case 2444: case 2445:
-            sprite.renderHidden = true;
+            sprite.flags = static_cast<std::uint16_t>(sprite.flags | 0x8000u);
             break;
         default:
             break;
