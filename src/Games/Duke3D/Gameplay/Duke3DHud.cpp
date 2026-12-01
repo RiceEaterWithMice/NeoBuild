@@ -16,6 +16,71 @@ constexpr std::uint32_t InventoryBoxTile = 33;
 constexpr std::uint32_t AmmoBoxTile = 31;
 constexpr std::uint32_t CrosshairTile = 2523;
 
+const char *GetWeaponName(Duke3DWeapon weapon) noexcept
+{
+    switch (weapon)
+    {
+    case Duke3DWeapon::Kick: return "KICK";
+    case Duke3DWeapon::Pistol: return "PISTOL";
+    case Duke3DWeapon::Shotgun: return "SHOTGUN";
+    case Duke3DWeapon::Chaingun: return "CHAINGUN";
+    case Duke3DWeapon::RPG: return "RPG";
+    case Duke3DWeapon::PipeBomb: return "PIPE BOMB";
+    case Duke3DWeapon::Shrinker: return "SHRINKER";
+    case Duke3DWeapon::Devastator: return "DEVASTATOR";
+    case Duke3DWeapon::TripMine: return "TRIP MINE";
+    case Duke3DWeapon::FreezeRay: return "FREEZE RAY";
+    case Duke3DWeapon::Expander: return "EXPANDER";
+    default: return "UNKNOWN";
+    }
+}
+
+std::string BuildAmmoStatus(const Duke3DPlayerState &player)
+{
+    return "AMMO B:" + std::to_string(player.GetAmmo(Duke3DAmmo::Bullets)) +
+        " S:" + std::to_string(player.GetAmmo(Duke3DAmmo::Shells)) +
+        " R:" + std::to_string(player.GetAmmo(Duke3DAmmo::Rockets)) +
+        " P:" + std::to_string(player.GetAmmo(Duke3DAmmo::PipeBombs)) +
+        " SH:" + std::to_string(player.GetAmmo(Duke3DAmmo::ShrinkerCells)) +
+        " D:" + std::to_string(player.GetAmmo(Duke3DAmmo::DevastatorRounds)) +
+        " M:" + std::to_string(player.GetAmmo(Duke3DAmmo::TripMines)) +
+        " F:" + std::to_string(player.GetAmmo(Duke3DAmmo::FreezerCells)) +
+        " E:" + std::to_string(player.GetAmmo(Duke3DAmmo::ExpanderCells));
+}
+
+std::string BuildInventoryStatus(const Duke3DPlayerState &player)
+{
+    std::string status = "INV:";
+    const auto appendItem = [&](Duke3DInventoryItem item, const char *name)
+    {
+        const std::int32_t count = player.GetInventoryCount(item);
+        if (count <= 0) return;
+        status += " ";
+        status += name;
+        status += ":";
+        status += std::to_string(count);
+    };
+
+    appendItem(Duke3DInventoryItem::Medkit, "MED");
+    appendItem(Duke3DInventoryItem::Steroids, "STR");
+    appendItem(Duke3DInventoryItem::Jetpack, "JET");
+    appendItem(Duke3DInventoryItem::ScubaGear, "SCUBA");
+    appendItem(Duke3DInventoryItem::NightVision, "NV");
+    appendItem(Duke3DInventoryItem::ProtectiveBoots, "BOOTS");
+    if (status == "INV:") status += " NONE";
+    return status;
+}
+
+std::string BuildKeycardStatus(const Duke3DPlayerState &player)
+{
+    std::string status = "KEYS:";
+    if (player.HasKeycard(Duke3DKeycard::Red)) status += "R";
+    if (player.HasKeycard(Duke3DKeycard::Blue)) status += "B";
+    if (player.HasKeycard(Duke3DKeycard::Yellow)) status += "Y";
+    if (status == "KEYS:") status += " NONE";
+    return status;
+}
+
 float GetUiScale(const BuildWorld &world) noexcept
 {
     const float horizontal = static_cast<float>(world.viewport.width) / 320.0f;
@@ -247,7 +312,15 @@ void Duke3DHud::Render(const BuildGameImports &imports,
     if (!message.empty())
         view.DrawText(12.0f, 12.0f, message, 31, false);
 
-    view.DrawText(12.0f, height - 8.0f,
-        "LIVES " + std::to_string(player.GetLives()) +
-        "   SCORE " + std::to_string(player.GetScore()), 31, true);
+    const std::string playerStatus =
+        "HP:" + std::to_string(player.GetHealth()) +
+        " ARM:" + std::to_string(player.GetArmor()) +
+        " WPN:" + GetWeaponName(player.GetCurrentWeapon()) +
+        " AMMO:" + std::to_string(player.GetCurrentAmmo()) +
+        " LIVES:" + std::to_string(player.GetLives()) +
+        " SCORE:" + std::to_string(player.GetScore());
+    view.DrawText(12.0f, height - 38.0f, playerStatus, 31, true);
+    view.DrawText(12.0f, height - 26.0f, BuildAmmoStatus(player), 31, true);
+    view.DrawText(12.0f, height - 14.0f,
+        BuildInventoryStatus(player) + "  " + BuildKeycardStatus(player), 31, true);
 }
