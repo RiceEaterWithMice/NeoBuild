@@ -114,13 +114,14 @@ std::size_t Duke3DMenuSystem::GetItemCount() const noexcept
 {
     switch (screen_)
     {
-    case Screen::Main: return 6;
+    case Screen::Main: return 7;
     case Screen::Pause: return 7;
     case Screen::Episode: return std::max<std::size_t>(1, episodes_.size());
     case Screen::Difficulty: return 4;
     case Screen::LoadGame:
     case Screen::SaveGame: return 8;
     case Screen::Options: return 5;
+    case Screen::Help:
     case Screen::Credits: return 1;
     case Screen::ConfirmQuit: return 2;
     case Screen::Closed:
@@ -159,8 +160,9 @@ void Duke3DMenuSystem::GoBack() noexcept
     {
         screen_ = hasGame_ ? Screen::Pause : Screen::Main;
         selection_ = 0;
-    } else if (screen_ == Screen::Options || screen_ == Screen::Credits ||
-               screen_ == Screen::LoadGame || screen_ == Screen::SaveGame)
+    } else if (screen_ == Screen::Options || screen_ == Screen::Help ||
+               screen_ == Screen::Credits || screen_ == Screen::LoadGame ||
+               screen_ == Screen::SaveGame)
     {
         screen_ = parentScreen_;
         selection_ = 0;
@@ -196,10 +198,15 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
             return Action::None;
         case 4:
             parentScreen_ = Screen::Main;
-            screen_ = Screen::Credits;
+            screen_ = Screen::Help;
             selection_ = 0;
             return Action::None;
         case 5:
+            parentScreen_ = Screen::Main;
+            screen_ = Screen::Credits;
+            selection_ = 0;
+            return Action::None;
+        case 6:
             parentScreen_ = Screen::Main;
             screen_ = Screen::ConfirmQuit;
             selection_ = 0;
@@ -263,6 +270,7 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
             return Action::None;
         default: return Action::None;
         }
+    case Screen::Help:
     case Screen::Credits:
         GoBack();
         return Action::None;
@@ -337,8 +345,8 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
 std::string Duke3DMenuSystem::GetItemLabel(
     std::size_t index, const Duke3DSettings &settings) const
 {
-    static const std::array<const char *, 6> mainItems = {
-        "NEW GAME", "CONTINUE GAME", "LOAD GAME", "OPTIONS", "CREDITS", "QUIT"
+    static const std::array<const char *, 7> mainItems = {
+        "NEW GAME", "CONTINUE GAME", "LOAD GAME", "OPTIONS", "HELP", "CREDITS", "QUIT"
     };
     static const std::array<const char *, 7> pauseItems = {
         "RESUME", "RESTART LEVEL", "SAVE GAME", "LOAD GAME",
@@ -372,6 +380,7 @@ std::string Duke3DMenuSystem::GetItemLabel(
         }
     case Screen::ConfirmQuit:
         return index < quitItems.size() ? quitItems[index] : std::string{};
+    case Screen::Help:
     case Screen::Credits:
         return "BACK";
     case Screen::Closed:
@@ -419,6 +428,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     case Screen::LoadGame: heading = "LOAD GAME"; break;
     case Screen::SaveGame: heading = "SAVE GAME"; break;
     case Screen::Options: heading = "OPTIONS"; break;
+    case Screen::Help: heading = "HELP"; break;
     case Screen::Credits: heading = "CREDITS"; break;
     case Screen::ConfirmQuit: heading = "QUIT GAME?"; break;
     case Screen::Closed: return;
@@ -426,7 +436,24 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     if (screen_ != Screen::Main)
         view.DrawText(x(160.0f) - 54.0f, y(24.0f), heading, 31, false);
 
-    if (screen_ == Screen::Credits)
+    if (screen_ == Screen::Help)
+    {
+        static const char *HelpLines[] = {
+            "WASD OR ARROWS MOVE AND TURN",
+            "MOUSE LOOKS AROUND",
+            "SHIFT RUNS, CTRL CROUCHES",
+            "SPACE JUMPS OR USES THE JETPACK",
+            "LEFT MOUSE BUTTON FIRES",
+            "1-0 SELECT WEAPONS, MOUSE WHEEL CYCLES",
+            "B SELECTS ITEMS, V USES AN ITEM",
+            "E USES A NEARBY OBJECT, TAB OPENS THE MAP",
+            "ESC OR P OPENS THE PAUSE MENU"
+        };
+        for (std::size_t index = 0; index < std::size(HelpLines); ++index)
+            view.DrawText(x(32.0f), y(54.0f + static_cast<float>(index) * 13.0f),
+                          HelpLines[index], 31, true);
+        view.DrawText(x(154.0f), y(181.0f), "BACK", 31, true);
+    } else if (screen_ == Screen::Credits)
     {
         view.DrawText(x(160.0f) - 106.0f, y(88.0f),
                       "DUKE NUKEM 3D GAME MODULE", 31, true);
