@@ -1233,6 +1233,29 @@ static void TestGameFlowAndMenu()
     Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
             "Escape returns from Help to the main menu");
 
+    BuildInputEvent end;
+    end.type = BuildInputEventType::KeyDown;
+    end.key = BuildKey::End;
+    menu.OpenMain(false);
+    menu.HandleInput(end);
+    menu.HandleInput(enter);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::ConfirmQuit &&
+                menu.GetSelection() == 1,
+            "quit confirmation defaults to No");
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
+            "confirming No returns to the main menu");
+
+    menu.OpenMain(false);
+    menu.HandleInput(end);
+    menu.HandleInput(enter);
+    BuildInputEvent up;
+    up.type = BuildInputEventType::KeyDown;
+    up.key = BuildKey::Up;
+    menu.HandleInput(up);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::Quit,
+            "choosing Yes returns the quit action");
+
     menu.OpenPause();
     menu.HandleInput(down);
     Require(menu.GetSelection() == 1, "pause menu moves selection down");
