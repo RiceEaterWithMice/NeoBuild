@@ -145,6 +145,11 @@ bool Duke3DPlayerController::Respawn() noexcept
 void Duke3DPlayerController::HandleInput(const BuildInputEvent &event) noexcept
 {
     if (!imports_) return;
+    if (event.type == BuildInputEventType::FocusLost)
+    {
+        ClearInputState();
+        return;
+    }
 
     if (event.type == BuildInputEventType::KeyDown ||
         event.type == BuildInputEventType::KeyUp)
