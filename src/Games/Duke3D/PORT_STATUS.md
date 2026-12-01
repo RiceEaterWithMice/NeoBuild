@@ -245,9 +245,10 @@ boundary or planning a commercial release.
 ### Milestone 2.2.0 – content diagnostics
 
 - The `duke3d_content_check` tool accepts a data directory and map filename.
-- It attempts to mount `DUKE3D.GRP`, load ART archives and optional palette/table
+- It attempts to mount `DUKE3D.GRP`, load ART archives and required palette/table
   files, then loads the requested map and reports its version, sectors, walls,
-  sprites and sprites with invalid sector links.
+  sprites and sprites with invalid sector links. Missing required assets and
+  referenced ART tiles fail the check by default.
 - It lists optional gameplay configuration files. This is an asset and map
   loading check, not a full parser or gameplay compatibility certification.
 
@@ -274,8 +275,8 @@ compatibility-tested Duke3D release.
   `DUKE3D.ACTORS` and `DUKE3D.WEAPONS`; the built-in weapon view only covers
   basic idle and firing tiles.
 - Sound playback requires a build with SDL2 audio and user-supplied WAV files.
-  The audio service currently queues complete WAV clips; it is not a full
-  positional sound mixer, music player or voice system.
+  The audio service currently queues complete WAV clips and uses the built-in
+  MIDI synthesizer; it is not a full positional mixer or voice system.
 - World movement rules are data-driven but do not yet cover every original
   door, lift, switch chain, moving sector, breakable object or transporter
   behavior. Hazards currently apply simple periodic damage.
@@ -291,10 +292,10 @@ compatibility-tested Duke3D release.
   available, but it is a new menu system, not a copy of the original code.
   Attract loops, demo playback from the title screen and full original menu
   behavior are not implemented.
-- The pause menu and main menu now share one menu system. The HUD draws the
-  original status-bar artwork and digital number tiles where the ART files
-  provide them. It is still a simplified redraw: key animations, exact status
-  bar update rules and all original HUD details are not reproduced.
+- The pause menu and main menu now share one menu system. The HUD requires its menu, status-bar, number, inventory, keycard, crosshair
+  and weapon ART tiles. A missing tile is a fatal asset error; no text-only or
+  substitute artwork is drawn. It is still a simplified redraw: key animations,
+  exact status-bar update rules and all original HUD details are not reproduced.
 - First-person play uses SDL relative mouse capture. The engine releases the
   mouse in menus and while the developer console is open. Map control markers
   are hidden with the existing BUILD invisible flag, so they remain in the map
@@ -308,9 +309,10 @@ compatibility-tested Duke3D release.
 - Demo files record input events only; they are not original demo-file compatible
   and do not guarantee deterministic playback across changes. No multiplayer
   rules, original music or speech are included.
-- The content checker verifies whether ART and a requested BUILD version 7 map
-  can be loaded, but does not fully parse every gameplay configuration or prove
-  that every map and tile set behaves correctly.
+- The content checker requires the standard palette/table files and audio
+  manifests, and validates all tiles referenced by the selected map and the
+  module's built-in menu/HUD/weapon presentation. It does not fully parse every
+  optional gameplay configuration or prove that every map behaves correctly.
 - Full compatibility testing against original maps, tiles, palettes and
   gameplay behavior has not been completed. The current development
   environment did not have SDL2/OpenGL development packages, so the ImGui
@@ -362,7 +364,7 @@ renderer handles.
   available; its legacy brightness fallback remains for builds/content without
   those tables.
 - `duke3d_content_check` reports referenced ART tiles missing from the loaded
-  archives. Its `--strict` mode also requires standard table/palette files.
+  archives. It treats missing standard table/palette files and module/map tiles as errors by default.
 - `duke3d_module_smoke` generates minimal synthetic ART/map content, loads the
   actual Duke3D shared module through its manifest, runs four headless frames
   and checks clean shutdown.
@@ -379,8 +381,8 @@ the original CON bytecode. Original game assets are not distributed here.
   loads the quick save; Load Game and Save Game use the eight fixed slots.
 - The pause menu opens with Escape or P and can resume, restart, save, load,
   change settings, return to the main menu or quit.
-- The HUD uses the Duke3D ART status-bar, digital-number, inventory-icon and
-  weapon-view tile numbers. Missing ART tiles are simply not drawn.
+- The HUD requires the Duke3D ART status-bar, digital-number, inventory-icon and
+  weapon-view tiles. A missing required ART tile fails startup or map loading.
 - Standard Duke3D enemy and pickup tile numbers have built-in starter rules,
   including sharks, recon craft, tanks, turrets, first-aid kits, ammunition and
   palette-colored access cards. The optional data files can replace those
