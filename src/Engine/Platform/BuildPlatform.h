@@ -33,6 +33,7 @@ public:
     bool PollEvents(std::vector<BuildInputEvent> &events);
     bool Present();
     bool MakeGraphicsContextCurrent();
+    bool SetMouseCapture(bool captured);
 
     bool HasWindow() const noexcept;
     bool IsHeadless() const noexcept;
