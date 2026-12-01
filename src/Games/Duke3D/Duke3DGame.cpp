@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cctype>
 #include <iostream>
 #include <sstream>
 #include <utility>
