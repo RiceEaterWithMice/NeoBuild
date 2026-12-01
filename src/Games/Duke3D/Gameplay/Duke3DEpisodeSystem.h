@@ -61,6 +61,7 @@ public:
     bool ValidateSaveState(const SaveState &state) const noexcept;
     bool RestoreSaveState(const SaveState &state) noexcept;
     std::size_t GetLevelCount() const noexcept;
+    const Level *GetLevelAt(std::size_t index) const noexcept;
 
 private:
     struct ExitRule
