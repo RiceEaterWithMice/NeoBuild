@@ -185,6 +185,14 @@ static void TestPlayerMovement()
     player.FixedUpdate(1.0 / 60.0);
     Require(world.camera.position.x > 0.0, "forward input moves the camera");
 
+    BuildInputEvent focusLost;
+    focusLost.type = BuildInputEventType::FocusLost;
+    player.HandleInput(focusLost);
+    const double positionAfterFocusLoss = world.camera.position.x;
+    player.FixedUpdate(1.0 / 60.0);
+    Require(world.camera.position.x == positionAfterFocusLoss,
+            "losing window focus clears held movement keys");
+
     BuildInputEvent jump;
     jump.type = BuildInputEventType::KeyDown;
     jump.key = BuildKey::Space;
