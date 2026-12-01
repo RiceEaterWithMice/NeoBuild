@@ -248,7 +248,23 @@ private:
                     " has an empty or duplicate map name";
                 return false;
             }
-            musicTracks_[key] = std::filesystem::path(path).lexically_normal().string();
+            const std::string normalizedPath =
+                std::filesystem::path(path).lexically_normal().string();
+            std::vector<std::uint8_t> midi;
+            if (!fileSystem_->ReadFile(normalizedPath, midi) &&
+                !fileSystem_->ReadGroupEntry(normalizedPath, midi))
+            {
+                if (error) *error = "required MIDI asset '" + normalizedPath +
+                    "' listed in DUKE3D.MUSIC is missing";
+                return false;
+            }
+            if (BuildMusic::MeasureMidi(midi.data(), midi.size()) == 0)
+            {
+                if (error) *error = "required MIDI asset '" + normalizedPath +
+                    "' listed in DUKE3D.MUSIC is invalid";
+                return false;
+            }
+            musicTracks_[key] = normalizedPath;
         }
 
         if (musicTracks_.empty())
