@@ -8,8 +8,6 @@
 #include <cmath>
 #include <cstdint>
 #include <deque>
-#include <map>
-#include <set>
 #include <utility>
 
 static constexpr double BuildPortalPi = 3.1415926535897932384626433832795;
@@ -53,34 +51,36 @@ bool BuildPortalVisibility::AddInterval(BuildPortalColumn &column,
 {
     if (interval.bottom <= interval.top) return false;
 
-    const std::vector<BuildPortalInterval> previous = column.intervals;
-    column.intervals.push_back(interval);
-    std::sort(column.intervals.begin(), column.intervals.end(),
-        [](const BuildPortalInterval &left, const BuildPortalInterval &right)
+    std::vector<BuildPortalInterval> &intervals = column.intervals;
+    auto first = std::lower_bound(intervals.begin(), intervals.end(), interval.top,
+        [](const BuildPortalInterval &current, std::int32_t top)
         {
-            return left.top < right.top ||
-                (left.top == right.top && left.bottom < right.bottom);
+            return current.bottom < top;
         });
 
-    std::vector<BuildPortalInterval> merged;
-    merged.reserve(column.intervals.size());
-    for (const BuildPortalInterval &current : column.intervals)
-    {
-        if (merged.empty() || current.top > merged.back().bottom)
-        {
-            merged.push_back(current);
-            continue;
-        }
-        merged.back().bottom = std::max(merged.back().bottom, current.bottom);
-    }
-    column.intervals = std::move(merged);
+    if (first != intervals.end() && first->top <= interval.top &&
+        first->bottom >= interval.bottom)
+        return false;
 
-    if (previous.size() != column.intervals.size()) return true;
-    for (std::size_t index = 0; index < previous.size(); ++index)
-        if (previous[index].top != column.intervals[index].top ||
-            previous[index].bottom != column.intervals[index].bottom)
-            return true;
-    return false;
+    std::int32_t mergedTop = interval.top;
+    std::int32_t mergedBottom = interval.bottom;
+    auto last = first;
+    while (last != intervals.end() && last->top <= mergedBottom)
+    {
+        mergedTop = std::min(mergedTop, last->top);
+        mergedBottom = std::max(mergedBottom, last->bottom);
+        ++last;
+    }
+
+    if (first == last)
+    {
+        intervals.insert(first, { mergedTop, mergedBottom });
+    } else
+    {
+        *first = { mergedTop, mergedBottom };
+        intervals.erase(first + 1, last);
+    }
+    return true;
 }
 
 bool BuildPortalVisibility::IsPortalCloseToCamera(const BuildWall &wall,
@@ -235,12 +235,17 @@ bool BuildPortalVisibility::Scan(const BuildCamera &camera, const BuildViewport 
     const BuildWorld &world = *imports_->world;
     scannedWidth_ = viewport.width;
     scannedHeight_ = viewport.height;
-    sectorStates_.clear();
     sectorStates_.resize(world.sectors.size());
-    scissorRectangles_.clear();
     scissorRectangles_.resize(world.sectors.size());
     for (BuildPortalSectorState &state : sectorStates_)
+    {
+        state.visible = false;
         state.columns.resize(viewport.width);
+        for (BuildPortalColumn &column : state.columns)
+            column.intervals.clear();
+    }
+    for (auto &rectangles : scissorRectangles_)
+        rectangles.clear();
 
     std::int32_t startSector = camera.sector;
     if (startSector < 0 || static_cast<std::size_t>(startSector) >= world.sectors.size())
@@ -356,42 +361,66 @@ bool BuildPortalVisibility::Scan(const BuildCamera &camera, const BuildViewport 
 
 void BuildPortalVisibility::BuildScissorRectangles()
 {
-    scissorRectangles_.assign(sectorStates_.size(), {});
+    struct ActiveRectangle
+    {
+        std::int32_t top = 0;
+        std::int32_t bottom = 0;
+        std::int32_t startX = 0;
+    };
+
+    const std::vector<BuildPortalInterval> empty;
+    std::vector<ActiveRectangle> active;
+    std::vector<ActiveRectangle> next;
+
+    scissorRectangles_.resize(sectorStates_.size());
     for (std::size_t sector = 0; sector < sectorStates_.size(); ++sector)
     {
         const auto &columns = sectorStates_[sector].columns;
-        std::map<std::pair<std::int32_t, std::int32_t>, std::int32_t> active;
+        auto &rectangles = scissorRectangles_[sector];
+        rectangles.clear();
+        active.clear();
+        next.clear();
+
         for (std::int32_t x = 0; x <= static_cast<std::int32_t>(scannedWidth_); ++x)
         {
-            std::set<std::pair<std::int32_t, std::int32_t>> current;
-            if (x < static_cast<std::int32_t>(scannedWidth_))
-            {
-                for (const BuildPortalInterval &interval : columns[static_cast<std::size_t>(x)].intervals)
-                    if (interval.bottom > interval.top)
-                        current.emplace(interval.top, interval.bottom);
-            }
+            const auto &current = x < static_cast<std::int32_t>(scannedWidth_)
+                ? columns[static_cast<std::size_t>(x)].intervals : empty;
+            next.clear();
+            next.reserve(active.size() + current.size());
 
-            for (auto iterator = active.begin(); iterator != active.end();)
+            std::size_t activeIndex = 0;
+            std::size_t currentIndex = 0;
+            while (activeIndex < active.size() || currentIndex < current.size())
             {
-                if (current.find(iterator->first) != current.end())
+                const bool takeActive = currentIndex >= current.size() ||
+                    (activeIndex < active.size() &&
+                     (active[activeIndex].top < current[currentIndex].top ||
+                      (active[activeIndex].top == current[currentIndex].top &&
+                       active[activeIndex].bottom < current[currentIndex].bottom)));
+                const bool takeCurrent = activeIndex >= active.size() ||
+                    (currentIndex < current.size() &&
+                     (current[currentIndex].top < active[activeIndex].top ||
+                      (current[currentIndex].top == active[activeIndex].top &&
+                       current[currentIndex].bottom < active[activeIndex].bottom)));
+
+                if (takeActive)
                 {
-                    ++iterator;
-                    continue;
+                    const ActiveRectangle &finished = active[activeIndex++];
+                    const std::int32_t width = x - finished.startX;
+                    const std::int32_t height = finished.bottom - finished.top;
+                    if (width > 0 && height > 0)
+                        rectangles.push_back({ finished.startX, finished.top, width, height });
+                } else if (takeCurrent)
+                {
+                    const BuildPortalInterval &interval = current[currentIndex++];
+                    next.push_back({ interval.top, interval.bottom, x });
+                } else
+                {
+                    next.push_back(active[activeIndex++]);
+                    ++currentIndex;
                 }
-                const std::int32_t startX = iterator->second;
-                const std::int32_t width = x - startX;
-                const std::int32_t top = iterator->first.first;
-                const std::int32_t height = iterator->first.second - top;
-                if (width > 0 && height > 0)
-                    scissorRectangles_[sector].push_back({ startX, top, width, height });
-                iterator = active.erase(iterator);
             }
-
-            if (x < static_cast<std::int32_t>(scannedWidth_))
-            {
-                for (const auto &interval : current)
-                    if (active.find(interval) == active.end()) active.emplace(interval, x);
-            }
+            active.swap(next);
         }
     }
 }
