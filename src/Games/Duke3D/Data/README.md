@@ -14,7 +14,7 @@ placeholder values with values from data you are allowed to use:
 
 - `DUKE3D.ACTORS`: actor health, movement, attack style and optional enemy
   projectile speed, damage, projectile tile and impact tile.
-- `DUKE3D.PICKUPS`: health, armor, ammunition, weapons and inventory pickups.
+- `DUKE3D.PICKUPS`: health, armor, ammunition, weapons, inventory and keycard pickups.
 - `DUKE3D.INTERACTIONS`: tagged ceiling and floor movement.
 - `DUKE3D.WORLD`: moving walls, transporters and damaging sector hazards.
 - `DUKE3D.SCRIPT`: map events, player rewards, simple conditions and variables.
