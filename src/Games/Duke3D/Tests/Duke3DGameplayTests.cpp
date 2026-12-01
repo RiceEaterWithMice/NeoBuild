@@ -1133,23 +1133,43 @@ static void TestGameFlowAndMenu()
             "settings reject values outside their safe range");
 
     Duke3DMenuSystem menu;
-    menu.Open();
+    menu.SetEpisodes({
+        { "Episode 1", "E1L1.MAP" },
+        { "Episode 2", "E2L1.MAP" }
+    });
+    menu.OpenMain(false);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
+            "game starts at the main menu");
+    BuildInputEvent enter;
+    enter.type = BuildInputEventType::KeyDown;
+    enter.key = BuildKey::Enter;
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::Episode,
+            "new game opens the episode list");
     BuildInputEvent down;
     down.type = BuildInputEventType::KeyDown;
     down.key = BuildKey::Down;
     menu.HandleInput(down);
+    Require(menu.GetSelectedEpisodeMap() == "E2L1.MAP",
+            "episode menu keeps the selected map");
+    menu.HandleInput(enter);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Difficulty,
+            "episode selection opens the skill menu");
+    menu.HandleInput(down);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::StartNewGame &&
+                menu.GetSelectedDifficulty() == 2,
+            "skill selection starts a new game at the chosen difficulty");
+
+    menu.OpenPause();
+    menu.HandleInput(down);
     Require(menu.GetSelection() == 1, "pause menu moves selection down");
-    BuildInputEvent enter;
-    enter.type = BuildInputEventType::KeyDown;
-    enter.key = BuildKey::Enter;
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::RestartLevel,
             "pause menu returns the selected action");
-    menu.Open();
     BuildInputEvent escape;
     escape.type = BuildInputEventType::KeyDown;
     escape.key = BuildKey::Escape;
     Require(menu.HandleInput(escape) == Duke3DMenuSystem::Action::Resume,
-            "escape closes the pause menu");
+            "escape resumes the paused game");
 }
 
 static void TestEnemyProjectiles()
