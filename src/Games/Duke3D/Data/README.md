@@ -4,11 +4,25 @@ Place game data that you are legally entitled to use in this folder. The
 engine does not include commercial game data, maps, music, sounds or artwork.
 
 The game module can read a GRP archive or loose files through the engine file
-system. It currently looks for data such as `DUKE3D.GRP`, `TILES000.ART`,
-`TABLES.DAT`, `PALETTE.DAT`, `LOOKUP.DAT` and the map selected by the
-main menu.
+system. The GRP itself is only a container; it may be omitted when the same
+files are supplied loose.
 
-The following optional text files connect the map data to the independently
+The following assets are required. Missing or invalid assets stop Duke3D
+startup or the affected map load; the module does not substitute generated,
+default or text-only artwork:
+
+- `TILES000.ART` and the sequential ART archives used by the installed game.
+- `TABLES.DAT`, `PALETTE.DAT` and `LOOKUP.DAT`.
+- `DUKE3D.SOUNDS` and every WAV file referenced by its aliases.
+- `DUKE3D.MUSIC` and every MIDI file referenced by its map entries.
+- The selected map and every ART tile referenced by its sectors, walls and sprites.
+- The menu, HUD and weapon ART tiles used by the module.
+
+Each map that can be started must have an entry in `DUKE3D.MUSIC`. See
+`doc/DUKE3D_MUSIC.md` for the manifest format. The sound manifest must define
+all required gameplay aliases used by weapons, actors and player damage.
+
+The following optional text files connect map data to the independently
 written gameplay systems. Copy an example file to its active name and replace
 placeholder values with values from data you are allowed to use:
 
@@ -20,7 +34,6 @@ placeholder values with values from data you are allowed to use:
 - `DUKE3D.SCRIPT`: map events, player rewards, simple conditions and variables.
 - `DUKE3D.WEAPONS`: optional weapon HUD, firing, projectile and impact tile IDs,
   plus an optional firing sound alias.
-- `DUKE3D.SOUNDS`: sound alias names and paths to user-supplied WAV files.
 - `DUKE3D.OBJECTS`: keycard doors, switches, breakable sprites and explosive barrels.
 - `DUKE3D.TRAVERSAL`: water and ladder sector movement rules.
 - `DUKE3D.EPISODE`: starting map, level titles, par times and routed exits.
@@ -38,9 +51,10 @@ replaces its default rule. The example files show the format; their sample
 values are still placeholders. `DUKE3D.WEAPONS` can replace the default
 weapon view tiles.
 
-Sound examples are paths only; no sound files are included. Only add audio and
-game data that you have permission to use. The original game assets remain
-separate from this new module. No commercial artwork, map data, music or sound
+Sound examples are paths only; no sound files are included. Every referenced
+WAV and MIDI file must be present and readable. Only add audio and game data
+that you have permission to use. The original game assets remain separate
+from this new module. No commercial artwork, map data, music or sound
 recordings are included here.
 
 `DUKE3D.OBJECTS.example` documents optional key-locked doors, linked switches, and breakable sprite definitions. Copy it to `DUKE3D.OBJECTS` and assign tile/tag values from your own map data. `DUKE3D.EPISODE.example` shows how to set up map progression and secret exits. `DUKE3D.CFG.example` shows the supported player settings; the game writes the active settings to `DUKE3D.CFG`.
