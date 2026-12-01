@@ -316,6 +316,38 @@ static void TestActorsWeaponsAndPickups()
     Require(imports.sprites->Get(static_cast<std::size_t>(pickupIndex))->texture == -1,
             "collected pickup is hidden without moving sprite indexes");
 
+    const auto createDefaultPickup = [&](std::int32_t tile, std::uint8_t palette,
+                                         double x)
+    {
+        BuildSprite sprite;
+        sprite.position = { x, 0.0, 8192.0 };
+        sprite.sector = 0;
+        sprite.status = 1;
+        sprite.texture = static_cast<std::int16_t>(tile);
+        sprite.palette = palette;
+        sprite.xRepeat = 16;
+        sprite.yRepeat = 16;
+        return imports.sprites->Create(sprite);
+    };
+    Require(createDefaultPickup(53, 0, 88.0) >= 0,
+            "standard first-aid pickup is created");
+    Require(createDefaultPickup(41, 0, 104.0) >= 0,
+            "standard battery ammunition pickup is created");
+    Require(createDefaultPickup(40, 0, 120.0) >= 0,
+            "standard shotgun ammunition pickup is created");
+    Require(createDefaultPickup(60, 21, 136.0) >= 0,
+            "standard blue access card pickup is created");
+    Require(pickups.FixedUpdate(player) == 4,
+            "built-in Duke3D first-aid, ammo and access-card pickups are recognized");
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 2,
+            "Duke3D first-aid tile adds a medkit charge");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 68,
+            "Duke3D battery ammo adds shared pistol and chaingun ammunition");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Shells) == 10,
+            "Duke3D loose ammo tile adds shotgun shells");
+    Require(player.GetState().HasKeycard(Duke3DKeycard::Blue),
+            "Duke3D access-card palette selects the blue keycard");
+
     Duke3DWeaponSystem weapons;
     Require(weapons.Initialize(imports, player, actors), "weapon system initializes");
     for (std::uint8_t index = 0; index < static_cast<std::uint8_t>(Duke3DWeapon::Count); ++index)
@@ -326,8 +358,8 @@ static void TestActorsWeaponsAndPickups()
     fire.mouseButton = 1;
     weapons.HandleInput(fire);
     weapons.FixedUpdate(1.0 / 60.0);
-    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 47,
-            "pistol shot spends one bullet");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 67,
+            "pistol shot spends one bullet after the built-in battery ammo pickup");
     Require(actors.GetHealth(static_cast<std::size_t>(enemyIndex)) == 20,
             "pistol ray hit damages the registered actor");
 
