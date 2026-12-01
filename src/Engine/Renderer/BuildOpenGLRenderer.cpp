@@ -536,10 +536,10 @@ void BuildOpenGLRenderer::DrawWallSpan(
     const BuildVector3 c = BuildGLToWorld({ x2, y2, bottom2 });
     const BuildVector3 d = BuildGLToWorld({ x1, y1, bottom1 });
     glBegin(GL_QUADS);
-    glTexCoord2d(u0 / tileWidth, vTop1 / tileHeight); glVertex3d(a.x, a.y, a.z);
-    glTexCoord2d(u1 / tileWidth, vTop2 / tileHeight); glVertex3d(b.x, b.y, b.z);
-    glTexCoord2d(u1 / tileWidth, vBottom2 / tileHeight); glVertex3d(c.x, c.y, c.z);
-    glTexCoord2d(u0 / tileWidth, vBottom1 / tileHeight); glVertex3d(d.x, d.y, d.z);
+    glTexCoord2d(u0, vTop1); glVertex3d(a.x, a.y, a.z);
+    glTexCoord2d(u1, vTop2); glVertex3d(b.x, b.y, b.z);
+    glTexCoord2d(u1, vBottom2); glVertex3d(c.x, c.y, c.z);
+    glTexCoord2d(u0, vBottom1); glVertex3d(d.x, d.y, d.z);
     glEnd();
 
     if (translucent)
@@ -553,17 +553,21 @@ void BuildOpenGLRenderer::DrawParallaxSky(const BuildWorld &world)
 {
     if (!imports_ || !imports_->portalVisibility || world.sectors.empty()) return;
 
+    const auto hasParallaxSurface = [](const BuildSector &sector)
+    {
+        return ((sector.ceilingFlags | sector.floorFlags) & 1u) != 0;
+    };
     std::int32_t selectedSector = activeCamera_.sector;
     const auto &visibleStates = imports_->portalVisibility->GetSectorStates();
     if (selectedSector < 0 || static_cast<std::size_t>(selectedSector) >= world.sectors.size() ||
         static_cast<std::size_t>(selectedSector) >= visibleStates.size() ||
-        !visibleStates[static_cast<std::size_t>(selectedSector)].visible)
+        !visibleStates[static_cast<std::size_t>(selectedSector)].visible ||
+        !hasParallaxSurface(world.sectors[static_cast<std::size_t>(selectedSector)]))
     {
         selectedSector = -1;
         for (std::size_t index = 0; index < world.sectors.size() && index < visibleStates.size(); ++index)
         {
-            if (visibleStates[index].visible &&
-                (((world.sectors[index].ceilingFlags | world.sectors[index].floorFlags) & 1u) != 0))
+            if (visibleStates[index].visible && hasParallaxSurface(world.sectors[index]))
             {
                 selectedSector = static_cast<std::int32_t>(index);
                 break;
@@ -722,6 +726,13 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
     const std::size_t tileIndex = baseTile < BuildMaxTiles
         ? BuildGLAnimatedTile(imports_, world, baseTile) : baseTile;
     const bool textured = tileIndex < BuildMaxTiles && BindTile(tileIndex, palette, shade);
+    const BuildTile *surfaceTile = textured ? imports_->assets->GetTile(tileIndex) : nullptr;
+    const double textureWidth = surfaceTile && surfaceTile->width > 0
+        ? static_cast<double>(surfaceTile->width) : 64.0;
+    const double textureHeight = surfaceTile && surfaceTile->height > 0
+        ? static_cast<double>(surfaceTile->height) : 64.0;
+    const double textureUScale = 1.0 / (16.0 * textureWidth);
+    const double textureVScale = 1.0 / (16.0 * textureHeight);
     if (textured) glEnable(GL_TEXTURE_2D);
     else glDisable(GL_TEXTURE_2D);
     const float brightness = BuildGLShade(shade);
@@ -762,8 +773,8 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
                     vertex.position[2] = position.z;
                     const double xPan = ceiling ? sector.ceilingXPan : sector.floorXPan;
                     const double yPan = ceiling ? sector.ceilingYPan : sector.floorYPan;
-                    vertex.texture[0] = point.x / 16.0 + xPan / 256.0;
-                    vertex.texture[1] = point.y / 16.0 + yPan / 256.0;
+                    vertex.texture[0] = point.x * textureUScale + xPan / 256.0;
+                    vertex.texture[1] = point.y * textureVScale + yPan / 256.0;
                     gluTessVertex(tessellator, vertex.position, &vertex);
                 }
                 gluTessEndContour(tessellator);
@@ -800,8 +811,8 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
                 : imports_->geometry->GetFloorZ(static_cast<std::int32_t>(sectorIndex), point.x, point.y);
             const double xPan = ceiling ? sector.ceilingXPan : sector.floorXPan;
             const double yPan = ceiling ? sector.ceilingYPan : sector.floorYPan;
-            glTexCoord2d(point.x / 16.0 + xPan / 256.0,
-                         point.y / 16.0 + yPan / 256.0);
+            glTexCoord2d(point.x * textureUScale + xPan / 256.0,
+                         point.y * textureVScale + yPan / 256.0);
             const BuildVector3 vertex = BuildGLToWorld({ point.x, point.y, z });
             glVertex3d(vertex.x, vertex.y, vertex.z);
         }
