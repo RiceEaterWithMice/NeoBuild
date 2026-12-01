@@ -70,6 +70,7 @@ static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
     assert(exports.debugOverlay != nullptr);
     assert(exports.audio != nullptr);
 
+    std::cerr << "[ownership-test] world setup\n";
     BuildWorld &world = engine.GetWorld();
     world.sectors.push_back(BuildSector{ 0, 4, -100, 100 });
     world.walls = {
@@ -79,6 +80,7 @@ static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
         BuildWall{ 0, 10, 0 }
     };
 
+    std::cerr << "[ownership-test] mirror checks\n";
     assert(exports.mirrors != nullptr);
     std::uint64_t mirrorId = 0;
     assert(exports.mirrors->AddSurface(0, mirrorId, 0.8f, 0.75f));
@@ -99,10 +101,12 @@ static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
     assert(!exports.mirrors->IsMirrorWall(0));
     assert(!exports.mirrors->AddSurface(99, mirrorId));
 
+    std::cerr << "[ownership-test] geometry checks\n";
     assert(exports.geometry->IsInsideSector(0, BuildVector2{ 5.0, 5.0 }));
     assert(!exports.geometry->IsInsideSector(0, BuildVector2{ 15.0, 5.0 }));
     assert(exports.geometry->FindSector(BuildVector2{ 5.0, 5.0 }) == 0);
 
+    std::cerr << "[ownership-test] sprite checks\n";
     BuildSprite sprite;
     sprite.sector = 0;
     const std::int32_t spriteIndex = exports.sprites->Create(sprite);
@@ -111,6 +115,7 @@ static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
     assert(exports.sprites->Destroy(0));
     assert(exports.sprites->Get(0) == nullptr);
 
+    std::cerr << "[ownership-test] tile checks\n";
     BuildTile tile;
     tile.width = 2;
     tile.height = 2;
@@ -118,10 +123,12 @@ static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
     assert(exports.assets->StoreTile(0, std::move(tile)));
     assert(exports.assets->GetTile(0)->pixels.size() == 4);
 
+    std::cerr << "[ownership-test] palette checks\n";
     std::array<std::uint8_t, 768> palette{};
     palette[3] = 255;
     assert(exports.palette->SetBasePalette(palette));
     assert(exports.palette->FindNearestColor(255, 0, 0) == 1);
+    std::cerr << "[ownership-test] complete\n";
 }
 
 
