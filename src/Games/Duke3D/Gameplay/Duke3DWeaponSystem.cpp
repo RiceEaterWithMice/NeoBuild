@@ -93,8 +93,8 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
             return false;
 
         const char *defaultSound = GetDefaultFireSound(static_cast<Duke3DWeapon>(index));
-        const std::string &soundName = visual.fireSound.empty()
-            ? std::string(defaultSound) : visual.fireSound;
+        const std::string soundName = visual.fireSound.empty()
+            ? defaultSound : visual.fireSound;
         if (!sounds_->HasSound(soundName))
         {
             std::cerr << "Duke3D: missing required weapon sound alias '"
@@ -848,6 +848,7 @@ void Duke3DWeaponSystem::ShowImpact(Projectile &projectile,
 
 void Duke3DWeaponSystem::PlaySound(const std::string &name)
 {
-    if (name.empty() || !sounds_ || !sounds_->Play(name))
+    if (name.empty() || !sounds_ || !sounds_->HasSound(name))
         throw std::runtime_error("Duke3D is missing required sound asset '" + name + "'");
+    sounds_->Play(name);
 }
