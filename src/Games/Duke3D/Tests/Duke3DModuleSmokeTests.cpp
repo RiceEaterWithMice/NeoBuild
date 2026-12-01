@@ -99,16 +99,30 @@ bool WriteSoundFixture(const std::filesystem::path &path)
     return WriteBytes(path, bytes);
 }
 
+void AppendU16BE(std::vector<std::uint8_t> &bytes, std::uint16_t value)
+{
+    bytes.push_back(static_cast<std::uint8_t>(value >> 8));
+    bytes.push_back(static_cast<std::uint8_t>(value));
+}
+
+void AppendU32BE(std::vector<std::uint8_t> &bytes, std::uint32_t value)
+{
+    bytes.push_back(static_cast<std::uint8_t>(value >> 24));
+    bytes.push_back(static_cast<std::uint8_t>(value >> 16));
+    bytes.push_back(static_cast<std::uint8_t>(value >> 8));
+    bytes.push_back(static_cast<std::uint8_t>(value));
+}
+
 bool WriteMidiFixture(const std::filesystem::path &path)
 {
     std::vector<std::uint8_t> bytes;
     bytes.insert(bytes.end(), { 'M', 'T', 'h', 'd' });
-    bytes.insert(bytes.end(), { 0, 0, 0, 6 });
-    AppendU16(bytes, 0);
-    AppendU16(bytes, 1);
-    AppendU16(bytes, 480);
+    AppendU32BE(bytes, 6);
+    AppendU16BE(bytes, 0);
+    AppendU16BE(bytes, 1);
+    AppendU16BE(bytes, 480);
     bytes.insert(bytes.end(), { 'M', 'T', 'r', 'k' });
-    bytes.insert(bytes.end(), { 0, 0, 0, 11 });
+    AppendU32BE(bytes, 11);
     bytes.insert(bytes.end(), {
         0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20,
         0, 0xff, 0x2f, 0
