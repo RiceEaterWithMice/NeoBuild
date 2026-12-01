@@ -397,9 +397,9 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
 
     if (screen_ == Screen::Main)
     {
-        DrawMenuTile(view, assets, DukeLogoTile, centerX, y(42.0f), scale,
+        DrawMenuTile(view, assets, DukeLogoTile, centerX, y(28.0f), scale,
                      250.0f * scale, 54.0f * scale);
-        DrawMenuTile(view, assets, PlutoTile, x(260.0f), y(42.0f), scale,
+        DrawMenuTile(view, assets, PlutoTile, x(260.0f), y(36.0f), scale,
                      40.0f * scale, 48.0f * scale);
     } else
     {
@@ -412,7 +412,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     std::string heading;
     switch (screen_)
     {
-    case Screen::Main: heading = "DUKE NUKEM 3D"; break;
+    case Screen::Main: break;
     case Screen::Pause: heading = "GAME PAUSED"; break;
     case Screen::Episode: heading = "SELECT EPISODE"; break;
     case Screen::Difficulty: heading = "SELECT SKILL"; break;
@@ -423,8 +423,8 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     case Screen::ConfirmQuit: heading = "QUIT GAME?"; break;
     case Screen::Closed: return;
     }
-    view.DrawText(x(160.0f) - 54.0f, y(screen_ == Screen::Main ? 58.0f : 24.0f),
-                  heading, 31, false);
+    if (screen_ != Screen::Main)
+        view.DrawText(x(160.0f) - 54.0f, y(24.0f), heading, 31, false);
 
     if (screen_ == Screen::Credits)
     {
@@ -438,7 +438,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     } else
     {
         const std::size_t count = GetItemCount();
-        const float firstY = screen_ == Screen::Main ? 78.0f : 58.0f;
+        const float firstY = screen_ == Screen::Main ? 67.0f : 58.0f;
         const float spacing = screen_ == Screen::Main ? 16.0f : 15.0f;
         for (std::size_t index = 0; index < count; ++index)
         {
