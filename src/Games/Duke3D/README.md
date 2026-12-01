@@ -22,8 +22,9 @@ build/bin/BuildEngine --game build/Games/Duke3D/game.json
 ```
 
 On Windows, use the matching Visual Studio build directory and executable.
-The current loader expects `DUKE3D.GRP` or loose game files, a readable
-`TILES000.ART` archive set and the starting map `E1L1.MAP`.
+The current loader expects `DUKE3D.GRP` or loose game files and a
+readable `TILES000.ART` archive set. The default New Game map is `E1L1.MAP`;
+a `DUKE3D.EPISODE` file can define a different start map and episode list.
 
 ## Menus and controls
 
