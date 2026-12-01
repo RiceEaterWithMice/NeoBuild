@@ -80,6 +80,53 @@ bool RequireDuke3DPalette(BuildPaletteManager *paletteManager, std::uint32_t pal
     return true;
 }
 
+bool ValidateDuke3DAnimationFrames(const BuildWorld &world,
+                                         std::string *error)
+{
+    for (std::size_t tileIndex = 0; tileIndex < world.artTiles.size(); ++tileIndex)
+    {
+        const BuildArtTileInfo &info = world.artTiles[tileIndex];
+        if (!info.valid) continue;
+
+        const std::uint32_t animation = info.animation;
+        const std::size_t frameCount = animation & 63u;
+        if (frameCount == 0) continue;
+
+        const std::uint32_t animationType = animation & 192u;
+        const std::int64_t direction = animationType == 192u ? -1 :
+            (animationType == 64u || animationType == 128u ? 1 : 0);
+        if (direction == 0) continue;
+
+        for (std::size_t frame = 1; frame <= frameCount; ++frame)
+        {
+            const std::int64_t animatedIndex = static_cast<std::int64_t>(tileIndex) +
+                direction * static_cast<std::int64_t>(frame);
+            if (animatedIndex < 0 ||
+                animatedIndex >= static_cast<std::int64_t>(world.artTiles.size()))
+            {
+                if (error) *error = "ART tile " + std::to_string(tileIndex) +
+                    " animation references out-of-range frame " +
+                    std::to_string(animatedIndex);
+                return false;
+            }
+
+            const std::size_t index = static_cast<std::size_t>(animatedIndex);
+            const BuildArtTileInfo &frameInfo = world.artTiles[index];
+            const BuildTile &frameTile = world.tiles[index];
+            if (!frameInfo.valid || frameTile.width == 0 || frameTile.height == 0 ||
+                static_cast<std::uint64_t>(frameTile.width) * frameTile.height !=
+                    frameTile.pixels.size())
+            {
+                if (error) *error = "ART tile " + std::to_string(tileIndex) +
+                    " animation references missing or invalid frame " +
+                    std::to_string(index);
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 bool ValidateDuke3DModuleTiles(BuildAssetManager *assets,
                                BuildPaletteManager *paletteManager,
                                std::string *error)
@@ -558,6 +605,8 @@ bool Duke3DGame::LoadGameResources(std::string *error)
         if (error) *error = "required ART archive TILES000.ART is missing or invalid";
         return false;
     }
+    if (!ValidateDuke3DAnimationFrames(*imports_->world, error))
+        return false;
     if (!ValidateDuke3DModuleTiles(imports_->assets, imports_->palette, error))
         return false;
 
