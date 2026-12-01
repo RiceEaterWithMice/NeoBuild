@@ -99,11 +99,16 @@ animation clock are not saved yet.
 
 ## Connecting map content to gameplay
 
-The module does not guess which tile IDs represent enemies or pickups. Add your
-own definitions to `DUKE3D.ACTORS`, `DUKE3D.PICKUPS` and
-`DUKE3D.INTERACTIONS` using the formats in the matching `.example` files under
-`Data/`. This keeps game rules out of engine code and avoids shipping an
-unverified mapping.
+Common Duke3D enemies, pickups and weapon view tiles have built-in starting
+rules based on the original game's tile numbers. Their health, damage and
+behavior are simplified values, not a full recreation of the original game.
+Add or replace entries in `DUKE3D.ACTORS`, `DUKE3D.PICKUPS` and
+`DUKE3D.WEAPONS` when a map needs different values or extra tile frames.
+
+Use `DUKE3D.INTERACTIONS`, `DUKE3D.WORLD`, `DUKE3D.OBJECTS` and
+`DUKE3D.TRAVERSAL` for map-specific tagged behavior. The matching
+`.example` files under `Data/` show each format. Original map data and
+commercial assets are still supplied separately by the user.
 
 This is an early, independently written gameplay foundation, not a complete
 or compatibility-tested Duke3D port. Read [`PORT_STATUS.md`](PORT_STATUS.md)
