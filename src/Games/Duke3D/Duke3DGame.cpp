@@ -77,10 +77,30 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
     menuMessage_.clear();
 
     std::vector<std::pair<std::string, std::string>> episodes;
+    std::vector<std::string> episodeKeys;
     for (std::size_t index = 0; index < episode_.GetLevelCount(); ++index)
     {
         const Duke3DEpisodeSystem::Level *level = episode_.GetLevelAt(index);
-        if (level) episodes.emplace_back(level->title, level->mapName);
+        if (!level) continue;
+
+        std::string mapName = level->mapName;
+        std::transform(mapName.begin(), mapName.end(), mapName.begin(),
+            [](unsigned char character) { return static_cast<char>(std::toupper(character)); });
+        const std::size_t levelSeparator = mapName.find('L');
+        if (mapName.size() > 3 && mapName[0] == 'E' &&
+            levelSeparator > 1 && levelSeparator != std::string::npos)
+        {
+            const std::string episodeKey = mapName.substr(0, levelSeparator);
+            if (std::find(episodeKeys.begin(), episodeKeys.end(), episodeKey) ==
+                episodeKeys.end())
+            {
+                episodeKeys.push_back(episodeKey);
+                episodes.emplace_back("EPISODE " + episodeKey.substr(1), level->mapName);
+            }
+        } else
+        {
+            episodes.emplace_back(level->title, level->mapName);
+        }
     }
     if (episodes.empty())
         episodes.emplace_back("Episode 1", startingMap_);
