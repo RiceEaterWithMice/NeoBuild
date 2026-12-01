@@ -35,7 +35,7 @@ bool WriteBytes(const std::filesystem::path &path,
 
 bool WriteArtFixture(const std::filesystem::path &path)
 {
-    constexpr std::uint32_t TileCount = 2524;
+    constexpr std::uint32_t TileCount = 2615;
     std::vector<std::uint8_t> bytes;
     AppendU32(bytes, 1);
     AppendU32(bytes, TileCount);
@@ -71,7 +71,13 @@ bool WritePaletteFixture(const std::filesystem::path &path)
 
 bool WriteLookupFixture(const std::filesystem::path &path)
 {
-    return WriteBytes(path, { 0 });
+    std::vector<std::uint8_t> bytes = { 2 };
+    for (const std::uint8_t palette : { 21, 23 })
+    {
+        bytes.push_back(palette);
+        bytes.insert(bytes.end(), 256, 0);
+    }
+    return WriteBytes(path, bytes);
 }
 
 bool WriteSoundFixture(const std::filesystem::path &path)
