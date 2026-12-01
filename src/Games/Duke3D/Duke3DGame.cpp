@@ -516,6 +516,14 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
 {
     if (!imports_ || !initialized_) return;
 
+    if (event.type == BuildInputEventType::FocusLost)
+    {
+        player_.ClearInputState();
+        weapons_.ClearFireInput();
+        imports_->view->SetMouseCapture(false);
+        return;
+    }
+
     // The main menu and pause menu use the same input path. The active screen
     // decides what Enter, Escape and the arrow keys do.
     if (menu_.IsOpen())
