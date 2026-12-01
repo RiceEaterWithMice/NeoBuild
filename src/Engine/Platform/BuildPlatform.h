@@ -61,6 +61,7 @@ private:
     bool headless_ = true;
     bool running_ = false;
     bool mouseCaptured_ = false;
+    bool hasFocus_ = true;
 #if defined(BUILD_ENGINE_HAS_SDL2)
     bool ownsSdl_ = false;
 #endif
