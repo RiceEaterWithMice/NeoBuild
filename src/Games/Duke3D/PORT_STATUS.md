@@ -356,15 +356,17 @@ renderer handles.
   the containing sector when a saved/declared sector is stale, and rejects
   starts outside every sector. Map saves apply the same geometry/start checks.
 - ART decoding rejects inconsistent zero dimensions, oversized tile payloads
-  and truncated pixel data before committing an archive. An animation frame
-  that is absent or invalid falls back to the source tile.
+  and truncated pixel data before committing an archive. The generic engine
+  animation query still returns the base tile for an invalid frame, but the
+  Duke3D module prevalidates every declared animation frame and rejects a
+  broken animation chain during startup.
 - Palette loading validates shade and translucency table sizes and components.
   LOOKUP.DAT parsing retains trailing 768-byte alternate palette blocks.
-- The OpenGL indexed-tile path applies loaded shade lookup rows when they are
-  available; its legacy brightness fallback remains for builds/content without
-  those tables.
-- `duke3d_content_check` reports referenced ART tiles missing from the loaded
-  archives. It treats missing standard table/palette files and module/map tiles as errors by default.
+- The shared renderer retains its generic brightness path for other game
+  modules, but Duke3D requires TABLES.DAT, PALETTE.DAT and LOOKUP.DAT before
+  startup and verifies its required menu/map palette lookups.
+- `duke3d_content_check` validates the standard table/palette files and
+  module/map ART references as errors by default.
 - `duke3d_module_smoke` generates minimal synthetic ART/map content, loads the
   actual Duke3D shared module through its manifest, runs four headless frames
   and checks clean shutdown.
