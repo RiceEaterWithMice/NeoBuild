@@ -41,7 +41,7 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
                                     Duke3DWorldObjectSystem *worldObjects,
                                      Duke3DSoundBank *sounds)
 {
-    if (!imports.world || !imports.geometry || !imports.assets || !sounds) return false;
+    if (!imports.world || !imports.geometry) return false;
 
     imports_ = &imports;
     player_ = &player;
@@ -61,45 +61,44 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     };
     for (std::size_t index = 0; index < visuals_.size(); ++index)
     {
-        visuals_[index].idleTile = IdleTiles[index];
-        visuals_[index].fireTile = FireTiles[index];
-    }
-    if (!LoadVisualDefinitions()) return false;
-
-    for (std::size_t index = 0; index < visuals_.size(); ++index)
-    {
         const WeaponVisual &visual = visuals_[index];
-        const auto requireTile = [&](std::int32_t tile, const char *kind)
+        if (imports.assets)
         {
-            const BuildTile *asset = tile >= 0
-                ? imports.assets->GetTile(static_cast<std::size_t>(tile)) : nullptr;
-            if (asset && asset->width > 0 && asset->height > 0 &&
-                static_cast<std::uint64_t>(asset->width) * asset->height == asset->pixels.size())
-                return true;
+            const auto requireTile = [&](std::int32_t tile, const char *kind)
+            {
+                const BuildTile *asset = tile >= 0
+                    ? imports.assets->GetTile(static_cast<std::size_t>(tile)) : nullptr;
+                if (asset && asset->width > 0 && asset->height > 0 &&
+                    static_cast<std::uint64_t>(asset->width) * asset->height == asset->pixels.size())
+                    return true;
 
-            std::cerr << "Duke3D: missing required " << kind
-                      << " weapon ART tile " << tile << '\n';
-            return false;
-        };
+                std::cerr << "Duke3D: missing required " << kind
+                          << " weapon ART tile " << tile << '\n';
+                return false;
+            };
 
-        if (!requireTile(visual.idleTile, "idle") ||
-            !requireTile(visual.fireTile, "firing"))
-            return false;
-        if (visual.projectileTile >= 0 &&
-            !requireTile(visual.projectileTile, "projectile"))
-            return false;
-        if (visual.impactTile >= 0 &&
-            !requireTile(visual.impactTile, "impact"))
-            return false;
+            if (!requireTile(visual.idleTile, "idle") ||
+                !requireTile(visual.fireTile, "firing"))
+                return false;
+            if (visual.projectileTile >= 0 &&
+                !requireTile(visual.projectileTile, "projectile"))
+                return false;
+            if (visual.impactTile >= 0 &&
+                !requireTile(visual.impactTile, "impact"))
+                return false;
+        }
 
-        const char *defaultSound = GetDefaultFireSound(static_cast<Duke3DWeapon>(index));
-        const std::string soundName = visual.fireSound.empty()
-            ? defaultSound : visual.fireSound;
-        if (!sounds_->HasSound(soundName))
+        if (sounds_)
         {
-            std::cerr << "Duke3D: missing required weapon sound alias '"
-                      << soundName << "'\n";
-            return false;
+            const char *defaultSound = GetDefaultFireSound(static_cast<Duke3DWeapon>(index));
+            const std::string soundName = visual.fireSound.empty()
+                ? defaultSound : visual.fireSound;
+            if (!sounds_->HasSound(soundName))
+            {
+                std::cerr << "Duke3D: missing required weapon sound alias '"
+                          << soundName << "'\n";
+                return false;
+            }
         }
     }
     fireCooldown_ = 0.0;
@@ -848,7 +847,8 @@ void Duke3DWeaponSystem::ShowImpact(Projectile &projectile,
 
 void Duke3DWeaponSystem::PlaySound(const std::string &name)
 {
-    if (name.empty() || !sounds_ || !sounds_->HasSound(name))
+    if (!sounds_) return;
+    if (name.empty() || !sounds_->HasSound(name))
         throw std::runtime_error("Duke3D is missing required sound asset '" + name + "'");
     sounds_->Play(name);
 }
