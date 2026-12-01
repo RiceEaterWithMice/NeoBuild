@@ -318,10 +318,13 @@ bool BuildOpenGLRenderer::ConfigureCamera(const BuildCamera &camera, bool reflec
     const double farPlane = 10000.0;
     const double halfHeight = std::tan(verticalFov * 0.5) * nearPlane;
     const double halfWidth = halfHeight * aspect;
+    const double horizon = static_cast<double>(std::clamp(camera.horizon, 0, 200)) / 200.0;
+    const double frustumTop = halfHeight * 2.0 * (1.0 - horizon);
+    const double frustumBottom = frustumTop - halfHeight * 2.0;
 
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    glFrustum(-halfWidth, halfWidth, -halfHeight, halfHeight, nearPlane, farPlane);
+    glFrustum(-halfWidth, halfWidth, frustumBottom, frustumTop, nearPlane, farPlane);
 
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
@@ -332,14 +335,6 @@ bool BuildOpenGLRenderer::ConfigureCamera(const BuildCamera &camera, bool reflec
     glRotated(90.0 + angle, 0.0, 1.0, 0.0);
     const BuildVector3 cameraPosition = BuildGLToWorld(camera.position);
     glTranslated(-cameraPosition.x, -cameraPosition.y, -cameraPosition.z);
-
-    const float horizonPitch = static_cast<float>(std::clamp(camera.horizon - 100, -100, 100)) * 0.15f;
-    if (horizonPitch != 0.0f)
-    {
-        glTranslated(cameraPosition.x, cameraPosition.y, cameraPosition.z);
-        glRotated(horizonPitch, 1.0, 0.0, 0.0);
-        glTranslated(-cameraPosition.x, -cameraPosition.y, -cameraPosition.z);
-    }
 
     glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
     return glGetError() == GL_NO_ERROR;
@@ -536,10 +531,10 @@ void BuildOpenGLRenderer::DrawWallSpan(
     const BuildVector3 c = BuildGLToWorld({ x2, y2, bottom2 });
     const BuildVector3 d = BuildGLToWorld({ x1, y1, bottom1 });
     glBegin(GL_QUADS);
-    glTexCoord2d(u0 / tileWidth, vTop1 / tileHeight); glVertex3d(a.x, a.y, a.z);
-    glTexCoord2d(u1 / tileWidth, vTop2 / tileHeight); glVertex3d(b.x, b.y, b.z);
-    glTexCoord2d(u1 / tileWidth, vBottom2 / tileHeight); glVertex3d(c.x, c.y, c.z);
-    glTexCoord2d(u0 / tileWidth, vBottom1 / tileHeight); glVertex3d(d.x, d.y, d.z);
+    glTexCoord2d(u0, vTop1); glVertex3d(a.x, a.y, a.z);
+    glTexCoord2d(u1, vTop2); glVertex3d(b.x, b.y, b.z);
+    glTexCoord2d(u1, vBottom2); glVertex3d(c.x, c.y, c.z);
+    glTexCoord2d(u0, vBottom1); glVertex3d(d.x, d.y, d.z);
     glEnd();
 
     if (translucent)
@@ -553,17 +548,21 @@ void BuildOpenGLRenderer::DrawParallaxSky(const BuildWorld &world)
 {
     if (!imports_ || !imports_->portalVisibility || world.sectors.empty()) return;
 
+    const auto hasParallaxSurface = [](const BuildSector &candidate)
+    {
+        return ((candidate.ceilingFlags | candidate.floorFlags) & 1u) != 0;
+    };
     std::int32_t selectedSector = activeCamera_.sector;
     const auto &visibleStates = imports_->portalVisibility->GetSectorStates();
     if (selectedSector < 0 || static_cast<std::size_t>(selectedSector) >= world.sectors.size() ||
         static_cast<std::size_t>(selectedSector) >= visibleStates.size() ||
-        !visibleStates[static_cast<std::size_t>(selectedSector)].visible)
+        !visibleStates[static_cast<std::size_t>(selectedSector)].visible ||
+        !hasParallaxSurface(world.sectors[static_cast<std::size_t>(selectedSector)]))
     {
         selectedSector = -1;
         for (std::size_t index = 0; index < world.sectors.size() && index < visibleStates.size(); ++index)
         {
-            if (visibleStates[index].visible &&
-                (((world.sectors[index].ceilingFlags | world.sectors[index].floorFlags) & 1u) != 0))
+            if (visibleStates[index].visible && hasParallaxSurface(world.sectors[index]))
             {
                 selectedSector = static_cast<std::int32_t>(index);
                 break;
@@ -660,6 +659,7 @@ void BuildOpenGLRenderer::DrawParallaxSky(const BuildWorld &world)
     glLoadIdentity();
 
     std::size_t boundTile = std::numeric_limits<std::size_t>::max();
+    bool batchActive = false;
     for (std::int32_t x = 0; x < static_cast<std::int32_t>(viewport_.width); ++x)
     {
         const double p0 = skyPositionForX(static_cast<double>(x));
@@ -669,9 +669,21 @@ void BuildOpenGLRenderer::DrawParallaxSky(const BuildWorld &world)
         const std::size_t tileIndex = tileForSlot(baseSlot);
         if (tileIndex != boundTile)
         {
-            if (!BindTile(tileIndex, skyPalette, skyShade)) continue;
+            if (batchActive)
+            {
+                glEnd();
+                batchActive = false;
+            }
+            if (!BindTile(tileIndex, skyPalette, skyShade))
+            {
+                boundTile = std::numeric_limits<std::size_t>::max();
+                continue;
+            }
             boundTile = tileIndex;
+            glBegin(GL_QUADS);
+            batchActive = true;
         }
+        if (!batchActive) continue;
 
         float u0 = static_cast<float>(p0 - std::floor(midpoint));
         float u1 = static_cast<float>(p1 - std::floor(midpoint));
@@ -682,13 +694,12 @@ void BuildOpenGLRenderer::DrawParallaxSky(const BuildWorld &world)
             u0 = 1.0f - u0;
             u1 = 1.0f - u1;
         }
-        glBegin(GL_QUADS);
         glTexCoord2f(u0, static_cast<float>(v0)); glVertex2f(static_cast<float>(x), 0.0f);
         glTexCoord2f(u1, static_cast<float>(v0)); glVertex2f(static_cast<float>(x + 1), 0.0f);
         glTexCoord2f(u1, static_cast<float>(v1)); glVertex2f(static_cast<float>(x + 1), static_cast<float>(screenHeight));
         glTexCoord2f(u0, static_cast<float>(v1)); glVertex2f(static_cast<float>(x), static_cast<float>(screenHeight));
-        glEnd();
     }
+    if (batchActive) glEnd();
 
     glMatrixMode(GL_MODELVIEW);
     glPopMatrix();
@@ -722,6 +733,13 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
     const std::size_t tileIndex = baseTile < BuildMaxTiles
         ? BuildGLAnimatedTile(imports_, world, baseTile) : baseTile;
     const bool textured = tileIndex < BuildMaxTiles && BindTile(tileIndex, palette, shade);
+    const BuildTile *surfaceTile = textured ? imports_->assets->GetTile(tileIndex) : nullptr;
+    const double textureWidth = surfaceTile && surfaceTile->width > 0
+        ? static_cast<double>(surfaceTile->width) : 64.0;
+    const double textureHeight = surfaceTile && surfaceTile->height > 0
+        ? static_cast<double>(surfaceTile->height) : 64.0;
+    const double textureUScale = 1.0 / (16.0 * textureWidth);
+    const double textureVScale = 1.0 / (16.0 * textureHeight);
     if (textured) glEnable(GL_TEXTURE_2D);
     else glDisable(GL_TEXTURE_2D);
     const float brightness = BuildGLShade(shade);
@@ -762,8 +780,8 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
                     vertex.position[2] = position.z;
                     const double xPan = ceiling ? sector.ceilingXPan : sector.floorXPan;
                     const double yPan = ceiling ? sector.ceilingYPan : sector.floorYPan;
-                    vertex.texture[0] = point.x / 16.0 + xPan / 256.0;
-                    vertex.texture[1] = point.y / 16.0 + yPan / 256.0;
+                    vertex.texture[0] = point.x * textureUScale + xPan / 256.0;
+                    vertex.texture[1] = point.y * textureVScale + yPan / 256.0;
                     gluTessVertex(tessellator, vertex.position, &vertex);
                 }
                 gluTessEndContour(tessellator);
@@ -800,8 +818,8 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
                 : imports_->geometry->GetFloorZ(static_cast<std::int32_t>(sectorIndex), point.x, point.y);
             const double xPan = ceiling ? sector.ceilingXPan : sector.floorXPan;
             const double yPan = ceiling ? sector.ceilingYPan : sector.floorYPan;
-            glTexCoord2d(point.x / 16.0 + xPan / 256.0,
-                         point.y / 16.0 + yPan / 256.0);
+            glTexCoord2d(point.x * textureUScale + xPan / 256.0,
+                         point.y * textureVScale + yPan / 256.0);
             const BuildVector3 vertex = BuildGLToWorld({ point.x, point.y, z });
             glVertex3d(vertex.x, vertex.y, vertex.z);
         }
