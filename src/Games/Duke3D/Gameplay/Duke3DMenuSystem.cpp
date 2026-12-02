@@ -203,8 +203,10 @@ void DrawMenuCursor(BuildGameView &view, BuildAssetManager *assets,
     const std::uint32_t frame = MenuCursorFirstTile +
         static_cast<std::uint32_t>(static_cast<std::uint64_t>(
             std::max(0.0, animationTimeSeconds) * 15.0) % MenuCursorFrameCount);
+    const std::uint32_t frameOffset = frame - MenuCursorFirstTile;
     const std::uint32_t reverseFrame = MenuCursorFirstTile +
-        MenuCursorFrameCount - 1u - (frame - MenuCursorFirstTile);
+        MenuCursorFrameCount - 1u - ((MenuCursorFrameCount - 1u + frameOffset) %
+                                     MenuCursorFrameCount);
     if (HasMenuTile(assets, frame))
         DrawMenuTile(view, assets, frame, offsetX + 50.0f * scale,
                      offsetY + (rowY - 4.0f) * scale, scale);

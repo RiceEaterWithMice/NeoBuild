@@ -139,6 +139,7 @@ int main(int argc, char **argv)
         game->Render(introFrame); // Draw the first 3D Realms intro frame.
         for (int frame = 0; frame < 61; ++frame)
             game->Update(0.25); // Let the shareware intro reach the main menu.
+        game->Render(introFrame); // Draw the Duke logo, font glyphs and menu cursor.
 
         PressEnter(*game); // Main menu: New Game.
         PressEnter(*game); // Episode list: the selected shareware map.
