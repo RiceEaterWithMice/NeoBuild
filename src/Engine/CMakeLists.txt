@@ -25,6 +25,7 @@ set(RUNTIME_SOURCES
     Audio/BuildSound.cpp
     Audio/BuildAudioBackend.cpp
     Audio/BuildAudio.cpp
+    Audio/BuildFluidSynth.cpp
     Audio/BuildMusic.cpp
     Runtime/BuildGameModule.cpp
     Runtime/BuildGameManifest.cpp

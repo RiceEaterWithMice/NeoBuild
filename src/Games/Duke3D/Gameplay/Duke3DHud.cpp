@@ -12,9 +12,9 @@ namespace
 {
 constexpr std::uint32_t BottomStatusBarTile = 2462;
 constexpr std::uint32_t DigitalNumberTile = 2472;
-constexpr std::uint32_t HealthBoxTile = 30;
-constexpr std::uint32_t InventoryBoxTile = 33;
-constexpr std::uint32_t AmmoBoxTile = 31;
+// The bottom bar is 34 pixels tall in the 320x200 layout.
+constexpr float StatusBarTop = 166.0f;
+constexpr float SmallDigitScale = 0.6f;
 constexpr std::uint32_t CrosshairTile = 2523;
 
 float GetUiScale(const BuildWorld &world) noexcept
@@ -91,22 +91,6 @@ void DrawNumber(BuildGameView &view, BuildAssetManager *assets,
         positionX += width + scale;
     }
 }
-
-void DrawStatusNumber(BuildGameView &view, BuildAssetManager *assets,
-                      std::int32_t number, float logicalX, float logicalY,
-                      float scale, float offsetX, float offsetY)
-{
-    DrawNumber(view, assets, number, offsetX + logicalX * scale,
-               offsetY + logicalY * scale, scale);
-}
-
-void DrawInventoryIcon(BuildGameView &view, BuildAssetManager *assets,
-                       std::uint32_t tile, float logicalX, float logicalY,
-                       float scale, float offsetX, float offsetY)
-{
-    DrawTile(view, assets, tile, offsetX + logicalX * scale,
-             offsetY + logicalY * scale, scale);
-}
 }
 
 void Duke3DHud::Render(const BuildGameImports &imports,
@@ -161,69 +145,6 @@ void Duke3DHud::Render(const BuildGameImports &imports,
         view.DrawAutomap(options);
     }
 
-    // Duke's status bar and number tiles come from the user's ART files.
-    DrawTile(view, assets, BottomStatusBarTile, centerX,
-             offsetY + 184.0f * scale, scale, 0, 0,
-             32.0f * scale);
-    DrawTile(view, assets, HealthBoxTile, offsetX + 5.0f * scale,
-             offsetY + 172.0f * scale, scale, 0, 21);
-    DrawTile(view, assets, AmmoBoxTile, offsetX + 37.0f * scale,
-             offsetY + 172.0f * scale, scale, 0, 21);
-    DrawTile(view, assets, InventoryBoxTile, offsetX + 69.0f * scale,
-             offsetY + 172.0f * scale, scale, 0, 21);
-
-    DrawStatusNumber(view, assets, player.GetHealth(), 32.0f, 183.0f,
-                     scale, offsetX, offsetY);
-    DrawStatusNumber(view, assets, player.GetArmor(), 64.0f, 183.0f,
-                     scale, offsetX, offsetY);
-    DrawStatusNumber(view, assets, player.GetCurrentAmmo(), 208.0f, 183.0f,
-                     scale, offsetX, offsetY);
-
-    // Show the ammunition for each weapon family, not just the one in hand.
-    DrawStatusNumber(view, assets, player.GetAmmo(Duke3DAmmo::Bullets), 102.0f, 181.0f,
-                     scale, offsetX, offsetY);
-    DrawStatusNumber(view, assets, player.GetAmmo(Duke3DAmmo::Shells), 102.0f, 187.0f,
-                     scale, offsetX, offsetY);
-    DrawStatusNumber(view, assets, player.GetAmmo(Duke3DAmmo::Rockets), 143.0f, 181.0f,
-                     scale, offsetX, offsetY);
-    DrawStatusNumber(view, assets, player.GetAmmo(Duke3DAmmo::PipeBombs), 143.0f, 187.0f,
-                     scale, offsetX, offsetY);
-    DrawStatusNumber(view, assets, player.GetAmmo(Duke3DAmmo::ShrinkerCells), 143.0f, 193.0f,
-                     scale, offsetX, offsetY);
-    DrawStatusNumber(view, assets, player.GetAmmo(Duke3DAmmo::DevastatorRounds), 174.0f, 181.0f,
-                     scale, offsetX, offsetY);
-    DrawStatusNumber(view, assets, player.GetAmmo(Duke3DAmmo::TripMines), 174.0f, 187.0f,
-                     scale, offsetX, offsetY);
-    DrawStatusNumber(view, assets, player.GetAmmo(Duke3DAmmo::FreezerCells), 174.0f, 193.0f,
-                     scale, offsetX, offsetY);
-
-    // The small icons show which items are in the player's inventory.
-    float inventoryX = 232.0f;
-    const float inventoryY = 179.0f;
-    const auto drawInventory = [&](Duke3DInventoryItem item, std::uint32_t tile)
-    {
-        if (!player.HasInventoryItem(item)) return;
-        DrawInventoryIcon(view, assets, tile, inventoryX, inventoryY,
-                          scale, offsetX, offsetY);
-        inventoryX += 12.0f;
-    };
-    drawInventory(Duke3DInventoryItem::Medkit, 2460);
-    drawInventory(Duke3DInventoryItem::Steroids, 2469);
-    drawInventory(Duke3DInventoryItem::Jetpack, 2467);
-    drawInventory(Duke3DInventoryItem::ScubaGear, 2468);
-    drawInventory(Duke3DInventoryItem::NightVision, 2461);
-    drawInventory(Duke3DInventoryItem::ProtectiveBoots, 2463);
-
-    if (player.HasKeycard(Duke3DKeycard::Red))
-        DrawTile(view, assets, 2471, offsetX + 275.0f * scale,
-                 offsetY + 187.0f * scale, scale, 23, 0);
-    if (player.HasKeycard(Duke3DKeycard::Blue))
-        DrawTile(view, assets, 2471, offsetX + 288.0f * scale,
-                 offsetY + 182.0f * scale, scale, 21, 0);
-    if (player.HasKeycard(Duke3DKeycard::Yellow))
-        DrawTile(view, assets, 2471, offsetX + 281.0f * scale,
-                 offsetY + 190.0f * scale, scale, 0, 0);
-
     if (!showAutomap)
     {
         if (!weapons)
@@ -250,10 +171,66 @@ void Duke3DHud::Render(const BuildGameImports &imports,
                  scale, 0, 0, 18.0f * scale);
     }
 
+    // The status bar tile already contains the boxes for health, armor, weapons,
+    // ammo, inventory and keys, so only the contents are drawn on top of it.
+    DrawTile(view, assets, BottomStatusBarTile, centerX,
+             offsetY + (StatusBarTop + 17.0f) * scale, scale);
+
+    const auto number = [&](std::int32_t value, float logicalX, float logicalY, float digitScale)
+    {
+        DrawNumber(view, assets, value, offsetX + logicalX * scale,
+                   offsetY + logicalY * scale, scale * digitScale);
+    };
+    const float mainRow = StatusBarTop + 24.0f;
+    number(player.GetHealth(), 31.0f, mainRow, 1.0f);
+    number(player.GetArmor(), 63.0f, mainRow, 1.0f);
+    number(player.GetCurrentAmmo(), 207.0f, mainRow, 1.0f);
+
+    // The weapons box lists the ammunition of every weapon family in three
+    // columns of small digits.
+    constexpr float columnX[3] = { 103.0f, 137.0f, 171.0f };
+    const float rowY[3] = { StatusBarTop + 14.0f, StatusBarTop + 21.0f, StatusBarTop + 28.0f };
+    constexpr int rowsInColumn[3] = { 2, 3, 3 };
+    const Duke3DAmmo families[3][3] = {
+        { Duke3DAmmo::Bullets, Duke3DAmmo::Shells, Duke3DAmmo::Bullets },
+        { Duke3DAmmo::Rockets, Duke3DAmmo::PipeBombs, Duke3DAmmo::ShrinkerCells },
+        { Duke3DAmmo::DevastatorRounds, Duke3DAmmo::TripMines, Duke3DAmmo::FreezerCells } };
+    for (int column = 0; column < 3; ++column)
+        for (int row = 0; row < rowsInColumn[column]; ++row)
+            number(player.GetAmmo(families[column][row]), columnX[column], rowY[row], SmallDigitScale);
+
+    // Small icons for the carried items fit three to a box.
+    float inventoryX = 239.0f;
+    int shownItems = 0;
+    const auto drawInventory = [&](Duke3DInventoryItem item, std::uint32_t tile)
+    {
+        if (shownItems >= 3 || !player.HasInventoryItem(item)) return;
+        DrawTile(view, assets, tile, offsetX + inventoryX * scale,
+                 offsetY + (StatusBarTop + 24.0f) * scale, scale * 0.65f);
+        inventoryX += 11.0f;
+        ++shownItems;
+    };
+    drawInventory(Duke3DInventoryItem::Medkit, 2460);
+    drawInventory(Duke3DInventoryItem::Steroids, 2469);
+    drawInventory(Duke3DInventoryItem::Jetpack, 2467);
+    drawInventory(Duke3DInventoryItem::ScubaGear, 2468);
+    drawInventory(Duke3DInventoryItem::NightVision, 2461);
+    drawInventory(Duke3DInventoryItem::ProtectiveBoots, 2463);
+
+    const auto drawKey = [&](bool owned, std::uint8_t palette, float logicalY)
+    {
+        if (owned)
+            DrawTile(view, assets, 2471, offsetX + 287.0f * scale,
+                     offsetY + logicalY * scale, scale, palette, 0);
+    };
+    drawKey(player.HasKeycard(Duke3DKeycard::Red), 23, StatusBarTop + 16.0f);
+    drawKey(player.HasKeycard(Duke3DKeycard::Blue), 21, StatusBarTop + 23.0f);
+    drawKey(player.HasKeycard(Duke3DKeycard::Yellow), 0, StatusBarTop + 30.0f);
+
     if (!message.empty())
         view.DrawText(12.0f, 12.0f, message, 31, false);
 
-    view.DrawText(12.0f, height - 8.0f,
+    view.DrawText(12.0f, offsetY + (StatusBarTop - 3.0f) * scale,
         "LIVES " + std::to_string(player.GetLives()) +
         "   SCORE " + std::to_string(player.GetScore()), 31, true);
 }

@@ -626,16 +626,21 @@ void BuildOpenGLRenderer::DrawParallaxSky(const BuildWorld &world)
                               static_cast<double>(tileCount));
     };
 
+    // Texels are kept square: one screen pixel covers as many tile rows as it
+    // covers tile columns at the center of the view. parallaxYScale of 65536 is
+    // the square case, and other values stretch the sky vertically.
     constexpr double virtualHeight = 200.0;
-    const double virtualScaleY = virtualHeight / screenHeight;
+    const double columnsPerRadian = (firstTileWidth * tileCount) / (2.0 * BuildGLPi);
+    const double radiansPerPixel = 2.0 * tangentHalfFov / screenWidth;
     const double yScale = std::clamp(static_cast<double>(world.parallaxYScale) / 65536.0,
                                      0.125, 8.0);
+    const double rowsPerPixel = columnsPerRadian * radiansPerPixel * yScale;
     const double horizonY = static_cast<double>(activeCamera_.horizon) * screenHeight / virtualHeight;
     const double yPanPixels = static_cast<double>(yPan) +
         static_cast<double>(world.parallaxYOffset) / 65536.0 * firstTileHeight;
-    double v0 = (((0.0 - horizonY) * virtualScaleY) * yScale +
+    double v0 = ((0.0 - horizonY) * rowsPerPixel +
                  firstTileHeight * 0.5 + yPanPixels) / firstTileHeight;
-    double v1 = (((screenHeight - horizonY) * virtualScaleY) * yScale +
+    double v1 = ((screenHeight - horizonY) * rowsPerPixel +
                  firstTileHeight * 0.5 + yPanPixels) / firstTileHeight;
     if ((skyFlags & 32u) != 0)
     {
@@ -683,6 +688,10 @@ void BuildOpenGLRenderer::DrawParallaxSky(const BuildWorld &world)
                 continue;
             }
             boundTile = tileIndex;
+            // Sky tiles are stretched several times over, so smooth them to avoid
+            // tall blocky texels. They are never used as wall or floor textures.
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
             glBegin(GL_QUADS);
             batchActive = true;
         }

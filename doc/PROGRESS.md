@@ -408,3 +408,10 @@ The first draft of the platform matrix omitted Linux i686 even though Windows x8
 - Documentation that distinguishes Linux i686 from Linux x86_64.
 
 This closes the Linux 32-bit x86 architecture gap. The new matrix must pass on the final PR head before merge.
+
+## Status bar, sky and FluidSynth music — 2026-12-02
+
+- PR #14 (map events) merged by squash; merge commit `5dd2d4e` on `main`.
+- PR #18 merged by squash after all 21 jobs passed on head `bc5380471231578f010cb585cfb72f5a9e2a6124`; merge commit `f8b6171b529ddb0556ce646819c7b6e871e0712e`. Status bar rebuilt from the bar's own art (no overlapping box tiles, weapon drawn behind the bar); sky row scale derived from column scale plus linear filtering of sky tiles.
+- Branch `feat/fluidsynth-music`: `BuildFluidSynth` loads libfluidsynth at run time and `BuildMusic` routes its MIDI events to it when a sound font is found; the built-in synth remains the fallback. Application startup logs which backend is used.
+- Verified on Linux with FluidR3_GM and TimGM6mb; the Windows DLL name and macOS paths are untested.

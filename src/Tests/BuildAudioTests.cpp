@@ -457,6 +457,35 @@ static void TestMusic()
     music.Shutdown();
 }
 
+static void TestSoundFont()
+{
+    BuildMusic music;
+    music.Initialize(44100);
+    const auto song = MakeMidi(0, 60, 0, 1);
+
+    // A missing font must fail cleanly and leave the built-in synth in charge.
+    std::string error;
+    assert(!music.EnableSoundFont("/nonexistent/none.sf2", &error));
+    assert(!error.empty() && !music.IsUsingSoundFont());
+    assert(music.Play(song.data(), song.size(), false));
+    assert(RenderPeak(music, 11025) > 0.01f);
+
+    // The FluidSynth path only runs where the library and a sound font exist.
+    std::string message;
+    if (!music.EnableDefaultSoundFont({}, &message))
+    {
+        std::cout << "FluidSynth path skipped: " << message << '\n';
+        return;
+    }
+    assert(music.IsUsingSoundFont());
+    assert(music.Play(song.data(), song.size(), false));
+    float peak = 0.0f;
+    for (int i = 0; i < 4; ++i) peak = std::max(peak, RenderPeak(music, 11025));
+    assert(peak > 0.01f);
+    music.DisableSoundFont();
+    assert(!music.IsUsingSoundFont());
+}
+
 #if defined(BUILD_ENGINE_HAS_SDL2)
 static void TestSdlDevice()
 {
@@ -493,6 +522,7 @@ int main()
     TestMixer();
     TestReverbAndStereoSources();
     TestMusic();
+    TestSoundFont();
 #if defined(BUILD_ENGINE_HAS_SDL2)
     TestSdlDevice();
 #endif
