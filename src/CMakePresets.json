@@ -77,7 +77,8 @@
       "cacheVariables": {
         "BUILD_ENGINE_ENABLE_SDL2": "OFF",
         "BUILD_ENGINE_ENABLE_OPENGL_RENDERER": "OFF",
-        "BUILD_ENGINE_ENABLE_IMGUI": "OFF"
+        "BUILD_ENGINE_ENABLE_IMGUI": "OFF",
+        "BUILD_ENGINE_FLUIDSYNTH_DYNAMIC": "ON"
       }
     },
     {

@@ -63,19 +63,25 @@ jobs:
         if: matrix.cross == false
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libsdl2-dev libgl1-mesa-dev libglu1-mesa-dev
+          sudo apt-get install -y ninja-build pkg-config libfluidsynth-dev libsdl2-dev libgl1-mesa-dev libglu1-mesa-dev
 
       - name: install Linux x86 cross compiler and emulator
         if: matrix.arch == 'x86'
         run: |
+          sudo dpkg --add-architecture i386
           sudo apt-get update
-          sudo apt-get install -y ninja-build g++-i686-linux-gnu qemu-user
+          sudo apt-get install -y ninja-build pkg-config g++-i686-linux-gnu qemu-user libfluidsynth-dev:i386
+          echo "PKG_CONFIG_LIBDIR=/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=/usr/lib/i386-linux-gnu" >> "$GITHUB_ENV"
 
       - name: install ARM32 cross compiler and emulator
         if: matrix.arch == 'arm32'
         run: |
+          sudo dpkg --add-architecture armhf
           sudo apt-get update
-          sudo apt-get install -y ninja-build g++-arm-linux-gnueabihf qemu-user
+          sudo apt-get install -y ninja-build pkg-config g++-arm-linux-gnueabihf qemu-user libfluidsynth-dev:armhf
+          echo "PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=/usr/lib/arm-linux-gnueabihf" >> "$GITHUB_ENV"
 
       - name: print target information
         run: |
@@ -83,6 +89,7 @@ jobs:
           cmake --version
           ninja --version
           g++ --version
+          pkg-config --modversion fluidsynth
 
       - name: configure
         working-directory: src

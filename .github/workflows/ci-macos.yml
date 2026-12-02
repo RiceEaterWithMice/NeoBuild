@@ -30,8 +30,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: install SDL2
-        run: brew install sdl2
+      - name: install SDL2 and FluidSynth
+        run: brew install sdl2 fluid-synth
 
       - name: print target information
         run: |

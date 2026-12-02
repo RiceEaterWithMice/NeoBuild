@@ -63,9 +63,11 @@ cmake --build build/gcc/debug --parallel
 SDL2 and the OpenGL renderer are optional outside the Windows presets. Without
 them, the host can still be built for headless testing.
 
-Music can use FluidSynth (LGPL-2.1) with a General MIDI sound font. It is an
-optional run-time dependency loaded dynamically, not a build dependency; see
-`doc/DUKE3D_MUSIC.md`.
+MIDI synthesis uses FluidSynth exclusively (LGPL-2.1); there is no built-in
+synthesizer fallback. Windows x86/x64 use the bundled shared library, while
+Linux, macOS and BSD builds require the platform FluidSynth development package.
+A General MIDI SoundFont must be supplied separately; without one, MIDI is
+silent. See `doc/DUKE3D_MUSIC.md` and `doc/FLUIDSYNTH_MIGRATION.md`.
 
 ## Game data
 
