@@ -124,3 +124,37 @@ These are separate projects and are not claims about code in this repository. Th
 5. Treat successful compilation and CTest as necessary but insufficient for rendering work.
 6. Do not claim full Duke3D compatibility until original GRP/ART content has been exercised in a live runtime.
 7. Record new decisions, test evidence, unresolved issues, and commit/PR identifiers in this folder after substantial work.
+
+
+## 8. Duke3D edition compatibility and repository merge workflow
+
+### Edition-specific data behavior
+
+- The user provided the original shareware data set in `screenshots/DUKE3D/DUKE3D.GRP` for compatibility testing. The shareware compatibility implementation is merged through PR #10.
+- ART tile 2503 is a retail/Plutonium Pak menu badge and is optional; the base logo remains required.
+- Default weapon-view tiles are edition-sensitive. Missing default ART frames disable only that presentation and weapon cycling skips unavailable slots. Explicit invalid `DUKE3D.WEAPONS` overrides remain errors.
+- When no `DUKE3D.SOUNDS` is supplied, the module can discover legacy sound aliases through `USER.CON` `definesound` entries and resolve the referenced VOCs. A supplied sound manifest remains authoritative and strict.
+- When no `DUKE3D.MUSIC` is supplied, the module uses the documented shareware map-to-MIDI table for E1L1–E1L6 when files exist. Explicit manifests remain strict; unknown maps may run silently.
+- The ART animation edge 4894 -> empty tile 4895 is a documented original Duke3D exception; keep the exception narrow. Do not relax validation for unrelated missing animation frames.
+
+### Edition-specific weapon audio
+
+The open PR #11 adds these original `USER.CON` mappings:
+- `CAT_FIRE` -> Devastator and Freeze Ray fire aliases;
+- `EXPANDERSHOOT` -> Expander fire alias;
+- `LASERTRIP_ONWALL` -> tripmine placement.
+
+A default weapon without its edition-specific sound should be disabled individually instead of aborting gameplay initialization. A user explicitly configuring a weapon that requires an unavailable sound must still receive a clear error. The latest PR #11 CI run currently fails the shareware integration test on E1L1, so the branch is not validated or merged.
+
+### User-requested PR auto-merge policy
+
+The user requested that PRs be merged automatically as soon as GitHub CI is green. The default workflow is:
+
+1. Verify every expected Windows x86/x64 Debug/Release job and any other required check is successful on the exact current PR head SHA.
+2. Treat failed, pending, cancelled, skipped, missing or stale checks as not green.
+3. Verify the PR is open, non-draft, mergeable and free of unresolved blocking review changes.
+4. Immediately squash-merge without asking for a second confirmation, supplying the validated head SHA as a race guard.
+5. Verify the merge result and record the merge commit in `doc/PROGRESS.md` and this archive.
+6. If CI fails, fix and push, then restart validation against the new head; never merge on partial success.
+
+On 2026-12-02, `main` had branch protection disabled and no required status-check contexts. Therefore this policy requires manual inspection of the GitHub workflow runs; do not rely on GitHub merge protection to reject a bad merge.
