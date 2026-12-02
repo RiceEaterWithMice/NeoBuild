@@ -46,7 +46,7 @@ if(BUILD_EDITOR_CAN_BUILD_EXE)
         ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp
         ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
         PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/W0,-w>")
-    set_target_properties(BuildEditor PROPERTIES INSTALL_RPATH "$ORIGIN")
+    set_target_properties(BuildEditor PROPERTIES INSTALL_RPATH "${BUILD_ENGINE_RELATIVE_RPATH}")
 elseif(BUILD_ENGINE_BUILD_EDITOR)
     message(STATUS "SDL2 or OpenGL not found; BuildEditor executable skipped (BuildEditorCore still builds)")
 endif()
