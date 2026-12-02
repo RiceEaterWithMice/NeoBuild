@@ -377,3 +377,14 @@ Important boundaries:
 - ARM Windows jobs are headless because the bundled SDL2 import libraries currently cover only x86/x64.
 
 The changes have been authored and pushed to the feature branch, but no platform CI result is recorded here yet. Do not merge until every job for the final PR head passes and the results have been checked on that exact SHA.
+
+
+## Linux 32-bit x86 coverage added to platform PR #15
+
+The first draft of the platform matrix omitted Linux i686 even though Windows x86 and Linux x86_64 were included. PR #15 now adds:
+- `linux-x86-debug` and `linux-x86-release` CMake presets.
+- GNU `i686-linux-gnu` cross compilation and QEMU `qemu-i386` test execution.
+- A headless 32-bit Linux build so the CI target does not accidentally link host x86_64 SDL2/OpenGL development libraries.
+- Documentation that distinguishes Linux i686 from Linux x86_64.
+
+This closes the Linux 32-bit x86 architecture gap. The new matrix must pass on the final PR head before merge.
