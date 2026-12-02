@@ -65,6 +65,10 @@ elseif(WIN32)
     if(NOT TARGET FluidSynth::libfluidsynth)
         message(FATAL_ERROR "The bundled FluidSynth shared-library target was not found")
     endif()
+    # The vendored package was generated with per-architecture include paths,
+    # but this repository stores the public headers in one shared directory.
+    set_property(TARGET FluidSynth::libfluidsynth PROPERTY
+        INTERFACE_INCLUDE_DIRECTORIES "${BUILD_ENGINE_FLUIDSYNTH_INCLUDE}")
     set_property(TARGET FluidSynth::libfluidsynth PROPERTY MAP_IMPORTED_CONFIG_DEBUG RELEASE)
     set_property(TARGET FluidSynth::libfluidsynth PROPERTY MAP_IMPORTED_CONFIG_RELWITHDEBINFO RELEASE)
     set_property(TARGET FluidSynth::libfluidsynth PROPERTY MAP_IMPORTED_CONFIG_MINSIZEREL RELEASE)
