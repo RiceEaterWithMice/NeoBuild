@@ -235,4 +235,22 @@ The strict-asset follow-up exposed a weapon visual initialization regression in 
 - `Duke3DWeaponSystem::Initialize` declared the built-in idle/fire ART tile arrays but did not copy them into `visuals_`, and it did not call `LoadVisualDefinitions()`. The runtime therefore kept the default `-1` values and ignored the optional `DUKE3D.WEAPONS` override file.
 - Initialization now populates the built-in tile mappings, applies the configuration overrides, and only then validates the resulting tile/sound references.
 - The Windows CI matrix now uses `fail-fast: false` so an early failing configuration does not cancel the other architecture/configuration jobs. This improves diagnosis; it does not weaken any test or validation.
-- PR #8 remains unmerged until all four Windows x86/x64 Debug/Release jobs pass on the same latest commit. It must then be marked ready for review before merging.
+- PR #8 was merged into `main` on 2026-12-02 after all four Windows x86/x64 Debug/Release jobs passed on the same head commit. See the final CI results and squash merge SHA below.
+
+
+## PR #8 completion — 2026-12-02
+
+PR [#8 — Make Duke3D required assets fail fast](https://github.com/RiceEaterWithMice/NeoBuild/pull/8) is merged into `main`.
+
+- Feature branch head validated: `97ab83746c2847b40e5cae6d904f54579a621b7e`.
+- Merge strategy: squash.
+- Merge commit: `8db7eba3edb878c9ad3116122c00c13c9eca1b0b`.
+- Passing PR CI: [run 46779881933](https://github.com/RiceEaterWithMice/NeoBuild/actions/runs/46779881933).
+- Passing push CI: [run 46779874148](https://github.com/RiceEaterWithMice/NeoBuild/actions/runs/46779874148).
+- Windows x86 Debug, x86 Release, x64 Debug and x64 Release all passed configure, build and CTest.
+- Windows x64 Release source packaging and artifact upload passed.
+- The CI regression was fixed by seeding built-in weapon idle/fire tile IDs and then applying `DUKE3D.WEAPONS` definitions in `Duke3DWeaponSystem::Initialize`.
+- CI now has `fail-fast: false` for the Windows matrix, ensuring all configurations report their own outcomes.
+- Detailed evidence and the failure-to-fix trace are in [CI_INVESTIGATION.md](CI_INVESTIGATION.md).
+
+No original commercial game data was included in CI, and no in-game visual/performance validation against original GRP/ART/MIDI assets is claimed. Those checks remain a separate runtime-validation task.

@@ -9,7 +9,7 @@ Last updated: 2026-12-01
 - Target branch: `main`
 - Working branch: `fix/duke3d-runtime-rendering`
 - The investigation started from PR head `89545cd764cf32927335a24e0e67860f3a5e943a`.
-- The PR is a draft and has not been merged. Do not merge it while checks are failing, cancelled, or still running.
+- PR #8 was marked ready after the required checks passed and was squash-merged into `main` on 2026-12-02.
 
 ## Failure evidence
 
@@ -52,29 +52,37 @@ This preserves the intended behavior: the built-in table supplies known base map
 
 The gameplay test already selects `Duke3DWeapon::Pistol` before checking the configured pistol idle tile; the fix belongs in the production initializer rather than weakening or bypassing that assertion.
 
-## Required validation after the fix
+## Validation results
 
-Do not mark PR #8 ready or merge until the latest head has all of these results:
+The corrected commit `97ab83746c2847b40e5cae6d904f54579a621b7e` passed the complete Windows pull-request matrix:
 
-| Configuration | Required result |
-| --- | --- |
-| Windows x86 Debug | configure, build, and all CTest tests pass |
-| Windows x86 Release | configure, build, and all CTest tests pass |
-| Windows x64 Debug | configure, build, and all CTest tests pass |
-| Windows x64 Release | configure, build, all CTest tests pass, and source package step succeeds |
+| Configuration | Configure | Build | CTest | Result |
+| --- | --- | --- | --- | --- |
+| Windows x86 Debug | pass | pass | pass | pass |
+| Windows x86 Release | pass | pass | pass | pass |
+| Windows x64 Debug | pass | pass | pass | pass |
+| Windows x64 Release | pass | pass | pass | pass |
 
-Also verify:
+The Windows x64 Release source package and artifact upload also succeeded.
 
-- `duke3d_gameplay_tests` passes, including the configured pistol tile assertion.
-- `duke3d_module_smoke` passes with its strict synthetic ART, tables, palette, sound, and MIDI fixture.
-- `duke3d_content_check` still treats missing required assets as errors by default.
-- The latest CI runs refer to the same PR head SHA; older green runs do not validate a newer commit.
-- No run is counted as successful when one of its required jobs is cancelled or skipped.
-- The PR has no unresolved blocker review comments and is marked ready for review before merge.
+- [Passing pull-request workflow run 46779881933](https://github.com/RiceEaterWithMice/NeoBuild/actions/runs/46779881933)
+- [Passing push workflow run 46779874148](https://github.com/RiceEaterWithMice/NeoBuild/actions/runs/46779874148)
+- Both runs used the exact same PR head `97ab83746c2847b40e5cae6d904f54579a621b7e`.
+- All four jobs in each run completed successfully. No cancelled or skipped build/test jobs were counted as passes.
+- The PR had no outstanding review threads or submitted reviews at merge time.
 
-## Merge policy for this work
+## Merge result
 
-The user has explicitly requested that completed pull requests be merged. For PR #8, merge only after every required check is green on the latest commit and the PR is ready for review. Use the repository's enabled merge method and preserve branch protection; do not bypass failing checks or required approvals. After merging, record the merge commit SHA and final CI run links in this document and `doc/PROGRESS.md`.
+- PR: [#8 — Make Duke3D required assets fail fast](https://github.com/RiceEaterWithMice/NeoBuild/pull/8)
+- State: merged and closed.
+- Merge method: squash.
+- Merge commit: [`8db7eba3edb878c9ad3116122c00c13c9eca1b0b`](https://github.com/RiceEaterWithMice/NeoBuild/commit/8db7eba3edb878c9ad3116122c00c13c9eca1b0b)
+- Merge date: 2026-12-02 (GitHub timestamp 00:36:23 UTC).
+- Main branch was verified at the merge commit immediately after merging.
+
+## Merge policy
+
+The user requested that completed pull requests be merged. PR #8 was marked ready only after every required check was green on the latest commit. It was then merged through GitHub's PR merge endpoint with the expected head SHA, allowing repository merge rules to reject the operation if the PR head had moved or merging was blocked.
 
 ## Validation limits
 
