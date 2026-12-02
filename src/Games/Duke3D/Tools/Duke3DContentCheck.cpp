@@ -10,6 +10,7 @@
 #include <cctype>
 #include <filesystem>
 #include <iostream>
+#include <iterator>
 #include <set>
 #include <string>
 #include <vector>
@@ -34,6 +35,16 @@ void PrintOptionalFile(BuildFileSystem &fileSystem, const char *name)
               << (HasAsset(fileSystem, name) ? "found" : "not found (optional)") << '\n';
 }
 
+bool HasSharewareMusic(BuildFileSystem &fileSystem)
+{
+    static constexpr const char *Tracks[] = {
+        "STALKER.MID", "DETHTOLL.MID", "STREETS.MID",
+        "WATRWLD1.MID", "SNAKE1.MID", "THECALL.MID"
+    };
+    return std::all_of(std::begin(Tracks), std::end(Tracks),
+        [&fileSystem](const char *track) { return HasAsset(fileSystem, track); });
+}
+
 struct TextureCheck
 {
     std::size_t references = 0;
@@ -48,6 +59,14 @@ void CheckTexture(TextureCheck &check, const BuildWorld &world, std::int32_t til
     const std::size_t index = static_cast<std::size_t>(tile);
     if (index >= BuildMaxTiles || index >= world.tiles.size() ||
         index >= world.artTiles.size() || !world.artTiles[index].valid)
+    {
+        check.missingTiles.insert(tile);
+        return;
+    }
+
+    const BuildTile &image = world.tiles[index];
+    if (image.width == 0 || image.height == 0 ||
+        static_cast<std::uint64_t>(image.width) * image.height != image.pixels.size())
         check.missingTiles.insert(tile);
 }
 
@@ -179,11 +198,19 @@ int main(int argc, char **argv)
     if (lookupsLoaded)
         std::cout << "Alternate palettes: " << imports.palette->GetAlternatePaletteCount() << '\n';
 
-    std::cout << "Required Duke3D audio manifests:\n";
+    std::cout << "Duke3D audio configuration:\n";
     bool soundsManifestLoaded = false;
     bool musicManifestLoaded = false;
     PrintRequiredFile(*imports.fileSystem, "DUKE3D.SOUNDS", soundsManifestLoaded);
     PrintRequiredFile(*imports.fileSystem, "DUKE3D.MUSIC", musicManifestLoaded);
+    const bool legacySoundDefinitions = !soundsManifestLoaded && HasAsset(*imports.fileSystem, "USER.CON");
+    const bool legacySharewareMusic = !musicManifestLoaded && HasSharewareMusic(*imports.fileSystem);
+    if (legacySoundDefinitions)
+        std::cout << "  Legacy sound fallback: USER.CON definesound entries (VOC): available\n";
+    if (legacySharewareMusic)
+        std::cout << "  Shareware music fallback: E1L1-E1L6 MIDI tracks: available\n";
+    if (!musicManifestLoaded && !legacySharewareMusic)
+        std::cout << "  Map music: no manifest or complete shareware track set; gameplay will be silent\n";
 
     const std::string mapName = positional[1];
     const bool mapLoaded = imports.maps->Load(mapName);
@@ -213,11 +240,13 @@ int main(int argc, char **argv)
 
     TextureCheck textureCheck = CheckMapTextures(world);
     static constexpr std::int32_t RequiredModuleTiles[] = {
-        2456, 2457, 2499, 2503,
+        2456, 2457, 2499,
         2462, 2472, 2473, 2474, 2475, 2476, 2477, 2478, 2479, 2480, 2481,
-        30, 31, 33, 2460, 2469, 2467, 2468, 2461, 2463, 2471, 2523,
-        2521, 2524, 2613, 2536, 2544, 2573, 2556, 2510, 2566, 2548,
-        2528, 2614, 2537, 2545, 2574, 2557, 2511, 2567, 2549
+        30, 31, 33, 2460, 2469, 2467, 2468, 2461, 2463, 2471, 2523
+    };
+    static constexpr std::int32_t OptionalWeaponTiles[] = {
+        2521, 2524, 2613, 2536, 2544, 2573, 2556, 2510, 2566, 2548, 2556,
+        2521, 2528, 2614, 2537, 2545, 2574, 2557, 2511, 2567, 2549, 2557
     };
     for (const std::int32_t tile : RequiredModuleTiles)
         CheckTexture(textureCheck, world, tile);
@@ -225,6 +254,26 @@ int main(int argc, char **argv)
     std::cout << "Map/module texture references: " << textureCheck.references
               << " | missing ART tiles: " << textureCheck.missingTiles.size() << '\n';
     PrintMissingTiles(textureCheck.missingTiles);
+
+    std::set<std::int32_t> unavailableWeaponTiles;
+    for (const std::int32_t tile : OptionalWeaponTiles)
+    {
+        TextureCheck optionalCheck;
+        CheckTexture(optionalCheck, world, tile);
+        unavailableWeaponTiles.insert(optionalCheck.missingTiles.begin(),
+                                       optionalCheck.missingTiles.end());
+    }
+    if (!unavailableWeaponTiles.empty())
+    {
+        std::cout << "Unavailable optional weapon-view ART tiles: ";
+        std::size_t printed = 0;
+        for (const std::int32_t tile : unavailableWeaponTiles)
+        {
+            if (printed++) std::cout << ", ";
+            std::cout << tile;
+        }
+        std::cout << " (corresponding weapons are disabled for this data set)\n";
+    }
 
     std::cout << "Optional Duke3D configuration files:\n";
     PrintOptionalFile(*imports.fileSystem, "DUKE3D.CFG");
@@ -238,8 +287,8 @@ int main(int argc, char **argv)
     PrintOptionalFile(*imports.fileSystem, "DUKE3D.SCRIPT");
 
     const bool missingRequiredAssets = !artLoaded || !tablesLoaded ||
-        !paletteLoaded || !lookupsLoaded || !soundsManifestLoaded ||
-        !musicManifestLoaded;
+        !paletteLoaded || !lookupsLoaded ||
+        (!soundsManifestLoaded && !legacySoundDefinitions);
     const bool missingMapTiles = !textureCheck.missingTiles.empty();
     const bool valid = !missingRequiredAssets && !missingMapTiles &&
         !world.sectors.empty() && !world.walls.empty() &&

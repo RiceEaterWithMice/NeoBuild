@@ -51,6 +51,7 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     projectiles_.clear();
     impacts_.clear();
     visuals_.assign(WeaponCount, WeaponVisual{});
+    visualOverrides_.fill(false);
 
     // Standard ART weapon frames are used unless a game data file overrides them.
     static constexpr std::int32_t IdleTiles[] = {
@@ -70,34 +71,57 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
 
     for (std::size_t index = 0; index < visuals_.size(); ++index)
     {
-        const WeaponVisual &visual = visuals_[index];
+        WeaponVisual &visual = visuals_[index];
         if (imports.assets)
         {
-            const auto requireTile = [&](std::int32_t tile, const char *kind)
+            const auto hasTile = [&](std::int32_t tile)
             {
-                const BuildTile *asset = tile >= 0
-                    ? imports.assets->GetTile(static_cast<std::size_t>(tile)) : nullptr;
-                if (asset && asset->width > 0 && asset->height > 0 &&
-                    static_cast<std::uint64_t>(asset->width) * asset->height == asset->pixels.size())
-                    return true;
-
-                std::cerr << "Duke3D: missing required " << kind
-                          << " weapon ART tile " << tile << '\n';
-                return false;
+                if (tile < 0) return false;
+                const BuildTile *asset = imports.assets->GetTile(static_cast<std::size_t>(tile));
+                return asset && asset->width > 0 && asset->height > 0 &&
+                    static_cast<std::uint64_t>(asset->width) * asset->height == asset->pixels.size();
             };
 
-            if (!requireTile(visual.idleTile, "idle") ||
-                !requireTile(visual.fireTile, "firing"))
+            const bool hasIdle = visual.idleTile < 0 || hasTile(visual.idleTile);
+            const bool hasFire = visual.fireTile < 0 || hasTile(visual.fireTile);
+            if (!hasIdle || !hasFire)
+            {
+                if (visualOverrides_[index])
+                {
+                    const std::int32_t missingTile = !hasIdle ? visual.idleTile : visual.fireTile;
+                    std::cerr << "Duke3D: configured weapon ART tile " << missingTile
+                              << " is missing or empty\n";
+                    return false;
+                }
+
+                std::cerr << "Duke3D: disabling "
+                          << GetDefaultFireSound(static_cast<Duke3DWeapon>(index))
+                          << " weapon presentation; this ART frame is not present in this edition\n";
+                visual.idleTile = -1;
+                visual.fireTile = -1;
+                visual.projectileTile = -1;
+                visual.impactTile = -1;
+                continue;
+            }
+
+            if (visual.idleTile < 0)
+                continue;
+
+            if (visual.projectileTile >= 0 && !hasTile(visual.projectileTile))
+            {
+                std::cerr << "Duke3D: configured projectile ART tile "
+                          << visual.projectileTile << " is missing or empty\n";
                 return false;
-            if (visual.projectileTile >= 0 &&
-                !requireTile(visual.projectileTile, "projectile"))
+            }
+            if (visual.impactTile >= 0 && !hasTile(visual.impactTile))
+            {
+                std::cerr << "Duke3D: configured impact ART tile "
+                          << visual.impactTile << " is missing or empty\n";
                 return false;
-            if (visual.impactTile >= 0 &&
-                !requireTile(visual.impactTile, "impact"))
-                return false;
+            }
         }
 
-        if (sounds_)
+        if (visual.idleTile >= 0 && sounds_)
         {
             const char *defaultSound = GetDefaultFireSound(static_cast<Duke3DWeapon>(index));
             const std::string soundName = visual.fireSound.empty()
@@ -166,7 +190,9 @@ void Duke3DWeaponSystem::HandleInput(const BuildInputEvent &event) noexcept
         {
             current = (current + direction + count) % count;
             const Duke3DWeapon candidate = static_cast<Duke3DWeapon>(current);
-            if (IsWeaponSupported(candidate) && state.OwnsWeapon(candidate))
+            const std::size_t candidateIndex = static_cast<std::size_t>(candidate);
+            if (IsWeaponSupported(candidate) && state.OwnsWeapon(candidate) &&
+                candidateIndex < visuals_.size() && visuals_[candidateIndex].idleTile >= 0)
             {
                 RequestWeapon(candidate);
                 break;
@@ -364,7 +390,9 @@ bool Duke3DWeaponSystem::LoadVisualDefinitions()
                       << lineNumber << '\n';
             continue;
         }
-        visuals_[static_cast<std::size_t>(weapon)] = std::move(visual);
+        const std::size_t index = static_cast<std::size_t>(weapon);
+        visuals_[index] = std::move(visual);
+        visualOverrides_[index] = true;
     }
     return true;
 }
@@ -522,7 +550,9 @@ bool Duke3DWeaponSystem::GetWeaponForKey(BuildKey key,
 
 void Duke3DWeaponSystem::RequestWeapon(Duke3DWeapon weapon) noexcept
 {
-    if (!player_ || !player_->GetState().OwnsWeapon(weapon) ||
+    const std::size_t index = static_cast<std::size_t>(weapon);
+    if (!player_ || index >= visuals_.size() || !IsWeaponSupported(weapon) ||
+        visuals_[index].idleTile < 0 || !player_->GetState().OwnsWeapon(weapon) ||
         weapon == player_->GetState().GetCurrentWeapon() ||
         state_ == Duke3DWeaponState::Switching)
         return;
@@ -562,7 +592,10 @@ bool Duke3DWeaponSystem::FireCurrentWeapon()
 {
     const Duke3DWeapon weapon = player_->GetState().GetCurrentWeapon();
     const WeaponProfile profile = GetProfile(weapon);
-    if (!profile.supported) return false;
+    const std::size_t visualIndex = static_cast<std::size_t>(weapon);
+    if (!profile.supported || visualIndex >= visuals_.size() ||
+        visuals_[visualIndex].idleTile < 0)
+        return false;
 
     Duke3DPlayerState &state = player_->GetMutableState();
     if (profile.ammoCost > 0 && !state.SpendAmmo(profile.ammo, profile.ammoCost))
@@ -576,8 +609,7 @@ bool Duke3DWeaponSystem::FireCurrentWeapon()
     fireAnimationRemaining_ = fireAnimationDuration_;
     state_ = Duke3DWeaponState::Firing;
 
-    const std::size_t visualIndex = static_cast<std::size_t>(weapon);
-    const WeaponVisual *visual = visualIndex < visuals_.size() ? &visuals_[visualIndex] : nullptr;
+    const WeaponVisual *visual = &visuals_[visualIndex];
     const std::string soundName = visual && !visual->fireSound.empty()
         ? visual->fireSound : GetDefaultFireSound(weapon);
     PlaySound(soundName);

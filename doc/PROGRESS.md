@@ -213,6 +213,10 @@ The latest screenshot directory was rechecked on 2026-12-01. The gameplay captur
 
 ## Strict Duke3D asset policy follow-up
 
+This section records the initial PR #8 policy. The later shareware compatibility
+follow-up below supersedes the manifest and weapon-view requirements for the
+original shareware edition while keeping explicitly configured manifests strict.
+
 The Duke3D module no longer treats required game artwork or audio as optional:
 
 - Startup now fails when TABLES.DAT, PALETTE.DAT, LOOKUP.DAT, TILES000.ART, DUKE3D.SOUNDS, or DUKE3D.MUSIC is missing or invalid.
@@ -287,3 +291,16 @@ PR [#9 — Handle Duke3D's intentional empty ART animation frame](https://github
 - Full details: [CI_INVESTIGATION.md](CI_INVESTIGATION.md) and [DUKE3D_ART_ANIMATIONS.md](DUKE3D_ART_ANIMATIONS.md).
 
 CI used synthetic fixtures and did not run against a user's original game-data installation or validate visual fidelity in a live session.
+
+
+## Shareware data compatibility follow-up — 2026-12-02
+
+- The Plutonium Pak menu badge (tile 2503) is optional; the base Duke logo remains required.
+- Default weapon-view pairs are validated against actual decoded tile pixels. Missing pairs disable the affected weapon presentation instead of aborting the entire module. User-supplied `DUKE3D.WEAPONS` entries still fail on missing explicitly configured frames.
+- `Duke3DSoundBank` can discover the core legacy sound aliases from `USER.CON` `definesound` lines and load their VOC files when `DUKE3D.SOUNDS` is absent.
+- With no `DUKE3D.MUSIC`, the module recognizes the official shareware assignments for E1L1–E1L6. An explicit manifest remains strict; unknown maps are allowed to run silently when no track is configured.
+- `duke3d_content_check` now checks decoded image width, height and pixel count. It also reports missing optional weapon visuals without treating them as fatal.
+- Validation against the committed shareware GRP: `duke3d_content_check` passes for E1L1–E1L6; the real host loads `Duke3DGame.so`; and the integration test starts all six maps through `BuildGameModule`, initializes gameplay systems, and exercises the VOC/MIDI fallback path. The six maps contain 317/278/478/557/479/339 sectors respectively, with no missing referenced ART images.
+- The content checker now tests decoded width, height and pixel count rather than relying only on ART metadata. The Plutonium badge is optional; unavailable default weapon-view frames are disabled individually, and weapon cycling skips those slots.
+- Final Linux headless validation: all 7/7 CTest tests passed, including the new real-data shareware module integration test. `BuildEngine --headless --frames 4` also loaded the actual game DLL.
+- This headless test does not validate OpenGL image quality, live audio output through a device, or frame-rate performance.

@@ -1,0 +1,18 @@
+# Explicit shareware sound aliases, using files from the original USER.CON.
+# Copy to DUKE3D.SOUNDS only when you want to override automatic legacy discovery.
+# The audio loader accepts Creative VOC and uncompressed PCM WAV files.
+enemy_death PIGDY.VOC
+enemy_pain PIGPN.VOC
+player_pain PAIN39.VOC
+kick_fire KICKHIT.VOC
+pistol_fire PISTOL.VOC
+shotgun_fire SHOTGUN7.VOC
+chaingun_fire CHAINGUN.VOC
+rpg_fire RPGFIRE.VOC
+pipebomb_throw PBOMBBNC.VOC
+tripmine_place LSRBMBWN.VOC
+bullet_impact BULITHIT.VOC
+explosion BOMBEXPL.VOC
+# Optional aliases for weapon sets that provide matching presentation tiles.
+shrinker_fire SHRINKER.VOC
+devastator_fire CATFIRE.VOC

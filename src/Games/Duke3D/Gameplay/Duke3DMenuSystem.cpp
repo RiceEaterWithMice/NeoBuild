@@ -21,6 +21,14 @@ constexpr std::uint32_t PlutoTile = 2503;
 constexpr float MenuWidth = 320.0f;
 constexpr float MenuHeight = 200.0f;
 
+bool HasMenuTile(BuildAssetManager *assets, std::uint32_t tileIndex)
+{
+    if (!assets) return false;
+    const BuildTile *tile = assets->GetTile(tileIndex);
+    return tile && tile->width > 0 && tile->height > 0 &&
+        static_cast<std::uint64_t>(tile->width) * tile->height == tile->pixels.size();
+}
+
 void DrawMenuTile(BuildGameView &view, BuildAssetManager *assets,
                   std::uint32_t tileIndex, float centerX, float centerY,
                   float scale, float maximumWidth = 0.0f,
@@ -413,8 +421,9 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     {
         DrawMenuTile(view, assets, DukeLogoTile, centerX, y(28.0f), scale,
                      250.0f * scale, 54.0f * scale);
-        DrawMenuTile(view, assets, PlutoTile, x(260.0f), y(36.0f), scale,
-                     40.0f * scale, 48.0f * scale);
+        if (HasMenuTile(assets, PlutoTile))
+            DrawMenuTile(view, assets, PlutoTile, x(260.0f), y(36.0f), scale,
+                         40.0f * scale, 48.0f * scale);
     } else
     {
         DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale,

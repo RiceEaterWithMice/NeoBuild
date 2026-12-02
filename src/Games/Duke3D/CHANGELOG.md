@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.4.0 – shareware data compatibility
+
+- Made the Plutonium Pak menu badge optional so the original shareware ART set
+  can render the main menu without retail-only tile 2503.
+- Weapon view entries are enabled only when their idle and firing ART frames
+  exist. Missing edition-specific weapon visuals disable those slots instead
+  of preventing the game module from loading; explicitly configured missing
+  tiles remain errors.
+- Added legacy sound discovery from `USER.CON` `definesound` entries and
+  direct loading of the referenced VOC files when `DUKE3D.SOUNDS` is absent.
+- Added automatic Episode 1 shareware map-to-MIDI defaults for E1L1–E1L6.
+  Explicit `DUKE3D.MUSIC` manifests remain strict; unknown maps can run silent.
+- Fixed `duke3d_content_check` to validate decoded tile dimensions and pixel
+  payload sizes, not just ART metadata flags. Empty referenced tiles are now
+  reported as missing.
+- Updated data documentation and added explicit shareware manifest examples.
+
 ## 2.3.0 – map validation and test readiness
 
 - Hardened BUILD v7 map loading with sector contour, wall ownership, reciprocal

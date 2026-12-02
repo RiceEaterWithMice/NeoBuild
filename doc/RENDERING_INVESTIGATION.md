@@ -235,3 +235,17 @@ The follow-up removes the Duke3D module's silent asset substitutions and missing
 - Menu/HUD draw helpers now treat missing required tiles as fatal instead of silently omitting those elements. The temporary text HUD fallback has been removed.
 
 DUKE3D.GRP itself is still optional because the engine supports loose-file data directories. Missing a particular required file is fatal regardless of whether the user supplies a GRP or loose files. Optional game-rule configuration files remain optional; they are configuration overrides, not substitute artwork/audio.
+
+
+## 16. Shareware data validation — 2026-12-02
+
+The committed shareware data is now used by a real-data module integration test; the older screenshot captures are not used as current visual validation evidence. The test stages `screenshots/DUKE3D/DUKE3D.GRP` in a temporary data directory and starts E1L1 through E1L6 through the actual `Duke3DGame` module.
+
+Edition-specific differences handled by the module:
+- The Plutonium Pak menu badge (tile 2503) is optional.
+- Missing default weapon idle/fire frames disable only the affected weapon presentation; weapon cycling skips unavailable entries. Explicit invalid `DUKE3D.WEAPONS` overrides remain errors.
+- When `DUKE3D.SOUNDS` is absent, core aliases are discovered from `USER.CON` and their original VOC files are loaded.
+- When `DUKE3D.MUSIC` is absent, the documented shareware Episode 1 MIDI mapping is used when the files are present. Unknown maps can start silently.
+- The content checker validates the decoded image dimensions and pixel count, not only ART metadata flags.
+
+Linux headless validation on the updated source completed with 7/7 CTest tests passing. The content checker passed all six shareware maps; the six-map integration test started all of them with the actual game module, and the headless host loaded the module. This does not validate OpenGL rendering, live sound output, or runtime performance. A desktop SDL/OpenGL run remains necessary for visual and performance sign-off.

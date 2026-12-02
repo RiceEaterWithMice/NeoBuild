@@ -55,6 +55,20 @@ if(BUILD_TESTING)
     add_test(NAME duke3d_module_smoke
         COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>")
 
+    # The repository's shareware reference data is used only for an integration
+    # test; it is not installed or copied into the built game package.
+    set(DUKE3D_SHAREWARE_GRP "${CMAKE_SOURCE_DIR}/../screenshots/DUKE3D/DUKE3D.GRP")
+    if(EXISTS "${DUKE3D_SHAREWARE_GRP}")
+        add_executable(duke3d_shareware_smoke_tests Tests/Duke3DSharewareSmokeTests.cpp)
+        target_link_libraries(duke3d_shareware_smoke_tests PRIVATE BuildEngineRuntime)
+        target_compile_features(duke3d_shareware_smoke_tests PRIVATE cxx_std_17)
+        add_dependencies(duke3d_shareware_smoke_tests Duke3DGame)
+        add_test(NAME duke3d_shareware_module_smoke
+            COMMAND duke3d_shareware_smoke_tests
+                "$<TARGET_FILE:Duke3DGame>" "${DUKE3D_SHAREWARE_GRP}")
+        set_tests_properties(duke3d_shareware_module_smoke PROPERTIES TIMEOUT 120)
+    endif()
+
     add_executable(duke3d_gameplay_tests
         Tests/Duke3DGameplayTests.cpp
         Gameplay/Duke3DPlayerController.cpp
