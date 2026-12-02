@@ -312,3 +312,25 @@ This archive captures the exact request above and repository/source findings ava
 **Final state**
 
 PR [#20 — Use vendored FluidSynth without a fallback](https://github.com/RiceEaterWithMice/NeoBuild/pull/20) is open on `fix/fluidsynth-no-fallback`. It was not merged and its CI was not awaited. The source review confirmed that the FluidSynth wrapper is included in `RUNTIME_SOURCES`, and the engine runtime and FluidSynth DLLs are installed to the same `.` destination. No local build or CTest run was performed.
+
+
+## 7. CI failure follow-up — 2026-12-02
+
+**User**
+
+> the CI job failed
+
+**Assistant findings**
+
+The first Windows Actions run for PR #20 showed that x86 Debug/Release and x64 Debug/Release stopped during CMake generation. CMake reported that the imported target `FluidSynth::libfluidsynth` included a nonexistent per-architecture include path (`Win32/include` or `x64/include`). The vendor package's CMake files assume that include location, but this repository actually stores FluidSynth headers in the shared `src/ThirdParty/fluidsynth/include` directory.
+
+The ARM64 jobs configured and compiled. Their CTest run failed only at `duke3d_shareware_module_smoke`: the Windows ARM64 runner did not have the separate `libfluidsynth-3.dll`, so FluidSynth correctly reported unavailable and Duke3D did not start title MIDI. The test had unconditionally required MIDI playback, even on a target where the runtime DLL is not part of the vendored package.
+
+**Corrective changes**
+
+- `835101e1343410a8ee7c0f30884efaec449ec551`: set the imported FluidSynth target's `INTERFACE_INCLUDE_DIRECTORIES` to the actual shared vendored header folder after loading its per-architecture CMake config.
+- `52bb52f3197937a9afd9caaec9fc06c37f384e58`: make the Duke3D shareware smoke test conditional on FluidSynth availability. When it is present, title and map MIDI must be active. When the ARM runtime DLL is absent, game startup is still tested and MIDI must remain inactive; the engine audio tests separately enforce that no substitute synthesizer is used.
+
+The ARM32 build jobs succeeded in the first run. ARM64 configure/build succeeded, with only the shareware test failing as described. The new commits were pushed to the PR branch; the subsequent CI run was not awaited and no passing result is claimed.
+
+Current PR: [#20 — Use vendored FluidSynth without a fallback](https://github.com/RiceEaterWithMice/NeoBuild/pull/20). Current branch head at the time of this archive update: `52bb52f3197937a9afd9caaec9fc06c37f384e58`.
