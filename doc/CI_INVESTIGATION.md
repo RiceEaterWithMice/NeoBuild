@@ -108,3 +108,8 @@ The fix is narrow:
 5. `duke3d_module_smoke` now creates a synthetic ART archive with tile 4894 pointing at an empty tile 4895; successful module initialization verifies the startup exception.
 
 The regression is tracked in [DUKE3D_ART_ANIMATIONS.md](DUKE3D_ART_ANIMATIONS.md).
+
+
+### Animation test expectation update
+
+The first CI attempt built successfully but caught one assertion that still expected the old fallback behavior (`GetAnimatedTile(4, 1) == 4`). Since empty frames now resolve to their actual frame ID, the test now expects tile 5 at clock frame 1 and clock frame 3, with tile 6 as the populated middle frame at clock frame 2. This keeps the test aligned with the intended blank-frame rendering semantics.

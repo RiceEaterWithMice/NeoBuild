@@ -267,3 +267,6 @@ The startup failure `ART tile 4894 animation references missing or invalid frame
 - The engine animation test covers resolution of an empty frame index, and the Duke3D module smoke fixture now reproduces the 4894/4895 pair.
 - Evidence/reference: [Duke3D InfoSuite — special textures, tile 4894](https://infosuite.duke4.net/index.php?page=references_special_textures).
 - Technical notes: [DUKE3D_ART_ANIMATIONS.md](DUKE3D_ART_ANIMATIONS.md).
+
+
+- The first regression-test CI run built the code but identified one stale engine assertion that expected an empty animation frame to freeze on its source tile. The expected frame ID was updated to the empty tile index; CI is rerunning that correction.
