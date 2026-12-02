@@ -147,8 +147,9 @@ bool WriteRequiredManifests(const std::filesystem::path &directory)
            << "shrinker_fire SMOKE.WAV\n"
            << "devastator_fire SMOKE.WAV\n"
            << "tripmine_place SMOKE.WAV\n"
-           << "freeze_fire SMOKE.WAV\n"
-           << "expander_fire SMOKE.WAV\n"
+           // The synthetic 1.3D-style fixture intentionally omits Atomic-only
+           // Freeze Ray and Expander sounds. Their unavailable weapon slots must
+           // not prevent the module from initializing.
            << "bullet_impact SMOKE.WAV\n"
            << "explosion SMOKE.WAV\n";
     if (!sounds.good()) return false;
