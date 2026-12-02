@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <memory>
 #include <system_error>
+#include <utility>
 
 static constexpr std::size_t MaximumEvents = 4u * 1024u * 1024u;
 static constexpr std::uint32_t DefaultTempo = 500000;
