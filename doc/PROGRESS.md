@@ -415,3 +415,20 @@ This closes the Linux 32-bit x86 architecture gap. The new matrix must pass on t
 - PR #18 merged by squash after all 21 jobs passed on head `bc5380471231578f010cb585cfb72f5a9e2a6124`; merge commit `f8b6171b529ddb0556ce646819c7b6e871e0712e`. Status bar rebuilt from the bar's own art (no overlapping box tiles, weapon drawn behind the bar); sky row scale derived from column scale plus linear filtering of sky tiles.
 - Branch `feat/fluidsynth-music`: `BuildFluidSynth` loads libfluidsynth at run time and `BuildMusic` routes its MIDI events to it when a sound font is found; the built-in synth remains the fallback. Application startup logs which backend is used.
 - Verified on Linux with FluidR3_GM and TimGM6mb; the Windows DLL name and macOS paths are untested.
+
+
+## FluidSynth-only MIDI backend — 2026-12-02
+
+PR [#19 — Audio: optional FluidSynth backend for MIDI music](https://github.com/RiceEaterWithMice/NeoBuild/pull/19) had already merged into `main` before this follow-up began (merge commit `76eaeee35df8aced4b75f670f7a79f82612fd68f`). Its implementation retained the built-in synthesizer as a fallback. Since the merged PR cannot be rewritten in place, this follow-up is prepared on branch `fix/fluidsynth-no-fallback` from main head `10c39a31141af9fec49db0333e2ee83602709be6`.
+
+The follow-up:
+- Removes the built-in waveform/voice and synthetic drum implementation from `BuildMusic`. MIDI scheduling and parsing remain, but all MIDI events and audio rendering go through FluidSynth.
+- Reworks `BuildFluidSynth` around the public C API. Windows x86/x64 use the vendored CMake package, import library and DLLs; Linux/macOS/BSD builds require the platform FluidSynth development package; Windows ARM uses the vendored headers and a FluidSynth 3 runtime loader because the vendor package has no ARM binaries.
+- Copies the Windows FluidSynth runtime DLLs beside the engine runtime and installs them with the engine.
+- Keeps SoundFonts external. With no bank, FluidSynth remains the only backend and MIDI audio is silent. If the FluidSynth runtime itself is unavailable on Windows ARM, MIDI playback is rejected rather than falling back.
+- Updates audio tests to cover audible FluidSynth rendering when a SoundFont exists and silence when it does not.
+- Updates Linux cross/native CI dependencies, macOS and BSD dependencies, Windows ARM CMake presets and project documentation.
+
+The repository does not include a SoundFont because SoundFont banks have independent licensing terms. Windows ARM binary availability remains a packaging limitation: deployment must provide a matching ABI-3 `libfluidsynth-3.dll`.
+
+The pull request is created without waiting for CI, as requested. No CI pass is claimed in this entry.

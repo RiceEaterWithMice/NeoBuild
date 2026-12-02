@@ -171,3 +171,12 @@ On 2026-12-02, `main` had branch protection disabled and no required status-chec
 - The repository's vendored SDL2 binary package has x86 and x64 Windows libraries only. Do not link those libraries into ARM targets; ARM Windows CI uses the headless build until SDL2 is built or supplied for ARM.
 - There is no ARM32 macOS target. The CI matrix therefore covers macOS Intel x86_64 and Apple silicon ARM64.
 - BSD ARM64 targets are validated in QEMU-backed VMs as headless builds. The ARM32 Unix target with full cross-build and test coverage is Linux armhf.
+
+
+## FluidSynth is the only MIDI synthesizer — 2026-12-02
+
+Project requirement: use FluidSynth for every MIDI synthesis path. Do not reintroduce the old built-in oscillator, synthetic drum generator or a fallback synthesizer. MIDI parsing and scheduling can remain in the engine, but note/controller/program/bend events and sample generation go through FluidSynth only.
+
+SoundFonts are separate assets and are not bundled. When FluidSynth is present without a SoundFont, MIDI output is silent; when FluidSynth itself is unavailable, playback reports that condition rather than switching to another synth.
+
+Vendor package boundary: `src/ThirdParty/fluidsynth` contains headers and Windows x86/x64 import/runtime libraries, but no Windows ARM binaries and no POSIX libraries. Windows ARM therefore requires a deployment-provided FluidSynth 3 DLL; POSIX build environments must install a development package. Document this limitation instead of implying the vendor package covers ARM or every operating system.

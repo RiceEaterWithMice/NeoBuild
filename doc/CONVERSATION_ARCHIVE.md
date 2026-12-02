@@ -217,3 +217,45 @@ For every PR:
 5. If any check fails, do not merge; repair the regression, push a new head and restart validation.
 
 At the time of this request, the `main` branch was not protected and had no required status-check contexts. Therefore, all matrix jobs must be inspected directly; do not assume GitHub will enforce CI at merge time. PR #11 is currently an example of a failing PR that must stay open.
+
+
+## 6. FluidSynth-only backend follow-up — 2026-12-02
+
+### User request
+
+> read the docs: https://github.com/RiceEaterWithMice/NeoBuild/tree/main/doc  
+> can you rewrite this: https://github.com/RiceEaterWithMice/NeoBuild/pull/19  
+> to use this: https://github.com/RiceEaterWithMice/NeoBuild/tree/main/src/ThirdParty/fluidsynth without a fallback because its not needed since, we would always use fluidsynth, also when doing a PR dont wait for the CI jobs to finish  
+> when done dump all of your conversations in doc/ folder
+
+### PR #19 status and reason for follow-up
+
+PR #19, **Audio: optional FluidSynth backend for MIDI music**, had already merged into `main` before this follow-up began. Its merge commit is `76eaeee35df8aced4b75f670f7a79f82612fd68f`. It cannot be rewritten as an open PR without rewriting repository history. Its description explicitly states that FluidSynth was an optional run-time dependency and that the built-in synth remained the fallback. This follow-up removes that behavior without changing the historical merge.
+
+The follow-up is based on main head `10c39a31141af9fec49db0333e2ee83602709be6` and uses branch `fix/fluidsynth-no-fallback`.
+
+### Repository and dependency findings
+
+- `src/ThirdParty/fluidsynth` contains FluidSynth 2.6.3 public headers, prebuilt Windows x86 and x64 packages, CMake config packages, import libraries and runtime DLLs.
+- The Windows packages expose the shared target `FluidSynth::libfluidsynth`; its imported Release library is `libfluidsynth-3.lib` and runtime is `libfluidsynth-3.dll`.
+- The vendor directory has no Windows ARM32/ARM64 binaries, no Linux/macOS/BSD library binaries and no SoundFont bank.
+- The existing engine maintained a custom oscillator/drum synthesizer and selected FluidSynth only when its optional dynamic library and a SoundFont were available.
+- The existing documentation was read before implementation. The earlier archive correctly explains that it is a reconstruction rather than a verbatim transcript of older chats; this entry records the current request and work, not fabricated historical dialogue.
+
+### Implementation completed on the branch
+
+- `BuildMusic` retains the MIDI parser, tempo scheduler, loop, pause/resume and position tracking, but removes the built-in waveform/voice synthesizer, drum generator and fallback dispatch.
+- `BuildFluidSynth` wraps the FluidSynth C API for settings, synth construction, SoundFont management, MIDI events, reset and float rendering.
+- Windows x86/x64 link to the vendored shared-library import target; DLLs from the matching vendor `bin` directory are copied beside the runtime and installed with it.
+- Linux/macOS/BSD configurations require a FluidSynth development package through `pkg-config`.
+- Windows ARM presets enable a FluidSynth 3 DLL loader because the vendor archive has no ARM libraries. A matching ARM DLL must be deployed for music; there is no substitute synthesizer when it is absent.
+- SoundFonts remain external. If FluidSynth exists but no usable SoundFont is found, the FluidSynth render path produces silence. If the synthesizer itself is unavailable, `Play` rejects MIDI playback with an error.
+- Audio tests check SoundFont-present playback, silence without a bank and rejection when FluidSynth cannot initialize.
+- Linux, macOS and BSD CI install the required FluidSynth development dependency; Windows ARM CMake presets opt into the dynamic ARM path.
+- The user requested that PR creation not wait for CI, so the PR is opened without polling for workflow completion. No CI outcome is claimed in this archive entry.
+
+### Scope and remaining verification
+
+No local configure/build/CTest run was performed in this session. FluidSynth linking and platform package installation remain subject to CI validation. Windows ARM deployment still needs a compatible ABI-3 DLL supplied by its runtime package; the vendor directory itself does not include one.
+
+This archive captures the exact request above and repository/source findings available in this session. It does not claim access to or reproduce older verbatim ChatGPT messages that were not available in the active context.
