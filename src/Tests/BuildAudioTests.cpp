@@ -389,6 +389,13 @@ static void TestMusic()
 {
     BuildMusic music;
     music.Initialize(44100);
+#if !defined(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
+    if (!music.IsSynthAvailable())
+    {
+        std::cerr << "FluidSynth failed to initialize in a statically linked build\n";
+        std::exit(EXIT_FAILURE);
+    }
+#endif
     const auto song = MakeMidi(0, 69, 0, 1);
     assert(BuildMusic::MeasureMidi(song.data(), song.size()) == song.size());
     assert(BuildMusic::MeasureMidi(song.data(), song.size() - 1) == 0);

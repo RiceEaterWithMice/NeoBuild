@@ -334,3 +334,15 @@ The ARM64 jobs configured and compiled. Their CTest run failed only at `duke3d_s
 The ARM32 build jobs succeeded in the first run. ARM64 configure/build succeeded, with only the shareware test failing as described. The new commits were pushed to the PR branch; the subsequent CI run was not awaited and no passing result is claimed.
 
 Current PR: [#20 — Use vendored FluidSynth without a fallback](https://github.com/RiceEaterWithMice/NeoBuild/pull/20). Current branch head at the time of this archive update: `52bb52f3197937a9afd9caaec9fc06c37f384e58`.
+
+## 8. FluidSynth-only backend CI regression — 2026-12-02
+
+After PR #20 was merged into main, the user reported that CI was failing because tests were failing. Inspection of the workflows and logs found that Linux, Windows, macOS, FreeBSD amd64 and NetBSD ARM64 all failed the Duke3D shareware module smoke test while trying to start required MIDI tracks. The backend reported that FluidSynth had rejected the requested sample rate.
+
+The actual problem was a return-code convention bug: FluidSynth uses `FLUID_OK == 0` and `FLUID_FAILED == -1`, but the wrapper used boolean negation when checking `fluid_settings_setnum` and `fluid_settings_setint`. Successful settings writes therefore took the failure path and prevented synth creation. Both checks were changed to compare the result to `FLUID_OK`.
+
+The existing audio test's early return when the synthesizer was unavailable had masked this error on statically linked builds. The test now fails explicitly in those builds; the dynamic-loading build mode is propagated to the test executable so Windows ARM dynamic-runtime handling remains distinct.
+
+FreeBSD ARM64 also lacked `pkgconf` and FluidSynth in its package preparation step. Both dependencies were added.
+
+The work was placed on branch `fix/fluidsynth-init-and-bsd-arm64` for PR #21. The fix is not considered validated until all platform workflow jobs pass on the exact PR head. See [FLUIDESYNTH_CI_FIX_2026-12-02.md](FLUIDESYNTH_CI_FIX_2026-12-02.md) for the detailed failure evidence and workflow run links.

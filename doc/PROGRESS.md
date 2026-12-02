@@ -448,3 +448,17 @@ Correction on `fix/fluidsynth-no-fallback`:
 Windows ARM32 Debug/Release passed configure/build/PE verification in the first run. The ARM64 compile/build stage also passed; its test stage had one failure (the unavailable-runtime expectation described above). These notes describe the specific first-run results, not the status of the new commits.
 
 The two corrective commits are now on the PR branch. A new Actions run is expected for the updated head; it is not awaited here. No successful rerun is claimed until GitHub reports it.
+
+## FluidSynth initialization and CI correction — 2026-12-02
+
+The FluidSynth-only merge on main (`bd65a5034bfdf180cb5265ae45284db42bd6329f`) exposed a cross-platform initialization regression. The wrapper interpreted the successful `fluid_settings_setnum` and `fluid_settings_setint` return value (`FLUID_OK == 0`) as failure via boolean negation. As a result, FluidSynth did not open, required Duke3D MIDI tracks were rejected, and `duke3d_shareware_module_smoke` failed across Linux, Windows, macOS, FreeBSD amd64 and NetBSD ARM64.
+
+A separate FreeBSD ARM64 configure failure was caused by missing `pkgconf` and `fluidsynth` packages. The job now installs both.
+
+The focused fixes are proposed on `fix/fluidsynth-init-and-bsd-arm64` in PR #21:
+- compare FluidSynth settings results against `FLUID_OK`;
+- expose the dynamic-loader build mode to linked test targets;
+- fail audio tests when statically linked FluidSynth cannot initialize, instead of silently skipping backend coverage;
+- install the missing FreeBSD ARM64 dependencies.
+
+See [FLUIDESYNTH_CI_FIX_2026-12-02.md](FLUIDESYNTH_CI_FIX_2026-12-02.md) for CI run IDs and technical evidence. PR checks must finish on the exact PR head before merge; no green status is claimed here.

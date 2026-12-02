@@ -78,6 +78,22 @@ jobs:
         if: matrix.arch == 'arm32'
         run: |
           sudo dpkg --add-architecture armhf
+
+          # Ubuntu publishes armhf packages through ports.ubuntu.com. Keep the
+          # runner's normal sources restricted to its native architecture.
+          native_arch="$(dpkg --print-architecture)"
+          sudo sed -i '/^Architectures:/d; /^Components:/a Architectures: '"$native_arch" /etc/apt/sources.list.d/ubuntu.sources
+
+          codename="$(. /etc/os-release && printf '%s' "$VERSION_CODENAME")"
+          sudo tee /etc/apt/sources.list.d/armhf.sources >/dev/null <<EOF
+          Types: deb
+          URIs: https://ports.ubuntu.com/ubuntu-ports
+          Suites: $codename $codename-updates $codename-backports $codename-security
+          Components: main restricted universe multiverse
+          Architectures: armhf
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+          EOF
+
           sudo apt-get update
           sudo apt-get install -y ninja-build pkg-config g++-arm-linux-gnueabihf qemu-user libfluidsynth-dev:armhf
           echo "PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig" >> "$GITHUB_ENV"
