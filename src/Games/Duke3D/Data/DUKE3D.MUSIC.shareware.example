@@ -1,0 +1,8 @@
+# Official shareware Episode 1 map-to-MIDI assignments.
+# These tracks are auto-selected when DUKE3D.MUSIC is absent and the files exist.
+E1L1.MAP STALKER.MID
+E1L2.MAP DETHTOLL.MID
+E1L3.MAP STREETS.MID
+E1L4.MAP WATRWLD1.MID
+E1L5.MAP SNAKE1.MID
+E1L6.MAP THECALL.MID

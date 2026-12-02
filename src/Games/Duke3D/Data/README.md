@@ -13,14 +13,27 @@ default or text-only artwork:
 
 - `TILES000.ART` and the sequential ART archives used by the installed game.
 - `TABLES.DAT`, `PALETTE.DAT` and `LOOKUP.DAT`.
-- `DUKE3D.SOUNDS` and every WAV file referenced by its aliases.
-- `DUKE3D.MUSIC` and every MIDI file referenced by its map entries.
-- The selected map and every ART tile referenced by its sectors, walls and sprites.
-- The menu, HUD and weapon ART tiles used by the module.
+- Either `USER.CON` with its referenced core VOC files, or `DUKE3D.SOUNDS`
+  with every required WAV/VOC file referenced by its aliases.
+- The selected map and every non-empty ART image referenced by its sectors,
+  walls and sprites.
+- The required menu and HUD ART tiles. The Plutonium Pak badge and weapon-view
+  frames are optional when absent from an edition; unavailable weapon views
+  disable only the corresponding weapon presentation.
 
-Each map that can be started must have an entry in `DUKE3D.MUSIC`. See
-`doc/DUKE3D_MUSIC.md` for the manifest format. The sound manifest must define
-all required gameplay aliases used by weapons, actors and player damage.
+When `DUKE3D.SOUNDS` is absent, the module reads the `definesound` entries in
+`USER.CON` and resolves the stock shareware VOC filenames inside the GRP. The
+engine accepts both Creative VOC and uncompressed PCM WAV files. A custom
+`DUKE3D.SOUNDS` manifest overrides this legacy discovery and must define the
+core aliases used by the module.
+
+When `DUKE3D.MUSIC` is absent, the module automatically uses the original
+Episode 1 assignments for `E1L1.MAP` through `E1L6.MAP` when those MIDI files
+are present. Maps without an explicit or known fallback track run without
+music. A supplied `DUKE3D.MUSIC` manifest makes its entries authoritative and
+is validated strictly. See `doc/DUKE3D_MUSIC.md` for the manifest format and
+`DUKE3D.MUSIC.shareware.example` for the six shareware mappings. The file
+`DUKE3D.SOUNDS.shareware.example` shows the equivalent VOC aliases.
 
 The following optional text files connect map data to the independently
 written gameplay systems. Copy an example file to its active name and replace
@@ -51,11 +64,11 @@ replaces its default rule. The example files show the format; their sample
 values are still placeholders. `DUKE3D.WEAPONS` can replace the default
 weapon view tiles.
 
-Sound examples are paths only; no sound files are included. Every referenced
-WAV and MIDI file must be present and readable. Only add audio and game data
-that you have permission to use. The original game assets remain separate
-from this new module. No commercial artwork, map data, music or sound
-recordings are included here.
+The shareware example files document paths that exist in the shareware GRP;
+they do not copy those sounds or tracks into the module. Every path in an
+explicit manifest must be present and readable. Only add audio and game data
+that you have permission to use. Game data is not installed with the game
+module by CMake.
 
 `DUKE3D.OBJECTS.example` documents optional key-locked doors, linked switches, and breakable sprite definitions. Copy it to `DUKE3D.OBJECTS` and assign tile/tag values from your own map data. `DUKE3D.EPISODE.example` shows how to set up map progression and secret exits. `DUKE3D.CFG.example` shows the supported player settings; the game writes the active settings to `DUKE3D.CFG`.
 

@@ -292,10 +292,12 @@ compatibility-tested Duke3D release.
   available, but it is a new menu system, not a copy of the original code.
   Attract loops, demo playback from the title screen and full original menu
   behavior are not implemented.
-- The pause menu and main menu now share one menu system. The HUD requires its menu, status-bar, number, inventory, keycard, crosshair
-  and weapon ART tiles. A missing tile is a fatal asset error; no text-only or
-  substitute artwork is drawn. It is still a simplified redraw: key animations,
-  exact status-bar update rules and all original HUD details are not reproduced.
+- The pause menu and main menu now share one menu system. Required menu, status-bar,
+  number, inventory, keycard and crosshair ART tiles are validated before play.
+  The Plutonium Pak badge and weapon-view frames are edition-dependent; a missing
+  badge is omitted and missing default weapon views disable only those weapon
+  slots. It is still a simplified redraw: key animations, exact status-bar update
+  rules and all original HUD details are not reproduced.
 - First-person play uses SDL relative mouse capture. The engine releases the
   mouse in menus and while the developer console is open. Map control markers
   are hidden with the existing BUILD invisible flag, so they remain in the map
@@ -309,10 +311,12 @@ compatibility-tested Duke3D release.
 - Demo files record input events only; they are not original demo-file compatible
   and do not guarantee deterministic playback across changes. No multiplayer
   rules, original music or speech are included.
-- The content checker requires the standard palette/table files and audio
-  manifests, and validates all tiles referenced by the selected map and the
-  module's built-in menu/HUD/weapon presentation. It does not fully parse every
-  optional gameplay configuration or prove that every map behaves correctly.
+- The content checker requires the standard palette/table files and either a
+  `DUKE3D.SOUNDS` manifest or legacy `USER.CON` sound definitions. It validates
+  non-empty decoded image data for map and required module textures, and reports
+  unavailable default weapon views separately. The runtime performs the full
+  sound and MIDI loading checks. The tool does not prove that every map behaves
+  correctly.
 - Full compatibility testing against original maps, tiles, palettes and
   gameplay behavior has not been completed. The current development
   environment did not have SDL2/OpenGL development packages, so the ImGui
@@ -408,3 +412,8 @@ the original CON bytecode. Original game assets are not distributed here.
   data is empty; the renderer then skips that frame, preserving the original
   blink behavior.
 - See [doc/DUKE3D_ART_ANIMATIONS.md](../../../doc/DUKE3D_ART_ANIMATIONS.md).
+
+
+## Shareware data compatibility
+
+The original shareware data set no longer fails module initialization because of the absent Plutonium Pak badge. Weapon-view frames are checked per weapon; missing views disable only the affected weapon slot. The module discovers stock VOC sound aliases from `USER.CON` and maps the six Episode 1 levels to their original MIDI tracks when an explicit manifest is not supplied. `doc/PROGRESS.md` records the verified Linux shareware run, including the six-map integration test.

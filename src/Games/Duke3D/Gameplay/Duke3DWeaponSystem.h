@@ -4,6 +4,7 @@
 #include "Duke3DSoundBank.h"
 #include <SDK/BuildGame.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -127,6 +128,7 @@ private:
     std::vector<Projectile> projectiles_;
     std::vector<Projectile> impacts_;
     std::vector<WeaponVisual> visuals_;
+    std::array<bool, static_cast<std::size_t>(Duke3DWeapon::Count)> visualOverrides_{};
     double fireCooldown_ = 0.0;
     double fireAnimationRemaining_ = 0.0;
     double fireAnimationDuration_ = 0.14;

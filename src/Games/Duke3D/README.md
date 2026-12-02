@@ -23,7 +23,9 @@ build/bin/BuildEngine --game build/Games/Duke3D/game.json
 
 On Windows, use the matching Visual Studio build directory and executable.
 The current loader expects `DUKE3D.GRP` or loose game files and a
-readable `TILES000.ART` archive set. The default New Game map is `E1L1.MAP`;
+readable `TILES000.ART` archive set. The shareware edition is supported: its
+missing Plutonium Pak badge is omitted, and weapon-view slots are enabled only
+when their ART frames exist in the selected data set. The default New Game map is `E1L1.MAP`;
 a `DUKE3D.EPISODE` file can define a different start map and episode list.
 
 ## Menus and controls
@@ -164,11 +166,15 @@ Run the content tool against the selected map:
 
 ```sh
 duke3d_content_check <data-directory> <map-file>
-duke3d_content_check --strict <data-directory> <map-file>
 ```
 
-The default mode reports missing map-referenced ART tiles and optional
-configuration files. Strict mode returns a failing exit code if referenced
-tiles are missing or standard TABLES.DAT, PALETTE.DAT or LOOKUP.DAT files
-cannot be loaded. This is a structural preflight, not a substitute for
-launching the game and checking the map in the renderer.
+The tool returns a failing exit code when required palette/table data, legacy
+sound definitions, the map, or a referenced non-empty ART image is missing or
+invalid. It reports optional configuration files and unavailable default
+weapon-view frames separately. This is a structural preflight, not a substitute
+for launching the game and checking the map in the renderer.
+
+When the repository shareware GRP is present, CTest also registers
+`duke3d_shareware_module_smoke`. It copies the GRP into a temporary directory
+and starts all six Episode 1 maps through the actual game module. The GRP is
+not copied into the installed game package.

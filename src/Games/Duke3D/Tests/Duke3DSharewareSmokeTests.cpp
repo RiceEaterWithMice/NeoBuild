@@ -1,0 +1,145 @@
+#include <Core/BuildEngine.h>
+#include <Core/BuildInputEvent.h>
+#include <Runtime/BuildGameModule.h>
+#include <SDK/BuildGame.h>
+
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <string>
+
+namespace
+{
+constexpr const char *SharewareMaps[] = {
+    "E1L1.MAP", "E1L2.MAP", "E1L3.MAP",
+    "E1L4.MAP", "E1L5.MAP", "E1L6.MAP"
+};
+
+bool WriteEpisodeDefinition(const std::filesystem::path &path, const std::string &mapName)
+{
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    if (!file) return false;
+    file << "start " << mapName << "\n"
+         << "level " << mapName << " \"Shareware integration test\" 0 - -\n";
+    return file.good();
+}
+
+void PressEnter(BuildGame &game)
+{
+    BuildInputEvent event;
+    event.type = BuildInputEventType::KeyDown;
+    event.key = BuildKey::Enter;
+    game.HandleInput(event);
+}
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 3)
+    {
+        std::cerr << "Usage: duke3d_shareware_smoke_tests <Duke3DGame-module> <DUKE3D.GRP>\n";
+        return 2;
+    }
+
+    const std::filesystem::path modulePath = std::filesystem::absolute(argv[1]);
+    const std::filesystem::path groupPath = std::filesystem::absolute(argv[2]);
+    std::error_code fileError;
+    if (!std::filesystem::is_regular_file(modulePath, fileError) || fileError ||
+        !std::filesystem::is_regular_file(groupPath, fileError) || fileError)
+    {
+        std::cerr << "The Duke3D module or shareware GRP does not exist\n";
+        return 2;
+    }
+
+    const std::string suffix = std::to_string(
+        std::chrono::steady_clock::now().time_since_epoch().count());
+    const std::filesystem::path dataDirectory =
+        std::filesystem::temp_directory_path() / ("NeoBuild-Duke3D-Shareware-" + suffix);
+    std::filesystem::create_directories(dataDirectory, fileError);
+    if (fileError)
+    {
+        std::cerr << "Could not create the temporary shareware test directory\n";
+        return 3;
+    }
+
+    const std::filesystem::path copiedGroup = dataDirectory / "DUKE3D.GRP";
+    std::filesystem::copy_file(groupPath, copiedGroup,
+        std::filesystem::copy_options::overwrite_existing, fileError);
+    if (fileError)
+    {
+        std::cerr << "Could not stage the shareware GRP: " << fileError.message() << '\n';
+        std::filesystem::remove_all(dataDirectory, fileError);
+        return 3;
+    }
+
+    int result = 0;
+    for (const char *mapName : SharewareMaps)
+    {
+        if (!WriteEpisodeDefinition(dataDirectory / "DUKE3D.EPISODE", mapName))
+        {
+            std::cerr << "Could not write the episode fixture for " << mapName << '\n';
+            result = 4;
+            break;
+        }
+
+        BuildEngine engine;
+        if (!engine.Initialize())
+        {
+            std::cerr << "BuildEngine initialization failed for " << mapName << '\n';
+            result = 5;
+            break;
+        }
+        engine.GetImports().platform->SetGameContentDirectory(dataDirectory);
+
+        BuildGameModule module;
+        std::string loadError;
+        if (!module.Load(modulePath, engine.GetImports(), &loadError))
+        {
+            std::cerr << "Duke3D module failed to load for " << mapName << ": "
+                      << loadError << '\n';
+            engine.Shutdown();
+            result = 6;
+            break;
+        }
+
+        BuildGame *game = module.GetGame();
+        PressEnter(*game); // Main menu: New Game.
+        PressEnter(*game); // Episode list: the selected shareware map.
+        PressEnter(*game); // Difficulty: start the map and initialize gameplay/audio.
+
+        bool quitRequested = false;
+        BuildGameFrameContext frame;
+        frame.engine = &module.GetImports();
+        frame.deltaSeconds = 1.0 / 60.0;
+        frame.fixedDeltaSeconds = 1.0 / 60.0;
+        frame.quitRequested = &quitRequested;
+        game->FixedUpdate(frame.fixedDeltaSeconds);
+        game->Update(frame.deltaSeconds);
+        game->Render(frame);
+
+        const BuildWorld &world = engine.GetWorld();
+        if (quitRequested || world.mapName.empty() || world.mapName != mapName ||
+            world.sectors.empty() || world.walls.empty())
+        {
+            std::cerr << "Shareware module startup failed for " << mapName
+                      << " (loaded map='" << world.mapName << "', quit="
+                      << (quitRequested ? "true" : "false") << ")\n";
+            module.Unload();
+            engine.Shutdown();
+            result = 7;
+            break;
+        }
+
+        std::cout << "PASS " << world.mapName << ": " << world.sectors.size()
+                  << " sectors, " << world.walls.size() << " walls, "
+                  << world.sprites.size() << " sprites; VOC/MIDI fallbacks initialized\n";
+        module.Unload();
+        engine.Shutdown();
+    }
+
+    std::filesystem::remove_all(dataDirectory, fileError);
+    if (result == 0)
+        std::cout << "All six original shareware maps started through the real Duke3D module\n";
+    return result;
+}

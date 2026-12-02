@@ -137,23 +137,13 @@ bool ValidateDuke3DModuleTiles(BuildAssetManager *assets,
                                BuildPaletteManager *paletteManager,
                                std::string *error)
 {
-    static constexpr std::array<std::int32_t, 25> RequiredTiles = {
-        2456, 2457, 2499, 2503,
+    static constexpr std::array<std::int32_t, 24> RequiredTiles = {
+        2456, 2457, 2499,
         2462, 2472, 2473, 2474, 2475, 2476, 2477, 2478, 2479, 2480, 2481,
         30, 31, 33, 2460, 2469, 2467, 2468, 2461, 2463, 2471
     };
-    static constexpr std::array<std::int32_t, 11> WeaponIdleTiles = {
-        2521, 2524, 2613, 2536, 2544, 2573, 2556, 2510, 2566, 2548, 2556
-    };
-    static constexpr std::array<std::int32_t, 11> WeaponFireTiles = {
-        2521, 2528, 2614, 2537, 2545, 2574, 2557, 2511, 2567, 2549, 2557
-    };
     for (const std::int32_t tile : RequiredTiles)
         if (!RequireDuke3DTile(assets, tile, "Duke3D menu/HUD", error)) return false;
-    for (const std::int32_t tile : WeaponIdleTiles)
-        if (!RequireDuke3DTile(assets, tile, "Duke3D weapon idle frame", error)) return false;
-    for (const std::int32_t tile : WeaponFireTiles)
-        if (!RequireDuke3DTile(assets, tile, "Duke3D weapon fire frame", error)) return false;
     if (!RequireDuke3DTile(assets, 2523, "Duke3D crosshair", error)) return false;
 
     return RequireDuke3DPalette(paletteManager, 0, "Duke3D menu/HUD", error) &&
