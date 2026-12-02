@@ -1,15 +1,14 @@
 set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR armv7)
 
-set(CMAKE_SYSROOT "/usr/arm-linux-gnueabihf")
 set(CMAKE_CXX_COMPILER "arm-linux-gnueabihf-g++")
 
-set(CMAKE_FIND_ROOT_PATH "${CMAKE_SYSROOT}")
+set(CMAKE_FIND_ROOT_PATH "/usr/arm-linux-gnueabihf")
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
 
 set(CMAKE_CROSSCOMPILING_EMULATOR
-    "qemu-arm;-L;${CMAKE_SYSROOT}"
+    "qemu-arm;-L;/usr/arm-linux-gnueabihf"
     CACHE STRING "Run ARM32 test programs through QEMU")
