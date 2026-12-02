@@ -43,6 +43,49 @@ target_link_libraries(BuildGameSDK INTERFACE BuildEngineRuntime)
 target_include_directories(BuildEngineRuntime PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}> $<INSTALL_INTERFACE:include/BuildEngine>)
 target_compile_definitions(BuildEngineRuntime PRIVATE BUILD_ENGINE_RUNTIME_BUILD=1)
 
+# FluidSynth is the only MIDI backend. Windows x86/x64 use the vendored
+# shared library; POSIX builds use the platform package. Windows ARM targets
+# use the same public C API through the ABI-3 runtime DLL because the vendor
+# package does not include ARM import libraries.
+set(BUILD_ENGINE_FLUIDSYNTH_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/fluidsynth")
+set(BUILD_ENGINE_FLUIDSYNTH_INCLUDE "${BUILD_ENGINE_FLUIDSYNTH_ROOT}/include")
+target_include_directories(BuildEngineRuntime PRIVATE "${BUILD_ENGINE_FLUIDSYNTH_INCLUDE}")
+option(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC "Load FluidSynth 3 at runtime (Windows ARM only)" OFF)
+if(WIN32 AND BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
+    target_compile_definitions(BuildEngineRuntime PRIVATE BUILD_ENGINE_FLUIDSYNTH_DYNAMIC=1)
+elseif(WIN32)
+    if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+        set(BUILD_ENGINE_FLUIDSYNTH_PLATFORM "${BUILD_ENGINE_FLUIDSYNTH_ROOT}/x64")
+    else()
+        set(BUILD_ENGINE_FLUIDSYNTH_PLATFORM "${BUILD_ENGINE_FLUIDSYNTH_ROOT}/Win32")
+    endif()
+    find_package(FluidSynth CONFIG REQUIRED
+        PATHS "${BUILD_ENGINE_FLUIDSYNTH_PLATFORM}/lib/cmake/fluidsynth"
+        NO_DEFAULT_PATH)
+    if(NOT TARGET FluidSynth::libfluidsynth)
+        message(FATAL_ERROR "The bundled FluidSynth shared-library target was not found")
+    endif()
+    set_property(TARGET FluidSynth::libfluidsynth PROPERTY MAP_IMPORTED_CONFIG_DEBUG RELEASE)
+    set_property(TARGET FluidSynth::libfluidsynth PROPERTY MAP_IMPORTED_CONFIG_RELWITHDEBINFO RELEASE)
+    set_property(TARGET FluidSynth::libfluidsynth PROPERTY MAP_IMPORTED_CONFIG_MINSIZEREL RELEASE)
+    target_link_libraries(BuildEngineRuntime PRIVATE FluidSynth::libfluidsynth)
+    file(GLOB BUILD_ENGINE_FLUIDSYNTH_DLLS "${BUILD_ENGINE_FLUIDSYNTH_PLATFORM}/bin/*.dll")
+    if(NOT BUILD_ENGINE_FLUIDSYNTH_DLLS)
+        message(FATAL_ERROR "The bundled FluidSynth runtime DLLs were not found")
+    endif()
+    add_custom_command(TARGET BuildEngineRuntime POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            ${BUILD_ENGINE_FLUIDSYNTH_DLLS}
+            "$<TARGET_FILE_DIR:BuildEngineRuntime>"
+        VERBATIM)
+    install(FILES ${BUILD_ENGINE_FLUIDSYNTH_DLLS} DESTINATION .)
+else()
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(BUILD_ENGINE_FLUIDSYNTH REQUIRED IMPORTED_TARGET fluidsynth)
+    target_link_libraries(BuildEngineRuntime PRIVATE PkgConfig::BUILD_ENGINE_FLUIDSYNTH)
+endif()
+
+
 set_target_properties(BuildEngineRuntime PROPERTIES
     OUTPUT_NAME BuildEngineRuntime
     CXX_VISIBILITY_PRESET hidden

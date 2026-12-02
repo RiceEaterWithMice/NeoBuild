@@ -87,7 +87,7 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
         if (exports.audio->Music().EnableDefaultSoundFont({ contentDirectory.string() }, &soundFontMessage))
             std::cout << "Music: " << soundFontMessage << '\n';
         else
-            std::cout << "Music: built-in synth (" << soundFontMessage << ")\n";
+            std::cout << "Music: silent (" << soundFontMessage << ")\n";
     }
 
     if (platform->HasWindow() && !exports.renderer)

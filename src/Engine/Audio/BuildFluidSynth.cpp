@@ -1,9 +1,11 @@
 #include "BuildFluidSynth.h"
 
-#include <algorithm>
-#include <cstddef>
+#include <fluidsynth.h>
 
-#if defined(_WIN32)
+#include <algorithm>
+#include <limits>
+
+#if defined(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -11,221 +13,229 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#else
-#include <dlfcn.h>
+#endif
+
+#if defined(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
+struct BuildFluidSynth::Api
+{
+    HMODULE library = nullptr;
+    fluid_settings_t *(*new_fluid_settings)() = nullptr;
+    void (*delete_fluid_settings)(fluid_settings_t *) = nullptr;
+    int (*fluid_settings_setnum)(fluid_settings_t *, const char *, double) = nullptr;
+    int (*fluid_settings_setint)(fluid_settings_t *, const char *, int) = nullptr;
+    fluid_synth_t *(*new_fluid_synth)(fluid_settings_t *) = nullptr;
+    void (*delete_fluid_synth)(fluid_synth_t *) = nullptr;
+    int (*fluid_synth_sfload)(fluid_synth_t *, const char *, int) = nullptr;
+    int (*fluid_synth_sfunload)(fluid_synth_t *, int, int) = nullptr;
+    int (*fluid_synth_noteon)(fluid_synth_t *, int, int, int) = nullptr;
+    int (*fluid_synth_noteoff)(fluid_synth_t *, int, int) = nullptr;
+    int (*fluid_synth_cc)(fluid_synth_t *, int, int, int) = nullptr;
+    int (*fluid_synth_program_change)(fluid_synth_t *, int, int) = nullptr;
+    int (*fluid_synth_pitch_bend)(fluid_synth_t *, int, int) = nullptr;
+    int (*fluid_synth_all_notes_off)(fluid_synth_t *, int) = nullptr;
+    int (*fluid_synth_all_sounds_off)(fluid_synth_t *, int) = nullptr;
+    int (*fluid_synth_system_reset)(fluid_synth_t *) = nullptr;
+    void (*fluid_synth_set_gain)(fluid_synth_t *, float) = nullptr;
+    int (*fluid_synth_write_float)(fluid_synth_t *, int, void *, int, int, void *, int, int) = nullptr;
+    bool valid = false;
+};
 #endif
 
 namespace
 {
-using SettingsNew = void *(*)();
-using SettingsDelete = void (*)(void *);
-using SettingsSetNum = int (*)(void *, const char *, double);
-using SettingsSetInt = int (*)(void *, const char *, int);
-using SynthNew = void *(*)(void *);
-using SynthDelete = int (*)(void *);
-using SynthSfLoad = int (*)(void *, const char *, int);
-using SynthNoteOn = int (*)(void *, int, int, int);
-using SynthNoteOff = int (*)(void *, int, int);
-using SynthControl = int (*)(void *, int, int, int);
-using SynthProgram = int (*)(void *, int, int);
-using SynthBend = int (*)(void *, int, int);
-using SynthAll = int (*)(void *, int);
-using SynthReset = int (*)(void *);
-using SynthGain = void (*)(void *, float);
-using SynthWrite = int (*)(void *, int, void *, int, int, void *, int, int);
-
-#if defined(_WIN32)
-using LibraryHandle = HMODULE;
-LibraryHandle OpenLibrary(const char *name) { return LoadLibraryA(name); }
-void *FindSymbol(LibraryHandle library, const char *name)
-{
-    return reinterpret_cast<void *>(GetProcAddress(library, name));
-}
-const char *const LibraryNames[] = { "libfluidsynth-3.dll", "libfluidsynth-2.dll", "fluidsynth.dll" };
-#else
-using LibraryHandle = void *;
-LibraryHandle OpenLibrary(const char *name) { return dlopen(name, RTLD_NOW | RTLD_LOCAL); }
-void *FindSymbol(LibraryHandle library, const char *name) { return dlsym(library, name); }
-#if defined(__APPLE__)
-const char *const LibraryNames[] = { "libfluidsynth.3.dylib", "libfluidsynth.dylib" };
-#else
-const char *const LibraryNames[] = { "libfluidsynth.so.3", "libfluidsynth.so.2", "libfluidsynth.so" };
-#endif
-#endif
-
-// The library is opened once and kept for the life of the process. Unloading
-// it is unsafe because its dependencies register GObject types that cannot be
-// registered a second time after a reload.
-LibraryHandle OpenFluidSynthLibrary()
-{
-    static LibraryHandle library = []() -> LibraryHandle
-    {
-        for (const char *name : LibraryNames)
-            if (LibraryHandle opened = OpenLibrary(name)) return opened;
-        return nullptr;
-    }();
-    return library;
-}
-
+#if defined(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
 template <typename Function>
-bool Resolve(LibraryHandle library, const char *name, Function &out)
+bool ResolveFluidSynthSymbol(HMODULE library, const char *name, Function &function)
 {
-    out = reinterpret_cast<Function>(FindSymbol(library, name));
-    return out != nullptr;
+    function = reinterpret_cast<Function>(GetProcAddress(library, name));
+    return function != nullptr;
+}
+#define FLUIDSYNTH_CALL(function, ...) BuildFluidSynth::GetApi()->function(__VA_ARGS__)
+#else
+#define FLUIDSYNTH_CALL(function, ...) function(__VA_ARGS__)
+#endif
 }
 
-constexpr float SynthGainValue = 0.7f;
-}
-
-struct BuildFluidSynth::Api
+#if defined(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
+BuildFluidSynth::Api *BuildFluidSynth::GetApi()
 {
-    LibraryHandle library = nullptr;
-    SettingsNew settingsNew = nullptr;
-    SettingsDelete settingsDelete = nullptr;
-    SettingsSetNum setNum = nullptr;
-    SettingsSetInt setInt = nullptr;
-    SynthNew synthNew = nullptr;
-    SynthDelete synthDelete = nullptr;
-    SynthSfLoad sfLoad = nullptr;
-    SynthNoteOn noteOn = nullptr;
-    SynthNoteOff noteOff = nullptr;
-    SynthControl control = nullptr;
-    SynthProgram program = nullptr;
-    SynthBend bend = nullptr;
-    SynthAll allNotesOff = nullptr;
-    SynthAll allSoundsOff = nullptr;
-    SynthReset reset = nullptr;
-    SynthGain gain = nullptr;
-    SynthWrite write = nullptr;
-};
+    static Api api = []()
+    {
+        Api loaded;
+        loaded.library = LoadLibraryA("libfluidsynth-3.dll");
+        if (!loaded.library) return loaded;
+        bool valid = true;
+        valid = ResolveFluidSynthSymbol(loaded.library, "new_fluid_settings", loaded.new_fluid_settings) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "delete_fluid_settings", loaded.delete_fluid_settings) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "fluid_settings_setnum", loaded.fluid_settings_setnum) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "fluid_settings_setint", loaded.fluid_settings_setint) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "new_fluid_synth", loaded.new_fluid_synth) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "delete_fluid_synth", loaded.delete_fluid_synth) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "fluid_synth_sfload", loaded.fluid_synth_sfload) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "fluid_synth_sfunload", loaded.fluid_synth_sfunload) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "fluid_synth_noteon", loaded.fluid_synth_noteon) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "fluid_synth_noteoff", loaded.fluid_synth_noteoff) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "fluid_synth_cc", loaded.fluid_synth_cc) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "fluid_synth_program_change", loaded.fluid_synth_program_change) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "fluid_synth_pitch_bend", loaded.fluid_synth_pitch_bend) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "fluid_synth_all_notes_off", loaded.fluid_synth_all_notes_off) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "fluid_synth_all_sounds_off", loaded.fluid_synth_all_sounds_off) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "fluid_synth_system_reset", loaded.fluid_synth_system_reset) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "fluid_synth_set_gain", loaded.fluid_synth_set_gain) && valid;
+        valid = ResolveFluidSynthSymbol(loaded.library, "fluid_synth_write_float", loaded.fluid_synth_write_float) && valid;
+        loaded.valid = valid;
+        return loaded;
+    }();
+    return api.valid ? &api : nullptr;
+}
+#endif
 
 BuildFluidSynth::~BuildFluidSynth()
 {
     Close();
 }
 
-bool BuildFluidSynth::IsLibraryAvailable()
-{
-    return OpenFluidSynthLibrary() != nullptr;
-}
-
-bool BuildFluidSynth::Open(std::uint32_t sampleRate, const std::string &soundFontPath, std::string *error)
+bool BuildFluidSynth::Open(std::uint32_t sampleRate, std::string *error)
 {
     Close();
-    const auto fail = [&](const std::string &message)
+    if (error) error->clear();
+    const auto fail = [&](const char *message)
     {
         if (error) *error = message;
         Close();
         return false;
     };
-
-    api_ = new Api();
-    api_->library = OpenFluidSynthLibrary();
-    if (!api_->library) return fail("FluidSynth library was not found");
-
-    Api &api = *api_;
-    const bool resolved =
-        Resolve(api.library, "new_fluid_settings", api.settingsNew) &&
-        Resolve(api.library, "delete_fluid_settings", api.settingsDelete) &&
-        Resolve(api.library, "fluid_settings_setnum", api.setNum) &&
-        Resolve(api.library, "fluid_settings_setint", api.setInt) &&
-        Resolve(api.library, "new_fluid_synth", api.synthNew) &&
-        Resolve(api.library, "delete_fluid_synth", api.synthDelete) &&
-        Resolve(api.library, "fluid_synth_sfload", api.sfLoad) &&
-        Resolve(api.library, "fluid_synth_noteon", api.noteOn) &&
-        Resolve(api.library, "fluid_synth_noteoff", api.noteOff) &&
-        Resolve(api.library, "fluid_synth_cc", api.control) &&
-        Resolve(api.library, "fluid_synth_program_change", api.program) &&
-        Resolve(api.library, "fluid_synth_pitch_bend", api.bend) &&
-        Resolve(api.library, "fluid_synth_all_notes_off", api.allNotesOff) &&
-        Resolve(api.library, "fluid_synth_all_sounds_off", api.allSoundsOff) &&
-        Resolve(api.library, "fluid_synth_system_reset", api.reset) &&
-        Resolve(api.library, "fluid_synth_set_gain", api.gain) &&
-        Resolve(api.library, "fluid_synth_write_float", api.write);
-    if (!resolved) return fail("FluidSynth library is missing required functions");
-
-    settings_ = api.settingsNew();
-    if (!settings_) return fail("FluidSynth could not create its settings");
-    api.setNum(settings_, "synth.sample-rate", static_cast<double>(sampleRate != 0 ? sampleRate : 44100));
-    api.setInt(settings_, "synth.polyphony", 128);
-
-    synth_ = api.synthNew(settings_);
-    if (!synth_) return fail("FluidSynth could not create a synthesizer");
-    if (api.sfLoad(synth_, soundFontPath.c_str(), 1) < 0)
-        return fail("FluidSynth could not load sound font " + soundFontPath);
-    api.gain(synth_, SynthGainValue);
+#if defined(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
+    if (!GetApi()) return fail("FluidSynth 3 runtime library libfluidsynth-3.dll is unavailable");
+#endif
+    if (sampleRate == 0) sampleRate = 44100;
+    settings_ = FLUIDSYNTH_CALL(new_fluid_settings);
+    if (!settings_) return fail("FluidSynth could not create settings");
+    auto *settings = static_cast<fluid_settings_t *>(settings_);
+    if (!FLUIDSYNTH_CALL(fluid_settings_setnum, settings, "synth.sample-rate",
+                         static_cast<double>(sampleRate)))
+        return fail("FluidSynth rejected the requested sample rate");
+    if (!FLUIDSYNTH_CALL(fluid_settings_setint, settings, "synth.polyphony", 128))
+        return fail("FluidSynth rejected the requested polyphony");
+    synth_ = FLUIDSYNTH_CALL(new_fluid_synth, settings);
+    if (!synth_) return fail("FluidSynth could not create the synthesizer");
+    FLUIDSYNTH_CALL(fluid_synth_set_gain, static_cast<fluid_synth_t *>(synth_), 0.7f);
     return true;
+}
+
+bool BuildFluidSynth::LoadSoundFont(const std::string &soundFontPath, std::string *error)
+{
+    if (error) error->clear();
+    if (!synth_)
+    {
+        if (error) *error = "FluidSynth is not initialized";
+        return false;
+    }
+    auto *synth = static_cast<fluid_synth_t *>(synth_);
+    const int newSoundFont = FLUIDSYNTH_CALL(fluid_synth_sfload, synth, soundFontPath.c_str(), 1);
+    if (newSoundFont < 0)
+    {
+        if (error) *error = "FluidSynth could not load sound font " + soundFontPath;
+        return false;
+    }
+    if (soundFontId_ >= 0)
+    {
+        if (FLUIDSYNTH_CALL(fluid_synth_sfunload, synth, soundFontId_, 1) < 0)
+        {
+            FLUIDSYNTH_CALL(fluid_synth_sfunload, synth, newSoundFont, 1);
+            if (error) *error = "FluidSynth could not unload the previous sound font";
+            return false;
+        }
+    }
+    soundFontId_ = newSoundFont;
+    return true;
+}
+
+void BuildFluidSynth::UnloadSoundFont() noexcept
+{
+    if (!synth_ || soundFontId_ < 0) return;
+    auto *synth = static_cast<fluid_synth_t *>(synth_);
+    AllSoundsOff();
+    FLUIDSYNTH_CALL(fluid_synth_sfunload, synth, soundFontId_, 1);
+    soundFontId_ = -1;
 }
 
 void BuildFluidSynth::Close() noexcept
 {
-    if (api_)
+    if (synth_)
     {
-        if (synth_ && api_->synthDelete) api_->synthDelete(synth_);
-        if (settings_ && api_->settingsDelete) api_->settingsDelete(settings_);
-        delete api_;
+        UnloadSoundFont();
+        FLUIDSYNTH_CALL(delete_fluid_synth, static_cast<fluid_synth_t *>(synth_));
     }
-    api_ = nullptr;
+    if (settings_)
+        FLUIDSYNTH_CALL(delete_fluid_settings, static_cast<fluid_settings_t *>(settings_));
     synth_ = nullptr;
     settings_ = nullptr;
+    soundFontId_ = -1;
+    left_.clear();
+    right_.clear();
 }
 
 void BuildFluidSynth::NoteOn(std::uint8_t channel, std::uint8_t note, std::uint8_t velocity)
 {
     if (!synth_) return;
-    if (velocity == 0) api_->noteOff(synth_, channel, note);
-    else api_->noteOn(synth_, channel, note, velocity);
+    auto *synth = static_cast<fluid_synth_t *>(synth_);
+    if (velocity == 0) FLUIDSYNTH_CALL(fluid_synth_noteoff, synth, channel, note);
+    else FLUIDSYNTH_CALL(fluid_synth_noteon, synth, channel, note, velocity);
 }
-
 void BuildFluidSynth::NoteOff(std::uint8_t channel, std::uint8_t note)
 {
-    if (synth_) api_->noteOff(synth_, channel, note);
+    if (synth_) FLUIDSYNTH_CALL(fluid_synth_noteoff, static_cast<fluid_synth_t *>(synth_), channel, note);
 }
-
 void BuildFluidSynth::Controller(std::uint8_t channel, std::uint8_t controller, std::uint8_t value)
 {
-    if (synth_) api_->control(synth_, channel, controller, value);
+    if (synth_) FLUIDSYNTH_CALL(fluid_synth_cc, static_cast<fluid_synth_t *>(synth_), channel, controller, value);
 }
-
 void BuildFluidSynth::Program(std::uint8_t channel, std::uint8_t program)
 {
-    if (synth_) api_->program(synth_, channel, program);
+    if (synth_) FLUIDSYNTH_CALL(fluid_synth_program_change, static_cast<fluid_synth_t *>(synth_), channel, program);
 }
-
 void BuildFluidSynth::PitchBend(std::uint8_t channel, std::uint16_t value)
 {
-    if (synth_) api_->bend(synth_, channel, std::min<int>(value, 16383));
+    if (synth_) FLUIDSYNTH_CALL(fluid_synth_pitch_bend, static_cast<fluid_synth_t *>(synth_), channel,
+                                std::min<int>(value, 16383));
 }
-
 void BuildFluidSynth::AllNotesOff()
 {
     if (!synth_) return;
-    for (int channel = 0; channel < 16; ++channel) api_->allNotesOff(synth_, channel);
+    auto *synth = static_cast<fluid_synth_t *>(synth_);
+    for (int channel = 0; channel < 16; ++channel)
+        FLUIDSYNTH_CALL(fluid_synth_all_notes_off, synth, channel);
 }
-
 void BuildFluidSynth::AllSoundsOff()
 {
     if (!synth_) return;
-    for (int channel = 0; channel < 16; ++channel) api_->allSoundsOff(synth_, channel);
+    auto *synth = static_cast<fluid_synth_t *>(synth_);
+    for (int channel = 0; channel < 16; ++channel)
+        FLUIDSYNTH_CALL(fluid_synth_all_sounds_off, synth, channel);
 }
-
 void BuildFluidSynth::Reset()
 {
-    if (synth_) api_->reset(synth_);
+    if (synth_) FLUIDSYNTH_CALL(fluid_synth_system_reset, static_cast<fluid_synth_t *>(synth_));
 }
-
 void BuildFluidSynth::Render(float *interleavedStereo, std::uint32_t frames, float gain)
 {
-    if (!synth_ || !interleavedStereo || frames == 0) return;
+    if (!synth_ || soundFontId_ < 0 || !interleavedStereo || frames == 0 ||
+        frames > static_cast<std::uint32_t>(std::numeric_limits<int>::max()))
+        return;
     if (left_.size() < frames)
     {
         left_.resize(frames);
         right_.resize(frames);
     }
-    api_->write(synth_, static_cast<int>(frames), left_.data(), 0, 1, right_.data(), 0, 1);
+    const int rendered = FLUIDSYNTH_CALL(fluid_synth_write_float, static_cast<fluid_synth_t *>(synth_),
+                                         static_cast<int>(frames), left_.data(), 0, 1,
+                                         right_.data(), 0, 1);
+    if (rendered < 0) return;
     for (std::uint32_t i = 0; i < frames; ++i)
     {
         interleavedStereo[i * 2] += left_[i] * gain;
         interleavedStereo[i * 2 + 1] += right_[i] * gain;
     }
 }
+#undef FLUIDSYNTH_CALL
