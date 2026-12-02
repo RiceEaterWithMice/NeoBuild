@@ -61,12 +61,12 @@ jobs:
             run_tests: false
           - arch: arm64
             config: debug
-            runner: windows-11-arm
+            runner: windows-11-vs2026-arm
             preset: winarm64-debug
             run_tests: true
           - arch: arm64
             config: release
-            runner: windows-11-arm
+            runner: windows-11-vs2026-arm
             preset: winarm64-release
             run_tests: true
     steps:
@@ -133,6 +133,16 @@ jobs:
         run: |
           set -o pipefail
           cmake --build --preset ${{ matrix.preset }} --parallel 4 2>&1 | tee -a ../build.log
+
+      - name: verify ARM32 PE target
+        if: matrix.arch == 'arm32'
+        shell: pwsh
+        run: |
+          $binary = "src/build/${{ matrix.preset }}/bin/build_platform_tests.exe"
+          $headers = dumpbin /headers $binary
+          if ($headers -notmatch '1C4 machine \\(ARM\\)') {
+              throw "The ARM32 configuration did not produce an ARMNT executable"
+          }
 
       - name: test
         if: matrix.run_tests
