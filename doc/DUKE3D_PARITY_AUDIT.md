@@ -88,8 +88,8 @@ same map, position, camera, resolution and palette.
 
 | Original source area | Original responsibilities | Current module implementation | Parity |
 | --- | --- | --- | --- |
-| `MENUES.C` | Main/pause menus, Help/How to Order, saves, options, credits, cursor and menu animation | Main/in-game menus, Help/Credits ART pages, ten-row Options, seven-row Sounds submenu and persisted settings; parental password and pixel-level rendering still differ | Partial |
-| `GAME.C` | Main loop, startup, title/logo sequence, map changes, intermission, demos and gameplay coordination | Module lifecycle, custom flow, title ART sequence and input-event recording | Partial |
+| `MENUES.C` | Main/pause menus, Help/How to Order, saves, options, credits, cursor and menu animation | Main/in-game menus, Help/Credits ART pages, ten-row Options, seven-row Sounds submenu, persisted settings and Adult Mode password flow; content filtering and pixel-level rendering remain partial | Partial |
+| `GAME.C` | Main loop, startup, title/logo sequence, map changes, intermission, demos and gameplay coordination | Module lifecycle, custom flow, title ART sequence, engine-owned event replay and Atomic v1.5 single-player DMO read/write; simulation parity and automatic attract mode remain partial | Partial |
 | `GAMEDEF.C` | Original CON parser/runtime and game definitions | New bounded `DUKE3D.SCRIPT` event file | Not compatible |
 | `ACTORS.C` | Full enemy/boss AI, animation, attacks, damage and reactions | Configurable starter AI and simplified projectile/damage rules | Major gap |
 | `PLAYER.C` | Player physics, movement, weapons, inventory, damage and effects | Custom player controller/state with simplified timing/physics | Major gap |
@@ -97,7 +97,7 @@ same map, position, camera, resolution and palette.
 | `SOUNDS.C` / `SOUNDEFS.H` | Sound definitions, priorities, positional playback and voice management | Alias-based WAV playback and software MIDI synthesis | Major gap |
 | `ANIMLIB.C` / `playanm` | ANM animation decoding and playback | Shareware ART title cards only | Atomic movie missing |
 | Original HUD/status bar | Status bar, face, weapon hand frames, inventory, messages and view effects | Partial tile-backed HUD and simple idle/fire weapon view | Major gap |
-| Original save/demo system | Native save/demo semantics and compatibility | Custom save version and input-event recording | Not compatible |
+| Original save/demo system | Native save/demo semantics and compatibility | Custom save format plus engine-owned Atomic v1.5 single-player DMO writer/reader; original save-game compatibility and multiplayer demos remain unsupported | Partial |
 | Multiplayer | Network sync, sessions, menus and player rules | No original-compatible multiplayer | Missing |
 | BUILD renderer | Original visibility, wall bunches, portals, slopes, masking and sprite rules | OpenGL geometry/portal-scissor approximation | Not bit-exact |
 
@@ -123,8 +123,9 @@ same map, position, camera, resolution and palette.
    inventory, keys, messages, damage overlays and view effects.
 8. **Audio/music:** match sound priority/positionalization/voice channels,
    music selection, OPL/General MIDI timbre and original sound triggers.
-9. **Save/demo/multiplayer:** either support native formats and network rules or
-   label these systems as custom/non-compatible.
+9. **Save/demo/multiplayer:** Atomic v1.5 single-player DMO input files are now
+   written and read by the engine; original save-game compatibility, full
+   original gameplay simulation and multiplayer/network rules remain open.
 10. **Edition/data matrix:** run shareware v1.1, registered v1.3D and Atomic
     v1.5 with their own GRPs, map sets, sound definitions, palettes and assets.
 
@@ -179,19 +180,25 @@ The feature branch `fix/duke3d-menu-parity` addresses the current captures in
 - Entering the in-game menu stops active sound effects as the original source
   does. Music is controlled separately.
 
-The full ten-row Options menu and seven-row Sounds submenu are now implemented.
+The full ten-row Options menu and seven-row Sounds submenu are implemented.
 Detail, Shadows, Screen Tilting, Screen Size, Brightness, Mouse Sensitivity,
 Mouse Aiming Flip, Sound, Music, both volume controls, Duke Talk, Ambience,
-Flip Stereo, Parental Lock and Record update real settings. Values are saved to
-DUKE3D.CFG. Parental Lock filters numbered USER.CON sounds carrying the legacy
-lockout flag, but does not reproduce the original password challenge. Record
-uses the module's .D3D input-event format, not original .DMO files. Detail,
-shadows, viewport size and tilting are behaviorally implemented but are not
-pixel-identical ports of the original Build renderer.
+Flip Stereo, Parental Lock and Record update real settings saved in DUKE3D.CFG.
+The Parental Lock page reproduces Adult Mode / Enter Password with masked
+19-character input, persistence and password-gated re-enabling. The content
+filter still covers USER.CON sounds marked with the legacy lockout flag, not
+every adult graphic, animation or scripted effect.
 
-Native attract playback is also still open. The v1.5 source has
-`which_demo = 0` with a source comment saying demo playback was disabled
-because of crashes. This branch fixes the all-edition BIGHOLE backdrop but
-does not reinterpret original `.DMO` files as the module's custom `.D3D`
-replay format. CI and runtime screenshot/audio verification have not been
-waited on or claimed here.
+The engine owns the custom .D3D event replay plus a native single-player Atomic
+Edition v1.5 .DMO writer/reader. DMO output uses version 116, the 12-byte
+Watcom input record layout, 2,520-tic recorder flush batches and raw LZW
+fallback blocks supported by the original reader. `duke_dmo_play <name>`
+loads the board named in the header and feeds its 26 Hz action stream into
+NeoBuild's player and weapon systems. This is native file-format support with
+adapted controls, not a byte-for-byte simulation of original Build physics,
+actors, randomness or multiplayer.
+
+Automatic title-screen attract playback remains disabled, matching the
+consulted source's `which_demo = 0` setting. Native `LOGO.ANM` playback and
+pixel-exact renderer controls remain open. No local build/test execution was
+performed and CI was not awaited.

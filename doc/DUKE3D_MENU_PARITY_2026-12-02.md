@@ -47,23 +47,32 @@ input. Screen size changes the centered 3D viewport; brightness updates
 palette brightness; detail changes texture filtering; shadows controls floor
 shadow rendering; and tilting applies camera roll while strafing.
 
-The Parental Lock switch filters USER.CON sounds marked with the legacy
-lockout flag but does not reproduce the original password challenge. Record
-uses the module's .D3D format and cannot produce original Duke3D .DMO files.
-The renderer effects are functional approximations: texture filtering,
+The Parental Lock page now reproduces the original Adult Mode / Enter
+Password flow with masked 19-character input, password persistence and
+password-gated re-enabling. Its current content filter applies the legacy
+lockout flag to USER.CON sound definitions; adult graphics, animations and
+scripted effects are not yet globally censored.
+
+Record saves both the engine-owned .D3D event stream and a native single-player
+Atomic Edition v1.5 .DMO stream. The format uses version 116, the 12-byte
+Watcom input layout, 2,520-tic recorder flush batches and original-compatible
+raw LZW fallback blocks. The engine also reads DMO files and feeds their 26 Hz
+controls into the current player/weapon systems. This adapts the controls to
+NeoBuild gameplay; it is not deterministic original-Build simulation.
+Renderer effects remain functional approximations: texture filtering,
 sprite-floor shadows, viewport scaling and camera roll are not pixel-exact
-ports of the original Build renderer.
+ports of the original renderer.
 
 ## Attract demo status
 
-The title background correction fixes the black void, but this branch does not
-add native original-demo playback. The consulted v1.5 source sets
-`which_demo = 0` and includes a comment that playback was disabled after
-demo playback crashed on the maintainer's Windows XP machine. The module's
-current `.D3D` replay system is a separate input-event format and cannot play
-stock `.DMO` files. Native attract-demo decoding and deterministic playback
-remain a separate follow-up rather than silently treating the formats as
-compatible. The registered/Atomic `LOGO.ANM` startup movie is also still
+The engine now reads and writes native single-player Atomic Edition v1.5
+`.DMO` files through `BuildDemoSystem`, separate from the engine-owned
+`.D3D` event replay format. `duke_dmo_play <name>` starts explicit playback
+and loads the board named in the DMO header. The original source initializes
+`which_demo = 0` and documents why automatic attract playback was disabled,
+so the title menu does not launch a demo automatically. DMO controls are
+adapted to NeoBuild's player/weapon systems, not original deterministic
+simulation. The registered/Atomic `LOGO.ANM` startup movie is also still
 missing; those editions now skip the shareware-only ART intro instead of
 showing the wrong title animation.
 

@@ -102,12 +102,22 @@ Duke Talk filters USER.CON sounds marked as voice, Ambience filters map
 ambience emitters, and Flip Stereo uses the engine's stereo reversal setting.
 These values are persisted in DUKE3D.CFG.
 
-Parental Lock is implemented as an on/off content filter for USER.CON sounds
-marked with the original lockout flag, but the original password challenge is
-not implemented. Record can arm recording from the title menu or start/stop
-recording in-game; it writes the module's custom .D3D format, not original
-.DMO demos. Renderer controls are functional approximations, not pixel-identical
-reimplementations of the original Build renderer.
+Parental Lock now reproduces the original Adult Mode / Enter Password
+screen, including masked entry, backspace/cancel, the 19-character limit,
+password persistence and the password challenge required to turn Adult Mode
+back on. Its content filter currently applies the USER.CON lockout flag to
+sound definitions; full censorship of every adult graphic, animation and
+scripted effect is not implemented.
+
+Record can arm recording from the title menu or start/stop recording in-game.
+The engine-owned BuildDemoSystem writes both NeoBuild's .D3D event replay and
+a native single-player Atomic Edition v1.5 .DMO stream. The DMO writer uses
+the original version byte, 12-byte Watcom input layout, recorder flush batches
+and length-prefixed raw LZW fallback blocks. The engine can read DMO files and
+feed their 26 Hz controls into the current player and weapon systems. This is
+not a deterministic reproduction of original Build gameplay physics or
+multiplayer. Renderer controls remain functional approximations, not
+pixel-identical reimplementations of the original Build renderer.
 
 Difficulty confirmation now selects the four original Duke speech sounds:
 JIBBED_ACTOR6, BONUS_SPEECH1, DUKE_GETWEAPON2 and JIBBED_ACTOR5. Entering the
@@ -115,11 +125,11 @@ in-game menu stops active effects, matching the original FX_StopAllSounds
 behavior, while music is paused separately.
 
 The original v1.5 source has `which_demo` initialized to zero with an adjacent
-comment explaining that playback was disabled after a demo-playback crash.
-This branch restores the original BIGHOLE backdrop but does not add native
-`.DMO` playback. The module's existing `.D3D` input-event replay format is
-not compatible with stock Duke3D demos. Native attract-demo support remains
-a separate parity item.
+comment explaining why automatic attract playback was disabled. The engine
+now supports explicit native Atomic Edition `.DMO` playback through
+`duke_dmo_play <name>`; this remains separate from the engine-owned `.D3D`
+input-event replay format. The title menu does not automatically launch an
+attract demo, matching the original source's disabled `which_demo` setting.
 
 
 Registered and Atomic startup currently skip the shareware ART intro rather than
