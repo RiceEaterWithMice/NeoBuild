@@ -87,3 +87,29 @@ The user requested that completed pull requests be merged. PR #8 was marked read
 ## Validation limits
 
 The CI suite builds/tests the engine and Duke3D module on Windows x86/x64. It does not prove visual correctness or full original-game compatibility. No new runtime FPS result, original GRP/ART/MIDI compatibility result, or in-game screenshot validation is claimed by this investigation. Those require a real game-data installation and an actual rendered session.
+
+
+## Duke3D intentional empty animation frame — 2026-12-01
+
+A user report showed startup aborting at `ART tile 4894 animation references missing or invalid frame 4895`, despite the complete original Duke3D assets being installed.
+
+Source verification identified this as an intentional original-game exception:
+
+- Tile 4894 is the storm icon from the weather-channel room in `E4L1.MAP`.
+- Original Duke3D ART metadata intentionally makes it alternate with nonexistent tile 4895, causing it to blink.
+- Reference: [Duke3D InfoSuite, special textures](https://infosuite.duke4.net/index.php?page=references_special_textures), which explicitly documents tile 4894 and its nonexistent blinking frame 4895.
+
+The fix is narrow:
+
+1. Duke3D startup allows only the exact animation edge 4894 -> 4895 as an intentional empty frame.
+2. All other missing, malformed, or out-of-range animation references still fail startup.
+3. The generic ART resolver returns the animated tile index even when that frame is empty. The renderer's existing tile lookup rejects absent pixel data, producing the intended blank animation frame rather than freezing on the source tile.
+4. `BuildEngineTests` checks missing-frame index resolution.
+5. `duke3d_module_smoke` now creates a synthetic ART archive with tile 4894 pointing at an empty tile 4895; successful module initialization verifies the startup exception.
+
+The regression is tracked in [DUKE3D_ART_ANIMATIONS.md](DUKE3D_ART_ANIMATIONS.md).
+
+
+### Animation test expectation update
+
+The first CI attempt built successfully but caught one assertion that still expected the old fallback behavior (`GetAnimatedTile(4, 1) == 4`). Since empty frames now resolve to their actual frame ID, the test now expects tile 5 at clock frame 1 and clock frame 3, with tile 6 as the populated middle frame at clock frame 2. This keeps the test aligned with the intended blank-frame rendering semantics.

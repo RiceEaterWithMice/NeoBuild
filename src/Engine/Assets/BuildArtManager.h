@@ -15,6 +15,7 @@ public:
     bool LoadArchive(const std::filesystem::path &archivePath, std::uint16_t archiveIndex = 0);
     void Clear() noexcept;
     std::int32_t GetAnimationOffset(std::size_t tileIndex, std::uint64_t clock) const noexcept;
+    // Returns the frame index even when that frame is intentionally empty.
     std::size_t GetAnimatedTile(std::size_t tileIndex, std::uint64_t clock) const noexcept;
 
 private:

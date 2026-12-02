@@ -101,9 +101,14 @@ bool ValidateDuke3DAnimationFrames(const BuildWorld &world,
         {
             const std::int64_t animatedIndex = static_cast<std::int64_t>(tileIndex) +
                 direction * static_cast<std::int64_t>(frame);
+            // Duke3D's storm icon intentionally blinks by alternating
+            // between tile 4894 and the nonexistent tile 4895.
+            const bool intentionalStormIconBlankFrame =
+                tileIndex == 4894 && animatedIndex == 4895;
             if (animatedIndex < 0 ||
                 animatedIndex >= static_cast<std::int64_t>(world.artTiles.size()))
             {
+                if (intentionalStormIconBlankFrame) continue;
                 if (error) *error = "ART tile " + std::to_string(tileIndex) +
                     " animation references out-of-range frame " +
                     std::to_string(animatedIndex);
@@ -117,6 +122,7 @@ bool ValidateDuke3DAnimationFrames(const BuildWorld &world,
                 static_cast<std::uint64_t>(frameTile.width) * frameTile.height !=
                     frameTile.pixels.size())
             {
+                if (intentionalStormIconBlankFrame) continue;
                 if (error) *error = "ART tile " + std::to_string(tileIndex) +
                     " animation references missing or invalid frame " +
                     std::to_string(index);
