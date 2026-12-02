@@ -6,20 +6,45 @@
 
 #include <algorithm>
 #include <array>
-#include <iterator>
+#include <cctype>
 #include <cmath>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
 namespace
 {
+// These IDs are the original Duke3D menu, title-card and font tiles in the ART banks.
+// The Plutonium Pak sprite and logo animation are optional full-game assets.
 constexpr std::uint32_t MenuScreenTile = 2456;
 constexpr std::uint32_t MenuBarTile = 2457;
 constexpr std::uint32_t DukeLogoTile = 2499;
-constexpr std::uint32_t PlutoTile = 2503;
+constexpr std::uint32_t RealmsIntroTile = 2492;
+constexpr std::uint32_t BetaIntroTile = 2493;
+constexpr std::uint32_t DukeTitleTile = 2497;
+constexpr std::uint32_t ThreeDeeTitleTile = 2498;
+constexpr std::uint32_t PlutoTitleTile = 2502;
+constexpr std::uint32_t PlutoMenuTile = 2503;
+constexpr std::uint32_t BigFontFirstTile = 2940;
+constexpr std::uint32_t MiniFontFirstTile = 3072;
+constexpr std::uint32_t BigPeriodTile = 3002;
+constexpr std::uint32_t BigCommaTile = 3003;
+constexpr std::uint32_t BigExclamationTile = 3004;
+constexpr std::uint32_t BigQuestionTile = 3005;
+constexpr std::uint32_t BigSemicolonTile = 3006;
+constexpr std::uint32_t BigColonTile = 3007;
+constexpr std::uint32_t BigApostropheTile = 3022;
+constexpr std::uint32_t BigHyphenTile = 2929;
+constexpr std::uint32_t MenuCursorFirstTile = 2813;
+constexpr std::uint32_t MenuCursorFrameCount = 7;
 constexpr float MenuWidth = 320.0f;
 constexpr float MenuHeight = 200.0f;
+constexpr double RealmsIntroDuration = 7.0;
+constexpr double TitleIntroDuration = (860.0 + 120.0) / 120.0;
+constexpr double IntroDuration = RealmsIntroDuration + TitleIntroDuration;
+constexpr float FullTitleScale = 0.9375f;
+constexpr double Pi = 3.14159265358979323846;
 
 bool HasMenuTile(BuildAssetManager *assets, std::uint32_t tileIndex)
 {
@@ -31,32 +56,161 @@ bool HasMenuTile(BuildAssetManager *assets, std::uint32_t tileIndex)
 
 void DrawMenuTile(BuildGameView &view, BuildAssetManager *assets,
                   std::uint32_t tileIndex, float centerX, float centerY,
-                  float scale, float maximumWidth = 0.0f,
-                  float maximumHeight = 0.0f)
+                  float scale, float angleRadians = 0.0f, std::int8_t shade = 0,
+                  std::uint8_t palette = 0)
 {
     if (!assets)
         throw std::runtime_error("Duke3D menu requires the asset manager");
     const BuildTile *tile = assets->GetTile(tileIndex);
-    if (!tile || tile->width == 0 || tile->height == 0)
+    if (!tile || tile->width == 0 || tile->height == 0 ||
+        static_cast<std::uint64_t>(tile->width) * tile->height != tile->pixels.size())
         throw std::runtime_error("Duke3D menu is missing required ART tile " +
                                  std::to_string(tileIndex));
 
-    float width = static_cast<float>(tile->width) * scale;
-    float height = static_cast<float>(tile->height) * scale;
-    if (maximumWidth > 0.0f && width > maximumWidth)
+    const float width = static_cast<float>(tile->width) * scale;
+    const float height = static_cast<float>(tile->height) * scale;
+    if (width <= 0.0f || height <= 0.0f) return;
+    view.DrawRotatedTile(tileIndex, palette, shade, centerX, centerY,
+                         width, height, angleRadians);
+}
+
+std::uint32_t BigGlyphForCharacter(char character) noexcept
+{
+    const unsigned char value = static_cast<unsigned char>(character);
+    const char upper = static_cast<char>(std::toupper(value));
+    if (upper >= 'A' && upper <= 'Z')
+        return BigFontFirstTile + static_cast<std::uint32_t>(upper - 'A');
+    if (upper >= '0' && upper <= '9')
+        return 2930u + static_cast<std::uint32_t>(upper - '0');
+
+    switch (upper)
     {
-        const float ratio = maximumWidth / width;
-        width *= ratio;
-        height *= ratio;
+    case '-': return BigHyphenTile;
+    case '.': return BigPeriodTile;
+    case ',': return BigCommaTile;
+    case '!': return BigExclamationTile;
+    case '?': return BigQuestionTile;
+    case ';': return BigSemicolonTile;
+    case ':': return BigColonTile;
+    case '\'': return BigApostropheTile;
+    default: return 0;
     }
-    if (maximumHeight > 0.0f && height > maximumHeight)
+}
+
+float MeasureBigText(BuildAssetManager *assets, const std::string &text, float scale)
+{
+    float width = 0.0f;
+    for (const char character : text)
     {
-        const float ratio = maximumHeight / height;
-        width *= ratio;
-        height *= ratio;
+        if (character == ' ')
+        {
+            width += 5.0f;
+            continue;
+        }
+
+        const std::uint32_t tileIndex = BigGlyphForCharacter(character);
+        const BuildTile *tile = tileIndex != 0 && assets
+            ? assets->GetTile(tileIndex) : nullptr;
+        if (tile && tile->width > 0 && tile->height > 0)
+            width += static_cast<float>(tile->width - 1);
+        else
+            width += 5.0f;
     }
-    view.DrawRotatedTile(tileIndex, 0, 0, centerX, centerY,
-                         width, height, 0.0f);
+    return width * scale;
+}
+
+void DrawDukeBigText(BuildGameView &view, BuildAssetManager *assets,
+                     float anchorX, float baselineY, const std::string &text,
+                     float scale, bool centered = true,
+                     std::uint8_t palette = 0, std::int8_t shade = 0)
+{
+    if (!assets || text.empty()) return;
+
+    float x = anchorX;
+    if (centered)
+        x -= (MeasureBigText(assets, text, scale) + 10.0f * scale) * 0.5f;
+
+    const float topY = baselineY - 12.0f * scale;
+    for (const char character : text)
+    {
+        if (character == ' ')
+        {
+            x += 5.0f * scale;
+            continue;
+        }
+
+        const std::uint32_t tileIndex = BigGlyphForCharacter(character);
+        const BuildTile *tile = tileIndex != 0 ? assets->GetTile(tileIndex) : nullptr;
+        if (!tile || tile->width == 0 || tile->height == 0 ||
+            static_cast<std::uint64_t>(tile->width) * tile->height != tile->pixels.size())
+        {
+            x += 5.0f * scale;
+            continue;
+        }
+
+        const float glyphWidth = static_cast<float>(tile->width) * scale;
+        const float glyphHeight = static_cast<float>(tile->height) * scale;
+        view.DrawRotatedTile(tileIndex, palette, shade,
+            x + glyphWidth * 0.5f, topY + glyphHeight * 0.5f,
+            glyphWidth, glyphHeight, 0.0f);
+        x += static_cast<float>(tile->width - 1) * scale;
+    }
+}
+
+void DrawDukeMiniText(BuildGameView &view, BuildAssetManager *assets,
+                      float x, float y, const std::string &text,
+                      float scale = 1.0f, bool centered = false,
+                      std::uint8_t palette = 0, std::int8_t shade = 0)
+{
+    if (!assets || text.empty()) return;
+
+    float measuredWidth = 0.0f;
+    for (const char character : text)
+        measuredWidth += (character == ' ' ? 5.0f : 4.0f) * scale;
+    if (centered)
+        x -= measuredWidth * 0.5f;
+
+    for (const char character : text)
+    {
+        if (character == ' ')
+        {
+            x += 5.0f * scale;
+            continue;
+        }
+
+        const unsigned char value = static_cast<unsigned char>(character);
+        const char upper = static_cast<char>(std::toupper(value));
+        const std::uint32_t tileIndex =
+            MiniFontFirstTile + static_cast<std::uint32_t>(
+                upper >= '!' ? upper - '!' : 0);
+        const BuildTile *tile = assets->GetTile(tileIndex);
+        if (tile && tile->width > 0 && tile->height > 0 &&
+            static_cast<std::uint64_t>(tile->width) * tile->height == tile->pixels.size())
+        {
+            const float width = static_cast<float>(tile->width) * scale;
+            const float height = static_cast<float>(tile->height) * scale;
+            view.DrawRotatedTile(tileIndex, palette, shade,
+                x + width * 0.5f, y + height * 0.5f, width, height, 0.0f);
+        }
+        x += 4.0f * scale;
+    }
+}
+
+void DrawMenuCursor(BuildGameView &view, BuildAssetManager *assets,
+                    float rowY, float scale, float offsetX, float offsetY,
+                    double animationTimeSeconds)
+{
+    const std::uint32_t frame = MenuCursorFirstTile +
+        static_cast<std::uint32_t>(static_cast<std::uint64_t>(
+            std::max(0.0, animationTimeSeconds) * 15.0) % MenuCursorFrameCount);
+    const std::uint32_t reverseFrame = MenuCursorFirstTile +
+        MenuCursorFrameCount - 1u - (frame - MenuCursorFirstTile);
+    if (HasMenuTile(assets, frame))
+        DrawMenuTile(view, assets, frame, offsetX + 50.0f * scale,
+                     offsetY + (rowY - 4.0f) * scale, scale);
+    if (HasMenuTile(assets, reverseFrame))
+        DrawMenuTile(view, assets, reverseFrame, offsetX + 270.0f * scale,
+                     offsetY + (rowY - 4.0f) * scale, scale);
 }
 }
 
@@ -85,8 +239,32 @@ void Duke3DMenuSystem::OpenPause() noexcept
     selection_ = 0;
 }
 
+void Duke3DMenuSystem::StartIntro() noexcept
+{
+    introActive_ = true;
+    introElapsedSeconds_ = 0.0;
+}
+
+void Duke3DMenuSystem::Update(double deltaSeconds) noexcept
+{
+    if (!std::isfinite(deltaSeconds) || deltaSeconds <= 0.0) return;
+    animationTimeSeconds_ += deltaSeconds;
+    if (introActive_)
+    {
+        introElapsedSeconds_ += deltaSeconds;
+        if (introElapsedSeconds_ >= IntroDuration)
+            introActive_ = false;
+    }
+}
+
+bool Duke3DMenuSystem::IsIntroActive() const noexcept
+{
+    return introActive_;
+}
+
 void Duke3DMenuSystem::Close() noexcept
 {
+    introActive_ = false;
     screen_ = Screen::Closed;
     selection_ = 0;
 }
@@ -303,6 +481,14 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
 {
     if (!IsOpen()) return Action::None;
 
+    if (introActive_)
+    {
+        if ((event.type == BuildInputEventType::KeyDown && !event.repeat) ||
+            event.type == BuildInputEventType::MouseButtonDown)
+            introActive_ = false;
+        return Action::None;
+    }
+
     if (event.type != BuildInputEventType::KeyDown &&
         event.type != BuildInputEventType::MouseButtonDown)
         return Action::None;
@@ -402,12 +588,90 @@ std::string Duke3DMenuSystem::GetItemLabel(
     }
 }
 
+void Duke3DMenuSystem::RenderIntro(BuildGameView &view, BuildAssetManager *assets,
+                                   std::uint32_t width, std::uint32_t height) const
+{
+    if (!assets || width == 0 || height == 0) return;
+
+    const float scale = std::min(static_cast<float>(width) / MenuWidth,
+                                 static_cast<float>(height) / MenuHeight);
+    const float offsetX = (static_cast<float>(width) - MenuWidth * scale) * 0.5f;
+    const float offsetY = (static_cast<float>(height) - MenuHeight * scale) * 0.5f;
+    const float centerX = offsetX + 160.0f * scale;
+    const float centerY = offsetY + 100.0f * scale;
+
+    // The shareware release includes these two ART title cards. Its registered-only
+    // logo.anm segment is not present, so the intro begins with the 3D Realms card.
+    if (introElapsedSeconds_ < RealmsIntroDuration)
+    {
+        double shade = 0.0;
+        const double fadeDuration = 0.45;
+        if (introElapsedSeconds_ < fadeDuration)
+            shade = (1.0 - introElapsedSeconds_ / fadeDuration) * 127.0;
+        else if (introElapsedSeconds_ > RealmsIntroDuration - fadeDuration)
+            shade = ((introElapsedSeconds_ - (RealmsIntroDuration - fadeDuration)) /
+                     fadeDuration) * 127.0;
+        DrawMenuTile(view, assets, RealmsIntroTile, centerX, centerY, scale,
+                     0.0f, static_cast<std::int8_t>(std::clamp(
+                         static_cast<int>(std::lround(shade)), 0, 127)));
+        return;
+    }
+
+    const double titleTime = introElapsedSeconds_ - RealmsIntroDuration;
+    const double fadeDuration = 0.40;
+    const std::int8_t titleShade = static_cast<std::int8_t>(std::clamp(
+        static_cast<int>(std::lround(
+            titleTime < fadeDuration ? (1.0 - titleTime / fadeDuration) * 127.0 : 0.0)),
+        0, 127));
+    DrawMenuTile(view, assets, BetaIntroTile, centerX, centerY, scale,
+                 0.0f, titleShade);
+
+    if (titleTime >= 1.0)
+    {
+        const float progress = static_cast<float>(std::clamp(
+            (titleTime - 1.0) / 0.5, 0.0, 1.0));
+        const float titleScale = FullTitleScale * progress;
+        if (titleScale > 0.0f)
+            DrawMenuTile(view, assets, DukeTitleTile,
+                offsetX + 160.0f * scale, offsetY + 104.0f * scale,
+                scale * titleScale, 0.0f, titleShade);
+    }
+
+    if (titleTime >= 220.0 / 120.0)
+    {
+        const float progress = static_cast<float>(std::clamp(
+            (titleTime - (220.0 / 120.0)) / 0.25, 0.0, 1.0));
+        const float titleScale = FullTitleScale * progress;
+        if (titleScale > 0.0f)
+            DrawMenuTile(view, assets, ThreeDeeTitleTile,
+                offsetX + 160.0f * scale, offsetY + 129.0f * scale,
+                scale * titleScale, 0.0f, titleShade);
+    }
+
+    if (titleTime >= 280.0 / 120.0 && HasMenuTile(assets, PlutoTitleTile))
+    {
+        const double animationProgress = std::clamp(
+            (titleTime - (280.0 / 120.0)) / (115.0 / 120.0), 0.0, 1.0);
+        const float titleScale = static_cast<float>(
+            8.125 - (8.125 - FullTitleScale) * animationProgress);
+        DrawMenuTile(view, assets, PlutoTitleTile,
+            offsetX + 160.0f * scale, offsetY + 151.0f * scale,
+            scale * titleScale, 0.0f, titleShade);
+    }
+}
+
 void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
                               std::uint32_t width, std::uint32_t height,
                               const Duke3DSettings &settings, std::int32_t lives,
                               std::int32_t score, const std::string &message) const
 {
     if (!IsOpen() || width == 0 || height == 0) return;
+
+    if (introActive_)
+    {
+        RenderIntro(view, assets, width, height);
+        return;
+    }
 
     const float scale = std::min(static_cast<float>(width) / MenuWidth,
                                  static_cast<float>(height) / MenuHeight);
@@ -419,17 +683,19 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
 
     if (screen_ == Screen::Main)
     {
-        DrawMenuTile(view, assets, DukeLogoTile, centerX, y(28.0f), scale,
-                     250.0f * scale, 54.0f * scale);
-        if (HasMenuTile(assets, PlutoTile))
-            DrawMenuTile(view, assets, PlutoTile, x(260.0f), y(36.0f), scale,
-                         40.0f * scale, 48.0f * scale);
+        DrawMenuTile(view, assets, DukeLogoTile, centerX, y(28.0f), scale);
+        if (HasMenuTile(assets, PlutoMenuTile))
+        {
+            const float angle = static_cast<float>(
+                std::sin(animationTimeSeconds_ * 2.0 * Pi * 0.9375) * 8.0 *
+                (2.0 * Pi / 2048.0));
+            DrawMenuTile(view, assets, PlutoMenuTile, x(260.0f), y(36.0f),
+                         scale, angle);
+        }
     } else
     {
-        DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale,
-                     MenuWidth * scale, MenuHeight * scale);
-        DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale,
-                     MenuWidth * scale, 22.0f * scale);
+        DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
+        DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale);
     }
 
     std::string heading;
@@ -448,7 +714,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     case Screen::Closed: return;
     }
     if (screen_ != Screen::Main)
-        view.DrawText(x(160.0f) - 54.0f, y(24.0f), heading, 31, false);
+        DrawDukeBigText(view, assets, centerX, y(24.0f), heading, scale);
 
     if (screen_ == Screen::Help)
     {
@@ -464,18 +730,19 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
             "ESC OR P OPENS THE PAUSE MENU"
         };
         for (std::size_t index = 0; index < std::size(HelpLines); ++index)
-            view.DrawText(x(32.0f), y(54.0f + static_cast<float>(index) * 13.0f),
-                          HelpLines[index], 31, true);
-        view.DrawText(x(154.0f), y(181.0f), "BACK", 31, true);
+            DrawDukeMiniText(view, assets, x(18.0f),
+                y(51.0f + static_cast<float>(index) * 13.0f),
+                HelpLines[index], scale * 1.55f);
+        DrawDukeBigText(view, assets, centerX, y(181.0f), "BACK", scale);
     } else if (screen_ == Screen::Credits)
     {
-        view.DrawText(x(160.0f) - 106.0f, y(88.0f),
-                      "DUKE NUKEM 3D GAME MODULE", 31, true);
-        view.DrawText(x(160.0f) - 106.0f, y(104.0f),
-                      "BUILT FOR THE BUILT ENGINE PROJECT", 23, true);
-        view.DrawText(x(160.0f) - 106.0f, y(120.0f),
-                      "ORIGINAL GAME DATA IS NOT INCLUDED", 23, true);
-        view.DrawText(x(160.0f) - 20.0f, y(154.0f), "BACK", 31, true);
+        DrawDukeBigText(view, assets, centerX, y(88.0f),
+                        "DUKE NUKEM 3D GAME MODULE", scale);
+        DrawDukeMiniText(view, assets, x(36.0f), y(106.0f),
+                         "BUILT FOR THE BUILD ENGINE PROJECT", scale * 1.55f);
+        DrawDukeMiniText(view, assets, x(36.0f), y(120.0f),
+                         "ORIGINAL GAME DATA IS NOT INCLUDED", scale * 1.55f);
+        DrawDukeBigText(view, assets, centerX, y(154.0f), "BACK", scale);
     } else
     {
         const std::size_t count = GetItemCount();
@@ -483,31 +750,37 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
         const float spacing = screen_ == Screen::Main ? 16.0f : 15.0f;
         for (std::size_t index = 0; index < count; ++index)
         {
-            const bool selected = index == selection_;
-            std::string label = selected ? "> " : "  ";
-            label += GetItemLabel(index, settings);
+            const std::string label = GetItemLabel(index, settings);
             const float positionY = firstY + static_cast<float>(index) * spacing;
-            view.DrawText(x(82.0f), y(positionY), label,
-                          selected ? 31 : 23, false);
+            DrawDukeBigText(view, assets, centerX, y(positionY), label, scale);
+        }
+
+        if (count > 0)
+        {
+            const float positionY = firstY + static_cast<float>(selection_) * spacing;
+            DrawMenuCursor(view, assets, positionY, scale, offsetX, offsetY,
+                           animationTimeSeconds_);
         }
     }
 
     if (screen_ == Screen::Options)
-    {
-        view.DrawText(x(82.0f), y(142.0f),
+        DrawDukeMiniText(view, assets, x(82.0f), y(142.0f),
             "SENSITIVITY: " + std::to_string(settings.mouseSensitivity).substr(0, 4),
-            31, true);
-    }
+            scale * 1.55f);
+
     if (screen_ == Screen::Pause && hasGame_)
-        view.DrawText(x(82.0f), y(174.0f),
+        DrawDukeMiniText(view, assets, x(82.0f), y(174.0f),
             "LIVES " + std::to_string(lives) + "  SCORE " + std::to_string(score),
-            31, true);
+            scale * 1.55f);
+
     if (screen_ == Screen::ConfirmQuit)
-        view.DrawText(x(82.0f), y(150.0f), "ENTER TO CONFIRM", 23, true);
+        DrawDukeMiniText(view, assets, x(82.0f), y(150.0f),
+                         "ENTER TO CONFIRM", scale * 1.55f);
 
     if (!message.empty())
-        view.DrawText(x(12.0f), y(188.0f), message, 31, true);
+        DrawDukeMiniText(view, assets, x(12.0f), y(184.0f),
+                         message, scale * 1.25f);
 
-    view.DrawText(x(82.0f), y(190.0f),
-        "ARROWS SELECT   ENTER CHOOSE   ESC BACK", 23, true);
+    DrawDukeMiniText(view, assets, centerX, y(188.0f),
+        "ARROWS SELECT   ENTER CHOOSE   ESC BACK", scale * 1.35f, true);
 }

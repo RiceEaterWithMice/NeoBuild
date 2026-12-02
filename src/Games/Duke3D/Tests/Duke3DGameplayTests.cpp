@@ -1248,9 +1248,22 @@ static void TestGameFlowAndMenu()
     menu.OpenMain(false);
     Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
             "game starts at the main menu");
+
+    menu.StartIntro();
+    Require(menu.IsIntroActive(), "the title intro can be started");
+    menu.Update(7.0);
+    Require(menu.IsIntroActive(), "the intro continues into the title-card sequence");
+    menu.Update(8.2);
+    Require(!menu.IsIntroActive(), "the title intro ends after its complete sequence");
+
     BuildInputEvent enter;
     enter.type = BuildInputEventType::KeyDown;
     enter.key = BuildKey::Enter;
+    menu.StartIntro();
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                !menu.IsIntroActive() &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
+            "pressing a key skips the intro without activating a menu item");
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
                 menu.GetScreen() == Duke3DMenuSystem::Screen::Episode,
             "new game opens the episode list");

@@ -51,6 +51,9 @@ public:
     void SetEpisodes(std::vector<std::pair<std::string, std::string>> episodes);
     void OpenMain(bool hasGame) noexcept;
     void OpenPause() noexcept;
+    void StartIntro() noexcept;
+    void Update(double deltaSeconds) noexcept;
+    bool IsIntroActive() const noexcept;
     void Close() noexcept;
     bool IsOpen() const noexcept;
     Screen GetScreen() const noexcept;
@@ -73,6 +76,8 @@ private:
     void GoBack() noexcept;
     std::string GetItemLabel(std::size_t index,
                              const Duke3DSettings &settings) const;
+    void RenderIntro(BuildGameView &view, BuildAssetManager *assets,
+                     std::uint32_t width, std::uint32_t height) const;
 
     Screen screen_ = Screen::Closed;
     Screen parentScreen_ = Screen::Main;
@@ -81,5 +86,8 @@ private:
     std::size_t selectedEpisode_ = 0;
     std::uint8_t selectedDifficulty_ = 1;
     std::uint32_t selectedSlot_ = 1;
+    double animationTimeSeconds_ = 0.0;
+    double introElapsedSeconds_ = 0.0;
+    bool introActive_ = false;
     bool hasGame_ = false;
 };
