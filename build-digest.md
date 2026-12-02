@@ -1,21 +1,22 @@
 # Build digest
 
-commit: 71761e7f0c47
+commit: fe787fc3bd74
 
-- windows-x64-debug: success
-- windows-x64-release: success
-- windows-x86-debug: success
-- windows-x86-release: success
+- windows-x64-debug: failure
+- windows-x64-release: failure
+- windows-x86-debug: failure
+- windows-x86-release: failure
 
 ## windows-x64-debug
 
-status: success
+status: failure
 
-errors: 0
+errors: 1
 warnings: 3 in 2 kinds
 
 ### errors
 
+The following tests FAILED:
 
 ### failure context
 
@@ -30,13 +31,14 @@ warnings: 3 in 2 kinds
 
 ## windows-x64-release
 
-status: success
+status: failure
 
-errors: 0
+errors: 1
 warnings: 3 in 2 kinds
 
 ### errors
 
+The following tests FAILED:
 
 ### failure context
 
@@ -51,13 +53,14 @@ warnings: 3 in 2 kinds
 
 ## windows-x86-debug
 
-status: success
+status: failure
 
-errors: 0
+errors: 1
 warnings: 3 in 2 kinds
 
 ### errors
 
+The following tests FAILED:
 
 ### failure context
 
@@ -72,13 +75,14 @@ warnings: 3 in 2 kinds
 
 ## windows-x86-release
 
-status: success
+status: failure
 
-errors: 0
+errors: 1
 warnings: 3 in 2 kinds
 
 ### errors
 
+The following tests FAILED:
 
 ### failure context
 
