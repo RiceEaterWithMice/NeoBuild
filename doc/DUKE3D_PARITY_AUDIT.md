@@ -55,7 +55,7 @@ relevant to the game module.
 | --- | --- | --- | --- |
 | Main menu item 4 | How to Order | Help | Edition-aware |
 | Main menu order | Six original entries | Six original entries | Six entries |
-| BIGHOLE title backdrop | Shareware menu | Not required by registered menu | Required/drawn only for shareware |
+| BIGHOLE title backdrop | Main menu | Main menu | Drawn in all editions |
 | How to Order pages | ART 3270–3273 | Not used | Required only for shareware |
 | Atomic logo movie | Not in shareware GRP | `LOGO.ANM` in VOLUMEALL path | Not implemented yet |
 | Plutonium Pak emblem | Missing in supplied shareware ART | Present in Atomic data | Optional by asset presence |
@@ -160,3 +160,33 @@ retain that disclosure and get legal review before distribution.
 **Parity is not 1:1 yet.** This update corrects the edition-aware menu boundary
 and adds an explicit edition selector. The renderer, gameplay, CON, audio,
 Atomic intro, save/demo and multiplayer gaps remain open.
+
+
+## Menu parity branch update — 2026-12-02
+
+The feature branch `fix/duke3d-menu-parity` addresses the current captures in
+`screenshots/ui/` and the matching original `MENUES.C` behavior:
+
+- BIGHOLE is now drawn behind the main menu for shareware, registered and Atomic
+  editions instead of leaving registered/Atomic menus on a black clear.
+- If `DUKE3D.EPISODE` is not supplied, the menu discovers the stock episode
+  start maps E1L1–E4L1 from loose files or the mounted GRP. It does not invent
+  an episode when its start map is absent.
+- The in-game menu uses the original seven-entry order and is drawn over the
+  gameplay view with the Duke logo, rather than the generic pause panel/header.
+- Help and Credits use the original full-screen ART pages; skill selection
+  queues the four difficulty-specific Duke voice lines.
+- Entering the in-game menu stops active sound effects as the original source
+  does. Music is controlled separately.
+
+The options screen now follows the original heading-bar position and a denser
+menu layout for the settings implemented by this module. It is not a complete
+port of the original ten-row options page: video, sound, parental-lock and
+recording controls remain out of scope for this change.
+
+Native attract playback is also still open. The v1.5 source has
+`which_demo = 0` with a source comment saying demo playback was disabled
+because of crashes. This branch fixes the all-edition BIGHOLE backdrop but
+does not reinterpret original `.DMO` files as the module's custom `.D3D`
+replay format. CI and runtime screenshot/audio verification have not been
+waited on or claimed here.

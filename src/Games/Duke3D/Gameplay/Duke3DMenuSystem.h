@@ -60,13 +60,17 @@ public:
         IntroFinishSound = 1u << 7,
         IntroDrealmsPalette = 1u << 8,
         IntroTitlePalette = 1u << 9,
-        IntroRestorePalette = 1u << 10
+        IntroRestorePalette = 1u << 10,
+        SkillVoiceEasy = 1u << 11,
+        SkillVoiceMedium = 1u << 12,
+        SkillVoiceHard = 1u << 13,
+        SkillVoiceImpossible = 1u << 14
     };
 
     // The original main menu uses Help in registered versions and How to Order in shareware.
     void SetSharewareEdition(bool shareware) noexcept;
-    // The episode list comes from DUKE3D.EPISODE. Without that file, the game
-    // still offers its configured starting map as the only episode.
+    // The episode list uses DUKE3D.EPISODE when supplied. Otherwise the game
+    // discovers the stock episode start maps present in the mounted data.
     void SetEpisodes(std::vector<std::pair<std::string, std::string>> episodes);
     void OpenMain(bool hasGame) noexcept;
     void OpenPause() noexcept;
@@ -87,16 +91,15 @@ public:
 
     void Render(BuildGameView &view, BuildAssetManager *assets,
                 std::uint32_t width, std::uint32_t height,
-                const Duke3DSettings &settings, std::int32_t lives,
-                std::int32_t score, const std::string &message = {}) const;
+                const Duke3DSettings &settings,
+                const std::string &message = {}) const;
 
 private:
     std::size_t GetItemCount() const noexcept;
     void MoveSelection(int direction) noexcept;
     Action Activate() noexcept;
     void GoBack() noexcept;
-    std::string GetItemLabel(std::size_t index,
-                             const Duke3DSettings &settings) const;
+    std::string GetItemLabel(std::size_t index) const;
     void RenderIntro(BuildGameView &view, BuildAssetManager *assets,
                      std::uint32_t width, std::uint32_t height) const;
 

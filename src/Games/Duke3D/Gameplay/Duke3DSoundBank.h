@@ -50,7 +50,7 @@ public:
             Shutdown();
             return false;
         }
-        if (!hasSoundManifest) LoadLegacyMenuSounds();
+        LoadLegacyMenuSounds();
         LoadLegacySoundNumbers();
         if (error) error->clear();
         return true;
@@ -198,6 +198,11 @@ public:
         if (audio_) audio_->Music().Stop();
     }
 
+    void StopAllSounds() noexcept
+    {
+        if (audio_) audio_->StopAll();
+    }
+
     void PauseMusic() noexcept
     {
         if (audio_) audio_->Music().Pause();
@@ -275,7 +280,11 @@ private:
             { "menu_back", "EXITMENUSOUND" },
             { "intro_bomb", "PIPEBOMB_EXPLODE" },
             { "intro_flyby", "FLY_BY" },
-            { "intro_finish", "NITEVISION_ONOFF" }
+            { "intro_finish", "NITEVISION_ONOFF" },
+            { "skill_easy", "JIBBED_ACTOR6" },
+            { "skill_medium", "BONUS_SPEECH1" },
+            { "skill_hard", "DUKE_GETWEAPON2" },
+            { "skill_impossible", "JIBBED_ACTOR5" }
         };
 
         for (const MenuSoundAlias &alias : Aliases)

@@ -22,6 +22,13 @@ constexpr std::uint32_t MenuScreenTile = 2456;
 constexpr std::uint32_t MenuBarTile = 2457;
 constexpr std::uint32_t OrderingFirstTile = 3270;
 constexpr std::uint8_t OrderingPageCount = 4;
+constexpr std::uint32_t HelpStoryTile = 3280;
+constexpr std::uint32_t HelpControlsTile = 2445;
+constexpr std::uint32_t CreditsFirstTile = 2504;
+constexpr std::uint32_t SliderBarTile = 2489;
+constexpr std::uint32_t SliderKnobTile = 2490;
+constexpr std::uint8_t HelpPageCount = 2;
+constexpr std::uint8_t CreditsPageCount = 3;
 constexpr std::uint32_t DukeLogoTile = 2499;
 constexpr std::uint32_t RealmsIntroTile = 2492;
 constexpr std::uint32_t BetaIntroTile = 2493;
@@ -217,6 +224,23 @@ void DrawMenuCursor(BuildGameView &view, BuildAssetManager *assets,
         DrawMenuTile(view, assets, reverseFrame, offsetX + 270.0f * scale,
                      offsetY + (rowY - 4.0f) * scale, scale);
 }
+
+void DrawMenuSlider(BuildGameView &view, BuildAssetManager *assets,
+                    float x, float y, float scale, double value,
+                    double minimum, double maximum)
+{
+    if (!HasMenuTile(assets, SliderBarTile) ||
+        !HasMenuTile(assets, SliderKnobTile) || maximum <= minimum)
+        return;
+
+    const double normalized = std::clamp((value - minimum) / (maximum - minimum),
+                                         0.0, 1.0);
+    const float sliderOffset = static_cast<float>(std::lround(normalized * 63.0));
+    DrawMenuTile(view, assets, SliderBarTile, x + 22.0f * scale,
+                 y - 5.0f * scale, scale);
+    DrawMenuTile(view, assets, SliderKnobTile, x + (sliderOffset + 1.0f) * scale,
+                 y - 1.0f * scale, scale);
+}
 }
 
 void Duke3DMenuSystem::SetSharewareEdition(bool shareware) noexcept
@@ -240,6 +264,7 @@ void Duke3DMenuSystem::OpenMain(bool hasGame) noexcept
     screen_ = Screen::Main;
     parentScreen_ = Screen::Main;
     selection_ = 0;
+    orderPage_ = 0;
 }
 
 void Duke3DMenuSystem::OpenPause() noexcept
@@ -357,9 +382,9 @@ std::size_t Duke3DMenuSystem::GetItemCount() const noexcept
     case Screen::Difficulty: return 4;
     case Screen::LoadGame:
     case Screen::SaveGame: return 8;
-    case Screen::Options: return 5;
+    case Screen::Options: return 4;
     case Screen::Help:
-    case Screen::Credits: return 1;
+    case Screen::Credits: return 0;
     case Screen::ConfirmQuit: return 2;
     case Screen::Closed:
     default: return 0;
@@ -440,12 +465,16 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
                 screen_ = Screen::HowToOrder;
                 orderPage_ = 0;
             } else
+            {
                 screen_ = Screen::Help;
+                orderPage_ = 0;
+            }
             return Action::None;
         case 4:
             parentScreen_ = Screen::Main;
             screen_ = Screen::Credits;
             selection_ = 0;
+            orderPage_ = 0;
             return Action::None;
         case 5:
             parentScreen_ = Screen::Main;
@@ -457,24 +486,40 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
     case Screen::Pause:
         switch (selection_)
         {
-        case 0: return Action::Resume;
-        case 1: return Action::RestartLevel;
-        case 2:
+        case 0:
+            parentScreen_ = Screen::Pause;
+            screen_ = Screen::Episode;
+            selection_ = selectedEpisode_;
+            return Action::None;
+        case 1:
             parentScreen_ = Screen::Pause;
             screen_ = Screen::SaveGame;
             selection_ = 0;
             selectedSlot_ = 1;
             return Action::None;
-        case 3:
+        case 2:
             parentScreen_ = Screen::Pause;
             screen_ = Screen::LoadGame;
             selection_ = 0;
             selectedSlot_ = 1;
             return Action::None;
-        case 4:
+        case 3:
             parentScreen_ = Screen::Pause;
             screen_ = Screen::Options;
             selection_ = 0;
+            return Action::None;
+        case 4:
+            parentScreen_ = Screen::Pause;
+            selection_ = 0;
+            if (sharewareEdition_)
+            {
+                screen_ = Screen::HowToOrder;
+                orderPage_ = 0;
+            } else
+            {
+                screen_ = Screen::Help;
+                orderPage_ = 0;
+            }
             return Action::None;
         case 5: return Action::ReturnToMainMenu;
         case 6:
@@ -491,6 +536,13 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
         return Action::None;
     case Screen::Difficulty:
         selectedDifficulty_ = static_cast<std::uint8_t>(std::min<std::size_t>(selection_, 3));
+        switch (selectedDifficulty_)
+        {
+        case 0: pendingEvents_ |= SkillVoiceEasy; break;
+        case 1: pendingEvents_ |= SkillVoiceMedium; break;
+        case 2: pendingEvents_ |= SkillVoiceHard; break;
+        case 3: pendingEvents_ |= SkillVoiceImpossible; break;
+        }
         return Action::StartNewGame;
     case Screen::LoadGame:
         selectedSlot_ = static_cast<std::uint32_t>(selection_ + 1);
@@ -503,9 +555,8 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
         {
         case 0: return Action::ToggleAlwaysRun;
         case 1: return Action::ToggleInvertMouse;
-        case 2: return Action::SensitivityDown;
-        case 3: return Action::SensitivityUp;
-        case 4:
+        case 2: return Action::None;
+        case 3:
             screen_ = parentScreen_;
             selection_ = 0;
             return Action::None;
@@ -552,34 +603,51 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
     if (event.type == BuildInputEventType::KeyDown && event.repeat)
         return Action::None;
 
-    if (screen_ == Screen::HowToOrder)
+    if (screen_ == Screen::Options && selection_ == 2 &&
+        event.type == BuildInputEventType::KeyDown)
     {
+        if (event.key == BuildKey::Left)
+        {
+            pendingEvents_ |= MenuMoveSound;
+            return Action::SensitivityDown;
+        }
+        if (event.key == BuildKey::Right)
+        {
+            pendingEvents_ |= MenuMoveSound;
+            return Action::SensitivityUp;
+        }
+    }
+
+    if (screen_ == Screen::HowToOrder || screen_ == Screen::Help ||
+        screen_ == Screen::Credits)
+    {
+        const std::uint8_t pageCount = screen_ == Screen::HowToOrder
+            ? OrderingPageCount : (screen_ == Screen::Help ? HelpPageCount : CreditsPageCount);
         if (event.type == BuildInputEventType::KeyDown)
         {
             if (event.key == BuildKey::Escape)
             {
-                screen_ = parentScreen_;
-                selection_ = 0;
+                GoBack();
                 pendingEvents_ |= MenuBackSound;
                 return Action::None;
             }
             if (event.key == BuildKey::Up)
             {
                 orderPage_ = static_cast<std::uint8_t>(
-                    (orderPage_ + OrderingPageCount - 1u) % OrderingPageCount);
+                    (orderPage_ + pageCount - 1u) % pageCount);
                 pendingEvents_ |= MenuMoveSound;
                 return Action::None;
             }
             if (event.key == BuildKey::Down || event.key == BuildKey::Enter ||
                 event.key == BuildKey::KeypadEnter || event.key == BuildKey::Space)
             {
-                orderPage_ = static_cast<std::uint8_t>((orderPage_ + 1u) % OrderingPageCount);
+                orderPage_ = static_cast<std::uint8_t>((orderPage_ + 1u) % pageCount);
                 pendingEvents_ |= MenuMoveSound;
                 return Action::None;
             }
         } else if (event.mouseButton == 1)
         {
-            orderPage_ = static_cast<std::uint8_t>((orderPage_ + 1u) % OrderingPageCount);
+            orderPage_ = static_cast<std::uint8_t>((orderPage_ + 1u) % pageCount);
             pendingEvents_ |= MenuMoveSound;
         }
         return Action::None;
@@ -642,19 +710,20 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
     } else if (event.mouseButton != 1)
         return Action::None;
 
-    pendingEvents_ |= MenuConfirmSound;
+    if (screen_ != Screen::Difficulty &&
+        !(screen_ == Screen::Options && selection_ == 2))
+        pendingEvents_ |= MenuConfirmSound;
     return Activate();
 }
 
-std::string Duke3DMenuSystem::GetItemLabel(
-    std::size_t index, const Duke3DSettings &settings) const
+std::string Duke3DMenuSystem::GetItemLabel(std::size_t index) const
 {
     static const std::array<const char *, 6> mainItems = {
         "NEW GAME", "OPTIONS", "LOAD GAME", "HOW TO ORDER", "CREDITS", "QUIT"
     };
     static const std::array<const char *, 7> pauseItems = {
-        "RESUME", "RESTART LEVEL", "SAVE GAME", "LOAD GAME",
-        "OPTIONS", "RETURN TO MAIN MENU", "QUIT GAME"
+        "NEW GAME", "SAVE GAME", "LOAD GAME", "OPTIONS",
+        "HOW TO ORDER", "QUIT TO TITLE", "QUIT GAME"
     };
     static const std::array<const char *, 4> skillItems = {
         "PIECE OF CAKE", "LET'S ROCK", "COME GET SOME", "DAMN I'M GOOD"
@@ -667,7 +736,10 @@ std::string Duke3DMenuSystem::GetItemLabel(
         if (index >= mainItems.size()) return {};
         if (index == 3 && !sharewareEdition_) return "HELP";
         return mainItems[index];
-    case Screen::Pause: return index < pauseItems.size() ? pauseItems[index] : std::string{};
+    case Screen::Pause:
+        if (index >= pauseItems.size()) return {};
+        if (index == 4 && !sharewareEdition_) return "HELP";
+        return pauseItems[index];
     case Screen::Episode:
         return index < episodes_.size() ? episodes_[index].first : "EPISODE";
     case Screen::Difficulty:
@@ -678,11 +750,10 @@ std::string Duke3DMenuSystem::GetItemLabel(
     case Screen::Options:
         switch (index)
         {
-        case 0: return std::string("ALWAYS RUN: ") + (settings.alwaysRun ? "ON" : "OFF");
-        case 1: return std::string("INVERT MOUSE: ") + (settings.invertMouse ? "ON" : "OFF");
-        case 2: return "MOUSE SENSITIVITY -";
-        case 3: return "MOUSE SENSITIVITY +";
-        case 4: return "BACK";
+        case 0: return "ALWAYS RUN";
+        case 1: return "MOUSE AIMING FLIP";
+        case 2: return "MOUSE SENSITIVITY";
+        case 3: return "BACK";
         default: return {};
         }
     case Screen::ConfirmQuit:
@@ -771,8 +842,8 @@ void Duke3DMenuSystem::RenderIntro(BuildGameView &view, BuildAssetManager *asset
 
 void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
                               std::uint32_t width, std::uint32_t height,
-                              const Duke3DSettings &settings, std::int32_t lives,
-                              std::int32_t score, const std::string &message) const
+                              const Duke3DSettings &settings,
+                              const std::string &message) const
 {
     if (!IsOpen() || width == 0 || height == 0) return;
 
@@ -792,21 +863,42 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
 
     if (screen_ == Screen::HowToOrder)
     {
-        DrawMenuTile(view, assets, OrderingFirstTile + orderPage_,
-                     centerX, y(100.0f), scale);
+        const std::uint32_t tile = OrderingFirstTile + orderPage_;
+        if (HasMenuTile(assets, tile))
+            DrawMenuTile(view, assets, tile, centerX, y(100.0f), scale);
+        return;
+    }
+
+    if (screen_ == Screen::Help)
+    {
+        const std::uint32_t tile = orderPage_ == 0
+            ? HelpStoryTile : HelpControlsTile;
+        if (HasMenuTile(assets, tile))
+            DrawMenuTile(view, assets, tile, centerX, y(100.0f), scale);
+        return;
+    }
+
+    if (screen_ == Screen::Credits)
+    {
+        const std::uint32_t tile = CreditsFirstTile + orderPage_;
+        if (HasMenuTile(assets, tile))
+            DrawMenuTile(view, assets, tile, centerX, y(100.0f), scale);
         return;
     }
 
     if (screen_ == Screen::Main)
     {
-        // The original shareware title screen repeats BIGHOLE; registered
-        // editions use the plain title background and show the Help entry.
-        if (sharewareEdition_)
+        // The original title menu tiles BIGHOLE for every edition, not just shareware.
+        if (HasMenuTile(assets, MainMenuBackgroundTile))
+        {
             for (int screenY = 0; screenY < static_cast<int>(MenuHeight); screenY += 128)
                 for (int screenX = 0; screenX < static_cast<int>(MenuWidth); screenX += 128)
                     DrawMenuTile(view, assets, MainMenuBackgroundTile,
                                  x(static_cast<float>(screenX)), y(static_cast<float>(screenY)),
                                  scale, 0.0f, 8);
+        } else if (HasMenuTile(assets, MenuScreenTile))
+            DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
+
         DrawMenuTile(view, assets, DukeLogoTile, centerX, y(28.0f), scale);
         if (HasMenuTile(assets, PlutoMenuTile))
         {
@@ -815,6 +907,24 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
             DrawMenuTile(view, assets, PlutoMenuTile, x(260.0f), y(36.0f),
                          scale, 0.0f, shade);
         }
+    } else if (screen_ == Screen::Pause)
+    {
+        // MENUES.C's in-game menu is drawn over the live game view. It has the
+        // Duke logo and menu items, but no MENUSCREEN panel or MENUBAR plaque.
+        DrawMenuTile(view, assets, DukeLogoTile, centerX, y(32.0f), scale);
+        if (HasMenuTile(assets, PlutoMenuTile))
+        {
+            const std::int8_t shade = static_cast<std::int8_t>(std::lround(
+                std::sin(animationTimeSeconds_ * 2.0 * Pi * 0.9375) * 8.0));
+            DrawMenuTile(view, assets, PlutoMenuTile, x(260.0f), y(36.0f),
+                         scale, 0.0f, shade);
+        }
+    } else if (screen_ == Screen::Episode || screen_ == Screen::Difficulty)
+    {
+        DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale);
+    } else if (screen_ == Screen::Options)
+    {
+        DrawMenuTile(view, assets, MenuBarTile, centerX, y(10.0f), scale);
     } else
     {
         DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
@@ -824,79 +934,78 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     std::string heading;
     switch (screen_)
     {
-    case Screen::Main: break;
-    case Screen::Pause: heading = "GAME PAUSED"; break;
-    case Screen::Episode: heading = "SELECT EPISODE"; break;
+    case Screen::Main:
+    case Screen::Pause:
+        break;
+    case Screen::Episode: heading = "SELECT AN EPISODE"; break;
     case Screen::Difficulty: heading = "SELECT SKILL"; break;
     case Screen::LoadGame: heading = "LOAD GAME"; break;
     case Screen::SaveGame: heading = "SAVE GAME"; break;
     case Screen::Options: heading = "OPTIONS"; break;
-    case Screen::Help: heading = "HELP"; break;
-    case Screen::HowToOrder: return;
-    case Screen::Credits: heading = "CREDITS"; break;
+    case Screen::Help:
+    case Screen::HowToOrder:
+    case Screen::Credits:
+        return;
     case Screen::ConfirmQuit: heading = "QUIT GAME?"; break;
     case Screen::Closed: return;
     }
-    if (screen_ != Screen::Main)
+    if (!heading.empty())
         DrawDukeBigText(view, assets, centerX,
                         y(screen_ == Screen::Options ? 15.0f : 24.0f), heading, scale);
 
-    if (screen_ == Screen::Help)
+    const std::size_t count = GetItemCount();
+    float firstY = 58.0f;
+    float spacing = 15.0f;
+    if (screen_ == Screen::Main || screen_ == Screen::Pause)
     {
-        static const char *HelpLines[] = {
-            "WASD OR ARROWS MOVE AND TURN",
-            "MOUSE LOOKS AROUND",
-            "SHIFT RUNS, CTRL CROUCHES",
-            "SPACE JUMPS OR USES THE JETPACK",
-            "LEFT MOUSE BUTTON FIRES",
-            "1-0 SELECT WEAPONS, MOUSE WHEEL CYCLES",
-            "B SELECTS ITEMS, V USES AN ITEM",
-            "E USES A NEARBY OBJECT, TAB OPENS THE MAP",
-            "ESC OR P OPENS THE PAUSE MENU"
-        };
-        for (std::size_t index = 0; index < std::size(HelpLines); ++index)
-            DrawDukeMiniText(view, assets, x(18.0f),
-                y(51.0f + static_cast<float>(index) * 13.0f),
-                HelpLines[index], scale * 1.55f);
-        DrawDukeBigText(view, assets, centerX, y(181.0f), "BACK", scale);
-    } else if (screen_ == Screen::Credits)
+        firstY = 67.0f;
+        spacing = 16.0f;
+    } else if (screen_ == Screen::Episode)
     {
-        DrawDukeBigText(view, assets, centerX, y(88.0f),
-                        "DUKE NUKEM 3D GAME MODULE", scale);
-        DrawDukeMiniText(view, assets, x(36.0f), y(106.0f),
-                         "BUILT FOR THE BUILD ENGINE PROJECT", scale * 1.55f);
-        DrawDukeMiniText(view, assets, x(36.0f), y(120.0f),
-                         "ORIGINAL GAME DATA IS NOT INCLUDED", scale * 1.55f);
-        DrawDukeBigText(view, assets, centerX, y(154.0f), "BACK", scale);
-    } else
+        firstY = 60.0f;
+        spacing = 20.0f;
+    } else if (screen_ == Screen::Difficulty)
     {
-        const std::size_t count = GetItemCount();
-        const float firstY = screen_ == Screen::Main ? 67.0f : 58.0f;
-        const float spacing = screen_ == Screen::Main ? 16.0f : 15.0f;
-        for (std::size_t index = 0; index < count; ++index)
-        {
-            const std::string label = GetItemLabel(index, settings);
-            const float positionY = firstY + static_cast<float>(index) * spacing;
-            DrawDukeBigText(view, assets, centerX, y(positionY), label, scale);
-        }
-
-        if (count > 0)
-        {
-            const float positionY = firstY + static_cast<float>(selection_) * spacing;
-            DrawMenuCursor(view, assets, positionY, scale, offsetX, offsetY,
-                           animationTimeSeconds_);
-        }
+        firstY = 70.0f;
+        spacing = 19.0f;
+    } else if (screen_ == Screen::Options)
+    {
+        firstY = 31.0f;
+        spacing = 15.0f;
     }
 
-    if (screen_ == Screen::Options)
-        DrawDukeMiniText(view, assets, x(82.0f), y(142.0f),
-            "SENSITIVITY: " + std::to_string(settings.mouseSensitivity).substr(0, 4),
-            scale * 1.55f);
+    for (std::size_t index = 0; index < count; ++index)
+    {
+        const std::string label = GetItemLabel(index);
+        const float positionY = firstY + static_cast<float>(index) * spacing;
+        if (screen_ == Screen::Options)
+        {
+            DrawDukeMiniText(view, assets, x(40.0f), y(positionY),
+                             label, scale * 1.65f);
+            if (index == 0)
+                DrawDukeMiniText(view, assets, x(260.0f), y(positionY),
+                    settings.alwaysRun ? "ON" : "OFF", scale * 1.65f, true);
+            else if (index == 1)
+                DrawDukeMiniText(view, assets, x(260.0f), y(positionY),
+                    settings.invertMouse ? "ON" : "OFF", scale * 1.65f, true);
+            else if (index == 2)
+            {
+                DrawMenuSlider(view, assets, x(247.0f), y(positionY + 4.0f),
+                               scale, settings.mouseSensitivity, 0.1, 10.0);
+                DrawDukeMiniText(view, assets, x(260.0f), y(positionY),
+                    std::to_string(settings.mouseSensitivity).substr(0, 4),
+                    scale * 1.65f, true);
+            }
+        } else
+            DrawDukeBigText(view, assets, centerX, y(positionY), label, scale);
+    }
 
-    if (screen_ == Screen::Pause && hasGame_)
-        DrawDukeMiniText(view, assets, x(82.0f), y(174.0f),
-            "LIVES " + std::to_string(lives) + "  SCORE " + std::to_string(score),
-            scale * 1.55f);
+    if (count > 0)
+    {
+        const float positionY = firstY + static_cast<float>(selection_) * spacing;
+        DrawMenuCursor(view, assets, positionY, scale, offsetX, offsetY,
+                       animationTimeSeconds_);
+    }
 
     if (screen_ == Screen::ConfirmQuit)
         DrawDukeMiniText(view, assets, x(82.0f), y(150.0f),
@@ -905,5 +1014,5 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     if (!message.empty())
         DrawDukeMiniText(view, assets, x(12.0f), y(184.0f),
                          message, scale * 1.25f);
-
 }
+

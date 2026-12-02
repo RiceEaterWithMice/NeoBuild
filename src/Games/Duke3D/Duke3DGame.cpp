@@ -460,11 +460,35 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
         }
     }
     if (episodes.empty())
-        episodes.emplace_back("Episode 1", startingMap_);
+    {
+        static constexpr std::pair<const char *, const char *> StockEpisodes[] = {
+            { "L.A. MELTDOWN", "E1L1.MAP" },
+            { "LUNAR APOCALYPSE", "E2L1.MAP" },
+            { "SHRAPNEL CITY", "E3L1.MAP" },
+            { "THE BIRTH", "E4L1.MAP" }
+        };
+        for (std::size_t index = 0;
+             index < sizeof(StockEpisodes) / sizeof(StockEpisodes[0]); ++index)
+        {
+            if (edition_ == Duke3DEdition::Shareware && index > 0) continue;
+            if (edition_ == Duke3DEdition::Registered && index > 2) continue;
+
+            const auto &episode = StockEpisodes[index];
+            std::vector<std::uint8_t> mapData;
+            if (imports_->fileSystem->ReadFile(episode.second, mapData) ||
+                imports_->fileSystem->ReadGroupEntry(episode.second, mapData))
+                episodes.emplace_back(episode.first, episode.second);
+        }
+    }
+    if (episodes.empty())
+        episodes.emplace_back("EPISODE 1", startingMap_);
     menu_.SetSharewareEdition(edition_ == Duke3DEdition::Shareware);
     menu_.SetEpisodes(std::move(episodes));
     menu_.OpenMain(false);
-    menu_.StartIntro();
+    // The current title renderer implements the shareware ART sequence. Do not
+    // play it for registered/Atomic data while LOGO.ANM decoding is unavailable.
+    if (edition_ == Duke3DEdition::Shareware)
+        menu_.StartIntro();
     std::string titleMusicError;
     if (!sounds_.PlayTitleMusic(&titleMusicError) && !titleMusicError.empty())
         std::cerr << "Duke3D: title music is unavailable: " << titleMusicError << '\n';
@@ -928,6 +952,14 @@ void Duke3DGame::PlayMenuSounds() noexcept
         sounds_.Play("intro_flyby");
     if ((events & Duke3DMenuSystem::IntroFinishSound) != 0)
         sounds_.Play("intro_finish");
+    if ((events & Duke3DMenuSystem::SkillVoiceEasy) != 0)
+        sounds_.Play("skill_easy");
+    if ((events & Duke3DMenuSystem::SkillVoiceMedium) != 0)
+        sounds_.Play("skill_medium");
+    if ((events & Duke3DMenuSystem::SkillVoiceHard) != 0)
+        sounds_.Play("skill_hard");
+    if ((events & Duke3DMenuSystem::SkillVoiceImpossible) != 0)
+        sounds_.Play("skill_impossible");
 }
 
 void Duke3DGame::Shutdown() noexcept
@@ -1176,6 +1208,7 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
     {
         if (gameFlow_.TogglePause())
         {
+            sounds_.StopAllSounds();
             sounds_.PauseMusic();
             menu_.OpenPause();
             player_.ClearInputState();
@@ -1338,12 +1371,9 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
 
     if (menu_.IsOpen())
     {
-        const std::int32_t lives = sessionStarted_ ? player_.GetState().GetLives() : 3;
-        const std::int32_t score = sessionStarted_ ? player_.GetState().GetScore() : 0;
         menu_.Render(*imports_->view, imports_->assets,
                      imports_->world->viewport.width,
-                     imports_->world->viewport.height, settings_,
-                     lives, score, menuMessage_);
+                     imports_->world->viewport.height, settings_, menuMessage_);
         return;
     }
 
