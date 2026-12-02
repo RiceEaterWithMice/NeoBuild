@@ -8,7 +8,7 @@
 -- Detecting CXX compile features - done
 -- SDL2 not found; BuildEngineHost will support headless execution only
 -- SDL2 or OpenGL not found; BuildEditor executable skipped (BuildEditorCore still builds)
--- Configuring done (10.3s)
+-- Configuring done (9.9s)
 -- Generating done (0.1s)
 -- Build files have been written to: D:/a/NeoBuild/NeoBuild/src/build/winarm64-debug
 [0/2] Re-checking globbed directories...
@@ -21,8 +21,8 @@
 [7/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Resources\BuildVoxelLoader.cpp.obj
 [8/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildEngine.cpp.obj
 [9/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildAssetManager.cpp.obj
-[10/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildGeometry.cpp.obj
-[11/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildArtManager.cpp.obj
+[10/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildArtManager.cpp.obj
+[11/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildGeometry.cpp.obj
 [12/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildMapManager.cpp.obj
 [13/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildPaletteManager.cpp.obj
 [14/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildPortalVisibility.cpp.obj
@@ -35,8 +35,8 @@
 [21/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildSound.cpp.obj
 [22/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildDebugOverlay.cpp.obj
 [23/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildAudioBackend.cpp.obj
-[24/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildVoxelSystem.cpp.obj
-[25/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildReliableUdpNetwork.cpp.obj
+[24/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildReliableUdpNetwork.cpp.obj
+[25/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildVoxelSystem.cpp.obj
 [26/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildFluidSynth.cpp.obj
 [27/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildAudio.cpp.obj
 [28/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildMusic.cpp.obj
@@ -47,9 +47,9 @@ D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'get
 cl : Command line warning D9025 : overriding '/W4' with '/W0'
 [32/110] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui_tables.cpp.obj
 cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[33/110] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\backends\imgui_impl_null.cpp.obj
+[33/110] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui.cpp.obj
 cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[34/110] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui.cpp.obj
+[34/110] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\backends\imgui_impl_null.cpp.obj
 cl : Command line warning D9025 : overriding '/W4' with '/W0'
 [35/110] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui_widgets.cpp.obj
 cl : Command line warning D9025 : overriding '/W4' with '/W0'
@@ -76,8 +76,8 @@ cl : Command line warning D9025 : overriding '/W4' with '/W0'
 [56/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSaveSystem.cpp.obj
 [57/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DHud.cpp.obj
 [58/110] Building CXX object Editor\CMakeFiles\BuildEditorCore.dir\EditorDocument.cpp.obj
-[59/110] Building CXX object Editor\CMakeFiles\BuildEditorCore.dir\EditorUi.cpp.obj
-[60/110] Building CXX object Engine\CMakeFiles\BuildEngineHost.dir\Host\Main.cpp.obj
+[59/110] Building CXX object Engine\CMakeFiles\BuildEngineHost.dir\Host\Main.cpp.obj
+[60/110] Building CXX object Editor\CMakeFiles\BuildEditorCore.dir\EditorUi.cpp.obj
 [61/110] Building CXX object Games\SampleGame\CMakeFiles\SampleBuildGame.dir\SampleGame.cpp.obj
 [62/110] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildPlayerController.cpp.obj
 [63/110] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\KenBuildGame.cpp.obj
@@ -115,28 +115,28 @@ D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): wa
 [85/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldObjectSystem.cpp.obj
 [86/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSettings.cpp.obj
 [87/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DMenuSystem.cpp.obj
-[88/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSaveSlots.cpp.obj
-[89/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DScriptRuntime.cpp.obj
+[88/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DScriptRuntime.cpp.obj
+[89/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSaveSlots.cpp.obj
 [90/110] Linking CXX static library bin\BuildEditorCore.lib
 [91/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DMapEventSystem.cpp.obj
 [92/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSaveSystem.cpp.obj
 [93/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DReplaySystem.cpp.obj
-[94/110] Building CXX object Tests\CMakeFiles\build_audio_tests.dir\BuildAudioTests.cpp.obj
-[95/110] Building CXX object Tests\CMakeFiles\build_engine_tests.dir\BuildEngineTests.cpp.obj
+[94/110] Building CXX object Tests\CMakeFiles\build_engine_tests.dir\BuildEngineTests.cpp.obj
+[95/110] Building CXX object Tests\CMakeFiles\build_audio_tests.dir\BuildAudioTests.cpp.obj
 [96/110] Linking CXX executable bin\BuildEngine.exe
 [97/110] Linking CXX shared library Games\SampleGame\SampleBuildGame.dll
 [98/110] Building CXX object Tests\CMakeFiles\build_platform_tests.dir\BuildPlatformTests.cpp.obj
-[99/110] Building CXX object Tests\CMakeFiles\build_editor_tests.dir\BuildEditorTests.cpp.obj
-[100/110] Linking CXX shared library Games\KenBuild\KenBuildGame.dll
-[101/110] Linking CXX executable bin\kenbuild_gameplay_tests.exe
-[102/110] Linking CXX executable bin\duke3d_content_check.exe
+[99/110] Linking CXX shared library Games\KenBuild\KenBuildGame.dll
+[100/110] Building CXX object Tests\CMakeFiles\build_editor_tests.dir\BuildEditorTests.cpp.obj
+[101/110] Linking CXX executable bin\duke3d_content_check.exe
+[102/110] Linking CXX executable bin\kenbuild_gameplay_tests.exe
 [103/110] Linking CXX executable bin\duke3d_module_smoke_tests.exe
 [104/110] Linking CXX executable bin\duke3d_shareware_smoke_tests.exe
 [105/110] Linking CXX executable bin\build_engine_tests.exe
 [106/110] Linking CXX executable bin\duke3d_gameplay_tests.exe
 [107/110] Linking CXX executable bin\build_audio_tests.exe
-[108/110] Linking CXX executable bin\build_editor_tests.exe
-[109/110] Linking CXX executable bin\build_platform_tests.exe
+[108/110] Linking CXX executable bin\build_platform_tests.exe
+[109/110] Linking CXX executable bin\build_editor_tests.exe
 UpdateCTestConfiguration  from :D:/a/NeoBuild/NeoBuild/src/build/winarm64-debug/DartConfiguration.tcl
 Parse Config file:D:/a/NeoBuild/NeoBuild/src/build/winarm64-debug/DartConfiguration.tcl
 Test project D:/a/NeoBuild/NeoBuild/src/build/winarm64-debug
@@ -164,7 +164,7 @@ test 1
 1:   --height <pixels>   Initial window height (default 720)
 1:   --title <text>      Window title
 1:   --help              Show this help
- 1/13 Test  #1: build_engine_host_help ....................   Passed    0.47 sec
+ 1/13 Test  #1: build_engine_host_help ....................   Passed    0.51 sec
 test 2
       Start  2: kenbuild_gameplay_tests
 
@@ -172,7 +172,7 @@ test 2
 2: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/winarm64-debug/Games/KenBuild
 2: Test timeout computed to be: 120
 2: KenBuild gameplay tests passed
- 2/13 Test  #2: kenbuild_gameplay_tests ...................   Passed    0.15 sec
+ 2/13 Test  #2: kenbuild_gameplay_tests ...................   Passed    0.14 sec
 test 3
       Start  3: kenbuild_game_module_smoke
 
@@ -270,7 +270,7 @@ Shareware module startup failed for E1L1.MAP (loaded map='E1L1.MAP', quit=true)
 
 88% tests passed, 1 tests failed out of 8
 
-Total Test time (real) =   1.09 sec
+Total Test time (real) =   1.13 sec
 
 The following tests FAILED:
 	  8 - duke3d_shareware_module_smoke (Failed)
@@ -287,7 +287,7 @@ Errors while running CTest
 -- Detecting CXX compile features - done
 -- SDL2 not found; BuildEngineHost will support headless execution only
 -- SDL2 or OpenGL not found; BuildEditor executable skipped (BuildEditorCore still builds)
--- Configuring done (9.8s)
+-- Configuring done (18.5s)
 -- Generating done (0.1s)
 -- Build files have been written to: D:/a/NeoBuild/NeoBuild/src/build/winarm64-release
 [0/2] Re-checking globbed directories...
@@ -300,14 +300,14 @@ Errors while running CTest
 [7/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Resources\BuildFileSystem.cpp.obj
 [8/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildAssetManager.cpp.obj
 [9/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildEngine.cpp.obj
-[10/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildGeometry.cpp.obj
-[11/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildArtManager.cpp.obj
+[10/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildArtManager.cpp.obj
+[11/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildGeometry.cpp.obj
 [12/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildPaletteManager.cpp.obj
 [13/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildMapManager.cpp.obj
-[14/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildPortalVisibility.cpp.obj
-[15/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildCache.cpp.obj
-[16/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildSpriteSystem.cpp.obj
-[17/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildInputSystem.cpp.obj
+[14/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildCache.cpp.obj
+[15/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildPortalVisibility.cpp.obj
+[16/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildInputSystem.cpp.obj
+[17/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildSpriteSystem.cpp.obj
 [18/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildTimer.cpp.obj
 [19/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\View\BuildViewSystem.cpp.obj
 [20/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildConsole.cpp.obj
@@ -330,44 +330,44 @@ cl : Command line warning D9025 : overriding '/W4' with '/W0'
 cl : Command line warning D9025 : overriding '/W4' with '/W0'
 [34/110] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui_widgets.cpp.obj
 cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[35/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DPlayerController.cpp.obj
-[36/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Runtime\BuildApplication.cpp.obj
+[35/110] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Runtime\BuildApplication.cpp.obj
+[36/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DPlayerController.cpp.obj
 [37/110] Linking CXX shared library bin\BuildEngineRuntime.dll
 [38/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DTraversalSystem.cpp.obj
-[39/110] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui.cpp.obj
+[39/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Duke3DGame.cpp.obj
+[40/110] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui.cpp.obj
 cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[40/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Duke3DGame.cpp.obj
-[41/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DPickupSystem.cpp.obj
-[42/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DActorSystem.cpp.obj
-[43/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldInteraction.cpp.obj
+[41/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DActorSystem.cpp.obj
+[42/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldInteraction.cpp.obj
+[43/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DPickupSystem.cpp.obj
 [44/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWeaponSystem.cpp.obj
 [45/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DGameFlow.cpp.obj
-[46/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DEpisodeSystem.cpp.obj
+[46/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldSimulation.cpp.obj
 [47/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSettings.cpp.obj
-[48/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldSimulation.cpp.obj
+[48/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DEpisodeSystem.cpp.obj
 [49/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldObjectSystem.cpp.obj
 [50/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DMenuSystem.cpp.obj
-[51/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DMapEventSystem.cpp.obj
-[52/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSaveSlots.cpp.obj
+[51/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSaveSlots.cpp.obj
+[52/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DMapEventSystem.cpp.obj
 [53/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DScriptRuntime.cpp.obj
 [54/110] Linking CXX static library bin\BuildEditorImGui.lib
 [55/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DReplaySystem.cpp.obj
-[56/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSaveSystem.cpp.obj
-[57/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DHud.cpp.obj
+[56/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DHud.cpp.obj
+[57/110] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSaveSystem.cpp.obj
 [58/110] Building CXX object Games\SampleGame\CMakeFiles\SampleBuildGame.dir\SampleGame.cpp.obj
 [59/110] Building CXX object Engine\CMakeFiles\BuildEngineHost.dir\Host\Main.cpp.obj
 [60/110] Building CXX object Editor\CMakeFiles\BuildEditorCore.dir\EditorDocument.cpp.obj
-[61/110] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildPlayerController.cpp.obj
-[62/110] Building CXX object Editor\CMakeFiles\BuildEditorCore.dir\EditorUi.cpp.obj
+[61/110] Building CXX object Editor\CMakeFiles\BuildEditorCore.dir\EditorUi.cpp.obj
+[62/110] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildPlayerController.cpp.obj
 [63/110] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\KenBuildGame.cpp.obj
 [64/110] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildInteractionSystem.cpp.obj
 [65/110] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildHud.cpp.obj
-[66/110] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildPlayerController.cpp.obj
-[67/110] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildSound.cpp.obj
-[68/110] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\__\__\Tests\KenBuildGameplayTests.cpp.obj
-[69/110] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildInteractionSystem.cpp.obj
-[70/110] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildSound.cpp.obj
-[71/110] Linking CXX shared library Games\Duke3D\Duke3DGame.dll
+[66/110] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildSound.cpp.obj
+[67/110] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildPlayerController.cpp.obj
+[68/110] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildInteractionSystem.cpp.obj
+[69/110] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\__\__\Tests\KenBuildGameplayTests.cpp.obj
+[70/110] Linking CXX shared library Games\Duke3D\Duke3DGame.dll
+[71/110] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildSound.cpp.obj
 [72/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_content_check.dir\Tools\Duke3DContentCheck.cpp.obj
 [73/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DPlayerController.cpp.obj
 [74/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_module_smoke_tests.dir\Tests\Duke3DModuleSmokeTests.cpp.obj
@@ -384,36 +384,36 @@ D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): wa
 [75/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_shareware_smoke_tests.dir\Tests\Duke3DSharewareSmokeTests.cpp.obj
 [76/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DTraversalSystem.cpp.obj
 [77/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Tests\Duke3DGameplayTests.cpp.obj
-[78/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DPickupSystem.cpp.obj
+[78/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWeaponSystem.cpp.obj
 [79/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DActorSystem.cpp.obj
-[80/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWeaponSystem.cpp.obj
+[80/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DPickupSystem.cpp.obj
 [81/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldInteraction.cpp.obj
 [82/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DGameFlow.cpp.obj
 [83/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldSimulation.cpp.obj
-[84/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DEpisodeSystem.cpp.obj
-[85/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldObjectSystem.cpp.obj
-[86/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSettings.cpp.obj
-[87/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DMenuSystem.cpp.obj
-[88/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DMapEventSystem.cpp.obj
-[89/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSaveSlots.cpp.obj
+[84/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldObjectSystem.cpp.obj
+[85/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DEpisodeSystem.cpp.obj
+[86/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DMenuSystem.cpp.obj
+[87/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSettings.cpp.obj
+[88/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSaveSlots.cpp.obj
+[89/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DMapEventSystem.cpp.obj
 [90/110] Linking CXX static library bin\BuildEditorCore.lib
 [91/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DScriptRuntime.cpp.obj
 [92/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DReplaySystem.cpp.obj
 [93/110] Building CXX object Tests\CMakeFiles\build_audio_tests.dir\BuildAudioTests.cpp.obj
 [94/110] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSaveSystem.cpp.obj
-[95/110] Building CXX object Tests\CMakeFiles\build_engine_tests.dir\BuildEngineTests.cpp.obj
-[96/110] Building CXX object Tests\CMakeFiles\build_editor_tests.dir\BuildEditorTests.cpp.obj
-[97/110] Building CXX object Tests\CMakeFiles\build_platform_tests.dir\BuildPlatformTests.cpp.obj
+[95/110] Building CXX object Tests\CMakeFiles\build_editor_tests.dir\BuildEditorTests.cpp.obj
+[96/110] Building CXX object Tests\CMakeFiles\build_engine_tests.dir\BuildEngineTests.cpp.obj
+[97/110] Linking CXX executable bin\BuildEngine.exe
 [98/110] Linking CXX shared library Games\SampleGame\SampleBuildGame.dll
-[99/110] Linking CXX executable bin\BuildEngine.exe
-[100/110] Linking CXX shared library Games\KenBuild\KenBuildGame.dll
-[101/110] Linking CXX executable bin\kenbuild_gameplay_tests.exe
-[102/110] Linking CXX executable bin\duke3d_content_check.exe
-[103/110] Linking CXX executable bin\duke3d_module_smoke_tests.exe
-[104/110] Linking CXX executable bin\duke3d_shareware_smoke_tests.exe
-[105/110] Linking CXX executable bin\build_audio_tests.exe
-[106/110] Linking CXX executable bin\build_engine_tests.exe
-[107/110] Linking CXX executable bin\duke3d_gameplay_tests.exe
+[99/110] Linking CXX shared library Games\KenBuild\KenBuildGame.dll
+[100/110] Linking CXX executable bin\kenbuild_gameplay_tests.exe
+[101/110] Linking CXX executable bin\duke3d_content_check.exe
+[102/110] Linking CXX executable bin\duke3d_module_smoke_tests.exe
+[103/110] Linking CXX executable bin\duke3d_shareware_smoke_tests.exe
+[104/110] Building CXX object Tests\CMakeFiles\build_platform_tests.dir\BuildPlatformTests.cpp.obj
+[105/110] Linking CXX executable bin\build_engine_tests.exe
+[106/110] Linking CXX executable bin\duke3d_gameplay_tests.exe
+[107/110] Linking CXX executable bin\build_audio_tests.exe
 [108/110] Linking CXX executable bin\build_platform_tests.exe
 [109/110] Linking CXX executable bin\build_editor_tests.exe
 UpdateCTestConfiguration  from :D:/a/NeoBuild/NeoBuild/src/build/winarm64-release/DartConfiguration.tcl
@@ -443,7 +443,7 @@ test 1
 1:   --height <pixels>   Initial window height (default 720)
 1:   --title <text>      Window title
 1:   --help              Show this help
- 1/13 Test  #1: build_engine_host_help ....................   Passed    0.07 sec
+ 1/13 Test  #1: build_engine_host_help ....................   Passed    0.06 sec
 test 2
       Start  2: kenbuild_gameplay_tests
 
@@ -549,1179 +549,7 @@ Shareware module startup failed for E1L1.MAP (loaded map='E1L1.MAP', quit=true)
 
 88% tests passed, 1 tests failed out of 8
 
-Total Test time (real) =   0.35 sec
-
-The following tests FAILED:
-	  8 - duke3d_shareware_module_smoke (Failed)
-Errors while running CTest
-
-
-==== windows-x64-debug (failure) ====
-
--- The CXX compiler identification is MSVC 19.52.37029.0
--- Detecting CXX compiler ABI info
--- Detecting CXX compiler ABI info - done
--- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
--- Detecting CXX compile features
--- Detecting CXX compile features - done
--- Found OpenGL: opengl32
--- Dear ImGui developer overlay enabled (OpenGL2 backend)
--- Configuring done (9.6s)
--- Generating done (0.2s)
--- Build files have been written to: D:/a/NeoBuild/NeoBuild/src/build/win64-debug
-[0/2] Re-checking globbed directories...
-[1/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui_tables.cpp.obj
-[2/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui_draw.cpp.obj
-[3/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\backends\imgui_impl_opengl2.cpp.obj
-[4/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildModule.cpp.obj
-[5/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui_widgets.cpp.obj
-[6/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildWorld.cpp.obj
-[7/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildMirrorSystem.cpp.obj
-[8/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui.cpp.obj
-[9/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Resources\BuildLzwCompression.cpp.obj
-[10/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Platform\BuildPlatform.cpp.obj
-[11/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Resources\BuildFileSystem.cpp.obj
-[12/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Resources\BuildVoxelLoader.cpp.obj
-[13/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildEngine.cpp.obj
-[14/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildAssetManager.cpp.obj
-[15/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildArtManager.cpp.obj
-[16/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildPaletteManager.cpp.obj
-[17/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildMapManager.cpp.obj
-[18/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildGeometry.cpp.obj
-[19/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildPortalVisibility.cpp.obj
-[20/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildCache.cpp.obj
-[21/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildInputSystem.cpp.obj
-[22/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildTimer.cpp.obj
-[23/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildSpriteSystem.cpp.obj
-[24/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\View\BuildViewSystem.cpp.obj
-[25/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildConsole.cpp.obj
-[26/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildReliableUdpNetwork.cpp.obj
-[27/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildSound.cpp.obj
-[28/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildDebugOverlay.cpp.obj
-D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-[29/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildAudioBackend.cpp.obj
-[30/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildVoxelSystem.cpp.obj
-[31/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildFluidSynth.cpp.obj
-[32/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildAudio.cpp.obj
-[33/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildMusic.cpp.obj
-D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-[34/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Runtime\BuildGameModule.cpp.obj
-[35/121] Linking CXX static library bin\BuildEngineImGui.lib
-[36/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Runtime\BuildGameManifest.cpp.obj
-[37/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui_draw.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[38/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[39/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui_tables.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[40/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\backends\imgui_impl_null.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[41/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui_widgets.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[42/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Runtime\BuildApplication.cpp.obj
-[43/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DPlayerController.cpp.obj
-[44/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Renderer\BuildOpenGLRenderer.cpp.obj
-[45/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DTraversalSystem.cpp.obj
-[46/121] Linking CXX shared library bin\BuildEngineRuntime.dll
-[47/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Duke3DGame.cpp.obj
-[48/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DActorSystem.cpp.obj
-[49/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldInteraction.cpp.obj
-[50/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DPickupSystem.cpp.obj
-[51/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWeaponSystem.cpp.obj
-[52/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DGameFlow.cpp.obj
-[53/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldSimulation.cpp.obj
-[54/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DEpisodeSystem.cpp.obj
-[55/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSettings.cpp.obj
-[56/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldObjectSystem.cpp.obj
-[57/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DMenuSystem.cpp.obj
-[58/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSaveSlots.cpp.obj
-[59/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DScriptRuntime.cpp.obj
-[60/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DMapEventSystem.cpp.obj
-[61/121] Linking CXX static library bin\BuildEditorImGui.lib
-[62/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DReplaySystem.cpp.obj
-[63/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSaveSystem.cpp.obj
-[64/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DHud.cpp.obj
-[65/121] Building CXX object Editor\CMakeFiles\BuildEditorCore.dir\EditorDocument.cpp.obj
-[66/121] Building CXX object Engine\CMakeFiles\BuildEngineHost.dir\Host\Main.cpp.obj
-[67/121] Building CXX object Editor\CMakeFiles\BuildEditorCore.dir\EditorUi.cpp.obj
-[68/121] Building CXX object Games\SampleGame\CMakeFiles\SampleBuildGame.dir\SampleGame.cpp.obj
-[69/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildPlayerController.cpp.obj
-[70/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\KenBuildGame.cpp.obj
-[71/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildInteractionSystem.cpp.obj
-[72/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildSound.cpp.obj
-[73/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildHud.cpp.obj
-[74/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildPlayerController.cpp.obj
-[75/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\__\__\Tests\KenBuildGameplayTests.cpp.obj
-[76/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildInteractionSystem.cpp.obj
-[77/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildSound.cpp.obj
-[78/121] Linking CXX shared library Games\Duke3D\Duke3DGame.dll
-[79/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_content_check.dir\Tools\Duke3DContentCheck.cpp.obj
-[80/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DPlayerController.cpp.obj
-[81/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_module_smoke_tests.dir\Tests\Duke3DModuleSmokeTests.cpp.obj
-D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
-        with
-        [
-            _Elem=int
-        ]
-D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
-        with
-        [
-            _Elem=int
-        ]
-[82/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_shareware_smoke_tests.dir\Tests\Duke3DSharewareSmokeTests.cpp.obj
-[83/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DTraversalSystem.cpp.obj
-[84/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Tests\Duke3DGameplayTests.cpp.obj
-[85/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DActorSystem.cpp.obj
-[86/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWeaponSystem.cpp.obj
-[87/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DPickupSystem.cpp.obj
-[88/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldInteraction.cpp.obj
-[89/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DGameFlow.cpp.obj
-[90/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DEpisodeSystem.cpp.obj
-[91/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldSimulation.cpp.obj
-[92/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldObjectSystem.cpp.obj
-[93/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSettings.cpp.obj
-[94/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DMenuSystem.cpp.obj
-[95/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DScriptRuntime.cpp.obj
-[96/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSaveSlots.cpp.obj
-[97/121] Linking CXX static library bin\BuildEditorCore.lib
-[98/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DMapEventSystem.cpp.obj
-[99/121] Building CXX object Editor\CMakeFiles\BuildEditor.dir\__\ThirdParty\imgui\backends\imgui_impl_sdl2.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[100/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSaveSystem.cpp.obj
-[101/121] Building CXX object Editor\CMakeFiles\BuildEditor.dir\__\ThirdParty\imgui\backends\imgui_impl_opengl3.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[102/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DReplaySystem.cpp.obj
-[103/121] Building CXX object Editor\CMakeFiles\BuildEditor.dir\EditorMain.cpp.obj
-[104/121] Building CXX object Tests\CMakeFiles\build_engine_tests.dir\BuildEngineTests.cpp.obj
-[105/121] Building CXX object Tests\CMakeFiles\build_audio_tests.dir\BuildAudioTests.cpp.obj
-[106/121] Linking CXX shared library Games\SampleGame\SampleBuildGame.dll
-[107/121] Linking CXX executable bin\BuildEngine.exe
-[108/121] Building CXX object Tests\CMakeFiles\build_editor_tests.dir\BuildEditorTests.cpp.obj
-[109/121] Linking CXX shared library Games\KenBuild\KenBuildGame.dll
-[110/121] Linking CXX executable bin\kenbuild_gameplay_tests.exe
-[111/121] Linking CXX executable bin\duke3d_content_check.exe
-[112/121] Building CXX object Tests\CMakeFiles\build_platform_tests.dir\BuildPlatformTests.cpp.obj
-[113/121] Linking CXX executable bin\duke3d_shareware_smoke_tests.exe
-[114/121] Linking CXX executable bin\duke3d_module_smoke_tests.exe
-[115/121] Linking CXX executable bin\BuildEditor.exe
-[116/121] Linking CXX executable bin\duke3d_gameplay_tests.exe
-[117/121] Linking CXX executable bin\build_audio_tests.exe
-[118/121] Linking CXX executable bin\build_engine_tests.exe
-[119/121] Linking CXX executable bin\build_platform_tests.exe
-[120/121] Linking CXX executable bin\build_editor_tests.exe
-UpdateCTestConfiguration  from :D:/a/NeoBuild/NeoBuild/src/build/win64-debug/DartConfiguration.tcl
-Parse Config file:D:/a/NeoBuild/NeoBuild/src/build/win64-debug/DartConfiguration.tcl
-Test project D:/a/NeoBuild/NeoBuild/src/build/win64-debug
-Constructing a list of tests
-Done constructing a list of tests
-Updating test list for fixtures
-Added 0 tests to meet fixture requirements
-Checking test dependency graph...
-Checking test dependency graph end
-test 1
-      Start  1: build_engine_host_help
-
-1: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-debug\bin\BuildEngine.exe "--help"
-1: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-debug/Games/SampleGame
-1: Test timeout computed to be: 120
-1: BuildEngine - BUILD game runtime
-1: 
-1: Usage: D:/a/NeoBuild/NeoBuild/src/build/win64-debug/bin/BuildEngine.exe --game <module> [options]
-1: 
-1: Options:
-1:   --game <path>       Game module DLL/shared library
-1:   --headless          Run without creating a window
-1:   --frames <count>    Stop after a fixed number of frames (headless requires it)
-1:   --width <pixels>    Initial window width (default 1280)
-1:   --height <pixels>   Initial window height (default 720)
-1:   --title <text>      Window title
-1:   --help              Show this help
- 1/13 Test  #1: build_engine_host_help ....................   Passed    0.61 sec
-test 2
-      Start  2: kenbuild_gameplay_tests
-
-2: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-debug\bin\kenbuild_gameplay_tests.exe
-2: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-debug/Games/KenBuild
-2: Test timeout computed to be: 120
-2: KenBuild gameplay tests passed
- 2/13 Test  #2: kenbuild_gameplay_tests ...................   Passed    0.26 sec
-test 3
-      Start  3: kenbuild_game_module_smoke
-
-3: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-debug\bin\BuildEngine.exe "--game" "D:/a/NeoBuild/NeoBuild/src/build/win64-debug/Games/KenBuild/game-test.json" "--headless" "--frames" "4"
-3: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-debug/Games/KenBuild
-3: Test timeout computed to be: 120
-3: KenBuild: stuff.dat not found as a loose archive; continuing with loose assets
-3: KenBuild: no sound effects loaded (waves.kwv missing or audio unavailable)
-3: KenBuild 0.1.0 initialized: nukeland.map (1 sectors, 4 walls)
-3: Loaded game module: KenBuild 0.1.0
- 3/13 Test  #3: kenbuild_game_module_smoke ................   Passed    0.10 sec
-test 4
-      Start  4: duke3d_content_check_help
-
-4: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-debug\bin\duke3d_content_check.exe "--help"
-4: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-debug/Games/Duke3D
-4: Test timeout computed to be: 120
-4: Duke3D content checker
-4: 
-4: Usage: D:/a/NeoBuild/NeoBuild/src/build/win64-debug/bin/duke3d_content_check.exe <data-directory> <map-file>
-4: 
-4: Checks all required Duke3D assets, the selected BUILD map, and every
-4: ART tile referenced by the map and the game module. Missing assets
-4: are always reported as failures.
-4: 
-4: Options:
-4:   --help      Show this help
- 4/13 Test  #4: duke3d_content_check_help .................   Passed    0.08 sec
-test 5
-      Start  5: duke3d_module_smoke
-
-5: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-debug\bin\duke3d_module_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win64-debug/Games/Duke3D/Duke3DGame.dll"
-5: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-debug/Games/Duke3D
-5: Test timeout computed to be: 120
-5: Duke3D: detected registered data (override with DUKE3D.EDITION)
-5: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' is missing
-5: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-5: Loaded game module: Duke3D 2.2.0
-5: Duke3D module loaded with a DUKE3D.SOUNDS manifest and registered edition selection, ran four headless frames and shut down cleanly
- 5/13 Test  #5: duke3d_module_smoke .......................   Passed    0.13 sec
-test 6
-      Start  6: duke3d_legacy_user_con_smoke
-
-6: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-debug\bin\duke3d_module_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win64-debug/Games/Duke3D/Duke3DGame.dll" "--legacy-user-con"
-6: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-debug/Games/Duke3D
-6: Test timeout computed to be: 120
-6: Duke3D: detected registered data (override with DUKE3D.EDITION)
-6: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' is missing
-6: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-6: Loaded game module: Duke3D 2.2.0
-6: Duke3D module loaded with legacy USER.CON audio and registered edition selection, ran four headless frames and shut down cleanly
- 6/13 Test  #6: duke3d_legacy_user_con_smoke ..............   Passed    0.12 sec
-test 7
-      Start  7: duke3d_shareware_edition_override_smoke
-
-7: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-debug\bin\duke3d_module_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win64-debug/Games/Duke3D/Duke3DGame.dll" "--shareware-edition"
-7: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-debug/Games/Duke3D
-7: Test timeout computed to be: 120
-7: Duke3D: detected shareware data (override with DUKE3D.EDITION)
-7: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' is missing
-7: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-7: Loaded game module: Duke3D 2.2.0
-7: Duke3D module loaded with a DUKE3D.SOUNDS manifest and shareware edition selection, ran four headless frames and shut down cleanly
- 7/13 Test  #7: duke3d_shareware_edition_override_smoke ...   Passed    0.12 sec
-test 8
-      Start  8: duke3d_shareware_module_smoke
-
-8: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-debug\bin\duke3d_shareware_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win64-debug/Games/Duke3D/Duke3DGame.dll" "D:/a/NeoBuild/NeoBuild/src/../screenshots/DUKE3D/DUKE3D.GRP"
-8: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-debug/Games/Duke3D
-8: Test timeout computed to be: 120
-8: Duke3D: detected shareware data (override with DUKE3D.EDITION)
-8: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' could not be played: FluidSynth rejected the requested sample rate
-8: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-8: FluidSynth runtime is not deployed on this target; verifying the game without MIDI playback
-8: Duke3D: disabling shrinker_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: disabling devastator_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: disabling tripmine_place weapon presentation; this sound is not available in this edition
-8: Duke3D: disabling freeze_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: disabling expander_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: required MIDI asset 'STALKER.MID' for E1L1.MAP is invalid: FluidSynth rejected the requested sample rate
-8: Shareware module startup failed for E1L1.MAP (loaded map='E1L1.MAP', quit=true)
- 8/13 Test  #8: duke3d_shareware_module_smoke .............***Failed    0.25 sec
-Duke3D: detected shareware data (override with DUKE3D.EDITION)
-Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' could not be played: FluidSynth rejected the requested sample rate
-Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-FluidSynth runtime is not deployed on this target; verifying the game without MIDI playback
-Duke3D: disabling shrinker_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: disabling devastator_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: disabling tripmine_place weapon presentation; this sound is not available in this edition
-Duke3D: disabling freeze_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: disabling expander_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: required MIDI asset 'STALKER.MID' for E1L1.MAP is invalid: FluidSynth rejected the requested sample rate
-Shareware module startup failed for E1L1.MAP (loaded map='E1L1.MAP', quit=true)
-
-
-88% tests passed, 1 tests failed out of 8
-
-Total Test time (real) =   1.76 sec
-
-The following tests FAILED:
-	  8 - duke3d_shareware_module_smoke (Failed)
-Errors while running CTest
-
-
-==== windows-x64-release (failure) ====
-
--- The CXX compiler identification is MSVC 19.52.37029.0
--- Detecting CXX compiler ABI info
--- Detecting CXX compiler ABI info - done
--- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
--- Detecting CXX compile features
--- Detecting CXX compile features - done
--- Found OpenGL: opengl32
--- Dear ImGui developer overlay enabled (OpenGL2 backend)
--- Configuring done (6.7s)
--- Generating done (0.2s)
--- Build files have been written to: D:/a/NeoBuild/NeoBuild/src/build/win64-release
-[0/2] Re-checking globbed directories...
-[1/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui_tables.cpp.obj
-[2/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\backends\imgui_impl_opengl2.cpp.obj
-[3/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui_draw.cpp.obj
-[4/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildModule.cpp.obj
-[5/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui_widgets.cpp.obj
-[6/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildWorld.cpp.obj
-[7/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildMirrorSystem.cpp.obj
-[8/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Platform\BuildPlatform.cpp.obj
-[9/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Resources\BuildLzwCompression.cpp.obj
-[10/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Resources\BuildFileSystem.cpp.obj
-[11/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui.cpp.obj
-[12/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildEngine.cpp.obj
-[13/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Resources\BuildVoxelLoader.cpp.obj
-[14/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildAssetManager.cpp.obj
-[15/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildArtManager.cpp.obj
-[16/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildGeometry.cpp.obj
-[17/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildMapManager.cpp.obj
-[18/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildPaletteManager.cpp.obj
-[19/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildPortalVisibility.cpp.obj
-[20/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildCache.cpp.obj
-[21/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildTimer.cpp.obj
-[22/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildInputSystem.cpp.obj
-[23/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildSpriteSystem.cpp.obj
-[24/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\View\BuildViewSystem.cpp.obj
-[25/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildConsole.cpp.obj
-[26/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildDebugOverlay.cpp.obj
-D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-[27/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildSound.cpp.obj
-[28/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildReliableUdpNetwork.cpp.obj
-[29/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildAudioBackend.cpp.obj
-[30/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildFluidSynth.cpp.obj
-[31/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildVoxelSystem.cpp.obj
-[32/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildAudio.cpp.obj
-[33/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildMusic.cpp.obj
-D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-[34/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Runtime\BuildGameModule.cpp.obj
-[35/121] Linking CXX static library bin\BuildEngineImGui.lib
-[36/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Runtime\BuildGameManifest.cpp.obj
-[37/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui_draw.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[38/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Runtime\BuildApplication.cpp.obj
-[39/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui_tables.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[40/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Renderer\BuildOpenGLRenderer.cpp.obj
-[41/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\backends\imgui_impl_null.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[42/121] Linking CXX shared library bin\BuildEngineRuntime.dll
-[43/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[44/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DPlayerController.cpp.obj
-[45/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui_widgets.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[46/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DTraversalSystem.cpp.obj
-[47/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Duke3DGame.cpp.obj
-[48/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWeaponSystem.cpp.obj
-[49/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DActorSystem.cpp.obj
-[50/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DPickupSystem.cpp.obj
-[51/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldInteraction.cpp.obj
-[52/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DGameFlow.cpp.obj
-[53/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldSimulation.cpp.obj
-[54/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldObjectSystem.cpp.obj
-[55/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DEpisodeSystem.cpp.obj
-[56/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSettings.cpp.obj
-[57/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DMenuSystem.cpp.obj
-[58/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSaveSlots.cpp.obj
-[59/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DMapEventSystem.cpp.obj
-[60/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DScriptRuntime.cpp.obj
-[61/121] Linking CXX static library bin\BuildEditorImGui.lib
-[62/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DReplaySystem.cpp.obj
-[63/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DHud.cpp.obj
-[64/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSaveSystem.cpp.obj
-[65/121] Building CXX object Editor\CMakeFiles\BuildEditorCore.dir\EditorDocument.cpp.obj
-[66/121] Building CXX object Games\SampleGame\CMakeFiles\SampleBuildGame.dir\SampleGame.cpp.obj
-[67/121] Building CXX object Engine\CMakeFiles\BuildEngineHost.dir\Host\Main.cpp.obj
-[68/121] Building CXX object Editor\CMakeFiles\BuildEditorCore.dir\EditorUi.cpp.obj
-[69/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\KenBuildGame.cpp.obj
-[70/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildPlayerController.cpp.obj
-[71/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildInteractionSystem.cpp.obj
-[72/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildSound.cpp.obj
-[73/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildHud.cpp.obj
-[74/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildPlayerController.cpp.obj
-[75/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\__\__\Tests\KenBuildGameplayTests.cpp.obj
-[76/121] Linking CXX shared library Games\Duke3D\Duke3DGame.dll
-[77/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildInteractionSystem.cpp.obj
-[78/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildSound.cpp.obj
-[79/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_content_check.dir\Tools\Duke3DContentCheck.cpp.obj
-[80/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DPlayerController.cpp.obj
-[81/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_shareware_smoke_tests.dir\Tests\Duke3DSharewareSmokeTests.cpp.obj
-[82/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_module_smoke_tests.dir\Tests\Duke3DModuleSmokeTests.cpp.obj
-D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
-        with
-        [
-            _Elem=int
-        ]
-D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
-        with
-        [
-            _Elem=int
-        ]
-[83/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Tests\Duke3DGameplayTests.cpp.obj
-[84/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DTraversalSystem.cpp.obj
-[85/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DActorSystem.cpp.obj
-[86/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWeaponSystem.cpp.obj
-[87/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldInteraction.cpp.obj
-[88/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DPickupSystem.cpp.obj
-[89/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DGameFlow.cpp.obj
-[90/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldSimulation.cpp.obj
-[91/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldObjectSystem.cpp.obj
-[92/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DEpisodeSystem.cpp.obj
-[93/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSettings.cpp.obj
-[94/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DMenuSystem.cpp.obj
-[95/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSaveSlots.cpp.obj
-[96/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DScriptRuntime.cpp.obj
-[97/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DMapEventSystem.cpp.obj
-[98/121] Linking CXX static library bin\BuildEditorCore.lib
-[99/121] Building CXX object Editor\CMakeFiles\BuildEditor.dir\__\ThirdParty\imgui\backends\imgui_impl_sdl2.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[100/121] Building CXX object Editor\CMakeFiles\BuildEditor.dir\__\ThirdParty\imgui\backends\imgui_impl_opengl3.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[101/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DReplaySystem.cpp.obj
-[102/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSaveSystem.cpp.obj
-[103/121] Building CXX object Editor\CMakeFiles\BuildEditor.dir\EditorMain.cpp.obj
-[104/121] Building CXX object Tests\CMakeFiles\build_audio_tests.dir\BuildAudioTests.cpp.obj
-[105/121] Building CXX object Tests\CMakeFiles\build_platform_tests.dir\BuildPlatformTests.cpp.obj
-[106/121] Building CXX object Tests\CMakeFiles\build_editor_tests.dir\BuildEditorTests.cpp.obj
-[107/121] Linking CXX executable bin\BuildEngine.exe
-[108/121] Linking CXX shared library Games\SampleGame\SampleBuildGame.dll
-[109/121] Linking CXX shared library Games\KenBuild\KenBuildGame.dll
-[110/121] Linking CXX executable bin\kenbuild_gameplay_tests.exe
-[111/121] Linking CXX executable bin\duke3d_content_check.exe
-[112/121] Linking CXX executable bin\duke3d_module_smoke_tests.exe
-[113/121] Linking CXX executable bin\duke3d_shareware_smoke_tests.exe
-[114/121] Building CXX object Tests\CMakeFiles\build_engine_tests.dir\BuildEngineTests.cpp.obj
-[115/121] Linking CXX executable bin\duke3d_gameplay_tests.exe
-[116/121] Linking CXX executable bin\BuildEditor.exe
-[117/121] Linking CXX executable bin\build_audio_tests.exe
-[118/121] Linking CXX executable bin\build_engine_tests.exe
-[119/121] Linking CXX executable bin\build_platform_tests.exe
-[120/121] Linking CXX executable bin\build_editor_tests.exe
-UpdateCTestConfiguration  from :D:/a/NeoBuild/NeoBuild/src/build/win64-release/DartConfiguration.tcl
-Parse Config file:D:/a/NeoBuild/NeoBuild/src/build/win64-release/DartConfiguration.tcl
-Test project D:/a/NeoBuild/NeoBuild/src/build/win64-release
-Constructing a list of tests
-Done constructing a list of tests
-Updating test list for fixtures
-Added 0 tests to meet fixture requirements
-Checking test dependency graph...
-Checking test dependency graph end
-test 1
-      Start  1: build_engine_host_help
-
-1: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-release\bin\BuildEngine.exe "--help"
-1: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-release/Games/SampleGame
-1: Test timeout computed to be: 120
-1: BuildEngine - BUILD game runtime
-1: 
-1: Usage: D:/a/NeoBuild/NeoBuild/src/build/win64-release/bin/BuildEngine.exe --game <module> [options]
-1: 
-1: Options:
-1:   --game <path>       Game module DLL/shared library
-1:   --headless          Run without creating a window
-1:   --frames <count>    Stop after a fixed number of frames (headless requires it)
-1:   --width <pixels>    Initial window width (default 1280)
-1:   --height <pixels>   Initial window height (default 720)
-1:   --title <text>      Window title
-1:   --help              Show this help
- 1/13 Test  #1: build_engine_host_help ....................   Passed    0.21 sec
-test 2
-      Start  2: kenbuild_gameplay_tests
-
-2: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-release\bin\kenbuild_gameplay_tests.exe
-2: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-release/Games/KenBuild
-2: Test timeout computed to be: 120
-2: KenBuild gameplay tests passed
- 2/13 Test  #2: kenbuild_gameplay_tests ...................   Passed    0.13 sec
-test 3
-      Start  3: kenbuild_game_module_smoke
-
-3: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-release\bin\BuildEngine.exe "--game" "D:/a/NeoBuild/NeoBuild/src/build/win64-release/Games/KenBuild/game-test.json" "--headless" "--frames" "4"
-3: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-release/Games/KenBuild
-3: Test timeout computed to be: 120
-3: KenBuild: stuff.dat not found as a loose archive; continuing with loose assets
-3: KenBuild: no sound effects loaded (waves.kwv missing or audio unavailable)
-3: KenBuild 0.1.0 initialized: nukeland.map (1 sectors, 4 walls)
-3: Loaded game module: KenBuild 0.1.0
- 3/13 Test  #3: kenbuild_game_module_smoke ................   Passed    0.09 sec
-test 4
-      Start  4: duke3d_content_check_help
-
-4: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-release\bin\duke3d_content_check.exe "--help"
-4: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-release/Games/Duke3D
-4: Test timeout computed to be: 120
-4: Duke3D content checker
-4: 
-4: Usage: D:/a/NeoBuild/NeoBuild/src/build/win64-release/bin/duke3d_content_check.exe <data-directory> <map-file>
-4: 
-4: Checks all required Duke3D assets, the selected BUILD map, and every
-4: ART tile referenced by the map and the game module. Missing assets
-4: are always reported as failures.
-4: 
-4: Options:
-4:   --help      Show this help
- 4/13 Test  #4: duke3d_content_check_help .................   Passed    0.08 sec
-test 5
-      Start  5: duke3d_module_smoke
-
-5: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-release\bin\duke3d_module_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win64-release/Games/Duke3D/Duke3DGame.dll"
-5: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-release/Games/Duke3D
-5: Test timeout computed to be: 120
-5: Duke3D: detected registered data (override with DUKE3D.EDITION)
-5: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' is missing
-5: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-5: Loaded game module: Duke3D 2.2.0
-5: Duke3D module loaded with a DUKE3D.SOUNDS manifest and registered edition selection, ran four headless frames and shut down cleanly
- 5/13 Test  #5: duke3d_module_smoke .......................   Passed    0.10 sec
-test 6
-      Start  6: duke3d_legacy_user_con_smoke
-
-6: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-release\bin\duke3d_module_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win64-release/Games/Duke3D/Duke3DGame.dll" "--legacy-user-con"
-6: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-release/Games/Duke3D
-6: Test timeout computed to be: 120
-6: Duke3D: detected registered data (override with DUKE3D.EDITION)
-6: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' is missing
-6: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-6: Loaded game module: Duke3D 2.2.0
-6: Duke3D module loaded with legacy USER.CON audio and registered edition selection, ran four headless frames and shut down cleanly
- 6/13 Test  #6: duke3d_legacy_user_con_smoke ..............   Passed    0.09 sec
-test 7
-      Start  7: duke3d_shareware_edition_override_smoke
-
-7: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-release\bin\duke3d_module_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win64-release/Games/Duke3D/Duke3DGame.dll" "--shareware-edition"
-7: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-release/Games/Duke3D
-7: Test timeout computed to be: 120
-7: Duke3D: detected shareware data (override with DUKE3D.EDITION)
-7: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' is missing
-7: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-7: Loaded game module: Duke3D 2.2.0
-7: Duke3D module loaded with a DUKE3D.SOUNDS manifest and shareware edition selection, ran four headless frames and shut down cleanly
- 7/13 Test  #7: duke3d_shareware_edition_override_smoke ...   Passed    0.09 sec
-test 8
-      Start  8: duke3d_shareware_module_smoke
-
-8: Test command: D:\a\NeoBuild\NeoBuild\src\build\win64-release\bin\duke3d_shareware_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win64-release/Games/Duke3D/Duke3DGame.dll" "D:/a/NeoBuild/NeoBuild/src/../screenshots/DUKE3D/DUKE3D.GRP"
-8: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win64-release/Games/Duke3D
-8: Test timeout computed to be: 120
-8: Duke3D: detected shareware data (override with DUKE3D.EDITION)
-8: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' could not be played: FluidSynth rejected the requested sample rate
-8: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-8: FluidSynth runtime is not deployed on this target; verifying the game without MIDI playback
-8: Duke3D: disabling shrinker_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: disabling devastator_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: disabling tripmine_place weapon presentation; this sound is not available in this edition
-8: Duke3D: disabling freeze_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: disabling expander_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: required MIDI asset 'STALKER.MID' for E1L1.MAP is invalid: FluidSynth rejected the requested sample rate
-8: Shareware module startup failed for E1L1.MAP (loaded map='E1L1.MAP', quit=true)
- 8/13 Test  #8: duke3d_shareware_module_smoke .............***Failed    0.13 sec
-Duke3D: detected shareware data (override with DUKE3D.EDITION)
-Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' could not be played: FluidSynth rejected the requested sample rate
-Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-FluidSynth runtime is not deployed on this target; verifying the game without MIDI playback
-Duke3D: disabling shrinker_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: disabling devastator_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: disabling tripmine_place weapon presentation; this sound is not available in this edition
-Duke3D: disabling freeze_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: disabling expander_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: required MIDI asset 'STALKER.MID' for E1L1.MAP is invalid: FluidSynth rejected the requested sample rate
-Shareware module startup failed for E1L1.MAP (loaded map='E1L1.MAP', quit=true)
-
-
-88% tests passed, 1 tests failed out of 8
-
-Total Test time (real) =   0.96 sec
-
-The following tests FAILED:
-	  8 - duke3d_shareware_module_smoke (Failed)
-Errors while running CTest
-
-
-==== windows-x86-debug (failure) ====
-
--- The CXX compiler identification is MSVC 19.52.37029.0
--- Detecting CXX compiler ABI info
--- Detecting CXX compiler ABI info - done
--- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx86/x86/cl.exe - skipped
--- Detecting CXX compile features
--- Detecting CXX compile features - done
--- Found OpenGL: opengl32
--- Dear ImGui developer overlay enabled (OpenGL2 backend)
--- Configuring done (14.0s)
--- Generating done (0.1s)
--- Build files have been written to: D:/a/NeoBuild/NeoBuild/src/build/win86-debug
-[0/2] Re-checking globbed directories...
-[1/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui_tables.cpp.obj
-[2/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui_draw.cpp.obj
-[3/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildModule.cpp.obj
-[4/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\backends\imgui_impl_opengl2.cpp.obj
-[5/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui_widgets.cpp.obj
-[6/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildWorld.cpp.obj
-[7/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildMirrorSystem.cpp.obj
-[8/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui.cpp.obj
-[9/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Platform\BuildPlatform.cpp.obj
-[10/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Resources\BuildLzwCompression.cpp.obj
-[11/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Resources\BuildFileSystem.cpp.obj
-[12/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildEngine.cpp.obj
-[13/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Resources\BuildVoxelLoader.cpp.obj
-[14/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildAssetManager.cpp.obj
-[15/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildArtManager.cpp.obj
-[16/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildMapManager.cpp.obj
-[17/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildPaletteManager.cpp.obj
-[18/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildGeometry.cpp.obj
-[19/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildPortalVisibility.cpp.obj
-[20/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildCache.cpp.obj
-[21/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildInputSystem.cpp.obj
-[22/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildTimer.cpp.obj
-[23/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildSpriteSystem.cpp.obj
-[24/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\View\BuildViewSystem.cpp.obj
-[25/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildConsole.cpp.obj
-[26/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildReliableUdpNetwork.cpp.obj
-[27/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildSound.cpp.obj
-[28/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildDebugOverlay.cpp.obj
-D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-[29/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildVoxelSystem.cpp.obj
-[30/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildAudioBackend.cpp.obj
-[31/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildFluidSynth.cpp.obj
-[32/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildAudio.cpp.obj
-[33/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildMusic.cpp.obj
-D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-[34/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Runtime\BuildGameModule.cpp.obj
-[35/121] Linking CXX static library bin\BuildEngineImGui.lib
-[36/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Runtime\BuildGameManifest.cpp.obj
-[37/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui_draw.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[38/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[39/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui_tables.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[40/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\backends\imgui_impl_null.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[41/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui_widgets.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[42/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Runtime\BuildApplication.cpp.obj
-[43/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Renderer\BuildOpenGLRenderer.cpp.obj
-[44/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DPlayerController.cpp.obj
-[45/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DTraversalSystem.cpp.obj
-[46/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Duke3DGame.cpp.obj
-[47/121] Linking CXX shared library bin\BuildEngineRuntime.dll
-[48/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DActorSystem.cpp.obj
-[49/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DPickupSystem.cpp.obj
-[50/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldInteraction.cpp.obj
-[51/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWeaponSystem.cpp.obj
-[52/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DGameFlow.cpp.obj
-[53/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldSimulation.cpp.obj
-[54/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DEpisodeSystem.cpp.obj
-[55/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldObjectSystem.cpp.obj
-[56/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSettings.cpp.obj
-[57/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DMenuSystem.cpp.obj
-[58/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSaveSlots.cpp.obj
-[59/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DScriptRuntime.cpp.obj
-[60/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DMapEventSystem.cpp.obj
-[61/121] Linking CXX static library bin\BuildEditorImGui.lib
-[62/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSaveSystem.cpp.obj
-[63/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DReplaySystem.cpp.obj
-[64/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DHud.cpp.obj
-[65/121] Building CXX object Editor\CMakeFiles\BuildEditorCore.dir\EditorDocument.cpp.obj
-[66/121] Building CXX object Engine\CMakeFiles\BuildEngineHost.dir\Host\Main.cpp.obj
-[67/121] Building CXX object Editor\CMakeFiles\BuildEditorCore.dir\EditorUi.cpp.obj
-[68/121] Building CXX object Games\SampleGame\CMakeFiles\SampleBuildGame.dir\SampleGame.cpp.obj
-[69/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildPlayerController.cpp.obj
-[70/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\KenBuildGame.cpp.obj
-[71/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildInteractionSystem.cpp.obj
-[72/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildSound.cpp.obj
-[73/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildHud.cpp.obj
-[74/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildPlayerController.cpp.obj
-[75/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\__\__\Tests\KenBuildGameplayTests.cpp.obj
-[76/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildInteractionSystem.cpp.obj
-[77/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildSound.cpp.obj
-[78/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_content_check.dir\Tools\Duke3DContentCheck.cpp.obj
-[79/121] Linking CXX shared library Games\Duke3D\Duke3DGame.dll
-[80/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DPlayerController.cpp.obj
-[81/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_module_smoke_tests.dir\Tests\Duke3DModuleSmokeTests.cpp.obj
-D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
-        with
-        [
-            _Elem=int
-        ]
-D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
-        with
-        [
-            _Elem=int
-        ]
-[82/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_shareware_smoke_tests.dir\Tests\Duke3DSharewareSmokeTests.cpp.obj
-[83/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DTraversalSystem.cpp.obj
-[84/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Tests\Duke3DGameplayTests.cpp.obj
-[85/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWeaponSystem.cpp.obj
-[86/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DActorSystem.cpp.obj
-[87/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DPickupSystem.cpp.obj
-[88/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldInteraction.cpp.obj
-[89/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DGameFlow.cpp.obj
-[90/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DEpisodeSystem.cpp.obj
-[91/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldSimulation.cpp.obj
-[92/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldObjectSystem.cpp.obj
-[93/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSettings.cpp.obj
-[94/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DMenuSystem.cpp.obj
-[95/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DScriptRuntime.cpp.obj
-[96/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSaveSlots.cpp.obj
-[97/121] Linking CXX static library bin\BuildEditorCore.lib
-[98/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DMapEventSystem.cpp.obj
-[99/121] Building CXX object Editor\CMakeFiles\BuildEditor.dir\__\ThirdParty\imgui\backends\imgui_impl_sdl2.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[100/121] Building CXX object Editor\CMakeFiles\BuildEditor.dir\__\ThirdParty\imgui\backends\imgui_impl_opengl3.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[101/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSaveSystem.cpp.obj
-[102/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DReplaySystem.cpp.obj
-[103/121] Building CXX object Editor\CMakeFiles\BuildEditor.dir\EditorMain.cpp.obj
-[104/121] Building CXX object Tests\CMakeFiles\build_audio_tests.dir\BuildAudioTests.cpp.obj
-[105/121] Building CXX object Tests\CMakeFiles\build_engine_tests.dir\BuildEngineTests.cpp.obj
-[106/121] Building CXX object Tests\CMakeFiles\build_editor_tests.dir\BuildEditorTests.cpp.obj
-[107/121] Linking CXX executable bin\BuildEngine.exe
-[108/121] Linking CXX shared library Games\SampleGame\SampleBuildGame.dll
-[109/121] Linking CXX shared library Games\KenBuild\KenBuildGame.dll
-[110/121] Building CXX object Tests\CMakeFiles\build_platform_tests.dir\BuildPlatformTests.cpp.obj
-[111/121] Linking CXX executable bin\duke3d_content_check.exe
-[112/121] Linking CXX executable bin\kenbuild_gameplay_tests.exe
-[113/121] Linking CXX executable bin\duke3d_module_smoke_tests.exe
-[114/121] Linking CXX executable bin\duke3d_shareware_smoke_tests.exe
-[115/121] Linking CXX executable bin\build_engine_tests.exe
-[116/121] Linking CXX executable bin\build_audio_tests.exe
-[117/121] Linking CXX executable bin\duke3d_gameplay_tests.exe
-[118/121] Linking CXX executable bin\BuildEditor.exe
-[119/121] Linking CXX executable bin\build_platform_tests.exe
-[120/121] Linking CXX executable bin\build_editor_tests.exe
-UpdateCTestConfiguration  from :D:/a/NeoBuild/NeoBuild/src/build/win86-debug/DartConfiguration.tcl
-Parse Config file:D:/a/NeoBuild/NeoBuild/src/build/win86-debug/DartConfiguration.tcl
-Test project D:/a/NeoBuild/NeoBuild/src/build/win86-debug
-Constructing a list of tests
-Done constructing a list of tests
-Updating test list for fixtures
-Added 0 tests to meet fixture requirements
-Checking test dependency graph...
-Checking test dependency graph end
-test 1
-      Start  1: build_engine_host_help
-
-1: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-debug\bin\BuildEngine.exe "--help"
-1: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-debug/Games/SampleGame
-1: Test timeout computed to be: 120
-1: BuildEngine - BUILD game runtime
-1: 
-1: Usage: D:/a/NeoBuild/NeoBuild/src/build/win86-debug/bin/BuildEngine.exe --game <module> [options]
-1: 
-1: Options:
-1:   --game <path>       Game module DLL/shared library
-1:   --headless          Run without creating a window
-1:   --frames <count>    Stop after a fixed number of frames (headless requires it)
-1:   --width <pixels>    Initial window width (default 1280)
-1:   --height <pixels>   Initial window height (default 720)
-1:   --title <text>      Window title
-1:   --help              Show this help
- 1/13 Test  #1: build_engine_host_help ....................   Passed    0.56 sec
-test 2
-      Start  2: kenbuild_gameplay_tests
-
-2: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-debug\bin\kenbuild_gameplay_tests.exe
-2: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-debug/Games/KenBuild
-2: Test timeout computed to be: 120
-2: KenBuild gameplay tests passed
- 2/13 Test  #2: kenbuild_gameplay_tests ...................   Passed    0.29 sec
-test 3
-      Start  3: kenbuild_game_module_smoke
-
-3: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-debug\bin\BuildEngine.exe "--game" "D:/a/NeoBuild/NeoBuild/src/build/win86-debug/Games/KenBuild/game-test.json" "--headless" "--frames" "4"
-3: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-debug/Games/KenBuild
-3: Test timeout computed to be: 120
-3: KenBuild: stuff.dat not found as a loose archive; continuing with loose assets
-3: KenBuild: no sound effects loaded (waves.kwv missing or audio unavailable)
-3: KenBuild 0.1.0 initialized: nukeland.map (1 sectors, 4 walls)
-3: Loaded game module: KenBuild 0.1.0
- 3/13 Test  #3: kenbuild_game_module_smoke ................   Passed    0.08 sec
-test 4
-      Start  4: duke3d_content_check_help
-
-4: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-debug\bin\duke3d_content_check.exe "--help"
-4: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-debug/Games/Duke3D
-4: Test timeout computed to be: 120
-4: Duke3D content checker
-4: 
-4: Usage: D:/a/NeoBuild/NeoBuild/src/build/win86-debug/bin/duke3d_content_check.exe <data-directory> <map-file>
-4: 
-4: Checks all required Duke3D assets, the selected BUILD map, and every
-4: ART tile referenced by the map and the game module. Missing assets
-4: are always reported as failures.
-4: 
-4: Options:
-4:   --help      Show this help
- 4/13 Test  #4: duke3d_content_check_help .................   Passed    0.07 sec
-test 5
-      Start  5: duke3d_module_smoke
-
-5: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-debug\bin\duke3d_module_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win86-debug/Games/Duke3D/Duke3DGame.dll"
-5: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-debug/Games/Duke3D
-5: Test timeout computed to be: 120
-5: Duke3D: detected registered data (override with DUKE3D.EDITION)
-5: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' is missing
-5: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-5: Loaded game module: Duke3D 2.2.0
-5: Duke3D module loaded with a DUKE3D.SOUNDS manifest and registered edition selection, ran four headless frames and shut down cleanly
- 5/13 Test  #5: duke3d_module_smoke .......................   Passed    0.11 sec
-test 6
-      Start  6: duke3d_legacy_user_con_smoke
-
-6: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-debug\bin\duke3d_module_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win86-debug/Games/Duke3D/Duke3DGame.dll" "--legacy-user-con"
-6: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-debug/Games/Duke3D
-6: Test timeout computed to be: 120
-6: Duke3D: detected registered data (override with DUKE3D.EDITION)
-6: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' is missing
-6: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-6: Loaded game module: Duke3D 2.2.0
-6: Duke3D module loaded with legacy USER.CON audio and registered edition selection, ran four headless frames and shut down cleanly
- 6/13 Test  #6: duke3d_legacy_user_con_smoke ..............   Passed    0.09 sec
-test 7
-      Start  7: duke3d_shareware_edition_override_smoke
-
-7: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-debug\bin\duke3d_module_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win86-debug/Games/Duke3D/Duke3DGame.dll" "--shareware-edition"
-7: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-debug/Games/Duke3D
-7: Test timeout computed to be: 120
-7: Duke3D: detected shareware data (override with DUKE3D.EDITION)
-7: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' is missing
-7: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-7: Loaded game module: Duke3D 2.2.0
-7: Duke3D module loaded with a DUKE3D.SOUNDS manifest and shareware edition selection, ran four headless frames and shut down cleanly
- 7/13 Test  #7: duke3d_shareware_edition_override_smoke ...   Passed    0.09 sec
-test 8
-      Start  8: duke3d_shareware_module_smoke
-
-8: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-debug\bin\duke3d_shareware_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win86-debug/Games/Duke3D/Duke3DGame.dll" "D:/a/NeoBuild/NeoBuild/src/../screenshots/DUKE3D/DUKE3D.GRP"
-8: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-debug/Games/Duke3D
-8: Test timeout computed to be: 120
-8: Duke3D: detected shareware data (override with DUKE3D.EDITION)
-8: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' could not be played: FluidSynth rejected the requested sample rate
-8: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-8: FluidSynth runtime is not deployed on this target; verifying the game without MIDI playback
-8: Duke3D: disabling shrinker_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: disabling devastator_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: disabling tripmine_place weapon presentation; this sound is not available in this edition
-8: Duke3D: disabling freeze_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: disabling expander_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: required MIDI asset 'STALKER.MID' for E1L1.MAP is invalid: FluidSynth rejected the requested sample rate
-8: Shareware module startup failed for E1L1.MAP (loaded map='E1L1.MAP', quit=true)
- 8/13 Test  #8: duke3d_shareware_module_smoke .............***Failed    0.17 sec
-Duke3D: detected shareware data (override with DUKE3D.EDITION)
-Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' could not be played: FluidSynth rejected the requested sample rate
-Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-FluidSynth runtime is not deployed on this target; verifying the game without MIDI playback
-Duke3D: disabling shrinker_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: disabling devastator_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: disabling tripmine_place weapon presentation; this sound is not available in this edition
-Duke3D: disabling freeze_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: disabling expander_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: required MIDI asset 'STALKER.MID' for E1L1.MAP is invalid: FluidSynth rejected the requested sample rate
-Shareware module startup failed for E1L1.MAP (loaded map='E1L1.MAP', quit=true)
-
-
-88% tests passed, 1 tests failed out of 8
-
-Total Test time (real) =   1.50 sec
-
-The following tests FAILED:
-	  8 - duke3d_shareware_module_smoke (Failed)
-Errors while running CTest
-
-
-==== windows-x86-release (failure) ====
-
--- The CXX compiler identification is MSVC 19.52.37029.0
--- Detecting CXX compiler ABI info
--- Detecting CXX compiler ABI info - done
--- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx86/x86/cl.exe - skipped
--- Detecting CXX compile features
--- Detecting CXX compile features - done
--- Found OpenGL: opengl32
--- Dear ImGui developer overlay enabled (OpenGL2 backend)
--- Configuring done (13.6s)
--- Generating done (0.2s)
--- Build files have been written to: D:/a/NeoBuild/NeoBuild/src/build/win86-release
-[0/2] Re-checking globbed directories...
-[1/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui_tables.cpp.obj
-[2/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui_draw.cpp.obj
-[3/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\backends\imgui_impl_opengl2.cpp.obj
-[4/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildModule.cpp.obj
-[5/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui_widgets.cpp.obj
-[6/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildWorld.cpp.obj
-[7/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildMirrorSystem.cpp.obj
-[8/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Platform\BuildPlatform.cpp.obj
-[9/121] Building CXX object Engine\CMakeFiles\BuildEngineImGui.dir\__\ThirdParty\imgui\imgui.cpp.obj
-[10/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Resources\BuildFileSystem.cpp.obj
-[11/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Resources\BuildLzwCompression.cpp.obj
-[12/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Resources\BuildVoxelLoader.cpp.obj
-[13/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Core\BuildEngine.cpp.obj
-[14/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildAssetManager.cpp.obj
-[15/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildArtManager.cpp.obj
-[16/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildMapManager.cpp.obj
-[17/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildGeometry.cpp.obj
-[18/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Assets\BuildPaletteManager.cpp.obj
-[19/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildPortalVisibility.cpp.obj
-[20/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildCache.cpp.obj
-[21/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildInputSystem.cpp.obj
-[22/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildTimer.cpp.obj
-[23/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Geometry\BuildSpriteSystem.cpp.obj
-[24/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\View\BuildViewSystem.cpp.obj
-[25/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildConsole.cpp.obj
-[26/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildSound.cpp.obj
-[27/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildReliableUdpNetwork.cpp.obj
-[28/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildDebugOverlay.cpp.obj
-D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-[29/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildAudioBackend.cpp.obj
-[30/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildFluidSynth.cpp.obj
-[31/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Systems\BuildVoxelSystem.cpp.obj
-[32/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildAudio.cpp.obj
-[33/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Runtime\BuildGameModule.cpp.obj
-[34/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Audio\BuildMusic.cpp.obj
-D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-[35/121] Linking CXX static library bin\BuildEngineImGui.lib
-[36/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Runtime\BuildGameManifest.cpp.obj
-[37/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui_draw.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[38/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui_tables.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[39/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Runtime\BuildApplication.cpp.obj
-[40/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\backends\imgui_impl_null.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[41/121] Building CXX object Engine\CMakeFiles\BuildEngineRuntime.dir\Renderer\BuildOpenGLRenderer.cpp.obj
-[42/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[43/121] Linking CXX shared library bin\BuildEngineRuntime.dll
-[44/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DPlayerController.cpp.obj
-[45/121] Building CXX object Editor\CMakeFiles\BuildEditorImGui.dir\__\ThirdParty\imgui\imgui_widgets.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[46/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DTraversalSystem.cpp.obj
-[47/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Duke3DGame.cpp.obj
-[48/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWeaponSystem.cpp.obj
-[49/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DActorSystem.cpp.obj
-[50/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DPickupSystem.cpp.obj
-[51/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldInteraction.cpp.obj
-[52/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DGameFlow.cpp.obj
-[53/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldSimulation.cpp.obj
-[54/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DWorldObjectSystem.cpp.obj
-[55/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DEpisodeSystem.cpp.obj
-[56/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSettings.cpp.obj
-[57/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DMenuSystem.cpp.obj
-[58/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSaveSlots.cpp.obj
-[59/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DScriptRuntime.cpp.obj
-[60/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DMapEventSystem.cpp.obj
-[61/121] Linking CXX static library bin\BuildEditorImGui.lib
-[62/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DSaveSystem.cpp.obj
-[63/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DReplaySystem.cpp.obj
-[64/121] Building CXX object Games\Duke3D\CMakeFiles\Duke3DGame.dir\Gameplay\Duke3DHud.cpp.obj
-[65/121] Building CXX object Editor\CMakeFiles\BuildEditorCore.dir\EditorDocument.cpp.obj
-[66/121] Building CXX object Engine\CMakeFiles\BuildEngineHost.dir\Host\Main.cpp.obj
-[67/121] Building CXX object Games\SampleGame\CMakeFiles\SampleBuildGame.dir\SampleGame.cpp.obj
-[68/121] Building CXX object Editor\CMakeFiles\BuildEditorCore.dir\EditorUi.cpp.obj
-[69/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\KenBuildGame.cpp.obj
-[70/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildPlayerController.cpp.obj
-[71/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildInteractionSystem.cpp.obj
-[72/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildHud.cpp.obj
-[73/121] Building CXX object Games\KenBuild\CMakeFiles\KenBuildGame.dir\Gameplay\KenBuildSound.cpp.obj
-[74/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildPlayerController.cpp.obj
-[75/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\__\__\Tests\KenBuildGameplayTests.cpp.obj
-[76/121] Linking CXX shared library Games\Duke3D\Duke3DGame.dll
-[77/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildInteractionSystem.cpp.obj
-[78/121] Building CXX object Games\KenBuild\CMakeFiles\kenbuild_gameplay_tests.dir\Gameplay\KenBuildSound.cpp.obj
-[79/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_content_check.dir\Tools\Duke3DContentCheck.cpp.obj
-[80/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_module_smoke_tests.dir\Tests\Duke3DModuleSmokeTests.cpp.obj
-D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
-        with
-        [
-            _Elem=int
-        ]
-D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
-        with
-        [
-            _Elem=int
-        ]
-[81/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_shareware_smoke_tests.dir\Tests\Duke3DSharewareSmokeTests.cpp.obj
-[82/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DPlayerController.cpp.obj
-[83/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Tests\Duke3DGameplayTests.cpp.obj
-[84/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DTraversalSystem.cpp.obj
-[85/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DActorSystem.cpp.obj
-[86/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWeaponSystem.cpp.obj
-[87/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldInteraction.cpp.obj
-[88/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DPickupSystem.cpp.obj
-[89/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DGameFlow.cpp.obj
-[90/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldSimulation.cpp.obj
-[91/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DWorldObjectSystem.cpp.obj
-[92/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DEpisodeSystem.cpp.obj
-[93/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSettings.cpp.obj
-[94/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DMenuSystem.cpp.obj
-[95/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSaveSlots.cpp.obj
-[96/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DScriptRuntime.cpp.obj
-[97/121] Linking CXX static library bin\BuildEditorCore.lib
-[98/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DMapEventSystem.cpp.obj
-[99/121] Building CXX object Editor\CMakeFiles\BuildEditor.dir\__\ThirdParty\imgui\backends\imgui_impl_sdl2.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[100/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DSaveSystem.cpp.obj
-[101/121] Building CXX object Editor\CMakeFiles\BuildEditor.dir\__\ThirdParty\imgui\backends\imgui_impl_opengl3.cpp.obj
-cl : Command line warning D9025 : overriding '/W4' with '/W0'
-[102/121] Building CXX object Games\Duke3D\CMakeFiles\duke3d_gameplay_tests.dir\Gameplay\Duke3DReplaySystem.cpp.obj
-[103/121] Building CXX object Editor\CMakeFiles\BuildEditor.dir\EditorMain.cpp.obj
-[104/121] Building CXX object Tests\CMakeFiles\build_audio_tests.dir\BuildAudioTests.cpp.obj
-[105/121] Building CXX object Tests\CMakeFiles\build_editor_tests.dir\BuildEditorTests.cpp.obj
-[106/121] Linking CXX executable bin\BuildEngine.exe
-[107/121] Linking CXX shared library Games\SampleGame\SampleBuildGame.dll
-[108/121] Building CXX object Tests\CMakeFiles\build_engine_tests.dir\BuildEngineTests.cpp.obj
-[109/121] Building CXX object Tests\CMakeFiles\build_platform_tests.dir\BuildPlatformTests.cpp.obj
-[110/121] Linking CXX executable bin\kenbuild_gameplay_tests.exe
-[111/121] Linking CXX shared library Games\KenBuild\KenBuildGame.dll
-[112/121] Linking CXX executable bin\duke3d_content_check.exe
-[113/121] Linking CXX executable bin\duke3d_module_smoke_tests.exe
-[114/121] Linking CXX executable bin\duke3d_shareware_smoke_tests.exe
-[115/121] Linking CXX executable bin\duke3d_gameplay_tests.exe
-[116/121] Linking CXX executable bin\build_engine_tests.exe
-[117/121] Linking CXX executable bin\BuildEditor.exe
-[118/121] Linking CXX executable bin\build_audio_tests.exe
-[119/121] Linking CXX executable bin\build_platform_tests.exe
-[120/121] Linking CXX executable bin\build_editor_tests.exe
-UpdateCTestConfiguration  from :D:/a/NeoBuild/NeoBuild/src/build/win86-release/DartConfiguration.tcl
-Parse Config file:D:/a/NeoBuild/NeoBuild/src/build/win86-release/DartConfiguration.tcl
-Test project D:/a/NeoBuild/NeoBuild/src/build/win86-release
-Constructing a list of tests
-Done constructing a list of tests
-Updating test list for fixtures
-Added 0 tests to meet fixture requirements
-Checking test dependency graph...
-Checking test dependency graph end
-test 1
-      Start  1: build_engine_host_help
-
-1: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-release\bin\BuildEngine.exe "--help"
-1: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-release/Games/SampleGame
-1: Test timeout computed to be: 120
-1: BuildEngine - BUILD game runtime
-1: 
-1: Usage: D:/a/NeoBuild/NeoBuild/src/build/win86-release/bin/BuildEngine.exe --game <module> [options]
-1: 
-1: Options:
-1:   --game <path>       Game module DLL/shared library
-1:   --headless          Run without creating a window
-1:   --frames <count>    Stop after a fixed number of frames (headless requires it)
-1:   --width <pixels>    Initial window width (default 1280)
-1:   --height <pixels>   Initial window height (default 720)
-1:   --title <text>      Window title
-1:   --help              Show this help
- 1/13 Test  #1: build_engine_host_help ....................   Passed    0.35 sec
-test 2
-      Start  2: kenbuild_gameplay_tests
-
-2: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-release\bin\kenbuild_gameplay_tests.exe
-2: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-release/Games/KenBuild
-2: Test timeout computed to be: 120
-2: KenBuild gameplay tests passed
- 2/13 Test  #2: kenbuild_gameplay_tests ...................   Passed    0.21 sec
-test 3
-      Start  3: kenbuild_game_module_smoke
-
-3: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-release\bin\BuildEngine.exe "--game" "D:/a/NeoBuild/NeoBuild/src/build/win86-release/Games/KenBuild/game-test.json" "--headless" "--frames" "4"
-3: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-release/Games/KenBuild
-3: Test timeout computed to be: 120
-3: KenBuild: stuff.dat not found as a loose archive; continuing with loose assets
-3: KenBuild: no sound effects loaded (waves.kwv missing or audio unavailable)
-3: KenBuild 0.1.0 initialized: nukeland.map (1 sectors, 4 walls)
-3: Loaded game module: KenBuild 0.1.0
- 3/13 Test  #3: kenbuild_game_module_smoke ................   Passed    0.08 sec
-test 4
-      Start  4: duke3d_content_check_help
-
-4: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-release\bin\duke3d_content_check.exe "--help"
-4: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-release/Games/Duke3D
-4: Test timeout computed to be: 120
-4: Duke3D content checker
-4: 
-4: Usage: D:/a/NeoBuild/NeoBuild/src/build/win86-release/bin/duke3d_content_check.exe <data-directory> <map-file>
-4: 
-4: Checks all required Duke3D assets, the selected BUILD map, and every
-4: ART tile referenced by the map and the game module. Missing assets
-4: are always reported as failures.
-4: 
-4: Options:
-4:   --help      Show this help
- 4/13 Test  #4: duke3d_content_check_help .................   Passed    0.08 sec
-test 5
-      Start  5: duke3d_module_smoke
-
-5: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-release\bin\duke3d_module_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win86-release/Games/Duke3D/Duke3DGame.dll"
-5: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-release/Games/Duke3D
-5: Test timeout computed to be: 120
-5: Duke3D: detected registered data (override with DUKE3D.EDITION)
-5: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' is missing
-5: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-5: Loaded game module: Duke3D 2.2.0
-5: Duke3D module loaded with a DUKE3D.SOUNDS manifest and registered edition selection, ran four headless frames and shut down cleanly
- 5/13 Test  #5: duke3d_module_smoke .......................   Passed    0.11 sec
-test 6
-      Start  6: duke3d_legacy_user_con_smoke
-
-6: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-release\bin\duke3d_module_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win86-release/Games/Duke3D/Duke3DGame.dll" "--legacy-user-con"
-6: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-release/Games/Duke3D
-6: Test timeout computed to be: 120
-6: Duke3D: detected registered data (override with DUKE3D.EDITION)
-6: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' is missing
-6: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-6: Loaded game module: Duke3D 2.2.0
-6: Duke3D module loaded with legacy USER.CON audio and registered edition selection, ran four headless frames and shut down cleanly
- 6/13 Test  #6: duke3d_legacy_user_con_smoke ..............   Passed    0.09 sec
-test 7
-      Start  7: duke3d_shareware_edition_override_smoke
-
-7: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-release\bin\duke3d_module_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win86-release/Games/Duke3D/Duke3DGame.dll" "--shareware-edition"
-7: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-release/Games/Duke3D
-7: Test timeout computed to be: 120
-7: Duke3D: detected shareware data (override with DUKE3D.EDITION)
-7: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' is missing
-7: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-7: Loaded game module: Duke3D 2.2.0
-7: Duke3D module loaded with a DUKE3D.SOUNDS manifest and shareware edition selection, ran four headless frames and shut down cleanly
- 7/13 Test  #7: duke3d_shareware_edition_override_smoke ...   Passed    0.09 sec
-test 8
-      Start  8: duke3d_shareware_module_smoke
-
-8: Test command: D:\a\NeoBuild\NeoBuild\src\build\win86-release\bin\duke3d_shareware_smoke_tests.exe "D:/a/NeoBuild/NeoBuild/src/build/win86-release/Games/Duke3D/Duke3DGame.dll" "D:/a/NeoBuild/NeoBuild/src/../screenshots/DUKE3D/DUKE3D.GRP"
-8: Working Directory: D:/a/NeoBuild/NeoBuild/src/build/win86-release/Games/Duke3D
-8: Test timeout computed to be: 120
-8: Duke3D: detected shareware data (override with DUKE3D.EDITION)
-8: Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' could not be played: FluidSynth rejected the requested sample rate
-8: Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-8: FluidSynth runtime is not deployed on this target; verifying the game without MIDI playback
-8: Duke3D: disabling shrinker_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: disabling devastator_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: disabling tripmine_place weapon presentation; this sound is not available in this edition
-8: Duke3D: disabling freeze_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: disabling expander_fire weapon presentation; this ART frame is not present in this edition
-8: Duke3D: required MIDI asset 'STALKER.MID' for E1L1.MAP is invalid: FluidSynth rejected the requested sample rate
-8: Shareware module startup failed for E1L1.MAP (loaded map='E1L1.MAP', quit=true)
- 8/13 Test  #8: duke3d_shareware_module_smoke .............***Failed    0.13 sec
-Duke3D: detected shareware data (override with DUKE3D.EDITION)
-Duke3D: title music is unavailable: title music asset 'GRABBAG.MID' could not be played: FluidSynth rejected the requested sample rate
-Duke3D 2.2.0 ready. First map: E1L1.MAP. Select NEW GAME to start.
-FluidSynth runtime is not deployed on this target; verifying the game without MIDI playback
-Duke3D: disabling shrinker_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: disabling devastator_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: disabling tripmine_place weapon presentation; this sound is not available in this edition
-Duke3D: disabling freeze_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: disabling expander_fire weapon presentation; this ART frame is not present in this edition
-Duke3D: required MIDI asset 'STALKER.MID' for E1L1.MAP is invalid: FluidSynth rejected the requested sample rate
-Shareware module startup failed for E1L1.MAP (loaded map='E1L1.MAP', quit=true)
-
-
-88% tests passed, 1 tests failed out of 8
-
-Total Test time (real) =   1.16 sec
+Total Test time (real) =   0.34 sec
 
 The following tests FAILED:
 	  8 - duke3d_shareware_module_smoke (Failed)
