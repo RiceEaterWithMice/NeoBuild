@@ -86,7 +86,6 @@ jobs:
         with:
           arch: ${{ matrix.msvc_arch }}
           vsversion: ${{ matrix.arch == 'arm32' && '2022' || '' }}
-          toolset: ${{ matrix.arch == 'arm32' && '14.3' || '' }}
 
       # The MSVC environment helper targets x64-hosted compilers. Set up the
       # native ARM64-hosted compiler directly on the ARM64 runner instead.
