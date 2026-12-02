@@ -57,6 +57,8 @@ if(BUILD_TESTING)
         COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>")
     add_test(NAME duke3d_legacy_user_con_smoke
         COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>" --legacy-user-con)
+    add_test(NAME duke3d_shareware_edition_override_smoke
+        COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>" --shareware-edition)
 
     # The repository's shareware reference data is used only for an integration
     # test; it is not installed or copied into the built game package.

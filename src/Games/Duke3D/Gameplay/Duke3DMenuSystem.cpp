@@ -219,6 +219,12 @@ void DrawMenuCursor(BuildGameView &view, BuildAssetManager *assets,
 }
 }
 
+void Duke3DMenuSystem::SetSharewareEdition(bool shareware) noexcept
+{
+    sharewareEdition_ = shareware;
+    orderPage_ = 0;
+}
+
 void Duke3DMenuSystem::SetEpisodes(
     std::vector<std::pair<std::string, std::string>> episodes)
 {
@@ -352,6 +358,7 @@ std::size_t Duke3DMenuSystem::GetItemCount() const noexcept
     case Screen::LoadGame:
     case Screen::SaveGame: return 8;
     case Screen::Options: return 5;
+    case Screen::Help:
     case Screen::Credits: return 1;
     case Screen::ConfirmQuit: return 2;
     case Screen::Closed:
@@ -390,7 +397,7 @@ void Duke3DMenuSystem::GoBack() noexcept
     {
         screen_ = hasGame_ ? Screen::Pause : Screen::Main;
         selection_ = 0;
-    } else if (screen_ == Screen::Options ||
+    } else if (screen_ == Screen::Options || screen_ == Screen::Help ||
                screen_ == Screen::Credits || screen_ == Screen::HowToOrder ||
                screen_ == Screen::LoadGame || screen_ == Screen::SaveGame)
     {
@@ -427,9 +434,13 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
             return Action::None;
         case 3:
             parentScreen_ = Screen::Main;
-            screen_ = Screen::HowToOrder;
             selection_ = 0;
-            orderPage_ = 0;
+            if (sharewareEdition_)
+            {
+                screen_ = Screen::HowToOrder;
+                orderPage_ = 0;
+            } else
+                screen_ = Screen::Help;
             return Action::None;
         case 4:
             parentScreen_ = Screen::Main;
@@ -501,6 +512,9 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
         default: return Action::None;
         }
     case Screen::HowToOrder:
+        return Action::None;
+    case Screen::Help:
+        GoBack();
         return Action::None;
     case Screen::Credits:
         GoBack();
@@ -649,7 +663,10 @@ std::string Duke3DMenuSystem::GetItemLabel(
 
     switch (screen_)
     {
-    case Screen::Main: return index < mainItems.size() ? mainItems[index] : std::string{};
+    case Screen::Main:
+        if (index >= mainItems.size()) return {};
+        if (index == 3 && !sharewareEdition_) return "HELP";
+        return mainItems[index];
     case Screen::Pause: return index < pauseItems.size() ? pauseItems[index] : std::string{};
     case Screen::Episode:
         return index < episodes_.size() ? episodes_[index].first : "EPISODE";
@@ -670,6 +687,7 @@ std::string Duke3DMenuSystem::GetItemLabel(
         }
     case Screen::ConfirmQuit:
         return index < quitItems.size() ? quitItems[index] : std::string{};
+    case Screen::Help: return "BACK";
     case Screen::HowToOrder: return {};
     case Screen::Credits:
         return "BACK";
@@ -781,12 +799,14 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
 
     if (screen_ == Screen::Main)
     {
-        // MENUES.C::drawbackground() repeats BIGHOLE (tile 1141) over the title menu.
-        for (int screenY = 0; screenY < static_cast<int>(MenuHeight); screenY += 128)
-            for (int screenX = 0; screenX < static_cast<int>(MenuWidth); screenX += 128)
-                DrawMenuTile(view, assets, MainMenuBackgroundTile,
-                             x(static_cast<float>(screenX)), y(static_cast<float>(screenY)),
-                             scale, 0.0f, 8);
+        // The original shareware title screen repeats BIGHOLE; registered
+        // editions use the plain title background and show the Help entry.
+        if (sharewareEdition_)
+            for (int screenY = 0; screenY < static_cast<int>(MenuHeight); screenY += 128)
+                for (int screenX = 0; screenX < static_cast<int>(MenuWidth); screenX += 128)
+                    DrawMenuTile(view, assets, MainMenuBackgroundTile,
+                                 x(static_cast<float>(screenX)), y(static_cast<float>(screenY)),
+                                 scale, 0.0f, 8);
         DrawMenuTile(view, assets, DukeLogoTile, centerX, y(28.0f), scale);
         if (HasMenuTile(assets, PlutoMenuTile))
         {
@@ -811,6 +831,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     case Screen::LoadGame: heading = "LOAD GAME"; break;
     case Screen::SaveGame: heading = "SAVE GAME"; break;
     case Screen::Options: heading = "OPTIONS"; break;
+    case Screen::Help: heading = "HELP"; break;
     case Screen::HowToOrder: return;
     case Screen::Credits: heading = "CREDITS"; break;
     case Screen::ConfirmQuit: heading = "QUIT GAME?"; break;
@@ -820,7 +841,25 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
         DrawDukeBigText(view, assets, centerX,
                         y(screen_ == Screen::Options ? 15.0f : 24.0f), heading, scale);
 
-    if (screen_ == Screen::Credits)
+    if (screen_ == Screen::Help)
+    {
+        static const char *HelpLines[] = {
+            "WASD OR ARROWS MOVE AND TURN",
+            "MOUSE LOOKS AROUND",
+            "SHIFT RUNS, CTRL CROUCHES",
+            "SPACE JUMPS OR USES THE JETPACK",
+            "LEFT MOUSE BUTTON FIRES",
+            "1-0 SELECT WEAPONS, MOUSE WHEEL CYCLES",
+            "B SELECTS ITEMS, V USES AN ITEM",
+            "E USES A NEARBY OBJECT, TAB OPENS THE MAP",
+            "ESC OR P OPENS THE PAUSE MENU"
+        };
+        for (std::size_t index = 0; index < std::size(HelpLines); ++index)
+            DrawDukeMiniText(view, assets, x(18.0f),
+                y(51.0f + static_cast<float>(index) * 13.0f),
+                HelpLines[index], scale * 1.55f);
+        DrawDukeBigText(view, assets, centerX, y(181.0f), "BACK", scale);
+    } else if (screen_ == Screen::Credits)
     {
         DrawDukeBigText(view, assets, centerX, y(88.0f),
                         "DUKE NUKEM 3D GAME MODULE", scale);

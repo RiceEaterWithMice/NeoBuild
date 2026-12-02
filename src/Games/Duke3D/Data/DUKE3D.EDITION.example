@@ -1,0 +1,4 @@
+# Choose the game data edition.
+# auto detects shareware, registered or Atomic Edition from the mounted files.
+# Explicit values are useful when testing a specific edition.
+auto

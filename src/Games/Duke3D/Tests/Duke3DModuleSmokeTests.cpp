@@ -154,8 +154,13 @@ bool WriteLegacyUserCon(const std::filesystem::path &directory)
 }
 
 bool WriteRequiredManifests(const std::filesystem::path &directory,
-                            bool useLegacyUserCon)
+                            bool useLegacyUserCon, bool sharewareEdition)
 {
+    std::ofstream edition(directory / "DUKE3D.EDITION", std::ios::trunc);
+    if (!edition) return false;
+    edition << (sharewareEdition ? "shareware\n" : "registered\n");
+    if (!edition.good()) return false;
+
     if (useLegacyUserCon)
         return WriteLegacyUserCon(directory);
     std::ofstream sounds(directory / "DUKE3D.SOUNDS", std::ios::trunc);
@@ -236,12 +241,26 @@ bool WriteManifest(const std::filesystem::path &path,
 
 int main(int argc, char **argv)
 {
-    const bool useLegacyUserCon = argc == 3 &&
-        std::string(argv[2]) == "--legacy-user-con";
-    if (argc != 2 && !useLegacyUserCon)
+    bool useLegacyUserCon = false;
+    bool sharewareEdition = false;
+    if (argc < 2 || argc > 4)
     {
-        std::cerr << "Usage: duke3d_module_smoke_tests <Duke3DGame-module> [--legacy-user-con]\n";
+        std::cerr << "Usage: duke3d_module_smoke_tests <Duke3DGame-module> "
+                     "[--legacy-user-con] [--shareware-edition]\n";
         return 2;
+    }
+    for (int index = 2; index < argc; ++index)
+    {
+        const std::string option = argv[index];
+        if (option == "--legacy-user-con")
+            useLegacyUserCon = true;
+        else if (option == "--shareware-edition")
+            sharewareEdition = true;
+        else
+        {
+            std::cerr << "Unknown module smoke option: " << option << '\n';
+            return 2;
+        }
     }
 
     const std::filesystem::path modulePath = std::filesystem::absolute(argv[1]);
@@ -266,7 +285,7 @@ int main(int argc, char **argv)
         !WriteLookupFixture(contentPath / "LOOKUP.DAT") ||
         !WriteSoundFixture(contentPath / "SMOKE.WAV") ||
         !WriteMidiFixture(contentPath / "SMOKE.MID") ||
-        !WriteRequiredManifests(contentPath, useLegacyUserCon) ||
+        !WriteRequiredManifests(contentPath, useLegacyUserCon, sharewareEdition) ||
         !WriteMapFixture(contentPath) ||
         !WriteManifest(manifestPath, modulePath, contentDirectory))
     {
@@ -297,6 +316,7 @@ int main(int argc, char **argv)
 
     std::cout << "Duke3D module loaded with "
               << (useLegacyUserCon ? "legacy USER.CON audio" : "a DUKE3D.SOUNDS manifest")
-              << ", ran four headless frames and shut down cleanly\n";
+              << " and " << (sharewareEdition ? "shareware" : "registered")
+              << " edition selection, ran four headless frames and shut down cleanly\n";
     return 0;
 }

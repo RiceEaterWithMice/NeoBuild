@@ -22,10 +22,14 @@ build/bin/BuildEngine --game build/Games/Duke3D/game.json
 ```
 
 On Windows, use the matching Visual Studio build directory and executable.
-The current loader expects `DUKE3D.GRP` or loose game files and a
-readable `TILES000.ART` archive set. The shareware edition is supported: its
-missing Plutonium Pak badge is omitted, and weapon-view slots are enabled only
-when their ART frames exist in the selected data set. The default New Game map is `E1L1.MAP`;
+The loader accepts `DUKE3D.GRP` or loose game files and a readable
+`TILES000.ART` archive set. It detects shareware, registered and Atomic data
+from their map/movie files. Copy `Data/DUKE3D.EDITION.example` to
+`Data/DUKE3D.EDITION` to force `auto`, `shareware`, `registered` or
+`atomic`. Auto mode treats a data set without registered-only markers as
+shareware. The shareware menu uses How to Order; registered/Atomic menus use
+Help. Edition-specific weapon views and the Plutonium Pak emblem are enabled
+only when their ART frames exist. The default New Game map is `E1L1.MAP`;
 a `DUKE3D.EPISODE` file can define a different start map and episode list.
 
 ## Menus and controls
@@ -35,10 +39,11 @@ episode, then choose a skill level. The episode list groups maps named like
 `E1L1.MAP`, `E2L1.MAP` and so on. Maps with custom names appear as their own
 entry in the list.
 
-The main menu also has **Continue Game** (loads `Saves/QUICK.SAV`), **Load
-Game** (eight numbered slots), **Options**, **Help**, **Credits** and **Quit**. During a
-level, press `Escape` or `P` to open the pause menu. It can resume, restart,
-save, load, change options, return to the main menu or quit.
+The original six-entry main menu is **New Game**, **Options**, **Load Game**,
+**Help** (registered/Atomic data) or **How to Order** (shareware data),
+**Credits** and **Quit**. During a level, press `Escape` or `P` to open the
+pause menu. It can resume, restart, save, load, change options, return to the
+main menu or quit.
 
 - `W`, `A`, `S`, `D` or arrow keys: move and turn
 - Mouse: look around; the game captures the mouse while playing and releases it in menus

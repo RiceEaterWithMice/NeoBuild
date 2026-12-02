@@ -46,6 +46,16 @@ Load Game, How to Order, Credits and Quit. Its title background repeats BIGHOLE
 How to Order pages are tiles 3270–3273. The optional Plutonium Pak emblem (tile 2503)
 uses the original sine-driven shade pulse, not a rotation.
 
+## Edition-specific menu selection
+
+The v1.5 source is an Atomic Edition reference, while the checked-in GRP is
+shareware. The original main menu has six entries in either edition; the
+fourth entry is Help for registered/Atomic and How to Order for shareware.
+`DUKE3D.EDITION` selects `auto`, `shareware`, `registered` or `atomic`.
+Auto mode checks for `LOGO.ANM` / Episode 4 first, then Episode 2/3, and
+otherwise selects shareware. Shareware-only menu tiles are validated only
+for the shareware edition.
+
 ## Verification
 
 duke3d_gameplay_tests verifies intro timing and skip semantics. The shareware smoke

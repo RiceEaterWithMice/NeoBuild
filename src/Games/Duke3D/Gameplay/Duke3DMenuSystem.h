@@ -24,6 +24,7 @@ public:
         LoadGame,
         SaveGame,
         Options,
+        Help,
         HowToOrder,
         Credits,
         ConfirmQuit
@@ -62,6 +63,8 @@ public:
         IntroRestorePalette = 1u << 10
     };
 
+    // The original main menu uses Help in registered versions and How to Order in shareware.
+    void SetSharewareEdition(bool shareware) noexcept;
     // The episode list comes from DUKE3D.EPISODE. Without that file, the game
     // still offers its configured starting map as the only episode.
     void SetEpisodes(std::vector<std::pair<std::string, std::string>> episodes);
@@ -110,4 +113,5 @@ private:
     std::uint8_t orderPage_ = 0;
     bool introActive_ = false;
     bool hasGame_ = false;
+    bool sharewareEdition_ = true;
 };

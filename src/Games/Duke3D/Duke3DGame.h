@@ -25,6 +25,13 @@
 #include <cstdint>
 #include <string>
 
+enum class Duke3DEdition : std::uint8_t
+{
+    Shareware,
+    Registered,
+    Atomic
+};
+
 class Duke3DGame final : public BuildGame
 {
 public:
@@ -78,6 +85,7 @@ private:
     std::string pendingDemoName_;
     std::string menuMessage_;
     std::uint8_t difficulty_ = 1;
+    Duke3DEdition edition_ = Duke3DEdition::Shareware;
     std::array<std::uint8_t, 768> normalPalette_{};
     bool introPaletteSaved_ = false;
     bool showAutomap_ = false;

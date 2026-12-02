@@ -71,5 +71,24 @@ A commercial license can only cover code whose rights the seller controls.
 Offering a second license does not cancel GPL rights already given to people
 who received the code.
 
+## Edition-parity source boundary
+
+The v1.5 source reference identifies itself as Atomic Edition. Its menu code
+distinguishes shareware from registered/full editions, so the module now
+selects the original Help or How to Order entry from the active game data.
+This work continues to use source as a behavior reference, not code to copy
+into the DLL. It is not clean-room development.
+
+The original release README states the game source is GPLv2 or later, while
+the original game data remains separately copyrighted. A dual-license offer
+for NeoBuild can cover only code whose copyright holders have granted the
+required rights. It does not change the licence of original third-party code
+or provide rights to redistribute proprietary game data. BUILD source in the
+archive points to a separate `BUILDLIC.TXT` which must be found and reviewed
+before adapting any Ken-authored code.
+
+See [`doc/DUKE3D_PARITY_AUDIT.md`](../../../doc/DUKE3D_PARITY_AUDIT.md)
+for the feature-by-feature matrix and remaining work.
+
 This file records the source checks made for this module. It is not a license
 grant or legal advice.

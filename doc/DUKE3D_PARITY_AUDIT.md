@@ -1,0 +1,142 @@
+# Duke3D parity audit
+
+Last updated: 2026-12-02
+
+## Scope and reference sets
+
+The repository contains three kinds of reference material:
+- `screenshots/dukenukem3d-master.zip`: the Duke3D source reference archive.
+- `screenshots/DUKE3D/DUKE3D.GRP`: the supplied shareware game data.
+- `screenshots/BuildEngine_*.png`: captures of the current NeoBuild runtime.
+
+The source release identifies itself as Duke Nukem 3D v1.5 (Atomic Edition).
+The GRP is the v1.1 shareware data set. These must not be treated as the same
+edition. Original `MENUES.C` uses the `VOLUMEALL` distinction to switch the
+fourth main-menu entry: How to Order for shareware, Help for registered/full
+editions. The original main menu has six entries in either edition:
+New Game, Options, Load Game, Help/How to Order, Credits and Quit.
+
+Source paths consulted for behavior and asset references include `MENUES.C`,
+`GAME.C`, `GAMEDEF.C`, `ACTORS.C`, `PLAYER.C`, `PREMAP.C`,
+`SECTOR.C`, `SOUNDS.C`, `SOUNDEFS.H` and `ANIMLIB.C`, along with the
+shareware `DEFS.CON` and `USER.CON`. This is not clean-room development:
+original source was read. No original C file, CON script, map, ART, sound or
+music asset is included by this audit.
+
+The source ZIP itself was identified in the repository but was not extracted
+byte-for-byte during this session. Source-level comparison was cross-checked
+against the public v1.5 source mirror; no ZIP checksum or exact archive-tree
+equivalence is claimed. Repeat a byte-level archive comparison when the ZIP
+can be staged in the project workspace.
+
+## Edition selection
+
+| Area | Shareware | Registered / Atomic | Module behavior |
+| --- | --- | --- | --- |
+| Main menu item 4 | How to Order | Help | Edition-aware |
+| Main menu order | Six original entries | Six original entries | Six entries |
+| BIGHOLE title backdrop | Shareware menu | Not required by registered menu | Required/drawn only for shareware |
+| How to Order pages | ART 3270–3273 | Not used | Required only for shareware |
+| Atomic logo movie | Not in shareware GRP | `LOGO.ANM` in VOLUMEALL path | Not implemented yet |
+| Plutonium Pak emblem | Missing in supplied shareware ART | Present in Atomic data | Optional by asset presence |
+
+`DUKE3D.EDITION` accepts `auto`, `shareware`, `registered` and
+`atomic`. Auto mode selects Atomic when `LOGO.ANM` or `E4L1.MAP` exists,
+registered when Episode 2/3 maps exist, and shareware otherwise. Explicit
+configuration takes precedence. This changes edition-specific presentation
+and validation; it does not generate missing resources.
+
+## Screenshot findings
+
+| Capture | Observed discrepancy | Required follow-up |
+| --- | --- | --- |
+| `BuildEngine_1IWLMczsyY.png` | Main menu has seven entries, including an extra Continue Game action; the source menu has six. | Keep the source six-entry order and edition-specific Help/How to Order at item four. |
+| `BuildEngine_A7VqCc7YjC.png` | Credits page is a NeoBuild project notice, not original Duke3D credits. | Recreate original credits sequence and layout from permitted game data. |
+| `BuildEngine_B4vaNxV5kp.png` | Episode selector is a single generic Episode 1 option. | Match registered/Atomic volumes, shareware lockouts, bonus maps and custom-board behavior. |
+| `BuildEngine_jGesvjHrH4.png` | Options expose only always-run, invert mouse and sensitivity, with a simplified layout. | Restore original control, audio, video and gameplay options and navigation. |
+| `BuildEngine_pO6inKFEG4.png` | Help page is a custom key summary. | Match source Help content, page layout and navigation for registered/Atomic data. |
+| `BuildEngine_O00aHcKFnW.png` | Footer input hints visibly overlap. | Match original footer placement and avoid duplicate prompts. |
+| `BuildEngine_sbDt2A6JPx.png`, `BuildEngine_xcTlndLs5B.png` | Intro/title image is visibly corrupted/noisy. | Compare frame decode, ART composition, palettes, timing and scaling with the original runtime. |
+| `BuildEngine_PM7MlreNs4.png`, `BuildEngine_a5pQ26V0iF.png`, `BuildEngine_d2YseXo3hH.png` | Gameplay has large black/void regions, incorrect surface/portal presentation, rough HUD/sprite composition and about 6.5–9 FPS in the captures. | Fix visibility, surfaces, masking, sky, sprite projection, HUD and per-frame allocations; compare matched camera positions. |
+
+These are project runtime captures, not known-good original-executable
+captures. They reveal defects but do not define exact expected pixels. A
+pixel-level comparison needs captures from the reference executable at the
+same map, position, camera, resolution and palette.
+
+## Source-to-module matrix
+
+| Original source area | Original responsibilities | Current module implementation | Parity |
+| --- | --- | --- | --- |
+| `MENUES.C` | Main/pause menus, Help/How to Order, saves, options, credits, cursor and menu animation | Menu state machine, basic slots/settings, shareware order pages and simplified Help | Partial |
+| `GAME.C` | Main loop, startup, title/logo sequence, map changes, intermission, demos and gameplay coordination | Module lifecycle, custom flow, title ART sequence and input-event recording | Partial |
+| `GAMEDEF.C` | Original CON parser/runtime and game definitions | New bounded `DUKE3D.SCRIPT` event file | Not compatible |
+| `ACTORS.C` | Full enemy/boss AI, animation, attacks, damage and reactions | Configurable starter AI and simplified projectile/damage rules | Major gap |
+| `PLAYER.C` | Player physics, movement, weapons, inventory, damage and effects | Custom player controller/state with simplified timing/physics | Major gap |
+| `PREMAP.C` / `SECTOR.C` | Map setup, animated sectors, doors, switches, lifts, palettes and map behavior | Partial tag-driven interactions and world simulation | Major gap |
+| `SOUNDS.C` / `SOUNDEFS.H` | Sound definitions, priorities, positional playback and voice management | Alias-based WAV playback and software MIDI synthesis | Major gap |
+| `ANIMLIB.C` / `playanm` | ANM animation decoding and playback | Shareware ART title cards only | Atomic movie missing |
+| Original HUD/status bar | Status bar, face, weapon hand frames, inventory, messages and view effects | Partial tile-backed HUD and simple idle/fire weapon view | Major gap |
+| Original save/demo system | Native save/demo semantics and compatibility | Custom save version and input-event recording | Not compatible |
+| Multiplayer | Network sync, sessions, menus and player rules | No original-compatible multiplayer | Missing |
+| BUILD renderer | Original visibility, wall bunches, portals, slopes, masking and sprite rules | OpenGL geometry/portal-scissor approximation | Not bit-exact |
+
+## Required parity milestones
+
+1. **Title and attract mode:** decode registered `LOGO.ANM`, restore original
+   shareware/full title timing, fades, palette changes, sounds, skipping,
+   attract loops and title-demo handoff.
+2. **Menus:** match main/pause menus, Help/How to Order, original credits,
+   options, save/load, menu cursors, sound cues, focus and screen transitions.
+3. **CON runtime:** implement the original CON language features required by
+   `GAME.CON`, `USER.CON`, actor definitions, events and map behavior.
+   The current `DUKE3D.SCRIPT` format is not a compatibility layer.
+4. **Gameplay:** reproduce player physics, weapon timings, projectile collision,
+   inventory effects, actor/boss AI, animations, knockback, death and respawn.
+5. **World interactions:** reproduce original doors, lifts, moving sectors,
+   switches, forcefields, breakables, transporters, secret/exit triggers and
+   map-specific scripted behavior.
+6. **Renderer:** compare wall/floor/ceiling UVs, slopes, panning, relative
+   alignment, parallax, masking, translucency, mirrors, sprites, clipping,
+   palette and shade behavior against the original renderer.
+7. **HUD:** restore original status bar, face, hand animations, weapon frames,
+   inventory, keys, messages, damage overlays and view effects.
+8. **Audio/music:** match sound priority/positionalization/voice channels,
+   music selection, OPL/General MIDI timbre and original sound triggers.
+9. **Save/demo/multiplayer:** either support native formats and network rules or
+   label these systems as custom/non-compatible.
+10. **Edition/data matrix:** run shareware v1.1, registered v1.3D and Atomic
+    v1.5 with their own GRPs, map sets, sound definitions, palettes and assets.
+
+## Dual licensing boundary
+
+The original v1.5 game source release states the source is GPLv2 or later; the
+original game data remains separately copyrighted. The source archive also
+contains a BUILD editor source file whose header points to a separate
+`BUILDLIC.TXT`; do not copy/adapt that code until its terms are found and
+reviewed.
+
+Keep the BuildEngine host and independently authored Duke3D module separate
+from original game data. Do not copy original source, CON scripts or assets
+into the game module. A proprietary/commercial dual license can cover only
+code whose copyright holders have granted the project the necessary rights.
+Existing GPL grants on original third-party code cannot be replaced by a
+project license. This source consultation is not clean-room development;
+retain that disclosure and get legal review before distribution.
+
+## Verification gates for a 1:1 claim
+
+- Run every original shareware, registered and Atomic map through the module.
+- Compare title sequences, all menus, credits, options, HUD, weapons, actors,
+  effects and representative gameplay views.
+- Use deterministic input traces for movement, weapons, pickups, doors,
+  switches, exits, deaths, inventory and major enemy/boss behaviors.
+- Capture original and NeoBuild video/audio at matched resolution, timing,
+  palette, map and input; compare frames and sound timelines.
+- Add reproducible regression tests for every fixed discrepancy.
+- Validate every platform/architecture CI job on the exact current head.
+- Document unsupported editor, multiplayer, network and online features.
+
+**Parity is not 1:1 yet.** This update corrects the edition-aware menu boundary
+and adds an explicit edition selector. The renderer, gameplay, CON, audio,
+Atomic intro, save/demo and multiplayer gaps remain open.

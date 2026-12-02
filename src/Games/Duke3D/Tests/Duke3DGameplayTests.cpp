@@ -1241,6 +1241,7 @@ static void TestGameFlowAndMenu()
             "settings reject values outside their safe range");
 
     Duke3DMenuSystem menu;
+    menu.SetSharewareEdition(true);
     menu.SetEpisodes({
         { "Episode 1", "E1L1.MAP" },
         { "Episode 2", "E2L1.MAP" }
@@ -1315,6 +1316,18 @@ static void TestGameFlowAndMenu()
     menu.HandleInput(escape);
     Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
             "Escape returns from How to Order to the main menu");
+
+    Duke3DMenuSystem registeredMenu;
+    registeredMenu.SetSharewareEdition(false);
+    registeredMenu.SetEpisodes({ { "Episode 1", "E1L1.MAP" } });
+    registeredMenu.OpenMain(false);
+    for (int index = 0; index < 3; ++index) registeredMenu.HandleInput(down);
+    registeredMenu.HandleInput(enter);
+    Require(registeredMenu.GetScreen() == Duke3DMenuSystem::Screen::Help,
+            "registered editions show Help instead of How to Order");
+    registeredMenu.HandleInput(enter);
+    Require(registeredMenu.GetScreen() == Duke3DMenuSystem::Screen::Main,
+            "the registered Help page returns to the main menu");
 
     BuildInputEvent end;
     end.type = BuildInputEventType::KeyDown;

@@ -7,6 +7,22 @@ The game module can read a GRP archive or loose files through the engine file
 system. The GRP itself is only a container; it may be omitted when the same
 files are supplied loose.
 
+## Selecting the game edition
+
+The module detects the edition from mounted game data. Episode 2/3 maps
+identify registered data; Episode 4 or `LOGO.ANM` identifies Atomic Edition.
+When none of those markers exists, auto mode selects shareware. To override
+detection, copy `DUKE3D.EDITION.example` to `DUKE3D.EDITION` and choose:
+
+- `auto`: detect from the available files.
+- `shareware`: force the shareware menu and How to Order pages.
+- `registered`: use the registered menu with Help.
+- `atomic`: use the Atomic Edition menu with Help.
+
+The setting changes edition-specific presentation and asset validation; it
+does not create missing maps, ART, audio or other game content. A forced
+edition still requires all assets used by that edition.
+
 The following assets are required. Missing or invalid assets stop Duke3D
 startup or the affected map load; the module does not substitute generated,
 default or text-only artwork:
@@ -54,6 +70,7 @@ placeholder values with values from data you are allowed to use:
 - `DUKE3D.OBJECTS`: keycard doors, switches, breakable sprites and explosive barrels.
 - `DUKE3D.TRAVERSAL`: water and ladder sector movement rules.
 - `DUKE3D.EPISODE`: starting map, level titles, par times and routed exits.
+- `DUKE3D.EDITION`: optional `auto`, `shareware`, `registered` or `atomic` selector.
 - `DUKE3D.CFG`: saved mouse sensitivity, inverted look and always-run options.
 - `Demos/`: input recordings written by the demo console commands.
 
