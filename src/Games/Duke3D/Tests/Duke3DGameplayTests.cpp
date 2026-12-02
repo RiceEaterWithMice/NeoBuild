@@ -14,6 +14,7 @@
 #include "../Gameplay/Duke3DScriptRuntime.h"
 #include "../Gameplay/Duke3DSaveSystem.h"
 #include "../Gameplay/Duke3DSaveSlots.h"
+#include "../Gameplay/Duke3DSpawnRules.h"
 #include "../Gameplay/Duke3DReplaySystem.h"
 #include <Core/BuildEngine.h>
 
@@ -1758,8 +1759,38 @@ static void TestSaveAndLoad()
     engine.Shutdown();
 }
 
+static void TestSpawnRules()
+{
+    BuildSprite start;
+    start.texture = Duke3DSpawnRules::PlayerStartTile;
+    Require(Duke3DSpawnRules::IsExcludedFromSinglePlayer(start), "player start sprites are not drawn");
+
+    BuildSprite pickup;
+    pickup.texture = 41;
+    Require(!Duke3DSpawnRules::IsExcludedFromSinglePlayer(pickup), "plain pickups are kept");
+    pickup.palette = 1;
+    Require(Duke3DSpawnRules::IsExcludedFromSinglePlayer(pickup), "palette-marked pickups are multiplayer only");
+
+    BuildSprite card;
+    card.texture = 60;
+    card.palette = 21;
+    Require(!Duke3DSpawnRules::IsExcludedFromSinglePlayer(card), "keycard palette selects a color");
+
+    BuildSprite enemy;
+    enemy.texture = 1680;
+    enemy.lotag = 2;
+    Require(Duke3DSpawnRules::IsAboveSkill(enemy, 1), "enemy above the chosen skill is dropped");
+    Require(!Duke3DSpawnRules::IsAboveSkill(enemy, 2), "enemy at the chosen skill stays");
+
+    enemy.flags = 0x0101u;
+    Duke3DSpawnRules::Remove(enemy);
+    Require((enemy.flags & 0x8000u) != 0 && (enemy.flags & 0x0101u) == 0,
+            "removed sprites are hidden and non-blocking");
+}
+
 int main()
 {
+    TestSpawnRules();
     TestPlayerState();
     TestPlayerMovement();
     TestTraversalRules();

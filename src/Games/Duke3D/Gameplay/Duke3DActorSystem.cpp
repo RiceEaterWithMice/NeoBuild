@@ -1,6 +1,7 @@
 #include "Duke3DActorSystem.h"
 
 #include "Duke3DDataFile.h"
+#include "Duke3DSpawnRules.h"
 #include "Duke3DPlayerController.h"
 
 #include <Core/BuildWorld.h>
@@ -257,6 +258,11 @@ std::size_t Duke3DActorSystem::BuildActorsFromMap()
         if (!definition || sprite.sector < 0 ||
             (sprite.flags & HiddenSpriteFlag) != 0)
             continue;
+        if (Duke3DSpawnRules::IsAboveSkill(sprite, spawnSkill_))
+        {
+            Duke3DSpawnRules::Remove(sprite);
+            continue;
+        }
 
         // Mark configured actors as hittable by the engine's ray tests.
         sprite.flags = static_cast<std::uint16_t>(sprite.flags | 1u);
