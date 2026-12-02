@@ -24,7 +24,7 @@ This document describes the intended platform matrix and exactly what CI compile
 
 ARM32 is not a supported macOS target. macOS CI therefore covers the two 64-bit architectures that Apple provides on its current hosted runners. Windows ARM32 is retained as a compatibility target, but the current workflow compiles it without attempting to execute ARM32 binaries on an x64 runner. Microsoft removed ARM32-targeting support from the VS 2026 toolchain; the Windows ARM32 jobs deliberately use the VS 2022 hosted image and v143 tools.
 
-Linux ARM32 uses the GNU `arm-linux-gnueabihf` cross compiler and `qemu-arm` with the compiler's ARM hard-float sysroot. This executes the same CTest targets under emulation instead of treating a successful link as a test pass.
+Linux ARM32 uses Ubuntu's GNU `arm-linux-gnueabihf` cross compiler and `qemu-arm` user mode. The compiler supplies its own multiarch library search paths; the toolchain must not pass that same directory again as `--sysroot`. This executes the same CTest targets under emulation instead of treating a successful link as a test pass.
 
 The BSD VM jobs validate the POSIX runtime, filesystem, dynamic loader and socket code on those operating systems. They currently run headless: SDL2 and OpenGL are disabled in those jobs so the OS/CPU port is not conflated with graphics-driver availability.
 
