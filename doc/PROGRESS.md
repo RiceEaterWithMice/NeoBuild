@@ -225,3 +225,14 @@ The Duke3D module no longer treats required game artwork or audio as optional:
 - Optional gameplay configuration files (actor/pickup/episode/world/script definitions) remain optional. They are not fallback artwork or audio assets; built-in gameplay rules remain the documented starting data for those systems.
 
 The Duke3D content checker is now strict by default. It checks standard palette/table files, audio manifest presence, map texture references, and the module's built-in menu/HUD/weapon ART tile references. The runtime still validates the sound and MIDI contents themselves.
+
+
+## CI regression triage — 2026-12-01
+
+The strict-asset follow-up exposed a weapon visual initialization regression in PR #8. The detailed investigation, exact failing assertions, corrective change, and validation checklist are recorded in [CI_INVESTIGATION.md](CI_INVESTIGATION.md).
+
+- The Windows Debug jobs built successfully but failed in `duke3d_gameplay_tests` at `idle weapon tile is selected from configuration`.
+- `Duke3DWeaponSystem::Initialize` declared the built-in idle/fire ART tile arrays but did not copy them into `visuals_`, and it did not call `LoadVisualDefinitions()`. The runtime therefore kept the default `-1` values and ignored the optional `DUKE3D.WEAPONS` override file.
+- Initialization now populates the built-in tile mappings, applies the configuration overrides, and only then validates the resulting tile/sound references.
+- The Windows CI matrix now uses `fail-fast: false` so an early failing configuration does not cancel the other architecture/configuration jobs. This improves diagnosis; it does not weaken any test or validation.
+- PR #8 remains unmerged until all four Windows x86/x64 Debug/Release jobs pass on the same latest commit. It must then be marked ready for review before merging.

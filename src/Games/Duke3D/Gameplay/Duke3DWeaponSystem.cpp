@@ -61,6 +61,15 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     };
     for (std::size_t index = 0; index < visuals_.size(); ++index)
     {
+        visuals_[index].idleTile = IdleTiles[index];
+        visuals_[index].fireTile = FireTiles[index];
+    }
+
+    if (!LoadVisualDefinitions())
+        return false;
+
+    for (std::size_t index = 0; index < visuals_.size(); ++index)
+    {
         const WeaponVisual &visual = visuals_[index];
         if (imports.assets)
         {
