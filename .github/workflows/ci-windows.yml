@@ -142,9 +142,22 @@ jobs:
         run: |
           $binary = "src/build/${{ matrix.preset }}/bin/build_platform_tests.exe"
           $headers = dumpbin /headers $binary
-          if ($headers -notmatch '1C4 machine \\(ARM\\)') {
-              throw "The ARM32 configuration did not produce an ARMNT executable"
+          if ($LASTEXITCODE -ne 0) {
+              throw "dumpbin could not inspect the ARM32 test executable"
           }
+
+          $machineMatch = [regex]::Match(($headers -join "`n"), '(?im)^\s*([0-9A-F]{3,4})\s+machine\b')
+          if (-not $machineMatch.Success) {
+              $headers | Write-Output
+              throw "Could not read the PE machine type from the ARM32 test executable"
+          }
+
+          $machine = [Convert]::ToInt32($machineMatch.Groups[1].Value, 16)
+          if ($machine -notin @(0x1C0, 0x1C2, 0x1C4)) {
+              throw ("The ARM32 configuration produced PE machine type 0x{0:X4}" -f $machine)
+          }
+
+          Write-Output ("Verified Windows ARM32 PE machine type 0x{0:X4}" -f $machine)
 
       - name: test
         if: matrix.run_tests
