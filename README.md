@@ -63,6 +63,10 @@ cmake --build build/gcc/debug --parallel
 SDL2 and the OpenGL renderer are optional outside the Windows presets. Without
 them, the host can still be built for headless testing.
 
+Music can use FluidSynth (LGPL-2.1) with a General MIDI sound font. It is an
+optional run-time dependency loaded dynamically, not a build dependency; see
+`doc/DUKE3D_MUSIC.md`.
+
 ## Game data
 
 The Duke3D module requires game data that is not included in this repository.

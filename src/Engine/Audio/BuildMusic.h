@@ -5,14 +5,18 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
 
 // Standard MIDI File player with a small built-in polyphonic software synth.
 // It needs no system MIDI device or sound font, so music sounds the same on
-// every platform. Timbres are simple band-limited waveforms chosen per General
+// every platform. When the FluidSynth library and a sound font are available the
+// same sequencer drives FluidSynth instead, which sounds like real General MIDI. Timbres are simple band-limited waveforms chosen per General
 // MIDI program family; channel 10 plays synthesized drums.
+class BuildFluidSynth;
+
 class BUILD_ENGINE_API BuildMusic
 {
 public:
@@ -23,6 +27,18 @@ public:
     BuildMusic &operator=(const BuildMusic &) = delete;
 
     void Initialize(std::uint32_t sampleRate);
+
+    // Routes music through FluidSynth using the given .sf2/.sf3 file. Returns
+    // false, with the reason in `error`, when the library or file is unusable;
+    // the built-in synth stays active in that case.
+    bool EnableSoundFont(const std::string &path, std::string *error = nullptr);
+    void DisableSoundFont();
+    bool IsUsingSoundFont() const;
+    // Picks a sound font from the BUILD_SOUNDFONT environment variable, then the
+    // first .sf2/.sf3 in `directories`, then common system locations, and enables
+    // it. `message` receives what was chosen or why nothing was.
+    bool EnableDefaultSoundFont(const std::vector<std::string> &directories = {},
+                                std::string *message = nullptr);
     void Shutdown() noexcept;
 
     // Parses and starts a Standard MIDI File (format 0, 1 or 2; PPQN timing).
@@ -115,6 +131,7 @@ private:
     float RenderVoiceSample(SynthVoice &voice, float &panLeft, float &panRight);
 
     mutable std::mutex mutex_;
+    std::unique_ptr<BuildFluidSynth> fluid_;
     std::uint32_t sampleRate_ = 44100;
     bool initialized_ = false;
 
