@@ -419,7 +419,7 @@ This closes the Linux 32-bit x86 architecture gap. The new matrix must pass on t
 
 ## FluidSynth-only MIDI backend — 2026-12-02
 
-PR [#19 — Audio: optional FluidSynth backend for MIDI music](https://github.com/RiceEaterWithMice/NeoBuild/pull/19) had already merged into `main` before this follow-up began (merge commit `76eaeee35df8aced4b75f670f7a79f82612fd68f`). Its implementation retained the built-in synthesizer as a fallback. Since the merged PR cannot be rewritten in place, this follow-up is open as [PR #20](https://github.com/RiceEaterWithMice/NeoBuild/pull/20) on branch `fix/fluidsynth-no-fallback`, based on main head `10c39a31141af9fec49db0333e2ee83602709be6` (PR head `c827a9545c0d6fdfeda7486811773f1c66da8cf5`).
+PR [#19 — Audio: optional FluidSynth backend for MIDI music](https://github.com/RiceEaterWithMice/NeoBuild/pull/19) had already merged into `main` before this follow-up began (merge commit `76eaeee35df8aced4b75f670f7a79f82612fd68f`). Its implementation retained the built-in synthesizer as a fallback. Since the merged PR cannot be rewritten in place, this follow-up is open as [PR #20](https://github.com/RiceEaterWithMice/NeoBuild/pull/20) on branch `fix/fluidsynth-no-fallback`, based on main head `10c39a31141af9fec49db0333e2ee83602709be6`.
 
 The follow-up:
 - Removes the built-in waveform/voice and synthetic drum implementation from `BuildMusic`. MIDI scheduling and parsing remain, but all MIDI events and audio rendering go through FluidSynth.
