@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.21)
 project(Build3DX VERSION 0.1.0 LANGUAGES CXX)
 
+if(APPLE)
+	set(BUILD_ENGINE_RELATIVE_RPATH "@loader_path")
+else()
+	set(BUILD_ENGINE_RELATIVE_RPATH "$ORIGIN")
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 

@@ -11,6 +11,7 @@ This folder preserves the available project conversation history, working memory
 - RENDERING_INVESTIGATION.md — screenshot observations, source-level findings, renderer fixes, performance work, and remaining visual limitations.
 - DUKE3D_MUSIC.md — map-to-MIDI manifest format and music playback integration.
 - DUKE3D_ART_ANIMATIONS.md — ART animation metadata and the intentional 4894 -> 4895 empty-frame exception.
+- PLATFORM_SUPPORT.md — current Windows/Linux/macOS/BSD architecture matrix, ARM32/ARM64 toolchains, CMake presets, loader paths, and CI limitations.
 
 ## Archive coverage and provenance
 
@@ -24,12 +25,13 @@ The notes distinguish changes confirmed in the repository or GitHub, findings in
 
 - Repository: https://github.com/RiceEaterWithMice/NeoBuild
 - Default branch: main
-- Main SHA observed on 2026-12-02: 8364765eec6a44882a47d68237eaf92cbe27b8e7 (CI log/digest publication commit; parent is the PR #10 merge).
+- Main SHA observed on 2026-12-02: d1397d4659d9969d4d1fdbf093586b877d9fd339.
 - PR #7 — documentation archive — merged; merge commit: 2c59371d3d0a472e8db8059772aac11691d03ccb.
 - PR #10 — Duke3D shareware edition compatibility — merged; merge commit: fe787fc3bd7480737a37071384401b77cb01dd4f.
-- PR #11 — edition-specific weapon audio — open on branch fix/duke3d-edition-weapon-audio, head d02879c6f824ab95b343f3515258b8df15f77709.
-- PR #11 Windows CI run 46800097691 failed its CTest step in all four x86/x64 Debug/Release configurations because duke3d_shareware_module_smoke could not initialize E1L1.MAP. Do not merge until fixed and green.
+- PR #11 — edition-specific weapon audio — merged; merge commit: 876c632f23097815edb72b07872b0e30fc0c97f5.
+- PR #12 — session handoff archive and automatic PR merge guideline — merged; merge commit: f1ed2313cd9cc293c3a1401d8d3d2244f0c15cb8.
+- Platform/ARM CI implementation is being prepared on branch `platform/arm-cross-platform-ci`; see PLATFORM_SUPPORT.md for the intended matrix. CI is not yet validated at this point in the archive.
 
-The archive was originally introduced by PR #7 and is already merged. This update extends that archive with the latest PR history and merge policy.
+The archive was originally introduced by PR #7 and is already merged. Later documentation updates extend the history and technical handoff.
 
 For future work, update the relevant document whenever a significant decision, implementation, regression, test result, or remaining limitation changes.

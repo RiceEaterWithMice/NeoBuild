@@ -13,7 +13,7 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "KenBuild" FILES ${KENBUILD
 set_target_properties(KenBuildGame PROPERTIES
     PREFIX ""
     OUTPUT_NAME "KenBuildGame"
-    BUILD_RPATH "$ORIGIN/../../bin")
+    BUILD_RPATH "${BUILD_ENGINE_RELATIVE_RPATH}/../../bin")
 build_engine_set_module_directory(KenBuildGame "${CMAKE_BINARY_DIR}/Games/KenBuild")
 
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/Games/KenBuild")
@@ -54,4 +54,4 @@ endif()
 install(TARGETS KenBuildGame RUNTIME DESTINATION Games/KenBuild LIBRARY DESTINATION Games/KenBuild)
 install(FILES "${CMAKE_BINARY_DIR}/Games/KenBuild/game.json" DESTINATION Games/KenBuild)
 install(DIRECTORY Data/ DESTINATION Games/KenBuild/Data)
-set_target_properties(KenBuildGame PROPERTIES INSTALL_RPATH "$ORIGIN/../..")
+set_target_properties(KenBuildGame PROPERTIES INSTALL_RPATH "${BUILD_ENGINE_RELATIVE_RPATH}/../..")

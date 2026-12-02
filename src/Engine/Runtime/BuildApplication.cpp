@@ -1,6 +1,7 @@
 #include "BuildApplication.h"
 #include "../Systems/BuildConsole.h"
 #include "../Systems/BuildDebugOverlay.h"
+#include "../Platform/BuildPlatform.h"
 
 #include <algorithm>
 #include <cmath>
@@ -125,6 +126,14 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
         console->RegisterCommand("version", "Show the engine version", [console](const BuildConsole::Arguments &)
         {
             console->AddLog("Build3DX engine runtime - Engine API 3, Game SDK API 4");
+        });
+        console->RegisterCommand("platform", "Show the target operating system and CPU architecture", [console](const BuildConsole::Arguments &)
+        {
+            const std::string description =
+                std::string(BuildPlatform::GetOperatingSystemName()) + " " +
+                BuildPlatform::GetArchitectureName() + " (" +
+                std::to_string(BuildPlatform::GetPointerWidth()) + "-bit)";
+            console->AddLog(description);
         });
         console->RegisterCommand("quit", "Close the game", [platform](const BuildConsole::Arguments &)
         {

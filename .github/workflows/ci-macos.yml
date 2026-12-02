@@ -1,0 +1,68 @@
+name: build-macos
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: macos-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: macos-15-intel
+            preset: macos-x64-release
+          - arch: arm64
+            runner: macos-15
+            preset: macos-arm64-release
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install SDL2
+        run: brew install sdl2
+
+      - name: print target information
+        run: |
+          uname -a
+          cmake --version
+          ninja --version
+          clang++ --version
+          brew --prefix sdl2
+
+      - name: configure
+        working-directory: src
+        run: |
+          cmake --preset ${{ matrix.preset }} -DCMAKE_PREFIX_PATH="$(brew --prefix sdl2)"
+
+      - name: build
+        working-directory: src
+        run: cmake --build --preset ${{ matrix.preset }} --parallel 3
+
+      - name: test
+        working-directory: src
+        run: |
+          ctest --test-dir "build/${{ matrix.preset }}" --timeout 180 --stop-on-failure -V --output-on-failure
+
+      - name: upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-macos-${{ matrix.arch }}
+          path: |
+            src/build/${{ matrix.preset }}/Testing/Temporary/LastTest.log
+            src/build/${{ matrix.preset }}/CMakeFiles/CMakeOutput.log
+            src/build/${{ matrix.preset }}/CMakeFiles/CMakeError.log
+          if-no-files-found: ignore
+          retention-days: 7

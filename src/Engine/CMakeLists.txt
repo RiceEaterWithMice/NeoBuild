@@ -142,11 +142,11 @@ install(TARGETS BuildEngineRuntime BuildGameSDK
     LIBRARY DESTINATION .
     ARCHIVE DESTINATION lib
     INCLUDES DESTINATION include/BuildEngine)
-set_target_properties(BuildEngineRuntime PROPERTIES INSTALL_RPATH "$ORIGIN")
+set_target_properties(BuildEngineRuntime PROPERTIES INSTALL_RPATH "${BUILD_ENGINE_RELATIVE_RPATH}")
 
 if(BUILD_ENGINE_BUILD_HOST)
     install(TARGETS BuildEngineHost RUNTIME DESTINATION .)
-    set_target_properties(BuildEngineHost PROPERTIES INSTALL_RPATH "$ORIGIN")
+    set_target_properties(BuildEngineHost PROPERTIES INSTALL_RPATH "${BUILD_ENGINE_RELATIVE_RPATH}")
 endif()
 
 install(DIRECTORY SDK Core Platform Resources Assets Geometry Renderer View Systems DESTINATION include/BuildEngine FILES_MATCHING PATTERN "*.h")
