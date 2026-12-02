@@ -232,7 +232,7 @@ At the time of this request, the `main` branch was not protected and had no requ
 
 PR #19, **Audio: optional FluidSynth backend for MIDI music**, had already merged into `main` before this follow-up began. Its merge commit is `76eaeee35df8aced4b75f670f7a79f82612fd68f`. It cannot be rewritten as an open PR without rewriting repository history. Its description explicitly states that FluidSynth was an optional run-time dependency and that the built-in synth remained the fallback. This follow-up removes that behavior without changing the historical merge.
 
-The follow-up is based on main head `10c39a31141af9fec49db0333e2ee83602709be6` and uses branch `fix/fluidsynth-no-fallback`.
+The follow-up is open as [PR #20](https://github.com/RiceEaterWithMice/NeoBuild/pull/20), on branch `fix/fluidsynth-no-fallback`, based on main head `10c39a31141af9fec49db0333e2ee83602709be6`. Its current head is `8ddd7d06c84e3abeacd4ad98154e9154da83af2e`.
 
 ### Repository and dependency findings
 
@@ -259,3 +259,11 @@ The follow-up is based on main head `10c39a31141af9fec49db0333e2ee83602709be6` a
 No local configure/build/CTest run was performed in this session. FluidSynth linking and platform package installation remain subject to CI validation. Windows ARM deployment still needs a compatible ABI-3 DLL supplied by its runtime package; the vendor directory itself does not include one.
 
 This archive captures the exact request above and repository/source findings available in this session. It does not claim access to or reproduce older verbatim ChatGPT messages that were not available in the active context.
+
+
+### Pull request created
+
+- Follow-up: [PR #20 — Use vendored FluidSynth without a fallback](https://github.com/RiceEaterWithMice/NeoBuild/pull/20)
+- Branch: `fix/fluidsynth-no-fallback`
+- Head commit when this session record was updated: `8ddd7d06c84e3abeacd4ad98154e9154da83af2e`
+- CI jobs were not awaited, in accordance with the request. No CI result is claimed here.
