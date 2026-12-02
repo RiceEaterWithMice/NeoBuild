@@ -87,11 +87,27 @@ BIGHOLE in registered and Atomic data sets as well as shareware.
 
 Registered/Atomic Help is backed by the original TEXTSTORY and F1HELP tiles
 (3280 and 2445). Credits cycles through the original ART pages 2504–2506.
-The options page uses the original heading-bar placement and a compact menu
-layout, but only exposes settings that this module currently implements:
-always-run, mouse aiming flip and mouse sensitivity. The sensitivity slider
-uses the original SLIDEBAR/SLIDEBAR+1 ART widgets and Left/Right input. The full
-original video, sound, parental-lock and recording controls remain outstanding.
+The Options page now contains the original ten rows in order: Detail, Shadows,
+Screen Tilting, Screen Size, Brightness, Mouse Sensitivity, Mouse Aiming Flip,
+Sounds, Parental Lock and Record. Sliders use the original SLIDEBAR and
+SLIDEBAR+1 ART widgets and Left/Right input. Detail switches texture filtering;
+Shadows enables floor-projected sprite shadows; Screen Tilting applies camera
+roll while strafing; Screen Size adjusts a centered gameplay viewport; and
+Brightness changes the active palette level.
+
+The Sounds submenu contains the original seven rows: Sound, Music, Sound
+Volume, Music Volume, Duke Talk, Ambience and Flip Stereo. Effects volume maps
+to the engine master voice volume; music volume uses the separate MIDI player.
+Duke Talk filters USER.CON sounds marked as voice, Ambience filters map
+ambience emitters, and Flip Stereo uses the engine's stereo reversal setting.
+These values are persisted in DUKE3D.CFG.
+
+Parental Lock is implemented as an on/off content filter for USER.CON sounds
+marked with the original lockout flag, but the original password challenge is
+not implemented. Record can arm recording from the title menu or start/stop
+recording in-game; it writes the module's custom .D3D format, not original
+.DMO demos. Renderer controls are functional approximations, not pixel-identical
+reimplementations of the original Build renderer.
 
 Difficulty confirmation now selects the four original Duke speech sounds:
 JIBBED_ACTOR6, BONUS_SPEECH1, DUKE_GETWEAPON2 and JIBBED_ACTOR5. Entering the

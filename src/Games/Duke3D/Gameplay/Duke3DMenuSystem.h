@@ -27,6 +27,8 @@ public:
         Help,
         HowToOrder,
         Credits,
+        Sounds,
+        ParentalLock,
         ConfirmQuit
     };
 
@@ -42,8 +44,26 @@ public:
         ReturnToMainMenu,
         ToggleAlwaysRun,
         ToggleInvertMouse,
+        ToggleDetail,
+        ToggleShadows,
+        CycleScreenTilting,
+        ScreenSizeDown,
+        ScreenSizeUp,
+        BrightnessDown,
+        BrightnessUp,
         SensitivityDown,
         SensitivityUp,
+        ToggleSound,
+        ToggleMusic,
+        SoundVolumeDown,
+        SoundVolumeUp,
+        MusicVolumeDown,
+        MusicVolumeUp,
+        ToggleDukeTalk,
+        ToggleAmbience,
+        ToggleReverseStereo,
+        ToggleParentalLock,
+        ToggleRecording,
         Quit
     };
 
@@ -99,7 +119,7 @@ private:
     void MoveSelection(int direction) noexcept;
     Action Activate() noexcept;
     void GoBack() noexcept;
-    std::string GetItemLabel(std::size_t index) const;
+    std::string GetItemLabel(std::size_t index, const Duke3DSettings &settings) const;
     void RenderIntro(BuildGameView &view, BuildAssetManager *assets,
                      std::uint32_t width, std::uint32_t height) const;
 

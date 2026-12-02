@@ -382,7 +382,9 @@ std::size_t Duke3DMenuSystem::GetItemCount() const noexcept
     case Screen::Difficulty: return 4;
     case Screen::LoadGame:
     case Screen::SaveGame: return 8;
-    case Screen::Options: return 4;
+    case Screen::Options: return 10;
+    case Screen::Sounds: return 7;
+    case Screen::ParentalLock: return 2;
     case Screen::Help:
     case Screen::Credits: return 0;
     case Screen::ConfirmQuit: return 2;
@@ -422,7 +424,8 @@ void Duke3DMenuSystem::GoBack() noexcept
     {
         screen_ = hasGame_ ? Screen::Pause : Screen::Main;
         selection_ = 0;
-    } else if (screen_ == Screen::Options || screen_ == Screen::Help ||
+    } else if (screen_ == Screen::Options || screen_ == Screen::Sounds ||
+               screen_ == Screen::ParentalLock || screen_ == Screen::Help ||
                screen_ == Screen::Credits || screen_ == Screen::HowToOrder ||
                screen_ == Screen::LoadGame || screen_ == Screen::SaveGame)
     {
@@ -553,15 +556,44 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
     case Screen::Options:
         switch (selection_)
         {
-        case 0: return Action::ToggleAlwaysRun;
-        case 1: return Action::ToggleInvertMouse;
-        case 2: return Action::None;
+        case 0: return Action::ToggleDetail;
+        case 1: return Action::ToggleShadows;
+        case 2: return Action::CycleScreenTilting;
         case 3:
-            screen_ = parentScreen_;
+        case 4:
+        case 5:
+            return Action::None;
+        case 6: return Action::ToggleInvertMouse;
+        case 7:
+            parentScreen_ = Screen::Options;
+            screen_ = Screen::Sounds;
             selection_ = 0;
             return Action::None;
+        case 8:
+            parentScreen_ = Screen::Options;
+            screen_ = Screen::ParentalLock;
+            selection_ = 0;
+            return Action::None;
+        case 9: return Action::ToggleRecording;
         default: return Action::None;
         }
+    case Screen::Sounds:
+        switch (selection_)
+        {
+        case 0: return Action::ToggleSound;
+        case 1: return Action::ToggleMusic;
+        case 2:
+        case 3:
+            return Action::None;
+        case 4: return Action::ToggleDukeTalk;
+        case 5: return Action::ToggleAmbience;
+        case 6: return Action::ToggleReverseStereo;
+        default: return Action::None;
+        }
+    case Screen::ParentalLock:
+        if (selection_ == 0) return Action::ToggleParentalLock;
+        GoBack();
+        return Action::None;
     case Screen::HowToOrder:
         return Action::None;
     case Screen::Help:
@@ -603,18 +635,34 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
     if (event.type == BuildInputEventType::KeyDown && event.repeat)
         return Action::None;
 
-    if (screen_ == Screen::Options && selection_ == 2 &&
-        event.type == BuildInputEventType::KeyDown)
+    if (event.type == BuildInputEventType::KeyDown)
     {
-        if (event.key == BuildKey::Left)
+        Action sliderAction = Action::None;
+        if (screen_ == Screen::Options)
         {
-            pendingEvents_ |= MenuMoveSound;
-            return Action::SensitivityDown;
+            if (selection_ == 3)
+                sliderAction = event.key == BuildKey::Left ? Action::ScreenSizeDown :
+                    (event.key == BuildKey::Right ? Action::ScreenSizeUp : Action::None);
+            else if (selection_ == 4)
+                sliderAction = event.key == BuildKey::Left ? Action::BrightnessDown :
+                    (event.key == BuildKey::Right ? Action::BrightnessUp : Action::None);
+            else if (selection_ == 5)
+                sliderAction = event.key == BuildKey::Left ? Action::SensitivityDown :
+                    (event.key == BuildKey::Right ? Action::SensitivityUp : Action::None);
+        } else if (screen_ == Screen::Sounds)
+        {
+            if (selection_ == 2)
+                sliderAction = event.key == BuildKey::Left ? Action::SoundVolumeDown :
+                    (event.key == BuildKey::Right ? Action::SoundVolumeUp : Action::None);
+            else if (selection_ == 3)
+                sliderAction = event.key == BuildKey::Left ? Action::MusicVolumeDown :
+                    (event.key == BuildKey::Right ? Action::MusicVolumeUp : Action::None);
         }
-        if (event.key == BuildKey::Right)
+
+        if (sliderAction != Action::None)
         {
             pendingEvents_ |= MenuMoveSound;
-            return Action::SensitivityUp;
+            return sliderAction;
         }
     }
 
@@ -711,12 +759,14 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
         return Action::None;
 
     if (screen_ != Screen::Difficulty &&
-        !(screen_ == Screen::Options && selection_ == 2))
+        !(screen_ == Screen::Options && selection_ >= 3 && selection_ <= 5) &&
+        !(screen_ == Screen::Sounds && (selection_ == 2 || selection_ == 3)))
         pendingEvents_ |= MenuConfirmSound;
     return Activate();
 }
 
-std::string Duke3DMenuSystem::GetItemLabel(std::size_t index) const
+std::string Duke3DMenuSystem::GetItemLabel(
+    std::size_t index, const Duke3DSettings &settings) const
 {
     static const std::array<const char *, 6> mainItems = {
         "NEW GAME", "OPTIONS", "LOAD GAME", "HOW TO ORDER", "CREDITS", "QUIT"
@@ -748,14 +798,32 @@ std::string Duke3DMenuSystem::GetItemLabel(std::size_t index) const
     case Screen::SaveGame:
         return "SLOT " + std::to_string(index + 1);
     case Screen::Options:
-        switch (index)
+    {
+        static const char *labels[] = {
+            "DETAIL", "SHADOWS", "SCREEN TILTING", "SCREEN SIZE",
+            "BRIGHTNESS", "MOUSE SENSITIVITY", "MOUSE AIMING FLIP",
+            "SOUNDS", "PARENTAL LOCK", "RECORD"
+        };
+        if (index >= std::size(labels)) return {};
+        if (index == 9)
         {
-        case 0: return "ALWAYS RUN";
-        case 1: return "MOUSE AIMING FLIP";
-        case 2: return "MOUSE SENSITIVITY";
-        case 3: return "BACK";
-        default: return {};
+            if (!hasGame_ && settings.recordingDemo) return "RECORD NEXT LEVEL";
+            if (hasGame_ && settings.recordingDemo) return "STOP RECORDING";
         }
+        return labels[index];
+    }
+    case Screen::Sounds:
+    {
+        static const char *labels[] = {
+            "SOUND", "MUSIC", "SOUND VOLUME", "MUSIC VOLUME",
+            "DUKE TALK", "AMBIENCE", "FLIP STEREO"
+        };
+        return index < std::size(labels) ? labels[index] : std::string{};
+    }
+    case Screen::ParentalLock:
+        if (index == 0) return "PARENTAL LOCK";
+        if (index == 1) return "BACK";
+        return {};
     case Screen::ConfirmQuit:
         return index < quitItems.size() ? quitItems[index] : std::string{};
     case Screen::Help: return "BACK";
@@ -925,6 +993,13 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     } else if (screen_ == Screen::Options)
     {
         DrawMenuTile(view, assets, MenuBarTile, centerX, y(10.0f), scale);
+    } else if (screen_ == Screen::Sounds)
+    {
+        DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale);
+    } else if (screen_ == Screen::ParentalLock)
+    {
+        DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
+        DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale);
     } else
     {
         DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
@@ -942,6 +1017,8 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     case Screen::LoadGame: heading = "LOAD GAME"; break;
     case Screen::SaveGame: heading = "SAVE GAME"; break;
     case Screen::Options: heading = "OPTIONS"; break;
+    case Screen::Sounds: heading = "SOUNDS"; break;
+    case Screen::ParentalLock: heading = "PARENTAL LOCK"; break;
     case Screen::Help:
     case Screen::HowToOrder:
     case Screen::Credits:
@@ -972,30 +1049,84 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     {
         firstY = 31.0f;
         spacing = 15.0f;
+    } else if (screen_ == Screen::Sounds)
+    {
+        firstY = 50.0f;
+        spacing = 16.0f;
+    } else if (screen_ == Screen::ParentalLock)
+    {
+        firstY = 72.0f;
+        spacing = 20.0f;
     }
 
     for (std::size_t index = 0; index < count; ++index)
     {
-        const std::string label = GetItemLabel(index);
+        const std::string label = GetItemLabel(index, settings);
         const float positionY = firstY + static_cast<float>(index) * spacing;
         if (screen_ == Screen::Options)
         {
-            DrawDukeMiniText(view, assets, x(40.0f), y(positionY),
-                             label, scale * 1.65f);
+            const float textY = y(positionY + 12.0f);
+            DrawDukeBigText(view, assets, x(40.0f), textY, label, scale, false);
             if (index == 0)
-                DrawDukeMiniText(view, assets, x(260.0f), y(positionY),
-                    settings.alwaysRun ? "ON" : "OFF", scale * 1.65f, true);
+                DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
+                    settings.detailHigh ? "HIGH" : "LOW", scale * 1.5f, true);
             else if (index == 1)
-                DrawDukeMiniText(view, assets, x(260.0f), y(positionY),
-                    settings.invertMouse ? "ON" : "OFF", scale * 1.65f, true);
+                DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
+                    settings.shadowsEnabled ? "ON" : "OFF", scale * 1.5f, true);
             else if (index == 2)
-            {
+                DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
+                    settings.screenTilting == 0 ? "OFF" :
+                    (settings.screenTilting == 1 ? "ON" : "FULL"),
+                    scale * 1.5f, true);
+            else if (index == 3)
+                DrawMenuSlider(view, assets, x(247.0f), y(positionY + 4.0f),
+                               scale, settings.screenSize, 0.0, 64.0);
+            else if (index == 4)
+                DrawMenuSlider(view, assets, x(247.0f), y(positionY + 4.0f),
+                               scale, settings.brightness, 0.0, 63.0);
+            else if (index == 5)
                 DrawMenuSlider(view, assets, x(247.0f), y(positionY + 4.0f),
                                scale, settings.mouseSensitivity, 0.1, 10.0);
-                DrawDukeMiniText(view, assets, x(260.0f), y(positionY),
-                    std::to_string(settings.mouseSensitivity).substr(0, 4),
-                    scale * 1.65f, true);
-            }
+            else if (index == 6)
+                DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
+                    settings.invertMouse ? "ON" : "OFF", scale * 1.5f, true);
+            else if (index == 8)
+                DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
+                    settings.parentalLock ? "ON" : "OFF", scale * 1.5f, true);
+            else if (index == 9)
+                DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
+                    settings.recordingDemo ? "ON" : "OFF", scale * 1.5f, true);
+        } else if (screen_ == Screen::Sounds)
+        {
+            const float textY = y(positionY + 12.0f);
+            DrawDukeBigText(view, assets, x(40.0f), textY, label, scale, false);
+            if (index == 0)
+                DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
+                    settings.soundEnabled ? "ON" : "OFF", scale * 1.5f, true);
+            else if (index == 1)
+                DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
+                    settings.musicEnabled ? "ON" : "OFF", scale * 1.5f, true);
+            else if (index == 2)
+                DrawMenuSlider(view, assets, x(247.0f), y(positionY + 4.0f),
+                               scale, settings.soundVolume, 0.0, 255.0);
+            else if (index == 3)
+                DrawMenuSlider(view, assets, x(247.0f), y(positionY + 4.0f),
+                               scale, settings.musicVolume, 0.0, 255.0);
+            else if (index == 4)
+                DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
+                    settings.dukeTalkEnabled ? "ON" : "OFF", scale * 1.5f, true);
+            else if (index == 5)
+                DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
+                    settings.ambienceEnabled ? "ON" : "OFF", scale * 1.5f, true);
+            else if (index == 6)
+                DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
+                    settings.reverseStereo ? "ON" : "OFF", scale * 1.5f, true);
+        } else if (screen_ == Screen::ParentalLock)
+        {
+            DrawDukeBigText(view, assets, centerX, y(positionY), label, scale);
+            if (index == 0)
+                DrawDukeMiniText(view, assets, x(270.0f), y(positionY),
+                    settings.parentalLock ? "ON" : "OFF", scale * 1.55f, true);
         } else
             DrawDukeBigText(view, assets, centerX, y(positionY), label, scale);
     }

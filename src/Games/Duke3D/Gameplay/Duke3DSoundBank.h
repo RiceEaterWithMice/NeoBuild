@@ -75,11 +75,26 @@ public:
 
     // Plays a numbered sound, loading its asset on first use. Returns 0 when the
     // sound is unknown, missing or no voice is free.
-    BuildVoiceHandle PlayNumbered(std::int32_t number, BuildVoiceParams params = {})
+    BuildVoiceHandle PlayNumbered(std::int32_t number, BuildVoiceParams params = {},
+                                   bool ambience = false)
     {
+        if (!soundEnabled_ || (ambience && !ambienceEnabled_)) return 0;
+        const NumberedSound *definition = FindNumberedSound(number);
+        if (definition && (definition->flags & 4) != 0 && !voicesEnabled_) return 0;
+        if (definition && (definition->flags & 8) != 0 && parentalLock_) return 0;
+
         const BuildSoundId sound = ResolveNumbered(number);
         if (!audio_ || sound < 0) return 0;
         const BuildVoiceHandle handle = audio_->Play(sound, params);
+        if (handle > 0 && ambience)
+        {
+            ambienceVoices_.erase(std::remove_if(ambienceVoices_.begin(),
+                ambienceVoices_.end(), [this](BuildVoiceHandle active)
+                {
+                    return !audio_->IsActive(active);
+                }), ambienceVoices_.end());
+            ambienceVoices_.push_back(handle);
+        }
         return handle > 0 ? handle : 0;
     }
 
@@ -97,7 +112,13 @@ public:
         numbered_.clear();
         numberedLoaded_.clear();
         musicTracks_.clear();
+        ambienceVoices_.clear();
         musicManifestRequired_ = false;
+        soundEnabled_ = true;
+        musicEnabled_ = true;
+        voicesEnabled_ = true;
+        ambienceEnabled_ = true;
+        parentalLock_ = false;
         fileSystem_ = nullptr;
         audio_ = nullptr;
     }
@@ -109,10 +130,43 @@ public:
 
     bool Play(const std::string &name) const noexcept
     {
-        if (!audio_) return false;
+        if (!audio_ || !soundEnabled_) return false;
+        if ((name == "skill_easy" || name == "skill_medium" ||
+             name == "skill_hard" || name == "skill_impossible") && !voicesEnabled_)
+            return false;
         const auto found = sounds_.find(name);
         return found != sounds_.end() && audio_->Play(found->second) > 0;
     }
+
+    void SetSoundEnabled(bool enabled) noexcept
+    {
+        soundEnabled_ = enabled;
+        if (!enabled) StopAllSounds();
+    }
+
+    void SetMusicEnabled(bool enabled) noexcept
+    {
+        const bool wasEnabled = musicEnabled_;
+        musicEnabled_ = enabled;
+        if (!audio_) return;
+        if (!enabled) audio_->Music().Pause();
+        else if (!wasEnabled) audio_->Music().Resume();
+    }
+
+    void SetVoicesEnabled(bool enabled) noexcept { voicesEnabled_ = enabled; }
+
+    void SetAmbienceEnabled(bool enabled) noexcept
+    {
+        ambienceEnabled_ = enabled;
+        if (!enabled && audio_)
+        {
+            for (const BuildVoiceHandle handle : ambienceVoices_)
+                audio_->Stop(handle);
+            ambienceVoices_.clear();
+        }
+    }
+
+    void SetParentalLock(bool enabled) noexcept { parentalLock_ = enabled; }
 
     bool PlayMusic(const std::string &mapName, std::string *error = nullptr)
     {
@@ -151,6 +205,7 @@ public:
                 "' for " + mapName + " is invalid: " + musicError;
             return false;
         }
+        if (!musicEnabled_) audio_->Music().Pause();
         if (error) error->clear();
         return true;
     }
@@ -189,6 +244,7 @@ public:
             if (error) *error = "title music asset '" + path + "' could not be played: " + musicError;
             return false;
         }
+        if (!musicEnabled_) audio_->Music().Pause();
         if (error) error->clear();
         return true;
     }
@@ -643,6 +699,12 @@ private:
     BuildAudio *audio_ = nullptr;
     BuildFileSystem *fileSystem_ = nullptr;
     std::unordered_map<std::string, BuildSoundId> sounds_;
+    std::vector<BuildVoiceHandle> ambienceVoices_;
+    bool soundEnabled_ = true;
+    bool musicEnabled_ = true;
+    bool voicesEnabled_ = true;
+    bool ambienceEnabled_ = true;
+    bool parentalLock_ = false;
     std::unordered_map<std::int32_t, NumberedSound> numbered_;
     std::unordered_map<std::int32_t, BuildSoundId> numberedLoaded_;
     std::unordered_map<std::string, std::string> musicTracks_;

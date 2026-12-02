@@ -187,7 +187,7 @@ void Duke3DMapEventSystem::UpdateEmitters(double deltaSeconds)
                 BuildVoiceParams params;
                 params.loop = true;
                 params.volume = 0;
-                emitter.voice = sounds_->PlayNumbered(emitter.sound, params);
+                emitter.voice = sounds_->PlayNumbered(emitter.sound, params, true);
             } else if (!near && playing)
             {
                 audio->Stop(emitter.voice);
@@ -205,7 +205,7 @@ void Duke3DMapEventSystem::UpdateEmitters(double deltaSeconds)
             const std::int32_t number = emitter.sound +
                 static_cast<std::int32_t>(NextRandom() % static_cast<std::uint32_t>(variants));
             emitter.cooldown = RandomSoundCooldown;
-            sounds_->PlayNumbered(number);
+            sounds_->PlayNumbered(number, {}, true);
         }
         emitter.inside = inSector;
     }
@@ -235,7 +235,7 @@ void Duke3DMapEventSystem::UpdateVehicles()
         ++vehicle.tick;
 
         if (vehicle.tick == VehicleSoundTick && sounds_)
-            sounds_->PlayNumbered(WarAmbienceSound);
+            sounds_->PlayNumbered(WarAmbienceSound, {}, true);
 
         if (vehicle.tick > VehicleLifetimeTicks)
         {

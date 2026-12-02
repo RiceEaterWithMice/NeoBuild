@@ -36,16 +36,23 @@ assets must therefore be checked at runtime.
   through `BuildAudio::StopAll()`, and pauses music separately. This matches
   the original menu-entry use of `FX_StopAllSounds()`.
 
-## Deliberately limited parity
+## Options and Sounds implementation
 
-The options page now uses the source heading-bar placement and a tighter
-layout for settings supported by the current module: Always Run, Mouse Aiming
-Flip and Mouse Sensitivity. The sensitivity control uses the original
-SLIDEBAR/SLIDEBAR+1 ART tiles (2489/2490) and responds to Left/Right. It is not a
-full port of the original ten-row options page. Original Detail, Shadows,
-Screen Tilting, Screen Size, Brightness, Sounds, Parental Lock and Record
-controls still require their corresponding engine/game settings and are not
-represented as fake working controls.
+The full ten-row Options menu is wired to settings and persisted in DUKE3D.CFG:
+Detail, Shadows, Screen Tilting, Screen Size, Brightness, Mouse Sensitivity,
+Mouse Aiming Flip, Sounds, Parental Lock and Record. Its Sounds submenu
+contains Sound, Music, Sound Volume, Music Volume, Duke Talk, Ambience and
+Flip Stereo. Sliders use the original tile-based bar artwork and Left/Right
+input. Screen size changes the centered 3D viewport; brightness updates
+palette brightness; detail changes texture filtering; shadows controls floor
+shadow rendering; and tilting applies camera roll while strafing.
+
+The Parental Lock switch filters USER.CON sounds marked with the legacy
+lockout flag but does not reproduce the original password challenge. Record
+uses the module's .D3D format and cannot produce original Duke3D .DMO files.
+The renderer effects are functional approximations: texture filtering,
+sprite-floor shadows, viewport scaling and camera roll are not pixel-exact
+ports of the original Build renderer.
 
 ## Attract demo status
 

@@ -88,7 +88,7 @@ same map, position, camera, resolution and palette.
 
 | Original source area | Original responsibilities | Current module implementation | Parity |
 | --- | --- | --- | --- |
-| `MENUES.C` | Main/pause menus, Help/How to Order, saves, options, credits, cursor and menu animation | Menu state machine, basic slots/settings, shareware order pages and simplified Help | Partial |
+| `MENUES.C` | Main/pause menus, Help/How to Order, saves, options, credits, cursor and menu animation | Main/in-game menus, Help/Credits ART pages, ten-row Options, seven-row Sounds submenu and persisted settings; parental password and pixel-level rendering still differ | Partial |
 | `GAME.C` | Main loop, startup, title/logo sequence, map changes, intermission, demos and gameplay coordination | Module lifecycle, custom flow, title ART sequence and input-event recording | Partial |
 | `GAMEDEF.C` | Original CON parser/runtime and game definitions | New bounded `DUKE3D.SCRIPT` event file | Not compatible |
 | `ACTORS.C` | Full enemy/boss AI, animation, attacks, damage and reactions | Configurable starter AI and simplified projectile/damage rules | Major gap |
@@ -179,10 +179,15 @@ The feature branch `fix/duke3d-menu-parity` addresses the current captures in
 - Entering the in-game menu stops active sound effects as the original source
   does. Music is controlled separately.
 
-The options screen now follows the original heading-bar position and a denser
-menu layout for the settings implemented by this module. It is not a complete
-port of the original ten-row options page: video, sound, parental-lock and
-recording controls remain out of scope for this change.
+The full ten-row Options menu and seven-row Sounds submenu are now implemented.
+Detail, Shadows, Screen Tilting, Screen Size, Brightness, Mouse Sensitivity,
+Mouse Aiming Flip, Sound, Music, both volume controls, Duke Talk, Ambience,
+Flip Stereo, Parental Lock and Record update real settings. Values are saved to
+DUKE3D.CFG. Parental Lock filters numbered USER.CON sounds carrying the legacy
+lockout flag, but does not reproduce the original password challenge. Record
+uses the module's .D3D input-event format, not original .DMO files. Detail,
+shadows, viewport size and tilting are behaviorally implemented but are not
+pixel-identical ports of the original Build renderer.
 
 Native attract playback is also still open. The v1.5 source has
 `which_demo = 0` with a source comment saying demo playback was disabled

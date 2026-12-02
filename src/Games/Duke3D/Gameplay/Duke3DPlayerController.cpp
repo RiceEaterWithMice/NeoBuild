@@ -93,17 +93,20 @@ void Duke3DPlayerController::Shutdown() noexcept
     alwaysRun_ = false;
     invertMouse_ = false;
     mouseSensitivity_ = 2.0;
+    screenTilting_ = 1;
     spawnSector_ = -1;
     spawnPosition_ = {};
     spawnAngle_ = 0;
 }
 
 void Duke3DPlayerController::SetMovementOptions(bool alwaysRun, double mouseSensitivity,
-                                                bool invertMouse) noexcept
+                                                bool invertMouse,
+                                                std::uint8_t screenTilting) noexcept
 {
     alwaysRun_ = alwaysRun;
     mouseSensitivity_ = std::clamp(mouseSensitivity, 0.1, 10.0);
     invertMouse_ = invertMouse;
+    screenTilting_ = std::min<std::uint8_t>(screenTilting, 2);
 }
 
 void Duke3DPlayerController::SetTraversalProfile(const Duke3DTraversalProfile &profile) noexcept
@@ -339,6 +342,11 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
     if (IsDown(BuildKey::S) || IsDown(BuildKey::Down)) forward -= 1.0;
     if (IsDown(BuildKey::D)) sideways += 1.0;
     if (IsDown(BuildKey::A)) sideways -= 1.0;
+
+    const double targetRoll = screenTilting_ == 0 ? 0.0 :
+        sideways * (screenTilting_ == 2 ? 6.0 : 3.0);
+    const double rollStep = std::clamp(deltaSeconds * 8.0, 0.0, 1.0);
+    camera.rollDegrees += (targetRoll - camera.rollDegrees) * rollStep;
 
     if (forward == 0.0 && sideways == 0.0) return;
 
