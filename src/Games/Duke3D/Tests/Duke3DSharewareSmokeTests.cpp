@@ -4,6 +4,7 @@
 #include <SDK/BuildGame.h>
 
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -110,6 +111,37 @@ int main(int argc, char **argv)
         }
 
         BuildGame *game = module.GetGame();
+
+        const std::uint32_t requiredMenuTiles[] = {
+            2456, 2457, 2492, 2493, 2497, 2498, 2499, 2813,
+            2930, 2940, 3007, 3022, 3072, 3104
+        };
+        for (const std::uint32_t tileIndex : requiredMenuTiles)
+        {
+            const BuildTile *tile = engine.GetImports().assets->GetTile(tileIndex);
+            if (!tile || tile->width == 0 || tile->height == 0 ||
+                tile->pixels.size() != static_cast<std::size_t>(tile->width) * tile->height)
+            {
+                std::cerr << "Shareware menu asset tile " << tileIndex
+                          << " is missing or invalid\n";
+                result = 7;
+                break;
+            }
+        }
+        if (result != 0)
+        {
+            module.Unload();
+            engine.Shutdown();
+            break;
+        }
+
+        BuildGameFrameContext introFrame;
+        introFrame.engine = &module.GetImports();
+        game->Render(introFrame); // Draw the first 3D Realms intro frame.
+        for (int frame = 0; frame < 61; ++frame)
+            game->Update(0.25); // Let the shareware intro reach the main menu.
+        game->Render(introFrame); // Draw the Duke logo, font glyphs and menu cursor.
+
         PressEnter(*game); // Main menu: New Game.
         PressEnter(*game); // Episode list: the selected shareware map.
         PressEnter(*game); // Difficulty: start the map and initialize gameplay/audio.

@@ -373,6 +373,7 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
         episodes.emplace_back("Episode 1", startingMap_);
     menu_.SetEpisodes(std::move(episodes));
     menu_.OpenMain(false);
+    menu_.StartIntro();
     imports_->view->SetMouseCapture(false);
 
     observedKillCount_ = 0;
@@ -1156,8 +1157,9 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
 
 void Duke3DGame::Update(double deltaSeconds)
 {
-    (void)deltaSeconds;
-    if (!imports_ || !initialized_ || !sessionStarted_ || menu_.IsOpen() ||
+    if (!imports_ || !initialized_) return;
+    menu_.Update(deltaSeconds);
+    if (!sessionStarted_ || menu_.IsOpen() ||
         gameFlow_.GetState() != Duke3DGameFlow::State::Playing ||
         episode_.GetStage() != Duke3DEpisodeSystem::Stage::Playing)
         return;
