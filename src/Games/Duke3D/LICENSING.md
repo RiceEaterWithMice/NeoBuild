@@ -18,6 +18,17 @@ the original source directly. Do not describe this work as clean-room
 development. Keep the source reference and this note with the project so a
 reviewer can see what was consulted.
 
+### Behavior facts read for single-player spawning and map events
+
+While adding `Duke3DSpawnRules` and `Duke3DMapEventSystem`, the original
+`GAME.C` and `ACTORS.C` were read to learn which map sprites are removed in
+single player (palette marks, player starts, skill-gated lotags), how ambient
+sound markers use sound flags, and how the Episode 1 crashing vehicle behaves
+(speed, sink rate, 26 x 8 tick lifetime, explosion interval, screen shake).
+Those numbers are game facts taken from that reading. The C++ here was written
+fresh against BuildGameSDK. The ambient re-trigger interval is this port's own
+choice because it was not carried over.
+
 ## Ken Silverman's BUILD code
 
 The Duke3D archive also contains a separate BUILD editor source file named

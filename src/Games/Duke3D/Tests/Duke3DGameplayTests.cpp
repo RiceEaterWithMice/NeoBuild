@@ -15,6 +15,7 @@
 #include "../Gameplay/Duke3DSaveSystem.h"
 #include "../Gameplay/Duke3DSaveSlots.h"
 #include "../Gameplay/Duke3DSpawnRules.h"
+#include "../Gameplay/Duke3DMapEventSystem.h"
 #include "../Gameplay/Duke3DReplaySystem.h"
 #include <Core/BuildEngine.h>
 
@@ -1788,8 +1789,52 @@ static void TestSpawnRules()
             "removed sprites are hidden and non-blocking");
 }
 
+static void TestMapEventVehicle()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
+    Require(engine.Initialize(), "engine initializes for map event test");
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    BuildSprite vehicle;
+    vehicle.position = { 0.0, 0.0, -20000.0 };
+    vehicle.sector = 0;
+    vehicle.texture = Duke3DMapEventSystem::CrashingVehicleTile;
+    vehicle.angle = 0;
+    vehicle.xRepeat = 64;
+    vehicle.yRepeat = 64;
+    const std::int32_t vehicleIndex = imports.sprites->Create(vehicle);
+    Require(vehicleIndex >= 0, "crashing vehicle sprite is created");
+
+    Duke3DMapEventSystem events;
+    Require(events.Initialize(imports, nullptr), "map events initialize");
+    Require(events.GetVehicleCount() == 1, "map events find the vehicle");
+
+    for (int i = 0; i < 60; ++i) events.FixedUpdate(1.0 / 30.0);
+    const BuildSprite &flying = world.sprites[static_cast<std::size_t>(vehicleIndex)];
+    Require(flying.position.x > 1000.0, "vehicle advances along its heading");
+    Require(flying.position.z > -20000.0 + 60 * 300, "vehicle sinks while flying");
+    Require((flying.flags & 0x8000u) == 0, "vehicle is visible while flying");
+
+    for (int i = 0; i < 30 * 9; ++i) events.FixedUpdate(1.0 / 30.0);
+    Require((world.sprites[static_cast<std::size_t>(vehicleIndex)].flags & 0x8000u) != 0,
+            "vehicle disappears after its final explosion");
+    Require(events.GetShakeTicks() > 0 || world.sprites.size() > 1,
+            "the crash produces an explosion effect");
+
+    BuildCamera camera;
+    const double startZ = camera.position.z;
+    events.ApplyCameraShake(camera);
+    Require(events.GetShakeTicks() == 0 || camera.position.z != startZ,
+            "camera shake offsets the view while active");
+    events.Shutdown();
+}
+
 int main()
 {
+    TestMapEventVehicle();
     TestSpawnRules();
     TestPlayerState();
     TestPlayerMovement();

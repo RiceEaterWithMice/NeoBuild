@@ -49,17 +49,51 @@ public:
             Shutdown();
             return false;
         }
+        LoadLegacySoundNumbers();
         if (error) error->clear();
         return true;
+    }
+
+    // Sounds that map markers refer to by number, such as ambient loops. The
+    // table comes from the legacy DEFS.CON and USER.CON data and is optional:
+    // when either file is missing, numbered sounds are simply unavailable.
+    struct NumberedSound
+    {
+        std::string path;
+        std::int32_t priority = 0;
+        std::int32_t flags = 0;
+        std::int32_t volume = 0;
+    };
+
+    const NumberedSound *FindNumberedSound(std::int32_t number) const noexcept
+    {
+        const auto found = numbered_.find(number);
+        return found == numbered_.end() ? nullptr : &found->second;
+    }
+
+    // Plays a numbered sound, loading its asset on first use. Returns 0 when the
+    // sound is unknown, missing or no voice is free.
+    BuildVoiceHandle PlayNumbered(std::int32_t number, BuildVoiceParams params = {})
+    {
+        const BuildSoundId sound = ResolveNumbered(number);
+        if (!audio_ || sound < 0) return 0;
+        const BuildVoiceHandle handle = audio_->Play(sound, params);
+        return handle > 0 ? handle : 0;
     }
 
     void Shutdown() noexcept
     {
         StopMusic();
         if (audio_)
+        {
             for (const auto &entry : sounds_)
                 audio_->UnloadSound(entry.second);
+            for (const auto &entry : numberedLoaded_)
+                if (entry.second >= 0) audio_->UnloadSound(entry.second);
+        }
         sounds_.clear();
+        numbered_.clear();
+        numberedLoaded_.clear();
         musicTracks_.clear();
         musicManifestRequired_ = false;
         fileSystem_ = nullptr;
@@ -139,6 +173,71 @@ private:
     {
         return fileSystem_ &&
             (fileSystem_->ReadFile(path, data) || fileSystem_->ReadGroupEntry(path, data));
+    }
+
+    BuildSoundId ResolveNumbered(std::int32_t number)
+    {
+        const auto loaded = numberedLoaded_.find(number);
+        if (loaded != numberedLoaded_.end()) return loaded->second;
+        const NumberedSound *entry = FindNumberedSound(number);
+        BuildSoundId sound = -1;
+        std::vector<std::uint8_t> data;
+        if (entry && audio_ && ReadAsset(entry->path, data))
+            sound = audio_->LoadSound(data.data(), data.size());
+        numberedLoaded_[number] = sound;
+        return sound;
+    }
+
+    static std::string UpperCopy(std::string text)
+    {
+        std::transform(text.begin(), text.end(), text.begin(),
+            [](unsigned char character) { return static_cast<char>(std::toupper(character)); });
+        return text;
+    }
+
+    void LoadLegacySoundNumbers()
+    {
+        std::vector<std::uint8_t> defs;
+        std::vector<std::uint8_t> user;
+        if (!ReadAsset("DEFS.CON", defs) || !ReadAsset("USER.CON", user)) return;
+
+        const auto forEachRow = [](const std::vector<std::uint8_t> &data, auto &&visit)
+        {
+            std::istringstream input(std::string(data.begin(), data.end()));
+            std::string line;
+            while (std::getline(input, line))
+            {
+                const std::size_t comment = line.find("//");
+                if (comment != std::string::npos) line.erase(comment);
+                std::istringstream row(line);
+                visit(row);
+            }
+        };
+
+        std::unordered_map<std::string, std::int32_t> numbers;
+        forEachRow(defs, [&numbers](std::istringstream &row)
+        {
+            std::string command;
+            std::string name;
+            long value = 0;
+            if (!(row >> command >> name >> value)) return;
+            if (UpperCopy(command) != "DEFINE" || value < 0 || value > 4095) return;
+            numbers.emplace(UpperCopy(name), static_cast<std::int32_t>(value));
+        });
+
+        forEachRow(user, [this, &numbers](std::istringstream &row)
+        {
+            std::string command;
+            std::string name;
+            NumberedSound sound;
+            long pitchLow = 0;
+            long pitchHigh = 0;
+            if (!(row >> command >> name >> sound.path)) return;
+            if (UpperCopy(command) != "DEFINESOUND" || !IsSafeAssetPath(sound.path)) return;
+            row >> pitchLow >> pitchHigh >> sound.priority >> sound.flags >> sound.volume;
+            const auto number = numbers.find(UpperCopy(name));
+            if (number != numbers.end()) numbered_[number->second] = sound;
+        });
     }
 
     bool LoadSoundAsset(const std::string &alias, const std::string &path,
@@ -416,6 +515,8 @@ private:
     BuildAudio *audio_ = nullptr;
     BuildFileSystem *fileSystem_ = nullptr;
     std::unordered_map<std::string, BuildSoundId> sounds_;
+    std::unordered_map<std::int32_t, NumberedSound> numbered_;
+    std::unordered_map<std::int32_t, BuildSoundId> numberedLoaded_;
     std::unordered_map<std::string, std::string> musicTracks_;
     bool musicManifestRequired_ = false;
 };
