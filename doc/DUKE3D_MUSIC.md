@@ -34,5 +34,17 @@ These map-to-track assignments are documented by the [Duke3D InfoSuite sound ref
 ## Notes
 
 - The only built-in mapping is the documented original shareware Episode 1 set. Retail and custom maps should use an explicit `DUKE3D.MUSIC` manifest; no arbitrary track is selected for unknown maps.
-- The engine parser supports Standard MIDI Files with PPQN timing (formats 0, 1, and 2); it uses the built-in synth, not the original hardware OPL/General MIDI device emulation.
+- The engine parser supports Standard MIDI Files with PPQN timing (formats 0, 1, and 2); it uses the built-in synth by default, or FluidSynth when available (see below), not the original hardware OPL/General MIDI device emulation.
 - The module validates every declared MIDI path when it initializes, then validates the selected map entry when a map starts. The shareware fallback measures each detected MIDI before registering it; missing tracks are skipped rather than causing the module to fail.
+
+## Sound fonts and FluidSynth
+
+The built-in synth uses simple waveforms and sounds thin. For General MIDI quality the engine can drive [FluidSynth](https://www.fluidsynth.org/) instead:
+
+- Install the FluidSynth shared library (`libfluidsynth.so.3`, `libfluidsynth.3.dylib` or `libfluidsynth-3.dll`). It is loaded at run time; nothing is linked, so builds do not need FluidSynth.
+- Provide a General MIDI sound font. The engine picks, in order: the `BUILD_SOUNDFONT` environment variable, the first `.sf2`/`.sf3` file in the game content directory, then system folders such as `/usr/share/sounds/sf2`.
+- The startup log prints `Music: using sound font <path>` or `Music: built-in synth (<reason>)`.
+
+If the library or font is missing or fails to load, the built-in synth plays instead. Sound fonts are not included in this repository; each has its own license, so check the terms of the one you use before redistributing it.
+
+FluidSynth is licensed under LGPL-2.1. The engine only calls it through a dynamically loaded shared library, so it can be replaced with another build of the library.

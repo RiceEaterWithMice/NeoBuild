@@ -1,8 +1,14 @@
 #include "BuildMusic.h"
+#include "BuildFluidSynth.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <memory>
+#include <system_error>
 
 static constexpr float Pi = 3.14159265358979f;
 static constexpr std::uint8_t DrumChannel = 9;
@@ -108,7 +114,86 @@ void BuildMusic::Shutdown() noexcept
     events_.clear();
     events_.shrink_to_fit();
     for (SynthVoice &voice : voices_) voice.active = false;
+    fluid_.reset();
     initialized_ = false;
+}
+
+bool BuildMusic::EnableSoundFont(const std::string &path, std::string *error)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!initialized_)
+    {
+        if (error) *error = "Music player is not initialized";
+        return false;
+    }
+    auto synth = std::make_unique<BuildFluidSynth>();
+    if (!synth->Open(sampleRate_, path, error)) return false;
+    fluid_ = std::move(synth);
+    for (SynthVoice &voice : voices_) voice.active = false;
+    return true;
+}
+
+void BuildMusic::DisableSoundFont()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    fluid_.reset();
+}
+
+bool BuildMusic::IsUsingSoundFont() const
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return fluid_ != nullptr;
+}
+
+bool BuildMusic::EnableDefaultSoundFont(const std::vector<std::string> &directories, std::string *message)
+{
+    namespace fs = std::filesystem;
+    const auto isSoundFont = [](const fs::path &path)
+    {
+        std::string extension = path.extension().string();
+        std::transform(extension.begin(), extension.end(), extension.begin(),
+            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return extension == ".sf2" || extension == ".sf3";
+    };
+
+    std::vector<std::string> candidates;
+    if (const char *environment = std::getenv("BUILD_SOUNDFONT"))
+        if (*environment) candidates.emplace_back(environment);
+
+    std::vector<std::string> searchDirectories = directories;
+    searchDirectories.emplace_back("/usr/share/sounds/sf2");
+    searchDirectories.emplace_back("/usr/share/sounds/sf3");
+    searchDirectories.emplace_back("/usr/share/soundfonts");
+    searchDirectories.emplace_back("/opt/homebrew/share/soundfonts");
+    for (const std::string &directory : searchDirectories)
+    {
+        std::error_code ignored;
+        std::vector<std::string> found;
+        for (fs::directory_iterator it(directory, ignored), end; !ignored && it != end; it.increment(ignored))
+            if (it->is_regular_file(ignored) && isSoundFont(it->path()))
+                found.push_back(it->path().string());
+        std::sort(found.begin(), found.end());
+        candidates.insert(candidates.end(), found.begin(), found.end());
+    }
+
+    if (candidates.empty())
+    {
+        if (message) *message = "no sound font found; set BUILD_SOUNDFONT or place a .sf2 next to the game data";
+        return false;
+    }
+    std::string lastError;
+    for (const std::string &candidate : candidates)
+    {
+        if (EnableSoundFont(candidate, &lastError))
+        {
+            if (message) *message = "using sound font " + candidate;
+            return true;
+        }
+        // Without the library no candidate can work, so stop at the first failure.
+        if (!BuildFluidSynth::IsLibraryAvailable()) break;
+    }
+    if (message) *message = lastError;
+    return false;
 }
 
 std::size_t BuildMusic::MeasureMidi(const std::uint8_t *data, std::size_t maximumSize) noexcept
@@ -228,6 +313,7 @@ void BuildMusic::ResetPlaybackLocked()
     playedFrames_ = 0;
     for (Channel &channel : channels_) channel = Channel{};
     for (SynthVoice &voice : voices_) voice.active = false;
+    if (fluid_) fluid_->Reset();
 }
 
 bool BuildMusic::Play(const std::uint8_t *midi, std::size_t size, bool loop, std::string *error)
@@ -312,6 +398,11 @@ std::uint64_t BuildMusic::GetPositionMilliseconds() const
 
 void BuildMusic::AllNotesOffLocked(bool immediate)
 {
+    if (fluid_)
+    {
+        if (immediate) fluid_->AllSoundsOff();
+        else fluid_->AllNotesOff();
+    }
     for (SynthVoice &voice : voices_)
     {
         if (!voice.active) continue;
@@ -472,6 +563,21 @@ void BuildMusic::DispatchLocked(const Event &event)
         return;
     }
     const std::uint8_t channel = event.status & 0x0F;
+    if (fluid_)
+    {
+        switch (event.status & 0xF0)
+        {
+        case 0x80: fluid_->NoteOff(channel, event.data1); break;
+        case 0x90: fluid_->NoteOn(channel, event.data1, event.data2); break;
+        case 0xB0: fluid_->Controller(channel, event.data1, event.data2); break;
+        case 0xC0: fluid_->Program(channel, event.data1); break;
+        case 0xE0:
+            fluid_->PitchBend(channel, static_cast<std::uint16_t>(event.data1 | (event.data2 << 7)));
+            break;
+        default: break;
+        }
+        return;
+    }
     switch (event.status & 0xF0)
     {
     case 0x80: NoteOffLocked(channel, event.data1); break;
@@ -593,6 +699,11 @@ float BuildMusic::RenderVoiceSample(SynthVoice &voice, float &panLeft, float &pa
 
 void BuildMusic::RenderSynthLocked(float *mix, std::uint32_t frames)
 {
+    if (fluid_)
+    {
+        fluid_->Render(mix, frames, static_cast<float>(volume_) / 255.0f);
+        return;
+    }
     bool any = false;
     for (const SynthVoice &voice : voices_) any = any || voice.active;
     if (!any) return;

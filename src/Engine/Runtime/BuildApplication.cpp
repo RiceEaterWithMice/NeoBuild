@@ -79,6 +79,17 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
     }
 
     const BuildEngineExports &exports = engine_.GetExports();
+
+    // Real music needs a sound font; headless runs stay silent and skip the search.
+    if (exports.audio && !windowOptions.headless && options.enableAudio)
+    {
+        std::string soundFontMessage;
+        if (exports.audio->Music().EnableDefaultSoundFont({ contentDirectory.string() }, &soundFontMessage))
+            std::cout << "Music: " << soundFontMessage << '\n';
+        else
+            std::cout << "Music: built-in synth (" << soundFontMessage << ")\n";
+    }
+
     if (platform->HasWindow() && !exports.renderer)
     {
         if (error) *error = "Windowed execution requires the SDL2 and OpenGL renderer build options";
