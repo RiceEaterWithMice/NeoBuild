@@ -21,42 +21,58 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - arch: x86
+            config: debug
+            runner: ubuntu-24.04
+            preset: linux-x86-debug
+            cross: true
+          - arch: x86
+            config: release
+            runner: ubuntu-24.04
+            preset: linux-x86-release
+            cross: true
           - arch: x64
             config: debug
             runner: ubuntu-24.04
             preset: linux-x64-debug
-            arm32: false
+            cross: false
           - arch: x64
             config: release
             runner: ubuntu-24.04
             preset: linux-x64-release
-            arm32: false
+            cross: false
           - arch: arm64
             config: debug
             runner: ubuntu-24.04-arm
             preset: linux-arm64-debug
-            arm32: false
+            cross: false
           - arch: arm64
             config: release
             runner: ubuntu-24.04-arm
             preset: linux-arm64-release
-            arm32: false
+            cross: false
           - arch: arm32
             config: release
             runner: ubuntu-24.04
             preset: linux-armhf-release
-            arm32: true
+            cross: true
     steps:
       - uses: actions/checkout@v4
 
       - name: install native build dependencies
-        if: matrix.arm32 == false
+        if: matrix.cross == false
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build libsdl2-dev libgl1-mesa-dev libglu1-mesa-dev
 
+      - name: install Linux x86 cross compiler and emulator
+        if: matrix.arch == 'x86'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build g++-i686-linux-gnu qemu-user
+
       - name: install ARM32 cross compiler and emulator
-        if: matrix.arm32
+        if: matrix.arch == 'arm32'
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build g++-arm-linux-gnueabihf qemu-user
