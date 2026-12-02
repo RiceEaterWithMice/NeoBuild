@@ -601,12 +601,6 @@ bool Duke3DGame::LoadGameResources(std::string *error)
         if (error) *error = "required asset LOOKUP.DAT is missing or invalid";
         return false;
     }
-    if (!imports_->palette->GetAlternatePalette(2) ||
-        !imports_->palette->GetAlternatePalette(3))
-    {
-        if (error) *error = "LOOKUP.DAT is missing the original title and 3D Realms palettes";
-        return false;
-    }
     imports_->palette->SetBrightness(15);
 
     if (!imports_->art->LoadArchives("TILES000.ART"))
