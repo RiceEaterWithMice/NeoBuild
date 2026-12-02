@@ -6,6 +6,8 @@ Last updated: 2026-12-01
 
 - Repository: https://github.com/RiceEaterWithMice/NeoBuild
 - Main branch SHA observed during the archive task: 7aafcbfcd8c988b396557eff090242149f019c0a
+- Main branch SHA observed during the 2026-12-01 gameplay follow-up: 627c0934d955da0886535989f3572b471e33929a
+- Follow-up branch: fix/duke3d-runtime-rendering
 - PR #5 — merged: https://github.com/RiceEaterWithMice/NeoBuild/pull/5
 - PR #6 — open, not merged: https://github.com/RiceEaterWithMice/NeoBuild/pull/6
 - PR #6 branch: fix/duke3d-renderer-textures-and-sky
@@ -183,3 +185,54 @@ The conversation, project memory, development progress, and rendering investigat
 - Documentation PR: https://github.com/RiceEaterWithMice/NeoBuild/pull/7
 - PR #7 was open and not merged at the time of this update.
 - The archive is a reconstruction from available session content and saved context, not a verbatim export of unavailable historical messages.
+
+
+## Gameplay screenshot follow-up — fix/duke3d-runtime-rendering
+
+The latest screenshot directory was rechecked on 2026-12-01. The gameplay captures consistently show 4.0 FPS / 250 ms per frame, while the main menu, options, and help captures show approximately 48–50 FPS. That makes the in-game scene path the clear performance target.
+
+### Source-backed changes on the follow-up branch
+
+- **Portal visibility allocations:** the old scan destroyed and recreated every sector's per-column storage on every frame. The new scan keeps sector/column vectors and scissor-list capacity, clearing their contents without discarding capacity.
+- **Portal interval merging:** the old AddInterval copied, appended, sorted, and rebuilt a vector for every screen-column interval insertion. It now inserts/merges into the existing sorted intervals directly and reports whether visible coverage changed.
+- **Scissor generation:** replaced the per-column std::map/std::set construction with a sorted two-list merge, reusing the active/next vectors.
+- **Sky batches:** the old parallax path opened and closed an OpenGL immediate-mode batch for every screen column. Adjacent columns using the same sky tile are now submitted in one batch.
+- **Wall/surface UVs:** brought forward the outstanding PR #6 fixes for double-divided wall UVs, tile-dimension-aware floor/ceiling UVs, eight parallax slots, backdrop offsets, and visible parallax-sector selection.
+- **Camera look:** removed the world-X pitch rotation that was applied after yaw and replaced it with an off-axis projection frustum whose horizon follows BuildCamera::horizon. This keeps the horizon shift aligned with the portal visibility and sky projection calculations.
+- **HUD assets:** the temporary text-only readout substitute was removed. Required menu/HUD ART tiles are preflighted, and missing artwork is now a fatal error rather than silently omitted.
+- **Music integration:** the game already ran its fixed-update systems after starting a map; Duke3DGameFlow::Reset sets the state to Playing. The sound bank now requires DUKE3D.SOUNDS and DUKE3D.MUSIC, loads every declared WAV/MIDI asset, checks required sound aliases, and starts, pauses, resumes, and stops map tracks with the game flow. See DUKE3D_MUSIC.md.
+
+### Validation status and limitations
+
+- Source changes are committed to fix/duke3d-runtime-rendering; they are not yet merged to main.
+- The branch has not been built or run against the user's original GRP/ART/MIDI files in this session. No new FPS number or visual improvement is claimed.
+- The screenshots do not identify which MIDI file belongs to each map, so no soundtrack mapping was guessed. The new manifest mechanism needs the user's actual MIDI paths.
+- The renderer still is not a complete reproduction of the original BUILD renderer. Sprite projection, slope/rotation/relative-alignment UV rules, portal clipping edge cases, and full ART HUD tile mapping still need runtime comparison.
+- PR #6 remains open and is not merged; this branch carries its source-level UV/sky corrections forward on top of the current main commit, together with the new work.
+
+
+## Strict Duke3D asset policy follow-up
+
+The Duke3D module no longer treats required game artwork or audio as optional:
+
+- Startup now fails when TABLES.DAT, PALETTE.DAT, LOOKUP.DAT, TILES000.ART, DUKE3D.SOUNDS, or DUKE3D.MUSIC is missing or invalid.
+- Every WAV declared by DUKE3D.SOUNDS is loaded at startup. Required actor/player/weapon sound aliases must all exist.
+- Every MIDI path declared by DUKE3D.MUSIC is checked at startup. The selected map must also have a music entry; a missing entry or invalid MIDI is fatal.
+- Menu and HUD tiles, weapon idle/fire tiles, and configured projectile/impact tiles are checked before play.
+- Every ART texture referenced by a loaded map's sectors, walls and sprites is validated before gameplay systems start.
+- Missing assets produce an error and stop the module/map rather than silently skipping a draw, using a generic sound, substituting a default palette, or showing text in place of the HUD.
+- The GRP file itself remains an optional container because loose files are an explicitly supported way to supply the same required assets.
+- Optional gameplay configuration files (actor/pickup/episode/world/script definitions) remain optional. They are not fallback artwork or audio assets; built-in gameplay rules remain the documented starting data for those systems.
+
+The Duke3D content checker is now strict by default. It checks standard palette/table files, audio manifest presence, map texture references, and the module's built-in menu/HUD/weapon ART tile references. The runtime still validates the sound and MIDI contents themselves.
+
+
+## CI regression triage — 2026-12-01
+
+The strict-asset follow-up exposed a weapon visual initialization regression in PR #8. The detailed investigation, exact failing assertions, corrective change, and validation checklist are recorded in [CI_INVESTIGATION.md](CI_INVESTIGATION.md).
+
+- The Windows Debug jobs built successfully but failed in `duke3d_gameplay_tests` at `idle weapon tile is selected from configuration`.
+- `Duke3DWeaponSystem::Initialize` declared the built-in idle/fire ART tile arrays but did not copy them into `visuals_`, and it did not call `LoadVisualDefinitions()`. The runtime therefore kept the default `-1` values and ignored the optional `DUKE3D.WEAPONS` override file.
+- Initialization now populates the built-in tile mappings, applies the configuration overrides, and only then validates the resulting tile/sound references.
+- The Windows CI matrix now uses `fail-fast: false` so an early failing configuration does not cancel the other architecture/configuration jobs. This improves diagnosis; it does not weaken any test or validation.
+- PR #8 remains unmerged until all four Windows x86/x64 Debug/Release jobs pass on the same latest commit. It must then be marked ready for review before merging.

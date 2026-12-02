@@ -22,6 +22,12 @@ bool HasAsset(BuildFileSystem &fileSystem, const std::string &name)
     return fileSystem.ReadFile(name, bytes) || fileSystem.ReadGroupEntry(name, bytes);
 }
 
+void PrintRequiredFile(BuildFileSystem &fileSystem, const char *name, bool &loaded)
+{
+    loaded = HasAsset(fileSystem, name);
+    std::cout << "  " << name << ": " << (loaded ? "found" : "MISSING") << '\n';
+}
+
 void PrintOptionalFile(BuildFileSystem &fileSystem, const char *name)
 {
     std::cout << "  " << name << ": "
@@ -86,19 +92,17 @@ void PrintUsage(const char *executable)
 {
     std::cout
         << "Duke3D content checker\n\n"
-        << "Usage: " << executable << " [--strict] <data-directory> <map-file>\n\n"
-        << "Checks GRP/loose assets, ART archives, palette files, BUILD map\n"
-        << "structure and every tile reference used by the selected map.\n\n"
+        << "Usage: " << executable << " <data-directory> <map-file>\n\n"
+        << "Checks all required Duke3D assets, the selected BUILD map, and every\n"
+        << "ART tile referenced by the map and the game module. Missing assets\n"
+        << "are always reported as failures.\n\n"
         << "Options:\n"
-        << "  --strict    Fail when the map references missing ART tiles or the\n"
-        << "              standard TABLES.DAT, PALETTE.DAT or LOOKUP.DAT files\n"
         << "  --help      Show this help\n";
 }
 }
 
 int main(int argc, char **argv)
 {
-    bool strict = false;
     std::vector<std::string> positional;
     for (int index = 1; index < argc; ++index)
     {
@@ -107,11 +111,6 @@ int main(int argc, char **argv)
         {
             PrintUsage(argv[0]);
             return 0;
-        }
-        if (argument == "--strict")
-        {
-            strict = true;
-            continue;
         }
         if (argument.rfind("--", 0) == 0)
         {
@@ -174,11 +173,17 @@ int main(int argc, char **argv)
     const bool tablesLoaded = imports.assets->LoadTables("TABLES.DAT");
     const bool paletteLoaded = imports.palette->LoadPaletteData("PALETTE.DAT");
     const bool lookupsLoaded = imports.palette->LoadLookupPalettes("LOOKUP.DAT");
-    std::cout << "TABLES.DAT: " << (tablesLoaded ? "loaded" : "not found; engine defaults used") << '\n';
-    std::cout << "PALETTE.DAT: " << (paletteLoaded ? "loaded" : "not found; engine fallback used") << '\n';
-    std::cout << "LOOKUP.DAT: " << (lookupsLoaded ? "loaded" : "not found or invalid; alternate palettes unavailable") << '\n';
+    std::cout << "TABLES.DAT: " << (tablesLoaded ? "loaded" : "MISSING or invalid") << '\n';
+    std::cout << "PALETTE.DAT: " << (paletteLoaded ? "loaded" : "MISSING or invalid") << '\n';
+    std::cout << "LOOKUP.DAT: " << (lookupsLoaded ? "loaded" : "MISSING or invalid") << '\n';
     if (lookupsLoaded)
         std::cout << "Alternate palettes: " << imports.palette->GetAlternatePaletteCount() << '\n';
+
+    std::cout << "Required Duke3D audio manifests:\n";
+    bool soundsManifestLoaded = false;
+    bool musicManifestLoaded = false;
+    PrintRequiredFile(*imports.fileSystem, "DUKE3D.SOUNDS", soundsManifestLoaded);
+    PrintRequiredFile(*imports.fileSystem, "DUKE3D.MUSIC", musicManifestLoaded);
 
     const std::string mapName = positional[1];
     const bool mapLoaded = imports.maps->Load(mapName);
@@ -206,8 +211,18 @@ int main(int argc, char **argv)
         }));
     std::cout << "Sprites with invalid sectors: " << invalidSpriteSectors << '\n';
 
-    const TextureCheck textureCheck = CheckMapTextures(world);
-    std::cout << "Map texture references: " << textureCheck.references
+    TextureCheck textureCheck = CheckMapTextures(world);
+    static constexpr std::int32_t RequiredModuleTiles[] = {
+        2456, 2457, 2499, 2503,
+        2462, 2472, 2473, 2474, 2475, 2476, 2477, 2478, 2479, 2480, 2481,
+        30, 31, 33, 2460, 2469, 2467, 2468, 2461, 2463, 2471, 2523,
+        2521, 2524, 2613, 2536, 2544, 2573, 2556, 2510, 2566, 2548,
+        2528, 2614, 2537, 2545, 2574, 2557, 2511, 2567, 2549
+    };
+    for (const std::int32_t tile : RequiredModuleTiles)
+        CheckTexture(textureCheck, world, tile);
+
+    std::cout << "Map/module texture references: " << textureCheck.references
               << " | missing ART tiles: " << textureCheck.missingTiles.size() << '\n';
     PrintMissingTiles(textureCheck.missingTiles);
 
@@ -216,16 +231,16 @@ int main(int argc, char **argv)
     PrintOptionalFile(*imports.fileSystem, "DUKE3D.ACTORS");
     PrintOptionalFile(*imports.fileSystem, "DUKE3D.PICKUPS");
     PrintOptionalFile(*imports.fileSystem, "DUKE3D.WEAPONS");
-    PrintOptionalFile(*imports.fileSystem, "DUKE3D.SOUNDS");
     PrintOptionalFile(*imports.fileSystem, "DUKE3D.TRAVERSAL");
     PrintOptionalFile(*imports.fileSystem, "DUKE3D.WORLD");
     PrintOptionalFile(*imports.fileSystem, "DUKE3D.OBJECTS");
     PrintOptionalFile(*imports.fileSystem, "DUKE3D.EPISODE");
     PrintOptionalFile(*imports.fileSystem, "DUKE3D.SCRIPT");
 
-    const bool missingRequiredAssets = !artLoaded ||
-        (strict && (!tablesLoaded || !paletteLoaded || !lookupsLoaded));
-    const bool missingMapTiles = strict && !textureCheck.missingTiles.empty();
+    const bool missingRequiredAssets = !artLoaded || !tablesLoaded ||
+        !paletteLoaded || !lookupsLoaded || !soundsManifestLoaded ||
+        !musicManifestLoaded;
+    const bool missingMapTiles = !textureCheck.missingTiles.empty();
     const bool valid = !missingRequiredAssets && !missingMapTiles &&
         !world.sectors.empty() && !world.walls.empty() &&
         world.camera.sector >= 0 && invalidSpriteSectors == 0;

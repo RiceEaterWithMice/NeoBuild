@@ -19,7 +19,7 @@ jobs:
     name: windows-${{ matrix.arch }}-${{ matrix.config }}
     runs-on: windows-latest
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         arch: [x86, x64]
         config: [debug, release]

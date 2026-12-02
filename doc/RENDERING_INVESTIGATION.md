@@ -6,10 +6,16 @@ Last updated: 2026-12-01
 
 The latest PNG files in the repository's screenshots directory were inspected during the session:
 
-- BuildEngine_WTMNETVWEM.png
-- BuildEngine_cKtwtoiAtQ.png
-- BuildEngine_ngOfDE6V6I.png
-- BuildEngine_v2sNf555Oy.png
+- BuildEngine_1TmrzwyZr6.png
+- BuildEngine_NGsmpDgR10.png
+- BuildEngine_X2rGQwKTCH.png
+- BuildEngine_ZgDnoAM2ct.png
+- BuildEngine_aXnXhBiIQR.png
+- BuildEngine_bYf1y0IYaL.png
+- BuildEngine_gDZmt4PfIl.png
+- BuildEngine_hla5Dg5haa.png
+- BuildEngine_iWQdurqb3L.png
+- BuildEngine_ihuFTZhfKj.png
 
 Visible symptoms:
 - sky/background is divided into repeated vertical strips or panels;
@@ -186,3 +192,46 @@ The current renderer is not the original BUILD VSP/most-buffer/wall-bunch render
 - or implement a more faithful BUILD visibility and wall-bunch drawing pipeline behind the renderer interface.
 
 Keep the engine's rendering interface independent from Duke3D. Game-specific sky layout and tile identifiers belong in game configuration or game module data, not shared rendering code.
+
+
+## 11. Gameplay performance and the 4 FPS captures
+
+The latest screenshots show a state-specific performance drop: the gameplay captures report 4.0 FPS and 250 ms/frame, while the menu/options/help screenshots are around 48–50 FPS. This points to the in-game scene path rather than the SDL menu/present loop.
+
+Three avoidable costs were found in the current main-branch source:
+
+1. **Parallax sky submission.** DrawParallaxSky emitted one immediate-mode GL_QUADS begin/end pair for every horizontal screen column. At 1280 pixels wide that is 1280 separate batches for the sky. The follow-up keeps a batch open while consecutive columns use the same sky tile, closing only when the tile changes.
+2. **Portal interval insertion.** AddInterval copied the existing interval vector, appended one interval, sorted the entire vector, built a second merged vector, and compared the two vectors to detect changes. This happens inside per-column portal traversal. The new code merges into the sorted vector directly and returns false when an existing interval already covers the requested opening.
+3. **Per-frame storage churn.** Scan cleared and resized the complete sector-state and scissor arrays every frame. That discarded the per-column interval vector capacities. The new implementation reuses sector, column, interval, and scissor-list storage. Scissor rectangle construction also no longer creates a map and set for each column; it merges the already sorted active/current interval lists.
+
+These are definite reductions in CPU work and GL submission count. The exact FPS gain still requires running a representative map on the target machine.
+
+## 12. Camera horizon and vertical look
+
+The previous ConfigureCamera applied a rotation about the global X axis after yaw and after translating the camera. That is not a local camera pitch and can skew the view when the camera is turned. The follow-up removes that rotation and shifts the projection frustum's vertical center according to BuildCamera::horizon.
+
+The portal projector and parallax sky already use the same horizon value as a screen-space vertical offset, so the off-axis frustum keeps those systems aligned. Mouse Y input already updates camera.horizon in Duke3DPlayerController::UpdateLook; this change makes the renderer honor that value without rolling the world around a fixed axis.
+
+## 13. HUD assets are required
+
+The temporary text-only status fallback was removed. The Duke3D module now requires its menu/HUD ART tiles, including the status bar, number set, inventory icons, keycard, crosshair, menu artwork, and weapon idle/fire frames. The tile set is validated before play; a missing or invalid tile is fatal rather than silently skipped or replaced with text. This makes the module's asset dependency explicit, but does not claim that the current HUD layout is pixel-perfect.
+
+## 14. Map music wiring
+
+The game loop and game flow were inspected before treating the map as paused. BuildApplication calls the game fixed-update/update paths, StartMap initializes the player/actors/weapons/scripts/world systems, and Duke3DGameFlow::Reset sets its state to Playing. No source path was found that automatically paused these systems after map startup.
+
+A different gap was confirmed in audio: Duke3DSoundBank loaded effects, but the Duke3D game module did not call BuildAudio::Music().Play for a level. The follow-up adds required DUKE3D.SOUNDS and DUKE3D.MUSIC manifests. Every declared WAV and MIDI path is checked at initialization, required sound aliases are verified, and a map without a track fails to start. Playback is tied to map start, pause, resume, and return to the main menu. The format is described in DUKE3D_MUSIC.md. No track mapping was inferred from screenshots.
+
+
+## 15. Strict missing-asset behavior
+
+The follow-up removes the Duke3D module's silent asset substitutions and missing-art skips:
+
+- TABLES.DAT, PALETTE.DAT, LOOKUP.DAT, TILES000.ART, DUKE3D.SOUNDS and DUKE3D.MUSIC are required at module startup.
+- Sound aliases and their WAV files are loaded and verified before the main menu opens. No generic weapon-fire alias substitutes for a missing specific sound.
+- Every MIDI path declared by DUKE3D.MUSIC is checked before the game opens; the map being started must have a corresponding entry.
+- The main-menu, HUD and weapon presentation tiles are validated before play.
+- Map wall, sector and sprite ART references are validated immediately after map load. A missing texture prevents the map from starting.
+- Menu/HUD draw helpers now treat missing required tiles as fatal instead of silently omitting those elements. The temporary text HUD fallback has been removed.
+
+DUKE3D.GRP itself is still optional because the engine supports loose-file data directories. Missing a particular required file is fatal regardless of whether the user supplies a GRP or loose files. Optional game-rule configuration files remain optional; they are configuration overrides, not substitute artwork/audio.

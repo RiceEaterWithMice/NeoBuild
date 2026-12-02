@@ -5,6 +5,7 @@
 #include "Duke3DDataFile.h"
 #include "Duke3DWorldObjectSystem.h"
 
+#include <Assets/BuildAssetManager.h>
 #include <Core/BuildWorld.h>
 #include <Geometry/BuildGeometry.h>
 #include <Geometry/BuildSpriteSystem.h>
@@ -15,6 +16,7 @@
 #include <cctype>
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 
 namespace
 {
@@ -62,7 +64,52 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
         visuals_[index].idleTile = IdleTiles[index];
         visuals_[index].fireTile = FireTiles[index];
     }
-    LoadVisualDefinitions();
+
+    if (!LoadVisualDefinitions())
+        return false;
+
+    for (std::size_t index = 0; index < visuals_.size(); ++index)
+    {
+        const WeaponVisual &visual = visuals_[index];
+        if (imports.assets)
+        {
+            const auto requireTile = [&](std::int32_t tile, const char *kind)
+            {
+                const BuildTile *asset = tile >= 0
+                    ? imports.assets->GetTile(static_cast<std::size_t>(tile)) : nullptr;
+                if (asset && asset->width > 0 && asset->height > 0 &&
+                    static_cast<std::uint64_t>(asset->width) * asset->height == asset->pixels.size())
+                    return true;
+
+                std::cerr << "Duke3D: missing required " << kind
+                          << " weapon ART tile " << tile << '\n';
+                return false;
+            };
+
+            if (!requireTile(visual.idleTile, "idle") ||
+                !requireTile(visual.fireTile, "firing"))
+                return false;
+            if (visual.projectileTile >= 0 &&
+                !requireTile(visual.projectileTile, "projectile"))
+                return false;
+            if (visual.impactTile >= 0 &&
+                !requireTile(visual.impactTile, "impact"))
+                return false;
+        }
+
+        if (sounds_)
+        {
+            const char *defaultSound = GetDefaultFireSound(static_cast<Duke3DWeapon>(index));
+            const std::string soundName = visual.fireSound.empty()
+                ? defaultSound : visual.fireSound;
+            if (!sounds_->HasSound(soundName))
+            {
+                std::cerr << "Duke3D: missing required weapon sound alias '"
+                          << soundName << "'\n";
+                return false;
+            }
+        }
+    }
     fireCooldown_ = 0.0;
     fireAnimationRemaining_ = 0.0;
     switchRemaining_ = 0.0;
@@ -533,7 +580,7 @@ bool Duke3DWeaponSystem::FireCurrentWeapon()
     const WeaponVisual *visual = visualIndex < visuals_.size() ? &visuals_[visualIndex] : nullptr;
     const std::string soundName = visual && !visual->fireSound.empty()
         ? visual->fireSound : GetDefaultFireSound(weapon);
-    PlaySound(soundName, "weapon_fire");
+    PlaySound(soundName);
 
     if (profile.projectile)
     {
@@ -807,9 +854,10 @@ void Duke3DWeaponSystem::ShowImpact(Projectile &projectile,
     projectile.spriteIndex = -1;
 }
 
-void Duke3DWeaponSystem::PlaySound(const std::string &name, const char *fallback) noexcept
+void Duke3DWeaponSystem::PlaySound(const std::string &name)
 {
-    if (!sounds_ || name.empty()) return;
-    if (!sounds_->Play(name) && fallback && name != fallback)
-        sounds_->Play(fallback);
+    if (!sounds_) return;
+    if (name.empty() || !sounds_->HasSound(name))
+        throw std::runtime_error("Duke3D is missing required sound asset '" + name + "'");
+    sounds_->Play(name);
 }

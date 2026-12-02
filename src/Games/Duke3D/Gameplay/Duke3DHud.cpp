@@ -5,6 +5,7 @@
 #include <Core/BuildWorld.h>
 
 #include <algorithm>
+#include <stdexcept>
 #include <string>
 
 namespace
@@ -37,9 +38,12 @@ void DrawTile(BuildGameView &view, BuildAssetManager *assets, std::uint32_t tile
               float x, float y, float scale, std::uint8_t palette = 0,
               std::int8_t shade = 0, float maximumHeight = 0.0f)
 {
-    if (!assets) return;
+    if (!assets)
+        throw std::runtime_error("Duke3D HUD requires the asset manager");
     const BuildTile *tile = assets->GetTile(tileIndex);
-    if (!tile || tile->width == 0 || tile->height == 0) return;
+    if (!tile || tile->width == 0 || tile->height == 0)
+        throw std::runtime_error("Duke3D HUD is missing required ART tile " +
+                                 std::to_string(tileIndex));
 
     float width = static_cast<float>(tile->width) * scale;
     float height = static_cast<float>(tile->height) * scale;
@@ -55,7 +59,8 @@ void DrawTile(BuildGameView &view, BuildAssetManager *assets, std::uint32_t tile
 void DrawNumber(BuildGameView &view, BuildAssetManager *assets,
                 std::int32_t number, float x, float y, float scale)
 {
-    if (!assets) return;
+    if (!assets)
+        throw std::runtime_error("Duke3D HUD requires the asset manager");
     const std::string digits = std::to_string(std::max(0, number));
     float totalWidth = 0.0f;
     for (char digit : digits)
@@ -63,9 +68,10 @@ void DrawNumber(BuildGameView &view, BuildAssetManager *assets,
         const std::size_t tileIndex = DigitalNumberTile +
             static_cast<std::size_t>(digit - '0');
         const BuildTile *tile = assets->GetTile(tileIndex);
-        totalWidth += tile && tile->width > 0
-            ? static_cast<float>(tile->width) * scale + scale
-            : 5.0f * scale;
+        if (!tile || tile->width == 0 || tile->height == 0)
+            throw std::runtime_error("Duke3D HUD is missing required ART number tile " +
+                                     std::to_string(tileIndex));
+        totalWidth += static_cast<float>(tile->width) * scale + scale;
     }
 
     float positionX = x - totalWidth * 0.5f;
@@ -75,10 +81,8 @@ void DrawNumber(BuildGameView &view, BuildAssetManager *assets,
             static_cast<std::uint32_t>(digit - '0');
         const BuildTile *tile = assets->GetTile(tileIndex);
         if (!tile || tile->width == 0 || tile->height == 0)
-        {
-            positionX += 5.0f * scale;
-            continue;
-        }
+            throw std::runtime_error("Duke3D HUD is missing required ART number tile " +
+                                     std::to_string(tileIndex));
 
         const float width = static_cast<float>(tile->width) * scale;
         const float height = static_cast<float>(tile->height) * scale;
@@ -220,25 +224,27 @@ void Duke3DHud::Render(const BuildGameImports &imports,
         DrawTile(view, assets, 2471, offsetX + 281.0f * scale,
                  offsetY + 190.0f * scale, scale, 0, 0);
 
-    if (!showAutomap && assets)
+    if (!showAutomap)
     {
-        const std::int32_t weaponTile = weapons ? weapons->GetHudTile() : -1;
-        if (weaponTile >= 0)
-        {
-            const BuildTile *tile = assets->GetTile(static_cast<std::size_t>(weaponTile));
-            if (tile && tile->width > 0 && tile->height > 0)
-            {
-                const float targetHeight = std::min(height * 0.48f,
-                    static_cast<float>(tile->height) * scale * 2.4f);
-                const float aspect = static_cast<float>(tile->width) /
-                    static_cast<float>(tile->height);
-                const float targetWidth = targetHeight * aspect;
-                const float recoil = weapons->GetHudRecoil();
-                view.DrawRotatedTile(static_cast<std::uint32_t>(weaponTile),
-                    0, 0, centerX, height - targetHeight * 0.42f + recoil * 18.0f,
-                    targetWidth, targetHeight, 0.0f);
-            }
-        }
+        if (!weapons)
+            throw std::runtime_error("Duke3D HUD requires the weapon system");
+        const std::int32_t weaponTile = weapons->GetHudTile();
+        if (weaponTile < 0)
+            throw std::runtime_error("Duke3D weapon HUD tile is not configured");
+        const BuildTile *tile = assets->GetTile(static_cast<std::size_t>(weaponTile));
+        if (!tile || tile->width == 0 || tile->height == 0)
+            throw std::runtime_error("Duke3D is missing required weapon ART tile " +
+                                     std::to_string(weaponTile));
+
+        const float targetHeight = std::min(height * 0.48f,
+            static_cast<float>(tile->height) * scale * 2.4f);
+        const float aspect = static_cast<float>(tile->width) /
+            static_cast<float>(tile->height);
+        const float targetWidth = targetHeight * aspect;
+        const float recoil = weapons->GetHudRecoil();
+        view.DrawRotatedTile(static_cast<std::uint32_t>(weaponTile),
+            0, 0, centerX, height - targetHeight * 0.42f + recoil * 18.0f,
+            targetWidth, targetHeight, 0.0f);
 
         DrawTile(view, assets, CrosshairTile, centerX, centerY,
                  scale, 0, 0, 18.0f * scale);

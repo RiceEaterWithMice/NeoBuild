@@ -7,7 +7,8 @@ This folder preserves the available project conversation history, working memory
 - CONVERSATION_ARCHIVE.md — chronological reconstruction of relevant conversations, decisions, questions, and actions.
 - PROJECT_MEMORY.md — retained project context, architecture goals, coding preferences, and cross-project continuity notes.
 - PROGRESS.md — repository milestones, completed work, pull requests, CI results, current branch state, and next actions.
-- RENDERING_INVESTIGATION.md — screenshot observations, source-level findings, renderer fixes in PR #6, and known visual limitations.
+- RENDERING_INVESTIGATION.md — screenshot observations, source-level findings, renderer fixes, performance work, and remaining visual limitations.
+- DUKE3D_MUSIC.md — map-to-MIDI manifest format and music playback integration.
 
 ## Archive coverage and provenance
 
@@ -22,6 +23,8 @@ The notes distinguish changes confirmed in the repository or GitHub, findings in
 - Repository: https://github.com/RiceEaterWithMice/NeoBuild
 - Default branch at archive time: main
 - Main SHA observed during archive preparation: 7aafcbfcd8c988b396557eff090242149f019c0a
+- Main SHA observed during the gameplay-rendering follow-up: 627c0934d955da0886535989f3572b471e33929a
+- Gameplay/rendering follow-up branch: fix/duke3d-runtime-rendering
 - Duke3D rendering fixes: PR #6, open and not merged at archive time.
 - Rendering-fix CI: run 46753238353, successful on all four Windows configurations.
 

@@ -23,23 +23,139 @@ void AppendU32(std::vector<std::uint8_t> &bytes, std::uint32_t value)
         bytes.push_back(static_cast<std::uint8_t>(value >> shift));
 }
 
-bool WriteArtFixture(const std::filesystem::path &path)
+bool WriteBytes(const std::filesystem::path &path,
+                const std::vector<std::uint8_t> &bytes)
 {
-    std::vector<std::uint8_t> bytes;
-    AppendU32(bytes, 1);
-    AppendU32(bytes, 1);
-    AppendU32(bytes, 0);
-    AppendU32(bytes, 0);
-    AppendU16(bytes, 2);
-    AppendU16(bytes, 2);
-    AppendU32(bytes, 0);
-    bytes.insert(bytes.end(), { 1, 2, 3, 4 });
-
     std::ofstream file(path, std::ios::binary | std::ios::trunc);
     if (!file) return false;
     file.write(reinterpret_cast<const char *>(bytes.data()),
-                static_cast<std::streamsize>(bytes.size()));
+               static_cast<std::streamsize>(bytes.size()));
     return file.good();
+}
+
+bool WriteArtFixture(const std::filesystem::path &path)
+{
+    constexpr std::uint32_t TileCount = 2615;
+    std::vector<std::uint8_t> bytes;
+    AppendU32(bytes, 1);
+    AppendU32(bytes, TileCount);
+    AppendU32(bytes, 0);
+    AppendU32(bytes, TileCount - 1);
+
+    for (std::uint32_t tile = 0; tile < TileCount; ++tile)
+        AppendU16(bytes, 2);
+    for (std::uint32_t tile = 0; tile < TileCount; ++tile)
+        AppendU16(bytes, 2);
+    for (std::uint32_t tile = 0; tile < TileCount; ++tile)
+        AppendU32(bytes, 0);
+    for (std::uint32_t tile = 0; tile < TileCount; ++tile)
+        bytes.insert(bytes.end(), { 1, 2, 3, 4 });
+
+    return WriteBytes(path, bytes);
+}
+
+bool WriteTablesFixture(const std::filesystem::path &path)
+{
+    // Sine table, radar angles, fonts, small font, and the 16-level brightness table.
+    return WriteBytes(path, std::vector<std::uint8_t>(8448, 0));
+}
+
+bool WritePaletteFixture(const std::filesystem::path &path)
+{
+    std::vector<std::uint8_t> bytes(768, 32);
+    AppendU16(bytes, 1);
+    bytes.insert(bytes.end(), 256, 0);
+    bytes.insert(bytes.end(), 65536, 0);
+    return WriteBytes(path, bytes);
+}
+
+bool WriteLookupFixture(const std::filesystem::path &path)
+{
+    std::vector<std::uint8_t> bytes = { 2 };
+    for (const std::uint8_t palette : { 21, 23 })
+    {
+        bytes.push_back(palette);
+        bytes.insert(bytes.end(), 256, 0);
+    }
+    return WriteBytes(path, bytes);
+}
+
+bool WriteSoundFixture(const std::filesystem::path &path)
+{
+    std::vector<std::uint8_t> bytes;
+    bytes.insert(bytes.end(), { 'R', 'I', 'F', 'F' });
+    AppendU32(bytes, 38);
+    bytes.insert(bytes.end(), { 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ' });
+    AppendU32(bytes, 16);
+    AppendU16(bytes, 1);
+    AppendU16(bytes, 1);
+    AppendU32(bytes, 11025);
+    AppendU32(bytes, 22050);
+    AppendU16(bytes, 2);
+    AppendU16(bytes, 16);
+    bytes.insert(bytes.end(), { 'd', 'a', 't', 'a' });
+    AppendU32(bytes, 2);
+    AppendU16(bytes, 0);
+    return WriteBytes(path, bytes);
+}
+
+void AppendU16BE(std::vector<std::uint8_t> &bytes, std::uint16_t value)
+{
+    bytes.push_back(static_cast<std::uint8_t>(value >> 8));
+    bytes.push_back(static_cast<std::uint8_t>(value));
+}
+
+void AppendU32BE(std::vector<std::uint8_t> &bytes, std::uint32_t value)
+{
+    bytes.push_back(static_cast<std::uint8_t>(value >> 24));
+    bytes.push_back(static_cast<std::uint8_t>(value >> 16));
+    bytes.push_back(static_cast<std::uint8_t>(value >> 8));
+    bytes.push_back(static_cast<std::uint8_t>(value));
+}
+
+bool WriteMidiFixture(const std::filesystem::path &path)
+{
+    std::vector<std::uint8_t> bytes;
+    bytes.insert(bytes.end(), { 'M', 'T', 'h', 'd' });
+    AppendU32BE(bytes, 6);
+    AppendU16BE(bytes, 0);
+    AppendU16BE(bytes, 1);
+    AppendU16BE(bytes, 480);
+    bytes.insert(bytes.end(), { 'M', 'T', 'r', 'k' });
+    AppendU32BE(bytes, 11);
+    bytes.insert(bytes.end(), {
+        0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20,
+        0, 0xff, 0x2f, 0
+    });
+    return WriteBytes(path, bytes);
+}
+
+bool WriteRequiredManifests(const std::filesystem::path &directory)
+{
+    std::ofstream sounds(directory / "DUKE3D.SOUNDS", std::ios::trunc);
+    if (!sounds) return false;
+    sounds << "enemy_death SMOKE.WAV\n"
+           << "enemy_pain SMOKE.WAV\n"
+           << "player_pain SMOKE.WAV\n"
+           << "kick_fire SMOKE.WAV\n"
+           << "pistol_fire SMOKE.WAV\n"
+           << "shotgun_fire SMOKE.WAV\n"
+           << "chaingun_fire SMOKE.WAV\n"
+           << "rpg_fire SMOKE.WAV\n"
+           << "pipebomb_throw SMOKE.WAV\n"
+           << "shrinker_fire SMOKE.WAV\n"
+           << "devastator_fire SMOKE.WAV\n"
+           << "tripmine_place SMOKE.WAV\n"
+           << "freeze_fire SMOKE.WAV\n"
+           << "expander_fire SMOKE.WAV\n"
+           << "bullet_impact SMOKE.WAV\n"
+           << "explosion SMOKE.WAV\n";
+    if (!sounds.good()) return false;
+
+    std::ofstream music(directory / "DUKE3D.MUSIC", std::ios::trunc);
+    if (!music) return false;
+    music << "E1L1.MAP SMOKE.MID\n";
+    return music.good();
 }
 
 bool WriteMapFixture(const std::filesystem::path &directory)
@@ -116,6 +232,12 @@ int main(int argc, char **argv)
 
     std::filesystem::create_directories(contentPath, error);
     if (error || !WriteArtFixture(contentPath / "TILES000.ART") ||
+        !WriteTablesFixture(contentPath / "TABLES.DAT") ||
+        !WritePaletteFixture(contentPath / "PALETTE.DAT") ||
+        !WriteLookupFixture(contentPath / "LOOKUP.DAT") ||
+        !WriteSoundFixture(contentPath / "SMOKE.WAV") ||
+        !WriteMidiFixture(contentPath / "SMOKE.MID") ||
+        !WriteRequiredManifests(contentPath) ||
         !WriteMapFixture(contentPath) ||
         !WriteManifest(manifestPath, modulePath, contentDirectory))
     {
