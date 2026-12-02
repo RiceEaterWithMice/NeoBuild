@@ -89,9 +89,13 @@ jobs:
       - name: configure, build and test on NetBSD ARM64
         uses: vmactions/netbsd-vm@v1
         with:
+          release: "11"
           arch: aarch64
           prepare: |
-            pkgin -y install cmake ninja
+            export PKG_PATH="https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r | cut -f 1,2 -d.)/All/"
+            pkg_add pkgin
+            export PATH="/usr/pkg/bin:/usr/pkg/sbin:$PATH"
+            pkgin -y install cmake ninja-build
           run: |
             cmake -S src -B src/build/netbsd-arm64 -G Ninja \
               -DCMAKE_BUILD_TYPE=Release \
