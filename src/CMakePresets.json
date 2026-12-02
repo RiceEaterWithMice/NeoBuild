@@ -25,7 +25,7 @@
     {
       "name": "win64-debug",
       "inherits": "windows-base",
-      "displayName": "Duke3DX x64 Debug",
+      "displayName": "Duke3DX x64 debug",
       "architecture": {
         "value": "x64",
         "strategy": "external"
@@ -37,7 +37,7 @@
     {
       "name": "win64-release",
       "inherits": "windows-base",
-      "displayName": "Duke3DX x64 Release",
+      "displayName": "Duke3DX x64 release",
       "architecture": {
         "value": "x64",
         "strategy": "external"
@@ -49,7 +49,7 @@
     {
       "name": "win86-debug",
       "inherits": "windows-base",
-      "displayName": "Duke3DX x86 Debug",
+      "displayName": "Duke3DX x86 debug",
       "architecture": {
         "value": "x86",
         "strategy": "external"
@@ -61,11 +61,159 @@
     {
       "name": "win86-release",
       "inherits": "windows-base",
-      "displayName": "Duke3DX x86 Release",
+      "displayName": "Duke3DX x86 release",
       "architecture": {
         "value": "x86",
         "strategy": "external"
       },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "windows-arm-base",
+      "hidden": true,
+      "inherits": "windows-base",
+      "cacheVariables": {
+        "BUILD_ENGINE_ENABLE_SDL2": "OFF",
+        "BUILD_ENGINE_ENABLE_OPENGL_RENDERER": "OFF",
+        "BUILD_ENGINE_ENABLE_IMGUI": "OFF"
+      }
+    },
+    {
+      "name": "winarm32-debug",
+      "inherits": "windows-arm-base",
+      "displayName": "Duke3DX Windows ARM32 debug",
+      "architecture": {
+        "value": "ARM",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "winarm64-debug",
+      "inherits": "windows-arm-base",
+      "displayName": "Duke3DX Windows ARM64 debug",
+      "architecture": {
+        "value": "ARM64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "winarm32-release",
+      "inherits": "windows-arm-base",
+      "displayName": "Duke3DX Windows ARM32 release",
+      "architecture": {
+        "value": "ARM",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "winarm64-release",
+      "inherits": "windows-arm-base",
+      "displayName": "Duke3DX Windows ARM64 release",
+      "architecture": {
+        "value": "ARM64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "linux-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "BUILD_TESTING": "ON"
+      }
+    },
+    {
+      "name": "linux-x64-release",
+      "inherits": "linux-base",
+      "displayName": "Duke3DX Linux x86_64 Release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "linux-x64-debug",
+      "inherits": "linux-base",
+      "displayName": "Duke3DX Linux x86_64 Debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "linux-arm64-release",
+      "inherits": "linux-base",
+      "displayName": "Duke3DX Linux ARM64 Release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "linux-arm64-debug",
+      "inherits": "linux-base",
+      "displayName": "Duke3DX Linux ARM64 Debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "linux-armhf-release",
+      "inherits": "linux-base",
+      "displayName": "Duke3DX Linux ARM32 Release",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/linux-armhf.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILD_ENGINE_ENABLE_SDL2": "OFF",
+        "BUILD_ENGINE_ENABLE_OPENGL_RENDERER": "OFF",
+        "BUILD_ENGINE_ENABLE_IMGUI": "OFF"
+      }
+    },
+    {
+      "name": "macos-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "BUILD_TESTING": "ON"
+      }
+    },
+    {
+      "name": "macos-arm64-release",
+      "inherits": "macos-base",
+      "displayName": "Duke3DX macOS ARM64 Release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "macos-x64-release",
+      "inherits": "macos-base",
+      "displayName": "Duke3DX macOS x64 Release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }
@@ -87,6 +235,50 @@
     {
       "name": "win86-release",
       "configurePreset": "win86-release"
+    },
+    {
+      "name": "winarm32-debug",
+      "configurePreset": "winarm32-debug"
+    },
+    {
+      "name": "winarm32-release",
+      "configurePreset": "winarm32-release"
+    },
+    {
+      "name": "winarm64-debug",
+      "configurePreset": "winarm64-debug"
+    },
+    {
+      "name": "winarm64-release",
+      "configurePreset": "winarm64-release"
+    },
+    {
+      "name": "linux-x64-release",
+      "configurePreset": "linux-x64-release"
+    },
+    {
+      "name": "linux-x64-debug",
+      "configurePreset": "linux-x64-debug"
+    },
+    {
+      "name": "linux-arm64-release",
+      "configurePreset": "linux-arm64-release"
+    },
+    {
+      "name": "linux-arm64-debug",
+      "configurePreset": "linux-arm64-debug"
+    },
+    {
+      "name": "linux-armhf-release",
+      "configurePreset": "linux-armhf-release"
+    },
+    {
+      "name": "macos-arm64-release",
+      "configurePreset": "macos-arm64-release"
+    },
+    {
+      "name": "macos-x64-release",
+      "configurePreset": "macos-x64-release"
     }
   ]
 }
