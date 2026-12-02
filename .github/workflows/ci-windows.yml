@@ -50,25 +50,23 @@ jobs:
           - arch: arm32
             config: debug
             runner: windows-2022
-            msvc_arch: arm
+            msvc_arch: amd64_arm
             preset: winarm32-debug
             run_tests: false
           - arch: arm32
             config: release
             runner: windows-2022
-            msvc_arch: arm
+            msvc_arch: amd64_arm
             preset: winarm32-release
             run_tests: false
           - arch: arm64
             config: debug
             runner: windows-11-arm
-            msvc_arch: arm64
             preset: winarm64-debug
             run_tests: true
           - arch: arm64
             config: release
             runner: windows-11-arm
-            msvc_arch: arm64
             preset: winarm64-release
             run_tests: true
     steps:
@@ -83,9 +81,44 @@ jobs:
           python-version: '3.x'
 
       - name: setup msvc environment
+        if: matrix.arch != 'arm64'
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: ${{ matrix.msvc_arch }}
+          vsversion: ${{ matrix.arch == 'arm32' && '2022' || '' }}
+          toolset: ${{ matrix.arch == 'arm32' && '14.3' || '' }}
+
+      # The MSVC environment helper targets x64-hosted compilers. Set up the
+      # native ARM64-hosted compiler directly on the ARM64 runner instead.
+      - name: setup native ARM64 msvc environment
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (-not (Test-Path $vswhere)) {
+              throw "vswhere.exe was not found"
+          }
+
+          $vsPath = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath
+          if (-not $vsPath) {
+              throw "Visual Studio ARM64 C++ tools were not found"
+          }
+
+          $devCmd = Join-Path $vsPath 'Common7\Tools\VsDevCmd.bat'
+          $environment = & cmd.exe /d /s /c "`"$devCmd`" -arch=arm64 -host_arch=arm64 && set"
+          if ($LASTEXITCODE -ne 0) {
+              throw "Could not initialize the native ARM64 MSVC environment"
+          }
+
+          foreach ($line in $environment) {
+              $separator = $line.IndexOf('=')
+              if ($separator -le 0) {
+                  continue
+              }
+              $name = $line.Substring(0, $separator)
+              $value = $line.Substring($separator + 1)
+              Add-Content -Path $env:GITHUB_ENV -Value "$name=$value"
+          }
 
       - name: configure
         working-directory: src
