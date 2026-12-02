@@ -144,6 +144,33 @@
       }
     },
     {
+      "name": "linux-x86-cross-base",
+      "hidden": true,
+      "inherits": "linux-base",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/linux-i386.cmake",
+      "cacheVariables": {
+        "BUILD_ENGINE_ENABLE_SDL2": "OFF",
+        "BUILD_ENGINE_ENABLE_OPENGL_RENDERER": "OFF",
+        "BUILD_ENGINE_ENABLE_IMGUI": "OFF"
+      }
+    },
+    {
+      "name": "linux-x86-debug",
+      "inherits": "linux-x86-cross-base",
+      "displayName": "Duke3DX Linux i686 Debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "linux-x86-release",
+      "inherits": "linux-x86-cross-base",
+      "displayName": "Duke3DX Linux i686 Release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
       "name": "linux-x64-release",
       "inherits": "linux-base",
       "displayName": "Duke3DX Linux x86_64 Release",
@@ -251,6 +278,14 @@
     {
       "name": "winarm64-release",
       "configurePreset": "winarm64-release"
+    },
+    {
+      "name": "linux-x86-debug",
+      "configurePreset": "linux-x86-debug"
+    },
+    {
+      "name": "linux-x86-release",
+      "configurePreset": "linux-x86-release"
     },
     {
       "name": "linux-x64-release",
