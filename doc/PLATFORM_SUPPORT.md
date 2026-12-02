@@ -12,6 +12,7 @@ This document describes the intended platform matrix and exactly what CI compile
 | Windows | x86_64 | Native build and tests | SDL2 / OpenGL |
 | Windows | ARM32 | Compile-only with the VS 2022 v143 toolset | Headless |
 | Windows | ARM64 | Native ARM64 build and tests | Headless |
+| Linux | x86 (i686) | Cross-compile and run Debug/Release tests through QEMU user mode | Headless |
 | Linux | x86_64 | Native Debug and Release builds and tests | SDL2 / OpenGL |
 | Linux | ARM32 (armhf / ARMv7) | Cross-compile and run tests through QEMU user mode | Headless |
 | Linux | ARM64 | Native Debug and Release builds and tests | SDL2 / OpenGL |
@@ -24,7 +25,7 @@ This document describes the intended platform matrix and exactly what CI compile
 
 ARM32 is not a supported macOS target. macOS CI therefore covers the two 64-bit architectures that Apple provides on its current hosted runners. Windows ARM32 is retained as a compatibility target, but the current workflow compiles it without attempting to execute ARM32 binaries on an x64 runner. Microsoft removed ARM32-targeting support from the VS 2026 toolchain; the Windows ARM32 jobs deliberately use the VS 2022 hosted image and v143 tools.
 
-Linux ARM32 uses Ubuntu's GNU `arm-linux-gnueabihf` cross compiler and `qemu-arm` user mode. The compiler supplies its own multiarch library search paths; the toolchain must not pass that same directory again as `--sysroot`. This executes the same CTest targets under emulation instead of treating a successful link as a test pass.
+Linux x86 uses Ubuntu's GNU `i686-linux-gnu` cross compiler and `qemu-i386` user mode. Both Debug and Release configurations execute their CTest binaries under QEMU. The x86 cross build is headless because the hosted x64 runner does not install a complete set of 32-bit SDL2/OpenGL development libraries. Linux ARM32 uses Ubuntu's GNU `arm-linux-gnueabihf` cross compiler and `qemu-arm` user mode. The compiler supplies its own multiarch library search paths; the toolchain must not pass that same directory again as `--sysroot`. This executes the same CTest targets under emulation instead of treating a successful link as a test pass.
 
 The BSD VM jobs validate the POSIX runtime, filesystem, dynamic loader and socket code on those operating systems. They currently run headless: SDL2 and OpenGL are disabled in those jobs so the OS/CPU port is not conflated with graphics-driver availability.
 
@@ -38,13 +39,14 @@ Run presets from the `src/` directory:
 | `win64-debug`, `win64-release` | Windows x86_64 |
 | `winarm32-debug`, `winarm32-release` | Windows ARM32 (VS 2022 v143) |
 | `winarm64-debug`, `winarm64-release` | Windows ARM64 |
+| `linux-x86-debug`, `linux-x86-release` | Linux i686 (32-bit x86) cross build and QEMU test |
 | `linux-x64-debug`, `linux-x64-release` | Linux x86_64 |
 | `linux-arm64-debug`, `linux-arm64-release` | Linux ARM64 |
 | `linux-armhf-release` | Linux ARM32 cross build and QEMU test |
 | `macos-x64-release` | macOS Intel |
 | `macos-arm64-release` | macOS Apple silicon |
 
-The Linux ARM32 preset uses `src/cmake/toolchains/linux-armhf.cmake`. Install `g++-arm-linux-gnueabihf` and `qemu-user` before configuring that preset.
+The Linux x86 presets use `src/cmake/toolchains/linux-i386.cmake`; install `g++-i686-linux-gnu` and `qemu-user` before configuring them. The Linux ARM32 preset uses `src/cmake/toolchains/linux-armhf.cmake`. Install `g++-arm-linux-gnueabihf` and `qemu-user` before configuring that preset.
 
 ## Platform identity API
 
@@ -65,6 +67,6 @@ ELF builds use `$ORIGIN` for engine and game-module relative library paths. macO
 - CI compilation does not prove that graphics drivers, audio devices, input devices or a desktop session work on every CPU/OS combination.
 - Windows ARM32 is build-only in hosted CI; its tests are not run.
 - macOS ARM32 is not a target.
-- Linux ARM32 tests are run under QEMU user-mode emulation, not on physical ARM hardware.
+- Linux x86 and ARM32 tests are run under QEMU user-mode emulation, not on physical target hardware.
 - The BSD ARM64 jobs use virtual machines and test the headless build; no BSD desktop renderer is claimed.
 - The bundled Windows SDL2 import libraries are x86/x64 only. ARM Windows presets disable SDL2/OpenGL until an ARM-native SDL2 binary dependency is added or built.
