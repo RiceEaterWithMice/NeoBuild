@@ -108,7 +108,7 @@ The ABI is intentionally a C++ ABI after the single C-linkage bootstrap symbol. 
 
 ### Audio module
 
-`BuildAudio` is owned by `BuildEngine` like every other module and is initialized with the engine. It splits into `BuildSound` (decoded, immutable sample data and decoders), `BuildAudioBackend` (device output; null and SDL2 implementations), `BuildAudio` (voices, mixer, pan/pitch/reverb, `Render()`) and `BuildMusic` (MIDI sequencer and synthesizer). The backend thread calls `Render()`; one mutex guards the voice list; completion callbacks are queued and run from `Update()` on the game thread. Games reach it only through `BuildGameImports::audio`.
+`BuildAudio` is owned by `BuildEngine` like every other module and is initialized with the engine. It splits into `BuildSound` (decoded, immutable sample data and decoders), `BuildAudioBackend` (device output; null and SDL2 implementations), `BuildAudio` (voices, mixer, pan/pitch/reverb, `Render()`) and `BuildMusic` (MIDI sequencer and FluidSynth-backed MIDI sequencer). The backend thread calls `Render()`; one mutex guards the voice list; completion callbacks are queued and run from `Update()` on the game thread. Games reach it only through `BuildGameImports::audio`.
 
 ### Editor
 
