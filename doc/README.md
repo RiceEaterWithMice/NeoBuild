@@ -37,3 +37,5 @@ The notes distinguish changes confirmed in the repository or GitHub, findings in
 The archive was originally introduced by PR #7 and is already merged. Later documentation updates extend the history and technical handoff.
 
 For future work, update the relevant document whenever a significant decision, implementation, regression, test result, or remaining limitation changes.
+
+- FLUIDESYNTH_CI_FIX_2026-12-02.md — diagnosis of the FluidSynth settings return-code regression, the regression-test correction, and BSD ARM64 package requirements.
