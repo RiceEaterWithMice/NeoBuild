@@ -84,9 +84,15 @@ int main(int argc, char **argv)
         }
 
         BuildEngine engine;
+        if (!engine.ConfigureRenderer(nullptr))
+        {
+            std::cerr << "Could not disable the renderer for the headless shareware test\n";
+            result = 5;
+            break;
+        }
         if (!engine.Initialize())
         {
-            std::cerr << "BuildEngine initialization failed for " << mapName << '\n';
+            std::cerr << "Headless BuildEngine initialization failed for " << mapName << '\n';
             result = 5;
             break;
         }
