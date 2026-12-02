@@ -13,9 +13,11 @@ shareware mode. Synthetic smoke coverage includes both explicit registered
 and shareware configurations, and gameplay tests cover both menu paths.
 
 The screenshot and source parity checklist is in
-[`DUKE3D_PARITY_AUDIT.md`](DUKE3D_PARITY_AUDIT.md). It records menu, credits,
-Help, options, intro and gameplay discrepancies plus major remaining gaps in
-CON compatibility, actor/player behavior, HUD, renderer, audio, Atomic ANM
+[`DUKE3D_PARITY_AUDIT.md`](DUKE3D_PARITY_AUDIT.md). The audit parses the
+4,020,909-byte source ZIP (426 entries) and verifies archive CRC32 identity
+against 12 key source/licensing files. It records menu, credits, Help, options,
+intro and gameplay discrepancies plus major remaining gaps in CON
+compatibility, actor/player behavior, HUD, renderer, audio, Atomic ANM
 playback, save/demo compatibility and multiplayer. No 1:1 parity claim is made.
 Original game assets remain separate; the licensing boundary is documented in
 `src/Games/Duke3D/LICENSING.md`.

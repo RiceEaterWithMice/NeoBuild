@@ -23,11 +23,31 @@ shareware `DEFS.CON` and `USER.CON`. This is not clean-room development:
 original source was read. No original C file, CON script, map, ART, sound or
 music asset is included by this audit.
 
-The source ZIP itself was identified in the repository but was not extracted
-byte-for-byte during this session. Source-level comparison was cross-checked
-against the public v1.5 source mirror; no ZIP checksum or exact archive-tree
-equivalence is claimed. Repeat a byte-level archive comparison when the ZIP
-can be staged in the project workspace.
+The ZIP was retrieved through the repository connector and its central
+directory was parsed: 4,020,909 bytes and 426 entries. The uncompressed size
+and CRC32 of the following archive entries match the corresponding public
+v1.5 source-mirror files exactly:
+
+| Archive entry | Uncompressed bytes | CRC32 |
+| --- | ---: | --- |
+| `README.TXT` | 10,691 | `92ee2101` |
+| `GNU.TXT` | 14,882 | `504bd29d` |
+| `source/MENUES.C` | 118,347 | `8688a2db` |
+| `source/GAME.C` | 306,613 | `39af4177` |
+| `source/GAMEDEF.C` | 92,658 | `a252ebb2` |
+| `source/ACTORS.C` | 239,354 | `4cdf9217` |
+| `source/PLAYER.C` | 139,111 | `367310fa` |
+| `source/PREMAP.C` | 40,328 | `e8269299` |
+| `source/SECTOR.C` | 97,593 | `b2ac3024` |
+| `source/SOUNDS.C` | 16,046 | `0396edb7` |
+| `source/DUKE3D.H` | 15,543 | `fbff1b5a` |
+| `source/SOUNDEFS.H` | 36,534 | `3f3ac59f` |
+
+This verifies the content identity of the key source and licensing files used
+for the comparison. The archive's 426 entry names and metadata were inspected,
+but every unrelated tool, object/library and audio-library entry was not
+inflated or audited. No claim is made that every file in the archive is
+relevant to the game module.
 
 ## Edition selection
 
