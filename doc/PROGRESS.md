@@ -204,11 +204,11 @@ The latest screenshot directory was rechecked on 2026-12-01. The gameplay captur
 
 ### Validation status and limitations
 
-- Source changes are committed to fix/duke3d-runtime-rendering; they are not yet merged to main.
+- Source changes from fix/duke3d-runtime-rendering were merged into main via PR #8 on 2026-12-02. The validated PR head was 97ab83746c2847b40e5cae6d904f54579a621b7e; the squash merge is 8db7eba3edb878c9ad3116122c00c13c9eca1b0b.
 - The branch has not been built or run against the user's original GRP/ART/MIDI files in this session. No new FPS number or visual improvement is claimed.
 - The screenshots do not identify which MIDI file belongs to each map, so no soundtrack mapping was guessed. The new manifest mechanism needs the user's actual MIDI paths.
 - The renderer still is not a complete reproduction of the original BUILD renderer. Sprite projection, slope/rotation/relative-alignment UV rules, portal clipping edge cases, and full ART HUD tile mapping still need runtime comparison.
-- PR #6 remains open and is not merged; this branch carries its source-level UV/sky corrections forward on top of the current main commit, together with the new work.
+- PR #6 remains a separate open PR, but its source-level UV/sky corrections were carried into the follow-up and are now present on main through PR #8. PR #6 itself has not been merged.
 
 
 ## Strict Duke3D asset policy follow-up
