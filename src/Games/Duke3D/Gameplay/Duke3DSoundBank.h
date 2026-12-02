@@ -38,7 +38,7 @@ public:
                 Shutdown();
                 return false;
             }
-        } else if (!LoadLegacySharewareSounds(error))
+        } else if (!LoadLegacyUserSounds(error))
         {
             Shutdown();
             return false;
@@ -214,7 +214,7 @@ private:
         return true;
     }
 
-    bool LoadLegacySharewareSounds(std::string *error)
+    bool LoadLegacyUserSounds(std::string *error)
     {
         std::vector<std::uint8_t> data;
         if (!ReadAsset("USER.CON", data))
