@@ -31,7 +31,8 @@ public:
         fileSystem_ = imports.fileSystem;
 
         std::vector<std::uint8_t> data;
-        if (ReadAsset("DUKE3D.SOUNDS", data))
+        const bool hasSoundManifest = ReadAsset("DUKE3D.SOUNDS", data);
+        if (hasSoundManifest)
         {
             if (!LoadSoundManifest(data, error))
             {
@@ -49,7 +50,7 @@ public:
             Shutdown();
             return false;
         }
-        LoadLegacyMenuSounds();
+        if (!hasSoundManifest) LoadLegacyMenuSounds();
         LoadLegacySoundNumbers();
         if (error) error->clear();
         return true;
@@ -182,7 +183,6 @@ public:
             return false;
         }
 
-        audio_->Music().SetVolume(128);
         std::string musicError;
         if (!audio_->Music().Play(data.data(), data.size(), true, &musicError))
         {
@@ -236,26 +236,32 @@ private:
 
     void LoadLegacyMenuSounds()
     {
-        std::vector<std::uint8_t> user;
-        if (!audio_ || !ReadAsset("USER.CON", user)) return;
+        if (!audio_) return;
 
         std::unordered_map<std::string, std::string> definitions;
-        std::istringstream input(std::string(user.begin(), user.end()));
-        std::string line;
-        while (std::getline(input, line))
+        static constexpr const char *DefinitionFiles[] = { "DEFS.CON", "USER.CON" };
+        for (const char *definitionFile : DefinitionFiles)
         {
-            const std::size_t comment = line.find("//");
-            if (comment != std::string::npos) line.erase(comment);
-            const std::size_t hash = line.find('#');
-            if (hash != std::string::npos) line.erase(hash);
+            std::vector<std::uint8_t> data;
+            if (!ReadAsset(definitionFile, data)) continue;
 
-            std::istringstream row(line);
-            std::string command;
-            std::string name;
-            std::string path;
-            if (!(row >> command >> name >> path)) continue;
-            if (UpperCopy(command) != "DEFINESOUND" || !IsSafeAssetPath(path)) continue;
-            definitions[UpperCopy(name)] = path;
+            std::istringstream input(std::string(data.begin(), data.end()));
+            std::string line;
+            while (std::getline(input, line))
+            {
+                const std::size_t comment = line.find("//");
+                if (comment != std::string::npos) line.erase(comment);
+                const std::size_t hash = line.find('#');
+                if (hash != std::string::npos) line.erase(hash);
+
+                std::istringstream row(line);
+                std::string command;
+                std::string name;
+                std::string path;
+                if (!(row >> command >> name >> path)) continue;
+                if (UpperCopy(command) != "DEFINESOUND" || !IsSafeAssetPath(path)) continue;
+                definitions[UpperCopy(name)] = path;
+            }
         }
 
         struct MenuSoundAlias

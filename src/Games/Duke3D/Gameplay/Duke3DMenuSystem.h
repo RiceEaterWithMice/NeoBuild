@@ -52,12 +52,14 @@ public:
         MenuMoveSound = 1u << 0,
         MenuConfirmSound = 1u << 1,
         MenuBackSound = 1u << 2,
-        IntroExplosionSound = 1u << 3,
-        IntroFlyBySound = 1u << 4,
-        IntroFinishSound = 1u << 5,
-        IntroDrealmsPalette = 1u << 6,
-        IntroTitlePalette = 1u << 7,
-        IntroRestorePalette = 1u << 8
+        IntroExplosionFirstSound = 1u << 3,
+        IntroExplosionSecondSound = 1u << 4,
+        IntroFlyBySound = 1u << 5,
+        IntroExplosionFinalSound = 1u << 6,
+        IntroFinishSound = 1u << 7,
+        IntroDrealmsPalette = 1u << 8,
+        IntroTitlePalette = 1u << 9,
+        IntroRestorePalette = 1u << 10
     };
 
     // The episode list comes from DUKE3D.EPISODE. Without that file, the game

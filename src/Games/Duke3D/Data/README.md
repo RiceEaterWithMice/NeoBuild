@@ -21,12 +21,15 @@ default or text-only artwork:
   frames and edition-specific weapon sounds are optional when absent from an
   edition; unavailable weapon presentations are disabled individually.
 
-When `DUKE3D.SOUNDS` is absent, the module reads the `definesound` entries in
-`USER.CON` and resolves the original VOC filenames inside the GRP. This also
-recognizes Atomic Edition's `CAT_FIRE` and `EXPANDERSHOOT` definitions. The
-engine accepts both Creative VOC and uncompressed PCM WAV files. A custom
-`DUKE3D.SOUNDS` manifest overrides this legacy discovery and must define the
-core aliases used by the module.
+When `DUKE3D.SOUNDS` is absent, the module reads core sound definitions from
+`USER.CON` and original menu/intro effects from both `DEFS.CON` and
+`USER.CON`, then resolves their VOC files inside the GRP. This also recognizes
+Atomic Edition's `CAT_FIRE` and `EXPANDERSHOOT` definitions. The engine
+accepts both Creative VOC and uncompressed PCM WAV files. A custom
+`DUKE3D.SOUNDS` manifest overrides legacy discovery and must define the core
+aliases used by the module. Add `menu_move`, `menu_confirm`, `menu_back`,
+`intro_bomb`, `intro_flyby` and `intro_finish` to that manifest to retain the
+stock menu and title-intro effects.
 
 When `DUKE3D.MUSIC` is absent, the module automatically uses the original
 Episode 1 assignments for `E1L1.MAP` through `E1L6.MAP` when those MIDI files

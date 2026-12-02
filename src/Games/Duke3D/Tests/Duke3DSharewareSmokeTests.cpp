@@ -113,8 +113,8 @@ int main(int argc, char **argv)
         BuildGame *game = module.GetGame();
 
         const std::uint32_t requiredMenuTiles[] = {
-            2456, 2457, 2492, 2493, 2497, 2498, 2499, 2813,
-            2930, 2940, 3007, 3022, 3072, 3104
+            1141, 2456, 2457, 2492, 2493, 2497, 2498, 2499, 2813,
+            2930, 2940, 3007, 3022, 3072, 3104, 3270, 3271, 3272, 3273
         };
         for (const std::uint32_t tileIndex : requiredMenuTiles)
         {
@@ -127,6 +127,20 @@ int main(int argc, char **argv)
                 result = 7;
                 break;
             }
+        }
+        if (result == 0 &&
+            (!engine.GetImports().palette->GetAlternatePalette(2) ||
+             !engine.GetImports().palette->GetAlternatePalette(3)))
+        {
+            std::cerr << "Shareware title palettes are missing from LOOKUP.DAT\n";
+            result = 7;
+        }
+        if (result == 0 &&
+            (!engine.GetImports().audio ||
+             !engine.GetImports().audio->Music().IsPlaying()))
+        {
+            std::cerr << "The shareware title MIDI did not start\n";
+            result = 8;
         }
         if (result != 0)
         {
@@ -141,6 +155,24 @@ int main(int argc, char **argv)
         for (int frame = 0; frame < 61; ++frame)
             game->Update(0.25); // Let the shareware intro reach the main menu.
         game->Render(introFrame); // Draw the Duke logo, font glyphs and menu cursor.
+
+        engine.GetImports().audio->StopAll();
+        BuildInputEvent menuDown;
+        menuDown.type = BuildInputEventType::KeyDown;
+        menuDown.key = BuildKey::Down;
+        game->HandleInput(menuDown);
+        if (engine.GetImports().audio->GetActiveVoiceCount() == 0)
+        {
+            std::cerr << "The shareware main menu did not play its navigation sound\n";
+            module.Unload();
+            engine.Shutdown();
+            result = 9;
+            break;
+        }
+        BuildInputEvent menuUp;
+        menuUp.type = BuildInputEventType::KeyDown;
+        menuUp.key = BuildKey::Up;
+        game->HandleInput(menuUp);
 
         PressEnter(*game); // Main menu: New Game.
         PressEnter(*game); // Episode list: the selected shareware map.
@@ -158,7 +190,8 @@ int main(int argc, char **argv)
 
         const BuildWorld &world = engine.GetWorld();
         if (quitRequested || world.mapName.empty() || world.mapName != mapName ||
-            world.sectors.empty() || world.walls.empty())
+            world.sectors.empty() || world.walls.empty() ||
+            !engine.GetImports().audio->Music().IsPlaying())
         {
             std::cerr << "Shareware module startup failed for " << mapName
                       << " (loaded map='" << world.mapName << "', quit="

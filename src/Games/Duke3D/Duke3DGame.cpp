@@ -822,7 +822,11 @@ void Duke3DGame::PlayMenuSounds() noexcept
         sounds_.Play("menu_confirm");
     if ((events & Duke3DMenuSystem::MenuBackSound) != 0)
         sounds_.Play("menu_back");
-    if ((events & Duke3DMenuSystem::IntroExplosionSound) != 0)
+    if ((events & Duke3DMenuSystem::IntroExplosionFirstSound) != 0)
+        sounds_.Play("intro_bomb");
+    if ((events & Duke3DMenuSystem::IntroExplosionSecondSound) != 0)
+        sounds_.Play("intro_bomb");
+    if ((events & Duke3DMenuSystem::IntroExplosionFinalSound) != 0)
         sounds_.Play("intro_bomb");
     if ((events & Duke3DMenuSystem::IntroFlyBySound) != 0)
         sounds_.Play("intro_flyby");

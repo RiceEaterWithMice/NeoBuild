@@ -1256,7 +1256,9 @@ static void TestGameFlowAndMenu()
     menu.Update(8.2);
     Require(!menu.IsIntroActive(), "the title intro ends after its complete sequence");
     const std::uint32_t introEvents = menu.ConsumeEvents();
-    Require((introEvents & Duke3DMenuSystem::IntroExplosionSound) != 0 &&
+    Require((introEvents & Duke3DMenuSystem::IntroExplosionFirstSound) != 0 &&
+                (introEvents & Duke3DMenuSystem::IntroExplosionSecondSound) != 0 &&
+                (introEvents & Duke3DMenuSystem::IntroExplosionFinalSound) != 0 &&
                 (introEvents & Duke3DMenuSystem::IntroFlyBySound) != 0 &&
                 (introEvents & Duke3DMenuSystem::IntroFinishSound) != 0,
             "the title reveal schedules the original timed sound cues");

@@ -268,13 +268,13 @@ void Duke3DMenuSystem::Update(double deltaSeconds) noexcept
         introElapsedSeconds_ >= RealmsIntroDuration)
         pendingEvents_ |= IntroTitlePalette;
     if (previousTime < firstExplosion && introElapsedSeconds_ >= firstExplosion)
-        pendingEvents_ |= IntroExplosionSound;
+        pendingEvents_ |= IntroExplosionFirstSound;
     if (previousTime < secondExplosion && introElapsedSeconds_ >= secondExplosion)
-        pendingEvents_ |= IntroExplosionSound;
+        pendingEvents_ |= IntroExplosionSecondSound;
     if (previousTime < flyBy && introElapsedSeconds_ >= flyBy)
         pendingEvents_ |= IntroFlyBySound;
     if (previousTime < finalExplosion && introElapsedSeconds_ >= finalExplosion)
-        pendingEvents_ |= IntroExplosionSound;
+        pendingEvents_ |= IntroExplosionFinalSound;
 
     if (introElapsedSeconds_ >= IntroDuration)
     {
@@ -790,11 +790,10 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
         DrawMenuTile(view, assets, DukeLogoTile, centerX, y(28.0f), scale);
         if (HasMenuTile(assets, PlutoMenuTile))
         {
-            const float angle = static_cast<float>(
-                std::sin(animationTimeSeconds_ * 2.0 * Pi * 0.9375) * 8.0 *
-                (2.0 * Pi / 2048.0));
+            const std::int8_t shade = static_cast<std::int8_t>(std::lround(
+                std::sin(animationTimeSeconds_ * 2.0 * Pi * 0.9375) * 8.0));
             DrawMenuTile(view, assets, PlutoMenuTile, x(260.0f), y(36.0f),
-                         scale, angle);
+                         scale, 0.0f, shade);
         }
     } else
     {
