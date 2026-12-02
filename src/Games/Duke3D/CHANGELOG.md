@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.4.1 – edition-specific weapon audio
+
+- Map the Atomic Edition `CAT_FIRE` and `EXPANDERSHOOT` definitions to the
+  Freeze Ray/Devastator and Expander aliases respectively when loading legacy
+  `USER.CON` sound definitions.
+- Treat a missing default weapon sound as an unavailable weapon for that data
+  edition instead of aborting gameplay initialization. Explicit weapon visual
+  definitions that require a missing sound still fail with a clear diagnostic.
+- Add a module smoke fixture that omits Atomic-only Freeze Ray and Expander
+  sound aliases, reproducing the retail-edition initialization path.
+
 ## 2.4.0 – shareware data compatibility
 
 - Made the Plutonium Pak menu badge optional so the original shareware ART set

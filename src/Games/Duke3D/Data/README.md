@@ -17,12 +17,13 @@ default or text-only artwork:
   with every required WAV/VOC file referenced by its aliases.
 - The selected map and every non-empty ART image referenced by its sectors,
   walls and sprites.
-- The required menu and HUD ART tiles. The Plutonium Pak badge and weapon-view
-  frames are optional when absent from an edition; unavailable weapon views
-  disable only the corresponding weapon presentation.
+- The required menu and HUD ART tiles. The Plutonium Pak badge, weapon-view
+  frames and edition-specific weapon sounds are optional when absent from an
+  edition; unavailable weapon presentations are disabled individually.
 
 When `DUKE3D.SOUNDS` is absent, the module reads the `definesound` entries in
-`USER.CON` and resolves the stock shareware VOC filenames inside the GRP. The
+`USER.CON` and resolves the original VOC filenames inside the GRP. This also
+recognizes Atomic Edition's `CAT_FIRE` and `EXPANDERSHOOT` definitions. The
 engine accepts both Creative VOC and uncompressed PCM WAV files. A custom
 `DUKE3D.SOUNDS` manifest overrides this legacy discovery and must define the
 core aliases used by the module.

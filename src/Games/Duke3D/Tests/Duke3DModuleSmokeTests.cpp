@@ -131,8 +131,33 @@ bool WriteMidiFixture(const std::filesystem::path &path)
     return WriteBytes(path, bytes);
 }
 
-bool WriteRequiredManifests(const std::filesystem::path &directory)
+bool WriteLegacyUserCon(const std::filesystem::path &directory)
 {
+    std::ofstream user(directory / "USER.CON", std::ios::trunc);
+    if (!user) return false;
+    user << "definesound PIG_DYING SMOKE.WAV 0 0 0 0 0\n"
+         << "definesound PIG_PAIN SMOKE.WAV 0 0 0 0 0\n"
+         << "definesound DUKE_LAND_HURT SMOKE.WAV 0 0 0 0 0\n"
+         << "definesound KICK_HIT SMOKE.WAV 0 0 0 0 0\n"
+         << "definesound PISTOL_FIRE SMOKE.WAV 0 0 0 0 0\n"
+         << "definesound SHOTGUN_FIRE SMOKE.WAV 0 0 0 0 0\n"
+         << "definesound CHAINGUN_FIRE SMOKE.WAV 0 0 0 0 0\n"
+         << "definesound RPG_SHOOT SMOKE.WAV 0 0 0 0 0\n"
+         << "definesound PIPEBOMB_BOUNCE SMOKE.WAV 0 0 0 0 0\n"
+         << "definesound SHRINKER_FIRE SMOKE.WAV 0 0 0 0 0\n"
+         << "definesound CAT_FIRE SMOKE.WAV 0 0 0 0 0\n"
+         << "definesound LASERTRIP_ONWALL SMOKE.WAV 0 0 0 0 0\n"
+         << "definesound PISTOL_BODYHIT SMOKE.WAV 0 0 0 0 0\n"
+         << "definesound RPG_EXPLODE SMOKE.WAV 0 0 0 0 0\n"
+         << "definesound EXPANDERSHOOT SMOKE.WAV 0 0 0 0 0\n";
+    return user.good();
+}
+
+bool WriteRequiredManifests(const std::filesystem::path &directory,
+                            bool useLegacyUserCon)
+{
+    if (useLegacyUserCon)
+        return WriteLegacyUserCon(directory);
     std::ofstream sounds(directory / "DUKE3D.SOUNDS", std::ios::trunc);
     if (!sounds) return false;
     sounds << "enemy_death SMOKE.WAV\n"
@@ -147,8 +172,9 @@ bool WriteRequiredManifests(const std::filesystem::path &directory)
            << "shrinker_fire SMOKE.WAV\n"
            << "devastator_fire SMOKE.WAV\n"
            << "tripmine_place SMOKE.WAV\n"
-           << "freeze_fire SMOKE.WAV\n"
-           << "expander_fire SMOKE.WAV\n"
+           // The synthetic 1.3D-style fixture intentionally omits Atomic-only
+           // Freeze Ray and Expander sounds. Their unavailable weapon slots must
+           // not prevent the module from initializing.
            << "bullet_impact SMOKE.WAV\n"
            << "explosion SMOKE.WAV\n";
     if (!sounds.good()) return false;
@@ -210,9 +236,11 @@ bool WriteManifest(const std::filesystem::path &path,
 
 int main(int argc, char **argv)
 {
-    if (argc != 2)
+    const bool useLegacyUserCon = argc == 3 &&
+        std::string(argv[2]) == "--legacy-user-con";
+    if (argc != 2 && !useLegacyUserCon)
     {
-        std::cerr << "Usage: duke3d_module_smoke_tests <Duke3DGame-module>\n";
+        std::cerr << "Usage: duke3d_module_smoke_tests <Duke3DGame-module> [--legacy-user-con]\n";
         return 2;
     }
 
@@ -238,7 +266,7 @@ int main(int argc, char **argv)
         !WriteLookupFixture(contentPath / "LOOKUP.DAT") ||
         !WriteSoundFixture(contentPath / "SMOKE.WAV") ||
         !WriteMidiFixture(contentPath / "SMOKE.MID") ||
-        !WriteRequiredManifests(contentPath) ||
+        !WriteRequiredManifests(contentPath, useLegacyUserCon) ||
         !WriteMapFixture(contentPath) ||
         !WriteManifest(manifestPath, modulePath, contentDirectory))
     {
@@ -267,6 +295,8 @@ int main(int argc, char **argv)
         return 4;
     }
 
-    std::cout << "Duke3D module loaded, ran four headless frames and shut down cleanly\n";
+    std::cout << "Duke3D module loaded with "
+              << (useLegacyUserCon ? "legacy USER.CON audio" : "a DUKE3D.SOUNDS manifest")
+              << ", ran four headless frames and shut down cleanly\n";
     return 0;
 }

@@ -38,7 +38,7 @@ public:
                 Shutdown();
                 return false;
             }
-        } else if (!LoadLegacySharewareSounds(error))
+        } else if (!LoadLegacyUserSounds(error))
         {
             Shutdown();
             return false;
@@ -214,7 +214,7 @@ private:
         return true;
     }
 
-    bool LoadLegacySharewareSounds(std::string *error)
+    bool LoadLegacyUserSounds(std::string *error)
     {
         std::vector<std::uint8_t> data;
         if (!ReadAsset("USER.CON", data))
@@ -266,7 +266,9 @@ private:
             { "pipebomb_throw", "PIPEBOMB_BOUNCE", true },
             { "shrinker_fire", "SHRINKER_FIRE", false },
             { "devastator_fire", "CAT_FIRE", false },
-            { "tripmine_place", "LASERTRIP_ARMING", false },
+            { "tripmine_place", "LASERTRIP_ONWALL", false },
+            { "freeze_fire", "CAT_FIRE", false },
+            { "expander_fire", "EXPANDERSHOOT", false },
             { "bullet_impact", "PISTOL_BODYHIT", true },
             { "explosion", "RPG_EXPLODE", true }
         };

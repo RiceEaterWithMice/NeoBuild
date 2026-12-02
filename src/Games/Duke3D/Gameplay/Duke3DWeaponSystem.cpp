@@ -128,9 +128,19 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
                 ? defaultSound : visual.fireSound;
             if (!sounds_->HasSound(soundName))
             {
-                std::cerr << "Duke3D: missing required weapon sound alias '"
-                          << soundName << "'\n";
-                return false;
+                if (visualOverrides_[index])
+                {
+                    std::cerr << "Duke3D: configured weapon sound alias '"
+                              << soundName << "' is missing\n";
+                    return false;
+                }
+
+                std::cerr << "Duke3D: disabling " << soundName
+                          << " weapon presentation; this sound is not available in this edition\n";
+                visual.idleTile = -1;
+                visual.fireTile = -1;
+                visual.projectileTile = -1;
+                visual.impactTile = -1;
             }
         }
     }
