@@ -1,0 +1,94 @@
+name: build-linux
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: linux-${{ matrix.arch }}-${{ matrix.config }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            config: debug
+            runner: ubuntu-24.04
+            preset: linux-x64-debug
+            arm32: false
+          - arch: x64
+            config: release
+            runner: ubuntu-24.04
+            preset: linux-x64-release
+            arm32: false
+          - arch: arm64
+            config: debug
+            runner: ubuntu-24.04-arm
+            preset: linux-arm64-debug
+            arm32: false
+          - arch: arm64
+            config: release
+            runner: ubuntu-24.04-arm
+            preset: linux-arm64-release
+            arm32: false
+          - arch: arm32
+            config: release
+            runner: ubuntu-24.04
+            preset: linux-armhf-release
+            arm32: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install native build dependencies
+        if: matrix.arm32 == false
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libsdl2-dev libgl1-mesa-dev libglu1-mesa-dev
+
+      - name: install ARM32 cross compiler and emulator
+        if: matrix.arm32
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build g++-arm-linux-gnueabihf qemu-user
+
+      - name: print target information
+        run: |
+          uname -a
+          cmake --version
+          ninja --version
+          g++ --version
+
+      - name: configure
+        working-directory: src
+        run: cmake --preset ${{ matrix.preset }}
+
+      - name: build
+        working-directory: src
+        run: cmake --build --preset ${{ matrix.preset }} --parallel 4
+
+      - name: test
+        working-directory: src
+        run: |
+          ctest --test-dir "build/${{ matrix.preset }}" --timeout 180 --stop-on-failure -V --output-on-failure
+
+      - name: upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-linux-${{ matrix.arch }}-${{ matrix.config }}
+          path: |
+            src/build/${{ matrix.preset }}/Testing/Temporary/LastTest.log
+            src/build/${{ matrix.preset }}/CMakeFiles/CMakeOutput.log
+            src/build/${{ matrix.preset }}/CMakeFiles/CMakeError.log
+          if-no-files-found: ignore
+          retention-days: 7
