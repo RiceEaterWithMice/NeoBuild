@@ -1,6 +1,6 @@
 # Build digest
 
-commit: 876c632f2309
+commit: e7b4d5e8b71e
 
 - windows-x64-debug: success
 - windows-x64-release: success
