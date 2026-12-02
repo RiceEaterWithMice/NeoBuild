@@ -1,5 +1,6 @@
 #include "Duke3DGame.h"
 #include "Gameplay/Duke3DDataFile.h"
+#include "Gameplay/Duke3DSpawnRules.h"
 
 #include <Audio/BuildAudio.h>
 #include <Systems/BuildConsole.h>
@@ -669,12 +670,16 @@ void Duke3DGame::PrepareMapSpritesForRendering() noexcept
         default:
             break;
         }
+
+        if (Duke3DSpawnRules::IsExcludedFromSinglePlayer(sprite))
+            Duke3DSpawnRules::Remove(sprite);
     }
 }
 
 bool Duke3DGame::StartGameplaySystems()
 {
     if (!imports_ || !player_.Initialize(*imports_)) return false;
+    actors_.SetSpawnSkill(difficulty_);
     player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
                                settings_.invertMouse);
     if (!traversal_.Initialize(*imports_, player_) ||
