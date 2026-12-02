@@ -51,3 +51,10 @@ duke3d_gameplay_tests verifies intro timing and skip semantics. The shareware sm
 test checks that the required menu, title-card, cursor and font tiles exist in the
 actual DUKE3D.GRP, renders the initial intro frame, advances the intro to completion,
 and then starts each shareware map through the real game module.
+
+
+## Shareware menu parity follow-up
+
+The menu and intro paths are compared against the released Duke3D source files MENUES.C, GAME.C, PREMAP.C, SOUNDS.C and GAMEDEF.C, plus the supplied shareware DEFS.CON / USER.CON. The shareware main menu has six entries in this order: New Game, Options, Load Game, How to Order, Credits and Quit. Its background repeats BIGHOLE (ART tile 1141). Its four How to Order pages are ART tiles 3270–3273. Menu movement uses KICK_HIT, confirmation uses PISTOL_BODYHIT and backing out uses EXITMENUSOUND.
+
+PREMAP.C reads five alternate palettes from LOOKUP.DAT after the palette lookups: water, slime, title, DREALMS and ending. Logo() switches to alternate palette 3 for DREALMS, alternate palette 2 for BETASCREEN, then restores the gameplay palette. The supplied GRP contains these palettes, GRABBAG.MID, and the relevant menu/intro VOC sounds. It contains no ANM files; the original logo.anm call is inside the VOLUMEALL registered/full-version build only. The shareware intro is the DREALMS / BETASCREEN ART-card sequence and timed logo reveal, not a movie file.

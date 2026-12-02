@@ -138,10 +138,11 @@ bool ValidateDuke3DModuleTiles(BuildAssetManager *assets,
                                BuildPaletteManager *paletteManager,
                                std::string *error)
 {
-    static constexpr std::array<std::int32_t, 24> RequiredTiles = {
-        2456, 2457, 2499,
+    static constexpr std::array<std::int32_t, 29> RequiredTiles = {
+        1141, 2456, 2457, 2499,
         2462, 2472, 2473, 2474, 2475, 2476, 2477, 2478, 2479, 2480, 2481,
-        30, 31, 33, 2460, 2469, 2467, 2468, 2461, 2463, 2471
+        30, 31, 33, 2460, 2469, 2467, 2468, 2461, 2463, 2471,
+        3270, 3271, 3272, 3273
     };
     for (const std::int32_t tile : RequiredTiles)
         if (!RequireDuke3DTile(assets, tile, "Duke3D menu/HUD", error)) return false;
@@ -374,6 +375,10 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
     menu_.SetEpisodes(std::move(episodes));
     menu_.OpenMain(false);
     menu_.StartIntro();
+    std::string titleMusicError;
+    if (!sounds_.PlayTitleMusic(&titleMusicError) && !titleMusicError.empty())
+        std::cerr << "Duke3D: title music is unavailable: " << titleMusicError << '\n';
+    PlayMenuSounds();
     imports_->view->SetMouseCapture(false);
 
     observedKillCount_ = 0;
@@ -596,6 +601,12 @@ bool Duke3DGame::LoadGameResources(std::string *error)
         if (error) *error = "required asset LOOKUP.DAT is missing or invalid";
         return false;
     }
+    if (!imports_->palette->GetAlternatePalette(2) ||
+        !imports_->palette->GetAlternatePalette(3))
+    {
+        if (error) *error = "LOOKUP.DAT is missing the original title and 3D Realms palettes";
+        return false;
+    }
     imports_->palette->SetBrightness(15);
 
     if (!imports_->art->LoadArchives("TILES000.ART"))
@@ -775,13 +786,63 @@ void Duke3DGame::OpenMainMenu() noexcept
     gameFlow_.Reset();
     menu_.OpenMain(false);
     menuMessage_.clear();
+    std::string titleMusicError;
+    if (!sounds_.PlayTitleMusic(&titleMusicError) && !titleMusicError.empty())
+        std::cerr << "Duke3D: title music is unavailable: " << titleMusicError << '\n';
     if (imports_ && imports_->view)
         imports_->view->SetMouseCapture(false);
+}
+
+void Duke3DGame::PlayMenuSounds() noexcept
+{
+    if (!imports_) return;
+    const std::uint32_t events = menu_.ConsumeEvents();
+
+    const auto applyAlternatePalette = [this](std::size_t index)
+    {
+        if (!imports_->palette || !imports_->world) return;
+        const auto *palette = imports_->palette->GetAlternatePalette(index);
+        if (!palette) return;
+        if (!introPaletteSaved_)
+        {
+            normalPalette_ = imports_->world->basePalette;
+            introPaletteSaved_ = true;
+        }
+        imports_->palette->SetBasePalette(*palette);
+    };
+
+    if ((events & Duke3DMenuSystem::IntroDrealmsPalette) != 0)
+        applyAlternatePalette(3);
+    if ((events & Duke3DMenuSystem::IntroTitlePalette) != 0)
+        applyAlternatePalette(2);
+    if ((events & Duke3DMenuSystem::IntroRestorePalette) != 0 && introPaletteSaved_)
+    {
+        if (imports_->palette)
+            imports_->palette->SetBasePalette(normalPalette_);
+        introPaletteSaved_ = false;
+    }
+
+    if ((events & Duke3DMenuSystem::MenuMoveSound) != 0)
+        sounds_.Play("menu_move");
+    if ((events & Duke3DMenuSystem::MenuConfirmSound) != 0)
+        sounds_.Play("menu_confirm");
+    if ((events & Duke3DMenuSystem::MenuBackSound) != 0)
+        sounds_.Play("menu_back");
+    if ((events & Duke3DMenuSystem::IntroExplosionSound) != 0)
+        sounds_.Play("intro_bomb");
+    if ((events & Duke3DMenuSystem::IntroFlyBySound) != 0)
+        sounds_.Play("intro_flyby");
+    if ((events & Duke3DMenuSystem::IntroFinishSound) != 0)
+        sounds_.Play("intro_finish");
 }
 
 void Duke3DGame::Shutdown() noexcept
 {
     if (!imports_) return;
+
+    if (introPaletteSaved_ && imports_->palette)
+        imports_->palette->SetBasePalette(normalPalette_);
+    introPaletteSaved_ = false;
 
     UnregisterConsoleCommands();
     ShutdownGameplaySystems();
@@ -842,6 +903,7 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
     if (menu_.IsOpen())
     {
         const Duke3DMenuSystem::Action action = menu_.HandleInput(event);
+        PlayMenuSounds();
         switch (action)
         {
         case Duke3DMenuSystem::Action::Resume:
@@ -1159,6 +1221,7 @@ void Duke3DGame::Update(double deltaSeconds)
 {
     if (!imports_ || !initialized_) return;
     menu_.Update(deltaSeconds);
+    PlayMenuSounds();
     if (!sessionStarted_ || menu_.IsOpen() ||
         gameFlow_.GetState() != Duke3DGameFlow::State::Playing ||
         episode_.GetStage() != Duke3DEpisodeSystem::Stage::Playing)

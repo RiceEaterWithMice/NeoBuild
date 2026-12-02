@@ -13,6 +13,13 @@ pipebomb_throw PBOMBBNC.VOC
 tripmine_place LSRBMBWN.VOC
 bullet_impact BULITHIT.VOC
 explosion BOMBEXPL.VOC
+# Stock Duke3D menu and shareware intro cues.
+menu_move KICKHIT.VOC
+menu_confirm BULITHIT.VOC
+menu_back ITEM15.VOC
+intro_bomb BOMBEXPL.VOC
+intro_finish GOGGLE12.VOC
+
 # Optional aliases for weapon sets that provide matching presentation tiles.
 shrinker_fire SHRINKER.VOC
 devastator_fire CATFIRE.VOC
