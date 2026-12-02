@@ -344,6 +344,17 @@ The user requested that PRs be merged automatically once GitHub CI is green. For
 
 Pending, failed, cancelled, skipped, missing or stale checks are not green. If CI fails, fix and push, then restart validation. The observed `main` branch was unprotected and had no required status-check contexts, so all workflow jobs must be inspected manually before using the merge operation.
 
+## Duke3D spawn filtering and map events — 2026-12-02
+
+- PR #11 (edition-specific weapon audio) is merged; merge commit `876c632f23097815edb72b07872b0e30fc0c97f5`. The "open; CI failing" section above is historical.
+- PR #13 (single-player spawn filtering) merged by squash after all four Windows jobs passed on head `36de1defa779475c30c8ba911876db0fd920bbd4`; merge commit `b8b97e673f38b686a87c23049443cc5207a21a23`.
+  - Player-start sprites (tile 1405), palette-marked multiplayer-only pickups and sound/respawn markers are removed in single player.
+  - Enemies whose lotag exceeds the selected skill are not spawned.
+- Branch `feat/duke3d-map-events` adds:
+  - Numbered legacy sounds in `Duke3DSoundBank` (DEFS.CON numbers plus USER.CON `definesound`), loaded on first use.
+  - `Duke3DMapEventSystem`: ambient sound markers (range loops, sector random sounds, reverb zones) and the Episode 1 crashing vehicle (tile 2491) with explosions and screen shake.
+- Not done yet: sector effectors (SE tiles) and the other map-triggered sequences; the "Damn those alien bastards" voice line was not found in the shipped CON data, shareware sound list or original source, so it is not implemented.
+- Known limits: ambient random-sound interval is approximate; the crash is not saved (a restored save skips it); audio and visuals were not checked on a real device.
 
 ## Cross-platform ARM support — implementation branch
 
