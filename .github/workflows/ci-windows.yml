@@ -51,12 +51,14 @@ jobs:
             config: debug
             runner: windows-2022
             msvc_arch: amd64_arm
+            windows_sdk: 10.0.22621.0
             preset: winarm32-debug
             run_tests: false
           - arch: arm32
             config: release
             runner: windows-2022
             msvc_arch: amd64_arm
+            windows_sdk: 10.0.22621.0
             preset: winarm32-release
             run_tests: false
           - arch: arm64
@@ -86,6 +88,7 @@ jobs:
         with:
           arch: ${{ matrix.msvc_arch }}
           vsversion: ${{ matrix.arch == 'arm32' && '2022' || '' }}
+          sdk: ${{ matrix.windows_sdk || '' }}
 
       # The MSVC environment helper targets x64-hosted compilers. Set up the
       # native ARM64-hosted compiler directly on the ARM64 runner instead.
