@@ -113,3 +113,34 @@ The regression is tracked in [DUKE3D_ART_ANIMATIONS.md](DUKE3D_ART_ANIMATIONS.md
 ### Animation test expectation update
 
 The first CI attempt built successfully but caught one assertion that still expected the old fallback behavior (`GetAnimatedTile(4, 1) == 4`). Since empty frames now resolve to their actual frame ID, the test now expects tile 5 at clock frame 1 and clock frame 3, with tile 6 as the populated middle frame at clock frame 2. This keeps the test aligned with the intended blank-frame rendering semantics.
+
+
+## PR #9 validation and merge — 2026-12-02
+
+The exact current PR head `94491ea9fa9603521efba02a3faf7faa992d1524` passed the complete Windows matrix:
+
+| Configuration | Configure | Build | CTest | Result |
+| --- | --- | --- | --- | --- |
+| Windows x86 Debug | pass | pass | pass | pass |
+| Windows x86 Release | pass | pass | pass | pass |
+| Windows x64 Debug | pass | pass | pass | pass |
+| Windows x64 Release | pass | pass | pass | pass |
+
+The Windows x64 Release source package and upload also succeeded.
+
+- [Passing PR workflow run 46784177508](https://github.com/RiceEaterWithMice/NeoBuild/actions/runs/46784177508)
+- [Passing push workflow run 46784171648](https://github.com/RiceEaterWithMice/NeoBuild/actions/runs/46784171648)
+- Both runs used head `94491ea9fa9603521efba02a3faf7faa992d1524`.
+- The first test run caught one stale assertion expecting the ART resolver to freeze on the source tile. The assertion was corrected to expect the empty target frame ID; the full matrix then passed.
+- The PR had no submitted reviews or unresolved inline review threads at merge time.
+
+### Merge result
+
+- PR: [#9 — Handle Duke3D's intentional empty ART animation frame](https://github.com/RiceEaterWithMice/NeoBuild/pull/9)
+- State: merged and closed.
+- Method: squash.
+- Merge commit: [`059a6faf43c382e45fe7e7b852f2b508d1449564`](https://github.com/RiceEaterWithMice/NeoBuild/commit/059a6faf43c382e45fe7e7b852f2b508d1449564)
+- Merge date: 2026-12-02 at 01:07:18 UTC.
+- The `main` branch was verified at the merge commit immediately after merging.
+
+The allowlist remains limited to the single documented ART animation link 4894 -> 4895. Other missing animation frames and all other required Duke3D assets remain fatal.

@@ -269,4 +269,21 @@ The startup failure `ART tile 4894 animation references missing or invalid frame
 - Technical notes: [DUKE3D_ART_ANIMATIONS.md](DUKE3D_ART_ANIMATIONS.md).
 
 
-- The first regression-test CI run built the code but identified one stale engine assertion that expected an empty animation frame to freeze on its source tile. The expected frame ID was updated to the empty tile index; CI is rerunning that correction.
+- The first regression-test CI run identified one stale engine assertion expecting an empty animation frame to freeze on its source tile. The assertion was corrected to expect the empty frame ID, and all four Windows configurations subsequently passed (see the PR #9 completion section below).
+
+
+## PR #9 completion — 2026-12-02
+
+PR [#9 — Handle Duke3D's intentional empty ART animation frame](https://github.com/RiceEaterWithMice/NeoBuild/pull/9) is merged into `main`.
+
+- Validated PR head: `94491ea9fa9603521efba02a3faf7faa992d1524`.
+- Squash merge commit: `059a6faf43c382e45fe7e7b852f2b508d1449564`.
+- Passing PR CI: [run 46784177508](https://github.com/RiceEaterWithMice/NeoBuild/actions/runs/46784177508).
+- Passing push CI: [run 46784171648](https://github.com/RiceEaterWithMice/NeoBuild/actions/runs/46784171648).
+- Windows x86 Debug, x86 Release, x64 Debug and x64 Release all passed configure, build and CTest.
+- Windows x64 Release source packaging and upload passed.
+- The original Duke3D tile 4894 -> nonexistent tile 4895 storm-icon animation is now explicitly documented and handled.
+- Every other missing, invalid or out-of-range ART animation frame remains fatal.
+- Full details: [CI_INVESTIGATION.md](CI_INVESTIGATION.md) and [DUKE3D_ART_ANIMATIONS.md](DUKE3D_ART_ANIMATIONS.md).
+
+CI used synthetic fixtures and did not run against a user's original game-data installation or validate visual fidelity in a live session.
