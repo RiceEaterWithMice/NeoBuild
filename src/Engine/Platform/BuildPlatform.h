@@ -9,6 +9,28 @@
 #include <string>
 #include <vector>
 
+enum class BuildPlatformArchitecture : std::uint8_t
+{
+    Unknown,
+    X86,
+    X64,
+    Arm32,
+    Arm64
+};
+
+enum class BuildPlatformOperatingSystem : std::uint8_t
+{
+    Unknown,
+    Windows,
+    MacOS,
+    Linux,
+    FreeBSD,
+    OpenBSD,
+    NetBSD,
+    DragonFlyBSD,
+    Unix
+};
+
 struct BuildWindowOptions
 {
     std::string title = "BuildEngine";
@@ -50,6 +72,11 @@ public:
     std::filesystem::path ResolvePath(const std::filesystem::path &path) const;
     std::chrono::steady_clock::time_point Now() const noexcept;
     static bool SupportsWindowing() noexcept;
+    static BuildPlatformArchitecture GetArchitecture() noexcept;
+    static BuildPlatformOperatingSystem GetOperatingSystem() noexcept;
+    static const char *GetArchitectureName() noexcept;
+    static const char *GetOperatingSystemName() noexcept;
+    static std::uint32_t GetPointerWidth() noexcept;
 
 private:
     std::filesystem::path basePath_;
