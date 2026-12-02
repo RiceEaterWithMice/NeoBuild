@@ -5,7 +5,8 @@ This folder preserves the available project conversation history, working memory
 ## Documents
 
 - CONVERSATION_ARCHIVE.md — chronological reconstruction of relevant conversations, decisions, questions, and actions.
-- PROJECT_MEMORY.md — retained project context, architecture goals, coding preferences, and cross-project continuity notes.
+- PROJECT_MEMORY.md — retained project context, architecture goals, coding preferences, edition compatibility decisions, and cross-project continuity notes.
+- DUKE3D_SESSION_HANDOFF_2026-12-02.md — current PR #10/#11 status, shareware/retail/Atomic audio behavior, CI regression evidence, next actions, and the automatic-merge guideline.
 - PROGRESS.md — repository milestones, completed work, pull requests, CI results, current branch state, and next actions.
 - RENDERING_INVESTIGATION.md — screenshot observations, source-level findings, renderer fixes, performance work, and remaining visual limitations.
 - DUKE3D_MUSIC.md — map-to-MIDI manifest format and music playback integration.
@@ -13,7 +14,7 @@ This folder preserves the available project conversation history, working memory
 
 ## Archive coverage and provenance
 
-Prepared on 2026-12-01 from repository state, messages visible in the active conversation, and project memory/context available in this session.
+Updated on 2026-12-02 from repository state, GitHub PR/CI evidence, messages visible in the active conversation, and project memory/context available in this session.
 
 This is a faithful reconstruction and engineering handoff, not a verbatim export of every historical ChatGPT message. Earlier conversations represented only by summaries are recorded as summaries. Exact user requests are quoted only where their wording was available. Unavailable historical messages have not been fabricated.
 
@@ -22,14 +23,13 @@ The notes distinguish changes confirmed in the repository or GitHub, findings in
 ## Current repository snapshot
 
 - Repository: https://github.com/RiceEaterWithMice/NeoBuild
-- Default branch at archive time: main
-- Main SHA observed during archive preparation: 7aafcbfcd8c988b396557eff090242149f019c0a
-- Main SHA observed during the gameplay-rendering follow-up: 627c0934d955da0886535989f3572b471e33929a
-- Gameplay/rendering follow-up branch: fix/duke3d-runtime-rendering
-- Duke3D rendering fixes: PR #6, open and not merged at archive time.
-- Rendering-fix CI: run 46753238353, successful on all four Windows configurations.
+- Default branch: main
+- Main SHA observed on 2026-12-02: 8364765eec6a44882a47d68237eaf92cbe27b8e7 (CI log/digest publication commit; parent is the PR #10 merge).
+- PR #7 — documentation archive — merged; merge commit: 2c59371d3d0a472e8db8059772aac11691d03ccb.
+- PR #10 — Duke3D shareware edition compatibility — merged; merge commit: fe787fc3bd7480737a37071384401b77cb01dd4f.
+- PR #11 — edition-specific weapon audio — open on branch fix/duke3d-edition-weapon-audio, head d02879c6f824ab95b343f3515258b8df15f77709.
+- PR #11 Windows CI run 46800097691 failed its CTest step in all four x86/x64 Debug/Release configurations because duke3d_shareware_module_smoke could not initialize E1L1.MAP. Do not merge until fixed and green.
+
+The archive was originally introduced by PR #7 and is already merged. This update extends that archive with the latest PR history and merge policy.
 
 For future work, update the relevant document whenever a significant decision, implementation, regression, test result, or remaining limitation changes.
-
-
-The documentation archive is proposed in [PR #7](https://github.com/RiceEaterWithMice/NeoBuild/pull/7) on branch docs/session-archive-and-project-memory. The initial archive commit is 5be176ad16dff0efbf42279d510b94d8d6626b68.

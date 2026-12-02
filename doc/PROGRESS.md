@@ -1,6 +1,6 @@
 # Development progress and current handoff
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 ## Current repository state
 
@@ -304,3 +304,42 @@ CI used synthetic fixtures and did not run against a user's original game-data i
 - The content checker now tests decoded width, height and pixel count rather than relying only on ART metadata. The Plutonium badge is optional; unavailable default weapon-view frames are disabled individually, and weapon cycling skips those slots.
 - Final Linux headless validation: all 7/7 CTest tests passed, including the new real-data shareware module integration test. `BuildEngine --headless --frames 4` also loaded the actual game DLL.
 - This headless test does not validate OpenGL image quality, live audio output through a device, or frame-rate performance.
+
+
+## PR #10 completion — 2026-12-02
+
+PR [#10 — Add Duke3D shareware edition compatibility](https://github.com/RiceEaterWithMice/NeoBuild/pull/10) is merged into `main`.
+
+- Branch: `fix/duke3d-shareware-compatibility`.
+- Validated head: `420ba842cc0ef6b85c62524c93141d9e40d1d603`.
+- Merge commit: `fe787fc3bd7480737a37071384401b77cb01dd4f`.
+- Linux headless validation passed 7/7 CTest tests.
+- The real shareware GRP was mounted and E1L1–E1L6 were exercised through the actual game module.
+- The test is headless and does not validate OpenGL visuals, live audio-device output or performance.
+
+The compatibility work makes tile 2503 optional; disables unavailable stock weapon ART presentations individually; discovers legacy VOC sound definitions from `USER.CON`; supplies the known Episode 1 shareware MIDI fallback when `DUKE3D.MUSIC` is absent; and validates decoded ART pixel dimensions. Explicit manifests and invalid explicit weapon overrides remain strict.
+
+Full evidence: [SHAREWARE-TEST-REPORT.md](../SHAREWARE-TEST-REPORT.md).
+
+## PR #11 — edition-specific weapon audio (open; CI failing)
+
+PR [#11 — Fix Duke3D weapon audio across game editions](https://github.com/RiceEaterWithMice/NeoBuild/pull/11) is open on branch `fix/duke3d-edition-weapon-audio`.
+
+- Current head: `d02879c6f824ab95b343f3515258b8df15f77709`.
+- Commits: `f8cb2c12d0b397f9db4604c08fbe0d45081d214b`, `d02879c6f824ab95b343f3515258b8df15f77709`.
+- CI run: [46800097691](https://github.com/RiceEaterWithMice/NeoBuild/actions/runs/46800097691).
+- Windows x86 Debug/Release and x64 Debug/Release all configured and built, but all four failed at CTest.
+- The new manifest-based module smoke test passed.
+- The new legacy `USER.CON` module smoke test passed.
+- The real-data `duke3d_shareware_module_smoke` failed at E1L1 with `BuildEngine initialization failed for E1L1.MAP`.
+- The CI log does not identify the underlying cause. Since `ctest --stop-on-failure` is enabled, later tests and packaging did not run.
+
+The branch must remain unmerged. The next task is to expose the underlying E1L1 initialization error, reproduce it, fix the actual cause without weakening the real-data integration test, and rerun all four Windows jobs on the new head.
+
+See [DUKE3D_SESSION_HANDOFF_2026-12-02.md](DUKE3D_SESSION_HANDOFF_2026-12-02.md) for source findings, PR file list, exact behavior and next actions.
+
+## User-requested PR merge guideline — 2026-12-02
+
+The user requested that PRs be merged automatically once GitHub CI is green. For future work, after every expected Windows x86/x64 Debug/Release job and all other required checks have completed successfully on the exact latest PR head, verify the PR is open, non-draft, mergeable and free of blocking review changes, then squash-merge immediately without asking for a second confirmation. Use the verified head SHA as a merge precondition and record the resulting merge commit.
+
+Pending, failed, cancelled, skipped, missing or stale checks are not green. If CI fails, fix and push, then restart validation. The observed `main` branch was unprotected and had no required status-check contexts, so all workflow jobs must be inspected manually before using the merge operation.

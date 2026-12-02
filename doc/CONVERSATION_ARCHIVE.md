@@ -148,3 +148,72 @@ This documentation folder is the response to that request. Its scope and limitat
 ## Archive delivery record
 
 The archive requested in this conversation was added to the repository in five Markdown files under doc/ on branch docs/session-archive-and-project-memory. The initial documentation commit is 5be176ad16dff0efbf42279d510b94d8d6626b68. The docs-only pull request is PR #7: https://github.com/RiceEaterWithMice/NeoBuild/pull/7. It was open and unmerged at the time of writing. The files were fetched back from the branch and verified after creation.
+
+
+## 4. Shareware compatibility and edition-specific weapon audio — 2026-12-02
+
+### PR #10 — original shareware data support
+
+The user supplied the original shareware data set in `screenshots/DUKE3D/DUKE3D.GRP` and asked for the engine/module to be tested against actual game data rather than relying only on synthetic fixtures. The shareware compatibility work was completed in PR [#10](https://github.com/RiceEaterWithMice/NeoBuild/pull/10), branch `fix/duke3d-shareware-compatibility`, and merged into `main`.
+
+- Validated branch head: `420ba842cc0ef6b85c62524c93141d9e40d1d603`.
+- Merge commit: `fe787fc3bd7480737a37071384401b77cb01dd4f`.
+- Linux GCC 14.2/CMake/Ninja headless validation passed 7/7 CTest tests.
+- The headless host loaded `Duke3DGame.so`.
+- The content checker and integration test exercised E1L1–E1L6 in the committed GRP.
+- This did not validate desktop OpenGL visuals, device audio output or performance.
+
+The implementation handles the optional Plutonium badge (tile 2503), edition-dependent default weapon ART, legacy `USER.CON` VOC discovery, shareware Episode 1 MIDI fallback, and decoded tile pixel validation. An explicit `DUKE3D.SOUNDS` or `DUKE3D.MUSIC` manifest remains strict. Full test details and map counts are in [SHAREWARE-TEST-REPORT.md](../SHAREWARE-TEST-REPORT.md).
+
+### User-reported retail/Atomic startup failure
+
+After the shareware work was merged, the user supplied this startup failure while testing non-shareware game data:
+
+```text
+Duke3D: disabling freeze_fire weapon presentation; this ART frame is not present in this edition
+Duke3D: missing required weapon sound alias 'expander_fire'
+Duke3D: gameplay systems could not be initialized
+```
+
+The investigation found that:
+- The missing Freeze Ray presentation is an edition difference and should not prevent startup.
+- The built-in Expander presentation reused the Shrinker tile pair 2556/2557, making it appear available in editions where the Atomic-only weapon is not actually present.
+- The legacy `USER.CON` mapping did not include the Atomic Edition weapon sounds.
+- Missing default edition-specific sound aliases should disable that default weapon presentation individually. Explicit user-configured weapon definitions should remain strict.
+
+### PR #11 — edition-specific weapon audio
+
+PR [#11 — Fix Duke3D weapon audio across game editions](https://github.com/RiceEaterWithMice/NeoBuild/pull/11) was created on branch `fix/duke3d-edition-weapon-audio`.
+
+Its current head at archive time is `d02879c6f824ab95b343f3515258b8df15f77709` (two commits: `f8cb2c12d0b397f9db4604c08fbe0d45081d214b` and `d02879c6f824ab95b343f3515258b8df15f77709`). The PR changes six files: Duke3D changelog, CMake tests, data README, sound bank, weapon system, and module smoke tests.
+
+The changes map `CAT_FIRE` to Devastator/Freeze Ray, `EXPANDERSHOOT` to Expander and `LASERTRIP_ONWALL` to tripmine placement. Missing default weapon sound disables only the relevant presentation; explicit weapon overrides with missing sound still fail.
+
+Two smoke test paths were added:
+- A manifest-based retail 1.3D-style fixture omitting Atomic-only Freeze Ray/Expander aliases.
+- A legacy `USER.CON` fixture containing `CAT_FIRE` and `EXPANDERSHOOT`.
+
+### CI result for PR #11 — unresolved
+
+The PR workflow run [46800097691](https://github.com/RiceEaterWithMice/NeoBuild/actions/runs/46800097691) completed with failure on the exact head `d02879c6...`.
+
+- Windows x86 Debug, x86 Release, x64 Debug and x64 Release all configured and built successfully.
+- The manifest module smoke test and the legacy `USER.CON` module smoke test passed.
+- The real-data `duke3d_shareware_module_smoke` failed while initializing E1L1, reporting `BuildEngine initialization failed for E1L1.MAP`.
+- The test step used `--stop-on-failure`; later tests and source packaging were not reached.
+- The CI log does not expose the underlying failure cause, so no root cause is claimed here.
+
+PR #11 remains open and must not be merged until the shareware integration failure is diagnosed, corrected and the complete Windows matrix passes on the updated head. The prior Linux 7/7 result belongs to the PR #10 baseline and is not evidence that the PR #11 branch is green.
+
+## 5. User-requested automatic PR merge policy — 2026-12-02
+
+The user explicitly requested that pull requests be merged automatically once GitHub CI is green. Future contributors/assistants should not stop at reporting a green PR and asking whether it should be merged.
+
+For every PR:
+1. Verify all expected CI jobs and required checks have completed successfully on the exact current head commit. Pending, failed, cancelled, skipped, missing or stale checks are not green.
+2. Ensure the PR is open, non-draft, mergeable, and has no unresolved blocking review changes.
+3. Once those conditions are met, squash-merge immediately without requesting another confirmation. Pass the validated head SHA to the merge operation.
+4. Verify the resulting PR state and record its merge commit SHA.
+5. If any check fails, do not merge; repair the regression, push a new head and restart validation.
+
+At the time of this request, the `main` branch was not protected and had no required status-check contexts. Therefore, all matrix jobs must be inspected directly; do not assume GitHub will enforce CI at merge time. PR #11 is currently an example of a failing PR that must stay open.
