@@ -49,6 +49,7 @@ public:
             Shutdown();
             return false;
         }
+        LoadLegacyMenuSounds();
         LoadLegacySoundNumbers();
         if (error) error->clear();
         return true;
@@ -153,6 +154,45 @@ public:
         return true;
     }
 
+    bool PlayTitleMusic(std::string *error = nullptr)
+    {
+        if (!audio_ || !fileSystem_)
+        {
+            if (error) *error = "audio and file-system services are not available";
+            return false;
+        }
+
+        audio_->Music().Stop();
+        const std::string path = FindTitleMusicTrack();
+        std::vector<std::uint8_t> data;
+        if (!ReadAsset(path, data))
+        {
+            if (path != "GRABBAG.MID" && ReadAsset("GRABBAG.MID", data))
+            {
+                // GRABBAG.MID is the first environment track in the original shareware data.
+            } else
+            {
+                if (error) *error = "title music asset '" + path + "' is missing";
+                return false;
+            }
+        }
+        if (BuildMusic::MeasureMidi(data.data(), data.size()) == 0)
+        {
+            if (error) *error = "title music asset '" + path + "' is not a valid MIDI file";
+            return false;
+        }
+
+        audio_->Music().SetVolume(128);
+        std::string musicError;
+        if (!audio_->Music().Play(data.data(), data.size(), true, &musicError))
+        {
+            if (error) *error = "title music asset '" + path + "' could not be played: " + musicError;
+            return false;
+        }
+        if (error) error->clear();
+        return true;
+    }
+
     void StopMusic() noexcept
     {
         if (audio_) audio_->Music().Stop();
@@ -169,6 +209,79 @@ public:
     }
 
 private:
+    std::string FindTitleMusicTrack() const
+    {
+        std::vector<std::uint8_t> defs;
+        if (ReadAsset("DEFS.CON", defs))
+        {
+            std::istringstream input(std::string(defs.begin(), defs.end()));
+            std::string line;
+            while (std::getline(input, line))
+            {
+                const std::size_t comment = line.find("//");
+                if (comment != std::string::npos) line.erase(comment);
+                std::istringstream row(line);
+                std::string command;
+                std::int32_t musicGroup = -1;
+                if (!(row >> command >> musicGroup) ||
+                    UpperCopy(command) != "MUSIC" || musicGroup != 0)
+                    continue;
+
+                std::string track;
+                if (row >> track && IsSafeAssetPath(track)) return track;
+            }
+        }
+        return "GRABBAG.MID";
+    }
+
+    void LoadLegacyMenuSounds()
+    {
+        std::vector<std::uint8_t> user;
+        if (!audio_ || !ReadAsset("USER.CON", user)) return;
+
+        std::unordered_map<std::string, std::string> definitions;
+        std::istringstream input(std::string(user.begin(), user.end()));
+        std::string line;
+        while (std::getline(input, line))
+        {
+            const std::size_t comment = line.find("//");
+            if (comment != std::string::npos) line.erase(comment);
+            const std::size_t hash = line.find('#');
+            if (hash != std::string::npos) line.erase(hash);
+
+            std::istringstream row(line);
+            std::string command;
+            std::string name;
+            std::string path;
+            if (!(row >> command >> name >> path)) continue;
+            if (UpperCopy(command) != "DEFINESOUND" || !IsSafeAssetPath(path)) continue;
+            definitions[UpperCopy(name)] = path;
+        }
+
+        struct MenuSoundAlias
+        {
+            const char *alias;
+            const char *definition;
+        };
+        static constexpr MenuSoundAlias Aliases[] = {
+            { "menu_move", "KICK_HIT" },
+            { "menu_confirm", "PISTOL_BODYHIT" },
+            { "menu_back", "EXITMENUSOUND" },
+            { "intro_bomb", "PIPEBOMB_EXPLODE" },
+            { "intro_flyby", "FLY_BY" },
+            { "intro_finish", "NITEVISION_ONOFF" }
+        };
+
+        for (const MenuSoundAlias &alias : Aliases)
+        {
+            if (sounds_.find(alias.alias) != sounds_.end()) continue;
+            const auto found = definitions.find(alias.definition);
+            if (found == definitions.end()) continue;
+            std::string ignored;
+            LoadSoundAsset(alias.alias, found->second, &ignored);
+        }
+    }
+
     bool ReadAsset(const std::string &path, std::vector<std::uint8_t> &data) const
     {
         return fileSystem_ &&

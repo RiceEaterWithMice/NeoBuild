@@ -21,6 +21,7 @@
 #include "Gameplay/Duke3DSoundBank.h"
 #include <SDK/BuildGame.h>
 
+#include <array>
 #include <cstdint>
 #include <string>
 
@@ -45,6 +46,7 @@ private:
     void ShutdownGameplaySystems() noexcept;
     bool StartMap(const std::string &mapName);
     void OpenMainMenu() noexcept;
+    void PlayMenuSounds() noexcept;
     void PrepareMapSpritesForRendering() noexcept;
     bool LoadGameSounds(std::string *error);
     void RegisterConsoleCommands();
@@ -76,6 +78,8 @@ private:
     std::string pendingDemoName_;
     std::string menuMessage_;
     std::uint8_t difficulty_ = 1;
+    std::array<std::uint8_t, 768> normalPalette_{};
+    bool introPaletteSaved_ = false;
     bool showAutomap_ = false;
     bool requestQuit_ = false;
     bool initialized_ = false;

@@ -17,8 +17,11 @@ namespace
 {
 // These IDs are the original Duke3D menu, title-card and font tiles in the ART banks.
 // The Plutonium Pak sprite and logo animation are optional full-game assets.
+constexpr std::uint32_t MainMenuBackgroundTile = 1141;
 constexpr std::uint32_t MenuScreenTile = 2456;
 constexpr std::uint32_t MenuBarTile = 2457;
+constexpr std::uint32_t OrderingFirstTile = 3270;
+constexpr std::uint8_t OrderingPageCount = 4;
 constexpr std::uint32_t DukeLogoTile = 2499;
 constexpr std::uint32_t RealmsIntroTile = 2492;
 constexpr std::uint32_t BetaIntroTile = 2493;
@@ -245,18 +248,51 @@ void Duke3DMenuSystem::StartIntro() noexcept
 {
     introActive_ = true;
     introElapsedSeconds_ = 0.0;
+    pendingEvents_ = IntroDrealmsPalette;
 }
 
 void Duke3DMenuSystem::Update(double deltaSeconds) noexcept
 {
     if (!std::isfinite(deltaSeconds) || deltaSeconds <= 0.0) return;
     animationTimeSeconds_ += deltaSeconds;
-    if (introActive_)
+    if (!introActive_) return;
+
+    const double previousTime = introElapsedSeconds_;
+    introElapsedSeconds_ += deltaSeconds;
+    const double firstExplosion = RealmsIntroDuration + 121.0 / 120.0;
+    const double secondExplosion = RealmsIntroDuration + 221.0 / 120.0;
+    const double flyBy = RealmsIntroDuration + 280.0 / 120.0;
+    const double finalExplosion = RealmsIntroDuration + 395.0 / 120.0;
+
+    if (previousTime < RealmsIntroDuration &&
+        introElapsedSeconds_ >= RealmsIntroDuration)
+        pendingEvents_ |= IntroTitlePalette;
+    if (previousTime < firstExplosion && introElapsedSeconds_ >= firstExplosion)
+        pendingEvents_ |= IntroExplosionSound;
+    if (previousTime < secondExplosion && introElapsedSeconds_ >= secondExplosion)
+        pendingEvents_ |= IntroExplosionSound;
+    if (previousTime < flyBy && introElapsedSeconds_ >= flyBy)
+        pendingEvents_ |= IntroFlyBySound;
+    if (previousTime < finalExplosion && introElapsedSeconds_ >= finalExplosion)
+        pendingEvents_ |= IntroExplosionSound;
+
+    if (introElapsedSeconds_ >= IntroDuration)
     {
-        introElapsedSeconds_ += deltaSeconds;
-        if (introElapsedSeconds_ >= IntroDuration)
-            introActive_ = false;
+        introActive_ = false;
+        pendingEvents_ |= IntroFinishSound | IntroRestorePalette;
     }
+}
+
+std::uint32_t Duke3DMenuSystem::ConsumeEvents() noexcept
+{
+    const std::uint32_t events = pendingEvents_;
+    pendingEvents_ = NoEvent;
+    return events;
+}
+
+std::uint8_t Duke3DMenuSystem::GetContentPage() const noexcept
+{
+    return orderPage_;
 }
 
 bool Duke3DMenuSystem::IsIntroActive() const noexcept
@@ -269,6 +305,7 @@ void Duke3DMenuSystem::Close() noexcept
     introActive_ = false;
     screen_ = Screen::Closed;
     selection_ = 0;
+    pendingEvents_ = NoEvent;
 }
 
 bool Duke3DMenuSystem::IsOpen() const noexcept
@@ -307,14 +344,14 @@ std::size_t Duke3DMenuSystem::GetItemCount() const noexcept
 {
     switch (screen_)
     {
-    case Screen::Main: return 7;
+    case Screen::Main: return 6;
     case Screen::Pause: return 7;
+    case Screen::HowToOrder: return 0;
     case Screen::Episode: return std::max<std::size_t>(1, episodes_.size());
     case Screen::Difficulty: return 4;
     case Screen::LoadGame:
     case Screen::SaveGame: return 8;
     case Screen::Options: return 5;
-    case Screen::Help:
     case Screen::Credits: return 1;
     case Screen::ConfirmQuit: return 2;
     case Screen::Closed:
@@ -353,9 +390,9 @@ void Duke3DMenuSystem::GoBack() noexcept
     {
         screen_ = hasGame_ ? Screen::Pause : Screen::Main;
         selection_ = 0;
-    } else if (screen_ == Screen::Options || screen_ == Screen::Help ||
-               screen_ == Screen::Credits || screen_ == Screen::LoadGame ||
-               screen_ == Screen::SaveGame)
+    } else if (screen_ == Screen::Options ||
+               screen_ == Screen::Credits || screen_ == Screen::HowToOrder ||
+               screen_ == Screen::LoadGame || screen_ == Screen::SaveGame)
     {
         screen_ = parentScreen_;
         selection_ = 0;
@@ -377,7 +414,11 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
             screen_ = Screen::Episode;
             selection_ = selectedEpisode_;
             return Action::None;
-        case 1: return Action::ContinueGame;
+        case 1:
+            parentScreen_ = Screen::Main;
+            screen_ = Screen::Options;
+            selection_ = 0;
+            return Action::None;
         case 2:
             parentScreen_ = Screen::Main;
             screen_ = Screen::LoadGame;
@@ -386,20 +427,16 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
             return Action::None;
         case 3:
             parentScreen_ = Screen::Main;
-            screen_ = Screen::Options;
+            screen_ = Screen::HowToOrder;
             selection_ = 0;
+            orderPage_ = 0;
             return Action::None;
         case 4:
-            parentScreen_ = Screen::Main;
-            screen_ = Screen::Help;
-            selection_ = 0;
-            return Action::None;
-        case 5:
             parentScreen_ = Screen::Main;
             screen_ = Screen::Credits;
             selection_ = 0;
             return Action::None;
-        case 6:
+        case 5:
             parentScreen_ = Screen::Main;
             screen_ = Screen::ConfirmQuit;
             selection_ = 1;
@@ -463,7 +500,8 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
             return Action::None;
         default: return Action::None;
         }
-    case Screen::Help:
+    case Screen::HowToOrder:
+        return Action::None;
     case Screen::Credits:
         GoBack();
         return Action::None;
@@ -487,7 +525,10 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
     {
         if ((event.type == BuildInputEventType::KeyDown && !event.repeat) ||
             event.type == BuildInputEventType::MouseButtonDown)
+        {
             introActive_ = false;
+            pendingEvents_ |= IntroFinishSound | IntroRestorePalette;
+        }
         return Action::None;
     }
 
@@ -497,41 +538,88 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
     if (event.type == BuildInputEventType::KeyDown && event.repeat)
         return Action::None;
 
+    if (screen_ == Screen::HowToOrder)
+    {
+        if (event.type == BuildInputEventType::KeyDown)
+        {
+            if (event.key == BuildKey::Escape)
+            {
+                screen_ = parentScreen_;
+                selection_ = 0;
+                pendingEvents_ |= MenuBackSound;
+                return Action::None;
+            }
+            if (event.key == BuildKey::Up)
+            {
+                orderPage_ = static_cast<std::uint8_t>(
+                    (orderPage_ + OrderingPageCount - 1u) % OrderingPageCount);
+                pendingEvents_ |= MenuMoveSound;
+                return Action::None;
+            }
+            if (event.key == BuildKey::Down || event.key == BuildKey::Enter ||
+                event.key == BuildKey::KeypadEnter || event.key == BuildKey::Space)
+            {
+                orderPage_ = static_cast<std::uint8_t>((orderPage_ + 1u) % OrderingPageCount);
+                pendingEvents_ |= MenuMoveSound;
+                return Action::None;
+            }
+        } else if (event.mouseButton == 1)
+        {
+            orderPage_ = static_cast<std::uint8_t>((orderPage_ + 1u) % OrderingPageCount);
+            pendingEvents_ |= MenuMoveSound;
+        }
+        return Action::None;
+    }
+
     if (event.type == BuildInputEventType::KeyDown)
     {
         if (event.key == BuildKey::Escape ||
             (screen_ == Screen::Pause && event.key == BuildKey::P))
         {
+            pendingEvents_ |= MenuBackSound;
             if (screen_ == Screen::Pause) return Action::Resume;
             GoBack();
             return Action::None;
         }
         if (event.key == BuildKey::Up)
         {
+            const std::size_t previousSelection = selection_;
             MoveSelection(-1);
+            if (selection_ != previousSelection)
+                pendingEvents_ |= MenuMoveSound;
             return Action::None;
         }
         if (event.key == BuildKey::Down)
         {
+            const std::size_t previousSelection = selection_;
             MoveSelection(1);
+            if (selection_ != previousSelection)
+                pendingEvents_ |= MenuMoveSound;
             return Action::None;
         }
         if (event.key == BuildKey::Home)
         {
+            const std::size_t previousSelection = selection_;
             selection_ = 0;
             if (screen_ == Screen::Episode) selectedEpisode_ = 0;
             if (screen_ == Screen::Difficulty) selectedDifficulty_ = 0;
             if (screen_ == Screen::LoadGame || screen_ == Screen::SaveGame)
                 selectedSlot_ = 1;
+            if (selection_ != previousSelection)
+                pendingEvents_ |= MenuMoveSound;
             return Action::None;
         }
         if (event.key == BuildKey::End)
         {
+            const std::size_t previousSelection = selection_;
             selection_ = GetItemCount() == 0 ? 0 : GetItemCount() - 1;
             if (screen_ == Screen::Episode) selectedEpisode_ = selection_;
-            if (screen_ == Screen::Difficulty) selectedDifficulty_ = static_cast<std::uint8_t>(selection_);
+            if (screen_ == Screen::Difficulty)
+                selectedDifficulty_ = static_cast<std::uint8_t>(selection_);
             if (screen_ == Screen::LoadGame || screen_ == Screen::SaveGame)
                 selectedSlot_ = static_cast<std::uint32_t>(selection_ + 1);
+            if (selection_ != previousSelection)
+                pendingEvents_ |= MenuMoveSound;
             return Action::None;
         }
         if (event.key != BuildKey::Enter && event.key != BuildKey::KeypadEnter &&
@@ -540,14 +628,15 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
     } else if (event.mouseButton != 1)
         return Action::None;
 
+    pendingEvents_ |= MenuConfirmSound;
     return Activate();
 }
 
 std::string Duke3DMenuSystem::GetItemLabel(
     std::size_t index, const Duke3DSettings &settings) const
 {
-    static const std::array<const char *, 7> mainItems = {
-        "NEW GAME", "CONTINUE GAME", "LOAD GAME", "OPTIONS", "HELP", "CREDITS", "QUIT"
+    static const std::array<const char *, 6> mainItems = {
+        "NEW GAME", "OPTIONS", "LOAD GAME", "HOW TO ORDER", "CREDITS", "QUIT"
     };
     static const std::array<const char *, 7> pauseItems = {
         "RESUME", "RESTART LEVEL", "SAVE GAME", "LOAD GAME",
@@ -581,7 +670,7 @@ std::string Duke3DMenuSystem::GetItemLabel(
         }
     case Screen::ConfirmQuit:
         return index < quitItems.size() ? quitItems[index] : std::string{};
-    case Screen::Help:
+    case Screen::HowToOrder: return {};
     case Screen::Credits:
         return "BACK";
     case Screen::Closed:
@@ -602,8 +691,8 @@ void Duke3DMenuSystem::RenderIntro(BuildGameView &view, BuildAssetManager *asset
     const float centerX = offsetX + 160.0f * scale;
     const float centerY = offsetY + 100.0f * scale;
 
-    // The shareware release includes these two ART title cards. Its registered-only
-    // logo.anm segment is not present, so the intro begins with the 3D Realms card.
+    // The shareware executable omits the VOLUMEALL-only logo.anm movie. Its
+    // original intro is the DREALMS card followed by the timed BETASCREEN logo reveal.
     if (introElapsedSeconds_ < RealmsIntroDuration)
     {
         double shade = 0.0;
@@ -683,8 +772,21 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     const auto y = [offsetY, scale](float value) { return offsetY + value * scale; };
     const float centerX = x(160.0f);
 
+    if (screen_ == Screen::HowToOrder)
+    {
+        DrawMenuTile(view, assets, OrderingFirstTile + orderPage_,
+                     centerX, y(100.0f), scale);
+        return;
+    }
+
     if (screen_ == Screen::Main)
     {
+        // MENUES.C::drawbackground() repeats BIGHOLE (tile 1141) over the title menu.
+        for (int screenY = 0; screenY < static_cast<int>(MenuHeight); screenY += 128)
+            for (int screenX = 0; screenX < static_cast<int>(MenuWidth); screenX += 128)
+                DrawMenuTile(view, assets, MainMenuBackgroundTile,
+                             x(static_cast<float>(screenX)), y(static_cast<float>(screenY)),
+                             scale, 0.0f, 8);
         DrawMenuTile(view, assets, DukeLogoTile, centerX, y(28.0f), scale);
         if (HasMenuTile(assets, PlutoMenuTile))
         {
@@ -710,33 +812,16 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     case Screen::LoadGame: heading = "LOAD GAME"; break;
     case Screen::SaveGame: heading = "SAVE GAME"; break;
     case Screen::Options: heading = "OPTIONS"; break;
-    case Screen::Help: heading = "HELP"; break;
+    case Screen::HowToOrder: return;
     case Screen::Credits: heading = "CREDITS"; break;
     case Screen::ConfirmQuit: heading = "QUIT GAME?"; break;
     case Screen::Closed: return;
     }
     if (screen_ != Screen::Main)
-        DrawDukeBigText(view, assets, centerX, y(24.0f), heading, scale);
+        DrawDukeBigText(view, assets, centerX,
+                        y(screen_ == Screen::Options ? 15.0f : 24.0f), heading, scale);
 
-    if (screen_ == Screen::Help)
-    {
-        static const char *HelpLines[] = {
-            "WASD OR ARROWS MOVE AND TURN",
-            "MOUSE LOOKS AROUND",
-            "SHIFT RUNS, CTRL CROUCHES",
-            "SPACE JUMPS OR USES THE JETPACK",
-            "LEFT MOUSE BUTTON FIRES",
-            "1-0 SELECT WEAPONS, MOUSE WHEEL CYCLES",
-            "B SELECTS ITEMS, V USES AN ITEM",
-            "E USES A NEARBY OBJECT, TAB OPENS THE MAP",
-            "ESC OR P OPENS THE PAUSE MENU"
-        };
-        for (std::size_t index = 0; index < std::size(HelpLines); ++index)
-            DrawDukeMiniText(view, assets, x(18.0f),
-                y(51.0f + static_cast<float>(index) * 13.0f),
-                HelpLines[index], scale * 1.55f);
-        DrawDukeBigText(view, assets, centerX, y(181.0f), "BACK", scale);
-    } else if (screen_ == Screen::Credits)
+    if (screen_ == Screen::Credits)
     {
         DrawDukeBigText(view, assets, centerX, y(88.0f),
                         "DUKE NUKEM 3D GAME MODULE", scale);
@@ -783,6 +868,4 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
         DrawDukeMiniText(view, assets, x(12.0f), y(184.0f),
                          message, scale * 1.25f);
 
-    DrawDukeMiniText(view, assets, centerX, y(188.0f),
-        "ARROWS SELECT   ENTER CHOOSE   ESC BACK", scale * 1.35f, true);
 }
