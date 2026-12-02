@@ -1,6 +1,6 @@
 # Build digest
 
-commit: fe787fc3bd74
+commit: f1ed2313cd9c
 
 - windows-x64-debug: failure
 - windows-x64-release: failure
