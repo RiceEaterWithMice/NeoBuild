@@ -28,6 +28,7 @@ typedef void (CALLBACK *_GLUfuncptr)(void);
 #if defined(BUILD_ENGINE_HAS_GLU)
 #if defined(__APPLE__)
 #include <OpenGL/glu.h>
+typedef void (*_GLUfuncptr)(void);
 #else
 #include <GL/glu.h>
 #endif
