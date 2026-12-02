@@ -112,10 +112,10 @@ bool BuildFluidSynth::Open(std::uint32_t sampleRate, std::string *error)
     settings_ = FLUIDSYNTH_CALL(new_fluid_settings);
     if (!settings_) return fail("FluidSynth could not create settings");
     auto *settings = static_cast<fluid_settings_t *>(settings_);
-    if (!FLUIDSYNTH_CALL(fluid_settings_setnum, settings, "synth.sample-rate",
-                         static_cast<double>(sampleRate)))
+    if (FLUIDSYNTH_CALL(fluid_settings_setnum, settings, "synth.sample-rate",
+                                  static_cast<double>(sampleRate)) != FLUID_OK)
         return fail("FluidSynth rejected the requested sample rate");
-    if (!FLUIDSYNTH_CALL(fluid_settings_setint, settings, "synth.polyphony", 128))
+    if (FLUIDSYNTH_CALL(fluid_settings_setint, settings, "synth.polyphony", 128) != FLUID_OK)
         return fail("FluidSynth rejected the requested polyphony");
     synth_ = FLUIDSYNTH_CALL(new_fluid_synth, settings);
     if (!synth_) return fail("FluidSynth could not create the synthesizer");
