@@ -8,7 +8,7 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "SampleGame" FILES ${SAMPLE
 set_target_properties(SampleBuildGame PROPERTIES
     PREFIX ""
     OUTPUT_NAME "SampleBuildGame"
-    BUILD_RPATH "$ORIGIN/../../bin")
+    BUILD_RPATH "${BUILD_ENGINE_RELATIVE_RPATH}/../../bin")
 build_engine_set_module_directory(SampleBuildGame "${CMAKE_BINARY_DIR}/Games/SampleGame")
 
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/Games/SampleGame")
@@ -17,10 +17,10 @@ configure_file(game.json.in "${CMAKE_BINARY_DIR}/Games/SampleGame/game.json" @ON
 
 if(BUILD_TESTING AND BUILD_ENGINE_BUILD_HOST)
     add_test(NAME build_engine_host_help
-        COMMAND $<TARGET_FILE:BuildEngineHost> --help)
+        COMMAND BuildEngineHost --help)
 endif()
 
 install(TARGETS SampleBuildGame RUNTIME DESTINATION Games/SampleGame LIBRARY DESTINATION Games/SampleGame)
 install(FILES "${CMAKE_BINARY_DIR}/Games/SampleGame/game.json" DESTINATION Games/SampleGame)
 install(DIRECTORY Data/ DESTINATION Games/SampleGame/Data)
-set_target_properties(SampleBuildGame PROPERTIES INSTALL_RPATH "$ORIGIN/../..")
+set_target_properties(SampleBuildGame PROPERTIES INSTALL_RPATH "${BUILD_ENGINE_RELATIVE_RPATH}/../..")

@@ -355,3 +355,36 @@ Pending, failed, cancelled, skipped, missing or stale checks are not green. If C
   - `Duke3DMapEventSystem`: ambient sound markers (range loops, sector random sounds, reverb zones) and the Episode 1 crashing vehicle (tile 2491) with explosions and screen shake.
 - Not done yet: sector effectors (SE tiles) and the other map-triggered sequences; the "Damn those alien bastards" voice line was not found in the shipped CON data, shareware sound list or original source, so it is not implemented.
 - Known limits: ambient random-sound interval is approximate; the crash is not saved (a restored save skips it); audio and visuals were not checked on a real device.
+
+## Cross-platform ARM support — implementation branch
+
+Branch: `platform/arm-cross-platform-ci` (created from main SHA `d1397d4659d9969d4d1fdbf093586b877d9fd339`).
+
+The implementation adds:
+- Windows x86/x64 Debug and Release CI, Windows ARM32 Debug/Release compile jobs using VS 2022 v143, and native Windows ARM64 Debug/Release build/test jobs.
+- Linux x86_64 and ARM64 Debug/Release native CI, plus ARM32 hard-float cross-compilation and CTest execution through QEMU.
+- macOS Intel x86_64 and Apple-silicon ARM64 native build/test jobs.
+- FreeBSD x86_64/ARM64 and OpenBSD/NetBSD ARM64 headless VM build/test jobs.
+- CMake presets and a Linux ARM32 toolchain file.
+- Compile-target OS/CPU identification in BuildPlatform, a platform diagnostic console command, and a target-architecture test.
+- macOS `@loader_path` RPATH handling instead of using the ELF `$ORIGIN` token for Mach-O binaries.
+
+Important boundaries:
+- macOS ARM32 is not a supported macOS target.
+- Windows ARM32 jobs compile only; they do not execute the produced binaries.
+- Linux ARM32 tests run through QEMU user-mode emulation.
+- BSD ARM64 tests use QEMU-backed VMs and disable SDL2/OpenGL for a headless system-port check.
+- ARM Windows jobs are headless because the bundled SDL2 import libraries currently cover only x86/x64.
+
+The changes have been authored and pushed to the feature branch, but no platform CI result is recorded here yet. Do not merge until every job for the final PR head passes and the results have been checked on that exact SHA.
+
+
+## Linux 32-bit x86 coverage added to platform PR #15
+
+The first draft of the platform matrix omitted Linux i686 even though Windows x86 and Linux x86_64 were included. PR #15 now adds:
+- `linux-x86-debug` and `linux-x86-release` CMake presets.
+- GNU `i686-linux-gnu` cross compilation and QEMU `qemu-i386` test execution.
+- A headless 32-bit Linux build so the CI target does not accidentally link host x86_64 SDL2/OpenGL development libraries.
+- Documentation that distinguishes Linux i686 from Linux x86_64.
+
+This closes the Linux 32-bit x86 architecture gap. The new matrix must pass on the final PR head before merge.

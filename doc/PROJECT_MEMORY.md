@@ -158,3 +158,16 @@ The user requested that PRs be merged automatically as soon as GitHub CI is gree
 6. If CI fails, fix and push, then restart validation against the new head; never merge on partial success.
 
 On 2026-12-02, `main` had branch protection disabled and no required status-check contexts. Therefore this policy requires manual inspection of the GitHub workflow runs; do not rely on GitHub merge protection to reject a bad merge.
+
+
+## 9. Cross-platform and ARM porting decisions
+
+- The supported target CPU enum is x86, x86_64, ARM32 and ARM64. Operating-system reporting covers Windows, macOS, Linux, FreeBSD, OpenBSD, NetBSD, DragonFly BSD and generic Unix.
+- `BuildPlatform` exposes compile-target OS/architecture names and pointer width. Use compiler target macros, not the machine executing CMake, to report the target.
+- macOS binaries use `@loader_path`; ELF binaries use `$ORIGIN`. Do not reuse the ELF loader token in Mach-O install/build RPATHs.
+- Linux ARM32 uses the armhf GNU cross compiler and QEMU user mode for CTest.
+- Windows ARM32 must use the VS 2022 v143 toolset because VS 2026 removed ARM32 targeting support. Keep the ARM32 CI leg compile-only until a reliable ARM32 Windows execution environment is available.
+- Windows ARM64 builds and tests on a native ARM64 hosted runner. Initialize a native ARM64-hosted MSVC environment rather than asking an x64-hosted developer-command helper to target ARM64.
+- The repository's vendored SDL2 binary package has x86 and x64 Windows libraries only. Do not link those libraries into ARM targets; ARM Windows CI uses the headless build until SDL2 is built or supplied for ARM.
+- There is no ARM32 macOS target. The CI matrix therefore covers macOS Intel x86_64 and Apple silicon ARM64.
+- BSD ARM64 targets are validated in QEMU-backed VMs as headless builds. The ARM32 Unix target with full cross-build and test coverage is Linux armhf.

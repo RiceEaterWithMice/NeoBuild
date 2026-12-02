@@ -1,0 +1,106 @@
+name: build-bsd
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-bsd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  freebsd-amd64:
+    name: freebsd-amd64
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: configure, build and test on FreeBSD
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: "15"
+          arch: x86_64
+          cache-after-prepare: true
+          prepare: |
+            pkg install -y cmake ninja
+          run: |
+            cmake -S src -B src/build/freebsd-amd64 -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DBUILD_TESTING=ON \
+              -DBUILD_ENGINE_ENABLE_SDL2=OFF \
+              -DBUILD_ENGINE_ENABLE_OPENGL_RENDERER=OFF \
+              -DBUILD_ENGINE_ENABLE_IMGUI=OFF
+            cmake --build src/build/freebsd-amd64 --parallel 4
+            ctest --test-dir src/build/freebsd-amd64 --timeout 180 --stop-on-failure -V --output-on-failure
+
+  freebsd-arm64:
+    name: freebsd-arm64
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: configure, build and test on FreeBSD ARM64
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: "15"
+          arch: aarch64
+          cache-after-prepare: true
+          prepare: |
+            pkg install -y cmake ninja
+          run: |
+            cmake -S src -B src/build/freebsd-arm64 -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DBUILD_TESTING=ON \
+              -DBUILD_ENGINE_ENABLE_SDL2=OFF \
+              -DBUILD_ENGINE_ENABLE_OPENGL_RENDERER=OFF \
+              -DBUILD_ENGINE_ENABLE_IMGUI=OFF
+            cmake --build src/build/freebsd-arm64 --parallel 4
+            ctest --test-dir src/build/freebsd-arm64 --timeout 180 --stop-on-failure -V --output-on-failure
+
+  openbsd-arm64:
+    name: openbsd-arm64
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: configure, build and test on OpenBSD ARM64
+        uses: vmactions/openbsd-vm@v1
+        with:
+          arch: aarch64
+          prepare: |
+            pkg_add cmake ninja
+          run: |
+            cmake -S src -B src/build/openbsd-arm64 -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DBUILD_TESTING=ON \
+              -DBUILD_ENGINE_ENABLE_SDL2=OFF \
+              -DBUILD_ENGINE_ENABLE_OPENGL_RENDERER=OFF \
+              -DBUILD_ENGINE_ENABLE_IMGUI=OFF
+            cmake --build src/build/openbsd-arm64 --parallel 4
+            ctest --test-dir src/build/openbsd-arm64 --timeout 180 --stop-on-failure -V --output-on-failure
+
+  netbsd-arm64:
+    name: netbsd-arm64
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: configure, build and test on NetBSD ARM64
+        uses: vmactions/netbsd-vm@v1
+        with:
+          release: "11"
+          arch: aarch64
+          prepare: |
+            export PKG_PATH="https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r | cut -f 1,2 -d.)/All/"
+            pkg_add cmake ninja-build
+            export PATH="/usr/pkg/bin:/usr/pkg/sbin:$PATH"
+          run: |
+            cmake -S src -B src/build/netbsd-arm64 -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DBUILD_TESTING=ON \
+              -DBUILD_ENGINE_ENABLE_SDL2=OFF \
+              -DBUILD_ENGINE_ENABLE_OPENGL_RENDERER=OFF \
+              -DBUILD_ENGINE_ENABLE_IMGUI=OFF
+            cmake --build src/build/netbsd-arm64 --parallel 4
+            ctest --test-dir src/build/netbsd-arm64 --timeout 180 --stop-on-failure -V --output-on-failure

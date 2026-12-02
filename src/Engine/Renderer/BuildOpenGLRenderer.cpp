@@ -19,13 +19,16 @@
 #undef min
 #undef max
 typedef void (CALLBACK *_GLUfuncptr)(void);
+#elif defined(__APPLE__)
+#include <OpenGL/gl.h>
 #else
 #include <GL/gl.h>
 #endif
 
 #if defined(BUILD_ENGINE_HAS_GLU)
-#if defined(_WIN32)
-#include <GL/glu.h>
+#if defined(__APPLE__)
+#include <OpenGL/glu.h>
+typedef void (*_GLUfuncptr)(void);
 #else
 #include <GL/glu.h>
 #endif

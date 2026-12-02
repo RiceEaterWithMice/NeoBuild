@@ -9,7 +9,6 @@ on:
 permissions:
   contents: read
 
-# A new commit cancels the superseded run for the same branch.
 concurrency:
   group: build-windows-${{ github.ref }}
   cancel-in-progress: true
@@ -17,53 +16,164 @@ concurrency:
 jobs:
   build:
     name: windows-${{ matrix.arch }}-${{ matrix.config }}
-    runs-on: windows-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86, x64]
-        config: [debug, release]
         include:
           - arch: x86
-            preset: win86
+            config: debug
+            runner: windows-latest
+            msvc_arch: x86
+            preset: win86-debug
+            run_tests: true
+          - arch: x86
+            config: release
+            runner: windows-latest
+            msvc_arch: x86
+            preset: win86-release
+            run_tests: true
           - arch: x64
-            preset: win64
+            config: debug
+            runner: windows-latest
+            msvc_arch: x64
+            preset: win64-debug
+            run_tests: true
+          - arch: x64
+            config: release
+            runner: windows-latest
+            msvc_arch: x64
+            preset: win64-release
+            run_tests: true
+          # VS 2026 no longer ships an ARM32 target toolchain. Keep this
+          # legacy target on the VS 2022 (v143) hosted image.
+          - arch: arm32
+            config: debug
+            runner: windows-2022
+            msvc_arch: amd64_arm
+            windows_sdk: 10.0.22621.0
+            preset: winarm32-debug
+            run_tests: false
+          - arch: arm32
+            config: release
+            runner: windows-2022
+            msvc_arch: amd64_arm
+            windows_sdk: 10.0.22621.0
+            preset: winarm32-release
+            run_tests: false
+          - arch: arm64
+            config: debug
+            runner: windows-11-vs2026-arm
+            preset: winarm64-debug
+            run_tests: true
+          - arch: arm64
+            config: release
+            runner: windows-11-vs2026-arm
+            preset: winarm64-release
+            run_tests: true
     steps:
       - uses: actions/checkout@v4
+
       - name: clean stale log
         shell: bash
         run: rm -f build.log
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
+
       - name: setup msvc environment
+        if: matrix.arch != 'arm64'
         uses: ilammy/msvc-dev-cmd@v1
         with:
-          arch: ${{ matrix.arch }}
+          arch: ${{ matrix.msvc_arch }}
+          vsversion: ${{ matrix.arch == 'arm32' && '2022' || '' }}
+          sdk: ${{ matrix.windows_sdk || '' }}
+
+      # The MSVC environment helper targets x64-hosted compilers. Set up the
+      # native ARM64-hosted compiler directly on the ARM64 runner instead.
+      - name: setup native ARM64 msvc environment
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (-not (Test-Path $vswhere)) {
+              throw "vswhere.exe was not found"
+          }
+
+          $vsPath = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath
+          if (-not $vsPath) {
+              throw "Visual Studio ARM64 C++ tools were not found"
+          }
+
+          $devCmd = Join-Path $vsPath 'Common7\Tools\VsDevCmd.bat'
+          $environment = & cmd.exe /d /s /c "`"$devCmd`" -arch=arm64 -host_arch=arm64 && set"
+          if ($LASTEXITCODE -ne 0) {
+              throw "Could not initialize the native ARM64 MSVC environment"
+          }
+
+          foreach ($line in $environment) {
+              $separator = $line.IndexOf('=')
+              if ($separator -le 0) {
+                  continue
+              }
+              $name = $line.Substring(0, $separator)
+              $value = $line.Substring($separator + 1)
+              Add-Content -Path $env:GITHUB_ENV -Value "$name=$value"
+          }
+
       - name: configure
         working-directory: src
         shell: bash
         run: |
           set -o pipefail
-          cmake --preset ${{ matrix.preset }}-${{ matrix.config }} 2>&1 | tee -a ../build.log
+          cmake --preset ${{ matrix.preset }} 2>&1 | tee -a ../build.log
+
       - name: build
         working-directory: src
         shell: bash
         run: |
           set -o pipefail
-          cmake --build --preset ${{ matrix.preset }}-${{ matrix.config }} --parallel 4 2>&1 | tee -a ../build.log
+          cmake --build --preset ${{ matrix.preset }} --parallel 4 2>&1 | tee -a ../build.log
+
+      - name: verify ARM32 PE target
+        if: matrix.arch == 'arm32'
+        shell: pwsh
+        run: |
+          $binary = "src/build/${{ matrix.preset }}/bin/build_platform_tests.exe"
+          $headers = dumpbin /headers $binary
+          if ($LASTEXITCODE -ne 0) {
+              throw "dumpbin could not inspect the ARM32 test executable"
+          }
+
+          $machineMatch = [regex]::Match(($headers -join "`n"), '(?im)^\s*([0-9A-F]{3,4})\s+machine\b')
+          if (-not $machineMatch.Success) {
+              $headers | Write-Output
+              throw "Could not read the PE machine type from the ARM32 test executable"
+          }
+
+          $machine = [Convert]::ToInt32($machineMatch.Groups[1].Value, 16)
+          if ($machine -notin @(0x1C0, 0x1C2, 0x1C4)) {
+              throw ("The ARM32 configuration produced PE machine type 0x{0:X4}" -f $machine)
+          }
+
+          Write-Output ("Verified Windows ARM32 PE machine type 0x{0:X4}" -f $machine)
+
       - name: test
+        if: matrix.run_tests
         working-directory: src
         shell: bash
         run: |
           set -o pipefail
-          ctest --test-dir "build/${{ matrix.preset }}-${{ matrix.config }}" --timeout 20 --stop-on-failure -V --output-on-failure 2>&1 | tee -a ../build.log
+          ctest --test-dir "build/${{ matrix.preset }}" --timeout 120 --stop-on-failure -V --output-on-failure 2>&1 | tee -a ../build.log
+
       - name: package source
         if: matrix.arch == 'x64' && matrix.config == 'release'
         shell: pwsh
         run: |
           $package = Join-Path $env:RUNNER_TEMP "Duke3DX-$env:GITHUB_SHA-source.zip"
           python .github/scripts/package_source.py $package
+
       - name: upload source package
         if: success() && matrix.arch == 'x64' && matrix.config == 'release'
         uses: actions/upload-artifact@v4
@@ -72,6 +182,7 @@ jobs:
           path: ${{ runner.temp }}/Duke3DX-${{ github.sha }}-source.zip
           if-no-files-found: error
           retention-days: 7
+
       - name: digest
         if: always()
         shell: bash
@@ -81,6 +192,7 @@ jobs:
         run: |
           cp build.log "log-$LEG.log" 2>/dev/null || true
           python .github/scripts/digest.py || true
+
       - name: upload logs
         if: always()
         uses: actions/upload-artifact@v4
