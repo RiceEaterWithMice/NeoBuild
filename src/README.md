@@ -27,7 +27,7 @@ The shared `BuildEngineRuntime` owns engine subsystems and is linked by both the
 | `Renderer` | Renderer contract and optional fixed-function OpenGL 1.x implementation, including planar mirrors and voxel sprites |
 | `View` | Camera/viewport orchestration, overlays, automap and screenshot writing |
 | `Systems` | Byte-oriented cache, timer scheduler, input state, reliable UDP transport and voxel asset ownership |
-| `Audio` | Software sound mixer, WAV/VOC decoding, MIDI sequencer and synthesizer, output backends (null, SDL2) |
+| `Audio` | Software sound mixer, WAV/VOC decoding, MIDI sequencer and FluidSynth integration, output backends (null, SDL2) |
 | `Editor` | Dear ImGui map editor: `EditorDocument` (editing logic), `EditorUi` (ImGui windows), `BuildEditor` (SDL2/OpenGL host) |
 | `tests` | Generated binary fixtures and subsystem regression tests |
 | `Runtime` / `Host` | Game DLL loader, manifest reader, host lifecycle and executable entry point |
@@ -222,7 +222,7 @@ On Windows, configure SDL2 through your package manager/toolchain (for example, 
 
 - Sounds: `LoadSound` (WAV PCM 8/16/24/32-bit and float, VOC), `LoadRawSound` (unsigned 8-bit), or `AddSound` for decoded data. Decoders bound every size field and reject truncated input.
 - Voices: `Play()` returns a handle (`> 0`), `0` when every voice is busy with equal or higher priority, `< 0` for a bad sound id. Pan, pitch (cents or Hz), 3D pan, loop points, master volume, reverse stereo and reverb are supported. Finished-voice callbacks are queued and delivered from `Update()`, never from the device thread.
-- Music: `Music()` plays Standard MIDI files (format 0/1/2) through a built-in synthesizer. Other music formats (for example KenBuild's `.KDM`) are not supported.
+- Music: `Music()` plays Standard MIDI files (format 0/1/2) through FluidSynth. FluidSynth is the only MIDI synthesizer; a SoundFont is required for audible playback, and a missing bank never enables a fallback. Other music formats (for example KenBuild's `.KDM`) are not supported.
 - Not verified here: audible output on real hardware. Mixer, decoders, sequencer and the SDL2 backend (dummy driver) are covered by `build_audio_tests`.
 
 API versions: `BuildEngineApiVersion` is 2 and `BuildGameApiVersion` is 3 (both added `audio`). `game.json` files must declare `"apiVersion": 3`.

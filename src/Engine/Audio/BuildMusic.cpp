@@ -9,9 +9,8 @@
 #include <filesystem>
 #include <memory>
 #include <system_error>
+#include <utility>
 
-static constexpr float Pi = 3.14159265358979f;
-static constexpr std::uint8_t DrumChannel = 9;
 static constexpr std::size_t MaximumEvents = 4u * 1024u * 1024u;
 static constexpr std::uint32_t DefaultTempo = 500000;
 
@@ -39,57 +38,6 @@ static bool ReadVarLen(const std::uint8_t *&p, const std::uint8_t *end, std::uin
     return false;
 }
 
-static float CoefficientForMilliseconds(float milliseconds, std::uint32_t sampleRate) noexcept
-{
-    const float samples = std::max(1.0f, milliseconds * 0.001f * static_cast<float>(sampleRate));
-    // Exponential approach that covers about 95 percent of the distance in `milliseconds`.
-    return 1.0f - std::exp(-3.0f / samples);
-}
-
-static float PolyBlep(float t, float dt) noexcept
-{
-    if (t < dt)
-    {
-        t /= dt;
-        return t + t - t * t - 1.0f;
-    }
-    if (t > 1.0f - dt)
-    {
-        t = (t - 1.0f) / dt;
-        return t * t + t + t + 1.0f;
-    }
-    return 0.0f;
-}
-
-struct ProgramVoicing
-{
-    std::uint8_t waveform;
-    float attackMs;
-    float decayMs; // 0 holds at full level
-    float sustain;
-    float releaseMs;
-};
-
-// Indexed by General MIDI program family (program / 8).
-static const ProgramVoicing Voicings[16] = {
-    {1, 2.0f, 700.0f, 0.25f, 120.0f},  // piano
-    {0, 2.0f, 500.0f, 0.00f, 200.0f},  // chromatic percussion
-    {6, 5.0f, 0.0f, 1.00f, 40.0f},     // organ
-    {2, 2.0f, 600.0f, 0.30f, 100.0f},  // guitar
-    {2, 3.0f, 300.0f, 0.60f, 80.0f},   // bass
-    {2, 60.0f, 0.0f, 0.90f, 200.0f},   // strings
-    {2, 80.0f, 0.0f, 0.90f, 250.0f},   // ensemble
-    {2, 30.0f, 0.0f, 0.80f, 80.0f},    // brass
-    {4, 20.0f, 0.0f, 0.80f, 80.0f},    // reed
-    {0, 30.0f, 0.0f, 0.90f, 100.0f},   // pipe
-    {3, 5.0f, 0.0f, 0.90f, 60.0f},     // synth lead
-    {1, 120.0f, 0.0f, 0.90f, 300.0f},  // synth pad
-    {1, 50.0f, 0.0f, 0.70f, 200.0f},   // synth effects
-    {1, 3.0f, 500.0f, 0.20f, 100.0f},  // ethnic
-    {0, 1.0f, 300.0f, 0.00f, 100.0f},  // percussive
-    {5, 10.0f, 400.0f, 0.10f, 150.0f}, // sound effects
-};
-
 BuildMusic::BuildMusic() = default;
 
 BuildMusic::~BuildMusic()
@@ -101,6 +49,10 @@ void BuildMusic::Initialize(std::uint32_t sampleRate)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     sampleRate_ = sampleRate != 0 ? sampleRate : 44100;
+    synthError_.clear();
+    fluid_ = std::make_unique<BuildFluidSynth>();
+    if (!fluid_->Open(sampleRate_, &synthError_))
+        fluid_.reset();
     initialized_ = true;
     ResetPlaybackLocked();
     playing_ = false;
@@ -113,8 +65,8 @@ void BuildMusic::Shutdown() noexcept
     paused_ = false;
     events_.clear();
     events_.shrink_to_fit();
-    for (SynthVoice &voice : voices_) voice.active = false;
     fluid_.reset();
+    synthError_.clear();
     initialized_ = false;
 }
 
@@ -126,27 +78,38 @@ bool BuildMusic::EnableSoundFont(const std::string &path, std::string *error)
         if (error) *error = "Music player is not initialized";
         return false;
     }
-    auto synth = std::make_unique<BuildFluidSynth>();
-    if (!synth->Open(sampleRate_, path, error)) return false;
-    fluid_ = std::move(synth);
-    for (SynthVoice &voice : voices_) voice.active = false;
-    return true;
+    if (!fluid_ || !fluid_->IsOpen())
+    {
+        if (error) *error = synthError_.empty() ? "FluidSynth is not available" : synthError_;
+        return false;
+    }
+    return fluid_->LoadSoundFont(path, error);
 }
-
 void BuildMusic::DisableSoundFont()
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    fluid_.reset();
+    if (fluid_) fluid_->UnloadSoundFont();
 }
-
 bool BuildMusic::IsUsingSoundFont() const
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    return fluid_ != nullptr;
+    return fluid_ && fluid_->HasSoundFont();
 }
-
+bool BuildMusic::IsSynthAvailable() const
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return fluid_ && fluid_->IsOpen();
+}
 bool BuildMusic::EnableDefaultSoundFont(const std::vector<std::string> &directories, std::string *message)
 {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!initialized_ || !fluid_ || !fluid_->IsOpen())
+        {
+            if (message) *message = synthError_.empty() ? "FluidSynth is not available" : synthError_;
+            return false;
+        }
+    }
     namespace fs = std::filesystem;
     const auto isSoundFont = [](const fs::path &path)
     {
@@ -155,11 +118,9 @@ bool BuildMusic::EnableDefaultSoundFont(const std::vector<std::string> &director
             [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         return extension == ".sf2" || extension == ".sf3";
     };
-
     std::vector<std::string> candidates;
     if (const char *environment = std::getenv("BUILD_SOUNDFONT"))
         if (*environment) candidates.emplace_back(environment);
-
     std::vector<std::string> searchDirectories = directories;
     searchDirectories.emplace_back("/usr/share/sounds/sf2");
     searchDirectories.emplace_back("/usr/share/sounds/sf3");
@@ -175,7 +136,6 @@ bool BuildMusic::EnableDefaultSoundFont(const std::vector<std::string> &director
         std::sort(found.begin(), found.end());
         candidates.insert(candidates.end(), found.begin(), found.end());
     }
-
     if (candidates.empty())
     {
         if (message) *message = "no sound font found; set BUILD_SOUNDFONT or place a .sf2 next to the game data";
@@ -189,8 +149,6 @@ bool BuildMusic::EnableDefaultSoundFont(const std::vector<std::string> &director
             if (message) *message = "using sound font " + candidate;
             return true;
         }
-        // Without the library no candidate can work, so stop at the first failure.
-        if (!BuildFluidSynth::IsLibraryAvailable()) break;
     }
     if (message) *message = lastError;
     return false;
@@ -311,8 +269,6 @@ void BuildMusic::ResetPlaybackLocked()
     tempo_ = DefaultTempo;
     tickPosition_ = 0.0;
     playedFrames_ = 0;
-    for (Channel &channel : channels_) channel = Channel{};
-    for (SynthVoice &voice : voices_) voice.active = false;
     if (fluid_) fluid_->Reset();
 }
 
@@ -322,6 +278,11 @@ bool BuildMusic::Play(const std::uint8_t *midi, std::size_t size, bool loop, std
     if (!initialized_)
     {
         if (error) *error = "Music player is not initialized";
+        return false;
+    }
+    if (!fluid_ || !fluid_->IsOpen())
+    {
+        if (error) *error = synthError_.empty() ? "FluidSynth is not available" : synthError_;
         return false;
     }
     if (!ParseLocked(midi, size, error)) return false;
@@ -398,161 +359,9 @@ std::uint64_t BuildMusic::GetPositionMilliseconds() const
 
 void BuildMusic::AllNotesOffLocked(bool immediate)
 {
-    if (fluid_)
-    {
-        if (immediate) fluid_->AllSoundsOff();
-        else fluid_->AllNotesOff();
-    }
-    for (SynthVoice &voice : voices_)
-    {
-        if (!voice.active) continue;
-        voice.sustained = false;
-        if (immediate || voice.drum)
-        {
-            voice.active = false;
-        } else
-        {
-            voice.stage = Stage::Release;
-        }
-    }
-}
-
-BuildMusic::SynthVoice *BuildMusic::AllocateVoiceLocked()
-{
-    SynthVoice *best = nullptr;
-    for (SynthVoice &voice : voices_)
-    {
-        if (!voice.active) return &voice;
-        if (!best) { best = &voice; continue; }
-        const bool voiceReleasing = voice.stage == Stage::Release;
-        const bool bestReleasing = best->stage == Stage::Release;
-        if (voiceReleasing != bestReleasing)
-        {
-            if (voiceReleasing) best = &voice;
-        } else if (voiceReleasing ? voice.level < best->level : voice.age < best->age)
-        {
-            best = &voice;
-        }
-    }
-    return best;
-}
-
-void BuildMusic::StartDrumLocked(SynthVoice &voice, std::uint8_t note)
-{
-    // Kinds: 0 kick, 1 snare/clap, 2 tom, 3 closed hat, 4 open hat, 5 cymbal, 6 percussion click.
-    float decayMs = 120.0f;
-    switch (note)
-    {
-    case 35: case 36: voice.drumKind = 0; voice.frequency = 130.0f; decayMs = 160.0f; break;
-    case 37: case 38: case 39: case 40: voice.drumKind = 1; voice.frequency = 190.0f; decayMs = 130.0f; break;
-    case 41: case 43: case 45: case 47: case 48: case 50:
-        voice.drumKind = 2;
-        voice.frequency = 80.0f + static_cast<float>(note - 41) * 14.0f;
-        decayMs = 220.0f;
-        break;
-    case 42: case 44: voice.drumKind = 3; voice.frequency = 0.0f; decayMs = 45.0f; break;
-    case 46: voice.drumKind = 4; voice.frequency = 0.0f; decayMs = 260.0f; break;
-    case 49: case 51: case 52: case 53: case 55: case 57: case 59:
-        voice.drumKind = 5; voice.frequency = 0.0f; decayMs = 650.0f; break;
-    default: voice.drumKind = 6; voice.frequency = 600.0f + static_cast<float>(note % 12) * 90.0f; decayMs = 70.0f; break;
-    }
-    voice.sweep = (voice.drumKind == 0 || voice.drumKind == 2) ? 0.99985f : 1.0f;
-    voice.releaseRate = std::exp(-3.0f / std::max(1.0f, decayMs * 0.001f * static_cast<float>(sampleRate_)));
-    voice.level = 1.0f;
-}
-
-void BuildMusic::NoteOnLocked(std::uint8_t channel, std::uint8_t note, std::uint8_t velocity)
-{
-    if (velocity == 0)
-    {
-        NoteOffLocked(channel, note);
-        return;
-    }
-    SynthVoice *voice = AllocateVoiceLocked();
-    if (!voice) return;
-
-    *voice = SynthVoice{};
-    voice->active = true;
-    voice->channel = channel;
-    voice->note = note;
-    voice->velocity = static_cast<float>(velocity) / 127.0f;
-    voice->age = ++voiceClock_;
-    voice->noise = 0x9E3779B9u ^ static_cast<std::uint32_t>(voiceClock_ * 2654435761u);
-    if (voice->noise == 0) voice->noise = 1;
-
-    if (channel == DrumChannel)
-    {
-        voice->drum = true;
-        StartDrumLocked(*voice, note);
-        return;
-    }
-
-    const ProgramVoicing &voicing = Voicings[channels_[channel].program >> 3];
-    voice->waveform = voicing.waveform;
-    voice->frequency = 440.0f * std::exp2((static_cast<float>(note) - 69.0f) / 12.0f);
-    voice->attackRate = CoefficientForMilliseconds(voicing.attackMs, sampleRate_);
-    voice->sustainLevel = voicing.decayMs > 0.0f ? voicing.sustain : 1.0f;
-    voice->decayRate = voicing.decayMs > 0.0f ? CoefficientForMilliseconds(voicing.decayMs, sampleRate_) : 0.0f;
-    voice->releaseRate = std::exp(-3.0f / std::max(1.0f, voicing.releaseMs * 0.001f * static_cast<float>(sampleRate_)));
-    voice->stage = Stage::Attack;
-}
-
-void BuildMusic::NoteOffLocked(std::uint8_t channel, std::uint8_t note)
-{
-    if (channel == DrumChannel) return;
-    for (SynthVoice &voice : voices_)
-    {
-        if (!voice.active || voice.drum || voice.channel != channel || voice.note != note ||
-            voice.stage == Stage::Release)
-            continue;
-        if (channels_[channel].sustain) voice.sustained = true;
-        else voice.stage = Stage::Release;
-    }
-}
-
-void BuildMusic::ControllerLocked(std::uint8_t channel, std::uint8_t controller, std::uint8_t value)
-{
-    Channel &state = channels_[channel];
-    switch (controller)
-    {
-    case 7: state.volume = value; break;
-    case 10: state.pan = value; break;
-    case 11: state.expression = value; break;
-    case 64:
-        state.sustain = value >= 64;
-        if (!state.sustain)
-        {
-            for (SynthVoice &voice : voices_)
-            {
-                if (voice.active && voice.channel == channel && voice.sustained)
-                {
-                    voice.sustained = false;
-                    voice.stage = Stage::Release;
-                }
-            }
-        }
-        break;
-    case 120:
-        for (SynthVoice &voice : voices_)
-            if (voice.channel == channel) voice.active = false;
-        break;
-    case 121:
-        state.volume = 100;
-        state.expression = 127;
-        state.pan = 64;
-        state.bend = 8192;
-        state.sustain = false;
-        break;
-    case 123:
-        for (SynthVoice &voice : voices_)
-        {
-            if (voice.active && voice.channel == channel && !voice.drum && voice.stage != Stage::Release)
-                voice.stage = Stage::Release;
-        }
-        break;
-    default:
-        break;
-    }
+    if (!fluid_) return;
+    if (immediate) fluid_->AllSoundsOff();
+    else fluid_->AllNotesOff();
 }
 
 void BuildMusic::DispatchLocked(const Event &event)
@@ -562,184 +371,16 @@ void BuildMusic::DispatchLocked(const Event &event)
         if (event.tempo != 0) tempo_ = event.tempo;
         return;
     }
+    if (!fluid_) return;
     const std::uint8_t channel = event.status & 0x0F;
-    if (fluid_)
-    {
-        switch (event.status & 0xF0)
-        {
-        case 0x80: fluid_->NoteOff(channel, event.data1); break;
-        case 0x90: fluid_->NoteOn(channel, event.data1, event.data2); break;
-        case 0xB0: fluid_->Controller(channel, event.data1, event.data2); break;
-        case 0xC0: fluid_->Program(channel, event.data1); break;
-        case 0xE0:
-            fluid_->PitchBend(channel, static_cast<std::uint16_t>(event.data1 | (event.data2 << 7)));
-            break;
-        default: break;
-        }
-        return;
-    }
     switch (event.status & 0xF0)
     {
-    case 0x80: NoteOffLocked(channel, event.data1); break;
-    case 0x90: NoteOnLocked(channel, event.data1, event.data2); break;
-    case 0xB0: ControllerLocked(channel, event.data1, event.data2); break;
-    case 0xC0: channels_[channel].program = event.data1; break;
-    case 0xE0:
-        channels_[channel].bend = static_cast<std::uint16_t>(event.data1 | (event.data2 << 7));
-        break;
+    case 0x80: fluid_->NoteOff(channel, event.data1); break;
+    case 0x90: fluid_->NoteOn(channel, event.data1, event.data2); break;
+    case 0xB0: fluid_->Controller(channel, event.data1, event.data2); break;
+    case 0xC0: fluid_->Program(channel, event.data1); break;
+    case 0xE0: fluid_->PitchBend(channel, static_cast<std::uint16_t>(event.data1 | (event.data2 << 7))); break;
     default: break;
-    }
-}
-
-float BuildMusic::RenderVoiceSample(SynthVoice &voice, float &panLeft, float &panRight)
-{
-    (void)panLeft;
-    (void)panRight;
-    const float inverseRate = 1.0f / static_cast<float>(sampleRate_);
-
-    if (voice.drum)
-    {
-        voice.level *= voice.releaseRate;
-        if (voice.level < 0.0005f)
-        {
-            voice.active = false;
-            return 0.0f;
-        }
-        voice.noise ^= voice.noise << 13;
-        voice.noise ^= voice.noise >> 17;
-        voice.noise ^= voice.noise << 5;
-        const float white = static_cast<float>(static_cast<std::int32_t>(voice.noise)) * (1.0f / 2147483648.0f);
-        // One-pole high-pass for hats and cymbals.
-        voice.filter += (white - voice.filter) * 0.15f;
-        const float bright = white - voice.filter;
-
-        float tone = 0.0f;
-        if (voice.frequency > 0.0f)
-        {
-            voice.phase += voice.frequency * inverseRate;
-            voice.phase -= std::floor(voice.phase);
-            voice.frequency = std::max(voice.frequency * voice.sweep, 35.0f);
-            tone = std::sin(2.0f * Pi * voice.phase);
-        }
-        float sample = 0.0f;
-        switch (voice.drumKind)
-        {
-        case 0: sample = tone; break;
-        case 1: sample = 0.35f * tone + 0.65f * white; break;
-        case 2: sample = tone; break;
-        case 3: case 4: case 5: sample = bright * 0.8f; break;
-        default: sample = 0.7f * tone + 0.3f * white; break;
-        }
-        return sample * voice.level * voice.velocity;
-    }
-
-    switch (voice.stage)
-    {
-    case Stage::Attack:
-        voice.level += (1.0f - voice.level) * voice.attackRate;
-        if (voice.level >= 0.98f) voice.stage = Stage::Decay;
-        break;
-    case Stage::Decay:
-        voice.level += (voice.sustainLevel - voice.level) * voice.decayRate;
-        break;
-    case Stage::Release:
-        voice.level *= voice.releaseRate;
-        if (voice.level < 0.0005f)
-        {
-            voice.active = false;
-            return 0.0f;
-        }
-        break;
-    }
-    // A decaying percussive voice that has faded away frees itself.
-    if (voice.stage == Stage::Decay && voice.sustainLevel < 0.01f && voice.level < 0.002f)
-    {
-        voice.active = false;
-        return 0.0f;
-    }
-
-    const float bend = voice.frequency; // already includes the per-block bend multiplier
-    const float dt = std::min(0.45f, bend * inverseRate);
-    voice.phase += dt;
-    if (voice.phase >= 1.0f) voice.phase -= 1.0f;
-    const float phase = voice.phase;
-
-    float wave = 0.0f;
-    switch (voice.waveform)
-    {
-    case 0: wave = std::sin(2.0f * Pi * phase); break;
-    case 1: wave = 1.0f - 4.0f * std::fabs(phase - 0.5f); break;
-    case 2: wave = 2.0f * phase - 1.0f - PolyBlep(phase, dt); break;
-    case 3:
-    case 4:
-    {
-        const float width = voice.waveform == 3 ? 0.5f : 0.25f;
-        wave = phase < width ? 1.0f : -1.0f;
-        wave += PolyBlep(phase, dt);
-        float shifted = phase - width;
-        if (shifted < 0.0f) shifted += 1.0f;
-        wave -= PolyBlep(shifted, dt);
-        break;
-    }
-    case 5:
-    {
-        voice.noise ^= voice.noise << 13;
-        voice.noise ^= voice.noise >> 17;
-        voice.noise ^= voice.noise << 5;
-        wave = static_cast<float>(static_cast<std::int32_t>(voice.noise)) * (1.0f / 2147483648.0f);
-        break;
-    }
-    default:
-        wave = (std::sin(2.0f * Pi * phase) + 0.5f * std::sin(4.0f * Pi * phase) +
-                0.25f * std::sin(6.0f * Pi * phase)) * (1.0f / 1.75f);
-        break;
-    }
-    return wave * voice.level * voice.velocity;
-}
-
-void BuildMusic::RenderSynthLocked(float *mix, std::uint32_t frames)
-{
-    if (fluid_)
-    {
-        fluid_->Render(mix, frames, static_cast<float>(volume_) / 255.0f);
-        return;
-    }
-    bool any = false;
-    for (const SynthVoice &voice : voices_) any = any || voice.active;
-    if (!any) return;
-
-    float bendMultiplier[16];
-    float gainLeft[16];
-    float gainRight[16];
-    const float master = static_cast<float>(volume_) / 255.0f;
-    for (int c = 0; c < 16; ++c)
-    {
-        const Channel &channel = channels_[static_cast<std::size_t>(c)];
-        const float semitones = (static_cast<float>(channel.bend) - 8192.0f) / 8192.0f * 2.0f;
-        bendMultiplier[c] = std::exp2(semitones / 12.0f);
-        const float volume = static_cast<float>(channel.volume) / 127.0f;
-        const float expression = static_cast<float>(channel.expression) / 127.0f;
-        const float level = master * volume * volume * expression * expression * 0.22f;
-        const float angle = static_cast<float>(channel.pan) / 127.0f * (Pi * 0.5f);
-        gainLeft[c] = level * std::cos(angle);
-        gainRight[c] = level * std::sin(angle);
-    }
-
-    for (SynthVoice &voice : voices_)
-    {
-        if (!voice.active) continue;
-        const float baseFrequency = voice.frequency;
-        float unusedL = 0.0f, unusedR = 0.0f;
-        const float effective = voice.drum ? baseFrequency : baseFrequency * bendMultiplier[voice.channel];
-        for (std::uint32_t i = 0; i < frames && voice.active; ++i)
-        {
-            // Melodic voices read the bent frequency through voice.frequency, then restore it.
-            if (!voice.drum) voice.frequency = effective;
-            const float sample = RenderVoiceSample(voice, unusedL, unusedR);
-            if (!voice.drum) voice.frequency = baseFrequency;
-            mix[i * 2] += sample * gainLeft[voice.channel];
-            mix[i * 2 + 1] += sample * gainRight[voice.channel];
-        }
     }
 }
 
@@ -747,7 +388,7 @@ void BuildMusic::Render(float *interleavedStereo, std::uint32_t frames)
 {
     if (!interleavedStereo || frames == 0) return;
     std::lock_guard<std::mutex> lock(mutex_);
-    if (!initialized_) return;
+    if (!initialized_ || !fluid_ || !fluid_->IsOpen()) return;
 
     std::uint32_t done = 0;
     while (done < frames)
@@ -780,7 +421,7 @@ void BuildMusic::Render(float *interleavedStereo, std::uint32_t frames)
                     nextEvent_ = 0;
                     tempo_ = DefaultTempo;
                     tickPosition_ = 0.0;
-                    for (Channel &channel : channels_) channel = Channel{};
+                    if (fluid_) fluid_->Reset();
                 } else
                 {
                     playing_ = false;
@@ -794,7 +435,8 @@ void BuildMusic::Render(float *interleavedStereo, std::uint32_t frames)
             chunk = std::min(chunk, samples);
         }
 
-        RenderSynthLocked(interleavedStereo + static_cast<std::size_t>(done) * 2, chunk);
+        fluid_->Render(interleavedStereo + static_cast<std::size_t>(done) * 2, chunk,
+                       static_cast<float>(volume_) / 255.0f);
         if (sequencing)
         {
             tickPosition_ += static_cast<double>(chunk) * ticksPerSample;

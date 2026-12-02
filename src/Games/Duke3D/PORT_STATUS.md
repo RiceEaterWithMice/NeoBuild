@@ -276,7 +276,7 @@ compatibility-tested Duke3D release.
   basic idle and firing tiles.
 - Sound playback requires a build with SDL2 audio and user-supplied WAV files.
   The audio service currently queues complete WAV clips and uses the built-in
-  MIDI synthesizer; it is not a full positional mixer or voice system.
+  FluidSynth MIDI backend; it is not a full positional mixer or voice system.
 - World movement rules are data-driven but do not yet cover every original
   door, lift, switch chain, moving sector, breakable object or transporter
   behavior. Hazards currently apply simple periodic damage.

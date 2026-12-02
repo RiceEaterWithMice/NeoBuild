@@ -211,3 +211,21 @@ This is an instruction to merge once CI is green, not permission to merge a fail
 - The shareware integration test is headless; it does not prove OpenGL texture fidelity, sky/portal appearance, actual audio-device output, or FPS.
 - The CI suite tests the synthetic audio fixtures and shareware GRP integration; it does not establish full gameplay parity for every Duke3D edition.
 - No new desktop runtime capture or performance measurement is claimed by PR #10 or PR #11.
+
+
+## FluidSynth-only MIDI update — 2026-12-02
+
+The earlier audio notes in this handoff describe the state before the FluidSynth-only follow-up. PR [#20 — Use vendored FluidSynth without a fallback](https://github.com/RiceEaterWithMice/NeoBuild/pull/20) supersedes that behavior: FluidSynth is now the only MIDI synthesizer. The built-in waveform/drum fallback was removed; without a SoundFont MIDI is silent, and if FluidSynth itself cannot initialize, MIDI playback is rejected. See [FLUIDSYNTH_MIGRATION.md](FLUIDSYNTH_MIGRATION.md) and [DUKE3D_MUSIC.md](DUKE3D_MUSIC.md).
+
+PR #20 is open on branch `fix/fluidsynth-no-fallback`. Its CI was not awaited, as requested, and no passing CI result is claimed here. The branch still requires build/test verification.
+
+
+## PR #20 Windows CI failure — 2026-12-02
+
+The first Windows run had four x86/x64 configure failures because the vendored FluidSynth imported target pointed to nonexistent architecture-local `include` folders; the actual headers live in the shared `src/ThirdParty/fluidsynth/include`. The ARM64 configure/build stages passed, but the Duke3D shareware smoke test required title MIDI even though that runner did not have the external ABI-3 FluidSynth DLL.
+
+Both issues are fixed on `fix/fluidsynth-no-fallback`:
+- `835101e1343410a8ee7c0f30884efaec449ec551`: override imported target include path.
+- `52bb52f3197937a9afd9caaec9fc06c37f384e58`: require MIDI activity only when FluidSynth is present; when unavailable, smoke-test game startup and no-fallback silence/state.
+
+A new CI run should be triggered by these branch updates. It was not awaited.

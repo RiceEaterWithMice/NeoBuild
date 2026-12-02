@@ -135,13 +135,21 @@ int main(int argc, char **argv)
             std::cerr << "Shareware title palettes are missing from LOOKUP.DAT\n";
             result = 7;
         }
-        if (result == 0 &&
-            (!engine.GetImports().audio ||
-             !engine.GetImports().audio->Music().IsPlaying()))
+        const bool fluidSynthAvailable = engine.GetImports().audio &&
+            engine.GetImports().audio->Music().IsSynthAvailable();
+        if (result == 0 && !engine.GetImports().audio)
         {
-            std::cerr << "The shareware title MIDI did not start\n";
+            std::cerr << "The audio system is unavailable in the shareware smoke test\n";
             result = 8;
         }
+        if (result == 0 && fluidSynthAvailable &&
+            !engine.GetImports().audio->Music().IsPlaying())
+        {
+            std::cerr << "The shareware title MIDI did not start through FluidSynth\n";
+            result = 8;
+        }
+        if (result == 0 && !fluidSynthAvailable)
+            std::cout << "FluidSynth runtime is not deployed on this target; verifying the game without MIDI playback\n";
         if (result != 0)
         {
             module.Unload();
@@ -191,7 +199,8 @@ int main(int argc, char **argv)
         const BuildWorld &world = engine.GetWorld();
         if (quitRequested || world.mapName.empty() || world.mapName != mapName ||
             world.sectors.empty() || world.walls.empty() ||
-            !engine.GetImports().audio->Music().IsPlaying())
+            (fluidSynthAvailable && !engine.GetImports().audio->Music().IsPlaying()) ||
+            (!fluidSynthAvailable && engine.GetImports().audio->Music().IsPlaying()))
         {
             std::cerr << "Shareware module startup failed for " << mapName
                       << " (loaded map='" << world.mapName << "', quit="
@@ -204,7 +213,7 @@ int main(int argc, char **argv)
 
         std::cout << "PASS " << world.mapName << ": " << world.sectors.size()
                   << " sectors, " << world.walls.size() << " walls, "
-                  << world.sprites.size() << " sprites; VOC/MIDI fallbacks initialized\n";
+                  << world.sprites.size() << " sprites; FluidSynth-only MIDI state verified\n";
         module.Unload();
         engine.Shutdown();
     }

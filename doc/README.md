@@ -9,7 +9,8 @@ This folder preserves the available project conversation history, working memory
 - DUKE3D_SESSION_HANDOFF_2026-12-02.md — current PR #10/#11 status, shareware/retail/Atomic audio behavior, CI regression evidence, next actions, and the automatic-merge guideline.
 - PROGRESS.md — repository milestones, completed work, pull requests, CI results, current branch state, and next actions.
 - RENDERING_INVESTIGATION.md — screenshot observations, source-level findings, renderer fixes, performance work, and remaining visual limitations.
-- DUKE3D_MUSIC.md — map-to-MIDI manifest format and music playback integration.
+- DUKE3D_MUSIC.md — map-to-MIDI manifest format and FluidSynth-only playback behavior.
+- FLUIDSYNTH_MIGRATION.md — mandatory MIDI backend, vendored package layout, platform linking and SoundFont policy.
 - DUKE3D_PARITY_AUDIT.md — source/menu/gameplay parity matrix, screenshot findings and remaining work.
 - DUKE3D_ART_ANIMATIONS.md — ART animation metadata and the intentional 4894 -> 4895 empty-frame exception.
 - PLATFORM_SUPPORT.md — current Windows/Linux/macOS/BSD architecture matrix, ARM32/ARM64 toolchains, CMake presets, loader paths, and CI limitations.
@@ -26,7 +27,7 @@ The notes distinguish changes confirmed in the repository or GitHub, findings in
 
 - Repository: https://github.com/RiceEaterWithMice/NeoBuild
 - Default branch: main
-- Main SHA observed on 2026-12-02: d1397d4659d9969d4d1fdbf093586b877d9fd339.
+- Main SHA observed on 2026-12-02: 10c39a31141af9fec49db0333e2ee83602709be6.
 - PR #7 — documentation archive — merged; merge commit: 2c59371d3d0a472e8db8059772aac11691d03ccb.
 - PR #10 — Duke3D shareware edition compatibility — merged; merge commit: fe787fc3bd7480737a37071384401b77cb01dd4f.
 - PR #11 — edition-specific weapon audio — merged; merge commit: 876c632f23097815edb72b07872b0e30fc0c97f5.

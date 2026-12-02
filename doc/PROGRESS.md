@@ -413,5 +413,38 @@ This closes the Linux 32-bit x86 architecture gap. The new matrix must pass on t
 
 - PR #14 (map events) merged by squash; merge commit `5dd2d4e` on `main`.
 - PR #18 merged by squash after all 21 jobs passed on head `bc5380471231578f010cb585cfb72f5a9e2a6124`; merge commit `f8b6171b529ddb0556ce646819c7b6e871e0712e`. Status bar rebuilt from the bar's own art (no overlapping box tiles, weapon drawn behind the bar); sky row scale derived from column scale plus linear filtering of sky tiles.
-- Branch `feat/fluidsynth-music`: `BuildFluidSynth` loads libfluidsynth at run time and `BuildMusic` routes its MIDI events to it when a sound font is found; the built-in synth remains the fallback. Application startup logs which backend is used.
+- Historical note: the earlier `feat/fluidsynth-music` implementation made FluidSynth optional and retained a built-in synth. That behavior is superseded by the FluidSynth-only follow-up below.
 - Verified on Linux with FluidR3_GM and TimGM6mb; the Windows DLL name and macOS paths are untested.
+
+
+## FluidSynth-only MIDI backend — 2026-12-02
+
+PR [#19 — Audio: optional FluidSynth backend for MIDI music](https://github.com/RiceEaterWithMice/NeoBuild/pull/19) had already merged into `main` before this follow-up began (merge commit `76eaeee35df8aced4b75f670f7a79f82612fd68f`). Its implementation retained the built-in synthesizer as a fallback. Since the merged PR cannot be rewritten in place, this follow-up is open as [PR #20](https://github.com/RiceEaterWithMice/NeoBuild/pull/20) on branch `fix/fluidsynth-no-fallback`, based on main head `10c39a31141af9fec49db0333e2ee83602709be6`.
+
+The follow-up:
+- Removes the built-in waveform/voice and synthetic drum implementation from `BuildMusic`. MIDI scheduling and parsing remain, but all MIDI events and audio rendering go through FluidSynth.
+- Reworks `BuildFluidSynth` around the public C API. Windows x86/x64 use the vendored CMake package, import library and DLLs; Linux/macOS/BSD builds require the platform FluidSynth development package; Windows ARM uses the vendored headers and a FluidSynth 3 runtime loader because the vendor package has no ARM binaries.
+- Copies the Windows FluidSynth runtime DLLs beside the engine runtime and installs them with the engine.
+- Keeps SoundFonts external. With no bank, FluidSynth remains the only backend and MIDI audio is silent. If the FluidSynth runtime itself is unavailable on Windows ARM, MIDI playback is rejected rather than falling back.
+- Updates audio tests to cover audible FluidSynth rendering when a SoundFont exists and silence when it does not.
+- Updates Linux cross/native CI dependencies, macOS and BSD dependencies, Windows ARM CMake presets and project documentation.
+
+The repository does not include a SoundFont because SoundFont banks have independent licensing terms. Windows ARM binary availability remains a packaging limitation: deployment must provide a matching ABI-3 `libfluidsynth-3.dll`.
+
+The pull request is created without waiting for CI, as requested. No CI pass is claimed in this entry.
+
+
+## FluidSynth CI failure diagnosis and correction — 2026-12-02
+
+The first Windows Actions run for PR #20 exposed two independent issues:
+
+1. Windows x86 Debug/Release and x64 Debug/Release failed during CMake generation. The vendored FluidSynth imported target metadata pointed its include path at `src/ThirdParty/fluidsynth/Win32/include` or `x64/include`, but the repository stores the public headers at the shared `src/ThirdParty/fluidsynth/include`.
+2. Windows ARM64 Debug/Release configured and built successfully, but the Duke3D shareware module smoke test failed because the ARM64 runner did not have the deployment-provided `libfluidsynth-3.dll`. The game logged the expected unavailable-FluidSynth error, while the test incorrectly required the title MIDI to be playing.
+
+Correction on `fix/fluidsynth-no-fallback`:
+- Commit `835101e1343410a8ee7c0f30884efaec449ec551` overrides `FluidSynth::libfluidsynth`'s imported `INTERFACE_INCLUDE_DIRECTORIES` with the actual shared vendored include directory. The imported Windows x86/x64 libraries and DLL paths remain supplied by the per-architecture package.
+- Commit `52bb52f3197937a9afd9caaec9fc06c37f384e58` updates the shareware smoke test: when FluidSynth is available, title and map MIDI must be active; when the ARM runtime DLL is absent, the game smoke test proceeds without MIDI and verifies that music is not reported as playing. The separate engine audio tests already assert that an unavailable synthesizer rejects playback and does not produce fallback audio.
+
+Windows ARM32 Debug/Release passed configure/build/PE verification in the first run. The ARM64 compile/build stage also passed; its test stage had one failure (the unavailable-runtime expectation described above). These notes describe the specific first-run results, not the status of the new commits.
+
+The two corrective commits are now on the PR branch. A new Actions run is expected for the updated head; it is not awaited here. No successful rerun is claimed until GitHub reports it.

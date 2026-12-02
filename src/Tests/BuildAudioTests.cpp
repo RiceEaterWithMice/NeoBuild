@@ -389,34 +389,45 @@ static void TestMusic()
 {
     BuildMusic music;
     music.Initialize(44100);
-
-    const auto song = MakeMidi(0, 69, 0, 1); // one beat = 0.5 s
+    const auto song = MakeMidi(0, 69, 0, 1);
     assert(BuildMusic::MeasureMidi(song.data(), song.size()) == song.size());
     assert(BuildMusic::MeasureMidi(song.data(), song.size() - 1) == 0);
 
     std::string error;
+    std::string message;
+    const bool hasSoundFont = music.EnableDefaultSoundFont({}, &message);
+    if (!music.IsSynthAvailable())
+    {
+        assert(!music.Play(song.data(), song.size(), false, &error));
+        assert(!error.empty());
+        assert(RenderPeak(music, 11025) == 0.0f);
+        return;
+    }
+
+    assert(music.IsUsingSoundFont() == hasSoundFont);
     assert(music.Play(song.data(), song.size(), false, &error));
     assert(music.IsPlaying());
-    assert(RenderPeak(music, 11025) > 0.01f); // 0.25 s: note sounding
+    const float firstPeak = RenderPeak(music, 11025);
+    assert(hasSoundFont ? firstPeak > 0.01f : firstPeak == 0.0f);
     assert(music.GetPositionMilliseconds() >= 240 && music.GetPositionMilliseconds() <= 260);
 
     music.Pause();
     assert(music.IsPaused());
-    RenderPeak(music, 22050); // release tail (about 0.3 s) dies out while paused
-    assert(RenderPeak(music, 4410) == 0.0f);
-    const std::uint64_t pausedAt = music.GetPositionMilliseconds();
-    assert(RenderPeak(music, 4410) == 0.0f && music.GetPositionMilliseconds() == pausedAt);
+    RenderPeak(music, 22050);
+    const auto pausedAt = music.GetPositionMilliseconds();
+    RenderPeak(music, 4410);
+    assert(music.GetPositionMilliseconds() == pausedAt);
     music.Resume();
 
     for (int i = 0; i < 6; ++i) RenderPeak(music, 11025);
-    assert(!music.IsPlaying()); // finished after ~0.5 s and no loop
-    assert(RenderPeak(music, 4410) == 0.0f);
+    assert(!music.IsPlaying());
+    if (!hasSoundFont) assert(RenderPeak(music, 4410) == 0.0f);
 
-    // Looping keeps the song alive and audible well past its length.
     assert(music.Play(song.data(), song.size(), true));
     float loopPeak = 0.0f;
     for (int i = 0; i < 12; ++i) loopPeak = std::max(loopPeak, RenderPeak(music, 11025));
-    assert(music.IsPlaying() && loopPeak > 0.01f);
+    assert(music.IsPlaying());
+    assert(hasSoundFont ? loopPeak > 0.01f : loopPeak == 0.0f);
     music.SetVolume(0);
     RenderPeak(music, 2048);
     assert(RenderPeak(music, 2048) == 0.0f);
@@ -424,15 +435,15 @@ static void TestMusic()
     music.Stop();
     assert(!music.IsPlaying());
 
-    // Drums on channel 10 and a noise voicing both produce sound.
     const auto drums = MakeMidi(9, 38, 0, 1);
     assert(music.Play(drums.data(), drums.size(), false));
-    assert(RenderPeak(music, 4410) > 0.01f);
-    const auto noise = MakeMidi(0, 60, 120, 1);
-    assert(music.Play(noise.data(), noise.size(), false));
-    assert(RenderPeak(music, 4410) > 0.001f);
+    const float drumPeak = RenderPeak(music, 4410);
+    assert(hasSoundFont ? drumPeak > 0.0001f : drumPeak == 0.0f);
+    const auto note = MakeMidi(0, 60, 120, 1);
+    assert(music.Play(note.data(), note.size(), false));
+    const float notePeak = RenderPeak(music, 4410);
+    assert(hasSoundFont ? notePeak > 0.0001f : notePeak == 0.0f);
 
-    // Malformed input is rejected and leaves the current song untouched.
     assert(music.Play(song.data(), song.size(), true));
     auto truncated = song;
     truncated.resize(10);
@@ -462,19 +473,26 @@ static void TestSoundFont()
     BuildMusic music;
     music.Initialize(44100);
     const auto song = MakeMidi(0, 60, 0, 1);
-
-    // A missing font must fail cleanly and leave the built-in synth in charge.
     std::string error;
+    if (!music.IsSynthAvailable())
+    {
+        assert(!music.EnableSoundFont("/nonexistent/none.sf2", &error));
+        assert(!music.Play(song.data(), song.size(), false, &error));
+        assert(!error.empty());
+        return;
+    }
+
+    // A missing bank never enables another synthesizer.
     assert(!music.EnableSoundFont("/nonexistent/none.sf2", &error));
     assert(!error.empty() && !music.IsUsingSoundFont());
     assert(music.Play(song.data(), song.size(), false));
-    assert(RenderPeak(music, 11025) > 0.01f);
+    assert(RenderPeak(music, 11025) == 0.0f);
 
-    // The FluidSynth path only runs where the library and a sound font exist.
     std::string message;
     if (!music.EnableDefaultSoundFont({}, &message))
     {
-        std::cout << "FluidSynth path skipped: " << message << '\n';
+        std::cout << "FluidSynth SoundFont path skipped: " << message << '\n';
+        assert(RenderPeak(music, 4410) == 0.0f);
         return;
     }
     assert(music.IsUsingSoundFont());
@@ -482,8 +500,11 @@ static void TestSoundFont()
     float peak = 0.0f;
     for (int i = 0; i < 4; ++i) peak = std::max(peak, RenderPeak(music, 11025));
     assert(peak > 0.01f);
+
     music.DisableSoundFont();
     assert(!music.IsUsingSoundFont());
+    assert(music.Play(song.data(), song.size(), false));
+    assert(RenderPeak(music, 4410) == 0.0f);
 }
 
 #if defined(BUILD_ENGINE_HAS_SDL2)
