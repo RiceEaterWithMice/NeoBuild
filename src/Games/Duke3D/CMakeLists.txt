@@ -13,6 +13,7 @@ set(DUKE3D_SOURCES
     Gameplay/Duke3DSettings.cpp
     Gameplay/Duke3DMenuSystem.cpp
     Gameplay/Duke3DScriptRuntime.cpp
+    Gameplay/Duke3DMapEventSystem.cpp
     Gameplay/Duke3DSaveSystem.cpp
     Gameplay/Duke3DSaveSlots.cpp
     Gameplay/Duke3DReplaySystem.cpp
@@ -86,6 +87,7 @@ if(BUILD_TESTING)
         Gameplay/Duke3DSettings.cpp
         Gameplay/Duke3DMenuSystem.cpp
         Gameplay/Duke3DScriptRuntime.cpp
+        Gameplay/Duke3DMapEventSystem.cpp
         Gameplay/Duke3DSaveSystem.cpp
         Gameplay/Duke3DSaveSlots.cpp
         Gameplay/Duke3DReplaySystem.cpp)

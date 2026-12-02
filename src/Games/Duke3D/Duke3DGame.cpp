@@ -689,7 +689,8 @@ bool Duke3DGame::StartGameplaySystems()
         !worldSimulation_.Initialize(*imports_, player_, interactions_, &sounds_) ||
         !worldObjects_.Initialize(*imports_, player_, worldSimulation_, actors_) ||
         !weapons_.Initialize(*imports_, player_, actors_, &worldObjects_, &sounds_) ||
-        !scripts_.Initialize(*imports_, player_, interactions_))
+        !scripts_.Initialize(*imports_, player_, interactions_) ||
+        !mapEvents_.Initialize(*imports_, &sounds_))
     {
         ShutdownGameplaySystems();
         return false;
@@ -702,6 +703,7 @@ bool Duke3DGame::StartGameplaySystems()
 
 void Duke3DGame::ShutdownGameplaySystems() noexcept
 {
+    mapEvents_.Shutdown();
     weapons_.Shutdown();
     traversal_.Shutdown();
     scripts_.Shutdown();
@@ -1143,6 +1145,13 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
     scripts_.FixedUpdate(deltaSeconds);
     interactions_.FixedUpdate(deltaSeconds);
     worldSimulation_.FixedUpdate(deltaSeconds);
+
+    mapEvents_.FixedUpdate(deltaSeconds);
+    if (mapEvents_.GetShakeTicks() > 0)
+    {
+        mapEvents_.ApplyCameraShake(imports_->world->camera);
+        imports_->view->SetCamera(imports_->world->camera);
+    }
 }
 
 void Duke3DGame::Update(double deltaSeconds)
@@ -1264,6 +1273,7 @@ bool Duke3DGame::LoadGame(const std::string &path, std::string *error)
 
     weapons_.ResetTransientState();
     actors_.ResetTransientState();
+    mapEvents_.FinishVehicleSequences();
     observedKillCount_ = actors_.GetKillCount();
     observedPickupCount_ = pickups_.GetCollectedCount();
     sessionStarted_ = true;
