@@ -1,6 +1,6 @@
 # Build digest
 
-commit: f43e462786b3
+commit: cbed2d32e84c
 
 - windows-x64-debug: success
 - windows-x64-release: success
@@ -23,8 +23,8 @@ warnings: 3 in 2 kinds
 ### warning kinds
 
 - [2x] C4244
-  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(75): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
-  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(75): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
+  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
+  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
 - [1x] C4996
   - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 
@@ -44,8 +44,8 @@ warnings: 3 in 2 kinds
 ### warning kinds
 
 - [2x] C4244
-  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(75): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
-  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(75): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
+  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
+  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
 - [1x] C4996
   - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 
@@ -65,8 +65,8 @@ warnings: 3 in 2 kinds
 ### warning kinds
 
 - [2x] C4244
-  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(75): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
-  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(75): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
+  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
+  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
 - [1x] C4996
   - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 
@@ -86,8 +86,8 @@ warnings: 3 in 2 kinds
 ### warning kinds
 
 - [2x] C4244
-  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(75): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
-  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(75): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
+  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
+  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(76): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
 - [1x] C4996
   - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 
