@@ -71,6 +71,21 @@ workflow regenerates them. Do not add `[skip ci]` to code changes.
 
 ## Workflow
 
-Work on a feature branch, open a pull request into `main`, and merge only
-after the Windows CI build and tests are green. Use a squash merge for a
-completed feature. Keep each commit focused on one logical change.
+Work on a focused feature branch and open a pull request into `main`. Keep
+each commit focused on one logical change.
+
+Once every expected Windows CI job (x86 Debug/Release and x64 Debug/Release)
+and every other required check has completed successfully on the exact
+current PR head, merge the PR immediately without asking the user for a
+second confirmation. First verify that the PR is open, not a draft,
+mergeable, and has no unresolved blocking review changes. Use a squash merge
+and pass the validated head SHA as the expected-head guard. After merging,
+verify GitHub reports the PR as merged and record the merge commit in
+`doc/PROGRESS.md` and the relevant handoff/archive.
+
+Pending, failed, cancelled, skipped, missing, or stale checks are not green.
+If any check fails, do not merge; diagnose and fix it, push a new commit, and
+restart validation against that exact new head. The `main` branch was
+observed unprotected with no required status-check contexts on 2026-12-02,
+so inspect the full workflow matrix manually rather than assuming GitHub
+will reject a bad merge.
