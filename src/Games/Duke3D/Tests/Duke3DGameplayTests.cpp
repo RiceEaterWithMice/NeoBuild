@@ -1241,6 +1241,7 @@ static void TestGameFlowAndMenu()
             "settings reject values outside their safe range");
 
     Duke3DMenuSystem menu;
+    menu.SetSharewareEdition(true);
     menu.SetEpisodes({
         { "Episode 1", "E1L1.MAP" },
         { "Episode 2", "E2L1.MAP" }
@@ -1255,6 +1256,17 @@ static void TestGameFlowAndMenu()
     Require(menu.IsIntroActive(), "the intro continues into the title-card sequence");
     menu.Update(8.2);
     Require(!menu.IsIntroActive(), "the title intro ends after its complete sequence");
+    const std::uint32_t introEvents = menu.ConsumeEvents();
+    Require((introEvents & Duke3DMenuSystem::IntroExplosionFirstSound) != 0 &&
+                (introEvents & Duke3DMenuSystem::IntroExplosionSecondSound) != 0 &&
+                (introEvents & Duke3DMenuSystem::IntroExplosionFinalSound) != 0 &&
+                (introEvents & Duke3DMenuSystem::IntroFlyBySound) != 0 &&
+                (introEvents & Duke3DMenuSystem::IntroFinishSound) != 0,
+            "the title reveal schedules the original timed sound cues");
+    Require((introEvents & Duke3DMenuSystem::IntroDrealmsPalette) != 0 &&
+                (introEvents & Duke3DMenuSystem::IntroTitlePalette) != 0 &&
+                (introEvents & Duke3DMenuSystem::IntroRestorePalette) != 0,
+            "the title intro switches and restores the original palettes");
 
     BuildInputEvent enter;
     enter.type = BuildInputEventType::KeyDown;
@@ -1264,6 +1276,10 @@ static void TestGameFlowAndMenu()
                 !menu.IsIntroActive() &&
                 menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
             "pressing a key skips the intro without activating a menu item");
+    const std::uint32_t skipEvents = menu.ConsumeEvents();
+    Require((skipEvents & Duke3DMenuSystem::IntroFinishSound) != 0 &&
+                (skipEvents & Duke3DMenuSystem::IntroRestorePalette) != 0,
+            "skipping the title intro queues its sound and palette restoration");
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
                 menu.GetScreen() == Duke3DMenuSystem::Screen::Episode,
             "new game opens the episode list");
@@ -1286,13 +1302,32 @@ static void TestGameFlowAndMenu()
     escape.key = BuildKey::Escape;
 
     menu.OpenMain(false);
-    for (int index = 0; index < 4; ++index) menu.HandleInput(down);
+    for (int index = 0; index < 3; ++index) menu.HandleInput(down);
     menu.HandleInput(enter);
-    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Help,
-            "main menu opens its Help screen");
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::HowToOrder,
+            "the shareware main menu opens its original How to Order pages");
+    const std::uint32_t navigationEvents = menu.ConsumeEvents();
+    Require((navigationEvents & Duke3DMenuSystem::MenuMoveSound) != 0 &&
+                (navigationEvents & Duke3DMenuSystem::MenuConfirmSound) != 0,
+            "menu navigation and confirmation queue stock UI sounds");
+    menu.HandleInput(down);
+    Require(menu.GetContentPage() == 1,
+            "How to Order advances through the original ART title cards");
     menu.HandleInput(escape);
     Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
-            "Escape returns from Help to the main menu");
+            "Escape returns from How to Order to the main menu");
+
+    Duke3DMenuSystem registeredMenu;
+    registeredMenu.SetSharewareEdition(false);
+    registeredMenu.SetEpisodes({ { "Episode 1", "E1L1.MAP" } });
+    registeredMenu.OpenMain(false);
+    for (int index = 0; index < 3; ++index) registeredMenu.HandleInput(down);
+    registeredMenu.HandleInput(enter);
+    Require(registeredMenu.GetScreen() == Duke3DMenuSystem::Screen::Help,
+            "registered editions show Help instead of How to Order");
+    registeredMenu.HandleInput(enter);
+    Require(registeredMenu.GetScreen() == Duke3DMenuSystem::Screen::Main,
+            "the registered Help page returns to the main menu");
 
     BuildInputEvent end;
     end.type = BuildInputEventType::KeyDown;
@@ -1317,6 +1352,10 @@ static void TestGameFlowAndMenu()
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::Quit,
             "choosing Yes returns the quit action");
 
+    menu.OpenMain(false);
+    menu.HandleInput(down);
+    Require((menu.ConsumeEvents() & Duke3DMenuSystem::MenuMoveSound) != 0,
+            "moving the menu cursor queues the original selection sound");
     menu.OpenPause();
     menu.HandleInput(down);
     Require(menu.GetSelection() == 1, "pause menu moves selection down");

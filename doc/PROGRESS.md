@@ -2,6 +2,26 @@
 
 Last updated: 2026-12-02
 
+## Duke3D edition-aware parity follow-up — 2026-12-02
+
+PR #17 compares the v1.5 Atomic Edition source reference with the separate
+shareware v1.1 GRP. The original main menu has six entries in both editions;
+the fourth item is Help for registered/Atomic and How to Order for shareware.
+The module now detects edition markers or accepts a `DUKE3D.EDITION` override,
+and validates/draws shareware-only background and How to Order tiles only in
+shareware mode. Synthetic smoke coverage includes both explicit registered
+and shareware configurations, and gameplay tests cover both menu paths.
+
+The screenshot and source parity checklist is in
+[`DUKE3D_PARITY_AUDIT.md`](DUKE3D_PARITY_AUDIT.md). The audit parses the
+4,020,909-byte source ZIP (426 entries) and verifies archive CRC32 identity
+against 12 key source/licensing files. It records menu, credits, Help, options,
+intro and gameplay discrepancies plus major remaining gaps in CON
+compatibility, actor/player behavior, HUD, renderer, audio, Atomic ANM
+playback, save/demo compatibility and multiplayer. No 1:1 parity claim is made.
+Original game assets remain separate; the licensing boundary is documented in
+`src/Games/Duke3D/LICENSING.md`.
+
 ## Current repository state
 
 - Repository: https://github.com/RiceEaterWithMice/NeoBuild

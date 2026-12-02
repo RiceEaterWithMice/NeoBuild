@@ -47,6 +47,86 @@ bool ParsePositiveAmount(std::string_view text, std::int32_t &amount)
     return result.ec == std::errc{} && result.ptr == end && amount > 0;
 }
 
+const char *Duke3DEditionName(Duke3DEdition edition) noexcept
+{
+    switch (edition)
+    {
+    case Duke3DEdition::Shareware: return "shareware";
+    case Duke3DEdition::Registered: return "registered";
+    case Duke3DEdition::Atomic: return "Atomic Edition";
+    }
+    return "unknown";
+}
+
+bool ResolveDuke3DEdition(const BuildGameImports &imports,
+                          Duke3DEdition &edition, std::string *error)
+{
+    if (!imports.fileSystem)
+    {
+        if (error) *error = "game file service is not available";
+        return false;
+    }
+
+    std::string configuredEdition;
+    if (Duke3DReadTextFile(imports, "DUKE3D.EDITION", configuredEdition))
+    {
+        std::istringstream input(configuredEdition);
+        std::string line;
+        std::string value;
+        while (std::getline(input, line))
+        {
+            const std::size_t hashComment = line.find('#');
+            const std::size_t slashComment = line.find("//");
+            const std::size_t comment = std::min(
+                hashComment == std::string::npos ? line.size() : hashComment,
+                slashComment == std::string::npos ? line.size() : slashComment);
+            line.erase(comment);
+
+            std::istringstream row(line);
+            if (!(row >> value)) continue;
+            std::transform(value.begin(), value.end(), value.begin(),
+                [](unsigned char character)
+                {
+                    return static_cast<char>(std::tolower(character));
+                });
+            break;
+        }
+
+        if (value == "shareware") edition = Duke3DEdition::Shareware;
+        else if (value == "registered") edition = Duke3DEdition::Registered;
+        else if (value == "atomic") edition = Duke3DEdition::Atomic;
+        else if (!value.empty() && value != "auto")
+        {
+            if (error) *error = "DUKE3D.EDITION must be auto, shareware, registered or atomic";
+            return false;
+        }
+        if (!value.empty() && value != "auto")
+        {
+            if (error) error->clear();
+            return true;
+        }
+    }
+
+    const auto hasDataFile = [&imports](const char *name)
+    {
+        std::vector<std::uint8_t> data;
+        return imports.fileSystem->ReadFile(name, data) ||
+               imports.fileSystem->ReadGroupEntry(name, data);
+    };
+
+    // The v1.1 shareware GRP has only Episode 1 and no logo.anm. Registered
+    // releases add Episodes 2/3; Atomic adds Episode 4 and the VOLUMEALL movie.
+    if (hasDataFile("LOGO.ANM") || hasDataFile("E4L1.MAP"))
+        edition = Duke3DEdition::Atomic;
+    else if (hasDataFile("E2L1.MAP") || hasDataFile("E3L1.MAP"))
+        edition = Duke3DEdition::Registered;
+    else
+        edition = Duke3DEdition::Shareware;
+
+    if (error) error->clear();
+    return true;
+}
+
 bool RequireDuke3DTile(BuildAssetManager *assets, std::int32_t tileIndex,
                        const std::string &source, std::string *error)
 {
@@ -136,7 +216,7 @@ bool ValidateDuke3DAnimationFrames(const BuildWorld &world,
 
 bool ValidateDuke3DModuleTiles(BuildAssetManager *assets,
                                BuildPaletteManager *paletteManager,
-                               std::string *error)
+                               bool sharewareEdition, std::string *error)
 {
     static constexpr std::array<std::int32_t, 24> RequiredTiles = {
         2456, 2457, 2499,
@@ -145,6 +225,16 @@ bool ValidateDuke3DModuleTiles(BuildAssetManager *assets,
     };
     for (const std::int32_t tile : RequiredTiles)
         if (!RequireDuke3DTile(assets, tile, "Duke3D menu/HUD", error)) return false;
+
+    if (sharewareEdition)
+    {
+        if (!RequireDuke3DTile(assets, 1141, "Duke3D shareware title menu", error))
+            return false;
+        for (const std::int32_t tile : { 3270, 3271, 3272, 3273 })
+            if (!RequireDuke3DTile(assets, tile, "Duke3D How to Order page", error))
+                return false;
+    }
+
     if (!RequireDuke3DTile(assets, 2523, "Duke3D crosshair", error)) return false;
 
     return RequireDuke3DPalette(paletteManager, 0, "Duke3D menu/HUD", error) &&
@@ -371,9 +461,14 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
     }
     if (episodes.empty())
         episodes.emplace_back("Episode 1", startingMap_);
+    menu_.SetSharewareEdition(edition_ == Duke3DEdition::Shareware);
     menu_.SetEpisodes(std::move(episodes));
     menu_.OpenMain(false);
     menu_.StartIntro();
+    std::string titleMusicError;
+    if (!sounds_.PlayTitleMusic(&titleMusicError) && !titleMusicError.empty())
+        std::cerr << "Duke3D: title music is unavailable: " << titleMusicError << '\n';
+    PlayMenuSounds();
     imports_->view->SetMouseCapture(false);
 
     observedKillCount_ = 0;
@@ -573,6 +668,11 @@ bool Duke3DGame::LoadGameResources(std::string *error)
     // A GRP is only a container choice; the same required files may be loose.
     imports_->fileSystem->MountGroupArchive("DUKE3D.GRP");
 
+    if (!ResolveDuke3DEdition(*imports_, edition_, error))
+        return false;
+    std::cout << "Duke3D: detected " << Duke3DEditionName(edition_)
+              << " data (override with DUKE3D.EDITION)\n";
+
     std::string episodeError;
     if (!episode_.Initialize(*imports_, &episodeError))
     {
@@ -605,7 +705,8 @@ bool Duke3DGame::LoadGameResources(std::string *error)
     }
     if (!ValidateDuke3DAnimationFrames(*imports_->world, error))
         return false;
-    if (!ValidateDuke3DModuleTiles(imports_->assets, imports_->palette, error))
+    if (!ValidateDuke3DModuleTiles(imports_->assets, imports_->palette,
+                                  edition_ == Duke3DEdition::Shareware, error))
         return false;
 
     // Keep the title screen clear. The first map is loaded only when the
@@ -775,13 +876,67 @@ void Duke3DGame::OpenMainMenu() noexcept
     gameFlow_.Reset();
     menu_.OpenMain(false);
     menuMessage_.clear();
+    std::string titleMusicError;
+    if (!sounds_.PlayTitleMusic(&titleMusicError) && !titleMusicError.empty())
+        std::cerr << "Duke3D: title music is unavailable: " << titleMusicError << '\n';
     if (imports_ && imports_->view)
         imports_->view->SetMouseCapture(false);
+}
+
+void Duke3DGame::PlayMenuSounds() noexcept
+{
+    if (!imports_) return;
+    const std::uint32_t events = menu_.ConsumeEvents();
+
+    const auto applyAlternatePalette = [this](std::size_t index)
+    {
+        if (!imports_->palette || !imports_->world) return;
+        const auto *palette = imports_->palette->GetAlternatePalette(index);
+        if (!palette) return;
+        if (!introPaletteSaved_)
+        {
+            normalPalette_ = imports_->world->basePalette;
+            introPaletteSaved_ = true;
+        }
+        imports_->palette->SetBasePalette(*palette);
+    };
+
+    if ((events & Duke3DMenuSystem::IntroDrealmsPalette) != 0)
+        applyAlternatePalette(3);
+    if ((events & Duke3DMenuSystem::IntroTitlePalette) != 0)
+        applyAlternatePalette(2);
+    if ((events & Duke3DMenuSystem::IntroRestorePalette) != 0 && introPaletteSaved_)
+    {
+        if (imports_->palette)
+            imports_->palette->SetBasePalette(normalPalette_);
+        introPaletteSaved_ = false;
+    }
+
+    if ((events & Duke3DMenuSystem::MenuMoveSound) != 0)
+        sounds_.Play("menu_move");
+    if ((events & Duke3DMenuSystem::MenuConfirmSound) != 0)
+        sounds_.Play("menu_confirm");
+    if ((events & Duke3DMenuSystem::MenuBackSound) != 0)
+        sounds_.Play("menu_back");
+    if ((events & Duke3DMenuSystem::IntroExplosionFirstSound) != 0)
+        sounds_.Play("intro_bomb");
+    if ((events & Duke3DMenuSystem::IntroExplosionSecondSound) != 0)
+        sounds_.Play("intro_bomb");
+    if ((events & Duke3DMenuSystem::IntroExplosionFinalSound) != 0)
+        sounds_.Play("intro_bomb");
+    if ((events & Duke3DMenuSystem::IntroFlyBySound) != 0)
+        sounds_.Play("intro_flyby");
+    if ((events & Duke3DMenuSystem::IntroFinishSound) != 0)
+        sounds_.Play("intro_finish");
 }
 
 void Duke3DGame::Shutdown() noexcept
 {
     if (!imports_) return;
+
+    if (introPaletteSaved_ && imports_->palette)
+        imports_->palette->SetBasePalette(normalPalette_);
+    introPaletteSaved_ = false;
 
     UnregisterConsoleCommands();
     ShutdownGameplaySystems();
@@ -842,6 +997,7 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
     if (menu_.IsOpen())
     {
         const Duke3DMenuSystem::Action action = menu_.HandleInput(event);
+        PlayMenuSounds();
         switch (action)
         {
         case Duke3DMenuSystem::Action::Resume:
@@ -1159,6 +1315,7 @@ void Duke3DGame::Update(double deltaSeconds)
 {
     if (!imports_ || !initialized_) return;
     menu_.Update(deltaSeconds);
+    PlayMenuSounds();
     if (!sessionStarted_ || menu_.IsOpen() ||
         gameFlow_.GetState() != Duke3DGameFlow::State::Playing ||
         episode_.GetStage() != Duke3DEpisodeSystem::Stage::Playing)

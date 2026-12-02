@@ -25,6 +25,7 @@ public:
         SaveGame,
         Options,
         Help,
+        HowToOrder,
         Credits,
         ConfirmQuit
     };
@@ -46,6 +47,24 @@ public:
         Quit
     };
 
+    enum Event : std::uint32_t
+    {
+        NoEvent = 0,
+        MenuMoveSound = 1u << 0,
+        MenuConfirmSound = 1u << 1,
+        MenuBackSound = 1u << 2,
+        IntroExplosionFirstSound = 1u << 3,
+        IntroExplosionSecondSound = 1u << 4,
+        IntroFlyBySound = 1u << 5,
+        IntroExplosionFinalSound = 1u << 6,
+        IntroFinishSound = 1u << 7,
+        IntroDrealmsPalette = 1u << 8,
+        IntroTitlePalette = 1u << 9,
+        IntroRestorePalette = 1u << 10
+    };
+
+    // The original main menu uses Help in registered versions and How to Order in shareware.
+    void SetSharewareEdition(bool shareware) noexcept;
     // The episode list comes from DUKE3D.EPISODE. Without that file, the game
     // still offers its configured starting map as the only episode.
     void SetEpisodes(std::vector<std::pair<std::string, std::string>> episodes);
@@ -54,6 +73,8 @@ public:
     void StartIntro() noexcept;
     void Update(double deltaSeconds) noexcept;
     bool IsIntroActive() const noexcept;
+    std::uint32_t ConsumeEvents() noexcept;
+    std::uint8_t GetContentPage() const noexcept;
     void Close() noexcept;
     bool IsOpen() const noexcept;
     Screen GetScreen() const noexcept;
@@ -88,6 +109,9 @@ private:
     std::uint32_t selectedSlot_ = 1;
     double animationTimeSeconds_ = 0.0;
     double introElapsedSeconds_ = 0.0;
+    std::uint32_t pendingEvents_ = NoEvent;
+    std::uint8_t orderPage_ = 0;
     bool introActive_ = false;
     bool hasGame_ = false;
+    bool sharewareEdition_ = true;
 };
