@@ -90,6 +90,77 @@ static BuildKey TranslateSDLKey(SDL_Scancode scanCode) noexcept
 }
 #endif
 
+BuildPlatformArchitecture BuildPlatform::GetArchitecture() noexcept
+{
+#if defined(_M_ARM64) || defined(_M_ARM64EC) || defined(__aarch64__) || defined(__arm64__)
+    return BuildPlatformArchitecture::Arm64;
+#elif defined(_M_ARM) || defined(__arm__)
+    return BuildPlatformArchitecture::Arm32;
+#elif defined(_M_X64) || defined(_M_AMD64) || defined(__x86_64__)
+    return BuildPlatformArchitecture::X64;
+#elif defined(_M_IX86) || defined(__i386__)
+    return BuildPlatformArchitecture::X86;
+#else
+    return BuildPlatformArchitecture::Unknown;
+#endif
+}
+
+BuildPlatformOperatingSystem BuildPlatform::GetOperatingSystem() noexcept
+{
+#if defined(_WIN32)
+    return BuildPlatformOperatingSystem::Windows;
+#elif defined(__APPLE__) && defined(__MACH__)
+    return BuildPlatformOperatingSystem::MacOS;
+#elif defined(__FreeBSD__)
+    return BuildPlatformOperatingSystem::FreeBSD;
+#elif defined(__OpenBSD__)
+    return BuildPlatformOperatingSystem::OpenBSD;
+#elif defined(__NetBSD__)
+    return BuildPlatformOperatingSystem::NetBSD;
+#elif defined(__DragonFly__)
+    return BuildPlatformOperatingSystem::DragonFlyBSD;
+#elif defined(__ANDROID__) || defined(__linux__)
+    return BuildPlatformOperatingSystem::Linux;
+#elif defined(__unix__)
+    return BuildPlatformOperatingSystem::Unix;
+#else
+    return BuildPlatformOperatingSystem::Unknown;
+#endif
+}
+
+const char *BuildPlatform::GetArchitectureName() noexcept
+{
+    switch (GetArchitecture())
+    {
+    case BuildPlatformArchitecture::X86: return "x86";
+    case BuildPlatformArchitecture::X64: return "x86_64";
+    case BuildPlatformArchitecture::Arm32: return "ARM32";
+    case BuildPlatformArchitecture::Arm64: return "ARM64";
+    default: return "unknown";
+    }
+}
+
+const char *BuildPlatform::GetOperatingSystemName() noexcept
+{
+    switch (GetOperatingSystem())
+    {
+    case BuildPlatformOperatingSystem::Windows: return "Windows";
+    case BuildPlatformOperatingSystem::MacOS: return "macOS";
+    case BuildPlatformOperatingSystem::Linux: return "Linux";
+    case BuildPlatformOperatingSystem::FreeBSD: return "FreeBSD";
+    case BuildPlatformOperatingSystem::OpenBSD: return "OpenBSD";
+    case BuildPlatformOperatingSystem::NetBSD: return "NetBSD";
+    case BuildPlatformOperatingSystem::DragonFlyBSD: return "DragonFly BSD";
+    case BuildPlatformOperatingSystem::Unix: return "Unix";
+    default: return "unknown";
+    }
+}
+
+std::uint32_t BuildPlatform::GetPointerWidth() noexcept
+{
+    return static_cast<std::uint32_t>(sizeof(void *) * 8u);
+}
+
 BuildPlatform::~BuildPlatform()
 {
     DestroyWindow();
