@@ -93,9 +93,8 @@ jobs:
           arch: aarch64
           prepare: |
             export PKG_PATH="https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r | cut -f 1,2 -d.)/All/"
-            pkg_add pkgin
+            pkg_add cmake ninja-build
             export PATH="/usr/pkg/bin:/usr/pkg/sbin:$PATH"
-            pkgin -y install cmake ninja-build
           run: |
             cmake -S src -B src/build/netbsd-arm64 -G Ninja \
               -DCMAKE_BUILD_TYPE=Release \
