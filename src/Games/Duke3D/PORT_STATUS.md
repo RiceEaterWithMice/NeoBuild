@@ -395,3 +395,16 @@ the original CON bytecode. Original game assets are not distributed here.
 - The root CMake file now enables the ImGui overlay by default for desktop
   builds that have SDL2 and OpenGL. It can be disabled with
   `BUILD_ENGINE_ENABLE_IMGUI=OFF`.
+
+
+### Original Duke3D empty animation frame
+
+- Tile 4894 (the storm icon used in `E4L1.MAP`) intentionally alternates with
+  nonexistent tile 4895. The missing frame is part of the original ART content,
+  not an incomplete installation.
+- Duke3D startup permits only this exact animation link as an intentional empty
+  frame. Other out-of-range, absent or malformed animation frames remain fatal.
+- The ART animation resolver returns the target tile index even when its pixel
+  data is empty; the renderer then skips that frame, preserving the original
+  blink behavior.
+- See [doc/DUKE3D_ART_ANIMATIONS.md](../../../doc/DUKE3D_ART_ANIMATIONS.md).

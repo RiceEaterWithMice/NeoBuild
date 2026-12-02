@@ -35,7 +35,7 @@ bool WriteBytes(const std::filesystem::path &path,
 
 bool WriteArtFixture(const std::filesystem::path &path)
 {
-    constexpr std::uint32_t TileCount = 2615;
+    constexpr std::uint32_t TileCount = 4896;
     std::vector<std::uint8_t> bytes;
     AppendU32(bytes, 1);
     AppendU32(bytes, TileCount);
@@ -43,13 +43,14 @@ bool WriteArtFixture(const std::filesystem::path &path)
     AppendU32(bytes, TileCount - 1);
 
     for (std::uint32_t tile = 0; tile < TileCount; ++tile)
-        AppendU16(bytes, 2);
+        AppendU16(bytes, tile == 4895 ? 0 : 2);
     for (std::uint32_t tile = 0; tile < TileCount; ++tile)
-        AppendU16(bytes, 2);
+        AppendU16(bytes, tile == 4895 ? 0 : 2);
     for (std::uint32_t tile = 0; tile < TileCount; ++tile)
-        AppendU32(bytes, 0);
+        AppendU32(bytes, tile == 4894 ? (1u | 128u) : 0u);
     for (std::uint32_t tile = 0; tile < TileCount; ++tile)
-        bytes.insert(bytes.end(), { 1, 2, 3, 4 });
+        if (tile != 4895)
+            bytes.insert(bytes.end(), { 1, 2, 3, 4 });
 
     return WriteBytes(path, bytes);
 }

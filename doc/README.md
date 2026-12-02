@@ -9,6 +9,7 @@ This folder preserves the available project conversation history, working memory
 - PROGRESS.md — repository milestones, completed work, pull requests, CI results, current branch state, and next actions.
 - RENDERING_INVESTIGATION.md — screenshot observations, source-level findings, renderer fixes, performance work, and remaining visual limitations.
 - DUKE3D_MUSIC.md — map-to-MIDI manifest format and music playback integration.
+- DUKE3D_ART_ANIMATIONS.md — ART animation metadata and the intentional 4894 -> 4895 empty-frame exception.
 
 ## Archive coverage and provenance
 

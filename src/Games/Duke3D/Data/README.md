@@ -58,3 +58,12 @@ from this new module. No commercial artwork, map data, music or sound
 recordings are included here.
 
 `DUKE3D.OBJECTS.example` documents optional key-locked doors, linked switches, and breakable sprite definitions. Copy it to `DUKE3D.OBJECTS` and assign tile/tag values from your own map data. `DUKE3D.EPISODE.example` shows how to set up map progression and secret exits. `DUKE3D.CFG.example` shows the supported player settings; the game writes the active settings to `DUKE3D.CFG`.
+
+
+### One intentional empty ART animation frame
+
+The original storm icon at tile 4894 alternates with nonexistent tile 4895.
+This is intentional original-game content and does not mean that an ART archive
+is missing. The module allows only this specific empty animation frame; other
+missing or invalid animation frames still stop startup. See
+[doc/DUKE3D_ART_ANIMATIONS.md](../../../../doc/DUKE3D_ART_ANIMATIONS.md).

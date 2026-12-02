@@ -254,3 +254,16 @@ PR [#8 — Make Duke3D required assets fail fast](https://github.com/RiceEaterWi
 - Detailed evidence and the failure-to-fix trace are in [CI_INVESTIGATION.md](CI_INVESTIGATION.md).
 
 No original commercial game data was included in CI, and no in-game visual/performance validation against original GRP/ART/MIDI assets is claimed. Those checks remain a separate runtime-validation task.
+
+
+## Duke3D ART animation false positive — 2026-12-01
+
+The startup failure `ART tile 4894 animation references missing or invalid frame 4895` was caused by an over-strict assumption in the ART animation validator, not by an incomplete asset installation.
+
+- Original Duke3D tile 4894 is the weather-channel storm icon in `E4L1.MAP`.
+- Its original ART metadata intentionally alternates between tile 4894 and nonexistent tile 4895 so the icon blinks.
+- Duke3D startup now permits this exact pair only. All other missing/out-of-range animation frames remain fatal.
+- The generic ART animation resolver now returns the selected frame index even when that frame has no pixel payload. Existing renderer tile-binding checks skip the absent frame, so the icon actually blinks rather than remaining permanently visible.
+- The engine animation test covers resolution of an empty frame index, and the Duke3D module smoke fixture now reproduces the 4894/4895 pair.
+- Evidence/reference: [Duke3D InfoSuite — special textures, tile 4894](https://infosuite.duke4.net/index.php?page=references_special_textures).
+- Technical notes: [DUKE3D_ART_ANIMATIONS.md](DUKE3D_ART_ANIMATIONS.md).

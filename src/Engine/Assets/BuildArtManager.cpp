@@ -228,12 +228,10 @@ std::size_t BuildArtManager::GetAnimatedTile(std::size_t tileIndex,
     if (!imports_ || !imports_->world || tileIndex >= imports_->world->tiles.size()) return tileIndex;
     const std::int64_t animated = static_cast<std::int64_t>(tileIndex) +
         GetAnimationOffset(tileIndex, clock);
-    if (animated < 0 || static_cast<std::uint64_t>(animated) >= imports_->world->tiles.size())
+    if (animated < 0 || static_cast<std::uint64_t>(animated) >= BuildMaxTiles)
         return tileIndex;
 
-    const BuildTile &frame = imports_->world->tiles[static_cast<std::size_t>(animated)];
-    if (frame.width == 0 || frame.height == 0 ||
-        static_cast<std::uint64_t>(frame.width) * frame.height != frame.pixels.size())
-        return tileIndex;
+    // An empty ART frame is a valid animation result. The renderer checks the
+    // resolved tile's data and skips drawing it, preserving intentional blanks.
     return static_cast<std::size_t>(animated);
 }

@@ -398,6 +398,7 @@ static void TestArtArchive(BuildEngine &engine, const std::filesystem::path &dir
     assert(engine.GetExports().art->GetAnimationOffset(4, 3) == 1);
     assert(engine.GetExports().art->GetAnimatedTile(4, 1) == 4);
     assert(engine.GetExports().art->GetAnimatedTile(4, 2) == 6);
+    assert(engine.GetExports().art->GetAnimatedTile(4, 3) == 5);
 }
 
 static void TestMapRoundTripAndPreservedAssets(BuildEngine &engine,
