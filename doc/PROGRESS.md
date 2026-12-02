@@ -432,3 +432,19 @@ The follow-up:
 The repository does not include a SoundFont because SoundFont banks have independent licensing terms. Windows ARM binary availability remains a packaging limitation: deployment must provide a matching ABI-3 `libfluidsynth-3.dll`.
 
 The pull request is created without waiting for CI, as requested. No CI pass is claimed in this entry.
+
+
+## FluidSynth CI failure diagnosis and correction — 2026-12-02
+
+The first Windows Actions run for PR #20 exposed two independent issues:
+
+1. Windows x86 Debug/Release and x64 Debug/Release failed during CMake generation. The vendored FluidSynth imported target metadata pointed its include path at `src/ThirdParty/fluidsynth/Win32/include` or `x64/include`, but the repository stores the public headers at the shared `src/ThirdParty/fluidsynth/include`.
+2. Windows ARM64 Debug/Release configured and built successfully, but the Duke3D shareware module smoke test failed because the ARM64 runner did not have the deployment-provided `libfluidsynth-3.dll`. The game logged the expected unavailable-FluidSynth error, while the test incorrectly required the title MIDI to be playing.
+
+Correction on `fix/fluidsynth-no-fallback`:
+- Commit `835101e1343410a8ee7c0f30884efaec449ec551` overrides `FluidSynth::libfluidsynth`'s imported `INTERFACE_INCLUDE_DIRECTORIES` with the actual shared vendored include directory. The imported Windows x86/x64 libraries and DLL paths remain supplied by the per-architecture package.
+- Commit `52bb52f3197937a9afd9caaec9fc06c37f384e58` updates the shareware smoke test: when FluidSynth is available, title and map MIDI must be active; when the ARM runtime DLL is absent, the game smoke test proceeds without MIDI and verifies that music is not reported as playing. The separate engine audio tests already assert that an unavailable synthesizer rejects playback and does not produce fallback audio.
+
+Windows ARM32 Debug/Release passed configure/build/PE verification in the first run. The ARM64 compile/build stage also passed; its test stage had one failure (the unavailable-runtime expectation described above). These notes describe the specific first-run results, not the status of the new commits.
+
+The two corrective commits are now on the PR branch. A new Actions run is expected for the updated head; it is not awaited here. No successful rerun is claimed until GitHub reports it.
