@@ -49,7 +49,7 @@ jobs:
           arch: aarch64
           cache-after-prepare: true
           prepare: |
-            pkg install -y cmake ninja
+            pkg install -y cmake ninja pkgconf fluidsynth
           run: |
             cmake -S src -B src/build/freebsd-arm64 -G Ninja \
               -DCMAKE_BUILD_TYPE=Release \
