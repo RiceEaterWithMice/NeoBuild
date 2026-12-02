@@ -343,3 +343,26 @@ See [DUKE3D_SESSION_HANDOFF_2026-12-02.md](DUKE3D_SESSION_HANDOFF_2026-12-02.md)
 The user requested that PRs be merged automatically once GitHub CI is green. For future work, after every expected Windows x86/x64 Debug/Release job and all other required checks have completed successfully on the exact latest PR head, verify the PR is open, non-draft, mergeable and free of blocking review changes, then squash-merge immediately without asking for a second confirmation. Use the verified head SHA as a merge precondition and record the resulting merge commit.
 
 Pending, failed, cancelled, skipped, missing or stale checks are not green. If CI fails, fix and push, then restart validation. The observed `main` branch was unprotected and had no required status-check contexts, so all workflow jobs must be inspected manually before using the merge operation.
+
+
+## Cross-platform ARM support — implementation branch
+
+Branch: `platform/arm-cross-platform-ci` (created from main SHA `d1397d4659d9969d4d1fdbf093586b877d9fd339`).
+
+The implementation adds:
+- Windows x86/x64 Debug and Release CI, Windows ARM32 Debug/Release compile jobs using VS 2022 v143, and native Windows ARM64 Debug/Release build/test jobs.
+- Linux x86_64 and ARM64 Debug/Release native CI, plus ARM32 hard-float cross-compilation and CTest execution through QEMU.
+- macOS Intel x86_64 and Apple-silicon ARM64 native build/test jobs.
+- FreeBSD x86_64/ARM64 and OpenBSD/NetBSD ARM64 headless VM build/test jobs.
+- CMake presets and a Linux ARM32 toolchain file.
+- Compile-target OS/CPU identification in BuildPlatform, a platform diagnostic console command, and a target-architecture test.
+- macOS `@loader_path` RPATH handling instead of using the ELF `$ORIGIN` token for Mach-O binaries.
+
+Important boundaries:
+- macOS ARM32 is not a supported macOS target.
+- Windows ARM32 jobs compile only; they do not execute the produced binaries.
+- Linux ARM32 tests run through QEMU user-mode emulation.
+- BSD ARM64 tests use QEMU-backed VMs and disable SDL2/OpenGL for a headless system-port check.
+- ARM Windows jobs are headless because the bundled SDL2 import libraries currently cover only x86/x64.
+
+The changes have been authored and pushed to the feature branch, but no platform CI result is recorded here yet. Do not merge until every job for the final PR head passes and the results have been checked on that exact SHA.
