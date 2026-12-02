@@ -113,7 +113,8 @@ int main(int argc, char **argv)
         BuildGame *game = module.GetGame();
 
         const std::uint32_t requiredMenuTiles[] = {
-            2456, 2457, 2492, 2493, 2497, 2498, 2499, 2813, 2940, 3072
+            2456, 2457, 2492, 2493, 2497, 2498, 2499, 2813,
+            2930, 2940, 3007, 3022, 3072, 3104
         };
         for (const std::uint32_t tileIndex : requiredMenuTiles)
         {

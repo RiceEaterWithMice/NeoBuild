@@ -153,7 +153,7 @@ void DrawDukeBigText(BuildGameView &view, BuildAssetManager *assets,
         view.DrawRotatedTile(tileIndex, palette, shade,
             x + glyphWidth * 0.5f, topY + glyphHeight * 0.5f,
             glyphWidth, glyphHeight, 0.0f);
-        x += static_cast<float>(tile->width - 1) * scale;
+        x += static_cast<float>(tile->width) * scale;
     }
 }
 
