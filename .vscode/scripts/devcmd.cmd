@@ -1,5 +1,4 @@
 @echo off
-setlocal
 
 rem Set up MSVC and run a CMake preset from src/.
 rem Usage:
