@@ -17,7 +17,6 @@ constexpr double CrouchedEyeHeight = 24.0 * 256.0;
 constexpr double PlayerClipRadius = 164.0;
 constexpr double VerticalClearance = 4.0 * 256.0;
 constexpr double PlayerFloorClearance = 20.0 * 256.0;
-constexpr double WaterFloorClearance = 4.0 * 256.0;
 constexpr double Gravity = 4200.0;
 constexpr double JumpSpeed = 1650.0;
 constexpr std::uint32_t PlayerClipMask = 0x00010001u;
@@ -554,8 +553,7 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
     if (horizontalVelocityX_ == 0 && horizontalVelocityY_ == 0)
         return;
 
-    const double floorClearance = underwater_
-        ? WaterFloorClearance : PlayerFloorClearance;
+    const double floorClearance = PlayerFloorClearance;
     const BuildVector2 movement{
         static_cast<double>(horizontalVelocityX_) / PlayerVelocityPositionScale,
         static_cast<double>(horizontalVelocityY_) / PlayerVelocityPositionScale
