@@ -179,6 +179,7 @@ void Duke3DWeaponSystem::HandleInput(const BuildInputEvent &event) noexcept
     if (event.type == BuildInputEventType::MouseButtonDown &&
         event.mouseButton == PrimaryMouseButton)
     {
+        holstered_ = false;
         fireHeld_ = true;
         fireRequested_ = true;
     } else if (event.type == BuildInputEventType::MouseButtonUp &&
@@ -267,6 +268,7 @@ void Duke3DWeaponSystem::ClearFireInput() noexcept
 {
     fireHeld_ = false;
     fireRequested_ = false;
+    holstered_ = false;
 }
 
 void Duke3DWeaponSystem::SelectDmoWeapon(Duke3DWeapon weapon) noexcept
@@ -275,6 +277,34 @@ void Duke3DWeaponSystem::SelectDmoWeapon(Duke3DWeapon weapon) noexcept
         !player_->GetState().OwnsWeapon(weapon))
         return;
     RequestWeapon(weapon);
+}
+
+void Duke3DWeaponSystem::ToggleHolster() noexcept
+{
+    holstered_ = !holstered_;
+    if (holstered_) ClearFireInput();
+}
+
+bool Duke3DWeaponSystem::IsHolstered() const noexcept
+{
+    return holstered_;
+}
+
+void Duke3DWeaponSystem::QuickKick()
+{
+    if (!player_ || !imports_) return;
+    Duke3DPlayerState &playerState = player_->GetMutableState();
+    const Duke3DWeapon previousWeapon = playerState.GetCurrentWeapon();
+    if (!playerState.SelectWeapon(Duke3DWeapon::Kick)) return;
+
+    holstered_ = false;
+    const bool fired = FireCurrentWeapon();
+    playerState.SelectWeapon(previousWeapon);
+    fireHeld_ = false;
+    fireRequested_ = false;
+    fireAnimationRemaining_ = 0.0;
+    state_ = Duke3DWeaponState::Ready;
+    if (!fired) fireCooldown_ = 0.0;
 }
 
 bool Duke3DWeaponSystem::IsFiring() const noexcept
@@ -295,7 +325,7 @@ float Duke3DWeaponSystem::GetSwitchProgress() const noexcept
 
 std::int32_t Duke3DWeaponSystem::GetHudTile() const noexcept
 {
-    if (!player_ || visuals_.size() != WeaponCount) return -1;
+    if (holstered_ || !player_ || visuals_.size() != WeaponCount) return -1;
     const std::size_t index = static_cast<std::size_t>(player_->GetState().GetCurrentWeapon());
     if (index >= visuals_.size()) return -1;
     const WeaponVisual &visual = visuals_[index];
@@ -576,6 +606,7 @@ void Duke3DWeaponSystem::RequestWeapon(Duke3DWeapon weapon) noexcept
         return;
 
     pendingWeapon_ = weapon;
+    holstered_ = false;
     switchRemaining_ = switchDuration_;
     fireHeld_ = false;
     fireRequested_ = false;
