@@ -36,6 +36,7 @@ jobs:
           run: |
             export CCACHE_DIR="$PWD/.ccache/freebsd-amd64"
             export CCACHE_BASEDIR="$PWD"
+            export CCACHE_SLOPPINESS=pch_defines,time_macros
             ccache --max-size=2G
             cmake -S src -B src/build/freebsd-amd64 -G Ninja \
               -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
@@ -45,6 +46,7 @@ jobs:
               -DBUILD_ENGINE_ENABLE_OPENGL_RENDERER=OFF \
               -DBUILD_ENGINE_ENABLE_IMGUI=OFF
             cmake --build src/build/freebsd-amd64 --parallel 4
+            ccache --show-stats
             ctest --test-dir src/build/freebsd-amd64 --timeout 180 --stop-on-failure -V --output-on-failure
 
   freebsd-arm64:
@@ -69,6 +71,7 @@ jobs:
           run: |
             export CCACHE_DIR="$PWD/.ccache/freebsd-arm64"
             export CCACHE_BASEDIR="$PWD"
+            export CCACHE_SLOPPINESS=pch_defines,time_macros
             ccache --max-size=2G
             cmake -S src -B src/build/freebsd-arm64 -G Ninja \
               -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
@@ -78,6 +81,7 @@ jobs:
               -DBUILD_ENGINE_ENABLE_OPENGL_RENDERER=OFF \
               -DBUILD_ENGINE_ENABLE_IMGUI=OFF
             cmake --build src/build/freebsd-arm64 --parallel 4
+            ccache --show-stats
             ctest --test-dir src/build/freebsd-arm64 --timeout 180 --stop-on-failure -V --output-on-failure
 
   openbsd-arm64:
