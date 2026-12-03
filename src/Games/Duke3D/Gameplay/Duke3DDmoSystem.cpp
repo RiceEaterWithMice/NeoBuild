@@ -50,6 +50,28 @@ std::uint32_t ReadU32(const std::uint8_t *bytes) noexcept
         (static_cast<std::uint32_t>(bytes[3]) << 24);
 }
 
+std::int8_t ReadI8(std::uint8_t value) noexcept
+{
+    const int signedValue = value <= 127u ? static_cast<int>(value) :
+        static_cast<int>(value) - 256;
+    return static_cast<std::int8_t>(signedValue);
+}
+
+std::int16_t ReadI16(std::uint16_t value) noexcept
+{
+    const int signedValue = value <= 32767u ? static_cast<int>(value) :
+        static_cast<int>(value) - 65536;
+    return static_cast<std::int16_t>(signedValue);
+}
+
+std::int32_t ReadI32(std::uint32_t value) noexcept
+{
+    const std::int64_t signedValue = value <= 0x7fffffffu
+        ? static_cast<std::int64_t>(value)
+        : static_cast<std::int64_t>(value) - 0x100000000ll;
+    return static_cast<std::int32_t>(signedValue);
+}
+
 void WriteFixedText(std::vector<std::uint8_t> &bytes,
                     const std::string &value, std::size_t capacity)
 {
@@ -137,13 +159,13 @@ bool ReadHeader(const std::vector<std::uint8_t> &bytes, std::uint32_t &frameCoun
     header.friendlyFire = bytes[9];
     header.playerCount = ReadU16(bytes.data() + 10);
     header.monstersOff = ReadU16(bytes.data() + 12);
-    header.respawnMonsters = static_cast<std::int32_t>(ReadU32(bytes.data() + 14));
-    header.respawnItems = static_cast<std::int32_t>(ReadU32(bytes.data() + 18));
-    header.respawnInventory = static_cast<std::int32_t>(ReadU32(bytes.data() + 22));
-    header.playerAi = static_cast<std::int32_t>(ReadU32(bytes.data() + 26));
+    header.respawnMonsters = ReadI32(ReadU32(bytes.data() + 14));
+    header.respawnItems = ReadI32(ReadU32(bytes.data() + 18));
+    header.respawnInventory = ReadI32(ReadU32(bytes.data() + 22));
+    header.playerAi = ReadI32(ReadU32(bytes.data() + 26));
     std::copy_n(reinterpret_cast<const char *>(bytes.data() + 30),
                 PlayerNameBytes, header.playerNames.begin());
-    header.autoRun = static_cast<std::int32_t>(ReadU32(bytes.data() + 542));
+    header.autoRun = ReadI32(ReadU32(bytes.data() + 542));
     if (!ReadFixedText(bytes.data() + 546, BoardNameBytes, header.boardName))
     {
         if (error) *error = "DMO board filename is not NUL terminated";
@@ -214,7 +236,7 @@ bool Duke3DDmoSystem::ValidateHeader(const Duke3DDmoHeader &header,
         return false;
     };
     if ((header.version != AtomicVersion && header.version != SharewareVersion) ||
-        header.volumeNumber > 3 || header.levelNumber > 10 || header.playerSkill > 4)
+        header.volumeNumber > 3 || header.levelNumber > 10 || header.playerSkill > 3)
         return fail("DMO version, episode, level or skill is outside the supported game ranges");
     if (header.playerCount != 1)
         return fail("only single-player DMO streams are supported");
@@ -231,7 +253,7 @@ bool Duke3DDmoSystem::MakeHeaderForMap(const std::string &mapName,
 {
     header = {};
     header.playerSkill = skill;
-    if (skill > 4 || mapName.empty() || mapName.size() >= BoardNameBytes)
+    if (skill > 3 || mapName.empty() || mapName.size() >= BoardNameBytes)
         return false;
 
     std::string normalized = mapName;
@@ -306,10 +328,10 @@ bool Duke3DDmoSystem::ReadInput(const std::uint8_t *bytes, std::size_t size,
                                 Duke3DDmoInput &input) noexcept
 {
     if (!bytes || size < RecordSize) return false;
-    input.angle = static_cast<std::int8_t>(bytes[0]);
-    input.horizon = static_cast<std::int8_t>(bytes[1]);
-    input.forward = static_cast<std::int16_t>(ReadU16(bytes + 2));
-    input.sideways = static_cast<std::int16_t>(ReadU16(bytes + 4));
+    input.angle = ReadI8(bytes[0]);
+    input.horizon = ReadI8(bytes[1]);
+    input.forward = ReadI16(ReadU16(bytes + 2));
+    input.sideways = ReadI16(ReadU16(bytes + 4));
     input.bits = ReadU32(bytes + 8);
     return true;
 }
@@ -382,7 +404,7 @@ bool Duke3DDmoSystem::AdvancePlaybackTime(double deltaSeconds,
 
 bool Duke3DDmoSystem::EndRecording(const std::string &path, std::string *error)
 {
-    if (!imports_ || !imports_->fileSystem || mode_ != Mode::Recording || path.empty())
+    if (!imports_ || !imports_->fileSystem || mode_ != Mode::Recording ||\n        path.empty() || frames_.empty())
     {
         if (error) *error = "DMO recording is not active, empty or has an invalid path";
         return false;
