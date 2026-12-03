@@ -1399,6 +1399,17 @@ void Duke3DGame::HandleInput(const BuildInputEvent &event)
     if (!imports_ || !initialized_) return;
     if (menu_.GetScreen() == Duke3DMenuSystem::Screen::Main)
         attractIdleSeconds_ = 0.0;
+    if (logoAnimationActive_)
+    {
+        if ((event.type == BuildInputEventType::KeyDown && !event.repeat) ||
+            event.type == BuildInputEventType::MouseButtonDown)
+        {
+            logoAnimationActive_ = false;
+            logoFramePixels_.clear();
+            menu_.StartIntro();
+        }
+        return;
+    }
     if (dmo_.GetMode() == Duke3DDmoSystem::Mode::Playback)
     {
         if (event.type == BuildInputEventType::KeyDown && !event.repeat &&
@@ -2011,6 +2022,7 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
 void Duke3DGame::Update(double deltaSeconds)
 {
     if (!imports_ || !initialized_) return;
+    UpdateLogoAnimation(deltaSeconds);
     menu_.Update(deltaSeconds);
     PlayMenuSounds();
     UpdateDmoAttract(deltaSeconds);
@@ -2036,6 +2048,28 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
 
     if (menu_.IsOpen())
     {
+        if (logoAnimationActive_ && !logoFramePixels_.empty())
+        {
+            const BuildViewport &viewport = imports_->world->viewport;
+            const float scale = std::min(
+                static_cast<float>(viewport.width) / BuildAnmAnimation::Width,
+                static_cast<float>(viewport.height) / BuildAnmAnimation::Height);
+            const float drawWidth = BuildAnmAnimation::Width * scale;
+            const float drawHeight = BuildAnmAnimation::Height * scale;
+            if (!imports_->view->DrawIndexedImage(
+                    logoFramePixels_.data(), logoFramePixels_.size(),
+                    BuildAnmAnimation::Width, BuildAnmAnimation::Height,
+                    logoAnimation_.GetPalette().data(),
+                    static_cast<float>(viewport.width) * 0.5f,
+                    static_cast<float>(viewport.height) * 0.5f,
+                    drawWidth, drawHeight))
+            {
+                logoAnimationActive_ = false;
+                logoFramePixels_.clear();
+                menu_.StartIntro();
+            }
+            return;
+        }
         menu_.Render(*imports_->view, imports_->assets,
                      imports_->world->viewport.width,
                      imports_->world->viewport.height, settings_, menuMessage_);
