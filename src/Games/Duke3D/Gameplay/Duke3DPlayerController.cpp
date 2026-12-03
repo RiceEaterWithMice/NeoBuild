@@ -770,7 +770,7 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
         : (shallowWater && !spriteBridge
             ? PlayerShallowWaterGroundOffset : PlayerGroundOffset);
     const std::int64_t floorClearance =
-        shallowWater || spriteBridge ? ShallowWaterFloorClearance : PlayerFloorClearance;
+        shallowWater || spriteBridge ? (4 * 256) : (20 * 256);
     const double currentSectorFloor = imports_->geometry->GetFloorZ(
         camera.sector, camera.position.x, camera.position.y);
     const bool floorHitIsNeighborSector = range.floorHit >= 16384 &&
