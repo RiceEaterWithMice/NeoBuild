@@ -541,3 +541,27 @@ PR #23 remains a draft. Do not mark ready or merge until the exact-head matrix
 passes, external DMO/ANM validation is reviewed, and the remaining renderer/
 gameplay parity scope is either completed or explicitly split into follow-up
 work with the user's agreement.
+
+## Game API 6 correction — 2026-12-03 UTC
+
+A final SDK/manifest audit found that the current `BuildGameApiVersion` is 6,
+not 5. API 5 added palette-indexed image drawing to `BuildGameView` for
+registered/Atomic LOGO.ANM playback. API 6 adds the engine-owned DMO service
+pointer to `BuildGameImports`.
+
+All five bundled module templates still declared API 5 even though the runtime
+strictly checks the manifest and module ABI against API 6. That would make
+modules built from those templates fail to load. These templates have now been
+updated to API 6:
+
+- `src/Games/Duke3D/game.json.in`
+- `src/Games/KenBuild/game.json.in`
+- `src/Games/KenBuild/game-test.json.in`
+- `src/Games/SampleGame/game.json.in`
+- `src/Examples/GameModuleTemplate/game.json.in`
+
+The Duke3D smoke manifest already uses `BuildGameApiVersion`, and
+`BuildGameManifestData::apiVersion` defaults to that same constant. The
+`src/README.md` API description and manifest example now say API 6. This
+correction is pushed; all bundled-module builds and smoke tests must be checked
+on the exact new PR head before considering the ABI compatibility fix proven.

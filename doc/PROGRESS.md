@@ -531,3 +531,15 @@ The four PR Actions workflows were pending at last inspection: Linux
 claimed. The PR stays draft because renderer parity remains approximate,
 commercial LOGO.ANM and known-good DMO fixtures are unavailable for external
 verification, and larger gameplay parity gaps remain.
+
+## Game module API 6 manifest alignment — 2026-12-03 UTC
+
+The current `BuildGameApiVersion` is 6: API 5 introduced indexed palette
+drawing for LOGO.ANM, and API 6 adds `BuildDemoSystem *demos` to
+`BuildGameImports`. A final audit found all five bundled game manifest
+templates still declaring API 5, which would cause the strict loader to reject
+those modules. Duke3D, KenBuild, KenBuild fixture, SampleGame and the example
+template are now API 6. The `src/README.md` ABI section and sample manifest
+were corrected. Rebuild all bundled modules and run the module smoke tests on
+the exact latest PR head before treating this compatibility correction as
+validated.

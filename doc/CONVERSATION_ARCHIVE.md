@@ -399,3 +399,15 @@ The DMO stream is adapted into NeoBuild's current gameplay simulation, not deter
 **Validation**
 
 The branch head recorded while updating this archive was `83d80d913c0a45997ac2c8f3e588f119f0a9ae3f`. The PR remains a draft. GitHub Actions must be checked on the exact latest pushed head; earlier head workflows were pending at their last inspection. No local compile/CTest result is claimed because the local checkout could not resolve github.com. Do not mark ready or merge until exact-head CI and the remaining external/renderer validation are addressed.
+
+## PR #23 API-6 manifest alignment — 2026-12-03 UTC
+
+The final SDK review found `BuildGameApiVersion == 6`, while the five bundled
+module manifest templates still declared API 5. API 5 introduced indexed
+palette drawing for LOGO.ANM; API 6 adds `BuildDemoSystem *demos` to
+`BuildGameImports`. Since the runtime strictly compares manifest and module
+versions with the SDK, stale templates would prevent the bundled modules from
+loading. All five templates (Duke3D, KenBuild, KenBuild test fixture,
+SampleGame and example template) have been updated to API 6, and the source
+README API note and manifest example have been corrected. Exact-head module
+builds and smoke tests are still required to validate this change.
