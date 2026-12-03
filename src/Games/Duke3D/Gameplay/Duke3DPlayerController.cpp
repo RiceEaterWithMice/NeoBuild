@@ -751,7 +751,8 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
     } else
     {
         fallingCounter_ = 0;
-        if (!grounded_ && verticalVelocity_ > PlayerHardLandingMinimumSpeed)
+        if (!grounded_ && !shallowWater &&
+            verticalVelocity_ > PlayerHardLandingMinimumSpeed)
             hardLandingCounter_ = static_cast<std::uint8_t>(
                 std::min<std::int64_t>(255, verticalVelocity_ >> 10));
 
