@@ -38,7 +38,7 @@ The current source-parity checkpoint supersedes earlier notes that said native D
 - PR #10 — Duke3D shareware edition compatibility — merged; merge commit: fe787fc3bd7480737a37071384401b77cb01dd4f.
 - PR #11 — edition-specific weapon audio — merged; merge commit: 876c632f23097815edb72b07872b0e30fc0c97f5.
 - PR #12 — session handoff archive and automatic PR merge guideline — merged; merge commit: f1ed2313cd9cc293c3a1401d8d3d2244f0c15cb8.
-- PR #23 — Duke3D source parity follow-up — open draft on `fix/duke3d-source-parity-followup`; latest checkpoint head `27e728af0bb0497c818eeace47563428e24905b9`. It is based on PR #22's menu-parity branch. Current Linux/Windows/macOS/BSD Actions matrix is still running; keep the PR draft until exact-head CI and outstanding external DMO/ANM and renderer validation are resolved.
+- PR #23 — Duke3D source parity follow-up — open draft on `fix/duke3d-source-parity-followup`, stacked on PR #22's menu-parity branch. See the live PR for the exact head and Actions status. The follow-up moved DMO into the engine, removed `.D3D`, aligned all manifests to API 6, and corrected the pause-menu save-slot test expectation. Keep the PR draft until exact-head CI and outstanding external DMO/ANM and renderer validation are resolved.
 - Platform/ARM CI implementation is being prepared on branch `platform/arm-cross-platform-ci`; see PLATFORM_SUPPORT.md for the intended matrix. CI is not yet validated at this point in the archive.
 
 The archive was originally introduced by PR #7 and is already merged. Later documentation updates extend the history and technical handoff.

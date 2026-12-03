@@ -543,3 +543,13 @@ template are now API 6. The `src/README.md` ABI section and sample manifest
 were corrected. Rebuild all bundled modules and run the module smoke tests on
 the exact latest PR head before treating this compatibility correction as
 validated.
+
+## CI-driven correction: Pause menu save slot expectation — 2026-12-03 UTC
+
+The first Linux CI run on the API-6 manifest fix compiled all tested Linux
+architectures but failed `duke3d_gameplay_tests` at a stale assertion: the
+test expected `SaveSlot` when activating the Save Game pause-menu row. The
+implemented/original flow opens the Save Game slot screen first; selecting a
+slot produces `SaveSlot`. The test was corrected to assert those two steps.
+No menu implementation change was needed. Exact-head post-fix workflows must
+finish before validation can be called green.

@@ -565,3 +565,21 @@ The Duke3D smoke manifest already uses `BuildGameApiVersion`, and
 `src/README.md` API description and manifest example now say API 6. This
 correction is pushed; all bundled-module builds and smoke tests must be checked
 on the exact new PR head before considering the ABI compatibility fix proven.
+
+## CTest follow-up — pause-menu save flow — 2026-12-03 UTC
+
+The API-6-corrected build compiled on the Linux ARM64 Debug, x64 Debug/Release,
+x86 Release and ARM64 Release jobs, but the gameplay test binary stopped at a
+stale assertion that expected the Pause menu's Save Game row to return
+`Action::SaveSlot` immediately. The actual menu correctly opens the Save Game
+slot screen first and only emits `SaveSlot` after a slot is selected.
+
+The test now asserts the two-step original menu flow:
+1. Press Enter on Pause's second row and expect `Screen::SaveGame` with
+   `Action::None`.
+2. Press Enter on the first save slot and expect `Action::SaveSlot`.
+
+The menu implementation was not changed. This was a test expectation fix,
+not a gameplay behavior change. The next exact-head Linux/Windows/macOS/BSD
+workflow matrix must rerun this test and all module smoke tests; no successful
+post-fix matrix is claimed yet.

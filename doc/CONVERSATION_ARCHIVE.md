@@ -411,3 +411,14 @@ loading. All five templates (Duke3D, KenBuild, KenBuild test fixture,
 SampleGame and example template) have been updated to API 6, and the source
 README API note and manifest example have been corrected. Exact-head module
 builds and smoke tests are still required to validate this change.
+
+## PR #23 CI-discovered pause-menu assertion correction — 2026-12-03 UTC
+
+On the API-6-corrected PR head, Linux builds completed but the gameplay test
+failed because it expected the Save Game pause-menu row to return
+`Action::SaveSlot` immediately. The correct behavior is a two-step flow:
+opening the Save Game screen (no action), then selecting the first slot
+(`Action::SaveSlot`). The test was corrected to check both transitions;
+the menu implementation was left unchanged. Fresh exact-head CI must verify
+the test correction. This note records the cause and does not claim the new
+matrix has passed.
