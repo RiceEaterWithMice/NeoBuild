@@ -349,6 +349,7 @@ Current implementation commits include:
 - `8c75979f630a626bfc95bf2fc1c93d8b11b7a160` — deep-water and wall-slide tests
 - `ed45fb5165abe71bee6ffbb2e777244d80d8a0ac` — clamp vertical floor following to walkable portal step height
 - `97fc6d5f53901277f614738bc52dbae2c1d67764` — keep step clearance arithmetic in integer BUILD units
+- `0391c36d24bac9e5c0bd9af934c407bf48159be2` — use original 163-unit player Z-range query
 - `d451917db127314330babb8c58490516aeaa32dc` — diagonal wall-slide test
 
 The branch remains unbuilt locally. After PR creation, validate the exact
