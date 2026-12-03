@@ -692,7 +692,9 @@ source review, remaining gaps and per-part acceptance criteria.
 
 Branch: `parity/duke3d-player-physics-03-collision-geometry`
 Base: Part 1B merge `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`
-Current implementation is committed; PR/CI validation has not yet been started.
+PR: [#34](https://github.com/RiceEaterWithMice/NeoBuild/pull/34)
+Current PR head was recorded when the PR opened; check live Actions for its exact head.
+Windows, Linux, macOS and BSD validation is now running.
 
 Part 1C compares normal player collision behavior with Atomic v1.5 `PLAYER.C`
 and corrects the normal `PushMove` call. The normal path uses `ClipMove`
@@ -724,7 +726,7 @@ prove every elevator, sector operator, or moving-sector carry rule. Wall-
 aligned sprite collisions, full pusher behavior and exact integer collision
 arithmetic remain open.
 
-No local build or CTest was run. The next step is to finish review of the
-current diff, open focused draft PR #34, and validate the exact PR head across
-Windows, Linux, macOS and BSD. Fix failures using the CI logs. Part 1D remains
+No local build or CTest was run. PR #34 is open as a draft; validate the exact
+current head across Windows, Linux, macOS and BSD, then fix any failures using
+the CI logs. Part 1D remains
 deferred until Part 1C has passed.
