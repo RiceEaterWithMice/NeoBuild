@@ -297,17 +297,21 @@ Implementation updates:
   ceiling/floor clearances.
 - Updates the generic engine collision service so floor-aligned sprites are
   not treated as circular horizontal walls by `ClipMove` or `PushMove`.
-- Rechecks the active sector after portal movement and lets the existing
-  portal aperture logic block steps that cannot fit the player's clearance.
-  The vertical controller re-queries the actual sector floor each tic, so
-  sloped and moving floor planes are followed by the grounded player.
+- Limits neighboring-sector floor following to the vertical room the player
+  can actually fit through: 20 BUILD units for normal floors and 30 units
+  for near-surface shallow water. This prevents a broad `GetZRange` portal
+  search from pulling the player up onto a step that `ClipMove` will reject.
+- Rechecks the active sector after portal movement. The vertical controller
+  re-queries the actual sector floor each tic, so walkable steps, slopes and
+  moving floor planes are followed by the grounded player.
 
 Regression coverage added:
 
 - Crossing a connected portal with a walkable floor step, and rejecting an
   excessive step-up.
-- Near-surface lotag-1 passage using the four-unit floor clearance, and a
-  deep lotag-1 portal case that must use the normal twenty-unit clearance.
+- Near-surface lotag-1 passage using the four-unit floor clearance, deep
+  lotag-1 behavior using the normal twenty-unit clearance, and rejection of
+  neighboring floor following when a step exceeds the available clearance.
 - A cstat-33 floor sprite acting as a bridge without becoming a circular
   horizontal obstacle.
 - Diagonal wall contact that blocks the inward component but keeps the
@@ -323,5 +327,7 @@ clipmove/pushmove arithmetic and complete moving-sector carry/pusher rules
 remain limitations. The floor-motion regression covers plane re-query and
 ground following, not every original elevator/sector operator behavior.
 
-No local build or CTest has been run for Part 1C. The branch needs a focused
-PR and exact-head platform matrix before it can be considered validated.
+No local build or CTest has been run for Part 1C. Draft PR #34 is open at
+[the collision/geometry PR](https://github.com/RiceEaterWithMice/NeoBuild/pull/34).
+The current exact-head Windows, Linux, macOS and BSD workflows must pass before
+this increment can be considered validated.
