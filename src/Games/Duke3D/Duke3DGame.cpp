@@ -1043,6 +1043,8 @@ bool Duke3DGame::BeginDmoRecording(const std::string &name, std::string *error)
         if (error) *error = "current map cannot be represented by the Atomic DMO header";
         return false;
     }
+    header.version = edition_ == Duke3DEdition::Shareware
+        ? Duke3DDmoSystem::SharewareVersion : Duke3DDmoSystem::AtomicVersion;
     header.autoRun = settings_.alwaysRun ? 1 : 0;
     if (!dmo_.BeginRecording(header, error)) return false;
     pendingDmoName_ = name;
@@ -1132,8 +1134,7 @@ void Duke3DGame::UpdateDmoAttract(double deltaSeconds) noexcept
     if (!imports_ || !initialized_ || sessionStarted_ ||
         menu_.GetScreen() != Duke3DMenuSystem::Screen::Main ||
         menu_.IsIntroActive() || dmo_.GetMode() != Duke3DDmoSystem::Mode::Idle ||
-        replay_.GetMode() != Duke3DReplaySystem::Mode::Idle ||
-        edition_ == Duke3DEdition::Shareware)
+        replay_.GetMode() != Duke3DReplaySystem::Mode::Idle)
     {
         attractIdleSeconds_ = 0.0;
         return;
