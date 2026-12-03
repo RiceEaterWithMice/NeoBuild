@@ -493,3 +493,14 @@ Important defects/unverified work recorded in the checkpoint:
 - Renderer detail/shadow/viewport/roll behavior remains approximate, not pixel-identical.
 
 Do not mark the follow-up PR ready or merge it. Complete the password state machine/tests, native DMO implementation/fixture validation, ANM decoder and renderer parity work, then validate the exact current head across CI. Full details and source references are in the checkpoint document.
+## LOGO.ANM and game API 5 follow-up — 2026-12-03
+
+PR #23 now has a bounds-checked ANM decoder, an indexed-image view/renderer path, registered/Atomic LOGO.ANM loading/playback, synthetic module smoke fixtures and a deliberate game SDK API 5 bump. Shareware continues through the ART intro. The title music/ART sequence begins after the ANM completes, is skipped, or fails.
+
+The new indexed image interface adds a virtual method to BuildGameView, so the game-module API has been explicitly raised to 5, the five bundled module manifest templates were updated, the smoke manifests derive their API version from the SDK constant, and the runtime reports API 5. This replaces the initial temporary decision to revert manifests to API 4; that earlier was incorrect once the vtable extension was chosen.
+
+ANM tests use synthetic indexed frames and test LPF/ANIM header validation, large-page bounds, palette BGR-to-RGB conversion, Run/Skip/Dump full-frame runs and deltas, backwards seeking and malformed/truncated data. No original commercial LOGO.ANM data was copied into the repository.
+
+The renderer details called out by the user are not yet pixel-identical. Detail, floor shadows, viewport/status-bar composition and camera roll are still approximations; these need matched original-executable captures and a focused port of original Build/Duke source semantics. Do not mark renderer 1:1.
+
+PR #23 remains a draft. Recheck exact current head CI for Linux, Windows, macOS and BSD after these commits. Do not claim green or merge until all expected jobs complete successfully on the same head.
