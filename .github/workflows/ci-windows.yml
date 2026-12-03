@@ -171,7 +171,7 @@ jobs:
         if: matrix.arch == 'x64' && matrix.config == 'release'
         shell: pwsh
         run: |
-          $package = Join-Path $env:RUNNER_TEMP "Duke3DX-$env:GITHUB_SHA-source.zip"
+          $package = Join-Path $env:RUNNER_TEMP "NeoBuild-$env:GITHUB_SHA-source.zip"
           python .github/scripts/package_source.py $package
 
       - name: upload source package
