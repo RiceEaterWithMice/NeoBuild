@@ -1818,6 +1818,15 @@ static void TestAtomicDmoFiles()
     Require(dmo.Initialize(imports), "Atomic DMO service initializes");
     std::string error;
     Require(dmo.BeginRecording(header, &error), "Atomic DMO recording starts");
+    const std::filesystem::path emptyPath =
+        std::filesystem::temp_directory_path() / "duke3d_empty.DMO";
+    Require(!dmo.EndRecording(emptyPath.string(), &error) &&
+                dmo.GetMode() == Duke3DDmoSystem::Mode::Recording,
+            "empty recordings are rejected without writing an invalid DMO file");
+    dmo.Stop();
+    Require(!Duke3DDmoSystem::MakeHeaderForMap("E1L1.MAP", 4, secretLevelHeader),
+            "DMO header rejects unsupported difficulty values");
+    Require(dmo.BeginRecording(header, &error), "Atomic DMO recording restarts after empty rejection");
     constexpr std::size_t FrameCount = Duke3DDmoSystem::RecordsPerBatch + 1;
     for (std::size_t frame = 0; frame < FrameCount; ++frame)
     {
@@ -1946,6 +1955,7 @@ static void TestAtomicDmoFiles()
 
     std::error_code removeError;
     std::filesystem::remove(path, removeError);
+    std::filesystem::remove(emptyPath, removeError);
     std::filesystem::remove(incompatiblePath, removeError);
     std::filesystem::remove(truncatedPath, removeError);
     std::filesystem::remove(sampledPath, removeError);
