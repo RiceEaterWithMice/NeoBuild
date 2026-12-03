@@ -375,3 +375,27 @@ ANM tests use synthetic indexed frames and test LPF/ANIM header validation, larg
 The renderer details called out by the user are not yet pixel-identical. Detail, floor shadows, viewport/status-bar composition and camera roll are still approximations; these need matched original-executable captures and a focused port of original Build/Duke source semantics. Do not mark renderer 1:1.
 
 PR #23 remains a draft. Recheck exact current head CI for Linux, Windows, macOS and BSD after these commits. Do not claim green or merge until all expected jobs complete successfully on the same head.
+## PR #23 continuation — engine DMO consolidation and .D3D removal — 2026-12-03 UTC
+
+**User request**
+
+The user asked to finish PR #23 after reading the complete `doc/` handoff. The ongoing requirements from the preceding PR work include removing the old `.D3D` replay path entirely and moving the native demo implementation into the engine.
+
+**Work completed on `fix/duke3d-source-parity-followup`**
+
+- Fixed the cross-platform compile blocker where `BuildEngine.cpp` assigned `exports_.demos` even though the host-facing export struct has no such member. The engine retains `imports_.demos` and passes it through `BuildGameImports`.
+- Removed the duplicate Duke3D-local DMO codec; Duke3D borrows the engine's `BuildDemoSystem`.
+- Updated `Duke3DPlayerController` to use engine `BuildDmoInput`.
+- Centralized parental password state transitions and added tests for first-time setup, invalid/empty input, wrong/correct password, re-lock, replacement password and persistence.
+- Extracted wall art substitution/restoration into `Duke3DParentalLockSystem`; added tests for the three known wall tiles, repeat application, unlock restoration and map reset.
+- Deleted `Duke3DReplaySystem.h/.cpp`, all game references/hooks, `duke_demo_*` commands, CMake entries and input-replay tests. There is no `.D3D` implementation left in the Duke3D source/build/tests; native `.DMO` is the sole format.
+- Kept the engine DMO service responsible for v27/v116 single-player header/record serialization, 2,520-record block handling, LZW compression/decompression and 26 Hz playback/recording time.
+- Updated source README and parity/menu/options/DMO documentation. This corrects stale statements that claimed two formats, a game-local codec, or missing LOGO.ANM integration.
+
+**Important limits**
+
+The DMO stream is adapted into NeoBuild's current gameplay simulation, not deterministic original-Build simulation; only single-player is supported. The supplied repository demos have version byte zero and are not known-good v27/v116 fixtures, so external stock-demo compatibility remains unproven. LOGO.ANM has synthetic registered/Atomic smoke fixtures, but no commercial binary is present for visual validation. Adult Mode covers the original three known interactive wall-picture tiles and flagged sounds, not every adult graphic/animation/script. Renderer detail, floor shadows, status-bar/viewport composition and camera roll remain approximations; broad gameplay parity gaps remain.
+
+**Validation**
+
+The branch head recorded while updating this archive was `83d80d913c0a45997ac2c8f3e588f119f0a9ae3f`. The PR remains a draft. GitHub Actions must be checked on the exact latest pushed head; earlier head workflows were pending at their last inspection. No local compile/CTest result is claimed because the local checkout could not resolve github.com. Do not mark ready or merge until exact-head CI and the remaining external/renderer validation are addressed.
