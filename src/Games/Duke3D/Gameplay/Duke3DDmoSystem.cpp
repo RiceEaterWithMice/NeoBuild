@@ -71,11 +71,11 @@ bool ReadFixedText(const std::uint8_t *bytes, std::size_t size, std::string &val
 bool IsSafeName(const std::string &value, std::size_t maximumSize)
 {
     if (value.size() > maximumSize) return false;
-    if (!value.empty() && (value.front() == '/' || value.front() == '\\\\')) return false;
+    if (!value.empty() && (value.front() == '/' || value.front() == '\\')) return false;
     for (std::size_t index = 0; index < value.size(); ++index)
     {
         const unsigned char character = static_cast<unsigned char>(value[index]);
-        if (character < 32u || character > 126u || character == ':' || character == '\\\\')
+        if (character < 32u || character > 126u || character == ':' || character == '\\')
             return false;
         if (character == '.' && index + 1 < value.size() && value[index + 1] == '.' &&
             (index == 0 || value[index - 1] == '/' ||
