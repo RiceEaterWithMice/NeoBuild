@@ -56,8 +56,8 @@ of `0xcc00` is not a substitute for parsing the active edition's CON data.
 
 Branch: `parity/duke3d-player-physics-01-horizontal-momentum`
 
-The current implementation changes
-`src/Games/Duke3D/Gameplay/Duke3DPlayerController.cpp` and its header:
+The current implementation changes `Duke3DPlayerController.cpp` and its
+header, plus `Duke3DTraversalSystem.cpp`:
 
 - Stores horizontal X/Y momentum as integer fixed-point velocity instead of
   deriving a fresh displacement from each frame's key state.
@@ -70,6 +70,9 @@ The current implementation changes
   semantics, matching the reference.
 - Applies 16.16 friction, the grounded-crouch and underwater friction changes,
   and the steroid thrust multiplier.
+- Combines the Run key and always-run setting with the original OR behavior.
+- Recognizes native sector lotag 2 as underwater without requiring a custom
+  `DUKE3D.TRAVERSAL` rule.
 - Continues moving after the input is released and lets friction reduce the
   stored momentum.
 - Retains the configured traversal horizontal scale for explicit
@@ -90,6 +93,7 @@ a follow-up rather than being claimed here.
 - forward acceleration at the 30 Hz simulation rate;
 - independent diagonal input without speed normalization;
 - grounded crouch and underwater friction modifiers;
+- native lotag 2 underwater-sector detection and Run/always-run input semantics;
 - momentum continuing after key release and decaying under friction;
 - focus loss clearing held keys without erasing physical momentum;
 - running applying twice the normal input thrust;
