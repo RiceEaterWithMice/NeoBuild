@@ -209,9 +209,10 @@ with the Atomic v1.5 `PLAYER.C` tic-based model:
 - Native shallow-water lotag 1 uses the 34-unit floor offset and water-surface
   easing from the original branch. Its late-jump transition uses the
   source's `-512` vertical velocity.
-- A landing from vertical speed greater than `6144 >> 1` creates the original
-  `poszv >> 10` hard-landing movement lock. The lock prevents horizontal
-  movement while it counts down.
+- A normal-sector landing from vertical speed greater than `6144 >> 1` creates
+the original `poszv >> 10` hard-landing movement lock. Shallow-water and
+underwater sectors skip this reaction, as in `PLAYER.C`. The lock prevents
+horizontal movement while it counts down.
 
 The engine's generated sine table still uses rounded floating-point sine
 values, not the original byte-for-byte integer table. The current player
@@ -224,8 +225,9 @@ bridge rather than feeding vertical controls through the live 30 Hz input
 accumulator.
 
 The gameplay tests now cover a multi-tic jump arc after a tap, return to the
-floor, minimum jump clearance, 30/60 FPS vertical consistency and a long fall
-that enters the hard-landing state and blocks horizontal input. No local build or CTest run was available in
+floor, minimum jump clearance, 30/60 FPS vertical consistency, a long normal-
+sector fall that enters the hard-landing state and blocks horizontal input,
+and a shallow-water fall that correctly skips the hard-landing reaction. No local build or CTest run was available in
 this session. GitHub CI for Part 1B must be checked on its exact PR head before
 calling it validated. Fall damage, falling-counter damage thresholds, death
 and associated audio/visual responses remain outside this increment.
@@ -243,6 +245,11 @@ left Space held after the 30 Hz sample, teleported the player, and advanced one
 setup tic before taking the 60 Hz sample. Because teleport does not clear
 physical input state, that setup tic started a jump early. The test now sends
 Space KeyUp before teleporting and settling the 60 Hz sample. The simulation
-code was not changed. The failing runs were on the previous head
+code was not changed. A source review also caught that `PLAYER.C` suppresses
+hard-landing reactions in shallow-water sectors; the normal-sector hard-
+landing condition now excludes lotag 1 and has a dedicated regression test. The failing runs were on the previous head
 `79a8524f4c3af83436fddc73207a5487a034a228`; the updated test is commit
-`5c98ced138a7d1ea25a8261dd1efb206d28ef0a7`. Recheck the new exact-head matrix.
+`5c98ced138a7d1ea25a8261dd1efb206d28ef0a7`. The shallow-water hard-landing
+fix and test are commits `830823ca94a79518c303db41c542cb0d57806454` and
+`b07327f32f3c55b0d9089d3de4b34173f09fad31`. Recheck the current exact-head
+matrix.
