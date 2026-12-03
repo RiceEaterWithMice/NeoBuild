@@ -975,6 +975,144 @@ bool Duke3DGame::StartMap(const std::string &mapName)
     return true;
 }
 
+bool Duke3DGame::BeginDmoRecording(const std::string &name, std::string *error)
+{
+    if (!imports_ || !imports_->world || !sessionStarted_ ||
+        dmo_.GetMode() != Duke3DDmoSystem::Mode::Idle ||
+        replay_.GetMode() != Duke3DReplaySystem::Mode::Idle ||
+        !ParseSafeDemoName(name))
+    {
+        if (error) *error = "gameplay is not ready or another replay operation is active";
+        return false;
+    }
+
+    Duke3DDmoHeader header;
+    if (!Duke3DDmoSystem::MakeHeaderForMap(
+            imports_->world->mapName, difficulty_, header))
+    {
+        if (error) *error = "current map cannot be represented by the Atomic DMO header";
+        return false;
+    }
+    header.autoRun = settings_.alwaysRun ? 1 : 0;
+    if (!dmo_.BeginRecording(header, error)) return false;
+    pendingDmoName_ = name;
+    dmoFireHeld_ = false;
+    dmoPreviousActionBits_ = 0;
+    return true;
+}
+
+bool Duke3DGame::EndDmoRecording(std::string *error)
+{
+    if (dmo_.GetMode() != Duke3DDmoSystem::Mode::Recording)
+    {
+        if (error) *error = "no native DMO recording is active";
+        return false;
+    }
+
+    const std::string name = pendingDmoName_.empty() ? "menu_recording" : pendingDmoName_;
+    const std::string path = "Demos/" + name + ".DMO";
+    if (!dmo_.EndRecording(path, error)) return false;
+    pendingDmoName_.clear();
+    settings_.recordingDemo = false;
+    dmoFireHeld_ = false;
+    dmoPreviousActionBits_ = 0;
+    return true;
+}
+
+bool Duke3DGame::BeginDmoPlayback(const std::string &path, std::string *error)
+{
+    if (!imports_ || !imports_->world || dmo_.GetMode() != Duke3DDmoSystem::Mode::Idle ||
+        replay_.GetMode() != Duke3DReplaySystem::Mode::Idle || path.empty())
+    {
+        if (error) *error = "game is not ready or another replay operation is active";
+        return false;
+    }
+    if (!dmo_.BeginPlayback(path, error)) return false;
+
+    dmoPreviousDifficulty_ = difficulty_;
+    dmoPreviousAlwaysRun_ = settings_.alwaysRun;
+    dmoPreviousRecordingDemo_ = settings_.recordingDemo;
+    dmoPlaybackActive_ = true;
+    difficulty_ = dmo_.GetHeader().playerSkill;
+    settings_.alwaysRun = dmo_.GetHeader().autoRun != 0;
+    settings_.recordingDemo = false;
+    dmoFireHeld_ = false;
+    dmoPreviousActionBits_ = 0;
+    attractIdleSeconds_ = 0.0;
+
+    const std::string mapName = dmo_.GetStartingMap();
+    menu_.Close();
+    if (!StartMap(mapName))
+    {
+        StopDmoPlayback();
+        if (error) *error = "could not load DMO starting map '" + mapName + "'";
+        return false;
+    }
+    ApplySettings();
+    if (error) error->clear();
+    return true;
+}
+
+void Duke3DGame::StopDmoPlayback() noexcept
+{
+    if (dmoFireHeld_)
+    {
+        BuildInputEvent fireRelease;
+        fireRelease.type = BuildInputEventType::MouseButtonUp;
+        fireRelease.mouseButton = 1;
+        weapons_.HandleInput(fireRelease);
+    }
+    dmoFireHeld_ = false;
+    dmoPreviousActionBits_ = 0;
+    dmo_.Stop();
+    if (dmoPlaybackActive_)
+    {
+        difficulty_ = dmoPreviousDifficulty_;
+        settings_.alwaysRun = dmoPreviousAlwaysRun_;
+        settings_.recordingDemo = dmoPreviousRecordingDemo_;
+        dmoPlaybackActive_ = false;
+        ApplySettings();
+    }
+    player_.ClearInputState();
+    weapons_.ClearFireInput();
+}
+
+void Duke3DGame::UpdateDmoAttract(double deltaSeconds) noexcept
+{
+    if (!imports_ || !initialized_ || sessionStarted_ ||
+        menu_.GetScreen() != Duke3DMenuSystem::Screen::Main ||
+        menu_.IsIntroActive() || dmo_.GetMode() != Duke3DDmoSystem::Mode::Idle ||
+        replay_.GetMode() != Duke3DReplaySystem::Mode::Idle ||
+        edition_ == Duke3DEdition::Shareware)
+    {
+        attractIdleSeconds_ = 0.0;
+        return;
+    }
+
+    if (!std::isfinite(deltaSeconds) || deltaSeconds <= 0.0) return;
+    attractIdleSeconds_ += std::min(deltaSeconds, 0.25);
+    if (attractIdleSeconds_ < 45.0) return;
+    attractIdleSeconds_ = 0.0;
+
+    static constexpr const char *AttractDemos[] = {
+        "DEMO1.DMO", "DEMO2.DMO", "DEMO3.DMO"
+    };
+    for (std::size_t attempt = 0; attempt < std::size(AttractDemos); ++attempt)
+    {
+        const std::size_t index = (attractDemoIndex_ + attempt) %
+            std::size(AttractDemos);
+        std::string error;
+        if (BeginDmoPlayback(AttractDemos[index], &error))
+        {
+            attractDemoIndex_ = static_cast<std::uint8_t>(
+                (index + 1) % std::size(AttractDemos));
+            return;
+        }
+    }
+    attractDemoIndex_ = static_cast<std::uint8_t>(
+        (attractDemoIndex_ + 1) % std::size(AttractDemos));
+}
+
 void Duke3DGame::OpenMainMenu() noexcept
 {
     if (replay_.GetMode() == Duke3DReplaySystem::Mode::Recording &&
