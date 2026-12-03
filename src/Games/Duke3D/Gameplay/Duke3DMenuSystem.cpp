@@ -1053,14 +1053,33 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
 
     if (screen_ == Screen::Main)
     {
-        // The original title menu tiles BIGHOLE for every edition, not just shareware.
-        if (HasMenuTile(assets, MainMenuBackgroundTile))
+        // Keep the menu layout inside its original 320x200 canvas, but let the
+        // tiled title background extend beyond that canvas to cover the window.
+        const BuildTile *background = assets
+            ? assets->GetTile(MainMenuBackgroundTile) : nullptr;
+        if (background && background->width > 0 && background->height > 0 &&
+            static_cast<std::uint64_t>(background->width) * background->height ==
+                background->pixels.size())
         {
-            for (int screenY = 0; screenY < static_cast<int>(MenuHeight); screenY += 128)
-                for (int screenX = 0; screenX < static_cast<int>(MenuWidth); screenX += 128)
-                    DrawMenuTile(view, assets, MainMenuBackgroundTile,
-                                 x(static_cast<float>(screenX)), y(static_cast<float>(screenY)),
-                                 scale, 0.0f, 8);
+            const float backgroundScale = std::max(
+                static_cast<float>(width) / MenuWidth,
+                static_cast<float>(height) / MenuHeight);
+            const float backgroundLeft =
+                (static_cast<float>(width) - MenuWidth * backgroundScale) * 0.5f;
+            const float backgroundTop =
+                (static_cast<float>(height) - MenuHeight * backgroundScale) * 0.5f;
+            const float tileWidth = static_cast<float>(background->width);
+            const float tileHeight = static_cast<float>(background->height);
+            for (float tileY = 0.0f; tileY < MenuHeight; tileY += tileHeight)
+            {
+                for (float tileX = 0.0f; tileX < MenuWidth; tileX += tileWidth)
+                {
+                    view.DrawRotatedTile(MainMenuBackgroundTile, 0, 8,
+                        backgroundLeft + (tileX + tileWidth * 0.5f) * backgroundScale,
+                        backgroundTop + (tileY + tileHeight * 0.5f) * backgroundScale,
+                        tileWidth * backgroundScale, tileHeight * backgroundScale, 0.0f);
+                }
+            }
         } else if (HasMenuTile(assets, MenuScreenTile))
             DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
 
@@ -1084,23 +1103,13 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
             DrawMenuTile(view, assets, PlutoMenuTile, x(260.0f), y(36.0f),
                          scale, 0.0f, shade);
         }
-    } else if (screen_ == Screen::Episode || screen_ == Screen::Difficulty)
-    {
-        DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale);
-    } else if (screen_ == Screen::Options)
-    {
-        DrawMenuTile(view, assets, MenuBarTile, centerX, y(10.0f), scale);
-    } else if (screen_ == Screen::Sounds)
-    {
-        DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale);
-    } else if (screen_ == Screen::ParentalLock)
-    {
-        DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
-        DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale);
     } else
     {
+        // All interactive submenu pages use the original metal panel. The
+        // help, credits and full-page views return above, before reaching here.
         DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
-        DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale);
+        DrawMenuTile(view, assets, MenuBarTile, centerX,
+                     y(screen_ == Screen::Options ? 10.0f : 19.0f), scale);
     }
 
     std::string heading;
