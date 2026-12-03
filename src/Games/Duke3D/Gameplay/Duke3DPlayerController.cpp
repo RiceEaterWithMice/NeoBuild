@@ -250,8 +250,9 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
     movementTicAccumulator_ += step;
     while (movementTicAccumulator_ + 1.0e-9 >= PlayerPhysicsTicSeconds)
     {
-        UpdateHorizontalMovement(PlayerPhysicsTicSeconds);
+        // Duke3D resolves floor/ceiling contact before applying horizontal thrust.
         UpdateVerticalMovement(PlayerPhysicsTicSeconds);
+        UpdateHorizontalMovement(PlayerPhysicsTicSeconds);
         movementTicAccumulator_ -= PlayerPhysicsTicSeconds;
     }
     UpdatePlayerSprite();
