@@ -1914,6 +1914,7 @@ bool BuildOpenGLRenderer::RenderOverlays(
                 static_cast<GLsizei>(command.imageWidth),
                 static_cast<GLsizei>(command.imageHeight), 0,
                 GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+            glEnable(GL_TEXTURE_2D);
             glDisable(GL_ALPHA_TEST);
             glDisable(GL_BLEND);
             glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
@@ -1924,6 +1925,7 @@ bool BuildOpenGLRenderer::RenderOverlays(
                 glVertex2f(vertex.x, vertex.y);
             }
             glEnd();
+            glDisable(GL_TEXTURE_2D);
             glDeleteTextures(1, &imageTexture);
             continue;
         }
