@@ -1680,23 +1680,28 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
         case Duke3DMenuSystem::Action::SubmitParentalPassword:
         {
             const std::string password = menu_.GetPasswordInput();
-            if (password.empty())
-            {
+            const bool hadPassword = !settings_.parentalPassword.empty();
+            const Duke3DSettings::ParentalPasswordResult result =
+                settings_.SubmitParentalPassword(password);
+            if (result == Duke3DSettings::ParentalPasswordResult::Empty)
                 menuMessage_ = "Enter a password first.";
-            } else if (settings_.parentalPassword.empty() || !settings_.parentalLock)
-            {
-                settings_.parentalPassword = password;
-                menuMessage_ = "Parental password saved.";
-                SaveMenuSettings();
-            } else if (password == settings_.parentalPassword)
-            {
-                settings_.parentalLock = false;
-                ApplyParentalLockToWorld();
-                menuMessage_ = "Adult Mode enabled.";
-                SaveMenuSettings();
-            } else
-            {
+            else if (result == Duke3DSettings::ParentalPasswordResult::Invalid)
+                menuMessage_ = "Password must be 1-19 printable characters without spaces.";
+            else if (result == Duke3DSettings::ParentalPasswordResult::Incorrect)
                 menuMessage_ = "Incorrect password.";
+            else
+            {
+                if (result == Duke3DSettings::ParentalPasswordResult::Unlocked)
+                    ApplyParentalLockToWorld();
+                ApplySettings();
+                std::string error;
+                if (!settings_.Save(*imports_, &error))
+                    menuMessage_ = "Could not save settings: " + error;
+                else if (result == Duke3DSettings::ParentalPasswordResult::Unlocked)
+                    menuMessage_ = "Adult Mode disabled.";
+                else
+                    menuMessage_ = hadPassword ? "Parental password changed." :
+                        "Parental password saved.";
             }
             menu_.FinishPasswordEntry();
             break;
