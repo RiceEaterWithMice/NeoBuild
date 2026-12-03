@@ -14,9 +14,10 @@ This is an engineering checkpoint, not a claim that the parity work is complete 
 - Existing menu parity PR: [PR #22](https://github.com/RiceEaterWithMice/NeoBuild/pull/22), branch `fix/duke3d-menu-parity`.
 - PR #22 head used as the starting point: `04f778e3c11f8eeb7359a95ae6929c67cee12db5`.
 - New follow-up branch: `fix/duke3d-source-parity-followup`.
-- Latest pushed head at checkpoint: `5c89dea2d9be30b43c41c15d7f62b49e5bc03fd3`.
+- Latest pushed code head before documentation reconciliation: `5c89dea2d9be30b43c41c15d7f62b49e5bc03fd3`.
+- Latest pushed head after checkpoint documents were committed: `7cb15bcf95ae9c661fcc2ec07f125f7649916e7b`.
 - New follow-up branch is a stack on PR #22's head; the intended PR base is `fix/duke3d-menu-parity`, not `main`, so PR #22's menu work is not duplicated in the follow-up diff.
-- The follow-up has been pushed to GitHub. A draft PR is intended after this checkpoint is committed; do not merge while implementation and validation remain incomplete.
+- The follow-up has been pushed to GitHub and is tracked by [draft PR #23](https://github.com/RiceEaterWithMice/NeoBuild/pull/23), based on branch `fix/duke3d-menu-parity`. PR #23 is intentionally a draft; do not merge while implementation and validation remain incomplete.
 
 ### Commits added after the PR #22 head
 
