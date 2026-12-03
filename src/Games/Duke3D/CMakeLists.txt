@@ -31,10 +31,7 @@ target_include_directories(Duke3DGameplay PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(Duke3DGameplay PUBLIC cxx_std_17)
 set_target_properties(Duke3DGameplay PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-if(BUILD_ENGINE_USE_PCH)
-    target_precompile_headers(Duke3DGameplay PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/Gameplay/Duke3DGameplayPCH.h")
-endif()
+build_engine_enable_precompiled_headers(Duke3DGameplay "${CMAKE_CURRENT_SOURCE_DIR}/Gameplay/Duke3DGameplayPCH.h")
 
 source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" PREFIX "Duke3D Gameplay"
     FILES ${DUKE3D_GAMEPLAY_SOURCES})
