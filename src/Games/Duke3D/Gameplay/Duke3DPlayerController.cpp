@@ -194,6 +194,96 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
     imports_->view->SetCamera(imports_->world->camera);
 }
 
+std::uint32_t Duke3DPlayerController::GetDmoActionBits(bool firing) const noexcept
+{
+    std::uint32_t bits = 0;
+    if (IsDown(BuildKey::Space)) bits |= 1u << 0;
+    if (IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl)) bits |= 1u << 1;
+    if (firing) bits |= 1u << 2;
+    if (IsDown(BuildKey::PageUp)) bits |= 1u << 3;
+    if (IsDown(BuildKey::PageDown)) bits |= 1u << 4;
+    if (IsDown(BuildKey::LeftShift) || IsDown(BuildKey::RightShift) || alwaysRun_)
+        bits |= 1u << 5;
+    if (IsDown(BuildKey::Left)) bits |= 1u << 6;
+    if (IsDown(BuildKey::Right)) bits |= 1u << 7;
+
+    std::uint32_t weaponSelection = 0;
+    for (unsigned int index = 1; index <= 9; ++index)
+    {
+        const BuildKey key = static_cast<BuildKey>(
+            static_cast<unsigned int>(BuildKey::Digit0) + index);
+        if (IsDown(key))
+            weaponSelection = index;
+    }
+    if (IsDown(BuildKey::Digit0)) weaponSelection = 10;
+    bits |= (weaponSelection & 0x0fu) << 8;
+
+    if (IsDown(BuildKey::Home)) bits |= 1u << 18;
+    if (IsDown(BuildKey::B)) bits |= 1u << 20;
+    if (IsDown(BuildKey::K)) bits |= 1u << 22;
+    if (IsDown(BuildKey::H)) bits |= 1u << 24;
+    if (IsDown(BuildKey::J)) bits |= 1u << 25;
+    if (IsDown(BuildKey::Backspace)) bits |= 1u << 28;
+    if (IsDown(BuildKey::E)) bits |= 1u << 29;
+    if (IsDown(BuildKey::V)) bits |= 1u << 30;
+    if (IsDown(BuildKey::Escape)) bits |= 1u << 31;
+    return bits;
+}
+
+void Duke3DPlayerController::ApplyDmoInput(const Duke3DDmoInput &input,
+                                           double deltaSeconds)
+{
+    if (!imports_ || !imports_->world || !imports_->geometry || !imports_->view)
+        return;
+
+    const double step = std::clamp(deltaSeconds, 0.0, 0.1);
+    if (step <= 0.0) return;
+    constexpr double DmoTicsPerSecond = 26.0;
+    const double ticScale = step * DmoTicsPerSecond;
+
+    const bool jumpDown = (input.bits & (1u << 0)) != 0;
+    const bool wasJumpDown = IsDown(BuildKey::Space);
+    keysDown_[static_cast<std::size_t>(BuildKey::Space)] = jumpDown;
+    keysDown_[static_cast<std::size_t>(BuildKey::LeftControl)] =
+        (input.bits & (1u << 1)) != 0;
+    keysDown_[static_cast<std::size_t>(BuildKey::LeftShift)] =
+        (input.bits & (1u << 5)) != 0;
+    jumpRequested_ = jumpDown && !wasJumpDown;
+
+    BuildCamera &camera = imports_->world->camera;
+    camera.angle = (camera.angle + static_cast<std::int32_t>(
+        std::lround(static_cast<double>(input.angle) * ticScale))) & 2047;
+    camera.horizon = std::clamp(camera.horizon + static_cast<std::int32_t>(
+        std::lround(static_cast<double>(input.horizon) * ticScale)), 20, 180);
+
+    if (camera.sector >= 0 &&
+        static_cast<std::size_t>(camera.sector) < imports_->world->sectors.size())
+    {
+        const bool crouched = (input.bits & (1u << 1)) != 0 &&
+            !state_.HasJetpackActive() && !underwater_ && !onLadder_;
+        const double clipRadius = crouched ? PlayerClipRadius * 0.75 : PlayerClipRadius;
+        const double clearance = crouched ? CrouchedEyeHeight : VerticalClearance;
+        const BuildMoveResult moved = imports_->geometry->ClipMove(
+            camera.position, camera.sector,
+            { static_cast<double>(input.forward) * ticScale,
+              static_cast<double>(input.sideways) * ticScale },
+            clipRadius, clearance, clearance, PlayerClipMask);
+        camera.position = moved.position;
+        camera.sector = moved.sector;
+        const BuildMoveResult pushed = imports_->geometry->PushMove(
+            camera.position, camera.sector, clipRadius, clearance, clearance,
+            PlayerClipMask);
+        camera.position = pushed.position;
+        camera.sector = pushed.sector;
+    }
+
+    state_.UpdateTimedEffects(step);
+    damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
+    UpdateVerticalMovement(step);
+    UpdatePlayerSprite();
+    imports_->view->SetCamera(camera);
+}
+
 const Duke3DPlayerState &Duke3DPlayerController::GetState() const noexcept
 {
     return state_;
