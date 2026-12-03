@@ -616,62 +616,69 @@ due to source-collision and VM memory-pressure risks. A warm-cache comparison
 is still useful to quantify the additional incremental-build benefit.
 
 
-## Player physics parity — Part 1A in progress (2026-12-03)
+## Player physics parity — Parts 1A and 1B (2026-12-03)
 
-The user asked to start Duke3D parity work with player physics and break it into
-bounded increments. The active branch is
-`parity/duke3d-player-physics-01-horizontal-momentum`, based on main
-`fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`.
+The user directed Duke3D parity work to start with player physics and split it
+into bounded implementations. Part 1A and Part 1B are kept on separate
+branches; Part 1B is stacked on the corrected Part 1A head.
 
-Part 1A replaces immediate fixed-speed keyboard movement with persistent
-horizontal momentum, source-backed run/walk thrust, 16.16 friction and an
-internal 30 Hz movement clock. Grounded crouch and underwater friction changes
-are included. The Atomic v1.5 `RUNNINGSPEED 53200` value is currently pinned
-from its USER.CON reference and must become edition/config driven when CON
-compatibility is implemented.
+### Part 1A — horizontal movement
 
-The gameplay test now covers acceleration, unnormalized diagonal movement,
-coasting, normal/crouch/underwater friction, native lotag 2 water detection, focus loss,
-Run/always-run semantics, run thrust and 30/60 FPS consistency. The code and test have been committed,
-but no build or test has been observed in this session. Treat validation as
-pending until the exact PR head's CI is checked.
+Branch: `parity/duke3d-player-physics-01-horizontal-momentum`
+PR: [#32](https://github.com/RiceEaterWithMice/NeoBuild/pull/32)
+Base: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`
+Latest Part 1A commit: `d31207e74345f74bdd1d2d11ed0f988f8ccdf205`
 
-Deferred physics parts: 1B vertical/jump/gravity; 1C collision/stepping/slopes;
-1D water/ladders/jetpack/crouch transitions; 1E knockback, damage locks, death
-and respawn. DMO playback remains on its existing direct-movement bridge and
-needs a separate input-parity change.
+Part 1A implements source-referenced 30 Hz horizontal momentum, run/walk
+thrust, 16.16 friction, steroid thrust, lotag 1/2 distinction and the
+original ClipMove/PushMove radii and floor clearances. The Atomic v1.5
+`RUNNINGSPEED 53200` value is still pinned and must become edition/config
+driven when the CON runtime exists.
 
-See [the player physics work log](DUKE3D_PLAYER_PHYSICS_2026-12-03.md) and the
-[parity roadmap](DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md).
+The first run after the new lotag distinction test failed because the test
+left a custom lotag-1 water rule active. The test now clears that rule before
+testing native sector behavior. On exact head `d31207e...`, the Linux,
+Windows and BSD workflow families passed; macOS x64 passed. The macOS ARM64
+job was cancelled and an explicit rerun was requested. Part 1A is not fully
+validated until that job passes.
 
+### Part 1B — vertical movement, jump and landing
 
-### Part 1A CI feedback — 2026-12-03
+Branch: `parity/duke3d-player-physics-02-vertical-movement`, stacked on
+Part 1A commit `d31207e74345f74bdd1d2d11ed0f988f8ccdf205`.
+Implementation checkpoint: `d531e3676a454e71cf69c6ab641bd6508c3668cd`
+(documentation and handoff commits follow).
 
-The first full-matrix run found one shared gameplay-test failure on Linux and
-macOS targets: the existing player settings test teleported the player, then
-advanced only one 1/60-second frame. Teleport resets the new 30 Hz movement
-accumulator, so the test had not advanced enough time for a physics tic. The
-test now advances 1/30 second for the running measurement. This does not change
-the player implementation. Fresh CI was started at source commit
-`2148f13e7ab1120f855d1075249ab240869e7a56`; Linux x64 Release and Linux ARM64
-Debug had passed at this checkpoint, and other platform jobs were still
-running or queued. Do not mark Part 1A validated until every expected job passes
-at the exact final PR head.
+The normal ground/air simulation now runs at 30 Hz with the horizontal
+movement step. It uses the Atomic v1.5 `PLAYER.C` vertical rules: +80 BUILD
+Z units of gravity per player tic, downward-speed cap 6144, floor smoothing
+and 768-unit grounded velocity damping, the 180-step jump counter and sine
+acceleration, 1280 jump-counter limit, 56-unit minimum headroom, ceiling
+clearance and horizontal-momentum reset on upward ceiling contact. Native
+lotag 1 shallow water uses its 34-unit floor offset and water-surface easing.
+A fall landing faster than `6144 >> 1` creates the `poszv >> 10` horizontal
+movement lock used by the original hard-landing state.
 
+Tests now cover a multi-tic jump after a tap, landing back on the floor,
+insufficient ceiling clearance, vertical 30/60 FPS equivalence and a long
+fall that enters hard-landing state. The prior one-frame jump assertion was
+removed because the original sine-counter arc needs multiple player tics.
 
-### Part 1A collision-parameter follow-up — 2026-12-03
+No local build or CTest was run during this implementation. Part 1B has not
+yet been opened for CI validation at this checkpoint. Camera/body Z offsets
+still need comparison against a matched original executable capture. The
+generated sine table is not byte-identical to the original integer table.
+Underwater/ladder/jetpack branches and the native DMO input bridge remain on
+their previous paths for Parts 1D and the DMO follow-up. Fall damage,
+quick-kill, landing sound/visual feedback and other reactions remain for
+Part 1E.
 
-A second comparison with the v1.5 `PLAYER.C` movement calls corrected the
-engine collision parameters used by the new horizontal momentum path:
+### Next physics work
 
-- `ClipMove`: radius 164, ceiling `4 << 8`; floor `4 << 8` for shallow-water
-  lotag 1 and `20 << 8` otherwise.
-- Final `PushMove`: radius 128, ceiling `4 << 8`, floor `20 << 8`.
+After Part 1B passes exact-head CI and its camera offset assumptions are
+checked, Part 1C should address wall collision response, stepping, slopes,
+portals and moving-sector collision. Do not move to Part 1D before Part 1C is
+reviewed and validated.
 
-The original also selects the short floor clearance for sprite bridges and only
-treats shallow-water sectors as such when the player is near the surface; those
-two details are not yet implemented. The gameplay test now checks that native
-lotag 1 is not classified as underwater, while lotag 2 is. The implementation
-source checkpoint is `f472e686848b2905fa052b46abb35167db1618b5`; the consolidated
-documentation checkpoint was `9608a407ad27e17949565e4fb61bba59da736029`.
-Exact-head CI after these latest source and documentation updates is pending.
+See `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` and the parity roadmap for the
+source review, remaining gaps and per-part acceptance criteria.

@@ -240,3 +240,40 @@ also remain outstanding. Source commits for these updates are
 `829279c326ca5dd166f64848353810f98fcc3268` and
 `f472e686848b2905fa052b46abb35167db1618b5`. CI for the latest source
 changes must be checked before declaring Part 1A complete.
+
+## 11. Duke3D player physics — Part 1B vertical movement (2026-12-03)
+
+Part 1A's corrected branch head is `d31207e74345f74bdd1d2d11ed0f988f8ccdf205`.
+PR #32 remains a draft on `parity/duke3d-player-physics-01-horizontal-momentum`.
+Linux, Windows and BSD passed on that exact head, macOS x64 passed, and the
+macOS ARM64 job was cancelled; an explicit job rerun was requested. Do not
+call Part 1A fully validated until the rerun passes.
+
+Part 1B is implemented separately on
+`parity/duke3d-player-physics-02-vertical-movement`, stacked on Part 1A.
+The code checkpoint before docs is
+`d531e3676a454e71cf69c6ab641bd6508c3668cd`. Normal gravity, jump, floor
+smoothing, ceiling contact and hard-landing movement locking now run on the
+same 30 Hz player tic as Part 1A. Source values include gravity +80 per tic,
+fall speed cap 6144, ground damping 768, jump-counter step 180, counter limit
+1280, minimum headroom 56 BUILD units, ceiling clearance 4 BUILD units and
+hard-landing threshold `6144 >> 1` with duration `poszv >> 10`. Lotag 1 keeps
+its 34-unit shallow-water floor offset and source-style surface easing.
+
+Regression coverage includes a multi-tic tap jump, release continuation,
+landing, minimum-ceiling-clearance rejection, vertical 30/60 FPS consistency
+and a long-fall hard-landing lock. The old one-frame jump assertion was
+incorrect because the original jump is a multi-tic sine-counter arc.
+
+No local CMake build/CTest run has been performed. Part 1B must be validated
+through exact-head CI. Remaining limitations: camera/body coordinate offsets
+have not been checked with a matched original executable capture; the engine
+sine table is rounded floating-point generated rather than bit-identical;
+underwater/ladder/jetpack still use the previous traversal path; ApplyDmoInput
+still uses a separate direct-movement bridge; fall damage, quick-kill and
+landing feedback are deferred to Part 1E.
+
+Next step after exact-head Part 1B validation is Part 1C: wall collision
+response, stepping, slopes, portals and moving-sector collision. Do not move
+to Part 1D before Part 1C is reviewed. DMO compatibility remains deferred by
+the user's explicit player-physics-first ordering.

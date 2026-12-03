@@ -278,6 +278,13 @@ service described in the current-state note below.
 This is a functional development port foundation, not a complete or
 compatibility-tested Duke3D release.
 
+- Player physics is being ported in bounded source-referenced increments.
+  Horizontal momentum and the normal 30 Hz jump/fall loop are implemented on
+  feature branches; they are not yet a complete or runtime-verified physics
+  replacement. Vertical camera offsets, the generated sine table, shallow-water
+  proximity, special traversal, fall damage and other player reactions remain
+  open. See `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` for branch/CI state.
+
 - The original CON language and its complete game rules are not implemented.
   The new event language has no loops, functions, general expressions,
   script-created actors or full game-state API.

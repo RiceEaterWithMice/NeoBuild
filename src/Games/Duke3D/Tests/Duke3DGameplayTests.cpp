@@ -338,6 +338,7 @@ static void TestPlayerMovement()
             "the original jump counter drives a multi-tic upward arc after the button is released");
 
     for (int index = 0; index < 60 && !player.IsGrounded(); ++index) tick();
+    for (int index = 0; index < 10; ++index) tick();
     Require(player.IsGrounded() &&
             std::abs(world.camera.position.z - floorPosition) < 512.0,
             "jump gravity returns the player to the floor");

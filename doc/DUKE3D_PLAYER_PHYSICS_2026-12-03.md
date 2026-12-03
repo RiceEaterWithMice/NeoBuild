@@ -12,10 +12,11 @@ The user requested that Duke3D parity work start with player physics and be
 split into small, reviewable parts. This is an explicit execution-order change
 from the older roadmap, which listed the early shareware DMO decoder first.
 
-**Current increment: Part 1A — horizontal movement momentum.** This covers
-keyboard-driven ground-plane acceleration, running/walking input, momentum,
-friction and the original player-update rate. It does not claim that the full
-player physics system is complete.
+**Current increment: Part 1B — vertical movement, jump and landing.** Part 1A
+(horizontal momentum) is implemented on its own branch and is awaiting the final
+macOS ARM64 rerun after Linux, Windows and BSD passed. This work adds the
+source-based normal jump/fall loop on the same 30 Hz simulation clock; it does
+not claim that the full player physics system is complete.
 
 ## Behavioral reference
 
@@ -107,7 +108,8 @@ sprite bridges are not detected yet.
 - focus loss clearing held keys without erasing physical momentum;
 - running applying twice the normal input thrust;
 - equivalent horizontal movement at 30 Hz and 60 Hz render updates;
-- the existing jump, damage-feedback and DMO action-mask checks.
+- damage-feedback and DMO action-mask checks. The jump check was expanded in
+  Part 1B into multi-tic vertical-trajectory and landing tests.
 
 The CMake target is `duke3d_gameplay_tests`, registered with CTest as
 `duke3d_gameplay_tests`.
@@ -130,14 +132,13 @@ not prove parity against the original executable.
 
 ## Known gaps deliberately left for later parts
 
-1. **Part 1B — vertical movement:** exact jump input timing, jump/fall momentum,
-   gravity, ceiling/floor contact, variable eye height and landing behavior.
-2. **Part 1C — collision and geometry:** wall sliding, step-up/step-down,
+1. **Part 1C — collision and geometry:** wall sliding, step-up/step-down,
    slopes, sector transitions, moving sectors, elevators and sprite bridges.
-3. **Part 1D — special traversal:** underwater vertical movement, water entry
+2. **Part 1D — special traversal:** underwater vertical movement, water entry
    and exit, ladders, jetpack and crouch/standing transitions.
-4. **Part 1E — player reactions:** knockback, hard landing, transporter holds,
-   damage movement locks, death and respawn transitions.
+3. **Part 1E — player reactions:** knockback, fall damage/quick-kill thresholds,
+   hard-landing feedback, transporter holds, damage movement locks, death and
+   respawn transitions.
 5. **Input/demo integration:** `ApplyDmoInput` still follows its prior direct
    displacement path and has not been converted to this momentum model.
    Original DMO recording/playback input semantics must be handled in a
@@ -159,11 +160,73 @@ part.
 
 ## Handoff for the next agent
 
-Start by checking the live PR head and CI. Read this file, then inspect the
-current `Duke3DPlayerController.cpp`, `Duke3DPlayerController.h` and
-`TestPlayerMovement` before editing. Keep Part 1A focused until its tests and
-CI are green. The next physics increment should be Part 1B (vertical movement)
-unless the user changes the requested order. Update this work log,
+Start by checking the live PR heads and CI. Part 1B is implemented on
+`parity/duke3d-player-physics-02-vertical-movement`, stacked on Part 1A. Inspect
+both branches and their exact-head workflow results before merging. The next
+physics increment after Part 1B is validated should be Part 1C
+(collision/geometry). Update this work log,
 `doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md`,
 `doc/PROGRESS.md`, `doc/INDEX.md` and `src/Games/Duke3D/PORT_STATUS.md`
 after each significant change.
+
+## Part 1A validation correction — 2026-12-03
+
+The first run after the collision-parameter review failed the new native
+lotag-1 test on all completed Linux and Windows targets. The fixture had left
+a custom `water 1 ...` rule loaded, so it was asking the custom rule to behave
+like the native tag resolver. The test now shuts down the custom rule table
+before checking built-in lotag 1 and lotag 2 behavior.
+
+Correction commit: `d31207e74345f74bdd1d2d11ed0f988f8ccdf205`.
+On that exact Part 1A head, Linux, Windows and BSD workflow families passed;
+macOS x64 passed and the macOS ARM64 job was cancelled. The cancelled ARM64
+job was explicitly rerun. Do not call Part 1A fully green until that rerun
+finishes successfully.
+
+## Part 1B — vertical movement, jump and landing
+
+Branch: `parity/duke3d-player-physics-02-vertical-movement`, stacked on
+Part 1A head `d31207e74345f74bdd1d2d11ed0f988f8ccdf205`.
+
+The normal ground/air path now runs inside the same fixed 30 Hz movement loop
+as Part 1A. It replaces the previous frame-rate-scaled gravity/jump impulse
+with the Atomic v1.5 `PLAYER.C` tic-based model:
+
+- Normal gravity adds 80 BUILD Z units per player tic and caps downward
+  velocity at 6144.
+- The original floor-following correction and its 768-unit velocity damping
+  are applied while grounded.
+- Jumping uses the original jump counter, 180-unit counter steps, sine-table
+  acceleration, and the 1280 counter limit. Releasing the jump key does not
+  cancel a jump already in progress.
+- Jumping is rejected when the available floor-to-ceiling distance is not
+  greater than `56 << 8`.
+- The ceiling stop uses `4 << 8` clearance, resets the jump counter and
+  applies the original 128-unit downward separation. Hitting the ceiling while
+  moving upward clears horizontal momentum.
+- Native shallow-water lotag 1 uses the 34-unit floor offset and water-surface
+  easing from the original branch. Its late-jump transition uses the
+  source's `-512` vertical velocity.
+- A landing from vertical speed greater than `6144 >> 1` creates the original
+  `poszv >> 10` hard-landing movement lock. The lock prevents horizontal
+  movement while it counts down.
+
+The engine's generated sine table still uses rounded floating-point sine
+values, not the original byte-for-byte integer table. The current player
+camera/eye-height coordinate contract is also not yet validated against a
+matched original executable capture, and the original near-surface shallow
+water check remains part of Part 1C/1D work. Ladder, jetpack and underwater
+vertical motion still use the previous traversal branches; they are deliberately
+left for Part 1D. `ApplyDmoInput` still applies its own per-demo-step movement
+bridge rather than feeding vertical controls through the live 30 Hz input
+accumulator.
+
+The gameplay tests now cover a multi-tic jump arc after a tap, return to the
+floor, minimum jump clearance, 30/60 FPS vertical consistency and a long fall
+that creates a hard-landing lock. No local build or CTest run was available in
+this session. GitHub CI for Part 1B must be checked on its exact PR head before
+calling it validated. Fall damage, falling-counter damage thresholds, death
+and associated audio/visual responses remain outside this increment.
+
+Current implementation checkpoint before the documentation update:
+`d531e3676a454e71cf69c6ab641bd6508c3668cd`.
