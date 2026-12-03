@@ -559,6 +559,18 @@ static void TestPlayerCollisionAndGeometry()
     Require(world.camera.sector == 0 && world.camera.position.x < 900.0,
             "an excessive step-up is blocked by the portal floor clearance");
 
+    // A lower floor is a walkable step down; gravity follows it after crossing.
+    world.sectors[1].floorZ = 10240;
+    Require(player.TeleportTo({ 512.0, 512.0, -2048.0 }, 0, 0),
+            "player returns to the first sector before the step-down test");
+    for (int index = 0; index < 16 && world.camera.sector == 0; ++index) tick();
+    Require(world.camera.sector == 1,
+            "player crosses a portal onto a lower floor");
+    const double stepDownStartZ = world.camera.position.z;
+    for (int index = 0; index < 8; ++index) tick();
+    Require(world.camera.position.z > stepDownStartZ,
+            "vertical movement follows the lower floor after a step down");
+
     // Lotag 1 only uses the shallow-water clearance near its surface.
     world.sectors[0].lotag = 1;
     world.sectors[0].floorZ = 8192;
@@ -647,6 +659,8 @@ static void TestPlayerCollisionAndGeometry()
     for (int index = 0; index < 8; ++index) tick();
     const double slopeFloor = imports.geometry->GetFloorZ(
         0, world.camera.position.x, world.camera.position.y);
+    Require(std::abs(slopeFloor - startFloor) > 2.0,
+            "horizontal travel changes the sampled sloped-floor height");
     Require(std::abs(world.camera.position.z - (slopeFloor - 40.0 * 256.0)) < 512.0,
             "vertical physics follows the actual sloped floor height");
     sendKey(BuildKey::D, BuildInputEventType::KeyUp);
