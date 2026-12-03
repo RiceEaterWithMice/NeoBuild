@@ -6,6 +6,7 @@ set(RUNTIME_SOURCES
     Platform/BuildPlatform.cpp
     Resources/BuildFileSystem.cpp
     Resources/BuildLzwCompression.cpp
+    Resources/BuildAnmAnimation.cpp
     Resources/BuildVoxelLoader.cpp
     Assets/BuildAssetManager.cpp
     Assets/BuildArtManager.cpp
