@@ -1010,7 +1010,6 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
 
     if (screen_ == Screen::ParentalPassword)
     {
-        DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
         DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale);
         DrawDukeBigText(view, assets, centerX, y(43.0f), "ADULT MODE", scale);
         const std::string prompt = parentalLocked_ && parentalPasswordConfigured_
@@ -1093,8 +1092,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
         }
     } else if (screen_ == Screen::Pause)
     {
-        // MENUES.C's in-game menu is drawn over the live game view. It has the
-        // Duke logo and menu items, but no MENUSCREEN panel or MENUBAR plaque.
+        // MENUES.C draws the in-game pause menu over the live game view.
         DrawMenuTile(view, assets, DukeLogoTile, centerX, y(32.0f), scale);
         if (HasMenuTile(assets, PlutoMenuTile))
         {
@@ -1103,11 +1101,22 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
             DrawMenuTile(view, assets, PlutoMenuTile, x(260.0f), y(36.0f),
                          scale, 0.0f, shade);
         }
+    } else if (screen_ == Screen::Difficulty)
+    {
+        // Original MENUES.C uses ORDERING plus the selected skill index as a
+        // full-screen background instead of drawing the metal menu panel.
+        DrawMenuTile(view, assets,
+                     OrderingFirstTile + static_cast<std::uint32_t>(selectedDifficulty_),
+                     centerX, y(100.0f), scale);
+        return;
+    } else if (screen_ == Screen::LoadGame || screen_ == Screen::SaveGame)
+    {
+        DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
+        DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale);
     } else
     {
-        // All interactive submenu pages use the original metal panel. The
-        // help, credits and full-page views return above, before reaching here.
-        DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
+        // Episode, Options, Sounds and Parental Lock pages use the metal
+        // heading bar over the game view in the original menu code.
         DrawMenuTile(view, assets, MenuBarTile, centerX,
                      y(screen_ == Screen::Options ? 10.0f : 19.0f), scale);
     }
