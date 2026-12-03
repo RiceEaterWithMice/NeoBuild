@@ -306,7 +306,7 @@ int main(int argc, char **argv)
     bool sharewareEdition = false;
     bool atomicEdition = false;
     bool logoAnm = false;
-    if (argc < 2 || argc > 5)
+    if (argc < 2 || argc > 6)
     {
         std::cerr << "Usage: duke3d_module_smoke_tests <Duke3DGame-module> "
                      "[--legacy-user-con] [--shareware-edition] "
@@ -336,6 +336,13 @@ int main(int argc, char **argv)
     if (!std::filesystem::is_regular_file(modulePath, error) || error)
     {
         std::cerr << "Duke3D game module does not exist: " << modulePath.string() << '\n';
+        return 2;
+    }
+
+    if ((sharewareEdition && atomicEdition) ||
+        (logoAnm && sharewareEdition))
+    {
+        std::cerr << "LOGO.ANM is only valid for registered/Atomic editions\\n";
         return 2;
     }
 
