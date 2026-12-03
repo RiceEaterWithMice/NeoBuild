@@ -450,8 +450,13 @@ void Duke3DMenuSystem::GoBack() noexcept
         passwordInput_.clear();
         screen_ = Screen::ParentalLock;
         selection_ = 0;
-    } else if (screen_ == Screen::Options || screen_ == Screen::Sounds ||
-               screen_ == Screen::ParentalLock || screen_ == Screen::Help ||
+    } else if (screen_ == Screen::Sounds || screen_ == Screen::ParentalLock)
+    {
+        screen_ = parentScreen_;
+        selection_ = 0;
+        if (screen_ == Screen::Options)
+            parentScreen_ = optionsParentScreen_;
+    } else if (screen_ == Screen::Options || screen_ == Screen::Help ||
                screen_ == Screen::Credits || screen_ == Screen::HowToOrder ||
                screen_ == Screen::LoadGame || screen_ == Screen::SaveGame)
     {
@@ -477,6 +482,7 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
             return Action::None;
         case 1:
             parentScreen_ = Screen::Main;
+            optionsParentScreen_ = Screen::Main;
             screen_ = Screen::Options;
             selection_ = 0;
             return Action::None;
@@ -534,6 +540,7 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
             return Action::None;
         case 3:
             parentScreen_ = Screen::Pause;
+            optionsParentScreen_ = Screen::Pause;
             screen_ = Screen::Options;
             selection_ = 0;
             return Action::None;
