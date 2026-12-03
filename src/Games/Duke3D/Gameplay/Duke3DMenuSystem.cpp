@@ -674,7 +674,7 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
             for (const char character : event.text)
             {
                 const unsigned char value = static_cast<unsigned char>(character);
-                if (character == '\\0') break;
+                if (character == '\0') break;
                 if (value >= 33u && value <= 126u && value != '#' &&
                     passwordInput_.size() < 19)
                     passwordInput_.push_back(character);
