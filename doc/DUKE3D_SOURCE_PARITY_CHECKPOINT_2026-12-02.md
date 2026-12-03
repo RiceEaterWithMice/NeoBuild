@@ -245,3 +245,22 @@ The codec:
 The new regression test writes and reads 2,521 frames to cross the original 2,520-tic flush boundary, checks the native header fields and record data, and rejects version-zero and truncated inputs. The existing supplied `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` have version byte zero and therefore are **not** accepted as Atomic v1.5 test fixtures. Their precise source version/header variant remains unidentified.
 
 **Integration still outstanding:** the current Duke3D Record menu, `duke_demo_record`, `duke_demo_play` and attract sequence still use or omit the old `.D3D` event replay pathway. The newly added `Duke3DDmoSystem` has not yet been wired into the game loop or exposed through commands, and the native codec test has not yet been compiled or run. Do not claim that recording in the game now emits .DMO until that integration is complete.
+
+## Continuation progress — third 8-commit batch: DMO timing and game-input bridge
+
+Commits pushed after the codec milestone:
+
+- `7f375249c385b7fb93a4e092ecf7c217f42d9496` — add 26 Hz DMO time sampler API.
+- `c38473a76ac588420fecff9c9549ed6819f2b4c8` — sample Atomic DMO input streams at original 26 Hz.
+- `e9bbca799623e67d1bb2002b38a811c55390d9e9` — test 26 Hz DMO sampling and playback clocks.
+- `b5d5cc28ce4bc8a79f56829c73a508239543ca66` — add player controller DMO input bridge declarations.
+- `80aac3940c3a9aeacc090c708a23a9f373fe6475` — capture and apply Atomic DMO player inputs.
+- `5ae71bd0ea053066199bd4066986e7f9e0a8ba6f` — expose DMO weapon selection entry point.
+- `e6486cdc1afba88c58ed25d72789a10e77466fa7` — route Atomic DMO weapon selection through weapon system.
+- `605231173f154d06047dbea86519cb18e4962814` — add native DMO game lifecycle and attract state declarations.
+
+The DMO system now provides `RecordTimeStep` and `AdvancePlaybackTime`, resampling host updates into 26 Hz records using a fractional tic clock. The test generates one second at 60 Hz and verifies that exactly 26 native DMO tics are recorded and consumed at 60 Hz playback.
+
+The player-controller bridge can capture original action-mask bits (Jump, Crouch, Fire, Run, weapon selection and selected inventory/view actions) and apply DMO world-space movement at 26 tics per second using the engine geometry collision methods. The weapon system exposes a selection request entry point for the DMO weapon-selection nibble.
+
+**Integration is still in progress:** `Duke3DGame.h` now declares the DMO service, helper methods, recording name, fire state, saved playback settings and attract-mode timer. The game initialization/shutdown, Record menu, console commands and fixed-update loop have not yet been connected to these declarations. No local build or test has run, and no CI result is claimed.
