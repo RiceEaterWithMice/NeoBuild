@@ -322,3 +322,13 @@ compile_commands.json
 *.gcno
 *.profraw
 *.profdata
+
+# Local CMake presets and install trees
+CMakeUserPresets.json
+install/
+out/
+
+# Desktop operating system metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
