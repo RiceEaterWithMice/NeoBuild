@@ -172,7 +172,7 @@ static void TestAnmAnimation()
     };
     const std::vector<std::uint8_t> frame1 = {
         0, 0, 0, 0,  // frame record header
-        1, 2, // one-pixel short dump at the start of the previous frame
+        0x81, 1, 2, // skip one pixel, then dump one palette index 2
         0x80, 0, 0 // RunSkipDump stop
     };
 
@@ -249,8 +249,8 @@ static void TestAnmAnimation()
 
     assert(decoder.DecodeFrame(1, pixels, &error));
     assert(pixels.size() == BuildAnmAnimation::PixelCount);
-    assert(pixels[0] == 2);
-    assert(std::all_of(pixels.begin() + 1, pixels.end(),
+    assert(pixels[0] == 1 && pixels[1] == 2);
+    assert(std::all_of(pixels.begin() + 2, pixels.end(),
                        [](std::uint8_t pixel) { return pixel == 1; }));
 
     // Seeking backwards must reset the delta image to frame zero before decoding.
