@@ -217,5 +217,7 @@ std::string Duke3DSettings::ToText() const
            << "ambience_enabled " << (ambienceEnabled ? 1 : 0) << '\n'
            << "reverse_stereo " << (reverseStereo ? 1 : 0) << '\n'
            << "parental_lock " << (parentalLock ? 1 : 0) << '\n';
+    if (!parentalPassword.empty())
+        output << "parental_password " << parentalPassword << '\\n';
     return output.str();
 }
