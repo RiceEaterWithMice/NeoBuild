@@ -15,7 +15,7 @@ making licensing or distribution claims.
 
 ## Read before working
 
-1. Read `doc/README.md` and the current handoff in `doc/PROGRESS.md`.
+1. Read `doc/INDEX.md` and the current handoff in `doc/PROGRESS.md`.
 2. Read `doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md` before Duke3D work.
 3. Read `doc/DUKE3D_PARITY_AUDIT.md` and the relevant subsystem notes.
 4. Check the live branch, open PRs, CI state and source tree. Documentation
