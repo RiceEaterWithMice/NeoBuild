@@ -269,7 +269,7 @@ duration `poszv >> 10`. Lotag 1 uses the 34-unit shallow-water floor offset
 and source-style surface easing.
 
 Tests cover a multi-tic tap jump, release continuation, landing, minimum
-ceiling clearance, vertical 30/60 FPS equivalence and a long-fall hard-landing
+ceiling clearance, vertical 30/60 FPS equivalence and a long-fall hard-landing lock that blocks horizontal input
 lock. The prior one-frame jump assertion was incorrect because the original
 jump is a multi-tic sine-counter arc.
 
