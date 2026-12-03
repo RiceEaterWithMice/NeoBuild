@@ -235,3 +235,14 @@ The final hard-landing movement-lock regression is in
 The clean-base branch reconstruction uses code commit
 `ac707fd99b8c5a119fafcba273a0bdcd209da86a` and documentation commit
 `f4dd9a5f023cb720b3bc32e1885c6308921450d0`. CI is running on the rebased PR head.
+### Part 1B CI correction — jump input leaked between frame-rate samples
+
+The first exact-head CI run failed the 30/60 FPS vertical comparison on Linux
+ARM64. The controller simulation was not the source of the mismatch: the test
+left Space held after the 30 Hz sample, teleported the player, and advanced one
+setup tic before taking the 60 Hz sample. Because teleport does not clear
+physical input state, that setup tic started a jump early. The test now sends
+Space KeyUp before teleporting and settling the 60 Hz sample. The simulation
+code was not changed. The failing runs were on the previous head
+`79a8524f4c3af83436fddc73207a5487a034a228`; the updated test is commit
+`5c98ced138a7d1ea25a8261dd1efb206d28ef0a7`. Recheck the new exact-head matrix.
