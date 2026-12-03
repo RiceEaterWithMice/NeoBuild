@@ -294,3 +294,13 @@ and advanced a setup tic, unintentionally starting the 60 Hz jump before its
 measurement. Space KeyUp is now sent before teleport and the setup tic. This
 is a test-only correction, not a controller change. Commit:
 `5c98ced138a7d1ea25a8261dd1efb206d28ef0a7`. CI must rerun on the new head.
+
+### Part 1B source correction — shallow-water hard landings
+
+Atomic `PLAYER.C` sets `hard_landing` only when `psectlotag` is neither 1 nor
+2. The normal vertical branch already excludes lotag 2 by taking the
+underwater path; the new hard-landing condition now also excludes shallow
+water lotag 1. A test performs a long shallow-water fall and asserts that the
+hard-landing counter remains zero. Code commit:
+`830823ca94a79518c303db41c542cb0d57806454`; regression test commit:
+`b07327f32f3c55b0d9089d3de4b34173f09fad31`. Full exact-head CI is still needed.
