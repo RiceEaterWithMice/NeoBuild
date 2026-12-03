@@ -202,6 +202,8 @@ std::uint32_t Duke3DPlayerController::GetDmoActionBits(bool firing) const noexce
     if (firing) bits |= 1u << 2;
     if (IsDown(BuildKey::PageUp)) bits |= 1u << 3;
     if (IsDown(BuildKey::PageDown)) bits |= 1u << 4;
+    if (IsDown(BuildKey::I)) bits |= 1u << 13;
+    if (IsDown(BuildKey::O)) bits |= 1u << 14;
     if (IsDown(BuildKey::LeftShift) || IsDown(BuildKey::RightShift) || alwaysRun_)
         bits |= 1u << 5;
     if (IsDown(BuildKey::Left)) bits |= 1u << 6;
@@ -219,10 +221,11 @@ std::uint32_t Duke3DPlayerController::GetDmoActionBits(bool firing) const noexce
     bits |= (weaponSelection & 0x0fu) << 8;
 
     if (IsDown(BuildKey::Home)) bits |= 1u << 18;
+    if (IsDown(BuildKey::H)) bits |= 1u << 19;
     if (IsDown(BuildKey::B)) bits |= 1u << 20;
     if (IsDown(BuildKey::K)) bits |= 1u << 22;
-    if (IsDown(BuildKey::H)) bits |= 1u << 24;
     if (IsDown(BuildKey::J)) bits |= 1u << 25;
+    if (IsDown(BuildKey::N)) bits |= 1u << 27;
     if (IsDown(BuildKey::Backspace)) bits |= 1u << 28;
     if (IsDown(BuildKey::E)) bits |= 1u << 29;
     if (IsDown(BuildKey::V)) bits |= 1u << 30;
@@ -248,6 +251,10 @@ void Duke3DPlayerController::ApplyDmoInput(const Duke3DDmoInput &input,
         (input.bits & (1u << 1)) != 0;
     keysDown_[static_cast<std::size_t>(BuildKey::LeftShift)] =
         (input.bits & (1u << 5)) != 0;
+    keysDown_[static_cast<std::size_t>(BuildKey::PageUp)] =
+        (input.bits & ((1u << 3) | (1u << 13))) != 0;
+    keysDown_[static_cast<std::size_t>(BuildKey::PageDown)] =
+        (input.bits & ((1u << 4) | (1u << 14))) != 0;
     jumpRequested_ = jumpDown && !wasJumpDown;
 
     BuildCamera &camera = imports_->world->camera;
@@ -369,13 +376,13 @@ bool Duke3DPlayerController::TeleportTo(const BuildVector3 &position,
     return true;
 }
 
-bool Duke3DPlayerController::CycleInventoryItem() noexcept
+bool Duke3DPlayerController::CycleInventoryItem(bool reverse) noexcept
 {
     const std::size_t count = static_cast<std::size_t>(Duke3DInventoryItem::Count);
     std::size_t current = static_cast<std::size_t>(selectedInventoryItem_);
     for (std::size_t attempt = 0; attempt < count; ++attempt)
     {
-        current = (current + 1) % count;
+        current = reverse ? (current + count - 1) % count : (current + 1) % count;
         const auto item = static_cast<Duke3DInventoryItem>(current);
         if (state_.HasInventoryItem(item))
         {
@@ -412,6 +419,8 @@ void Duke3DPlayerController::UpdateLook(double deltaSeconds)
 
     if (IsDown(BuildKey::Left)) camera.angle -= static_cast<std::int32_t>(turnRate);
     if (IsDown(BuildKey::Right)) camera.angle += static_cast<std::int32_t>(turnRate);
+    if (IsDown(BuildKey::PageUp)) camera.horizon -= static_cast<std::int32_t>(turnRate);
+    if (IsDown(BuildKey::PageDown)) camera.horizon += static_cast<std::int32_t>(turnRate);
 
     camera.angle += static_cast<std::int32_t>(
         std::lround(static_cast<double>(mouseDeltaX_) * mouseSensitivity_));
