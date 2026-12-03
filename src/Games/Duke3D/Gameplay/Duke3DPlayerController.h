@@ -32,7 +32,7 @@ public:
     void Heal(std::int32_t amount) noexcept;
     bool TeleportTo(const BuildVector3 &position, std::int32_t sector,
                     std::int32_t angle) noexcept;
-    bool CycleInventoryItem() noexcept;
+    bool CycleInventoryItem(bool reverse = false) noexcept;
     bool UseSelectedInventoryItem() noexcept;
     Duke3DInventoryItem GetSelectedInventoryItem() const noexcept;
 
