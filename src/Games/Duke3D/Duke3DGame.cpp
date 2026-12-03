@@ -20,6 +20,7 @@
 #include <cctype>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <utility>
 #include <string_view>
@@ -399,15 +400,11 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
 {
     if (!imports.world || !imports.fileSystem || !imports.assets ||
         !imports.art || !imports.maps || !imports.palette || !imports.view ||
-        !imports.geometry || !imports.sprites)
+        !imports.geometry || !imports.sprites || !imports.demos)
         return false;
 
     imports_ = &imports;
-    if (!replay_.Initialize(imports))
-    {
-        imports_ = nullptr;
-        return false;
-    }
+    dmo_ = imports.demos;
     imports.world->Reset();
 
     std::string resourceError;
@@ -487,13 +484,8 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
     menu_.SetSharewareEdition(edition_ == Duke3DEdition::Shareware);
     menu_.SetEpisodes(std::move(episodes));
     menu_.OpenMain(false);
-    // The current title renderer implements the shareware ART sequence. Do not
-    // play it for registered/Atomic data while LOGO.ANM decoding is unavailable.
-    if (edition_ == Duke3DEdition::Shareware)
-        menu_.StartIntro();
-    std::string titleMusicError;
-    if (!sounds_.PlayTitleMusic(&titleMusicError) && !titleMusicError.empty())
-        std::cerr << "Duke3D: title music is unavailable: " << titleMusicError << '\n';
+    if (edition_ == Duke3DEdition::Shareware || !LoadLogoAnimation())
+        StartTitleIntro();
     PlayMenuSounds();
     imports_->view->SetMouseCapture(false);
 
@@ -559,64 +551,62 @@ void Duke3DGame::RegisterConsoleCommands()
             "Load failed: " + error);
     });
 
-    console->RegisterCommand("duke_demo_record",
-        "Record input to a named demo: duke_demo_record <name>",
-        [this, console](const BuildConsole::Arguments &arguments)
-    {
-        if (replay_.GetMode() != Duke3DReplaySystem::Mode::Idle ||
-            arguments.size() != 1 || !ParseSafeDemoName(arguments[0]) ||
-            !replay_.BeginRecording(imports_->world->mapName))
-        {
-            console->AddLog("Usage: duke_demo_record <name> (letters, numbers, _ and - only)");
-            return;
-        }
-        pendingDemoName_ = arguments[0];
-        console->AddLog("Recording demo " + pendingDemoName_ + "; use duke_demo_stop to finish");
-    });
-
-    console->RegisterCommand("duke_demo_stop", "Stop recording or replay playback",
+    console->RegisterCommand("duke_dmo_stop", "Stop native DMO recording or playback",
         [this, console](const BuildConsole::Arguments &arguments)
     {
         if (!arguments.empty())
         {
-            console->AddLog("Usage: duke_demo_stop");
+            console->AddLog("Usage: duke_dmo_stop");
             return;
         }
-        if (replay_.GetMode() == Duke3DReplaySystem::Mode::Recording)
+        if (dmo_->GetMode() == BuildDemoSystem::Mode::Recording)
         {
-            const std::string path = "Demos/" + pendingDemoName_ + ".D3D";
+            const std::string recordingName = pendingDmoName_.empty()
+                ? "menu_recording" : pendingDmoName_;
             std::string error;
-            if (replay_.EndRecording(path, &error))
-            {
-                console->AddLog("Demo saved: " + path);
-                pendingDemoName_.clear();
-            } else
-                console->AddLog("Could not save demo: " + error);
-        } else if (replay_.GetMode() == Duke3DReplaySystem::Mode::Playback)
+            if (EndDmoRecording(&error))
+                console->AddLog("Original DMO saved: Demos/" + recordingName + ".DMO");
+            else
+                console->AddLog("Could not save DMO: " + error);
+        } else if (dmo_->GetMode() == BuildDemoSystem::Mode::Playback)
         {
-            replay_.Stop();
-            player_.ClearInputState();
-            weapons_.ClearFireInput();
-            console->AddLog("Demo playback stopped");
+            StopDmoPlayback();
+            OpenMainMenu();
+            console->AddLog("DMO playback stopped");
         } else
-            console->AddLog("No demo is recording or playing");
+            console->AddLog("No DMO is recording or playing");
     });
 
-    console->RegisterCommand("duke_demo_play", "Play a named demo: duke_demo_play <name>",
+    console->RegisterCommand("duke_dmo_record",
+        "Record an original Atomic DMO file: duke_dmo_record <name>",
         [this, console](const BuildConsole::Arguments &arguments)
     {
-        if (replay_.GetMode() != Duke3DReplaySystem::Mode::Idle ||
-            arguments.size() != 1 || !ParseSafeDemoName(arguments[0]))
+        std::string error;
+        if (arguments.size() != 1 || !ParseSafeDemoName(arguments[0]) ||
+            !BeginDmoRecording(arguments[0], &error))
         {
-            console->AddLog("Usage: duke_demo_play <name> (stop the current demo first)");
+            console->AddLog("Usage: duke_dmo_record <name> (letters, numbers, _ and - only)");
+            if (!error.empty()) console->AddLog(error);
+            return;
+        }
+        console->AddLog("Recording original DMO " + arguments[0] +
+            "; use duke_dmo_stop to finish");
+    });
+
+    console->RegisterCommand("duke_dmo_play",
+        "Play an original Atomic DMO file: duke_dmo_play <name>",
+        [this, console](const BuildConsole::Arguments &arguments)
+    {
+        if (arguments.size() != 1 || !ParseSafeDemoName(arguments[0]))
+        {
+            console->AddLog("Usage: duke_dmo_play <name>");
             return;
         }
         std::string error;
-        const std::string path = "Demos/" + arguments[0] + ".D3D";
-        if (replay_.BeginPlayback(path, imports_->world->mapName, &error))
-            console->AddLog("Playing demo " + arguments[0]);
+        if (BeginDmoPlayback("Demos/" + arguments[0] + ".DMO", &error))
+            console->AddLog("Playing original DMO " + arguments[0]);
         else
-            console->AddLog("Could not play demo: " + error);
+            console->AddLog("Could not play DMO: " + error);
     });
 
     console->RegisterCommand("duke_give_health", "Restore player health: duke_give_health <amount>",
@@ -673,9 +663,9 @@ void Duke3DGame::RegisterConsoleCommands()
 void Duke3DGame::UnregisterConsoleCommands() noexcept
 {
     if (!imports_ || !imports_->console) return;
-    imports_->console->UnregisterCommand("duke_demo_record");
-    imports_->console->UnregisterCommand("duke_demo_stop");
-    imports_->console->UnregisterCommand("duke_demo_play");
+    imports_->console->UnregisterCommand("duke_dmo_record");
+    imports_->console->UnregisterCommand("duke_dmo_play");
+    imports_->console->UnregisterCommand("duke_dmo_stop");
     imports_->console->UnregisterCommand("duke_save_slot");
     imports_->console->UnregisterCommand("duke_load_slot");
     imports_->console->UnregisterCommand("duke_status");
@@ -786,6 +776,12 @@ void Duke3DGame::ApplySettings() noexcept
                                settings_.invertMouse, settings_.screenTilting);
 }
 
+void Duke3DGame::ApplyParentalLockToWorld() noexcept
+{
+    if (!imports_ || !imports_->world) return;
+    parentalLockSystem_.Apply(*imports_->world, settings_.parentalLock);
+}
+
 void Duke3DGame::SaveMenuSettings() noexcept
 {
     ApplySettings();
@@ -814,6 +810,8 @@ bool Duke3DGame::LoadStartingMap(const std::string &mapName, std::string *error)
     imports_->view->SetCamera(world.camera);
     PrepareMapSpritesForRendering();
     ApplySettings();
+    parentalLockSystem_.Reset();
+    ApplyParentalLockToWorld();
     if (error) error->clear();
     return true;
 }
@@ -911,30 +909,259 @@ bool Duke3DGame::StartMap(const std::string &mapName)
     scripts_.TriggerMapStart();
     showAutomap_ = false;
     sessionStarted_ = true;
-    if (settings_.recordingDemo && replay_.GetMode() == Duke3DReplaySystem::Mode::Idle)
+    if (settings_.recordingDemo && dmo_->GetMode() == BuildDemoSystem::Mode::Idle)
     {
-        if (replay_.BeginRecording(imports_->world->mapName))
-        {
-            pendingDemoName_ = "menu_recording";
-            menuMessage_ = "Demo recording enabled.";
-        } else
+        std::string demoError;
+        if (BeginDmoRecording("menu_recording", &demoError))
+            menuMessage_ = "Original DMO recording enabled.";
+        else
         {
             settings_.recordingDemo = false;
-            menuMessage_ = "Could not start demo recording.";
+            menuMessage_ = "Could not start DMO recording: " + demoError;
         }
     }
     return true;
 }
 
+bool Duke3DGame::BeginDmoRecording(const std::string &name, std::string *error)
+{
+    if (!imports_ || !imports_->world || !sessionStarted_ ||
+        dmo_->GetMode() != BuildDemoSystem::Mode::Idle ||
+        !ParseSafeDemoName(name))
+    {
+        if (error) *error = "gameplay is not ready or another replay operation is active";
+        return false;
+    }
+
+    BuildDmoHeader header;
+    if (!BuildDemoSystem::MakeHeaderForMap(
+            imports_->world->mapName, difficulty_, header))
+    {
+        if (error) *error = "current map cannot be represented by the Atomic DMO header";
+        return false;
+    }
+    header.version = edition_ == Duke3DEdition::Shareware
+        ? BuildDemoSystem::SharewareVersion : BuildDemoSystem::AtomicVersion;
+    header.autoRun = settings_.alwaysRun ? 1 : 0;
+    if (!dmo_->BeginRecording(header, error)) return false;
+    pendingDmoName_ = name;
+    dmoFireHeld_ = false;
+    dmoPreviousActionBits_ = 0;
+    return true;
+}
+
+bool Duke3DGame::EndDmoRecording(std::string *error)
+{
+    if (dmo_->GetMode() != BuildDemoSystem::Mode::Recording)
+    {
+        if (error) *error = "no native DMO recording is active";
+        return false;
+    }
+
+    const std::string name = pendingDmoName_.empty() ? "menu_recording" : pendingDmoName_;
+    const std::string path = "Demos/" + name + ".DMO";
+    if (!dmo_->EndRecording(path, error)) return false;
+    pendingDmoName_.clear();
+    settings_.recordingDemo = false;
+    dmoFireHeld_ = false;
+    dmoPreviousActionBits_ = 0;
+    return true;
+}
+
+bool Duke3DGame::BeginDmoPlayback(const std::string &path, std::string *error)
+{
+    if (!imports_ || !imports_->world ||
+        dmo_->GetMode() != BuildDemoSystem::Mode::Idle || path.empty())
+    {
+        if (error) *error = "game is not ready or another replay operation is active";
+        return false;
+    }
+    if (!dmo_->BeginPlayback(path, error)) return false;
+
+    dmoPreviousDifficulty_ = difficulty_;
+    dmoPreviousAlwaysRun_ = settings_.alwaysRun;
+    dmoPreviousRecordingDemo_ = settings_.recordingDemo;
+    dmoPlaybackActive_ = true;
+    difficulty_ = dmo_->GetHeader().playerSkill;
+    settings_.alwaysRun = dmo_->GetHeader().autoRun != 0;
+    settings_.recordingDemo = false;
+    dmoFireHeld_ = false;
+    dmoPreviousActionBits_ = 0;
+    attractIdleSeconds_ = 0.0;
+
+    const std::string mapName = dmo_->GetStartingMap();
+    menu_.Close();
+    if (!StartMap(mapName))
+    {
+        StopDmoPlayback();
+        if (error) *error = "could not load DMO starting map '" + mapName + "'";
+        return false;
+    }
+    ApplySettings();
+    if (error) error->clear();
+    return true;
+}
+
+void Duke3DGame::StopDmoPlayback() noexcept
+{
+    if (dmoFireHeld_)
+    {
+        BuildInputEvent fireRelease;
+        fireRelease.type = BuildInputEventType::MouseButtonUp;
+        fireRelease.mouseButton = 1;
+        weapons_.HandleInput(fireRelease);
+    }
+    dmoFireHeld_ = false;
+    dmoPreviousActionBits_ = 0;
+    dmo_->Stop();
+    if (dmoPlaybackActive_)
+    {
+        difficulty_ = dmoPreviousDifficulty_;
+        settings_.alwaysRun = dmoPreviousAlwaysRun_;
+        settings_.recordingDemo = dmoPreviousRecordingDemo_;
+        dmoPlaybackActive_ = false;
+        ApplySettings();
+    }
+    player_.ClearInputState();
+    weapons_.ClearFireInput();
+}
+
+void Duke3DGame::StartTitleIntro()
+{
+    menu_.StartIntro();
+    std::string titleMusicError;
+    if (!sounds_.PlayTitleMusic(&titleMusicError) && !titleMusicError.empty())
+        std::cerr << "Duke3D: title music is unavailable: " << titleMusicError << '\\n';
+}
+
+bool Duke3DGame::LoadLogoAnimation()
+{
+    logoAnimation_.Clear();
+    logoFramePixels_.clear();
+    logoAnimationActive_ = false;
+    logoAnimationElapsed_ = 0.0;
+    logoAnimationFrame_ = 0;
+
+    if (!imports_ || !imports_->fileSystem || edition_ == Duke3DEdition::Shareware ||
+        logoAnimationPlayed_)
+        return false;
+
+    std::vector<std::uint8_t> data;
+    if (!imports_->fileSystem->ReadFile("LOGO.ANM", data) &&
+        !imports_->fileSystem->ReadGroupEntry("LOGO.ANM", data))
+    {
+        logoAnimationPlayed_ = true;
+        return false;
+    }
+
+    std::string error;
+    if (!logoAnimation_.Load(data, &error) ||
+        logoAnimation_.GetFrameCount() == 0 ||
+        !logoAnimation_.DecodeFrame(0, logoFramePixels_, &error))
+    {
+        std::cerr << "Duke3D: LOGO.ANM could not be decoded: " << error << '\n';
+        logoAnimation_.Clear();
+        logoFramePixels_.clear();
+        logoAnimationPlayed_ = true;
+        return false;
+    }
+
+    logoAnimationFrame_ = 0;
+    logoAnimationElapsed_ = 0.0;
+    logoAnimationActive_ = true;
+    logoAnimationPlayed_ = true;
+    return true;
+}
+
+void Duke3DGame::UpdateLogoAnimation(double deltaSeconds)
+{
+    if (!logoAnimationActive_ || !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
+        return;
+
+    const std::uint16_t frameRate = std::max<std::uint16_t>(
+        logoAnimation_.GetFramesPerSecond(), 1);
+    const std::size_t frameCount = logoAnimation_.GetFrameCount();
+    if (frameCount == 0)
+    {
+        logoAnimationActive_ = false;
+        logoFramePixels_.clear();
+        StartTitleIntro();
+        return;
+    }
+
+    logoAnimationElapsed_ += std::min(deltaSeconds, 0.25);
+    const double duration = static_cast<double>(frameCount) /
+        static_cast<double>(frameRate);
+    if (logoAnimationElapsed_ >= duration)
+    {
+        logoAnimationActive_ = false;
+        logoFramePixels_.clear();
+        StartTitleIntro();
+        return;
+    }
+
+    const std::size_t targetFrame = std::min(
+        static_cast<std::size_t>(logoAnimationElapsed_ * frameRate),
+        frameCount - 1);
+    if (targetFrame == logoAnimationFrame_) return;
+
+    std::string error;
+    if (!logoAnimation_.DecodeFrame(targetFrame, logoFramePixels_, &error))
+    {
+        std::cerr << "Duke3D: LOGO.ANM frame " << targetFrame
+                  << " could not be decoded: " << error << '\n';
+        logoAnimationActive_ = false;
+        logoFramePixels_.clear();
+        StartTitleIntro();
+        return;
+    }
+    logoAnimationFrame_ = targetFrame;
+}
+
+void Duke3DGame::UpdateDmoAttract(double deltaSeconds) noexcept
+{
+    if (!imports_ || !initialized_ || sessionStarted_ ||
+        menu_.GetScreen() != Duke3DMenuSystem::Screen::Main ||
+        menu_.IsIntroActive() || logoAnimationActive_ ||
+        dmo_->GetMode() != BuildDemoSystem::Mode::Idle)
+    {
+        attractIdleSeconds_ = 0.0;
+        return;
+    }
+
+    if (!std::isfinite(deltaSeconds) || deltaSeconds <= 0.0) return;
+    attractIdleSeconds_ += std::min(deltaSeconds, 0.25);
+    if (attractIdleSeconds_ < 45.0) return;
+    attractIdleSeconds_ = 0.0;
+
+    static constexpr const char *AttractDemos[] = {
+        "DEMO1.DMO", "DEMO2.DMO", "DEMO3.DMO"
+    };
+    for (std::size_t attempt = 0; attempt < std::size(AttractDemos); ++attempt)
+    {
+        const std::size_t index = (attractDemoIndex_ + attempt) %
+            std::size(AttractDemos);
+        std::string error;
+        if (BeginDmoPlayback(AttractDemos[index], &error))
+        {
+            attractDemoIndex_ = static_cast<std::uint8_t>(
+                (index + 1) % std::size(AttractDemos));
+            return;
+        }
+    }
+    attractDemoIndex_ = static_cast<std::uint8_t>(
+        (attractDemoIndex_ + 1) % std::size(AttractDemos));
+}
+
 void Duke3DGame::OpenMainMenu() noexcept
 {
-    if (replay_.GetMode() == Duke3DReplaySystem::Mode::Recording &&
-        pendingDemoName_ == "menu_recording")
+    if (dmoPlaybackActive_ || dmo_->GetMode() == BuildDemoSystem::Mode::Playback)
+        StopDmoPlayback();
+    if (dmo_->GetMode() == BuildDemoSystem::Mode::Recording)
     {
         std::string error;
-        if (replay_.EndRecording("Demos/menu_recording.D3D", &error))
-            settings_.recordingDemo = false;
-        pendingDemoName_.clear();
+        if (!EndDmoRecording(&error))
+            dmo_->Stop();
     }
     sounds_.StopMusic();
     if (sessionStarted_) ShutdownGameplaySystems();
@@ -946,6 +1173,7 @@ void Duke3DGame::OpenMainMenu() noexcept
         world.sectors.clear();
         world.walls.clear();
         world.sprites.clear();
+        parentalLockSystem_.Reset();
         world.mapName.clear();
         world.camera = {};
         world.camera.position = { 0.0, 0.0, 0.0 };
@@ -1029,19 +1257,32 @@ void Duke3DGame::Shutdown() noexcept
     if (introPaletteSaved_ && imports_->palette)
         imports_->palette->SetBasePalette(normalPalette_);
     introPaletteSaved_ = false;
+    logoAnimation_.Clear();
+    logoFramePixels_.clear();
+    logoAnimationElapsed_ = 0.0;
+    logoAnimationFrame_ = 0;
+    logoAnimationActive_ = false;
+    logoAnimationPlayed_ = false;
 
     UnregisterConsoleCommands();
+    if (dmo_->GetMode() == BuildDemoSystem::Mode::Recording)
+    {
+        std::string error;
+        if (!EndDmoRecording(&error)) dmo_->Stop();
+    } else if (dmoPlaybackActive_)
+        StopDmoPlayback();
     ShutdownGameplaySystems();
+    parentalLockSystem_.Reset();
     episode_.Shutdown();
-    replay_.Shutdown();
     sounds_.Shutdown();
-    pendingDemoName_.clear();
+    pendingDmoName_.clear();
 
     if (imports_->art) imports_->art->Clear();
     if (imports_->assets) imports_->assets->Clear();
     if (imports_->fileSystem) imports_->fileSystem->UnmountAll();
     if (imports_->world) imports_->world->Reset();
 
+    dmo_ = nullptr;
     imports_ = nullptr;
     showAutomap_ = false;
     requestQuit_ = false;
@@ -1057,19 +1298,55 @@ void Duke3DGame::Shutdown() noexcept
 void Duke3DGame::HandleInput(const BuildInputEvent &event)
 {
     if (!imports_ || !initialized_) return;
-    if (replay_.GetMode() == Duke3DReplaySystem::Mode::Playback)
+    if (menu_.GetScreen() == Duke3DMenuSystem::Screen::Main)
+        attractIdleSeconds_ = 0.0;
+    if (logoAnimationActive_)
+    {
+        if ((event.type == BuildInputEventType::KeyDown && !event.repeat) ||
+            event.type == BuildInputEventType::MouseButtonDown)
+        {
+            logoAnimationActive_ = false;
+            logoFramePixels_.clear();
+            StartTitleIntro();
+        }
+        return;
+    }
+    if (dmo_->GetMode() == BuildDemoSystem::Mode::Playback)
     {
         if (event.type == BuildInputEventType::KeyDown && !event.repeat &&
             event.key == BuildKey::F12)
         {
-            replay_.Stop();
-            player_.ClearInputState();
-            weapons_.ClearFireInput();
+            StopDmoPlayback();
+            OpenMainMenu();
         }
         return;
     }
-    replay_.RecordInput(event);
     ProcessInput(event);
+}
+
+void Duke3DGame::ActivateNearTag()
+{
+    if (!imports_ || !imports_->world || !imports_->geometry) return;
+
+    const BuildCamera &camera = imports_->world->camera;
+    const BuildNearTagResult tag = imports_->geometry->FindNearTag(
+        camera.position, camera.sector, camera.angle, 1024.0, 0x07u);
+    if (!tag.found) return;
+
+    if (episode_.TryExit(tag.lotag, tag.hitag))
+    {
+        scripts_.SetMessage("Level complete. Press Enter to continue.");
+        return;
+    }
+
+    bool handled = scripts_.TriggerUse(tag.lotag, tag.hitag);
+    if (!handled)
+    {
+        std::string message;
+        handled = worldObjects_.ActivateByTag(tag.lotag, tag.hitag, &message);
+        if (!message.empty()) scripts_.SetMessage(std::move(message));
+    }
+    if (!handled) worldSimulation_.ActivateByTag(tag.lotag, tag.hitag);
 }
 
 void Duke3DGame::ProcessInput(const BuildInputEvent &event)
@@ -1088,6 +1365,8 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
     // decides what Enter, Escape and the arrow keys do.
     if (menu_.IsOpen())
     {
+        menu_.SetParentalLockState(settings_.parentalLock,
+                                   !settings_.parentalPassword.empty());
         const Duke3DMenuSystem::Action action = menu_.HandleInput(event);
         PlayMenuSounds();
         switch (action)
@@ -1277,35 +1556,66 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
             break;
         case Duke3DMenuSystem::Action::ToggleParentalLock:
             settings_.parentalLock = !settings_.parentalLock;
+            ApplyParentalLockToWorld();
             SaveMenuSettings();
             break;
+        case Duke3DMenuSystem::Action::SubmitParentalPassword:
+        {
+            const std::string password = menu_.GetPasswordInput();
+            const bool hadPassword = !settings_.parentalPassword.empty();
+            const Duke3DSettings::ParentalPasswordResult result =
+                settings_.SubmitParentalPassword(password);
+            if (result == Duke3DSettings::ParentalPasswordResult::Empty)
+                menuMessage_ = "Enter a password first.";
+            else if (result == Duke3DSettings::ParentalPasswordResult::Invalid)
+                menuMessage_ = "Password must be 1-19 printable characters without spaces.";
+            else if (result == Duke3DSettings::ParentalPasswordResult::Incorrect)
+                menuMessage_ = "Incorrect password.";
+            else
+            {
+                if (result == Duke3DSettings::ParentalPasswordResult::Unlocked)
+                    ApplyParentalLockToWorld();
+                ApplySettings();
+                std::string error;
+                if (!settings_.Save(*imports_, &error))
+                    menuMessage_ = "Could not save settings: " + error;
+                else if (result == Duke3DSettings::ParentalPasswordResult::Unlocked)
+                    menuMessage_ = "Adult Mode disabled.";
+                else
+                    menuMessage_ = hadPassword ? "Parental password changed." :
+                        "Parental password saved.";
+            }
+            menu_.FinishPasswordEntry();
+            break;
+        }
         case Duke3DMenuSystem::Action::ToggleRecording:
             if (!sessionStarted_)
             {
                 settings_.recordingDemo = !settings_.recordingDemo;
+                SaveMenuSettings();
                 menuMessage_ = settings_.recordingDemo
-                    ? "Demo recording will start when the next level loads."
-                    : "Demo recording for the next level cancelled.";
-            } else if (replay_.GetMode() == Duke3DReplaySystem::Mode::Recording &&
-                       pendingDemoName_ == "menu_recording")
+                    ? "Original DMO recording will start when the next level loads."
+                    : "DMO recording for the next level cancelled.";
+            } else if (dmo_->GetMode() == BuildDemoSystem::Mode::Recording &&
+                       pendingDmoName_ == "menu_recording")
             {
                 std::string error;
-                if (replay_.EndRecording("Demos/menu_recording.D3D", &error))
+                if (EndDmoRecording(&error))
                 {
-                    settings_.recordingDemo = false;
-                    pendingDemoName_.clear();
-                    menuMessage_ = "Demo saved: Demos/menu_recording.D3D";
+                    SaveMenuSettings();
+                    menuMessage_ = "Original demo saved: Demos/menu_recording.DMO";
                 } else
-                    menuMessage_ = "Could not save demo: " + error;
-            } else if (replay_.GetMode() == Duke3DReplaySystem::Mode::Idle)
+                    menuMessage_ = "Could not save DMO: " + error;
+            } else if (dmo_->GetMode() == BuildDemoSystem::Mode::Idle)
             {
-                if (replay_.BeginRecording(imports_->world->mapName))
+                std::string error;
+                if (BeginDmoRecording("menu_recording", &error))
                 {
-                    pendingDemoName_ = "menu_recording";
                     settings_.recordingDemo = true;
-                    menuMessage_ = "Demo recording enabled.";
+                    SaveMenuSettings();
+                    menuMessage_ = "Original DMO recording enabled.";
                 } else
-                    menuMessage_ = "Could not start demo recording.";
+                    menuMessage_ = "Could not start DMO recording: " + error;
             } else
                 menuMessage_ = "Another demo operation is already active.";
             break;
@@ -1383,27 +1693,8 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
         if (event.key == BuildKey::Tab)
             showAutomap_ = !showAutomap_;
         else if (event.key == BuildKey::E)
-        {
-            const BuildCamera &camera = imports_->world->camera;
-            const BuildNearTagResult tag = imports_->geometry->FindNearTag(
-                camera.position, camera.sector, camera.angle, 1024.0, 0x07u);
-            if (tag.found)
-            {
-                if (episode_.TryExit(tag.lotag, tag.hitag))
-                {
-                    scripts_.SetMessage("Level complete. Press Enter to continue.");
-                    return;
-                }
-                bool handled = scripts_.TriggerUse(tag.lotag, tag.hitag);
-                if (!handled)
-                {
-                    std::string message;
-                    handled = worldObjects_.ActivateByTag(tag.lotag, tag.hitag, &message);
-                    if (!message.empty()) scripts_.SetMessage(std::move(message));
-                }
-                if (!handled) worldSimulation_.ActivateByTag(tag.lotag, tag.hitag);
-            }
-        } else if (event.key == BuildKey::F5)
+            ActivateNearTag();
+        else if (event.key == BuildKey::F5)
         {
             std::string error;
             if (SaveGame(QuickSavePath, &error)) scripts_.SetMessage("Game saved.");
@@ -1422,19 +1713,20 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
     if (!imports_ || !initialized_ || !sessionStarted_ || menu_.IsOpen()) return;
     // Relative mouse input is enabled only while the player is in the level.
     imports_->view->SetMouseCapture(true);
-    const bool wasPlayingDemo =
-        replay_.GetMode() == Duke3DReplaySystem::Mode::Playback;
-    if (wasPlayingDemo)
+    const bool wasPlayingDmo = dmo_->GetMode() == BuildDemoSystem::Mode::Playback;
+    BuildDmoInput dmoInput;
+    const bool hasDmoInput = wasPlayingDmo &&
+        dmo_->AdvancePlaybackTime(deltaSeconds, dmoInput);
+    if (wasPlayingDmo && !hasDmoInput)
     {
-        for (const BuildInputEvent &event : replay_.ConsumeCurrentFrame())
-            ProcessInput(event);
+        if (dmo_->GetMode() == BuildDemoSystem::Mode::Idle)
+        {
+            StopDmoPlayback();
+            OpenMainMenu();
+        }
+        return;
     }
-    replay_.AdvanceFrame();
-    if (wasPlayingDemo && replay_.GetMode() == Duke3DReplaySystem::Mode::Idle)
-    {
-        player_.ClearInputState();
-        weapons_.ClearFireInput();
-    }
+
     if (episode_.GetStage() != Duke3DEpisodeSystem::Stage::Playing) return;
 
     gameFlow_.FixedUpdate(deltaSeconds, player_.GetState().GetHealth(),
@@ -1465,7 +1757,107 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
 
     episode_.FixedUpdate(deltaSeconds);
     traversal_.FixedUpdate();
-    player_.FixedUpdate(deltaSeconds);
+
+    const BuildCamera cameraBefore = imports_->world->camera;
+    if (hasDmoInput)
+    {
+        player_.ApplyDmoInput(dmoInput, deltaSeconds);
+
+        const bool fireDown = (dmoInput.bits & (1u << 2)) != 0;
+        if (fireDown != dmoFireHeld_)
+        {
+            BuildInputEvent fireEvent;
+            fireEvent.type = fireDown ? BuildInputEventType::MouseButtonDown :
+                BuildInputEventType::MouseButtonUp;
+            fireEvent.mouseButton = 1;
+            weapons_.HandleInput(fireEvent);
+            dmoFireHeld_ = fireDown;
+        }
+
+        const std::uint32_t newActions = dmoInput.bits & ~dmoPreviousActionBits_;
+        const std::uint32_t weaponSelection = (dmoInput.bits >> 8) & 0x0fu;
+        if (weaponSelection >= 1u &&
+            weaponSelection <= static_cast<std::uint32_t>(Duke3DWeapon::Count) - 1u)
+            weapons_.SelectDmoWeapon(static_cast<Duke3DWeapon>(weaponSelection));
+        if ((newActions & (1u << 12)) != 0)
+            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Steroids);
+        if ((newActions & (1u << 15)) != 0)
+            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::NightVision);
+        if ((newActions & (1u << 16)) != 0)
+            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Medkit);
+        if ((newActions & (1u << 18)) != 0)
+        {
+            imports_->world->camera.horizon = 100;
+            imports_->world->camera.rollDegrees = 0.0;
+            imports_->view->SetCamera(imports_->world->camera);
+        }
+        if ((newActions & (1u << 19)) != 0)
+            weapons_.ToggleHolster();
+        if ((newActions & (1u << 20)) != 0)
+            player_.CycleInventoryItem(true);
+        if ((newActions & (1u << 22)) != 0)
+            weapons_.QuickKick();
+        if ((newActions & (1u << 25)) != 0)
+            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Jetpack);
+        if ((newActions & (1u << 27)) != 0)
+            player_.CycleInventoryItem(false);
+        if ((newActions & (1u << 28)) != 0)
+        {
+            imports_->world->camera.angle =
+                (imports_->world->camera.angle + 1024) & 2047;
+            imports_->view->SetCamera(imports_->world->camera);
+        }
+        if ((newActions & (1u << 29)) != 0)
+            ActivateNearTag();
+        if ((newActions & (1u << 30)) != 0)
+            player_.UseSelectedInventoryItem();
+        dmoPreviousActionBits_ = dmoInput.bits;
+    } else
+        player_.FixedUpdate(deltaSeconds);
+
+    if (dmo_->GetMode() == BuildDemoSystem::Mode::Recording)
+    {
+        const BuildCamera &cameraAfter = imports_->world->camera;
+        const double step = std::clamp(deltaSeconds, 0.0, 0.1);
+        if (step > 0.0)
+        {
+            constexpr double DmoTicsPerSecond = 26.0;
+            std::int32_t angleDelta = cameraAfter.angle - cameraBefore.angle;
+            if (angleDelta > 1023) angleDelta -= 2048;
+            else if (angleDelta < -1024) angleDelta += 2048;
+
+            BuildDmoInput sample;
+            sample.angle = static_cast<std::int8_t>(std::clamp(
+                static_cast<int>(std::lround(
+                    static_cast<double>(angleDelta) / (step * DmoTicsPerSecond))),
+                -127, 127));
+            sample.horizon = static_cast<std::int8_t>(std::clamp(
+                static_cast<int>(std::lround(
+                    static_cast<double>(cameraAfter.horizon - cameraBefore.horizon) /
+                    (step * DmoTicsPerSecond))), -127, 127));
+            sample.forward = static_cast<std::int16_t>(std::clamp(
+                static_cast<int>(std::lround(
+                    (cameraAfter.position.x - cameraBefore.position.x) /
+                    (step * DmoTicsPerSecond))),
+                static_cast<int>(std::numeric_limits<std::int16_t>::min()),
+                static_cast<int>(std::numeric_limits<std::int16_t>::max())));
+            sample.sideways = static_cast<std::int16_t>(std::clamp(
+                static_cast<int>(std::lround(
+                    (cameraAfter.position.y - cameraBefore.position.y) /
+                    (step * DmoTicsPerSecond))),
+                static_cast<int>(std::numeric_limits<std::int16_t>::min()),
+                static_cast<int>(std::numeric_limits<std::int16_t>::max())));
+            sample.bits = player_.GetDmoActionBits(weapons_.IsFiring());
+            if (!dmo_->RecordTimeStep(step, sample))
+            {
+                std::string error;
+                if (!EndDmoRecording(&error)) dmo_->Stop();
+                menuMessage_ = error.empty() ? "DMO recording reached its size limit." :
+                    "DMO recording stopped: " + error;
+            }
+        }
+    }
+
     weapons_.FixedUpdate(deltaSeconds);
     actors_.FixedUpdate(deltaSeconds, player_);
     pickups_.FixedUpdate(player_);
@@ -1498,13 +1890,21 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
         mapEvents_.ApplyCameraShake(imports_->world->camera);
         imports_->view->SetCamera(imports_->world->camera);
     }
+
+    if (dmoPlaybackActive_ && dmo_->GetMode() == BuildDemoSystem::Mode::Idle)
+    {
+        StopDmoPlayback();
+        OpenMainMenu();
+    }
 }
 
 void Duke3DGame::Update(double deltaSeconds)
 {
     if (!imports_ || !initialized_) return;
+    UpdateLogoAnimation(deltaSeconds);
     menu_.Update(deltaSeconds);
     PlayMenuSounds();
+    UpdateDmoAttract(deltaSeconds);
     if (!sessionStarted_ || menu_.IsOpen() ||
         gameFlow_.GetState() != Duke3DGameFlow::State::Playing ||
         episode_.GetStage() != Duke3DEpisodeSystem::Stage::Playing)
@@ -1527,6 +1927,28 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
 
     if (menu_.IsOpen())
     {
+        if (logoAnimationActive_ && !logoFramePixels_.empty())
+        {
+            const BuildViewport &viewport = imports_->world->viewport;
+            const float scale = std::min(
+                static_cast<float>(viewport.width) / BuildAnmAnimation::Width,
+                static_cast<float>(viewport.height) / BuildAnmAnimation::Height);
+            const float drawWidth = BuildAnmAnimation::Width * scale;
+            const float drawHeight = BuildAnmAnimation::Height * scale;
+            if (!imports_->view->DrawIndexedImage(
+                    logoFramePixels_.data(), logoFramePixels_.size(),
+                    BuildAnmAnimation::Width, BuildAnmAnimation::Height,
+                    logoAnimation_.GetPalette().data(),
+                    static_cast<float>(viewport.width) * 0.5f,
+                    static_cast<float>(viewport.height) * 0.5f,
+                    drawWidth, drawHeight))
+            {
+                logoAnimationActive_ = false;
+                logoFramePixels_.clear();
+                StartTitleIntro();
+            }
+            return;
+        }
         menu_.Render(*imports_->view, imports_->assets,
                      imports_->world->viewport.width,
                      imports_->world->viewport.height, settings_, menuMessage_);

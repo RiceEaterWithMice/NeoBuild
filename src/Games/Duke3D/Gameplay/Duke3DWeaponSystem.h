@@ -37,6 +37,10 @@ public:
     void FixedUpdate(double deltaSeconds);
     void ResetTransientState() noexcept;
     void ClearFireInput() noexcept;
+    void SelectDmoWeapon(Duke3DWeapon weapon) noexcept;
+    void ToggleHolster() noexcept;
+    bool IsHolstered() const noexcept;
+    void QuickKick();
 
     bool IsFiring() const noexcept;
     Duke3DWeaponState GetState() const noexcept;
@@ -138,4 +142,5 @@ private:
     Duke3DWeaponState state_ = Duke3DWeaponState::Ready;
     bool fireHeld_ = false;
     bool fireRequested_ = false;
+    bool holstered_ = false;
 };

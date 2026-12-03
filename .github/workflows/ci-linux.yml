@@ -95,8 +95,7 @@ jobs:
           EOF
 
           sudo apt-get update
-          sudo apt-get install -y ninja-build pkg-config g++-arm-linux-gnueabihf qemu-user libfluidsynth-dev:armhf
-          echo "PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig" >> "$GITHUB_ENV"
+          sudo apt-get install -y ninja-build g++-arm-linux-gnueabihf qemu-user
           echo "LD_LIBRARY_PATH=/usr/lib/arm-linux-gnueabihf" >> "$GITHUB_ENV"
 
       - name: print target information
@@ -105,11 +104,20 @@ jobs:
           cmake --version
           ninja --version
           g++ --version
-          pkg-config --modversion fluidsynth
+          if [[ "${{ matrix.arch }}" == "arm32" ]]; then
+            echo "FluidSynth: runtime-loaded when available"
+          else
+            pkg-config --modversion fluidsynth
+          fi
 
       - name: configure
         working-directory: src
-        run: cmake --preset ${{ matrix.preset }}
+        run: |
+          if [[ "${{ matrix.arch }}" == "arm32" ]]; then
+            cmake --preset ${{ matrix.preset }} -DBUILD_ENGINE_FLUIDSYNTH_DYNAMIC=ON
+          else
+            cmake --preset ${{ matrix.preset }}
+          fi
 
       - name: build
         working-directory: src

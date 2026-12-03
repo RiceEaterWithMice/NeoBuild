@@ -26,6 +26,7 @@
 #include "../Audio/BuildAudio.h"
 #include "../Systems/BuildConsole.h"
 #include "../Systems/BuildDebugOverlay.h"
+#include "../Systems/BuildDemoSystem.h"
 
 #include <memory>
 #include <vector>
@@ -82,6 +83,7 @@ private:
     BuildAudio audio_;
     std::unique_ptr<BuildNetwork> network_;
     BuildDebugOverlay debugOverlay_;
+    BuildDemoSystem demos_;
 
     BuildEngineImports imports_;
     BuildEngineExports exports_;

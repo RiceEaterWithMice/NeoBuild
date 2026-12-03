@@ -107,6 +107,7 @@ In the standalone runtime configuration, the `BuildEngine` executable (built by 
 - `BuildCache` is a byte-oriented LRU cache with explicit insert/find/erase and memory accounting; it is not the old pointer/lock based `cache1d` allocator.
 - `BuildTimer` uses `std::chrono::steady_clock`, delta/elapsed queries, one-shot and repeating callback scheduling, cancellation and bounded callback pumping.
 - `BuildReliableUdpNetwork` owns its UDP socket and per-peer reliability state. It implements the BUILD-style `BN` transport marker, CRC-16, sequence/acknowledgement tracking, two-packet batching, retransmission, ordered delivery and peer timeouts. Peers must be configured explicitly with `SetPeer()` before packets from them are accepted.
+- `BuildDemoSystem` owns native single-player Duke3D DMO v27/v116 recording and playback. Game modules receive the service through `BuildGameImports`; the engine owns its lifecycle and filesystem/compression dependencies. The obsolete NeoBuild-only `.D3D` input-event replay format has been removed; `.DMO` is the only demo format.
 
 ## Usage
 
@@ -225,7 +226,7 @@ On Windows, configure SDL2 through your package manager/toolchain (for example, 
 - Music: `Music()` plays Standard MIDI files (format 0/1/2) through FluidSynth. FluidSynth is the only MIDI synthesizer; a SoundFont is required for audible playback, and a missing bank never enables a fallback. Other music formats (for example KenBuild's `.KDM`) are not supported.
 - Not verified here: audible output on real hardware. Mixer, decoders, sequencer and the SDL2 backend (dummy driver) are covered by `build_audio_tests`.
 
-API versions: `BuildEngineApiVersion` is 2 and `BuildGameApiVersion` is 3 (both added `audio`). `game.json` files must declare `"apiVersion": 3`.
+API versions: `BuildEngineApiVersion` remains 2. `BuildGameApiVersion` is 6. Version 5 added palette-indexed image drawing to `BuildGameView` for game-owned cinematics such as Duke3D `LOGO.ANM`; version 6 adds the engine-owned native DMO service pointer to `BuildGameImports`. Game manifests must declare `"apiVersion": 6`, and every game module must be rebuilt against this SDK.
 
 ### Map editor
 
@@ -263,7 +264,7 @@ A game manifest looks like this:
     "id": "sample-build-game",
     "name": "Sample BUILD Game",
     "version": "1.0.0",
-    "apiVersion": 3,
+    "apiVersion": 6,
     "module": "SampleBuildGame.dll",
     "contentDirectory": "Data"
 }

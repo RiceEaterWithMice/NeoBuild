@@ -7,6 +7,14 @@
 
 struct Duke3DSettings
 {
+    enum class ParentalPasswordResult : std::uint8_t
+    {
+        Empty,
+        Invalid,
+        Stored,
+        Unlocked,
+        Incorrect
+    };
     double mouseSensitivity = 2.0;
     bool invertMouse = false;
     bool alwaysRun = false;
@@ -25,7 +33,10 @@ struct Duke3DSettings
     bool ambienceEnabled = true;
     bool reverseStereo = false;
     bool parentalLock = false;
+    std::string parentalPassword;
     bool recordingDemo = false;
+
+    ParentalPasswordResult SubmitParentalPassword(const std::string &candidate);
 
     bool Load(const BuildGameImports &imports, std::string *error = nullptr);
     bool Save(const BuildGameImports &imports, std::string *error = nullptr) const;

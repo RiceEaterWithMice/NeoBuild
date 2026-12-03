@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Duke3DPlayerState.h"
+#include <Systems/BuildDemoSystem.h>
 #include <SDK/BuildGame.h>
 
 #include <array>
@@ -15,6 +16,8 @@ public:
     void Shutdown() noexcept;
     void HandleInput(const BuildInputEvent &event) noexcept;
     void FixedUpdate(double deltaSeconds);
+    std::uint32_t GetDmoActionBits(bool firing) const noexcept;
+    void ApplyDmoInput(const BuildDmoInput &input, double deltaSeconds);
     void SetMovementOptions(bool alwaysRun, double mouseSensitivity,
                             bool invertMouse, std::uint8_t screenTilting = 1) noexcept;
     void SetTraversalProfile(const Duke3DTraversalProfile &profile) noexcept;
@@ -29,7 +32,7 @@ public:
     void Heal(std::int32_t amount) noexcept;
     bool TeleportTo(const BuildVector3 &position, std::int32_t sector,
                     std::int32_t angle) noexcept;
-    bool CycleInventoryItem() noexcept;
+    bool CycleInventoryItem(bool reverse = false) noexcept;
     bool UseSelectedInventoryItem() noexcept;
     Duke3DInventoryItem GetSelectedInventoryItem() const noexcept;
 

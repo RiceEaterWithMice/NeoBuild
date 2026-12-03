@@ -11,12 +11,12 @@ set(DUKE3D_SOURCES
     Gameplay/Duke3DEpisodeSystem.cpp
     Gameplay/Duke3DGameFlow.cpp
     Gameplay/Duke3DSettings.cpp
+    Gameplay/Duke3DParentalLockSystem.cpp
     Gameplay/Duke3DMenuSystem.cpp
     Gameplay/Duke3DScriptRuntime.cpp
     Gameplay/Duke3DMapEventSystem.cpp
     Gameplay/Duke3DSaveSystem.cpp
     Gameplay/Duke3DSaveSlots.cpp
-    Gameplay/Duke3DReplaySystem.cpp
     Gameplay/Duke3DHud.cpp)
 file(GLOB_RECURSE DUKE3D_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
 
@@ -57,6 +57,10 @@ if(BUILD_TESTING)
         COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>")
     add_test(NAME duke3d_legacy_user_con_smoke
         COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>" --legacy-user-con)
+    add_test(NAME duke3d_registered_logo_anm_smoke
+        COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>" --logo-anm)
+    add_test(NAME duke3d_atomic_logo_anm_smoke
+        COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>" --atomic-edition --logo-anm)
     add_test(NAME duke3d_shareware_edition_override_smoke
         COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>" --shareware-edition)
 
@@ -87,12 +91,13 @@ if(BUILD_TESTING)
         Gameplay/Duke3DEpisodeSystem.cpp
         Gameplay/Duke3DGameFlow.cpp
         Gameplay/Duke3DSettings.cpp
+        Gameplay/Duke3DParentalLockSystem.cpp
         Gameplay/Duke3DMenuSystem.cpp
         Gameplay/Duke3DScriptRuntime.cpp
         Gameplay/Duke3DMapEventSystem.cpp
         Gameplay/Duke3DSaveSystem.cpp
         Gameplay/Duke3DSaveSlots.cpp
-        Gameplay/Duke3DReplaySystem.cpp)
+    )
     target_link_libraries(duke3d_gameplay_tests PRIVATE BuildEngineRuntime)
     target_compile_features(duke3d_gameplay_tests PRIVATE cxx_std_17)
     target_include_directories(duke3d_gameplay_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

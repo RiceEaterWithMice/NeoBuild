@@ -1,86 +1,78 @@
-# Duke3D menu parity follow-up — 2026-12-02
+# Duke3D menu parity follow-up — 2026-12-03
 
-## Reference and observed defects
+## Reference and edition handling
 
-This change was compared against the v1.5 source archive in
-`screenshots/dukenukem3d-master.zip`, particularly `MENUES.C`,
-`GAME.C` and `SOUNDEFS.H`, plus the six current captures in
-`screenshots/ui/`. The source archive identifies itself as the Atomic Edition;
-the supplied gameplay GRP is the v1.1 shareware data set. Edition-specific
-assets must therefore be checked at runtime.
+The implementation is compared against the Duke3D v1.5 Atomic source archive
+in `screenshots/dukenukem3d-master.zip`, particularly MENUES.C, GAME.C and
+SOUNDEFS.H, and the menu/gameplay captures under `screenshots/`. The supplied
+gameplay GRP is v1.1 shareware data; registered/Atomic assets are not assumed
+to exist merely because the edition was selected. `DUKE3D.EDITION` supports
+`auto`, `shareware`, `registered` and `atomic`.
 
-## Corrections in this branch
+## Implemented menu behavior
 
-- **Title backdrop:** `GAME.C:drawbackground()` tiles BIGHOLE (1141) behind
-  the menu independently of edition. The current module previously drew it
-  only for shareware. The branch now draws it for all editions, with the
-  menu panel as a fallback when the tile is absent.
-- **Episode list:** the optional `DUKE3D.EPISODE` manifest remains authoritative.
-  When it is absent or provides no episode entries, the game probes E1L1.MAP,
-  E2L1.MAP, E3L1.MAP and E4L1.MAP and offers only the original episodes whose
-  start maps are present. This avoids assuming that an Atomic data set is
-  complete merely because edition detection found `LOGO.ANM`.
-- **Pause menu:** the source in-game menu has New Game, Save Game, Load Game,
-  Options, Help/How to Order, Quit to Title and Quit Game. Resume is performed
-  by leaving the menu (Escape/P), not by a list item. The screen remains the
-  current gameplay view with the Duke logo/menu text; no MENUSCREEN panel or
-  generic pause heading plaque is drawn.
-- **Help and Credits:** Help cycles the original `TEXTSTORY` and `F1HELP`
-  art tiles (3280 and 2445). Credits cycles original full-screen art tiles
-  2504–2506. These replace the project's custom key-summary and credit notice.
-- **Skill voices:** the four skill choices map to JIBBED_ACTOR6, BONUS_SPEECH1,
-  DUKE_GETWEAPON2 and JIBBED_ACTOR5 respectively. They are loaded through the
-  existing optional sound-alias path and are not replaced by the generic
-  selection-confirm sound.
-- **Pause audio:** entering the in-game menu stops active sound-effect voices
-  through `BuildAudio::StopAll()`, and pauses music separately. This matches
-  the original menu-entry use of `FX_StopAllSounds()`.
+- The title backdrop tiles BIGHOLE (tile 1141) behind the menu when available.
+- The episode selector probes E1L1.MAP through E4L1.MAP and presents available
+  original episodes when no explicit `DUKE3D.EPISODE` manifest is supplied.
+- Main/pause menu navigation follows the source order, with Help/How to Order,
+  credits, saves, options, title and quit behavior.
+- Help and Credits use the original TEXTSTORY, F1HELP and credits ART pages.
+- Skill choices select JIBBED_ACTOR6, BONUS_SPEECH1, DUKE_GETWEAPON2 and
+  JIBBED_ACTOR5. Entering the in-game menu stops effects separately from music.
+- Options contains the original ten rows and the Sounds submenu contains its
+  original seven rows. Settings are connected to the player, renderer, audio
+  and configuration systems.
 
-## Options and Sounds implementation
+## Parental Lock and recording
 
-The full ten-row Options menu is wired to settings and persisted in DUKE3D.CFG:
-Detail, Shadows, Screen Tilting, Screen Size, Brightness, Mouse Sensitivity,
-Mouse Aiming Flip, Sounds, Parental Lock and Record. Its Sounds submenu
-contains Sound, Music, Sound Volume, Music Volume, Duke Talk, Ambience and
-Flip Stereo. Sliders use the original tile-based bar artwork and Left/Right
-input. Screen size changes the centered 3D viewport; brightness updates
-palette brightness; detail changes texture filtering; shadows controls floor
-shadow rendering; and tilting applies camera roll while strafing.
+The Adult Mode / Enter Password flow now includes masked password entry,
+validation, persistence, password challenge, unlock and password replacement.
+Wrong/invalid input cannot unlock or overwrite the password. The original
+interactive wall-picture tiles are substituted while locked and restored from
+saved texture IDs on unlock; this does not yet censor every adult graphic,
+animation or scripted effect.
 
-The Parental Lock page now reproduces the original Adult Mode / Enter
-Password flow with masked 19-character input, password persistence and
-password-gated re-enabling. Its current content filter applies the legacy
-lockout flag to USER.CON sound definitions; adult graphics, animations and
-scripted effects are not yet globally censored.
+Record uses native single-player `.DMO` exclusively. `BuildDemoSystem` is
+owned and initialized by the engine and exposed to Duke3D through
+`BuildGameImports::demos`. The old game-local DMO codec was deleted after
+the equivalent engine subsystem was wired in. The custom `.D3D` input-event
+replay class, commands, tests and CMake entries have also been removed. Use
+`duke_dmo_record <name>`, `duke_dmo_play <name>` and
+`duke_dmo_stop`; the Record row uses the same native format.
 
-Record saves both the engine-owned .D3D event stream and a native single-player
-Atomic Edition v1.5 .DMO stream. The format uses version 116, the 12-byte
-Watcom input layout, 2,520-tic recorder flush batches and original-compatible
-raw LZW fallback blocks. The engine also reads DMO files and feeds their 26 Hz
-controls into the current player/weapon systems. This adapts the controls to
-NeoBuild gameplay; it is not deterministic original-Build simulation.
-Renderer effects remain functional approximations: texture filtering,
-sprite-floor shadows, viewport scaling and camera roll are not pixel-exact
-ports of the original renderer.
+The service reads/writes single-player v27 shareware and v116 registered/
+Atomic DMO streams. Game playback adapts recorded movement and action bits to
+NeoBuild's current player and weapon simulation; it is not deterministic
+original-Build gameplay replay. The title menu tries DEMO1.DMO, DEMO2.DMO and
+DEMO3.DMO after 45 seconds of idle time. This attract behavior is intentional
+for the menu background but differs from v1.5 source, where `which_demo` is
+initialized to zero and automatic attract playback is disabled.
 
-## Attract demo status
+## Intro and LOGO.ANM
 
-The engine now reads and writes native single-player Atomic Edition v1.5
-`.DMO` files through `BuildDemoSystem`, separate from the engine-owned
-`.D3D` event replay format. `duke_dmo_play <name>` starts explicit playback
-and loads the board named in the DMO header. The original source initializes
-`which_demo = 0` and documents why automatic attract playback was disabled,
-so the title menu does not launch a demo automatically. DMO controls are
-adapted to NeoBuild's player/weapon systems, not original deterministic
-simulation. The registered/Atomic `LOGO.ANM` startup movie is also still
-missing; those editions now skip the shareware-only ART intro instead of
-showing the wrong title animation.
+Shareware continues to use its DREALMS / BETASCREEN ART-card intro. Registered
+and Atomic startup now tries `LOGO.ANM` through the bounded ANM decoder and
+indexed-image renderer path. Animation advances at its declared frame rate;
+key/mouse input skips it, and completion, absence or decode/view failure
+continues through the DREALMS/title sequence. Synthetic registered and Atomic
+smoke fixtures exercise the startup path. No commercial LOGO.ANM binary is
+included, so timing, palette and visual parity against the real asset remain
+unverified.
+
+## Known parity gaps
+
+Renderer detail, floor shadows, status-bar/viewport composition and camera
+roll remain approximations rather than pixel-identical ports of Build. Adult
+content filtering is partial. Gameplay physics, actors, CON compatibility,
+world triggers, original save-game compatibility and multiplayer remain major
+source-parity gaps. A true visual comparison still requires original-executable
+captures matched by map, position, camera, palette and resolution.
 
 ## Verification
 
-Regression assertions were added for four-episode menu navigation, Help and
-Credits page cycling, the selected difficulty voice event, and the original
-in-game menu ordering. The changes were committed without waiting for CI; no
-local build or runtime capture was performed in this session. Run
-`duke3d_gameplay_tests` and then test shareware, registered and Atomic data
-sets with audio enabled before declaring this menu work complete.
+Regression coverage includes menu navigation, page cycling, settings and
+password transitions, wall-texture restoration, DMO stream round trips and
+synthetic ANM smoke fixtures. These are source-level assertions and synthetic
+fixtures, not a substitute for testing the commercial data set. Run the full
+Linux, Windows, macOS and BSD CI matrix on the exact latest PR head before
+considering this work validated or ready to merge.

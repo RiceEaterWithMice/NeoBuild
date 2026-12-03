@@ -35,4 +35,24 @@ public:
     // Game modules can ask the host for relative mouse input during first-person play.
     // The default keeps older game modules working with hosts that do not support it.
     virtual void SetMouseCapture(bool captured) { (void)captured; }
+
+    // Draws a palette-indexed image without requiring a reserved ART tile.
+    // Added as a default method so older game modules remain source-compatible.
+    virtual bool DrawIndexedImage(const std::uint8_t *pixels, std::size_t pixelCount,
+                                  std::uint32_t width, std::uint32_t height,
+                                  const std::uint8_t *rgbPalette,
+                                  float centerX, float centerY,
+                                  float drawWidth, float drawHeight)
+    {
+        (void)pixels;
+        (void)pixelCount;
+        (void)width;
+        (void)height;
+        (void)rgbPalette;
+        (void)centerX;
+        (void)centerY;
+        (void)drawWidth;
+        (void)drawHeight;
+        return false;
+    }
 };

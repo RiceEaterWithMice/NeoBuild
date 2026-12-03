@@ -2,6 +2,7 @@
 #include <Assets/BuildArtManager.h>
 #include <Assets/BuildMapManager.h>
 #include <Resources/BuildLzwCompression.h>
+#include <Resources/BuildAnmAnimation.h>
 #include <Resources/BuildVoxel.h>
 #include <Core/BuildMirrorSystem.h>
 #include <Geometry/BuildPortalVisibility.h>
@@ -154,6 +155,115 @@ static void TestGroupArchives(BuildEngine &engine, const std::filesystem::path &
     assert((data == std::vector<std::uint8_t>{ 20, 21, 22 }));
     assert(engine.GetExports().assets->ReadAsset("ASSET.DAT", data));
     assert((data == std::vector<std::uint8_t>{ 20, 21, 22 }));
+}
+
+static void TestAnmAnimation()
+{
+    constexpr std::size_t HeaderSize = 128;
+    constexpr std::size_t ReservedSize = 128;
+    constexpr std::size_t PaletteOffset = HeaderSize + ReservedSize;
+    constexpr std::size_t DescriptorOffset = 1280;
+    constexpr std::size_t PageOffset = 0x0b00;
+
+    const std::vector<std::uint8_t> frame0 = {
+        0, 0, 0, 0,  // frame record header
+        0x80, 0x00, 0xc0, 1, // 65536-pixel long run of palette index 1
+        0x80, 0, 0 // RunSkipDump stop
+    };
+    const std::vector<std::uint8_t> frame1 = {
+        0, 0, 0, 0,  // frame record header
+        0x81, 1, 2, // skip one pixel, then dump one palette index 2
+        0x80, 0, 0 // RunSkipDump stop
+    };
+
+    std::vector<std::uint8_t> anm(PageOffset + 8u + 4u + frame0.size() + frame1.size(), 0);
+    const auto writeU16 = [&anm](std::size_t offset, std::uint16_t value)
+    {
+        anm[offset] = static_cast<std::uint8_t>(value & 0xffu);
+        anm[offset + 1] = static_cast<std::uint8_t>((value >> 8) & 0xffu);
+    };
+    const auto writeU32 = [&anm](std::size_t offset, std::uint32_t value)
+    {
+        for (unsigned int shift = 0; shift < 32; shift += 8)
+            anm[offset + shift / 8] = static_cast<std::uint8_t>((value >> shift) & 0xffu);
+    };
+
+    std::copy_n("LPF ", 4, anm.begin());
+    writeU16(4, 256);
+    writeU16(6, 1);
+    writeU32(8, 2);
+    writeU16(12, 256);
+    writeU16(14, static_cast<std::uint16_t>(DescriptorOffset));
+    std::copy_n("ANIM", 4, anm.begin() + 16);
+    writeU16(20, 320);
+    writeU16(22, 200);
+    anm[24] = 0;
+    anm[25] = 0;
+    anm[26] = 0;
+    anm[27] = 0;
+    anm[28] = 0;
+    anm[29] = 1;
+    anm[30] = 0;
+    anm[31] = 1;
+    writeU32(64, 2);
+    writeU16(68, 18);
+
+    // ANIMLIB stores palette entries as B, G, R, ignored alpha.
+    anm[PaletteOffset + 4] = 30;
+    anm[PaletteOffset + 5] = 20;
+    anm[PaletteOffset + 6] = 10;
+    anm[PaletteOffset + 7] = 255;
+
+    writeU16(DescriptorOffset, 0);
+    writeU16(DescriptorOffset + 2, 2);
+    writeU16(DescriptorOffset + 4,
+             static_cast<std::uint16_t>(frame0.size() + frame1.size()));
+
+    writeU16(PageOffset, 0);
+    writeU16(PageOffset + 2, 2);
+    writeU16(PageOffset + 4,
+             static_cast<std::uint16_t>(frame0.size() + frame1.size()));
+    writeU16(PageOffset + 8, static_cast<std::uint16_t>(frame0.size()));
+    writeU16(PageOffset + 10, static_cast<std::uint16_t>(frame1.size()));
+    std::copy(frame0.begin(), frame0.end(),
+              anm.begin() + static_cast<std::ptrdiff_t>(PageOffset + 12));
+    std::copy(frame1.begin(), frame1.end(),
+              anm.begin() + static_cast<std::ptrdiff_t>(
+                  PageOffset + 12 + frame0.size()));
+
+    BuildAnmAnimation decoder;
+    std::string error;
+    assert(decoder.Load(anm, &error));
+    assert(decoder.IsLoaded());
+    assert(decoder.GetFrameCount() == 2);
+    assert(decoder.GetFramesPerSecond() == 18);
+    assert(decoder.GetPalette()[3] == 10);
+    assert(decoder.GetPalette()[4] == 20);
+    assert(decoder.GetPalette()[5] == 30);
+
+    std::vector<std::uint8_t> pixels;
+    assert(decoder.DecodeFrame(0, pixels, &error));
+    assert(pixels.size() == BuildAnmAnimation::PixelCount);
+    assert(std::all_of(pixels.begin(), pixels.end(),
+                       [](std::uint8_t pixel) { return pixel == 1; }));
+
+    assert(decoder.DecodeFrame(1, pixels, &error));
+    assert(pixels.size() == BuildAnmAnimation::PixelCount);
+    assert(pixels[0] == 1 && pixels[1] == 2);
+    assert(std::all_of(pixels.begin() + 2, pixels.end(),
+                       [](std::uint8_t pixel) { return pixel == 1; }));
+
+    // Seeking backwards must reset the delta image to frame zero before decoding.
+    assert(decoder.DecodeFrame(0, pixels, &error));
+    assert(std::all_of(pixels.begin(), pixels.end(),
+                       [](std::uint8_t pixel) { return pixel == 1; }));
+    assert(!decoder.DecodeFrame(2, pixels, &error));
+    assert(pixels.empty());
+
+    std::vector<std::uint8_t> truncated(anm.begin(), anm.begin() + 100);
+    BuildAnmAnimation invalid;
+    assert(!invalid.Load(truncated, &error));
+    assert(!invalid.IsLoaded());
 }
 
 static void TestLzwBlocksAndRecordStreams()
@@ -846,7 +956,15 @@ static void TestOverlayAndTileOperations(BuildEngine &engine)
     assert(view->DrawAutomap(options));
     assert(view->DrawText(4.0f, 4.0f, "BUILD", 15));
     assert(view->DrawRotatedTile(1, 0, 0, 80.0f, 60.0f, 32.0f, 32.0f, 0.5f));
-    assert(view->GetPendingOverlayCount() > 4);
+    const std::array<std::uint8_t, 4> indexedPixels = { 0, 1, 2, 3 };
+    std::array<std::uint8_t, 768> indexedPalette{};
+    indexedPalette[3] = 63;
+    indexedPalette[4] = 32;
+    indexedPalette[8] = 16;
+    assert(view->DrawIndexedImage(indexedPixels.data(), indexedPixels.size(),
+                                  2, 2, indexedPalette.data(),
+                                  160.0f, 100.0f, 320.0f, 200.0f));
+    assert(view->GetPendingOverlayCount() > 5);
     view->ClearOverlay();
     assert(view->GetPendingOverlayCount() == 0);
 }
@@ -1079,6 +1197,16 @@ static void TestGameManifest(const std::filesystem::path &directory)
     assert(parsed.apiVersion == BuildGameApiVersion);
     assert(parsed.module == std::filesystem::path("TestGame.dll"));
     assert(parsed.contentDirectory == std::filesystem::path("Data"));
+    assert(BuildGameManifestData{}.apiVersion == BuildGameApiVersion);
+
+    const auto oldApiPath = directory / "old-api-game.json";
+    {
+        std::ofstream manifest(oldApiPath, std::ios::binary | std::ios::trunc);
+        manifest << "{ \"id\": \"old\", \"name\": \"Old\", "
+                    "\"module\": \"old.dll\", \"apiVersion\": 4 }";
+    }
+    assert(loader.Load(oldApiPath, parsed, &error));
+    assert(parsed.apiVersion == 4);
 
     const auto invalidPath = directory / "invalid-game.json";
     {
@@ -1237,6 +1365,7 @@ int main()
     TestGroupArchives(*first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
     TestCaseInsensitiveLookup(*first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
     TestLzwBlocksAndRecordStreams();
+    TestAnmAnimation();
     TestGeometryUtilities();
     TestGameManifest(std::filesystem::temp_directory_path() / "build_engine_game_manifest_tests");
 

@@ -99,6 +99,23 @@ int main(int argc, char **argv)
         }
         engine.GetImports().platform->SetGameContentDirectory(dataDirectory);
 
+        const bool fluidSynthAvailable = engine.GetImports().audio &&
+            engine.GetImports().audio->Music().IsSynthAvailable();
+        if (!fluidSynthAvailable)
+        {
+            // Headless ARM32 runners do not deploy FluidSynth. Disable music
+            // through the normal game config while keeping MIDI assets validated.
+            std::ofstream settings(dataDirectory / "DUKE3D.CFG",
+                                   std::ios::binary | std::ios::trunc);
+            if (!settings || !(settings << "music_enabled 0\n") || !settings.good())
+            {
+                std::cerr << "Could not disable unavailable FluidSynth music for the smoke test\n";
+                engine.Shutdown();
+                result = 8;
+                break;
+            }
+        }
+
         BuildGameModule module;
         std::string loadError;
         if (!module.Load(modulePath, engine.GetImports(), &loadError))
@@ -135,8 +152,6 @@ int main(int argc, char **argv)
             std::cerr << "Shareware title palettes are missing from LOOKUP.DAT\n";
             result = 7;
         }
-        const bool fluidSynthAvailable = engine.GetImports().audio &&
-            engine.GetImports().audio->Music().IsSynthAvailable();
         if (result == 0 && !engine.GetImports().audio)
         {
             std::cerr << "The audio system is unavailable in the shareware smoke test\n";

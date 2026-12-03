@@ -177,6 +177,11 @@ public:
         }
 
         audio_->Music().Stop();
+        if (!musicEnabled_)
+        {
+            if (error) error->clear();
+            return true;
+        }
         const auto found = musicTracks_.find(NormalizeMapName(mapName));
         if (found == musicTracks_.end())
         {
@@ -219,6 +224,11 @@ public:
         }
 
         audio_->Music().Stop();
+        if (!musicEnabled_)
+        {
+            if (error) error->clear();
+            return true;
+        }
         const std::string path = FindTitleMusicTrack();
         std::vector<std::uint8_t> data;
         if (!ReadAsset(path, data))

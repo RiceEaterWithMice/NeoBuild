@@ -31,6 +31,11 @@ public:
                          bool translucent = false) override;
     bool DrawAutomap(const BuildAutomapOptions &options) override;
     void SetMouseCapture(bool captured) override;
+    bool DrawIndexedImage(const std::uint8_t *pixels, std::size_t pixelCount,
+                          std::uint32_t width, std::uint32_t height,
+                          const std::uint8_t *rgbPalette,
+                          float centerX, float centerY,
+                          float drawWidth, float drawHeight) override;
     void ClearOverlay() noexcept;
     std::size_t GetPendingOverlayCount() const noexcept;
     bool CaptureScreenshot(const std::filesystem::path &path);

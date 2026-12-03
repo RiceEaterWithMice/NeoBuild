@@ -282,6 +282,25 @@ void Duke3DMenuSystem::StartIntro() noexcept
     pendingEvents_ = IntroDrealmsPalette;
 }
 
+void Duke3DMenuSystem::SetParentalLockState(bool locked, bool passwordConfigured) noexcept
+{
+    parentalLocked_ = locked;
+    parentalPasswordConfigured_ = passwordConfigured;
+}
+
+const std::string &Duke3DMenuSystem::GetPasswordInput() const noexcept
+{
+    return passwordInput_;
+}
+
+void Duke3DMenuSystem::FinishPasswordEntry() noexcept
+{
+    if (screen_ != Screen::ParentalPassword) return;
+    passwordInput_.clear();
+    screen_ = Screen::ParentalLock;
+    selection_ = 0;
+}
+
 void Duke3DMenuSystem::Update(double deltaSeconds) noexcept
 {
     if (!std::isfinite(deltaSeconds) || deltaSeconds <= 0.0) return;
@@ -334,6 +353,7 @@ bool Duke3DMenuSystem::IsIntroActive() const noexcept
 void Duke3DMenuSystem::Close() noexcept
 {
     introActive_ = false;
+    passwordInput_.clear();
     screen_ = Screen::Closed;
     selection_ = 0;
     pendingEvents_ = NoEvent;
@@ -385,6 +405,7 @@ std::size_t Duke3DMenuSystem::GetItemCount() const noexcept
     case Screen::Options: return 10;
     case Screen::Sounds: return 7;
     case Screen::ParentalLock: return 2;
+    case Screen::ParentalPassword: return 0;
     case Screen::Help:
     case Screen::Credits: return 0;
     case Screen::ConfirmQuit: return 2;
@@ -424,8 +445,18 @@ void Duke3DMenuSystem::GoBack() noexcept
     {
         screen_ = hasGame_ ? Screen::Pause : Screen::Main;
         selection_ = 0;
-    } else if (screen_ == Screen::Options || screen_ == Screen::Sounds ||
-               screen_ == Screen::ParentalLock || screen_ == Screen::Help ||
+    } else if (screen_ == Screen::ParentalPassword)
+    {
+        passwordInput_.clear();
+        screen_ = Screen::ParentalLock;
+        selection_ = 0;
+    } else if (screen_ == Screen::Sounds || screen_ == Screen::ParentalLock)
+    {
+        screen_ = parentScreen_;
+        selection_ = 0;
+        if (screen_ == Screen::Options)
+            parentScreen_ = optionsParentScreen_;
+    } else if (screen_ == Screen::Options || screen_ == Screen::Help ||
                screen_ == Screen::Credits || screen_ == Screen::HowToOrder ||
                screen_ == Screen::LoadGame || screen_ == Screen::SaveGame)
     {
@@ -451,6 +482,7 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
             return Action::None;
         case 1:
             parentScreen_ = Screen::Main;
+            optionsParentScreen_ = Screen::Main;
             screen_ = Screen::Options;
             selection_ = 0;
             return Action::None;
@@ -508,6 +540,7 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
             return Action::None;
         case 3:
             parentScreen_ = Screen::Pause;
+            optionsParentScreen_ = Screen::Pause;
             screen_ = Screen::Options;
             selection_ = 0;
             return Action::None;
@@ -591,9 +624,21 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
         default: return Action::None;
         }
     case Screen::ParentalLock:
-        if (selection_ == 0) return Action::ToggleParentalLock;
-        GoBack();
-        return Action::None;
+        if (selection_ == 0 && parentalLocked_ && parentalPasswordConfigured_)
+        {
+            passwordInput_.clear();
+            screen_ = Screen::ParentalPassword;
+            return Action::None;
+        }
+        if (selection_ == 1)
+        {
+            passwordInput_.clear();
+            screen_ = Screen::ParentalPassword;
+            return Action::None;
+        }
+        return Action::ToggleParentalLock;
+    case Screen::ParentalPassword:
+        return Action::SubmitParentalPassword;
     case Screen::HowToOrder:
         return Action::None;
     case Screen::Help:
@@ -625,6 +670,38 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
         {
             introActive_ = false;
             pendingEvents_ |= IntroFinishSound | IntroRestorePalette;
+        }
+        return Action::None;
+    }
+
+    if (screen_ == Screen::ParentalPassword)
+    {
+        if (event.type == BuildInputEventType::TextInput)
+        {
+            for (const char character : event.text)
+            {
+                const unsigned char value = static_cast<unsigned char>(character);
+                if (character == '\0') break;
+                if (value >= 33u && value <= 126u && value != '#' &&
+                    passwordInput_.size() < 19)
+                    passwordInput_.push_back(character);
+            }
+            return Action::None;
+        }
+        if (event.type != BuildInputEventType::KeyDown || event.repeat)
+            return Action::None;
+        if (event.key == BuildKey::Escape)
+        {
+            pendingEvents_ |= MenuBackSound;
+            GoBack();
+        } else if (event.key == BuildKey::Backspace)
+        {
+            if (!passwordInput_.empty()) passwordInput_.pop_back();
+            pendingEvents_ |= MenuMoveSound;
+        } else if (event.key == BuildKey::Enter || event.key == BuildKey::KeypadEnter)
+        {
+            pendingEvents_ |= MenuConfirmSound;
+            return Action::SubmitParentalPassword;
         }
         return Action::None;
     }
@@ -821,8 +898,10 @@ std::string Duke3DMenuSystem::GetItemLabel(
         return index < std::size(labels) ? labels[index] : std::string{};
     }
     case Screen::ParentalLock:
-        if (index == 0) return "PARENTAL LOCK";
-        if (index == 1) return "BACK";
+        if (index == 0) return "ADULT MODE";
+        if (index == 1) return "ENTER PASSWORD";
+        return {};
+    case Screen::ParentalPassword:
         return {};
     case Screen::ConfirmQuit:
         return index < quitItems.size() ? quitItems[index] : std::string{};
@@ -929,6 +1008,24 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     const auto y = [offsetY, scale](float value) { return offsetY + value * scale; };
     const float centerX = x(160.0f);
 
+    if (screen_ == Screen::ParentalPassword)
+    {
+        DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
+        DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale);
+        DrawDukeBigText(view, assets, centerX, y(43.0f), "ADULT MODE", scale);
+        const std::string prompt = parentalLocked_ && parentalPasswordConfigured_
+            ? "ENTER PASSWORD" : "SET PASSWORD";
+        DrawDukeMiniText(view, assets, centerX, y(78.0f), prompt, scale * 1.8f, true);
+        DrawDukeMiniText(view, assets, centerX, y(108.0f),
+                         std::string(passwordInput_.size(), '*'), scale * 2.0f, true);
+        DrawDukeMiniText(view, assets, centerX, y(150.0f),
+                         "ENTER TO ACCEPT  ESC TO CANCEL", scale * 1.05f, true);
+        if (!message.empty())
+            DrawDukeMiniText(view, assets, x(12.0f), y(184.0f),
+                             message, scale * 1.1f);
+        return;
+    }
+
     if (screen_ == Screen::HowToOrder)
     {
         const std::uint32_t tile = OrderingFirstTile + orderPage_;
@@ -1019,6 +1116,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     case Screen::Options: heading = "OPTIONS"; break;
     case Screen::Sounds: heading = "SOUNDS"; break;
     case Screen::ParentalLock: heading = "PARENTAL LOCK"; break;
+    case Screen::ParentalPassword: return;
     case Screen::Help:
     case Screen::HowToOrder:
     case Screen::Credits:

@@ -462,3 +462,94 @@ The focused fixes are proposed on `fix/fluidsynth-init-and-bsd-arm64` in PR #21:
 - install the missing FreeBSD ARM64 dependencies.
 
 See [FLUIDESYNTH_CI_FIX_2026-12-02.md](FLUIDESYNTH_CI_FIX_2026-12-02.md) for CI run IDs and technical evidence. PR checks must finish on the exact PR head before merge; no green status is claimed here.
+
+
+## Duke3D source parity follow-up checkpoint — 2026-12-02
+
+The user requested the remaining source-level parity gaps be addressed in a new PR and then asked that current work be pushed and all implementation memory saved before proceeding. A stacked follow-up branch was created from PR #22's head and pushed:
+
+- Branch: fix/duke3d-source-parity-followup
+- Starting head: 04f778e3c11f8eeb7359a95ae6929c67cee12db5 (PR #22 menu parity head at branch creation)
+- Checkpoint head before docs: 5c89dea2d9be30b43c41c15d7f62b49e5bc03fd3
+- Primary checkpoint: doc/DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md
+
+Pushed changes so far:
+- Reverted five game manifest templates from API version 5 to 4 to match the observed SDK/loader contract. This remains subject to checking full API-v5 support.
+- Began the original Adult Mode/Parental Lock password flow, with persistent settings, masked 19-character input, submission handling and partial wall-texture substitutions.
+- Added portable dynamic FluidSynth loading for POSIX alongside Windows loading, using Homebrew candidates and an override path on macOS; changed macOS CI to enable it.
+- Removed the armhf FluidSynth development package from Linux ARM32 cross-build CI and configured the dynamic runtime path to avoid the unsatisfied Noble armhf audio package dependency.
+
+CI evidence from PR #22:
+- macOS ARM64 job 143877149172 failed at link time due to unresolved FluidSynth symbols.
+- Linux ARM32 job 143877151864 failed during apt package installation because of unsatisfied libasound2t64:armhf dependencies pulled by the FluidSynth development package.
+- The attempted fixes have been pushed, but no post-fix run or local build/test has been performed. No green status is claimed.
+
+Important defects/unverified work recorded in the checkpoint:
+- Duke3DSettings::ToText() currently has an incorrectly escaped newline literal after the password field; fix before relying on settings persistence.
+- Password setup/change/unlock transitions need to match the original MENUES.C semantics and have dedicated tests; do not permit unverified password replacement.
+- The current module replay system still writes custom D3RP/.D3D, not native .DMO. Older DUKE3D_DEMO_PARITY_2026-12-02.md documentation claims a native engine DMO service, but no BuildDemoSystem exists in the inspected branch tree or search result. Treat those claims as stale until actual code is found.
+- Supplied sample DMO files have version byte 0 at offset 4; original v1.5 Atomic uses version 116, so establish which demo version the samples represent before using them as Atomic v1.5 fixtures.
+- Original ANMLIB source was inspected, but no LOGO.ANM decoder has been implemented.
+- Renderer detail/shadow/viewport/roll behavior remains approximate, not pixel-identical.
+
+Do not mark the follow-up PR ready or merge it. Complete the password state machine/tests, native DMO implementation/fixture validation, ANM decoder and renderer parity work, then validate the exact current head across CI. Full details and source references are in the checkpoint document.
+## LOGO.ANM and game API 5 follow-up — 2026-12-03
+
+PR #23 now has a bounds-checked ANM decoder, an indexed-image view/renderer path, registered/Atomic LOGO.ANM loading/playback, synthetic module smoke fixtures and a deliberate game SDK API 5 bump. Shareware continues through the ART intro. The title music/ART sequence begins after the ANM completes, is skipped, or fails.
+
+The new indexed image interface adds a virtual method to BuildGameView, so the game-module API has been explicitly raised to 5, the five bundled module manifest templates were updated, the smoke manifests derive their API version from the SDK constant, and the runtime reports API 5. This replaces the initial temporary decision to revert manifests to API 4; that earlier was incorrect once the vtable extension was chosen.
+
+ANM tests use synthetic indexed frames and test LPF/ANIM header validation, large-page bounds, palette BGR-to-RGB conversion, Run/Skip/Dump full-frame runs and deltas, backwards seeking and malformed/truncated data. No original commercial LOGO.ANM data was copied into the repository.
+
+The renderer details called out by the user are not yet pixel-identical. Detail, floor shadows, viewport/status-bar composition and camera roll are still approximations; these need matched original-executable captures and a focused port of original Build/Duke source semantics. Do not mark renderer 1:1.
+
+PR #23 remains a draft. Recheck exact current head CI for Linux, Windows, macOS and BSD after these commits. Do not claim green or merge until all expected jobs complete successfully on the same head.
+## PR #23 follow-up: engine-owned DMO and removal of .D3D — 2026-12-03 UTC
+
+The Duke3D follow-up branch now routes native single-player DMO v27/v116
+through engine-owned `BuildDemoSystem`, exposed through
+`BuildGameImports::demos`. The duplicate game-local codec and the old
+NeoBuild `.D3D` event replay system were removed completely, including
+commands, source files, tests and CMake entries. The native commands are
+`duke_dmo_record`, `duke_dmo_play` and `duke_dmo_stop`.
+
+Parental password transitions are centralized and covered by tests for
+first-time setup, invalid/empty and wrong passwords, correct unlock, re-lock,
+password replacement and settings persistence. Wall-picture censoring and
+restoration are isolated in `Duke3DParentalLockSystem` with direct tests.
+
+Updated documentation: `DUKE3D_DEMO_PARITY_2026-12-02.md`,
+`DUKE3D_OPTIONS_PARITY_2026-12-02.md`, `DUKE3D_MENU_PARITY_2026-12-02.md`,
+`DUKE3D_MENU_IMPLEMENTATION.md` and `DUKE3D_PARITY_AUDIT.md`. The source
+checkpoint section in that handoff lists the implementation commit sequence
+and outstanding validation.
+
+Latest recorded head: `9c0c2c046a9a9feb5c7c3c1c3f4f4a9c42b0ec79`.
+The four PR Actions workflows were pending at last inspection: Linux
+`47019123029`, Windows `47019123102`, macOS `47019123042`, BSD
+`47019123056`. No local build/CTest execution or exact-head CI pass is
+claimed. The PR stays draft because renderer parity remains approximate,
+commercial LOGO.ANM and known-good DMO fixtures are unavailable for external
+verification, and larger gameplay parity gaps remain.
+
+## Game module API 6 manifest alignment — 2026-12-03 UTC
+
+The current `BuildGameApiVersion` is 6: API 5 introduced indexed palette
+drawing for LOGO.ANM, and API 6 adds `BuildDemoSystem *demos` to
+`BuildGameImports`. A final audit found all five bundled game manifest
+templates still declaring API 5, which would cause the strict loader to reject
+those modules. Duke3D, KenBuild, KenBuild fixture, SampleGame and the example
+template are now API 6. The `src/README.md` ABI section and sample manifest
+were corrected. Rebuild all bundled modules and run the module smoke tests on
+the exact latest PR head before treating this compatibility correction as
+validated.
+
+## CI-driven correction: Pause menu save slot expectation — 2026-12-03 UTC
+
+The first Linux CI run on the API-6 manifest fix compiled all tested Linux
+architectures but failed `duke3d_gameplay_tests` at a stale assertion: the
+test expected `SaveSlot` when activating the Save Game pause-menu row. The
+implemented/original flow opens the Save Game slot screen first; selecting a
+slot produces `SaveSlot`. The test was corrected to assert those two steps.
+No menu implementation change was needed. Exact-head post-fix workflows must
+finish before validation can be called green.

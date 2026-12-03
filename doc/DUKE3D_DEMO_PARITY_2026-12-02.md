@@ -1,90 +1,45 @@
-# Duke3D native demo support — 2026-12-02
+# Duke3D native DMO parity — 2026-12-03
 
-## Engine ownership
+## Format and ownership
 
-The engine-owned `BuildDemoSystem` manages two distinct formats:
+The engine-owned `BuildDemoSystem` reads and writes the original single-player Duke3D demo stream versions used by VOLUMEONE/shareware (version byte 27) and Atomic/registered v1.5 (version byte 116).
 
-- `.D3D`: NeoBuild's native input-event replay format, retained for engine
-  regression traces and deterministic input replay.
-- `.DMO`: the original Duke Nukem 3D v1.5 Atomic Edition single-player demo
-  stream. This is not a renamed `.D3D` file.
+The service is implemented in:
 
-The Options Record row and `duke_demo_record <name>` record both streams.
-They are saved under `Demos/`. `duke_demo_stop` flushes both. The Options
-row uses `menu_recording`. `duke_demo_play <name>` remains the event-replay
-command; `duke_dmo_play <name>` plays a native Atomic DMO file.
+- `src/Engine/Systems/BuildDemoSystem.h`
+- `src/Engine/Systems/BuildDemoSystem.cpp`
 
-BuildEngine keeps the demo service and filesystem alive until game modules
-have shut down, so game shutdown can flush an active recording.
+`BuildEngine` initializes and shuts down the service with the other engine modules. It exposes the service through `BuildEngineImports::demos`, and the game-module loader forwards that pointer as `BuildGameImports::demos`. Duke3D borrows the engine-owned service; it does not initialize or shut it down itself.
 
-## Atomic Edition v1.5 file layout
+The previous game-local `Duke3DDmoSystem` copy has been removed. The separate NeoBuild `.D3D` generic input-event replay implementation has also been removed entirely, including its source/header, commands, tests and CMake entries. There is no second demo format or extension fallback: native `.DMO` is the only demo recording/playback format.
 
-The writer targets `BYTEVERSION == 116`:
+## Native stream implementation
 
-- Four-byte little-endian tic count, then version byte, episode, level,
-  skill, co-op/friendly-fire flags and player count.
-- Original respawn/AI values, 16 fixed 32-byte player-name slots, autorun,
-  128-byte board filename and one aim-mode byte per player.
-- For single player, the header is 674 fixed bytes plus one aim-mode byte.
+The codec writes fields explicitly in little-endian order and does not serialize compiler structs. The supported single-player v1.5 header is 675 bytes and contains the tic count, version, episode/level/skill, game flags, single-player settings, fixed player-name storage, autorun, board name and aim mode. Each input record is 12 bytes, matching the original 32-bit Watcom record layout, including its padding.
 
-Each input record is 12 bytes in the 32-bit Watcom layout: signed angular and
-horizon bytes, signed forward and strafe shorts, two alignment bytes, and a
-32-bit action mask at offset eight. The alignment bytes are emitted as zero.
+Recording uses the original 2,520-record flush boundary. Records are compressed through the engine LZW module in bounded blocks; the writer emits the original raw-block fallback representation when it cannot use a compressed dictionary block. The reader accepts both raw fallback blocks and dictionary-coded LZW blocks, validates record counts and sizes, and rejects truncated, unsupported or trailing data. The maximum file size and frame count are bounded.
 
-The fields correspond to Atomic's `avel`, `horz`, `fvel` and `svel`.
-The latter two are already world-space X/Y movement values, not local forward
-and strafe buttons. Recording rotates local movement into the Build world
-before writing those fields; playback applies them as world movement vectors.
+The service provides a 26-tic-per-second accumulator. The Duke3D module adapts recorded angle, horizon, forward/sideways movement and action bits into its current player, weapon, inventory and interaction systems. This is an adapter to NeoBuild's gameplay simulation, not a deterministic reproduction of original Build physics, collision, weapon timing, actors, random state or multiplayer.
 
-The `bits` member is the compact 32-bit wire action mask read by `PLAYER.C`,
-not the 52-entry `FUNCTION.H` control enumeration. Single-player actions
-include Jump (bit 0), Crouch (1), Fire (2), Aim Up/Down (3/4), Run (5),
-weapon selection (8–11), Look Up/Down (13/14), Center View (18),
-Holster (19), Inventory Left (20), Quick Kick (22), Inventory Right (27),
-Turn Around (28), Open (29), Inventory (30), and Escape (31). Multiplayer
-uses part of the upper region for synchronization data and is unsupported.
+## Game integration
 
-`GAME.C` records through a 2,520-entry `RECSYNCBUFSIZ`. Each full buffer
-and the final partial buffer are separate `dfwrite` calls. Each call stores
-its first input record verbatim and byte-deltas the later records against
-their predecessor in that same call. The 16 KiB LZW work buffer splits a
-call into blocks at the 16,380-byte uncompressed limit. The engine writer
-follows those batch and block boundaries and emits the original raw-block
-fallback form (`dictionaryCount == 0`), which the v1.5 decoder supports.
-The engine reader also implements dictionary-coded LZW block decoding.
+- The Options Record row arms recording for the next level or starts/stops recording during a session.
+- `duke_dmo_record <name>` records a named native demo.
+- `duke_dmo_play <name>` plays `Demos/<name>.DMO`.
+- `duke_dmo_stop` stops native recording or playback.
+- `F12` exits explicit DMO playback.
+- The title screen attempts `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` after 45 seconds of idle time, returning to the menu when playback ends.
 
-## Playback integration
+The attract sequence is an intentional menu-background feature. The consulted v1.5 source initializes `which_demo` to zero, so automatic title playback was disabled in that original code path; do not describe the 45-second attempt as exact original behavior.
 
-The engine reads the header, validates the board filename, loads that board
-(or derives episode/level when the name is empty), applies the recorded skill
-and autorun during playback, and consumes controls at 26 tics per second.
-The game maps Atomic's action bits and world movement vectors into its
-current player and weapon systems. Recorded weapon selection, firing, open,
-jump, crouch, running and inventory actions are forwarded into those systems.
-Previous local difficulty and autorun settings are restored after the final
-tic or when playback is stopped.
+## Tests and external compatibility status
 
-This is native file-layout support and a control-stream adapter, not a claim
-that NeoBuild runs the original Build simulation. The current actor physics,
-collision, weapon state, random stream and animation timing are not guaranteed
-to reproduce an original demo exactly.
+`TestAtomicDmoFiles` covers the engine service through `BuildEngineImports`, recording and reading 2,521 frames across the 2,520-record batch boundary, v27/v116 headers, map-derived header values, tic-rate accumulation, truncated headers, unsupported versions and trailing/invalid data.
 
-## Explicit limitations
+The repository's supplied `screenshots/DUKE3D/DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` have version byte zero at offset 4. They have not been identified as v27 or v116 files and are not valid golden fixtures for the supported v1.5 codec. No external known-good v27/v116 stock demo has yet been decoded and compared. The writer/reader therefore has source-layout and internal regression coverage, but external interoperability is not fully proven.
 
-- Only single-player DMO is accepted. Multiplayer/co-op streams are rejected.
-- Automatic title-screen attract playback remains disabled. The consulted
-  v1.5 source initializes `which_demo` to zero and comments on why automatic
-  playback was disabled; playback is explicit with `duke_dmo_play <name>`.
-- The writer uses raw fallback LZW blocks for compatibility. The reader
-  supports compressed dictionary blocks, but the tests do not include an
-  external compressed stock-demo fixture.
-- The DMO round-trip regression test crosses the 2,520-tic flush boundary.
-  Tests were added but no local compile or execution was performed here, and
-  CI has not been awaited.
+Only single-player DMO is supported. Multiplayer/co-op streams are rejected. The game action bridge covers movement, view adjustment, fire, weapon selection, inventory, holster, quick kick, jetpack, turn-around and near-tag use; exact original action timing remains limited by the adapted gameplay simulation.
 
-## Licensing
+## Validation status
 
-The engine service independently implements the documented file structure
-and stream behavior. It does not copy original game source or binary demo
-assets. Refer to the original source archive's GPL terms for that third-party
-code; this implementation does not change those terms.
+The code and tests have been pushed on PR #23. Check the exact current head's Linux, Windows, macOS and BSD CI runs before treating the latest changes as validated. No local build or CTest run is claimed for the current branch because this session could not obtain a working repository checkout for local compilation.

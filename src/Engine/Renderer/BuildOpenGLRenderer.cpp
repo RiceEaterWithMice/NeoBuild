@@ -1880,6 +1880,56 @@ bool BuildOpenGLRenderer::RenderOverlays(
             glDisable(GL_SCISSOR_TEST);
         }
 
+        if (command.type == BuildOverlayType::IndexedImage)
+        {
+            if (command.imageWidth == 0 || command.imageHeight == 0 ||
+                static_cast<std::uint64_t>(command.imageWidth) * command.imageHeight !=
+                    command.imagePixels.size())
+                continue;
+
+            std::vector<std::uint8_t> rgba(command.imagePixels.size() * 4u);
+            for (std::size_t pixel = 0; pixel < command.imagePixels.size(); ++pixel)
+            {
+                const std::size_t paletteOffset =
+                    static_cast<std::size_t>(command.imagePixels[pixel]) * 3u;
+                for (std::size_t channel = 0; channel < 3; ++channel)
+                {
+                    const unsigned int value = command.imagePalette[paletteOffset + channel];
+                    rgba[pixel * 4u + channel] = static_cast<std::uint8_t>(
+                        std::min(value <= 63u ? value * 4u : value, 255u));
+                }
+                rgba[pixel * 4u + 3u] = 255u;
+            }
+
+            GLuint imageTexture = 0;
+            glGenTextures(1, &imageTexture);
+            if (imageTexture == 0) continue;
+            glBindTexture(GL_TEXTURE_2D, imageTexture);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
+                static_cast<GLsizei>(command.imageWidth),
+                static_cast<GLsizei>(command.imageHeight), 0,
+                GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+            glEnable(GL_TEXTURE_2D);
+            glDisable(GL_ALPHA_TEST);
+            glDisable(GL_BLEND);
+            glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+            glBegin(GL_QUADS);
+            for (const BuildOverlayVertex &vertex : command.vertices)
+            {
+                glTexCoord2f(vertex.u, vertex.v);
+                glVertex2f(vertex.x, vertex.y);
+            }
+            glEnd();
+            glDisable(GL_TEXTURE_2D);
+            glDeleteTextures(1, &imageTexture);
+            continue;
+        }
+
         if (command.type == BuildOverlayType::Line)
         {
             const std::array<std::uint8_t, 768> *lookup = imports_ && imports_->palette

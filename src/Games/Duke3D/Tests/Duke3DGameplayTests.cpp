@@ -10,13 +10,14 @@
 #include "../Gameplay/Duke3DEpisodeSystem.h"
 #include "../Gameplay/Duke3DGameFlow.h"
 #include "../Gameplay/Duke3DSettings.h"
+#include "../Gameplay/Duke3DParentalLockSystem.h"
 #include "../Gameplay/Duke3DMenuSystem.h"
 #include "../Gameplay/Duke3DScriptRuntime.h"
 #include "../Gameplay/Duke3DSaveSystem.h"
 #include "../Gameplay/Duke3DSaveSlots.h"
 #include "../Gameplay/Duke3DSpawnRules.h"
 #include "../Gameplay/Duke3DMapEventSystem.h"
-#include "../Gameplay/Duke3DReplaySystem.h"
+#include <Systems/BuildDemoSystem.h>
 #include <Core/BuildEngine.h>
 
 #include <cstdlib>
@@ -45,6 +46,7 @@ static BuildGameImports MakeGameImports(const BuildEngineImports &engine)
     imports.input = engine.input;
     imports.console = engine.console;
     imports.audio = engine.audio;
+    imports.demos = engine.demos;
     return imports;
 }
 
@@ -210,6 +212,33 @@ static void TestPlayerMovement()
     player.FixedUpdate(0.1);
     Require(player.GetDamageFlashAlpha() < 0.5f,
             "damage feedback fades over time");
+
+    const auto press = [&player](BuildKey key)
+    {
+        BuildInputEvent event;
+        event.type = BuildInputEventType::KeyDown;
+        event.key = key;
+        player.HandleInput(event);
+    };
+    press(BuildKey::Space);
+    press(BuildKey::PageUp);
+    press(BuildKey::I);
+    press(BuildKey::Home);
+    press(BuildKey::H);
+    press(BuildKey::B);
+    press(BuildKey::K);
+    press(BuildKey::J);
+    press(BuildKey::N);
+    press(BuildKey::Backspace);
+    press(BuildKey::E);
+    press(BuildKey::V);
+    const std::uint32_t dmoActions = player.GetDmoActionBits(true);
+    const std::uint32_t expectedDmoActions =
+        (1u << 0) | (1u << 2) | (1u << 3) | (1u << 13) | (1u << 18) |
+        (1u << 19) | (1u << 20) | (1u << 22) | (1u << 25) | (1u << 27) |
+        (1u << 28) | (1u << 29) | (1u << 30);
+    Require((dmoActions & expectedDmoActions) == expectedDmoActions,
+            "player controls serialize the original DMO action-mask bit positions");
 
     player.Shutdown();
     engine.Shutdown();
@@ -385,6 +414,13 @@ static void TestActorsWeaponsAndPickups()
                 player.GetState().HasKeycard(Duke3DKeycard::Blue) &&
                 player.GetState().HasKeycard(Duke3DKeycard::Yellow),
             "Duke3D access-card palettes select all three keycard colors");
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::Steroids, 1);
+    Require(player.CycleInventoryItem(true) &&
+                player.GetSelectedInventoryItem() == Duke3DInventoryItem::Steroids,
+            "DMO inventory-left action cycles backward through available items");
+    Require(player.CycleInventoryItem(false) &&
+                player.GetSelectedInventoryItem() == Duke3DInventoryItem::Medkit,
+            "DMO inventory-right action cycles forward through available items");
 
     Duke3DWeaponSystem weapons;
     Require(weapons.Initialize(imports, player, actors), "weapon system initializes");
@@ -400,6 +436,17 @@ static void TestActorsWeaponsAndPickups()
             "pistol shot spends one bullet after the built-in battery ammo pickup");
     Require(actors.GetHealth(static_cast<std::size_t>(enemyIndex)) == 20,
             "pistol ray hit damages the registered actor");
+    Require(weapons.GetHudTile() >= 0 && !weapons.IsHolstered(),
+            "weapon viewmodel starts visible");
+    weapons.ToggleHolster();
+    Require(weapons.IsHolstered() && weapons.GetHudTile() == -1,
+            "holster action hides the weapon viewmodel");
+    weapons.ClearFireInput();
+    Require(weapons.IsHolstered(),
+            "clearing held fire input does not undo the holster state");
+    weapons.ToggleHolster();
+    Require(!weapons.IsHolstered() && weapons.GetHudTile() >= 0,
+            "holster action restores the current weapon viewmodel");
 
     Require(actors.ApplyDamage(static_cast<std::size_t>(enemyIndex), 20),
             "actor accepts a final damage hit");
@@ -1198,6 +1245,48 @@ static void TestPlayerSettingsControls()
     engine.Shutdown();
 }
 
+static void TestParentalLockWallFiltering()
+{
+    BuildWorld world;
+    world.walls.resize(5);
+    world.walls[0].texture = 1280;
+    world.walls[1].texture = 1289;
+    world.walls[2].texture = 1298;
+    world.walls[3].texture = 1293;
+    world.walls[4].texture = 268;
+
+    Duke3DParentalLockSystem parentalLock;
+    parentalLock.Apply(world, true);
+    Require(world.walls[0].texture == 1293 &&
+                world.walls[1].texture == 268 &&
+                world.walls[2].texture == 268 &&
+                world.walls[3].texture == 1293 &&
+                world.walls[4].texture == 268,
+            "Adult Mode substitutes only the three interactive female-picture wall tiles");
+    parentalLock.Apply(world, true);
+    Require(world.walls[0].texture == 1293 &&
+                world.walls[1].texture == 268 &&
+                world.walls[2].texture == 268,
+            "applying the Adult Mode wall filter repeatedly is idempotent");
+    parentalLock.Apply(world, false);
+    Require(world.walls[0].texture == 1280 &&
+                world.walls[1].texture == 1289 &&
+                world.walls[2].texture == 1298 &&
+                world.walls[3].texture == 1293 &&
+                world.walls[4].texture == 268,
+            "unlocking restores original wall tiles and preserves pre-censored artwork");
+
+    parentalLock.Apply(world, true);
+    parentalLock.Reset();
+    world.walls.clear();
+    world.walls.resize(1);
+    world.walls[0].texture = 1289;
+    parentalLock.Apply(world, true);
+    parentalLock.Apply(world, false);
+    Require(world.walls[0].texture == 1289,
+            "resetting the wall filter between maps prevents stale wall-index restoration");
+}
+
 static void TestGameFlowAndMenu()
 {
     Duke3DGameFlow flow;
@@ -1230,7 +1319,7 @@ static void TestGameFlowAndMenu()
         "detail_high 0\nshadows_enabled 0\nscreen_tilting 2\n"
         "screen_size 48\nbrightness 40\nsound_enabled 0\nmusic_enabled 0\n"
         "sound_volume 128\nmusic_volume 96\nduke_talk_enabled 0\n"
-        "ambience_enabled 0\nreverse_stereo 1\nparental_lock 1\n", &error),
+        "ambience_enabled 0\nreverse_stereo 1\nparental_lock 1\nparental_password hunter2\n", &error),
         "player and audio/video settings parse");
     Require(settings.mouseSensitivity == 3.5 && settings.invertMouse && settings.alwaysRun &&
                 !settings.detailHigh && !settings.shadowsEnabled &&
@@ -1239,9 +1328,12 @@ static void TestGameFlowAndMenu()
                 !settings.musicEnabled && settings.soundVolume == 128 &&
                 settings.musicVolume == 96 && !settings.dukeTalkEnabled &&
                 !settings.ambienceEnabled && settings.reverseStereo &&
-                settings.parentalLock,
-            "all original Options and Sounds controls load into runtime settings");
+                settings.parentalLock && settings.parentalPassword == "hunter2",
+            "all original Options and Sounds controls and parental password load into runtime settings");
     const std::string savedSettings = settings.ToText();
+    Require(savedSettings.find("parental_password hunter2\n") != std::string::npos &&
+                savedSettings.find("parental_password hunter2\\n") == std::string::npos,
+            "parental password serialization writes a single newline terminator");
     Duke3DSettings loadedSettings;
     Require(loadedSettings.LoadFromText(savedSettings, &error),
             "player settings can be serialized and read again");
@@ -1261,14 +1353,65 @@ static void TestGameFlowAndMenu()
                 loadedSettings.ambienceEnabled == settings.ambienceEnabled &&
                 loadedSettings.reverseStereo == settings.reverseStereo &&
                 loadedSettings.parentalLock == settings.parentalLock &&
+                loadedSettings.parentalPassword == settings.parentalPassword &&
                 !loadedSettings.recordingDemo,
             "all persistent audio/video settings round trip without persisting live recording state");
+    Duke3DSettings parentalSettings;
+    parentalSettings.parentalLock = true;
+    Require(parentalSettings.SubmitParentalPassword("") ==
+                Duke3DSettings::ParentalPasswordResult::Empty,
+            "empty parental passwords are rejected");
+    Require(parentalSettings.SubmitParentalPassword("bad password") ==
+                Duke3DSettings::ParentalPasswordResult::Invalid &&
+                parentalSettings.SubmitParentalPassword(std::string(20, 'x')) ==
+                Duke3DSettings::ParentalPasswordResult::Invalid,
+            "password setup rejects spaces and values longer than nineteen characters");
+    Require(parentalSettings.SubmitParentalPassword("hunter2") ==
+                Duke3DSettings::ParentalPasswordResult::Stored &&
+                parentalSettings.parentalLock &&
+                parentalSettings.parentalPassword == "hunter2",
+            "first-time password setup stores the password without disabling an active lock");
+    Require(parentalSettings.SubmitParentalPassword("wrong") ==
+                Duke3DSettings::ParentalPasswordResult::Incorrect &&
+                parentalSettings.parentalLock &&
+                parentalSettings.parentalPassword == "hunter2",
+            "a wrong password leaves Adult Mode locked and preserves the saved password");
+    Require(parentalSettings.SubmitParentalPassword("hunter2") ==
+                Duke3DSettings::ParentalPasswordResult::Unlocked &&
+                !parentalSettings.parentalLock,
+            "the correct password unlocks Adult Mode");
+    parentalSettings.parentalLock = true;
+    Require(parentalSettings.SubmitParentalPassword("hunter2") ==
+                Duke3DSettings::ParentalPasswordResult::Unlocked &&
+                !parentalSettings.parentalLock,
+            "the existing password can re-unlock a re-locked game");
+    Require(parentalSettings.SubmitParentalPassword("newpass") ==
+                Duke3DSettings::ParentalPasswordResult::Stored &&
+                parentalSettings.parentalPassword == "newpass" &&
+                !parentalSettings.parentalLock,
+            "an unlocked game can change its existing password");
+    parentalSettings.parentalLock = true;
+    Require(parentalSettings.SubmitParentalPassword("hunter2") ==
+                Duke3DSettings::ParentalPasswordResult::Incorrect &&
+                parentalSettings.parentalLock,
+            "the previous password no longer unlocks Adult Mode after a password change");
+    Require(parentalSettings.SubmitParentalPassword("newpass") ==
+                Duke3DSettings::ParentalPasswordResult::Unlocked &&
+                !parentalSettings.parentalLock,
+            "the replacement password unlocks Adult Mode");
+    Duke3DSettings persistedParentalSettings;
+    Require(persistedParentalSettings.LoadFromText(parentalSettings.ToText(), &error) &&
+                persistedParentalSettings.parentalPassword == "newpass" &&
+                !persistedParentalSettings.parentalLock,
+            "password changes and unlock state persist through DUKE3D.CFG");
+
     Require(!loadedSettings.LoadFromText("mouse_sensitivity 99\n", &error) &&
                 !loadedSettings.LoadFromText("screen_size 65\n", &error) &&
                 !loadedSettings.LoadFromText("brightness 64\n", &error) &&
                 !loadedSettings.LoadFromText("screen_tilting 3\n", &error) &&
-                !loadedSettings.LoadFromText("sound_volume 300\n", &error),
-            "settings reject values outside their safe ranges");
+                !loadedSettings.LoadFromText("sound_volume 300\n", &error) &&
+                !loadedSettings.LoadFromText("parental_password " + std::string(20, 'x') + "\n", &error),
+            "settings reject values outside their safe ranges, including oversized parental passwords");
 
     Duke3DMenuSystem menu;
     menu.SetSharewareEdition(true);
@@ -1424,8 +1567,57 @@ static void TestGameFlowAndMenu()
     menu.HandleInput(enter);
     Require(menu.GetScreen() == Duke3DMenuSystem::Screen::ParentalLock,
             "the Parental Lock row opens its dedicated page");
+    menu.SetParentalLockState(false, false);
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::ToggleParentalLock,
-            "Parental Lock can be toggled");
+            "Adult Mode can be enabled before a password has been configured");
+    menu.SetParentalLockState(true, false);
+    menu.HandleInput(down);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::ParentalPassword,
+            "Enter Password opens first-time password setup");
+    BuildInputEvent passwordText;
+    passwordText.type = BuildInputEventType::TextInput;
+    passwordText.text[0] = 'h';
+    passwordText.text[1] = 'u';
+    passwordText.text[2] = 'n';
+    passwordText.text[3] = 't';
+    passwordText.text[4] = 'e';
+    passwordText.text[5] = 'r';
+    passwordText.text[6] = '2';
+    passwordText.text[7] = '\0';
+    Require(menu.HandleInput(passwordText) == Duke3DMenuSystem::Action::None &&
+                menu.GetPasswordInput() == "hunter2",
+            "password text input accepts printable characters and stops at the NUL terminator");
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::SubmitParentalPassword,
+            "Enter submits first-time parental password setup");
+    menu.FinishPasswordEntry();
+    menu.SetParentalLockState(true, true);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::ParentalLock,
+            "password setup returns to the Adult Mode page");
+    menu.HandleInput(optionsHome);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::ParentalPassword,
+            "turning Adult Mode off with a password configured requests the password challenge");
+    passwordText.text[0] = 'w';
+    passwordText.text[1] = 'r';
+    passwordText.text[2] = 'o';
+    passwordText.text[3] = 'n';
+    passwordText.text[4] = 'g';
+    passwordText.text[5] = '\0';
+    Require(menu.HandleInput(passwordText) == Duke3DMenuSystem::Action::None &&
+                menu.GetPasswordInput() == "wrong",
+            "password challenge accepts a candidate for verification");
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::SubmitParentalPassword,
+            "password challenge submits the candidate for game-side verification");
+    menu.FinishPasswordEntry();
+    menu.SetParentalLockState(true, true);
+    menu.HandleInput(optionsHome);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::ParentalPassword,
+            "Adult Mode remains locked until the candidate has been verified");
+    menu.HandleInput(optionsEscape);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::ParentalLock,
+            "Escape cancels password entry without leaving the Parental Lock page");
     menu.HandleInput(optionsEscape);
     Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Options,
             "Escape returns from Parental Lock to Options");
@@ -1550,8 +1742,11 @@ static void TestGameFlowAndMenu()
             "backing out of episode selection returns to the in-game menu");
     menu.HandleInput(down);
     Require(menu.GetSelection() == 1, "in-game menu moves from New Game to Save Game");
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::SaveGame,
+            "the second in-game menu action opens the Save Game slot screen");
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::SaveSlot,
-            "the original in-game menu exposes Save Game as its second action");
+            "the first Save Game slot returns the save action");
     menu.HandleInput(escape);
     Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Pause,
             "backing out of Save Game returns to the in-game menu");
@@ -1694,66 +1889,173 @@ static void TestWeaponVisualDefinitions()
     std::filesystem::remove_all(contentDirectory, error);
 }
 
-static void TestInputReplay()
+static void TestAtomicDmoFiles()
 {
     BuildEngine engine;
     Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
-    Require(engine.Initialize(), "engine initializes for replay test");
+    Require(engine.Initialize(), "engine initializes for Atomic DMO test");
     const BuildGameImports imports = MakeGameImports(engine.GetImports());
-    Duke3DReplaySystem replay;
-    Require(replay.Initialize(imports), "replay system initializes");
-    Require(replay.BeginRecording("E1L1.MAP"), "replay recording starts for a map");
 
-    BuildInputEvent moveForward;
-    moveForward.type = BuildInputEventType::KeyDown;
-    moveForward.key = BuildKey::W;
-    replay.RecordInput(moveForward);
-    replay.AdvanceFrame();
+    BuildDmoHeader header;
+    Require(BuildDemoSystem::MakeHeaderForMap("E1L1.MAP", 2, header),
+            "stock episode map produces an Atomic DMO header");
+    Require(header.volumeNumber == 0 && header.levelNumber == 0 &&
+                header.playerSkill == 2 && header.boardName.empty(),
+            "stock map metadata uses the original volume and level fields");
+    BuildDmoHeader secretLevelHeader;
+    Require(BuildDemoSystem::MakeHeaderForMap("E4L11.MAP", 3, secretLevelHeader) &&
+                secretLevelHeader.volumeNumber == 3 &&
+                secretLevelHeader.levelNumber == 10 &&
+                secretLevelHeader.boardName.empty(),
+            "two-digit secret levels use original DMO volume and level fields");
 
-    BuildInputEvent mouseLook;
-    mouseLook.type = BuildInputEventType::MouseMoved;
-    mouseLook.deltaX = 14;
-    mouseLook.deltaY = -3;
-    replay.RecordInput(mouseLook);
-    replay.AdvanceFrame();
+    BuildDemoSystem *dmo = imports.demos;
+    Require(dmo != nullptr && dmo->GetMode() == BuildDemoSystem::Mode::Idle,
+            "game imports expose the initialized engine-owned demo service");
+    std::string error;
+    Require(dmo->BeginRecording(header, &error), "Atomic DMO recording starts");
+    const std::filesystem::path emptyPath =
+        std::filesystem::temp_directory_path() / "duke3d_empty.DMO";
+    Require(!dmo->EndRecording(emptyPath.string(), &error) &&
+                dmo->GetMode() == BuildDemoSystem::Mode::Recording,
+            "empty recordings are rejected without writing an invalid DMO file");
+    dmo->Stop();
+    Require(!BuildDemoSystem::MakeHeaderForMap("E1L1.MAP", 4, secretLevelHeader),
+            "DMO header rejects unsupported difficulty values");
+    Require(dmo->BeginRecording(header, &error), "Atomic DMO recording restarts after empty rejection");
+    constexpr std::size_t FrameCount = BuildDemoSystem::RecordsPerBatch + 1;
+    for (std::size_t frame = 0; frame < FrameCount; ++frame)
+    {
+        BuildDmoInput input;
+        input.angle = static_cast<std::int8_t>(static_cast<int>(frame % 80) - 40);
+        input.horizon = static_cast<std::int8_t>(static_cast<int>(frame % 40) - 20);
+        input.forward = frame % 2 == 0 ? 1200 : -1200;
+        input.sideways = static_cast<std::int16_t>(static_cast<int>(frame % 200) - 100);
+        input.bits = 1u << static_cast<unsigned int>(frame % 32);
+        Require(dmo->RecordFrame(input), "Atomic DMO accepts each bounded input record");
+    }
 
     const std::filesystem::path path =
-        std::filesystem::temp_directory_path() / "duke3d_replay_test.D3D";
-    std::string error;
-    Require(replay.EndRecording(path.string(), &error), "replay recording is saved");
-    Require(replay.GetMode() == Duke3DReplaySystem::Mode::Idle,
-            "replay returns to idle after saving");
+        std::filesystem::temp_directory_path() / "duke3d_atomic_v1_5_test.DMO";
+    Require(dmo->EndRecording(path.string(), &error),
+            "Atomic DMO recording writes a native DMO file");
+    Require(dmo->GetMode() == BuildDemoSystem::Mode::Idle,
+            "Atomic DMO returns to idle after writing");
 
-    Require(replay.BeginPlayback(path.string(), "e1l1.map", &error),
-            "replay loads with a case-insensitive map match");
-    auto firstFrame = replay.ConsumeCurrentFrame();
-    Require(firstFrame.size() == 1 && firstFrame[0].type == BuildInputEventType::KeyDown &&
-                firstFrame[0].key == BuildKey::W,
-            "replay restores the first frame input");
-    replay.AdvanceFrame();
-    auto secondFrame = replay.ConsumeCurrentFrame();
-    Require(secondFrame.size() == 1 &&
-                secondFrame[0].type == BuildInputEventType::MouseMoved &&
-                secondFrame[0].deltaX == 14 && secondFrame[0].deltaY == -3,
-            "replay restores mouse movement on its recorded frame");
+    std::vector<std::uint8_t> bytes;
+    Require(imports.fileSystem->ReadFile(path.string(), bytes) &&
+                bytes.size() > 675 + FrameCount * BuildDemoSystem::RecordSize / 2,
+            "written DMO has a full header and compressed record payload");
+    const std::uint32_t ticCount = static_cast<std::uint32_t>(bytes[0]) |
+        (static_cast<std::uint32_t>(bytes[1]) << 8) |
+        (static_cast<std::uint32_t>(bytes[2]) << 16) |
+        (static_cast<std::uint32_t>(bytes[3]) << 24);
+    Require(ticCount == FrameCount && bytes[4] == BuildDemoSystem::AtomicVersion,
+            "DMO header contains the original 32-bit tic count and version 116");
+    Require(bytes[5] == 0 && bytes[6] == 0 && bytes[7] == 2 &&
+                bytes[10] == 1 && bytes[11] == 0 && bytes[546] == 0,
+            "DMO header stores episode, level, skill, single-player count and empty stock board name");
 
-    replay.Stop();
-    Require(!replay.BeginPlayback(path.string(), "OTHER.MAP", &error),
-            "replay rejects a different starting map");
-    std::vector<std::uint8_t> damagedReplay;
-    Require(imports.fileSystem->ReadFile(path, damagedReplay) && damagedReplay.size() > 20,
-            "saved replay can be read for the corruption test");
-    damagedReplay[12] ^= 0x10u;
-    const std::filesystem::path damagedPath =
-        std::filesystem::temp_directory_path() / "duke3d_replay_damaged.D3D";
-    Require(imports.fileSystem->WriteFile(damagedPath, damagedReplay),
-            "damaged replay test file is written");
-    Require(!replay.BeginPlayback(damagedPath.string(), "E1L1.MAP", &error),
-            "replay rejects a file with a broken checksum");
+    Require(dmo->BeginPlayback(path.string(), &error),
+            "Atomic DMO reader opens a file produced by the native writer");
+    Require(dmo->GetHeader().playerCount == 1 &&
+                dmo->GetStartingMap() == "E1L1.MAP" &&
+                dmo->GetFrameCount() == FrameCount,
+            "DMO reader restores the stock map metadata and exact frame count");
+    for (std::size_t frame = 0; frame < FrameCount; ++frame)
+    {
+        BuildDmoInput input;
+        Require(dmo->ConsumeFrame(input), "DMO playback supplies every frame");
+        Require(input.angle == static_cast<std::int8_t>(static_cast<int>(frame % 80) - 40) &&
+                    input.horizon == static_cast<std::int8_t>(static_cast<int>(frame % 40) - 20) &&
+                    input.forward == (frame % 2 == 0 ? 1200 : -1200) &&
+                    input.sideways == static_cast<std::int16_t>(static_cast<int>(frame % 200) - 100) &&
+                    input.bits == (1u << static_cast<unsigned int>(frame % 32)),
+                "DMO reader restores the exact 12-byte input record");
+    }
+    Require(dmo->GetMode() == BuildDemoSystem::Mode::Idle,
+            "DMO playback returns to idle after the last tic");
+
+    Require(dmo->BeginRecording(header, &error),
+            "Atomic DMO time-sampled recording starts");
+    BuildDmoInput fixedRateInput;
+    fixedRateInput.angle = 16;
+    fixedRateInput.horizon = -4;
+    fixedRateInput.forward = 40;
+    fixedRateInput.sideways = -12;
+    fixedRateInput.bits = 1u << 5;
+    for (int index = 0; index < 60; ++index)
+        Require(dmo->RecordTimeStep(1.0 / 60.0, fixedRateInput),
+                "60 Hz engine updates can be accumulated into 26 Hz DMO tics");
+    Require(dmo->GetFrameCount() == 26,
+            "one second of 60 Hz simulation produces exactly 26 original DMO tics");
+    const std::filesystem::path sampledPath =
+        std::filesystem::temp_directory_path() / "duke3d_atomic_sampled.DMO";
+    Require(dmo->EndRecording(sampledPath.string(), &error),
+            "time-sampled DMO recording is written");
+    Require(dmo->BeginPlayback(sampledPath.string(), &error),
+            "time-sampled DMO playback is opened");
+    for (int index = 0; index < 60; ++index)
+    {
+        BuildDmoInput input;
+        Require(dmo->AdvancePlaybackTime(1.0 / 60.0, input),
+                "60 Hz playback clock supplies the current 26 Hz DMO tic");
+        Require(input.angle == 16 && input.horizon == -4 &&
+                    input.forward == 40 && input.sideways == -12 &&
+                    input.bits == (1u << 5),
+                "time-sampled playback preserves the current DMO tic until its 26 Hz boundary");
+    }
+    Require(dmo->GetMode() == BuildDemoSystem::Mode::Idle &&
+                dmo->GetPlaybackPosition() == 26,
+            "one second of 60 Hz playback consumes exactly 26 DMO tics");
+
+    BuildDmoHeader sharewareHeader = header;
+    sharewareHeader.version = BuildDemoSystem::SharewareVersion;
+    Require(dmo->BeginRecording(sharewareHeader, &error),
+            "shareware version-27 DMO recording starts");
+    BuildDmoInput sharewareInput;
+    sharewareInput.forward = 40;
+    sharewareInput.bits = 1u << 2;
+    Require(dmo->RecordFrame(sharewareInput),
+            "shareware DMO accepts a single input record");
+    const std::filesystem::path sharewarePath =
+        std::filesystem::temp_directory_path() / "duke3d_shareware_v27.DMO";
+    Require(dmo->EndRecording(sharewarePath.string(), &error),
+            "shareware version-27 DMO file is written");
+    Require(dmo->BeginPlayback(sharewarePath.string(), &error) &&
+                dmo->GetHeader().version == BuildDemoSystem::SharewareVersion,
+            "DMO reader supports the original VOLUMEONE version byte 27");
+    BuildDmoInput sharewareRead;
+    Require(dmo->ConsumeFrame(sharewareRead) && sharewareRead.forward == 40 &&
+                sharewareRead.bits == (1u << 2),
+            "shareware DMO preserves its input record");
+    dmo->Stop();
+
+    std::vector<std::uint8_t> incompatible = bytes;
+    incompatible[4] = 0;
+    const std::filesystem::path incompatiblePath =
+        std::filesystem::temp_directory_path() / "duke3d_old_version.DMO";
+    Require(imports.fileSystem->WriteFile(incompatiblePath.string(), incompatible),
+            "incompatible DMO fixture is written");
+    Require(!dmo->BeginPlayback(incompatiblePath.string(), &error) &&
+                error.find("version 0") != std::string::npos,
+            "Atomic DMO reader rejects version-zero demos instead of misreading their different header");
+
+    std::vector<std::uint8_t> truncated(bytes.begin(), bytes.begin() + 100);
+    const std::filesystem::path truncatedPath =
+        std::filesystem::temp_directory_path() / "duke3d_truncated.DMO";
+    Require(imports.fileSystem->WriteFile(truncatedPath.string(), truncated),
+            "truncated DMO fixture is written");
+    Require(!dmo->BeginPlayback(truncatedPath.string(), &error),
+            "Atomic DMO reader rejects a truncated header");
+
     std::error_code removeError;
     std::filesystem::remove(path, removeError);
-    std::filesystem::remove(damagedPath, removeError);
-    replay.Shutdown();
+    std::filesystem::remove(emptyPath, removeError);
+    std::filesystem::remove(incompatiblePath, removeError);
+    std::filesystem::remove(truncatedPath, removeError);
+    std::filesystem::remove(sampledPath, removeError);
+    std::filesystem::remove(sharewarePath, removeError);
     engine.Shutdown();
 }
 
@@ -2095,10 +2397,11 @@ int main()
     TestWorldObjectsAndKeycards();
     TestEpisodeProgression();
     TestPlayerSettingsControls();
+    TestParentalLockWallFiltering();
     TestGameFlowAndMenu();
     TestEnemyProjectiles();
     TestWeaponVisualDefinitions();
-    TestInputReplay();
+    TestAtomicDmoFiles();
     TestSaveSlots();
     TestSaveAndLoad();
     std::cout << "Duke3D gameplay tests passed\n";

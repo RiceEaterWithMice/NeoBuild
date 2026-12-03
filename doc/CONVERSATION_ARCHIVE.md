@@ -346,3 +346,79 @@ The existing audio test's early return when the synthesizer was unavailable had 
 FreeBSD ARM64 also lacked `pkgconf` and FluidSynth in its package preparation step. Both dependencies were added.
 
 The work was placed on branch `fix/fluidsynth-init-and-bsd-arm64` for PR #21. The fix is not considered validated until all platform workflow jobs pass on the exact PR head. See [FLUIDESYNTH_CI_FIX_2026-12-02.md](FLUIDESYNTH_CI_FIX_2026-12-02.md) for the detailed failure evidence and workflow run links.
+
+
+## Duke3D source parity follow-up — 2026-12-02
+
+The user requested a new PR implementing the remaining source-level differences identified against the Duke3D v1.5 Atomic Edition source archive: real Parental Lock password entry/unlock; native .DMO recording instead of only the custom .D3D event format; closing the remaining original Build renderer gaps; and native DMO attract/registered-Atomic LOGO.ANM playback.
+
+The work began on a new branch stacked on the then-current PR #22 head:
+- Source branch: fix/duke3d-menu-parity, starting SHA 04f778e3c11f8eeb7359a95ae6929c67cee12db5.
+- Follow-up branch: fix/duke3d-source-parity-followup.
+- Pushed pre-checkpoint code head: 5c89dea2d9be30b43c41c15d7f62b49e5bc03fd3.
+
+The current branch includes an initial parental password/menu/wall-filter implementation, attempted FluidSynth CI repairs for macOS ARM64 and Linux ARM32, and manifest API-version reversions. It is not validated and must not be merged.
+
+The user then interrupted to explicitly request that the current work be pushed and all memory recorded in doc/ before continuing. The implementation notes, exact commit list, CI job IDs and symptoms, source references, discovered code defects, DMO documentation/code discrepancy, and continuation checklist are preserved in doc/DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md. This file is the primary continuation handoff for the follow-up.
+
+Do not treat the old DMO parity note as proof of implementation. The inspected Duke3DReplaySystem.cpp writes custom D3RP replay data; the current branch tree/search did not reveal the claimed engine-owned BuildDemoSystem. The supplied sample DMO files have version byte 0, while the v1.5 Atomic source uses BYTEVERSION == 116; sample provenance needs to be identified. Original ANIMLIB.C/H was inspected for the bounds-checked ANM decoder design, but registered/Atomic LOGO.ANM decoding remains unimplemented.
+
+Validation must happen after fixes on the exact new branch/PR head. No post-fix CI pass or local build/test has been claimed at this point.
+## LOGO.ANM and game API 5 follow-up — 2026-12-03
+
+PR #23 now has a bounds-checked ANM decoder, an indexed-image view/renderer path, registered/Atomic LOGO.ANM loading/playback, synthetic module smoke fixtures and a deliberate game SDK API 5 bump. Shareware continues through the ART intro. The title music/ART sequence begins after the ANM completes, is skipped, or fails.
+
+The new indexed image interface adds a virtual method to BuildGameView, so the game-module API has been explicitly raised to 5, the five bundled module manifest templates were updated, the smoke manifests derive their API version from the SDK constant, and the runtime reports API 5. This replaces the initial temporary decision to revert manifests to API 4; that earlier was incorrect once the vtable extension was chosen.
+
+ANM tests use synthetic indexed frames and test LPF/ANIM header validation, large-page bounds, palette BGR-to-RGB conversion, Run/Skip/Dump full-frame runs and deltas, backwards seeking and malformed/truncated data. No original commercial LOGO.ANM data was copied into the repository.
+
+The renderer details called out by the user are not yet pixel-identical. Detail, floor shadows, viewport/status-bar composition and camera roll are still approximations; these need matched original-executable captures and a focused port of original Build/Duke source semantics. Do not mark renderer 1:1.
+
+PR #23 remains a draft. Recheck exact current head CI for Linux, Windows, macOS and BSD after these commits. Do not claim green or merge until all expected jobs complete successfully on the same head.
+## PR #23 continuation — engine DMO consolidation and .D3D removal — 2026-12-03 UTC
+
+**User request**
+
+The user asked to finish PR #23 after reading the complete `doc/` handoff. The ongoing requirements from the preceding PR work include removing the old `.D3D` replay path entirely and moving the native demo implementation into the engine.
+
+**Work completed on `fix/duke3d-source-parity-followup`**
+
+- Fixed the cross-platform compile blocker where `BuildEngine.cpp` assigned `exports_.demos` even though the host-facing export struct has no such member. The engine retains `imports_.demos` and passes it through `BuildGameImports`.
+- Removed the duplicate Duke3D-local DMO codec; Duke3D borrows the engine's `BuildDemoSystem`.
+- Updated `Duke3DPlayerController` to use engine `BuildDmoInput`.
+- Centralized parental password state transitions and added tests for first-time setup, invalid/empty input, wrong/correct password, re-lock, replacement password and persistence.
+- Extracted wall art substitution/restoration into `Duke3DParentalLockSystem`; added tests for the three known wall tiles, repeat application, unlock restoration and map reset.
+- Deleted `Duke3DReplaySystem.h/.cpp`, all game references/hooks, `duke_demo_*` commands, CMake entries and input-replay tests. There is no `.D3D` implementation left in the Duke3D source/build/tests; native `.DMO` is the sole format.
+- Kept the engine DMO service responsible for v27/v116 single-player header/record serialization, 2,520-record block handling, LZW compression/decompression and 26 Hz playback/recording time.
+- Updated source README and parity/menu/options/DMO documentation. This corrects stale statements that claimed two formats, a game-local codec, or missing LOGO.ANM integration.
+
+**Important limits**
+
+The DMO stream is adapted into NeoBuild's current gameplay simulation, not deterministic original-Build simulation; only single-player is supported. The supplied repository demos have version byte zero and are not known-good v27/v116 fixtures, so external stock-demo compatibility remains unproven. LOGO.ANM has synthetic registered/Atomic smoke fixtures, but no commercial binary is present for visual validation. Adult Mode covers the original three known interactive wall-picture tiles and flagged sounds, not every adult graphic/animation/script. Renderer detail, floor shadows, status-bar/viewport composition and camera roll remain approximations; broad gameplay parity gaps remain.
+
+**Validation**
+
+The branch head recorded while updating this archive was `83d80d913c0a45997ac2c8f3e588f119f0a9ae3f`. The PR remains a draft. GitHub Actions must be checked on the exact latest pushed head; earlier head workflows were pending at their last inspection. No local compile/CTest result is claimed because the local checkout could not resolve github.com. Do not mark ready or merge until exact-head CI and the remaining external/renderer validation are addressed.
+
+## PR #23 API-6 manifest alignment — 2026-12-03 UTC
+
+The final SDK review found `BuildGameApiVersion == 6`, while the five bundled
+module manifest templates still declared API 5. API 5 introduced indexed
+palette drawing for LOGO.ANM; API 6 adds `BuildDemoSystem *demos` to
+`BuildGameImports`. Since the runtime strictly compares manifest and module
+versions with the SDK, stale templates would prevent the bundled modules from
+loading. All five templates (Duke3D, KenBuild, KenBuild test fixture,
+SampleGame and example template) have been updated to API 6, and the source
+README API note and manifest example have been corrected. Exact-head module
+builds and smoke tests are still required to validate this change.
+
+## PR #23 CI-discovered pause-menu assertion correction — 2026-12-03 UTC
+
+On the API-6-corrected PR head, Linux builds completed but the gameplay test
+failed because it expected the Save Game pause-menu row to return
+`Action::SaveSlot` immediately. The correct behavior is a two-step flow:
+opening the Save Game screen (no action), then selecting the first slot
+(`Action::SaveSlot`). The test was corrected to check both transitions;
+the menu implementation was left unchanged. Fresh exact-head CI must verify
+the test correction. This note records the cause and does not claim the new
+matrix has passed.

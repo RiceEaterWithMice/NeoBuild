@@ -6,6 +6,7 @@
 #include <limits>
 
 #if defined(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
+#if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -13,12 +14,16 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
+#include <cstdlib>
 #endif
 
 #if defined(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
 struct BuildFluidSynth::Api
 {
-    HMODULE library = nullptr;
+    void *library = nullptr;
     fluid_settings_t *(*new_fluid_settings)() = nullptr;
     void (*delete_fluid_settings)(fluid_settings_t *) = nullptr;
     int (*fluid_settings_setnum)(fluid_settings_t *, const char *, double) = nullptr;
@@ -44,10 +49,45 @@ struct BuildFluidSynth::Api
 namespace
 {
 #if defined(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
-template <typename Function>
-bool ResolveFluidSynthSymbol(HMODULE library, const char *name, Function &function)
+void *OpenFluidSynthLibrary()
 {
-    function = reinterpret_cast<Function>(GetProcAddress(library, name));
+#if defined(_WIN32)
+    return static_cast<void *>(LoadLibraryA("libfluidsynth-3.dll"));
+#else
+    if (const char *configured = std::getenv("FLUIDSYNTH_LIBRARY"))
+    {
+        if (*configured != '\\0')
+            if (void *library = dlopen(configured, RTLD_NOW | RTLD_LOCAL))
+                return library;
+    }
+#if defined(__APPLE__)
+    const char *candidates[] = {
+        "/opt/homebrew/opt/fluid-synth/lib/libfluidsynth.3.dylib",
+        "/usr/local/opt/fluid-synth/lib/libfluidsynth.3.dylib",
+        "libfluidsynth.3.dylib",
+        "libfluidsynth.dylib"
+    };
+#else
+    const char *candidates[] = {
+        "libfluidsynth.so.3",
+        "libfluidsynth.so"
+    };
+#endif
+    for (const char *candidate : candidates)
+        if (void *library = dlopen(candidate, RTLD_NOW | RTLD_LOCAL))
+            return library;
+    return nullptr;
+#endif
+}
+
+template <typename Function>
+bool ResolveFluidSynthSymbol(void *library, const char *name, Function &function)
+{
+#if defined(_WIN32)
+    function = reinterpret_cast<Function>(GetProcAddress(static_cast<HMODULE>(library), name));
+#else
+    function = reinterpret_cast<Function>(dlsym(library, name));
+#endif
     return function != nullptr;
 }
 #define FLUIDSYNTH_CALL(function, ...) BuildFluidSynth::GetApi()->function(__VA_ARGS__)
@@ -62,7 +102,7 @@ BuildFluidSynth::Api *BuildFluidSynth::GetApi()
     static Api api = []()
     {
         Api loaded;
-        loaded.library = LoadLibraryA("libfluidsynth-3.dll");
+        loaded.library = OpenFluidSynthLibrary();
         if (!loaded.library) return loaded;
         bool valid = true;
         valid = ResolveFluidSynthSymbol(loaded.library, "new_fluid_settings", loaded.new_fluid_settings) && valid;
@@ -106,7 +146,7 @@ bool BuildFluidSynth::Open(std::uint32_t sampleRate, std::string *error)
         return false;
     };
 #if defined(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
-    if (!GetApi()) return fail("FluidSynth 3 runtime library libfluidsynth-3.dll is unavailable");
+    if (!GetApi()) return fail("FluidSynth runtime library could not be loaded");
 #endif
     if (sampleRate == 0) sampleRate = 44100;
     settings_ = FLUIDSYNTH_CALL(new_fluid_settings);

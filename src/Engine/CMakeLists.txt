@@ -6,6 +6,7 @@ set(RUNTIME_SOURCES
     Platform/BuildPlatform.cpp
     Resources/BuildFileSystem.cpp
     Resources/BuildLzwCompression.cpp
+    Resources/BuildAnmAnimation.cpp
     Resources/BuildVoxelLoader.cpp
     Assets/BuildAssetManager.cpp
     Assets/BuildArtManager.cpp
@@ -20,6 +21,7 @@ set(RUNTIME_SOURCES
     Systems/BuildInputSystem.cpp
     Systems/BuildConsole.cpp
     Systems/BuildDebugOverlay.cpp
+    Systems/BuildDemoSystem.cpp
     Systems/BuildReliableUdpNetwork.cpp
     Systems/BuildVoxelSystem.cpp
     Audio/BuildSound.cpp
@@ -50,17 +52,17 @@ target_compile_definitions(BuildEngineRuntime PRIVATE BUILD_ENGINE_RUNTIME_BUILD
 set(BUILD_ENGINE_FLUIDSYNTH_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/fluidsynth")
 set(BUILD_ENGINE_FLUIDSYNTH_INCLUDE "${BUILD_ENGINE_FLUIDSYNTH_ROOT}/include")
 target_include_directories(BuildEngineRuntime PRIVATE "${BUILD_ENGINE_FLUIDSYNTH_INCLUDE}")
-option(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC "Load FluidSynth 3 at runtime (Windows ARM only)" OFF)
-if(WIN32 AND BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
+option(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC "Load FluidSynth 3 at runtime instead of linking it" OFF)
+if(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
     target_compile_definitions(BuildEngineRuntime PUBLIC BUILD_ENGINE_FLUIDSYNTH_DYNAMIC=1)
 elseif(WIN32)
     if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-        set(BUILD_ENGINE_FLUIDSYNTH_PLATFORM "${BUILD_ENGINE_FLUIDSYNTH_ROOT}/x64")
+        set(BUILD_ENGINE_FLUIDESYNTH_PLATFORM "${BUILD_ENGINE_FLUIDSYNTH_ROOT}/x64")
     else()
-        set(BUILD_ENGINE_FLUIDSYNTH_PLATFORM "${BUILD_ENGINE_FLUIDSYNTH_ROOT}/Win32")
+        set(BUILD_ENGINE_FLUIDESYNTH_PLATFORM "${BUILD_ENGINE_FLUIDSYNTH_ROOT}/Win32")
     endif()
     find_package(FluidSynth CONFIG REQUIRED
-        PATHS "${BUILD_ENGINE_FLUIDSYNTH_PLATFORM}/lib/cmake/fluidsynth"
+        PATHS "${BUILD_ENGINE_FLUIDESYNTH_PLATFORM}/lib/cmake/fluidsynth"
         NO_DEFAULT_PATH)
     if(NOT TARGET FluidSynth::libfluidsynth)
         message(FATAL_ERROR "The bundled FluidSynth shared-library target was not found")
@@ -68,25 +70,25 @@ elseif(WIN32)
     # The vendored package was generated with per-architecture include paths,
     # but this repository stores the public headers in one shared directory.
     set_property(TARGET FluidSynth::libfluidsynth PROPERTY
-        INTERFACE_INCLUDE_DIRECTORIES "${BUILD_ENGINE_FLUIDSYNTH_INCLUDE}")
+        INTERFACE_INCLUDE_DIRECTORIES "${BUILD_ENGINE_FLUIDESYNTH_INCLUDE}")
     set_property(TARGET FluidSynth::libfluidsynth PROPERTY MAP_IMPORTED_CONFIG_DEBUG RELEASE)
     set_property(TARGET FluidSynth::libfluidsynth PROPERTY MAP_IMPORTED_CONFIG_RELWITHDEBINFO RELEASE)
     set_property(TARGET FluidSynth::libfluidsynth PROPERTY MAP_IMPORTED_CONFIG_MINSIZEREL RELEASE)
     target_link_libraries(BuildEngineRuntime PRIVATE FluidSynth::libfluidsynth)
-    file(GLOB BUILD_ENGINE_FLUIDSYNTH_DLLS "${BUILD_ENGINE_FLUIDSYNTH_PLATFORM}/bin/*.dll")
-    if(NOT BUILD_ENGINE_FLUIDSYNTH_DLLS)
+    file(GLOB BUILD_ENGINE_FLUIDESYNTH_DLLS "${BUILD_ENGINE_FLUIDESYNTH_PLATFORM}/bin/*.dll")
+    if(NOT BUILD_ENGINE_FLUIDESYNTH_DLLS)
         message(FATAL_ERROR "The bundled FluidSynth runtime DLLs were not found")
     endif()
     add_custom_command(TARGET BuildEngineRuntime POST_BUILD
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-            ${BUILD_ENGINE_FLUIDSYNTH_DLLS}
+            ${BUILD_ENGINE_FLUIDESYNTH_DLLS}
             "$<TARGET_FILE_DIR:BuildEngineRuntime>"
         VERBATIM)
-    install(FILES ${BUILD_ENGINE_FLUIDSYNTH_DLLS} DESTINATION .)
+    install(FILES ${BUILD_ENGINE_FLUIDESYNTH_DLLS} DESTINATION .)
 else()
     find_package(PkgConfig REQUIRED)
-    pkg_check_modules(BUILD_ENGINE_FLUIDSYNTH REQUIRED IMPORTED_TARGET fluidsynth)
-    target_link_libraries(BuildEngineRuntime PRIVATE PkgConfig::BUILD_ENGINE_FLUIDSYNTH)
+    pkg_check_modules(BUILD_ENGINE_FLUIDESYNTH REQUIRED IMPORTED_TARGET fluidsynth)
+    target_link_libraries(BuildEngineRuntime PRIVATE PkgConfig::BUILD_ENGINE_FLUIDESYNTH)
 endif()
 
 
