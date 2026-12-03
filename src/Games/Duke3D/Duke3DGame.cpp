@@ -15,8 +15,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <filesystem>
-#include <system_error>
 #include <array>
 #include <initializer_list>
 #include <charconv>
@@ -1034,7 +1032,7 @@ void Duke3DGame::StartTitleIntro()
     menu_.StartIntro();
     std::string titleMusicError;
     if (!sounds_.PlayTitleMusic(&titleMusicError) && !titleMusicError.empty())
-        std::cerr << "Duke3D: title music is unavailable: " << titleMusicError << '\\n';
+        std::cerr << "Duke3D: title music is unavailable: " << titleMusicError << '\n';
 }
 
 bool Duke3DGame::LoadLogoAnimation()
@@ -2042,9 +2040,8 @@ bool Duke3DGame::LoadGame(const std::string &path, std::string *error)
 
     const auto removeRollbackFile = [this, &rollbackPath]()
     {
-        if (rollbackPath.empty() || !imports_ || !imports_->platform) return;
-        std::error_code removeError;
-        std::filesystem::remove(imports_->platform->ResolvePath(rollbackPath), removeError);
+        if (rollbackPath.empty() || !imports_ || !imports_->fileSystem) return;
+        imports_->fileSystem->DeleteFile(rollbackPath);
     };
 
     const auto restorePreviousState = [this, hadActiveSession, &previousMap,
