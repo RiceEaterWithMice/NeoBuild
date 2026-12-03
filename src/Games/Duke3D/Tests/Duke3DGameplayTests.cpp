@@ -1742,8 +1742,11 @@ static void TestGameFlowAndMenu()
             "backing out of episode selection returns to the in-game menu");
     menu.HandleInput(down);
     Require(menu.GetSelection() == 1, "in-game menu moves from New Game to Save Game");
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::SaveGame,
+            "the second in-game menu action opens the Save Game slot screen");
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::SaveSlot,
-            "the original in-game menu exposes Save Game as its second action");
+            "the first Save Game slot returns the save action");
     menu.HandleInput(escape);
     Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Pause,
             "backing out of Save Game returns to the in-game menu");
