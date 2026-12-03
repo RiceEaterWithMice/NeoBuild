@@ -97,7 +97,7 @@ same map, position, camera, resolution and palette.
 | `SOUNDS.C` / `SOUNDEFS.H` | Sound definitions, priorities, positional playback and voice management | Alias-based WAV playback and software MIDI synthesis | Major gap |
 | `ANIMLIB.C` / `playanm` | ANM animation decoding and playback | Shareware ART title cards only | Atomic movie missing |
 | Original HUD/status bar | Status bar, face, weapon hand frames, inventory, messages and view effects | Partial tile-backed HUD and simple idle/fire weapon view | Major gap |
-| Original save/demo system | Native save/demo semantics and compatibility | Custom save format plus engine-owned Atomic v1.5 single-player DMO writer/reader; original save-game compatibility and multiplayer demos remain unsupported | Partial |
+| Original save/demo system | Native save/demo semantics and compatibility | Custom save format plus custom D3RP/.D3D event replay; original .DMO, native attract playback and original save-game compatibility are outstanding | Major gap |
 | Multiplayer | Network sync, sessions, menus and player rules | No original-compatible multiplayer | Missing |
 | BUILD renderer | Original visibility, wall bunches, portals, slopes, masking and sprite rules | OpenGL geometry/portal-scissor approximation | Not bit-exact |
 
@@ -202,3 +202,8 @@ Automatic title-screen attract playback remains disabled, matching the
 consulted source's `which_demo = 0` setting. Native `LOGO.ANM` playback and
 pixel-exact renderer controls remain open. No local build/test execution was
 performed and CI was not awaited.
+
+
+## Follow-up verification correction — 2026-12-02
+
+The earlier menu-parity progress note stated that a native Atomic Edition DMO writer/reader existed. During the source-parity follow-up, the actual current branch tree and replay implementation were rechecked. The inspected Duke3DReplaySystem writes a custom D3RP stream, and no BuildDemoSystem implementation was found in the tree or repository code search. The native DMO claim is therefore withdrawn until the corresponding engine-owned implementation can be located and validated. See DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md for the code/document discrepancy, supplied DMO header observations and source-layout notes.
