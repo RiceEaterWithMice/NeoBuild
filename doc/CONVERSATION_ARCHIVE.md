@@ -571,3 +571,23 @@ proves floor re-query/ground following, not complete elevator or moving-sector
 pusher/carry parity. The next implementation slice after Part 1C validation
 is Part 1D (water transitions, underwater movement, ladders, jetpack and
 crouch/standing transitions).
+
+### 2026-12-03 — Part 1C PR opened; portal step height corrected
+
+Part 1C was opened as draft PR #34:
+https://github.com/RiceEaterWithMice/NeoBuild/pull/34
+Branch: `parity/duke3d-player-physics-03-collision-geometry`, based on the
+Part 1B merge to `main`.
+
+A final source/collision review found that the engine's broad `GetZRange`
+portal search could include a neighboring sector floor before the player
+crossed the portal. If the vertical controller followed that higher floor
+unconditionally, it could smooth the camera upward onto a step that
+`ClipMove` would later reject. Part 1C now limits this neighbor-floor follow
+to the clearance physically available at the portal: 20 BUILD units for
+normal floors and 30 for near-surface shallow water (34-unit player floor
+offset less 4-unit clearance). Deep lotag-1 water uses the normal 20-unit
+limit. This behavior has a high-step and deep-water portal regression test.
+
+The current exact-head platform CI must be checked after these latest code
+and doc updates. No local CMake build or CTest has been performed.
