@@ -679,7 +679,7 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
         !state_.HasJetpackActive() && !underwater_ && !onLadder_;
     const double eyeHeight = crouched ? CrouchedEyeHeight : PlayerEyeHeight;
     const double specialClearance = crouched ? CrouchedEyeHeight : VerticalClearance;
-    const BuildVerticalRange range = imports_->geometry->GetZRange(
+    BuildVerticalRange range = imports_->geometry->GetZRange(
         camera.position, camera.sector,
         crouched ? PlayerClipRadius * 0.75 : PlayerClipRadius, PlayerClipMask);
     const double specialFloorLimit = range.floorZ - eyeHeight;
@@ -763,14 +763,30 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
 
     // Duke3D stores vertical velocity in BUILD Z units per player tic.
     // The original PLAYER.C adds gc + 80; gc is zero in the referenced release.
-    const std::int64_t floorZ = static_cast<std::int64_t>(std::llround(range.floorZ));
-    const std::int64_t ceilingZ = static_cast<std::int64_t>(std::llround(range.ceilingZ));
     const bool shallowWater = IsShallowWaterSurface(range, sector, camera);
     const bool spriteBridge = IsOnSpriteBridge(range);
     const std::int64_t floorOffset = crouched
         ? static_cast<std::int64_t>(CrouchedEyeHeight)
         : (shallowWater && !spriteBridge
             ? PlayerShallowWaterGroundOffset : PlayerGroundOffset);
+    const std::int64_t floorClearance =
+        shallowWater || spriteBridge ? ShallowWaterFloorClearance : PlayerFloorClearance;
+    const double currentSectorFloor = imports_->geometry->GetFloorZ(
+        camera.sector, camera.position.x, camera.position.y);
+    const bool floorHitIsNeighborSector = range.floorHit >= 16384 &&
+        range.floorHit < 32768 && range.floorHit != camera.sector + 16384;
+    const std::int64_t maximumStepUp =
+        std::max<std::int64_t>(0, floorOffset - floorClearance);
+    if (floorHitIsNeighborSector &&
+        range.floorZ < currentSectorFloor - static_cast<double>(maximumStepUp))
+    {
+        // Do not let a nearby high portal pull the player onto a step they cannot enter.
+        range.floorZ = currentSectorFloor;
+        range.floorHit = camera.sector + 16384;
+    }
+
+    const std::int64_t floorZ = static_cast<std::int64_t>(std::llround(range.floorZ));
+    const std::int64_t ceilingZ = static_cast<std::int64_t>(std::llround(range.ceilingZ));
     const std::int64_t floorLimit = floorZ - floorOffset;
     const std::int64_t ceilingLimit = ceilingZ + static_cast<std::int64_t>(VerticalClearance);
     std::int64_t playerZ = static_cast<std::int64_t>(std::llround(camera.position.z));
