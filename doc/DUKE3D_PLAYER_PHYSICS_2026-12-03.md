@@ -225,12 +225,13 @@ accumulator.
 
 The gameplay tests now cover a multi-tic jump arc after a tap, return to the
 floor, minimum jump clearance, 30/60 FPS vertical consistency and a long fall
-that creates a hard-landing lock. No local build or CTest run was available in
+that enters the hard-landing state and blocks horizontal input. No local build or CTest run was available in
 this session. GitHub CI for Part 1B must be checked on its exact PR head before
 calling it validated. Fall damage, falling-counter damage thresholds, death
 and associated audio/visual responses remain outside this increment.
 
-The final trajectory/landing test adjustment is in `05d710ae3e4dea61cd66d35ec17312da89673798`.
+The final hard-landing movement-lock regression is in
+`59f73609f142b6add3706f8e504d1b7c1e9015df`.
 The clean-base branch reconstruction uses code commit
 `ac707fd99b8c5a119fafcba273a0bdcd209da86a` and documentation commit
 `f4dd9a5f023cb720b3bc32e1885c6308921450d0`. CI is running on the rebased PR head.
