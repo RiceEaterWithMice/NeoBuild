@@ -285,3 +285,12 @@ Next step after exact-head Part 1B validation is Part 1C: wall collision
 response, stepping, slopes, portals and moving-sector collision. Do not move
 to Part 1D before Part 1C is reviewed. DMO compatibility remains deferred by
 the user's explicit player-physics-first ordering.
+
+### Part 1B CI correction — vertical frame-rate test setup
+
+The first exact-head Part 1B matrix failed the vertical 30/60 FPS comparison
+on Linux ARM64. The test left Space held after the 30 Hz sample, teleported
+and advanced a setup tic, unintentionally starting the 60 Hz jump before its
+measurement. Space KeyUp is now sent before teleport and the setup tic. This
+is a test-only correction, not a controller change. Commit:
+`5c98ced138a7d1ea25a8261dd1efb206d28ef0a7`. CI must rerun on the new head.
