@@ -364,3 +364,14 @@ The user then interrupted to explicitly request that the current work be pushed 
 Do not treat the old DMO parity note as proof of implementation. The inspected Duke3DReplaySystem.cpp writes custom D3RP replay data; the current branch tree/search did not reveal the claimed engine-owned BuildDemoSystem. The supplied sample DMO files have version byte 0, while the v1.5 Atomic source uses BYTEVERSION == 116; sample provenance needs to be identified. Original ANIMLIB.C/H was inspected for the bounds-checked ANM decoder design, but registered/Atomic LOGO.ANM decoding remains unimplemented.
 
 Validation must happen after fixes on the exact new branch/PR head. No post-fix CI pass or local build/test has been claimed at this point.
+## LOGO.ANM and game API 5 follow-up — 2026-12-03
+
+PR #23 now has a bounds-checked ANM decoder, an indexed-image view/renderer path, registered/Atomic LOGO.ANM loading/playback, synthetic module smoke fixtures and a deliberate game SDK API 5 bump. Shareware continues through the ART intro. The title music/ART sequence begins after the ANM completes, is skipped, or fails.
+
+The new indexed image interface adds a virtual method to BuildGameView, so the game-module API has been explicitly raised to 5, the five bundled module manifest templates were updated, the smoke manifests derive their API version from the SDK constant, and the runtime reports API 5. This replaces the initial temporary decision to revert manifests to API 4; that earlier was incorrect once the vtable extension was chosen.
+
+ANM tests use synthetic indexed frames and test LPF/ANIM header validation, large-page bounds, palette BGR-to-RGB conversion, Run/Skip/Dump full-frame runs and deltas, backwards seeking and malformed/truncated data. No original commercial LOGO.ANM data was copied into the repository.
+
+The renderer details called out by the user are not yet pixel-identical. Detail, floor shadows, viewport/status-bar composition and camera roll are still approximations; these need matched original-executable captures and a focused port of original Build/Duke source semantics. Do not mark renderer 1:1.
+
+PR #23 remains a draft. Recheck exact current head CI for Linux, Windows, macOS and BSD after these commits. Do not claim green or merge until all expected jobs complete successfully on the same head.
