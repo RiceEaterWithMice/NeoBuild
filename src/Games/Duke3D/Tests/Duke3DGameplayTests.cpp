@@ -157,6 +157,12 @@ static void TestTraversalRules()
     Require(traversal.Resolve(stockWater).underwater,
             "native lotag 2 sectors are recognized as underwater without custom rules");
 
+    BuildSector stockShallowWater;
+    stockShallowWater.lotag = 1;
+    stockShallowWater.hitag = 99;
+    Require(!traversal.Resolve(stockShallowWater).underwater,
+            "native lotag 1 shallow-water sectors are distinct from underwater sectors");
+
     Require(!traversal.LoadFromText("water 1 -1 2.0 0.5\n", &error),
             "traversal rejects a movement scale above one");
 }
