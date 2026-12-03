@@ -287,6 +287,16 @@ static void TestPlayerMovement()
     Require(runningReference > walkingReference * 1.9,
             "run mode applies twice the normal horizontal movement thrust");
 
+    // Holding Run while always-run is enabled must not turn running off.
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    player.SetMovementOptions(true, 2.0, false, 1);
+    sendKey(BuildKey::LeftShift, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double alwaysRunWithRunKeyReference = world.camera.position.x;
+    Require(std::abs(alwaysRunWithRunKeyReference - runningReference) < 0.01,
+            "always-run and the Run key combine with original OR semantics");
+    sendKey(BuildKey::LeftShift, BuildInputEventType::KeyUp);
+
     // The internal 30 Hz movement clock must give the same result at 30 and 60 FPS.
     player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
     player.SetMovementOptions(false, 2.0, false, 1);
