@@ -60,6 +60,8 @@ if(BUILD_TESTING)
         COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>" --legacy-user-con)
     add_test(NAME duke3d_registered_logo_anm_smoke
         COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>" --logo-anm)
+    add_test(NAME duke3d_atomic_logo_anm_smoke
+        COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>" --atomic-edition --logo-anm)
     add_test(NAME duke3d_shareware_edition_override_smoke
         COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>" --shareware-edition)
 
