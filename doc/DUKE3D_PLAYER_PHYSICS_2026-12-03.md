@@ -307,6 +307,11 @@ Implementation updates:
   re-queries the actual sector floor each tic, so walkable steps, slopes and
   moving floor planes are followed by the grounded player.
 
+Player tic ordering now follows the original: vertical floor/ceiling contact and
+landing state are resolved before horizontal thrust and collision. This means
+a newly-created hard-landing counter blocks horizontal movement on the same
+tic, rather than waiting for the following tic.
+
 Regression coverage added:
 
 - Crossing a connected portal with a walkable floor step, and rejecting an
@@ -318,6 +323,8 @@ Regression coverage added:
   horizontal obstacle.
 - Diagonal wall contact that blocks the inward component but keeps the
   tangent slide.
+- Same-tic hard-landing lock: movement input pressed immediately before floor
+  contact produces no horizontal displacement on the landing tic.
 - Following a sloped floor and a floor plane moved while the player is
   standing on it.
 - Engine-level `ClipMove`/`PushMove` checks for floor-aligned sprites.
@@ -331,5 +338,7 @@ ground following, not every original elevator/sector operator behavior.
 
 No local build or CTest has been run for Part 1C. Draft PR #34 is open at
 [the collision/geometry PR](https://github.com/RiceEaterWithMice/NeoBuild/pull/34).
-The current exact-head Windows, Linux, macOS and BSD workflows must pass before
-this increment can be considered validated.
+The earlier matrix passed several platform jobs on an earlier head, but the
+source-order and same-tic landing correction requires a fresh exact-head
+Windows, Linux, macOS and BSD matrix before this increment can be considered
+validated.
