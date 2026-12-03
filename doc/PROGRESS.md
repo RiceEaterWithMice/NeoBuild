@@ -568,3 +568,31 @@ The OpenGL backend no longer uses fixed-function or immediate-mode calls. `Build
 Local verification: Linux x64 Release build, 15/15 ctest, Duke3D E1L1 rendered under Xvfb with Mesa llvmpipe (sky, walls, sprites, HUD, ImGui overlay). Windows, macOS and real GPU drivers were not exercised locally.
 
 PR [#25 — Renderer: OpenGL 3.3 core backend with batched draws](https://github.com/RiceEaterWithMice/NeoBuild/pull/25) merged into `main` after the full Windows x86/x64 (Debug/Release), Windows ARM, Linux, macOS and BSD matrix passed on head `cb6c6247ffc58c56137396ca86e794da5f698ed7`; merge commit `07d8f4cfdd82a7ee1dbcc92e59ec87b168a6f8c6`. The first run on `afe01cb` failed on Windows and macOS because the GLU callback typedef was dropped; `cb6c624` restored it.
+
+
+## Compilation-time optimization — 2026-12-03
+
+The current build performance investigation is on branch
+`perf/compilation-times`. The baseline Actions history showed native FreeBSD
+amd64 completing in about 2m35s, compared with about 30m56s for FreeBSD ARM64,
+23m17s for NetBSD ARM64 and 34m54s for OpenBSD ARM64. The FreeBSD ARM64 log
+shows roughly 112 Ninja steps and only about seven seconds in CTest; the slow
+path is compilation under the BSD ARM64 VM/emulation.
+
+The branch changes:
+- Introduces `Duke3DGameplay`, a shared internal static target so 17 gameplay
+  implementation files are compiled once and linked into both the Duke3D
+  shared module and `duke3d_gameplay_tests`.
+- Adds opt-out CMake precompiled headers for `BuildEngineRuntime` and
+  `Duke3DGameplay`. `BUILD_ENGINE_USE_PCH=OFF` disables this optimization.
+- Adds architecture/configuration-specific ccache storage to Linux, macOS and
+  FreeBSD CI jobs, including FreeBSD VM cache transfer through the workspace.
+- Limits build-workflow push triggers to `main`; feature branches continue to
+  run the pull-request workflows, avoiding a duplicate push + PR matrix for
+  the same branch commit.
+
+See [BUILD_PERFORMANCE.md](BUILD_PERFORMANCE.md) for exact target boundaries,
+baseline run evidence, cache behavior and tradeoffs. Do not claim an actual
+speedup until the new full matrix completes and a cold/warm FreeBSD ARM64
+comparison is recorded. Unity builds and higher parallelism were deliberately
+not enabled due to source-collision and VM memory-pressure risks.
