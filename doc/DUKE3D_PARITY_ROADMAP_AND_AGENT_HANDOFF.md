@@ -50,7 +50,7 @@ The active workstream is documented in
 |---|---|---|
 | 1A | Horizontal input, momentum, run/walk thrust, friction, water modifiers and 30 Hz simulation | Merged to `main` by PR #32 at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`; all platform checks passed on the exact PR head |
 | 1B | Jump/fall/gravity, landing, ceiling/floor contact and player eye height | Merged to `main` by PR #33 at `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`; all platform checks passed on the exact PR head |
-| 1C | Wall collision response, stepping, slopes, portals and moving-sector collision | In progress on `parity/duke3d-player-physics-03-collision-geometry`; code/tests added, CI pending |
+| 1C | Wall collision response, stepping, slopes, portals and moving-sector collision | In progress in draft PR [#34](https://github.com/RiceEaterWithMice/NeoBuild/pull/34) on `parity/duke3d-player-physics-03-collision-geometry`; exact-head CI pending |
 | 1D | Swimming, water transitions, ladders, jetpack and crouch transitions | Not started |
 | 1E | Knockback, fall damage, movement locks, death and respawn behavior | Partially started by the hard-landing movement lock in Part 1B; remaining reactions not started |
 | Follow-up | Native DMO input must use the same verified movement semantics | Not started; current demo bridge remains separate |
@@ -404,9 +404,9 @@ The PR numbering is a planning sequence, not a requirement to wait for one entir
 
 ## Immediate task card for the next coding agent
 
-**Current task: finish and validate Part 1C on `parity/duke3d-player-physics-03-collision-geometry`.** Part 1A and Part 1B are merged to `main`; their merge commits are recorded above. The Part 1C branch started from Part 1B merge `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`.
+**Current task: finish and validate Part 1C in PR #34 on `parity/duke3d-player-physics-03-collision-geometry`.** Part 1A and Part 1B are merged to `main`; their merge commits are recorded above. The Part 1C branch started from Part 1B merge `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`.
 
-1. Refresh the live branch head and read `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` before editing.
+1. Refresh the live PR #34 head and Actions statuses; read `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` before editing.
 2. Inspect the current Part 1C diff, especially the near-surface water and sprite-bridge tests, the floor-aligned sprite collision change in `BuildGeometry`, and the player portal/slope tests.
 3. Run the focused gameplay and engine test targets through GitHub CI. There was no local build/CTest run during implementation; do not state otherwise.
 4. Fix any failing test using the exact workflow logs. Do not weaken geometry assertions to make CI green.
