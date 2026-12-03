@@ -409,14 +409,14 @@ The PR numbering is a planning sequence, not a requirement to wait for one entir
 1. Refresh the live PR #34 head and Actions statuses; read `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` before editing.
 2. Inspect the current Part 1C diff, especially the near-surface water and sprite-bridge tests, the floor-aligned sprite collision change in `BuildGeometry`, and the player portal/slope tests.
 3. Run the focused gameplay and engine test targets through GitHub CI. There was no local build/CTest run during implementation; do not state otherwise.
-4. Fix any failing test using the exact workflow logs. Do not weaken geometry assertions to make CI green.
+4. Fix any failing test using the exact workflow logs. Do not weaken geometry assertions to make CI green. The latest change moved vertical movement ahead of horizontal movement within each 30 Hz tic and extended the landing regression to catch same-tic hard-landing input.
 5. Keep the source correction in mind: the normal Atomic player path uses `ClipMove(164, 4<<8, dynamic floor clearance)` followed by `PushMove(164, 4<<8, 4<<8)`. The `PushMove(128, 4<<8, 20<<8)` parameters belong to a different early-return branch.
 6. The current geometry service remains floating-point and is not a bit-exact Build collision port. Record what has actual regression coverage and what remains an approximation.
 7. After Part 1C is validated, start Part 1D in a separate branch for underwater vertical movement, water transitions, ladders, jetpack and crouch/standing transitions.
 8. Keep fall damage, quick-kill, transporter and other player reactions in Part 1E. Keep DMO input integration separate until its timing/format behavior is verified.
 9. Update the physics work log, parity audit, port status, progress, project memory, conversation archive, README and this handoff after each significant change.
 
-**Part 1C acceptance boundary:** wall sliding, portal transitions, reasonable step-up/step-down handling, sloped-floor following, near-surface shallow-water clearance, sprite-bridge classification, and grounded floor-plane re-query are covered by tests. Do not describe this as full original Build `clipmove`/`pushmove` parity or complete moving-sector pusher behavior.
+**Part 1C acceptance boundary:** wall sliding, portal transitions, reasonable step-up/step-down handling, sloped-floor following, near-surface shallow-water clearance, sprite-bridge classification, grounded floor-plane re-query and source tic order (vertical before horizontal) are covered by tests. Hard-landing must suppress horizontal thrust on the same contact tic. Do not describe this as full original Build `clipmove`/`pushmove` parity or complete moving-sector pusher behavior.
 
 ## Current known code entry points
 
