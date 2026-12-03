@@ -24,7 +24,7 @@ class BuildAudio;
 class BuildNetwork;
 class BuildConsole;
 
-inline constexpr std::uint32_t BuildGameApiVersion = 4;
+inline constexpr std::uint32_t BuildGameApiVersion = 5;
 
 // Restricted game-facing imports. Native platform handles, window creation and
 // the renderer backend are intentionally not exposed to game modules.
