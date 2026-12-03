@@ -247,6 +247,11 @@ bool BuildAnmAnimation::IsLoaded() const noexcept
     return !source_.empty() && !frames_.empty();
 }
 
+std::size_t BuildAnmAnimation::GetPlaybackFrameCount() const noexcept
+{
+    return frames_.empty() ? 0 : frames_.size() - 1;
+}
+
 std::size_t BuildAnmAnimation::GetFrameCount() const noexcept
 {
     return frames_.size();
