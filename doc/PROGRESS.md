@@ -665,8 +665,12 @@ insufficient ceiling clearance, vertical 30/60 FPS equivalence and a long
 fall that enters hard-landing state and verifies the horizontal movement lock. The prior one-frame jump assertion was
 removed because the original sine-counter arc needs multiple player tics.
 
-No local build or CTest was run during this implementation. Part 1B is open as
-draft PR #33; the rebased exact-head Linux, Windows, macOS and BSD matrix is running. Camera/body Z offsets
+No local build or CTest was run during this implementation. The first Part 1B
+matrix found a test input-state leak in the 30/60 FPS comparison: Space stayed
+held during the teleport/setup tic for the second sample. The test now releases
+Space before that setup tic; no controller code changed. The corrected test is
+in commit `5c98ced138a7d1ea25a8261dd1efb206d28ef0a7`; fresh exact-head CI is
+required. Camera/body Z offsets
 still need comparison against a matched original executable capture. The
 generated sine table is not byte-identical to the original integer table.
 Underwater/ladder/jetpack branches and the native DMO input bridge remain on
