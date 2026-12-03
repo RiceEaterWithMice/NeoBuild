@@ -233,7 +233,7 @@ std::uint32_t Duke3DPlayerController::GetDmoActionBits(bool firing) const noexce
     return bits;
 }
 
-void Duke3DPlayerController::ApplyDmoInput(const Duke3DDmoInput &input,
+void Duke3DPlayerController::ApplyDmoInput(const BuildDmoInput &input,
                                            double deltaSeconds)
 {
     if (!imports_ || !imports_->world || !imports_->geometry || !imports_->view)
