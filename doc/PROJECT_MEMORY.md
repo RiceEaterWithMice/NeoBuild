@@ -357,6 +357,7 @@ Current implementation commits include:
 - `e7f55bf3a8c68fd54300a3c5a53916ea79e8f684` — vertical-before-horizontal player tic order
 - `aa1731595a34e00a64160ba78282c5da143637f4` — same-tic hard-landing test
 - `67c998a3ba3cc1beca12a469cb36d16ce701d869` — portal step-down and measurable slope tests
+- `b8fddca2ed0aa868ed6fe32d5cccde6d0800af9c` — test floor following after portal crossing on later vertical tics
 - `d451917db127314330babb8c58490516aeaa32dc` — diagonal wall-slide test
 
 The branch remains unbuilt locally. After PR creation, validate the exact
