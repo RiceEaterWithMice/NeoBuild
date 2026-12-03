@@ -116,6 +116,7 @@ struct BuildCamera
     std::int32_t horizon = 100;
     std::int32_t sector = -1;
     double fieldOfView = 90.0;
+    double rollDegrees = 0.0;
 };
 
 struct BuildViewport

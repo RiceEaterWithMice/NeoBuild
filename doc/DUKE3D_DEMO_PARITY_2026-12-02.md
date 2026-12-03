@@ -1,0 +1,90 @@
+# Duke3D native demo support — 2026-12-02
+
+## Engine ownership
+
+The engine-owned `BuildDemoSystem` manages two distinct formats:
+
+- `.D3D`: NeoBuild's native input-event replay format, retained for engine
+  regression traces and deterministic input replay.
+- `.DMO`: the original Duke Nukem 3D v1.5 Atomic Edition single-player demo
+  stream. This is not a renamed `.D3D` file.
+
+The Options Record row and `duke_demo_record <name>` record both streams.
+They are saved under `Demos/`. `duke_demo_stop` flushes both. The Options
+row uses `menu_recording`. `duke_demo_play <name>` remains the event-replay
+command; `duke_dmo_play <name>` plays a native Atomic DMO file.
+
+BuildEngine keeps the demo service and filesystem alive until game modules
+have shut down, so game shutdown can flush an active recording.
+
+## Atomic Edition v1.5 file layout
+
+The writer targets `BYTEVERSION == 116`:
+
+- Four-byte little-endian tic count, then version byte, episode, level,
+  skill, co-op/friendly-fire flags and player count.
+- Original respawn/AI values, 16 fixed 32-byte player-name slots, autorun,
+  128-byte board filename and one aim-mode byte per player.
+- For single player, the header is 674 fixed bytes plus one aim-mode byte.
+
+Each input record is 12 bytes in the 32-bit Watcom layout: signed angular and
+horizon bytes, signed forward and strafe shorts, two alignment bytes, and a
+32-bit action mask at offset eight. The alignment bytes are emitted as zero.
+
+The fields correspond to Atomic's `avel`, `horz`, `fvel` and `svel`.
+The latter two are already world-space X/Y movement values, not local forward
+and strafe buttons. Recording rotates local movement into the Build world
+before writing those fields; playback applies them as world movement vectors.
+
+The `bits` member is the compact 32-bit wire action mask read by `PLAYER.C`,
+not the 52-entry `FUNCTION.H` control enumeration. Single-player actions
+include Jump (bit 0), Crouch (1), Fire (2), Aim Up/Down (3/4), Run (5),
+weapon selection (8–11), Look Up/Down (13/14), Center View (18),
+Holster (19), Inventory Left (20), Quick Kick (22), Inventory Right (27),
+Turn Around (28), Open (29), Inventory (30), and Escape (31). Multiplayer
+uses part of the upper region for synchronization data and is unsupported.
+
+`GAME.C` records through a 2,520-entry `RECSYNCBUFSIZ`. Each full buffer
+and the final partial buffer are separate `dfwrite` calls. Each call stores
+its first input record verbatim and byte-deltas the later records against
+their predecessor in that same call. The 16 KiB LZW work buffer splits a
+call into blocks at the 16,380-byte uncompressed limit. The engine writer
+follows those batch and block boundaries and emits the original raw-block
+fallback form (`dictionaryCount == 0`), which the v1.5 decoder supports.
+The engine reader also implements dictionary-coded LZW block decoding.
+
+## Playback integration
+
+The engine reads the header, validates the board filename, loads that board
+(or derives episode/level when the name is empty), applies the recorded skill
+and autorun during playback, and consumes controls at 26 tics per second.
+The game maps Atomic's action bits and world movement vectors into its
+current player and weapon systems. Recorded weapon selection, firing, open,
+jump, crouch, running and inventory actions are forwarded into those systems.
+Previous local difficulty and autorun settings are restored after the final
+tic or when playback is stopped.
+
+This is native file-layout support and a control-stream adapter, not a claim
+that NeoBuild runs the original Build simulation. The current actor physics,
+collision, weapon state, random stream and animation timing are not guaranteed
+to reproduce an original demo exactly.
+
+## Explicit limitations
+
+- Only single-player DMO is accepted. Multiplayer/co-op streams are rejected.
+- Automatic title-screen attract playback remains disabled. The consulted
+  v1.5 source initializes `which_demo` to zero and comments on why automatic
+  playback was disabled; playback is explicit with `duke_dmo_play <name>`.
+- The writer uses raw fallback LZW blocks for compatibility. The reader
+  supports compressed dictionary blocks, but the tests do not include an
+  external compressed stock-demo fixture.
+- The DMO round-trip regression test crosses the 2,520-tic flush boundary.
+  Tests were added but no local compile or execution was performed here, and
+  CI has not been awaited.
+
+## Licensing
+
+The engine service independently implements the documented file structure
+and stream behavior. It does not copy original game source or binary demo
+assets. Refer to the original source archive's GPL terms for that third-party
+code; this implementation does not change those terms.

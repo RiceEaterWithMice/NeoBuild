@@ -56,6 +56,8 @@ private:
     void PlayMenuSounds() noexcept;
     void PrepareMapSpritesForRendering() noexcept;
     bool LoadGameSounds(std::string *error);
+    void ApplySettings() noexcept;
+    void SaveMenuSettings() noexcept;
     void RegisterConsoleCommands();
     void UnregisterConsoleCommands() noexcept;
     void ProcessInput(const BuildInputEvent &event);

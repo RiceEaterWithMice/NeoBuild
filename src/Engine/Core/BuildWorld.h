@@ -35,6 +35,9 @@ public:
     std::uint16_t paletteShadeCount = 0;
     bool shadeLookupValid = false;
     std::uint8_t brightnessLevel = 15;
+    bool detailHigh = true;
+    bool shadowsEnabled = true;
+    std::uint8_t screenSize = 64;
     std::array<std::uint8_t, 768> basePalette{};
     bool basePaletteValid = false;
     std::int32_t mapVersion = 7;

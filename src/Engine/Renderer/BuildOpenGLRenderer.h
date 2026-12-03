@@ -73,11 +73,16 @@ private:
                       double top1, double top2, double bottom1, double bottom2,
                       double referenceTop1, double referenceTop2,
                       double referenceBottom1, double referenceBottom2);
+    void DrawSpriteShadows(const BuildWorld &world);
     void DrawSprites(const BuildWorld &world);
+    void SetScissor(std::int32_t x, std::int32_t y,
+                    std::int32_t width, std::int32_t height);
 
     std::unordered_map<std::uint64_t, unsigned int> textures_;
     std::unordered_map<std::uint64_t, MirrorTexture> mirrorTextures_;
     BuildViewport viewport_;
+    std::int32_t viewportOffsetX_ = 0;
+    std::int32_t viewportOffsetY_ = 0;
     std::uint64_t resourceRevision_ = 0;
     BuildCamera activeCamera_{};
     std::int32_t activeMirrorWall_ = -1;

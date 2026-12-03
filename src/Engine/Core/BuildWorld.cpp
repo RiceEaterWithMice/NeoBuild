@@ -11,6 +11,9 @@ void BuildWorld::Reset()
     paletteShadeCount = 0;
     shadeLookupValid = false;
     brightnessLevel = 15;
+    detailHigh = true;
+    shadowsEnabled = true;
+    screenSize = 64;
     basePalette.fill(0);
     basePaletteValid = false;
     sineTable.fill(0);

@@ -2,6 +2,7 @@
 
 #include <SDK/BuildGame.h>
 
+#include <cstdint>
 #include <string>
 
 struct Duke3DSettings
@@ -9,6 +10,22 @@ struct Duke3DSettings
     double mouseSensitivity = 2.0;
     bool invertMouse = false;
     bool alwaysRun = false;
+
+    bool detailHigh = true;
+    bool shadowsEnabled = true;
+    std::uint8_t screenTilting = 1;
+    std::uint8_t screenSize = 64;
+    std::uint8_t brightness = 63;
+
+    bool soundEnabled = true;
+    bool musicEnabled = true;
+    std::uint8_t soundVolume = 255;
+    std::uint8_t musicVolume = 255;
+    bool dukeTalkEnabled = true;
+    bool ambienceEnabled = true;
+    bool reverseStereo = false;
+    bool parentalLock = false;
+    bool recordingDemo = false;
 
     bool Load(const BuildGameImports &imports, std::string *error = nullptr);
     bool Save(const BuildGameImports &imports, std::string *error = nullptr) const;

@@ -1225,26 +1225,58 @@ static void TestGameFlowAndMenu()
 
     Duke3DSettings settings;
     std::string error;
-    Require(settings.LoadFromText("mouse_sensitivity 3.5\ninvert_mouse 1\nalways_run 1\n", &error),
-            "player settings parse");
-    Require(settings.mouseSensitivity == 3.5 && settings.invertMouse && settings.alwaysRun,
-            "player settings values are applied");
+    Require(settings.LoadFromText(
+        "mouse_sensitivity 3.5\ninvert_mouse 1\nalways_run 1\n"
+        "detail_high 0\nshadows_enabled 0\nscreen_tilting 2\n"
+        "screen_size 48\nbrightness 40\nsound_enabled 0\nmusic_enabled 0\n"
+        "sound_volume 128\nmusic_volume 96\nduke_talk_enabled 0\n"
+        "ambience_enabled 0\nreverse_stereo 1\nparental_lock 1\n", &error),
+        "player and audio/video settings parse");
+    Require(settings.mouseSensitivity == 3.5 && settings.invertMouse && settings.alwaysRun &&
+                !settings.detailHigh && !settings.shadowsEnabled &&
+                settings.screenTilting == 2 && settings.screenSize == 48 &&
+                settings.brightness == 40 && !settings.soundEnabled &&
+                !settings.musicEnabled && settings.soundVolume == 128 &&
+                settings.musicVolume == 96 && !settings.dukeTalkEnabled &&
+                !settings.ambienceEnabled && settings.reverseStereo &&
+                settings.parentalLock,
+            "all original Options and Sounds controls load into runtime settings");
     const std::string savedSettings = settings.ToText();
     Duke3DSettings loadedSettings;
     Require(loadedSettings.LoadFromText(savedSettings, &error),
             "player settings can be serialized and read again");
     Require(loadedSettings.mouseSensitivity == settings.mouseSensitivity &&
                 loadedSettings.invertMouse == settings.invertMouse &&
-                loadedSettings.alwaysRun == settings.alwaysRun,
-            "settings round trip keeps each option");
-    Require(!loadedSettings.LoadFromText("mouse_sensitivity 99\n", &error),
-            "settings reject values outside their safe range");
+                loadedSettings.alwaysRun == settings.alwaysRun &&
+                loadedSettings.detailHigh == settings.detailHigh &&
+                loadedSettings.shadowsEnabled == settings.shadowsEnabled &&
+                loadedSettings.screenTilting == settings.screenTilting &&
+                loadedSettings.screenSize == settings.screenSize &&
+                loadedSettings.brightness == settings.brightness &&
+                loadedSettings.soundEnabled == settings.soundEnabled &&
+                loadedSettings.musicEnabled == settings.musicEnabled &&
+                loadedSettings.soundVolume == settings.soundVolume &&
+                loadedSettings.musicVolume == settings.musicVolume &&
+                loadedSettings.dukeTalkEnabled == settings.dukeTalkEnabled &&
+                loadedSettings.ambienceEnabled == settings.ambienceEnabled &&
+                loadedSettings.reverseStereo == settings.reverseStereo &&
+                loadedSettings.parentalLock == settings.parentalLock &&
+                !loadedSettings.recordingDemo,
+            "all persistent audio/video settings round trip without persisting live recording state");
+    Require(!loadedSettings.LoadFromText("mouse_sensitivity 99\n", &error) &&
+                !loadedSettings.LoadFromText("screen_size 65\n", &error) &&
+                !loadedSettings.LoadFromText("brightness 64\n", &error) &&
+                !loadedSettings.LoadFromText("screen_tilting 3\n", &error) &&
+                !loadedSettings.LoadFromText("sound_volume 300\n", &error),
+            "settings reject values outside their safe ranges");
 
     Duke3DMenuSystem menu;
     menu.SetSharewareEdition(true);
     menu.SetEpisodes({
-        { "Episode 1", "E1L1.MAP" },
-        { "Episode 2", "E2L1.MAP" }
+        { "L.A. MELTDOWN", "E1L1.MAP" },
+        { "LUNAR APOCALYPSE", "E2L1.MAP" },
+        { "SHRAPNEL CITY", "E3L1.MAP" },
+        { "THE BIRTH", "E4L1.MAP" }
     });
     menu.OpenMain(false);
     Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
@@ -1293,9 +1325,118 @@ static void TestGameFlowAndMenu()
     Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Difficulty,
             "episode selection opens the skill menu");
     menu.HandleInput(down);
+    menu.ConsumeEvents();
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::StartNewGame &&
                 menu.GetSelectedDifficulty() == 2,
             "skill selection starts a new game at the chosen difficulty");
+    const std::uint32_t skillEvents = menu.ConsumeEvents();
+    Require((skillEvents & Duke3DMenuSystem::SkillVoiceHard) != 0 &&
+                (skillEvents & Duke3DMenuSystem::MenuConfirmSound) == 0,
+            "the third skill queues Duke's original voice line instead of the generic confirm sound");
+
+    menu.OpenMain(false);
+    menu.HandleInput(down);
+    menu.HandleInput(enter);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Options,
+            "Options opens from the original main menu");
+    BuildInputEvent optionsHomeForTest;
+    optionsHomeForTest.type = BuildInputEventType::KeyDown;
+    optionsHomeForTest.key = BuildKey::Home;
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::ToggleDetail,
+            "the first original Options row toggles Detail");
+    menu.HandleInput(down);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::ToggleShadows,
+            "the second original Options row toggles Shadows");
+    menu.HandleInput(down);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::CycleScreenTilting,
+            "the third original Options row cycles Screen Tilting");
+    menu.HandleInput(optionsHomeForTest);
+    BuildInputEvent optionsEscape;
+    optionsEscape.type = BuildInputEventType::KeyDown;
+    optionsEscape.key = BuildKey::Escape;
+    BuildInputEvent optionsHome;
+    optionsHome.type = BuildInputEventType::KeyDown;
+    optionsHome.key = BuildKey::Home;
+    BuildInputEvent optionsEnd;
+    optionsEnd.type = BuildInputEventType::KeyDown;
+    optionsEnd.key = BuildKey::End;
+    BuildInputEvent left;
+    left.type = BuildInputEventType::KeyDown;
+    left.key = BuildKey::Left;
+    BuildInputEvent right = left;
+    right.key = BuildKey::Right;
+
+    for (int index = 0; index < 3; ++index) menu.HandleInput(down);
+    Require(menu.HandleInput(left) == Duke3DMenuSystem::Action::ScreenSizeDown &&
+                menu.HandleInput(right) == Duke3DMenuSystem::Action::ScreenSizeUp,
+            "the original screen-size widget responds to Left and Right");
+    menu.HandleInput(down);
+    Require(menu.HandleInput(left) == Duke3DMenuSystem::Action::BrightnessDown,
+            "the original brightness widget responds to Left");
+    menu.HandleInput(down);
+    Require(menu.HandleInput(left) == Duke3DMenuSystem::Action::SensitivityDown &&
+                menu.HandleInput(right) == Duke3DMenuSystem::Action::SensitivityUp,
+            "the original mouse-sensitivity widget responds to Left and Right");
+
+    menu.HandleInput(optionsEscape);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
+            "Escape returns from the ten-row Options page to its parent");
+
+    menu.HandleInput(down);
+    menu.HandleInput(enter);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Options,
+            "Options can be reopened");
+    menu.HandleInput(optionsEscape);
+    menu.OpenMain(false);
+    menu.HandleInput(down);
+    menu.HandleInput(enter);
+    menu.HandleInput(optionsHome);
+    for (int index = 0; index < 7; ++index) menu.HandleInput(down);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::Sounds,
+            "the Sounds row opens the original seven-row submenu");
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::ToggleSound,
+            "the Sounds submenu toggles sound effects");
+    menu.HandleInput(down);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::ToggleMusic,
+            "the Sounds submenu toggles music");
+    menu.HandleInput(down);
+    Require(menu.HandleInput(left) == Duke3DMenuSystem::Action::SoundVolumeDown,
+            "the original sound-volume slider responds to Left");
+    menu.HandleInput(down);
+    Require(menu.HandleInput(right) == Duke3DMenuSystem::Action::MusicVolumeUp,
+            "the original music-volume slider responds to Right");
+    menu.HandleInput(down);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::ToggleDukeTalk,
+            "the Sounds submenu toggles Duke Talk");
+    menu.HandleInput(down);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::ToggleAmbience,
+            "the Sounds submenu toggles Ambience");
+    menu.HandleInput(down);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::ToggleReverseStereo,
+            "the Sounds submenu toggles Flip Stereo");
+    menu.HandleInput(optionsEscape);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Options,
+            "Escape returns from Sounds to Options");
+
+    menu.HandleInput(optionsHome);
+    for (int index = 0; index < 8; ++index) menu.HandleInput(down);
+    menu.HandleInput(enter);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::ParentalLock,
+            "the Parental Lock row opens its dedicated page");
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::ToggleParentalLock,
+            "Parental Lock can be toggled");
+    menu.HandleInput(optionsEscape);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Options,
+            "Escape returns from Parental Lock to Options");
+
+    menu.HandleInput(optionsHome);
+    menu.HandleInput(optionsEnd);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::ToggleRecording,
+            "the tenth Options row exposes demo recording");
+    menu.HandleInput(optionsEscape);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
+            "Escape exits the original Options page without an extra Back row");
 
     BuildInputEvent escape;
     escape.type = BuildInputEventType::KeyDown;
@@ -1325,9 +1466,53 @@ static void TestGameFlowAndMenu()
     registeredMenu.HandleInput(enter);
     Require(registeredMenu.GetScreen() == Duke3DMenuSystem::Screen::Help,
             "registered editions show Help instead of How to Order");
+    Require(registeredMenu.GetContentPage() == 0,
+            "the registered Help screen starts on the original story page");
+    registeredMenu.HandleInput(down);
+    Require(registeredMenu.GetContentPage() == 1,
+            "the registered Help screen advances to the original control page");
     registeredMenu.HandleInput(enter);
+    Require(registeredMenu.GetContentPage() == 0,
+            "the original Help pages wrap when advanced");
+    registeredMenu.HandleInput(escape);
     Require(registeredMenu.GetScreen() == Duke3DMenuSystem::Screen::Main,
-            "the registered Help page returns to the main menu");
+            "Escape returns from the original Help pages to the main menu");
+
+    Duke3DMenuSystem atomicMenu;
+    atomicMenu.SetSharewareEdition(false);
+    atomicMenu.SetEpisodes({
+        { "L.A. MELTDOWN", "E1L1.MAP" },
+        { "LUNAR APOCALYPSE", "E2L1.MAP" },
+        { "SHRAPNEL CITY", "E3L1.MAP" },
+        { "THE BIRTH", "E4L1.MAP" }
+    });
+    atomicMenu.OpenMain(false);
+    atomicMenu.HandleInput(enter);
+    BuildInputEvent lastEpisode;
+    lastEpisode.type = BuildInputEventType::KeyDown;
+    lastEpisode.key = BuildKey::End;
+    atomicMenu.HandleInput(lastEpisode);
+    Require(atomicMenu.GetSelectedEpisodeMap() == "E4L1.MAP",
+            "Atomic episode selection exposes the fourth episode when its map is available");
+
+    menu.OpenMain(false);
+    for (int index = 0; index < 4; ++index) menu.HandleInput(down);
+    menu.HandleInput(enter);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Credits &&
+                menu.GetContentPage() == 0,
+            "the Credits entry opens the first original credits page");
+    menu.HandleInput(down);
+    Require(menu.GetContentPage() == 1,
+            "credits navigation advances through the original ART pages");
+    menu.HandleInput(down);
+    Require(menu.GetContentPage() == 2,
+            "credits navigation reaches the final original ART page");
+    menu.HandleInput(down);
+    Require(menu.GetContentPage() == 0,
+            "credits navigation wraps to the first original ART page");
+    menu.HandleInput(escape);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
+            "Escape returns from Credits to the main menu");
 
     BuildInputEvent end;
     end.type = BuildInputEventType::KeyDown;
@@ -1357,12 +1542,21 @@ static void TestGameFlowAndMenu()
     Require((menu.ConsumeEvents() & Duke3DMenuSystem::MenuMoveSound) != 0,
             "moving the menu cursor queues the original selection sound");
     menu.OpenPause();
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::Episode,
+            "the original in-game menu opens New Game through episode selection");
+    menu.HandleInput(escape);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Pause,
+            "backing out of episode selection returns to the in-game menu");
     menu.HandleInput(down);
-    Require(menu.GetSelection() == 1, "pause menu moves selection down");
-    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::RestartLevel,
-            "pause menu returns the selected action");
+    Require(menu.GetSelection() == 1, "in-game menu moves from New Game to Save Game");
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::SaveSlot,
+            "the original in-game menu exposes Save Game as its second action");
+    menu.HandleInput(escape);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Pause,
+            "backing out of Save Game returns to the in-game menu");
     Require(menu.HandleInput(escape) == Duke3DMenuSystem::Action::Resume,
-            "escape resumes the paused game");
+            "escape resumes gameplay from the in-game menu");
 }
 
 static void TestEnemyProjectiles()

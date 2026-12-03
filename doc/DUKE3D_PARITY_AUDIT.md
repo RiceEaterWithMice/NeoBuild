@@ -55,7 +55,7 @@ relevant to the game module.
 | --- | --- | --- | --- |
 | Main menu item 4 | How to Order | Help | Edition-aware |
 | Main menu order | Six original entries | Six original entries | Six entries |
-| BIGHOLE title backdrop | Shareware menu | Not required by registered menu | Required/drawn only for shareware |
+| BIGHOLE title backdrop | Main menu | Main menu | Drawn in all editions |
 | How to Order pages | ART 3270–3273 | Not used | Required only for shareware |
 | Atomic logo movie | Not in shareware GRP | `LOGO.ANM` in VOLUMEALL path | Not implemented yet |
 | Plutonium Pak emblem | Missing in supplied shareware ART | Present in Atomic data | Optional by asset presence |
@@ -88,8 +88,8 @@ same map, position, camera, resolution and palette.
 
 | Original source area | Original responsibilities | Current module implementation | Parity |
 | --- | --- | --- | --- |
-| `MENUES.C` | Main/pause menus, Help/How to Order, saves, options, credits, cursor and menu animation | Menu state machine, basic slots/settings, shareware order pages and simplified Help | Partial |
-| `GAME.C` | Main loop, startup, title/logo sequence, map changes, intermission, demos and gameplay coordination | Module lifecycle, custom flow, title ART sequence and input-event recording | Partial |
+| `MENUES.C` | Main/pause menus, Help/How to Order, saves, options, credits, cursor and menu animation | Main/in-game menus, Help/Credits ART pages, ten-row Options, seven-row Sounds submenu, persisted settings and Adult Mode password flow; content filtering and pixel-level rendering remain partial | Partial |
+| `GAME.C` | Main loop, startup, title/logo sequence, map changes, intermission, demos and gameplay coordination | Module lifecycle, custom flow, title ART sequence, engine-owned event replay and Atomic v1.5 single-player DMO read/write; simulation parity and automatic attract mode remain partial | Partial |
 | `GAMEDEF.C` | Original CON parser/runtime and game definitions | New bounded `DUKE3D.SCRIPT` event file | Not compatible |
 | `ACTORS.C` | Full enemy/boss AI, animation, attacks, damage and reactions | Configurable starter AI and simplified projectile/damage rules | Major gap |
 | `PLAYER.C` | Player physics, movement, weapons, inventory, damage and effects | Custom player controller/state with simplified timing/physics | Major gap |
@@ -97,7 +97,7 @@ same map, position, camera, resolution and palette.
 | `SOUNDS.C` / `SOUNDEFS.H` | Sound definitions, priorities, positional playback and voice management | Alias-based WAV playback and software MIDI synthesis | Major gap |
 | `ANIMLIB.C` / `playanm` | ANM animation decoding and playback | Shareware ART title cards only | Atomic movie missing |
 | Original HUD/status bar | Status bar, face, weapon hand frames, inventory, messages and view effects | Partial tile-backed HUD and simple idle/fire weapon view | Major gap |
-| Original save/demo system | Native save/demo semantics and compatibility | Custom save version and input-event recording | Not compatible |
+| Original save/demo system | Native save/demo semantics and compatibility | Custom save format plus engine-owned Atomic v1.5 single-player DMO writer/reader; original save-game compatibility and multiplayer demos remain unsupported | Partial |
 | Multiplayer | Network sync, sessions, menus and player rules | No original-compatible multiplayer | Missing |
 | BUILD renderer | Original visibility, wall bunches, portals, slopes, masking and sprite rules | OpenGL geometry/portal-scissor approximation | Not bit-exact |
 
@@ -123,8 +123,9 @@ same map, position, camera, resolution and palette.
    inventory, keys, messages, damage overlays and view effects.
 8. **Audio/music:** match sound priority/positionalization/voice channels,
    music selection, OPL/General MIDI timbre and original sound triggers.
-9. **Save/demo/multiplayer:** either support native formats and network rules or
-   label these systems as custom/non-compatible.
+9. **Save/demo/multiplayer:** Atomic v1.5 single-player DMO input files are now
+   written and read by the engine; original save-game compatibility, full
+   original gameplay simulation and multiplayer/network rules remain open.
 10. **Edition/data matrix:** run shareware v1.1, registered v1.3D and Atomic
     v1.5 with their own GRPs, map sets, sound definitions, palettes and assets.
 
@@ -160,3 +161,44 @@ retain that disclosure and get legal review before distribution.
 **Parity is not 1:1 yet.** This update corrects the edition-aware menu boundary
 and adds an explicit edition selector. The renderer, gameplay, CON, audio,
 Atomic intro, save/demo and multiplayer gaps remain open.
+
+
+## Menu parity branch update — 2026-12-02
+
+The feature branch `fix/duke3d-menu-parity` addresses the current captures in
+`screenshots/ui/` and the matching original `MENUES.C` behavior:
+
+- BIGHOLE is now drawn behind the main menu for shareware, registered and Atomic
+  editions instead of leaving registered/Atomic menus on a black clear.
+- If `DUKE3D.EPISODE` is not supplied, the menu discovers the stock episode
+  start maps E1L1–E4L1 from loose files or the mounted GRP. It does not invent
+  an episode when its start map is absent.
+- The in-game menu uses the original seven-entry order and is drawn over the
+  gameplay view with the Duke logo, rather than the generic pause panel/header.
+- Help and Credits use the original full-screen ART pages; skill selection
+  queues the four difficulty-specific Duke voice lines.
+- Entering the in-game menu stops active sound effects as the original source
+  does. Music is controlled separately.
+
+The full ten-row Options menu and seven-row Sounds submenu are implemented.
+Detail, Shadows, Screen Tilting, Screen Size, Brightness, Mouse Sensitivity,
+Mouse Aiming Flip, Sound, Music, both volume controls, Duke Talk, Ambience,
+Flip Stereo, Parental Lock and Record update real settings saved in DUKE3D.CFG.
+The Parental Lock page reproduces Adult Mode / Enter Password with masked
+19-character input, persistence and password-gated re-enabling. The content
+filter still covers USER.CON sounds marked with the legacy lockout flag, not
+every adult graphic, animation or scripted effect.
+
+The engine owns the custom .D3D event replay plus a native single-player Atomic
+Edition v1.5 .DMO writer/reader. DMO output uses version 116, the 12-byte
+Watcom input record layout, 2,520-tic recorder flush batches and raw LZW
+fallback blocks supported by the original reader. `duke_dmo_play <name>`
+loads the board named in the header and feeds its 26 Hz action stream into
+NeoBuild's player and weapon systems. This is native file-format support with
+adapted controls, not a byte-for-byte simulation of original Build physics,
+actors, randomness or multiplayer.
+
+Automatic title-screen attract playback remains disabled, matching the
+consulted source's `which_demo = 0` setting. Native `LOGO.ANM` playback and
+pixel-exact renderer controls remain open. No local build/test execution was
+performed and CI was not awaited.

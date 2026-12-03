@@ -16,7 +16,7 @@ public:
     void HandleInput(const BuildInputEvent &event) noexcept;
     void FixedUpdate(double deltaSeconds);
     void SetMovementOptions(bool alwaysRun, double mouseSensitivity,
-                            bool invertMouse) noexcept;
+                            bool invertMouse, std::uint8_t screenTilting = 1) noexcept;
     void SetTraversalProfile(const Duke3DTraversalProfile &profile) noexcept;
     void ClearInputState() noexcept;
     bool Respawn() noexcept;
@@ -59,6 +59,7 @@ private:
     bool alwaysRun_ = false;
     bool invertMouse_ = false;
     double mouseSensitivity_ = 2.0;
+    std::uint8_t screenTilting_ = 1;
     BuildVector3 spawnPosition_{};
     std::int32_t spawnSector_ = -1;
     std::int32_t spawnAngle_ = 0;

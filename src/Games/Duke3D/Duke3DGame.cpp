@@ -18,6 +18,7 @@
 #include <initializer_list>
 #include <charconv>
 #include <cctype>
+#include <cmath>
 #include <iostream>
 #include <sstream>
 #include <utility>
@@ -428,6 +429,7 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
         std::cerr << "Duke3D: settings were ignored: " << settingsError << '\n';
         settings_ = {};
     }
+    ApplySettings();
     gameFlow_.Reset();
     sessionStarted_ = false;
     showAutomap_ = false;
@@ -460,11 +462,35 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
         }
     }
     if (episodes.empty())
-        episodes.emplace_back("Episode 1", startingMap_);
+    {
+        static constexpr std::pair<const char *, const char *> StockEpisodes[] = {
+            { "L.A. MELTDOWN", "E1L1.MAP" },
+            { "LUNAR APOCALYPSE", "E2L1.MAP" },
+            { "SHRAPNEL CITY", "E3L1.MAP" },
+            { "THE BIRTH", "E4L1.MAP" }
+        };
+        for (std::size_t index = 0;
+             index < sizeof(StockEpisodes) / sizeof(StockEpisodes[0]); ++index)
+        {
+            if (edition_ == Duke3DEdition::Shareware && index > 0) continue;
+            if (edition_ == Duke3DEdition::Registered && index > 2) continue;
+
+            const auto &episode = StockEpisodes[index];
+            std::vector<std::uint8_t> mapData;
+            if (imports_->fileSystem->ReadFile(episode.second, mapData) ||
+                imports_->fileSystem->ReadGroupEntry(episode.second, mapData))
+                episodes.emplace_back(episode.first, episode.second);
+        }
+    }
+    if (episodes.empty())
+        episodes.emplace_back("EPISODE 1", startingMap_);
     menu_.SetSharewareEdition(edition_ == Duke3DEdition::Shareware);
     menu_.SetEpisodes(std::move(episodes));
     menu_.OpenMain(false);
-    menu_.StartIntro();
+    // The current title renderer implements the shareware ART sequence. Do not
+    // play it for registered/Atomic data while LOGO.ANM decoding is unavailable.
+    if (edition_ == Duke3DEdition::Shareware)
+        menu_.StartIntro();
     std::string titleMusicError;
     if (!sounds_.PlayTitleMusic(&titleMusicError) && !titleMusicError.empty())
         std::cerr << "Duke3D: title music is unavailable: " << titleMusicError << '\n';
@@ -732,6 +758,43 @@ bool Duke3DGame::LoadGameSounds(std::string *error)
     return imports_ && sounds_.Initialize(*imports_, error);
 }
 
+void Duke3DGame::ApplySettings() noexcept
+{
+    sounds_.SetSoundEnabled(settings_.soundEnabled);
+    sounds_.SetMusicEnabled(settings_.musicEnabled);
+    sounds_.SetVoicesEnabled(settings_.dukeTalkEnabled);
+    sounds_.SetAmbienceEnabled(settings_.ambienceEnabled);
+    sounds_.SetParentalLock(settings_.parentalLock);
+
+    if (!imports_) return;
+    if (imports_->palette)
+        imports_->palette->SetBrightness(static_cast<std::uint8_t>(settings_.brightness >> 2));
+    if (imports_->world)
+    {
+        imports_->world->detailHigh = settings_.detailHigh;
+        imports_->world->shadowsEnabled = settings_.shadowsEnabled;
+        imports_->world->screenSize = settings_.screenSize;
+        imports_->world->brightnessLevel = static_cast<std::uint8_t>(settings_.brightness >> 2);
+    }
+    if (imports_->audio)
+    {
+        imports_->audio->SetMasterVolume(settings_.soundEnabled ? settings_.soundVolume : 0);
+        imports_->audio->SetReverseStereo(settings_.reverseStereo);
+        imports_->audio->Music().SetVolume(settings_.musicVolume);
+    }
+    player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
+                               settings_.invertMouse, settings_.screenTilting);
+}
+
+void Duke3DGame::SaveMenuSettings() noexcept
+{
+    ApplySettings();
+    if (!imports_) return;
+    std::string error;
+    menuMessage_ = settings_.Save(*imports_, &error)
+        ? "Settings saved." : "Could not save settings: " + error;
+}
+
 bool Duke3DGame::LoadStartingMap(const std::string &mapName, std::string *error)
 {
     if (!imports_ || !imports_->maps || !imports_->maps->Load(mapName))
@@ -750,6 +813,7 @@ bool Duke3DGame::LoadStartingMap(const std::string &mapName, std::string *error)
         return false;
     imports_->view->SetCamera(world.camera);
     PrepareMapSpritesForRendering();
+    ApplySettings();
     if (error) error->clear();
     return true;
 }
@@ -783,7 +847,7 @@ bool Duke3DGame::StartGameplaySystems()
     if (!imports_ || !player_.Initialize(*imports_)) return false;
     actors_.SetSpawnSkill(difficulty_);
     player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
-                               settings_.invertMouse);
+                               settings_.invertMouse, settings_.screenTilting);
     if (!traversal_.Initialize(*imports_, player_) ||
         !actors_.Initialize(*imports_, &sounds_) ||
         !pickups_.Initialize(*imports_) ||
@@ -847,11 +911,31 @@ bool Duke3DGame::StartMap(const std::string &mapName)
     scripts_.TriggerMapStart();
     showAutomap_ = false;
     sessionStarted_ = true;
+    if (settings_.recordingDemo && replay_.GetMode() == Duke3DReplaySystem::Mode::Idle)
+    {
+        if (replay_.BeginRecording(imports_->world->mapName))
+        {
+            pendingDemoName_ = "menu_recording";
+            menuMessage_ = "Demo recording enabled.";
+        } else
+        {
+            settings_.recordingDemo = false;
+            menuMessage_ = "Could not start demo recording.";
+        }
+    }
     return true;
 }
 
 void Duke3DGame::OpenMainMenu() noexcept
 {
+    if (replay_.GetMode() == Duke3DReplaySystem::Mode::Recording &&
+        pendingDemoName_ == "menu_recording")
+    {
+        std::string error;
+        if (replay_.EndRecording("Demos/menu_recording.D3D", &error))
+            settings_.recordingDemo = false;
+        pendingDemoName_.clear();
+    }
     sounds_.StopMusic();
     if (sessionStarted_) ShutdownGameplaySystems();
     sessionStarted_ = false;
@@ -928,6 +1012,14 @@ void Duke3DGame::PlayMenuSounds() noexcept
         sounds_.Play("intro_flyby");
     if ((events & Duke3DMenuSystem::IntroFinishSound) != 0)
         sounds_.Play("intro_finish");
+    if ((events & Duke3DMenuSystem::SkillVoiceEasy) != 0)
+        sounds_.Play("skill_easy");
+    if ((events & Duke3DMenuSystem::SkillVoiceMedium) != 0)
+        sounds_.Play("skill_medium");
+    if ((events & Duke3DMenuSystem::SkillVoiceHard) != 0)
+        sounds_.Play("skill_hard");
+    if ((events & Duke3DMenuSystem::SkillVoiceImpossible) != 0)
+        sounds_.Play("skill_impossible");
 }
 
 void Duke3DGame::Shutdown() noexcept
@@ -1095,31 +1187,127 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
             break;
         case Duke3DMenuSystem::Action::ToggleAlwaysRun:
             settings_.alwaysRun = !settings_.alwaysRun;
-            player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
-                                       settings_.invertMouse);
-            menuMessage_ = settings_.Save(*imports_)
-                ? "Player settings saved." : "Could not save player settings.";
+            SaveMenuSettings();
             break;
         case Duke3DMenuSystem::Action::ToggleInvertMouse:
             settings_.invertMouse = !settings_.invertMouse;
-            player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
-                                       settings_.invertMouse);
-            menuMessage_ = settings_.Save(*imports_)
-                ? "Player settings saved." : "Could not save player settings.";
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::ToggleDetail:
+            settings_.detailHigh = !settings_.detailHigh;
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::ToggleShadows:
+            settings_.shadowsEnabled = !settings_.shadowsEnabled;
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::CycleScreenTilting:
+            settings_.screenTilting = static_cast<std::uint8_t>((settings_.screenTilting + 1u) % 3u);
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::ScreenSizeDown:
+            settings_.screenSize = static_cast<std::uint8_t>(
+                std::max<int>(0, settings_.screenSize - 4));
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::ScreenSizeUp:
+            settings_.screenSize = static_cast<std::uint8_t>(
+                std::min<int>(64, settings_.screenSize + 4));
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::BrightnessDown:
+            settings_.brightness = static_cast<std::uint8_t>(
+                std::max<int>(0, settings_.brightness - 8));
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::BrightnessUp:
+            settings_.brightness = static_cast<std::uint8_t>(
+                std::min<int>(63, settings_.brightness + 8));
+            SaveMenuSettings();
             break;
         case Duke3DMenuSystem::Action::SensitivityDown:
-            settings_.mouseSensitivity = std::max(0.1, settings_.mouseSensitivity - 0.1);
-            player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
-                                       settings_.invertMouse);
-            menuMessage_ = settings_.Save(*imports_)
-                ? "Player settings saved." : "Could not save player settings.";
-            break;
         case Duke3DMenuSystem::Action::SensitivityUp:
-            settings_.mouseSensitivity = std::min(10.0, settings_.mouseSensitivity + 0.1);
-            player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
-                                       settings_.invertMouse);
-            menuMessage_ = settings_.Save(*imports_)
-                ? "Player settings saved." : "Could not save player settings.";
+        {
+            const int direction = action == Duke3DMenuSystem::Action::SensitivityDown ? -1 : 1;
+            const double slider = std::clamp((settings_.mouseSensitivity - 0.1) / 9.9, 0.0, 1.0) * 63.0;
+            const int position = std::clamp(static_cast<int>(std::lround(slider)) + direction * 4, 0, 63);
+            settings_.mouseSensitivity = 0.1 + 9.9 * static_cast<double>(position) / 63.0;
+            SaveMenuSettings();
+            break;
+        }
+        case Duke3DMenuSystem::Action::ToggleSound:
+            settings_.soundEnabled = !settings_.soundEnabled;
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::ToggleMusic:
+            settings_.musicEnabled = !settings_.musicEnabled;
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::SoundVolumeDown:
+            settings_.soundVolume = static_cast<std::uint8_t>(
+                std::max<int>(0, settings_.soundVolume - 16));
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::SoundVolumeUp:
+            settings_.soundVolume = static_cast<std::uint8_t>(
+                std::min<int>(255, settings_.soundVolume + 16));
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::MusicVolumeDown:
+            settings_.musicVolume = static_cast<std::uint8_t>(
+                std::max<int>(0, settings_.musicVolume - 16));
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::MusicVolumeUp:
+            settings_.musicVolume = static_cast<std::uint8_t>(
+                std::min<int>(255, settings_.musicVolume + 16));
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::ToggleDukeTalk:
+            settings_.dukeTalkEnabled = !settings_.dukeTalkEnabled;
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::ToggleAmbience:
+            settings_.ambienceEnabled = !settings_.ambienceEnabled;
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::ToggleReverseStereo:
+            settings_.reverseStereo = !settings_.reverseStereo;
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::ToggleParentalLock:
+            settings_.parentalLock = !settings_.parentalLock;
+            SaveMenuSettings();
+            break;
+        case Duke3DMenuSystem::Action::ToggleRecording:
+            if (!sessionStarted_)
+            {
+                settings_.recordingDemo = !settings_.recordingDemo;
+                menuMessage_ = settings_.recordingDemo
+                    ? "Demo recording will start when the next level loads."
+                    : "Demo recording for the next level cancelled.";
+            } else if (replay_.GetMode() == Duke3DReplaySystem::Mode::Recording &&
+                       pendingDemoName_ == "menu_recording")
+            {
+                std::string error;
+                if (replay_.EndRecording("Demos/menu_recording.D3D", &error))
+                {
+                    settings_.recordingDemo = false;
+                    pendingDemoName_.clear();
+                    menuMessage_ = "Demo saved: Demos/menu_recording.D3D";
+                } else
+                    menuMessage_ = "Could not save demo: " + error;
+            } else if (replay_.GetMode() == Duke3DReplaySystem::Mode::Idle)
+            {
+                if (replay_.BeginRecording(imports_->world->mapName))
+                {
+                    pendingDemoName_ = "menu_recording";
+                    settings_.recordingDemo = true;
+                    menuMessage_ = "Demo recording enabled.";
+                } else
+                    menuMessage_ = "Could not start demo recording.";
+            } else
+                menuMessage_ = "Another demo operation is already active.";
             break;
         case Duke3DMenuSystem::Action::Quit:
             requestQuit_ = true;
@@ -1176,6 +1364,7 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
     {
         if (gameFlow_.TogglePause())
         {
+            sounds_.StopAllSounds();
             sounds_.PauseMusic();
             menu_.OpenPause();
             player_.ClearInputState();
@@ -1338,12 +1527,9 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
 
     if (menu_.IsOpen())
     {
-        const std::int32_t lives = sessionStarted_ ? player_.GetState().GetLives() : 3;
-        const std::int32_t score = sessionStarted_ ? player_.GetState().GetScore() : 0;
         menu_.Render(*imports_->view, imports_->assets,
                      imports_->world->viewport.width,
-                     imports_->world->viewport.height, settings_,
-                     lives, score, menuMessage_);
+                     imports_->world->viewport.height, settings_, menuMessage_);
         return;
     }
 
