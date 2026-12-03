@@ -12,10 +12,16 @@
 
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     #include <imgui.h>
-    #include <backends/imgui_impl_opengl2.h>
+    #include <backends/imgui_impl_opengl3.h>
 #endif
 
 #if defined(BUILD_ENGINE_HAS_IMGUI)
+#if defined(__APPLE__)
+static constexpr const char *BuildImGuiGlslVersion = "#version 150";
+#else
+static constexpr const char *BuildImGuiGlslVersion = "#version 330 core";
+#endif
+
 static ImGuiKey BuildImGuiKey(BuildKey key) noexcept
 {
     switch (key)
@@ -117,7 +123,7 @@ bool BuildDebugOverlay::Initialize(const BuildEngineImports &imports)
         io.BackendPlatformName = "BuildEngine";
         ImGui::StyleColorsDark();
 
-        if (ImGui_ImplOpenGL2_Init())
+        if (ImGui_ImplOpenGL3_Init(BuildImGuiGlslVersion))
         {
             available_ = true;
             if (imports.console)
@@ -137,7 +143,7 @@ void BuildDebugOverlay::Shutdown() noexcept
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     if (available_)
     {
-        ImGui_ImplOpenGL2_Shutdown();
+        ImGui_ImplOpenGL3_Shutdown();
         ImGui::DestroyContext();
     }
 #endif
@@ -263,14 +269,14 @@ bool BuildDebugOverlay::RenderFrame()
     io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
     io.DeltaTime = static_cast<float>(frameDeltaSeconds_);
 
-    ImGui_ImplOpenGL2_NewFrame();
+    ImGui_ImplOpenGL3_NewFrame();
     ImGui::NewFrame();
 
     if (showPerformance_) DrawPerformanceWindow();
     if (consoleOpen_) DrawConsoleWindow();
 
     ImGui::Render();
-    ImGui_ImplOpenGL2_RenderDrawData(ImGui::GetDrawData());
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 #else
     (void)this;
 #endif

@@ -30,7 +30,7 @@ BuildEngine
 │   ├── BuildVoxelLoader
 │   └── BuildVoxelMeshBuilder
 ├── BuildRenderer (optional injected implementation)
-│   └── BuildOpenGLRenderer (optional fixed-function backend)
+│   └── BuildOpenGLRenderer (optional OpenGL 3.3 core backend)
 ├── BuildViewSystem
 ├── BuildCache
 ├── BuildTimer
@@ -64,7 +64,7 @@ BuildEngine
 5. The real camera matrices are restored to project the mirror quad into the main view. The main world is rendered, then the saved reflection texture is composited onto the mirror opening.
 6. Recursive reflections are not rendered. Other registered mirrors are rendered as ordinary wall geometry during the active mirror pass.
 
-The implementation uses the fixed-function `glCopyTexSubImage2D` path instead of framebuffer objects, preserving the OpenGL 1.x backend target. This requires the host's current double-buffered rendering context and costs an extra world render per visible mirror.
+The implementation uses the `glCopyTexSubImage2D` path instead of framebuffer objects. This requires the host's current double-buffered rendering context and costs an extra world render per visible mirror.
 
 ## Voxel asset flow
 
@@ -89,7 +89,7 @@ The published KVX format description specifies that the low six bits of each sla
 
 The public engine API is C++17 and uses fixed-width integer types for serialized map records. The game-facing SDK uses `BuildGameImports`, not the complete host `BuildEngineImports` table. The legacy `BUILD.H` global arrays and C function surface are intentionally not part of this project. C++ sources contain no anonymous namespace blocks and no `extern "C"` compatibility exports.
 
-The core target does not depend on OpenGL. `BUILD_ENGINE_ENABLE_OPENGL_RENDERER=ON` adds the optional OpenGL 1.x backend and links `OpenGL::GL`; `OpenGL::GLU` is linked when available for multi-contour tessellation. Without GLU, nested holes are not supported by the fallback triangulator.
+The core target does not depend on OpenGL. `BUILD_ENGINE_ENABLE_OPENGL_RENDERER=ON` adds the optional OpenGL 3.3 core backend, which loads its entry points through the vendored glad loader (`BuildEngineGlad`) and links `OpenGL::GL` for headers; `OpenGL::GLU` is linked when available for multi-contour tessellation. Without GLU, nested holes are not supported by the fallback triangulator.
 
 
 ## Standalone host and game modules

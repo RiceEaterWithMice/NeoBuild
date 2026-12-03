@@ -53,8 +53,8 @@ These preferences were explicitly corrected by the user:
 
 - The current work separates an engine host from the game module and uses SDL2 for host window/input integration.
 - The engine runtime, game SDK, resources, asset management, map management, geometry, view, audio, input, console, renderer, and voxel handling are separate subsystems.
-- The OpenGL renderer is an optional fixed-function backend.
-- The developer overlay uses Dear ImGui with the OpenGL2 backend.
+- The OpenGL renderer is an optional OpenGL 3.3 core backend. `BuildGLCore` emulates the small immediate-mode subset the renderer uses (current color/texcoord, matrix stack, alpha test, one clip plane) and batches vertices into one draw per state change.
+- The developer overlay uses Dear ImGui with the OpenGL3 backend.
 - Duke3D is loaded as a game module. Its game data is user-supplied; original copyrighted game assets are not bundled by this work.
 - The current renderer uses ART tile pixels and palette data, sector/wall/sprite world data, portal visibility, and a separate masked-wall pass.
 - BUILD map loading handles version 7 files field-by-field and validates sector/wall topology before replacing the active world.

@@ -553,3 +553,16 @@ implemented/original flow opens the Save Game slot screen first; selecting a
 slot produces `SaveSlot`. The test was corrected to assert those two steps.
 No menu implementation change was needed. Exact-head post-fix workflows must
 finish before validation can be called green.
+
+## OpenGL 3.3 core renderer — 2026-12-03
+
+The OpenGL backend no longer uses fixed-function or immediate-mode calls. `BuildGLCore` (new, `src/Engine/Renderer/BuildGLCore.{h,cpp}`) loads GL 3.3 core entry points through the vendored multi-context glad loader (`BuildEngineGlad`, `gl.c` built as C++), owns one shader program, one VAO/VBO and four sampler objects, and keeps the renderer's existing vocabulary: current color and texture coordinate, a double-precision matrix stack, alpha test, one clip plane (`gl_ClipDistance`), and push/pop of the cached draw state. Vertices are collected in a CPU batch and drawn with one `glDrawArrays` per state change, so consecutive quads that share texture and state become one draw call.
+
+- The host requests a 3.3 core context (forward compatible on macOS). There is no legacy fallback; renderer initialization fails with a console message if the context is older.
+- Texture filtering and wrapping moved from per-texture parameters to sampler objects: nearest/linear selection follows `detailHigh`, the sky and mirror textures override it locally.
+- Core profile has no wide lines, so overlay lines are drawn as thin quads.
+- The Dear ImGui overlay now uses the OpenGL3 backend (`#version 330 core`, `#version 150` on macOS).
+- `BuildEditor` called `engine.Initialize()` before any GL context existed, which made the engine renderer fail initialization; the editor now configures no engine renderer, since it draws through its own ImGui context.
+- Not done yet: retained per-sector vertex buffers. Geometry is still rebuilt each frame, only the submission path changed.
+
+Local verification: Linux x64 Release build, 15/15 ctest, Duke3D E1L1 rendered under Xvfb with Mesa llvmpipe (sky, walls, sprites, HUD, ImGui overlay). Windows, macOS and real GPU drivers were not exercised locally.

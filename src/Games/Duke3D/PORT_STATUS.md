@@ -107,7 +107,7 @@ boundary or planning a commercial release.
 ### Engine developer overlay
 
 - The engine includes a Dear ImGui developer overlay using the repository's
-  existing vendored ImGui dependency and its OpenGL2 renderer backend.
+  existing vendored ImGui dependency and its OpenGL3 renderer backend.
 - The performance panel shows current FPS, frame time and a rolling FPS graph.
 - The Quake-style console opens and closes with `~`. It shows engine and game
   command output, accepts commands, keeps command history and supports command
