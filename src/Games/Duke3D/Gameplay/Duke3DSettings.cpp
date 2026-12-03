@@ -85,6 +85,20 @@ bool Duke3DSettings::LoadFromText(const std::string &source, std::string *error)
                 return false;
             }
             parsed.mouseSensitivity = value;
+        } else if (key == "parental_password")
+        {
+            std::string password;
+            if (!(row >> password) || password.size() > 19 ||
+                std::any_of(password.begin(), password.end(), [](unsigned char value)
+                {
+                    return value < 33u || value > 126u || value == '#';
+                }))
+            {
+                if (error) *error = "line " + std::to_string(lineNumber) +
+                    ": parental password must contain 1 through 19 printable non-space ASCII characters";
+                return false;
+            }
+            parsed.parentalPassword = std::move(password);
         } else if (key == "invert_mouse" || key == "always_run" ||
                    key == "detail_high" || key == "shadows_enabled" ||
                    key == "sound_enabled" || key == "music_enabled" ||
@@ -176,6 +190,7 @@ bool Duke3DSettings::LoadFromText(const std::string &source, std::string *error)
     ambienceEnabled = parsed.ambienceEnabled;
     reverseStereo = parsed.reverseStereo;
     parentalLock = parsed.parentalLock;
+    parentalPassword = parsed.parentalPassword;
     recordingDemo = false;
     if (error) error->clear();
     return true;
