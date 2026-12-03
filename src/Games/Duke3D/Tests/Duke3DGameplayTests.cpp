@@ -387,6 +387,15 @@ static void TestPlayerMovement()
     Require(std::abs(world.camera.position.x - landingPositionX) < 0.001,
             "hard landing temporarily blocks horizontal movement");
     sendKey(BuildKey::W, BuildInputEventType::KeyUp);
+
+    // The original does not apply hard-landing reactions in shallow water.
+    world.sectors[0].lotag = 1;
+    player.TeleportTo({ 0.0, 0.0, -90000.0 }, 0, 0);
+    for (int index = 0; index < 70 && !player.IsGrounded(); ++index) tick();
+    Require(player.IsGrounded() && player.GetHardLandingCounter() == 0,
+            "shallow-water landings do not create a hard-landing movement lock");
+    world.sectors[0].lotag = 0;
+
     world.sectors[0].ceilingZ = originalCeiling;
     player.TeleportTo({ 0.0, 0.0, -2048.0 }, 0, 0);
     for (int index = 0; index < 8; ++index) tick();
