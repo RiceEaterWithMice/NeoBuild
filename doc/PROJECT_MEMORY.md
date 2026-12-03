@@ -318,7 +318,9 @@ hard-landing counter remains zero. Code commit:
 Active branch: `parity/duke3d-player-physics-03-collision-geometry`
 Base commit: Part 1B merge `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`
 Part 1A and Part 1B are merged to `main`. Part 1C code and regression tests are committed on draft PR #34:
-https://github.com/RiceEaterWithMice/NeoBuild/pull/34. Exact-head CI is running.
+https://github.com/RiceEaterWithMice/NeoBuild/pull/34. A source-order/test
+correction just landed, so the prior partial CI results are stale and the new
+exact-head matrix must be checked.
 
 Source comparison fixed the normal player collision call chain. Atomic v1.5
 `PLAYER.C` uses `getzrange` at 163 units, then `clipmove` radius 164 with
@@ -332,7 +334,9 @@ floor and floor-hit kind, cstat-33 floor sprite bridge detection, and short
 clearance for both water surface and bridge movement. Neighbor-sector floor
 smoothing is limited to the available vertical clearance (20 units normally,
 30 near shallow water) so a high portal step cannot raise the player before
-ClipMove checks it. A non-bridge sprite
+ClipMove checks it. Player tic order now matches Atomic `PLAYER.C`: vertical
+floor/ceiling and landing state resolve before horizontal thrust; this ensures
+a hard-landing counter blocks movement on the landing tic. A non-bridge sprite
 floor hit retains shallow-water behavior, matching the original sector-tag
 filter condition. The generic engine
 ClipMove/PushMove routines ignore floor-aligned sprites as horizontal round
@@ -350,6 +354,8 @@ Current implementation commits include:
 - `ed45fb5165abe71bee6ffbb2e777244d80d8a0ac` — clamp vertical floor following to walkable portal step height
 - `97fc6d5f53901277f614738bc52dbae2c1d67764` — keep step clearance arithmetic in integer BUILD units
 - `0391c36d24bac9e5c0bd9af934c407bf48159be2` — use original 163-unit player Z-range query
+- `e7f55bf3a8c68fd54300a3c5a53916ea79e8f684` — vertical-before-horizontal player tic order
+- `aa1731595a34e00a64160ba78282c5da143637f4` — same-tic hard-landing test
 - `d451917db127314330babb8c58490516aeaa32dc` — diagonal wall-slide test
 
 The branch remains unbuilt locally. After PR creation, validate the exact
