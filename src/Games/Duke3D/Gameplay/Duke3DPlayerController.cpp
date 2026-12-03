@@ -15,6 +15,7 @@ constexpr double AngleUnitsPerTurn = 2048.0;
 constexpr double PlayerEyeHeight = 38.0 * 256.0;
 constexpr double CrouchedEyeHeight = 24.0 * 256.0;
 constexpr double PlayerClipRadius = 164.0;
+constexpr double PlayerZRangeDistance = 163.0;
 constexpr double VerticalClearance = 4.0 * 256.0;
 constexpr double PlayerFloorClearance = 20.0 * 256.0;
 constexpr double ShallowWaterFloorClearance = 4.0 * 256.0;
@@ -641,7 +642,7 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
 
     // The original uses short floor clearance over shallow water and sprite bridges.
     const BuildVerticalRange range = imports_->geometry->GetZRange(
-        camera.position, camera.sector, PlayerClipRadius, PlayerClipMask);
+        camera.position, camera.sector, PlayerZRangeDistance, PlayerClipMask);
     const BuildSector &sector =
         imports_->world->sectors[static_cast<std::size_t>(camera.sector)];
     const bool shallowWater = IsShallowWaterSurface(range, sector, camera);
@@ -680,8 +681,7 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
     const double eyeHeight = crouched ? CrouchedEyeHeight : PlayerEyeHeight;
     const double specialClearance = crouched ? CrouchedEyeHeight : VerticalClearance;
     BuildVerticalRange range = imports_->geometry->GetZRange(
-        camera.position, camera.sector,
-        crouched ? PlayerClipRadius * 0.75 : PlayerClipRadius, PlayerClipMask);
+        camera.position, camera.sector, PlayerZRangeDistance, PlayerClipMask);
     const double specialFloorLimit = range.floorZ - eyeHeight;
     const double specialCeilingLimit = range.ceilingZ + specialClearance;
 
