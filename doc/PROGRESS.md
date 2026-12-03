@@ -553,7 +553,7 @@ drawing for LOGO.ANM, and API 6 adds `BuildDemoSystem *demos` to
 `BuildGameImports`. A final audit found all five bundled game manifest
 templates still declaring API 5, which would cause the strict loader to reject
 those modules. Duke3D, KenBuild, KenBuild fixture, SampleGame and the example
-template are now API 6. The `src/README.md` ABI section and sample manifest
+template are now API 6. The `src/ENGINE_GUIDE.md` ABI section and sample manifest
 were corrected. Rebuild all bundled modules and run the module smoke tests on
 the exact latest PR head before treating this compatibility correction as
 validated.

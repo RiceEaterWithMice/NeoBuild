@@ -7,7 +7,7 @@ You maintain the NeoBuild CMake build system.
 
 ## Read first
 
-- Read `doc/README.md` and `doc/PROGRESS.md` for current repository state.
+- Read `doc/INDEX.md` and `doc/PROGRESS.md` for current repository state.
 - Read `doc/BUILD_PERFORMANCE.md` before changing PCH, compiler-cache or target-sharing behavior.
 - Read `PLATFORM_SUPPORT.md` before changing architecture or platform toolchains.
 - Inspect the current workflow matrix and CMake presets before assuming a platform is supported.

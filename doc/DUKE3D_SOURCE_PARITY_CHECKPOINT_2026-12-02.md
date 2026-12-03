@@ -422,7 +422,7 @@ The indexed-image virtual method extends the game-view vtable, so this is an ABI
 - `BuildGameManifestData::apiVersion` defaults to the SDK constant.
 - All bundled module templates (example template, Duke3D, KenBuild, KenBuild test, SampleGame) declare API 5.
 - Duke3D smoke manifests are generated from `BuildGameApiVersion`.
-- The runtime version string and `src/README.md` document API 5.
+- The runtime version string and `src/ENGINE_GUIDE.md` document API 5.
 - Engine manifest tests assert the default version and verify that an API-4 manifest parses as API 4; the module loader's strict compatibility check remains the execution gate and must reject loading an API-4 module into the API-5 host.
 
 This corrects the earlier API-5 mismatch diagnosis: the initial PR #22 attempt changed manifests without bumping the SDK/runtime. This follow-up bumps both sides consistently and must rebuild every bundled game module.
@@ -562,7 +562,7 @@ updated to API 6:
 
 The Duke3D smoke manifest already uses `BuildGameApiVersion`, and
 `BuildGameManifestData::apiVersion` defaults to that same constant. The
-`src/README.md` API description and manifest example now say API 6. This
+`src/ENGINE_GUIDE.md` API description and manifest example now say API 6. This
 correction is pushed; all bundled-module builds and smoke tests must be checked
 on the exact new PR head before considering the ABI compatibility fix proven.
 

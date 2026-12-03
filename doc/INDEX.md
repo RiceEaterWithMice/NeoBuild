@@ -1,0 +1,64 @@
+# Documentation index
+
+This directory contains NeoBuild's project memory, implementation progress, architecture decisions, subsystem investigations and coding-agent handoffs.
+
+**The repository landing page is [../README.md](../README.md).** This file is only the index for material under `doc/`.
+
+## Start here
+
+- [Project README](../README.md) — what NeoBuild is, how to build it, current component status and licensing boundaries.
+- [Project progress](PROGRESS.md) — current and historical milestones, merged changes, CI evidence and next actions.
+- [Project memory](PROJECT_MEMORY.md) — architecture goals, engineering preferences and persistent project context.
+- [Duke3D parity roadmap and agent handoff](DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md) — authoritative implementation order, constraints, acceptance gates and the immediate next task.
+- [Duke3D parity audit](DUKE3D_PARITY_AUDIT.md) — source/menu/gameplay parity matrix, evidence and remaining limitations.
+- [Platform support](PLATFORM_SUPPORT.md) — supported architecture matrix, toolchains, CMake presets and CI details.
+
+## Duke3D subsystem documents
+
+- [Duke3D source-parity checkpoint](DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md) — historical PR #23 implementation record; not a live CI/status snapshot.
+- [Duke3D DMO parity notes](DUKE3D_DEMO_PARITY_2026-12-02.md) — engine-owned DMO service and the unsupported early shareware format.
+- [Duke3D menu parity](DUKE3D_MENU_PARITY_2026-12-02.md) — source-referenced main menu, intro, Options, Sounds and presentation work.
+- [Duke3D Options parity](DUKE3D_OPTIONS_PARITY_2026-12-02.md) — ten-row Options/Sounds behavior and remaining gaps.
+- [Duke3D ART animations](DUKE3D_ART_ANIMATIONS.md) — ART animation metadata and the intentional empty-frame exception.
+- [Duke3D music](DUKE3D_MUSIC.md) — map-to-MIDI manifest and FluidSynth-only playback behavior.
+- [FluidSynth migration](FLUIDSYNTH_MIGRATION.md) — required MIDI backend, platform linking and SoundFont policy.
+- [FluidSynth CI fix](FLUIDESYNTH_CI_FIX_2026-12-02.md) — settings return-code regression and BSD ARM64 package requirements.
+
+## Engine and development documents
+
+- [Rendering investigation](RENDERING_INVESTIGATION.md) — screenshot observations, renderer findings, performance work and remaining gaps.
+- [Build performance](BUILD_PERFORMANCE.md) — CI timing baseline, shared gameplay targets, precompiled headers and compiler caches.
+- [Conversation archive](CONVERSATION_ARCHIVE.md) — chronological reconstruction of relevant decisions and user requests.
+- [Duke3D session handoff](DUKE3D_SESSION_HANDOFF_2026-12-02.md) — historical shareware/registered/Atomic and audio investigation.
+- [PR #23 source checkpoint](DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md) — historical implementation notes; refresh GitHub for current branch and CI state.
+
+## Repository and merge history
+
+Repository: [RiceEaterWithMice/NeoBuild](https://github.com/RiceEaterWithMice/NeoBuild)
+
+Default branch: `main`
+
+Main commit when this index was refreshed: `f90b6804f886b443fc1bb410d4d611e02abe4053` (2026-12-03 UTC).
+
+Recent merged work:
+
+| PR | Scope | Merge commit |
+|---:|---|---|
+| #23 | Engine-owned DMO service, removal of the custom `.D3D` replay system, API 6 manifest alignment and parental-lock work | `63d44f646842f8d971a149bff1f09fc284c449cb` |
+| #27 | Duke3D menu coverage, Atomic intro, submenu panels and transactional save loading | `4681ec551014e17f296612d732ef311588ac8888` |
+| #29 | Duke3D parity roadmap and agent handoff | `f90b6804f886b443fc1bb410d4d611e02abe4053` |
+| #30 | VS Code workspace, CMake helpers, project/agent guidance and CI source-artifact path correction | `bba4e5ac64f05436d35205936e9e368d30ca61dc` |
+
+Older PR and CI details are preserved in the historical progress/archive documents. Always refresh live GitHub state before relying on any old branch, head SHA, PR status or workflow result.
+
+## Archive coverage and provenance
+
+The conversation archive is a reconstruction from repository state, GitHub PR/CI evidence, messages visible in the relevant conversations, and project memory/context. It is not a verbatim export of every historical ChatGPT message. Earlier conversations represented only by summaries are recorded as summaries; unavailable messages are not fabricated.
+
+The notes distinguish changes confirmed in the repository or GitHub, source-review findings, and items that still require runtime verification with original game data.
+
+PR #23, #27, #29 and #30 are merged. A merged PR does not imply that Duke3D has reached 1:1 parity. Refer to the parity roadmap and audit for the remaining work.
+
+## Maintenance rule
+
+Update the relevant document whenever a significant architecture decision, implementation, regression, test result or remaining limitation changes. Keep this index and `PROGRESS.md` aligned with the repository. Historical snapshots must be labelled as historical when their branch/CI state is no longer current.
