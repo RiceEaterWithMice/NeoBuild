@@ -494,9 +494,7 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
     menu_.SetSharewareEdition(edition_ == Duke3DEdition::Shareware);
     menu_.SetEpisodes(std::move(episodes));
     menu_.OpenMain(false);
-    // The current title renderer implements the shareware ART sequence. Do not
-    // play it for registered/Atomic data while LOGO.ANM decoding is unavailable.
-    if (edition_ == Duke3DEdition::Shareware)
+    if (edition_ == Duke3DEdition::Shareware || !LoadLogoAnimation())
         menu_.StartIntro();
     std::string titleMusicError;
     if (!sounds_.PlayTitleMusic(&titleMusicError) && !titleMusicError.empty())
@@ -1130,11 +1128,96 @@ void Duke3DGame::StopDmoPlayback() noexcept
     weapons_.ClearFireInput();
 }
 
+bool Duke3DGame::LoadLogoAnimation() noexcept
+{
+    logoAnimation_.Clear();
+    logoFramePixels_.clear();
+    logoAnimationActive_ = false;
+    logoAnimationElapsed_ = 0.0;
+    logoAnimationFrame_ = 0;
+
+    if (!imports_ || !imports_->fileSystem || edition_ == Duke3DEdition::Shareware ||
+        logoAnimationPlayed_)
+        return false;
+
+    std::vector<std::uint8_t> data;
+    if (!imports_->fileSystem->ReadFile("LOGO.ANM", data) &&
+        !imports_->fileSystem->ReadGroupEntry("LOGO.ANM", data))
+    {
+        logoAnimationPlayed_ = true;
+        return false;
+    }
+
+    std::string error;
+    if (!logoAnimation_.Load(data, &error) ||
+        logoAnimation_.GetFrameCount() == 0 ||
+        !logoAnimation_.DecodeFrame(0, logoFramePixels_, &error))
+    {
+        std::cerr << "Duke3D: LOGO.ANM could not be decoded: " << error << '\\n';
+        logoAnimation_.Clear();
+        logoFramePixels_.clear();
+        logoAnimationPlayed_ = true;
+        return false;
+    }
+
+    logoAnimationFrame_ = 0;
+    logoAnimationElapsed_ = 0.0;
+    logoAnimationActive_ = true;
+    logoAnimationPlayed_ = true;
+    return true;
+}
+
+void Duke3DGame::UpdateLogoAnimation(double deltaSeconds) noexcept
+{
+    if (!logoAnimationActive_ || !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
+        return;
+
+    const std::uint16_t frameRate = std::max<std::uint16_t>(
+        logoAnimation_.GetFramesPerSecond(), 1);
+    const std::size_t frameCount = logoAnimation_.GetFrameCount();
+    if (frameCount == 0)
+    {
+        logoAnimationActive_ = false;
+        logoFramePixels_.clear();
+        menu_.StartIntro();
+        return;
+    }
+
+    logoAnimationElapsed_ += std::min(deltaSeconds, 0.25);
+    const double duration = static_cast<double>(frameCount) /
+        static_cast<double>(frameRate);
+    if (logoAnimationElapsed_ >= duration)
+    {
+        logoAnimationActive_ = false;
+        logoFramePixels_.clear();
+        menu_.StartIntro();
+        return;
+    }
+
+    const std::size_t targetFrame = std::min(
+        static_cast<std::size_t>(logoAnimationElapsed_ * frameRate),
+        frameCount - 1);
+    if (targetFrame == logoAnimationFrame_) return;
+
+    std::string error;
+    if (!logoAnimation_.DecodeFrame(targetFrame, logoFramePixels_, &error))
+    {
+        std::cerr << "Duke3D: LOGO.ANM frame " << targetFrame
+                  << " could not be decoded: " << error << '\\n';
+        logoAnimationActive_ = false;
+        logoFramePixels_.clear();
+        menu_.StartIntro();
+        return;
+    }
+    logoAnimationFrame_ = targetFrame;
+}
+
 void Duke3DGame::UpdateDmoAttract(double deltaSeconds) noexcept
 {
     if (!imports_ || !initialized_ || sessionStarted_ ||
         menu_.GetScreen() != Duke3DMenuSystem::Screen::Main ||
-        menu_.IsIntroActive() || dmo_.GetMode() != Duke3DDmoSystem::Mode::Idle ||
+        menu_.IsIntroActive() || logoAnimationActive_ ||
+        dmo_.GetMode() != Duke3DDmoSystem::Mode::Idle ||
         replay_.GetMode() != Duke3DReplaySystem::Mode::Idle)
     {
         attractIdleSeconds_ = 0.0;
