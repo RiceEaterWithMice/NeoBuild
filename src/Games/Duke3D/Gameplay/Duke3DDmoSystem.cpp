@@ -90,7 +90,7 @@ void WriteHeader(const Duke3DDmoHeader &header, std::uint32_t frameCount,
 {
     bytes.reserve(SinglePlayerHeaderSize);
     WriteU32(bytes, frameCount);
-    WriteU8(bytes, Duke3DDmoSystem::AtomicVersion);
+    WriteU8(bytes, header.version);
     WriteU8(bytes, header.volumeNumber);
     WriteU8(bytes, header.levelNumber);
     WriteU8(bytes, header.playerSkill);
@@ -119,14 +119,16 @@ bool ReadHeader(const std::vector<std::uint8_t> &bytes, std::uint32_t &frameCoun
 
     frameCount = ReadU32(bytes.data());
     const std::uint8_t version = bytes[4];
-    if (version != Duke3DDmoSystem::AtomicVersion)
+    if (version != Duke3DDmoSystem::AtomicVersion &&
+        version != Duke3DDmoSystem::SharewareVersion)
     {
         if (error)
             *error = "unsupported DMO version " + std::to_string(version) +
-                "; this codec accepts Atomic Edition v1.5 version 116";
+                "; supported versions are Shareware 27 and Atomic/registered 116";
         return false;
     }
 
+    header.version = version;
     header.volumeNumber = bytes[5];
     header.levelNumber = bytes[6];
     header.playerSkill = bytes[7];
@@ -210,8 +212,8 @@ bool Duke3DDmoSystem::ValidateHeader(const Duke3DDmoHeader &header,
         if (error) *error = message;
         return false;
     };
-    if (header.volumeNumber > 3 || header.levelNumber > 10 ||
-        header.playerSkill > 4)
+    if ((header.version != AtomicVersion && header.version != SharewareVersion) ||
+        header.volumeNumber > 3 || header.levelNumber > 10 || header.playerSkill > 4)
         return fail("DMO episode, level or skill is outside the Atomic Edition range");
     if (header.playerCount != 1 || header.cooperative != 0)
         return fail("only single-player Atomic DMO streams are supported");
