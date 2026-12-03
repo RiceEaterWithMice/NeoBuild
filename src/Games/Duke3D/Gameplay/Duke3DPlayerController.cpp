@@ -495,7 +495,7 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
     camera.rollDegrees += (targetRoll - camera.rollDegrees) * rollStep;
 
     const bool sprintKey = IsDown(BuildKey::LeftShift) || IsDown(BuildKey::RightShift);
-    const bool running = alwaysRun_ != sprintKey;
+    const bool running = alwaysRun_ || sprintKey;
     const std::int32_t keyMove = running ? PlayerRunningInput : PlayerWalkingInput;
 
     forward *= keyMove;
