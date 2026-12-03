@@ -566,3 +566,5 @@ The OpenGL backend no longer uses fixed-function or immediate-mode calls. `Build
 - Not done yet: retained per-sector vertex buffers. Geometry is still rebuilt each frame, only the submission path changed.
 
 Local verification: Linux x64 Release build, 15/15 ctest, Duke3D E1L1 rendered under Xvfb with Mesa llvmpipe (sky, walls, sprites, HUD, ImGui overlay). Windows, macOS and real GPU drivers were not exercised locally.
+
+PR [#25 — Renderer: OpenGL 3.3 core backend with batched draws](https://github.com/RiceEaterWithMice/NeoBuild/pull/25) merged into `main` after the full Windows x86/x64 (Debug/Release), Windows ARM, Linux, macOS and BSD matrix passed on head `cb6c6247ffc58c56137396ca86e794da5f698ed7`; merge commit `07d8f4cfdd82a7ee1dbcc92e59ec87b168a6f8c6`. The first run on `afe01cb` failed on Windows and macOS because the GLU callback typedef was dropped; `cb6c624` restored it.
