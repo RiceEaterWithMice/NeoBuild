@@ -17,7 +17,6 @@ set(DUKE3D_SOURCES
     Gameplay/Duke3DSaveSystem.cpp
     Gameplay/Duke3DSaveSlots.cpp
     Gameplay/Duke3DReplaySystem.cpp
-    Gameplay/Duke3DDmoSystem.cpp
     Gameplay/Duke3DHud.cpp)
 file(GLOB_RECURSE DUKE3D_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
 
@@ -98,7 +97,7 @@ if(BUILD_TESTING)
         Gameplay/Duke3DSaveSystem.cpp
         Gameplay/Duke3DSaveSlots.cpp
         Gameplay/Duke3DReplaySystem.cpp
-        Gameplay/Duke3DDmoSystem.cpp)
+    )
     target_link_libraries(duke3d_gameplay_tests PRIVATE BuildEngineRuntime)
     target_compile_features(duke3d_gameplay_tests PRIVATE cxx_std_17)
     target_include_directories(duke3d_gameplay_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

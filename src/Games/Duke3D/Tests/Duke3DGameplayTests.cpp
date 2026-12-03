@@ -17,7 +17,7 @@
 #include "../Gameplay/Duke3DSpawnRules.h"
 #include "../Gameplay/Duke3DMapEventSystem.h"
 #include "../Gameplay/Duke3DReplaySystem.h"
-#include "../Gameplay/Duke3DDmoSystem.h"
+#include <Systems/BuildDemoSystem.h>
 #include <Core/BuildEngine.h>
 
 #include <cstdlib>
@@ -46,6 +46,7 @@ static BuildGameImports MakeGameImports(const BuildEngineImports &engine)
     imports.input = engine.input;
     imports.console = engine.console;
     imports.audio = engine.audio;
+    imports.demos = engine.demos;
     return imports;
 }
 
@@ -1801,75 +1802,76 @@ static void TestAtomicDmoFiles()
     Require(engine.Initialize(), "engine initializes for Atomic DMO test");
     const BuildGameImports imports = MakeGameImports(engine.GetImports());
 
-    Duke3DDmoHeader header;
-    Require(Duke3DDmoSystem::MakeHeaderForMap("E1L1.MAP", 2, header),
+    BuildDmoHeader header;
+    Require(BuildDemoSystem::MakeHeaderForMap("E1L1.MAP", 2, header),
             "stock episode map produces an Atomic DMO header");
     Require(header.volumeNumber == 0 && header.levelNumber == 0 &&
                 header.playerSkill == 2 && header.boardName.empty(),
             "stock map metadata uses the original volume and level fields");
-    Duke3DDmoHeader secretLevelHeader;
-    Require(Duke3DDmoSystem::MakeHeaderForMap("E4L11.MAP", 3, secretLevelHeader) &&
+    BuildDmoHeader secretLevelHeader;
+    Require(BuildDemoSystem::MakeHeaderForMap("E4L11.MAP", 3, secretLevelHeader) &&
                 secretLevelHeader.volumeNumber == 3 &&
                 secretLevelHeader.levelNumber == 10 &&
                 secretLevelHeader.boardName.empty(),
             "two-digit secret levels use original DMO volume and level fields");
 
-    Duke3DDmoSystem dmo;
-    Require(dmo.Initialize(imports), "Atomic DMO service initializes");
+    BuildDemoSystem *dmo = imports.demos;
+    Require(dmo != nullptr && dmo->GetMode() == BuildDemoSystem::Mode::Idle,
+            "game imports expose the initialized engine-owned demo service");
     std::string error;
-    Require(dmo.BeginRecording(header, &error), "Atomic DMO recording starts");
+    Require(dmo->BeginRecording(header, &error), "Atomic DMO recording starts");
     const std::filesystem::path emptyPath =
         std::filesystem::temp_directory_path() / "duke3d_empty.DMO";
-    Require(!dmo.EndRecording(emptyPath.string(), &error) &&
-                dmo.GetMode() == Duke3DDmoSystem::Mode::Recording,
+    Require(!dmo->EndRecording(emptyPath.string(), &error) &&
+                dmo->GetMode() == BuildDemoSystem::Mode::Recording,
             "empty recordings are rejected without writing an invalid DMO file");
-    dmo.Stop();
-    Require(!Duke3DDmoSystem::MakeHeaderForMap("E1L1.MAP", 4, secretLevelHeader),
+    dmo->Stop();
+    Require(!BuildDemoSystem::MakeHeaderForMap("E1L1.MAP", 4, secretLevelHeader),
             "DMO header rejects unsupported difficulty values");
-    Require(dmo.BeginRecording(header, &error), "Atomic DMO recording restarts after empty rejection");
-    constexpr std::size_t FrameCount = Duke3DDmoSystem::RecordsPerBatch + 1;
+    Require(dmo->BeginRecording(header, &error), "Atomic DMO recording restarts after empty rejection");
+    constexpr std::size_t FrameCount = BuildDemoSystem::RecordsPerBatch + 1;
     for (std::size_t frame = 0; frame < FrameCount; ++frame)
     {
-        Duke3DDmoInput input;
+        BuildDmoInput input;
         input.angle = static_cast<std::int8_t>(static_cast<int>(frame % 80) - 40);
         input.horizon = static_cast<std::int8_t>(static_cast<int>(frame % 40) - 20);
         input.forward = frame % 2 == 0 ? 1200 : -1200;
         input.sideways = static_cast<std::int16_t>(static_cast<int>(frame % 200) - 100);
         input.bits = 1u << static_cast<unsigned int>(frame % 32);
-        Require(dmo.RecordFrame(input), "Atomic DMO accepts each bounded input record");
+        Require(dmo->RecordFrame(input), "Atomic DMO accepts each bounded input record");
     }
 
     const std::filesystem::path path =
         std::filesystem::temp_directory_path() / "duke3d_atomic_v1_5_test.DMO";
-    Require(dmo.EndRecording(path.string(), &error),
+    Require(dmo->EndRecording(path.string(), &error),
             "Atomic DMO recording writes a native DMO file");
-    Require(dmo.GetMode() == Duke3DDmoSystem::Mode::Idle,
+    Require(dmo->GetMode() == BuildDemoSystem::Mode::Idle,
             "Atomic DMO returns to idle after writing");
 
     std::vector<std::uint8_t> bytes;
     Require(imports.fileSystem->ReadFile(path.string(), bytes) &&
-                bytes.size() > 675 + FrameCount * Duke3DDmoSystem::RecordSize / 2,
+                bytes.size() > 675 + FrameCount * BuildDemoSystem::RecordSize / 2,
             "written DMO has a full header and compressed record payload");
     const std::uint32_t ticCount = static_cast<std::uint32_t>(bytes[0]) |
         (static_cast<std::uint32_t>(bytes[1]) << 8) |
         (static_cast<std::uint32_t>(bytes[2]) << 16) |
         (static_cast<std::uint32_t>(bytes[3]) << 24);
-    Require(ticCount == FrameCount && bytes[4] == Duke3DDmoSystem::AtomicVersion,
+    Require(ticCount == FrameCount && bytes[4] == BuildDemoSystem::AtomicVersion,
             "DMO header contains the original 32-bit tic count and version 116");
     Require(bytes[5] == 0 && bytes[6] == 0 && bytes[7] == 2 &&
                 bytes[10] == 1 && bytes[11] == 0 && bytes[546] == 0,
             "DMO header stores episode, level, skill, single-player count and empty stock board name");
 
-    Require(dmo.BeginPlayback(path.string(), &error),
+    Require(dmo->BeginPlayback(path.string(), &error),
             "Atomic DMO reader opens a file produced by the native writer");
-    Require(dmo.GetHeader().playerCount == 1 &&
-                dmo.GetStartingMap() == "E1L1.MAP" &&
-                dmo.GetFrameCount() == FrameCount,
+    Require(dmo->GetHeader().playerCount == 1 &&
+                dmo->GetStartingMap() == "E1L1.MAP" &&
+                dmo->GetFrameCount() == FrameCount,
             "DMO reader restores the stock map metadata and exact frame count");
     for (std::size_t frame = 0; frame < FrameCount; ++frame)
     {
-        Duke3DDmoInput input;
-        Require(dmo.ConsumeFrame(input), "DMO playback supplies every frame");
+        BuildDmoInput input;
+        Require(dmo->ConsumeFrame(input), "DMO playback supplies every frame");
         Require(input.angle == static_cast<std::int8_t>(static_cast<int>(frame % 80) - 40) &&
                     input.horizon == static_cast<std::int8_t>(static_cast<int>(frame % 40) - 20) &&
                     input.forward == (frame % 2 == 0 ? 1200 : -1200) &&
@@ -1877,63 +1879,63 @@ static void TestAtomicDmoFiles()
                     input.bits == (1u << static_cast<unsigned int>(frame % 32)),
                 "DMO reader restores the exact 12-byte input record");
     }
-    Require(dmo.GetMode() == Duke3DDmoSystem::Mode::Idle,
+    Require(dmo->GetMode() == BuildDemoSystem::Mode::Idle,
             "DMO playback returns to idle after the last tic");
 
-    Require(dmo.BeginRecording(header, &error),
+    Require(dmo->BeginRecording(header, &error),
             "Atomic DMO time-sampled recording starts");
-    Duke3DDmoInput fixedRateInput;
+    BuildDmoInput fixedRateInput;
     fixedRateInput.angle = 16;
     fixedRateInput.horizon = -4;
     fixedRateInput.forward = 40;
     fixedRateInput.sideways = -12;
     fixedRateInput.bits = 1u << 5;
     for (int index = 0; index < 60; ++index)
-        Require(dmo.RecordTimeStep(1.0 / 60.0, fixedRateInput),
+        Require(dmo->RecordTimeStep(1.0 / 60.0, fixedRateInput),
                 "60 Hz engine updates can be accumulated into 26 Hz DMO tics");
-    Require(dmo.GetFrameCount() == 26,
+    Require(dmo->GetFrameCount() == 26,
             "one second of 60 Hz simulation produces exactly 26 original DMO tics");
     const std::filesystem::path sampledPath =
         std::filesystem::temp_directory_path() / "duke3d_atomic_sampled.DMO";
-    Require(dmo.EndRecording(sampledPath.string(), &error),
+    Require(dmo->EndRecording(sampledPath.string(), &error),
             "time-sampled DMO recording is written");
-    Require(dmo.BeginPlayback(sampledPath.string(), &error),
+    Require(dmo->BeginPlayback(sampledPath.string(), &error),
             "time-sampled DMO playback is opened");
     for (int index = 0; index < 60; ++index)
     {
-        Duke3DDmoInput input;
-        Require(dmo.AdvancePlaybackTime(1.0 / 60.0, input),
+        BuildDmoInput input;
+        Require(dmo->AdvancePlaybackTime(1.0 / 60.0, input),
                 "60 Hz playback clock supplies the current 26 Hz DMO tic");
         Require(input.angle == 16 && input.horizon == -4 &&
                     input.forward == 40 && input.sideways == -12 &&
                     input.bits == (1u << 5),
                 "time-sampled playback preserves the current DMO tic until its 26 Hz boundary");
     }
-    Require(dmo.GetMode() == Duke3DDmoSystem::Mode::Idle &&
-                dmo.GetPlaybackPosition() == 26,
+    Require(dmo->GetMode() == BuildDemoSystem::Mode::Idle &&
+                dmo->GetPlaybackPosition() == 26,
             "one second of 60 Hz playback consumes exactly 26 DMO tics");
 
-    Duke3DDmoHeader sharewareHeader = header;
-    sharewareHeader.version = Duke3DDmoSystem::SharewareVersion;
-    Require(dmo.BeginRecording(sharewareHeader, &error),
+    BuildDmoHeader sharewareHeader = header;
+    sharewareHeader.version = BuildDemoSystem::SharewareVersion;
+    Require(dmo->BeginRecording(sharewareHeader, &error),
             "shareware version-27 DMO recording starts");
-    Duke3DDmoInput sharewareInput;
+    BuildDmoInput sharewareInput;
     sharewareInput.forward = 40;
     sharewareInput.bits = 1u << 2;
-    Require(dmo.RecordFrame(sharewareInput),
+    Require(dmo->RecordFrame(sharewareInput),
             "shareware DMO accepts a single input record");
     const std::filesystem::path sharewarePath =
         std::filesystem::temp_directory_path() / "duke3d_shareware_v27.DMO";
-    Require(dmo.EndRecording(sharewarePath.string(), &error),
+    Require(dmo->EndRecording(sharewarePath.string(), &error),
             "shareware version-27 DMO file is written");
-    Require(dmo.BeginPlayback(sharewarePath.string(), &error) &&
-                dmo.GetHeader().version == Duke3DDmoSystem::SharewareVersion,
+    Require(dmo->BeginPlayback(sharewarePath.string(), &error) &&
+                dmo->GetHeader().version == BuildDemoSystem::SharewareVersion,
             "DMO reader supports the original VOLUMEONE version byte 27");
-    Duke3DDmoInput sharewareRead;
-    Require(dmo.ConsumeFrame(sharewareRead) && sharewareRead.forward == 40 &&
+    BuildDmoInput sharewareRead;
+    Require(dmo->ConsumeFrame(sharewareRead) && sharewareRead.forward == 40 &&
                 sharewareRead.bits == (1u << 2),
             "shareware DMO preserves its input record");
-    dmo.Stop();
+    dmo->Stop();
 
     std::vector<std::uint8_t> incompatible = bytes;
     incompatible[4] = 0;
@@ -1941,7 +1943,7 @@ static void TestAtomicDmoFiles()
         std::filesystem::temp_directory_path() / "duke3d_old_version.DMO";
     Require(imports.fileSystem->WriteFile(incompatiblePath.string(), incompatible),
             "incompatible DMO fixture is written");
-    Require(!dmo.BeginPlayback(incompatiblePath.string(), &error) &&
+    Require(!dmo->BeginPlayback(incompatiblePath.string(), &error) &&
                 error.find("version 0") != std::string::npos,
             "Atomic DMO reader rejects version-zero demos instead of misreading their different header");
 
@@ -1950,7 +1952,7 @@ static void TestAtomicDmoFiles()
         std::filesystem::temp_directory_path() / "duke3d_truncated.DMO";
     Require(imports.fileSystem->WriteFile(truncatedPath.string(), truncated),
             "truncated DMO fixture is written");
-    Require(!dmo.BeginPlayback(truncatedPath.string(), &error),
+    Require(!dmo->BeginPlayback(truncatedPath.string(), &error),
             "Atomic DMO reader rejects a truncated header");
 
     std::error_code removeError;
@@ -1960,7 +1962,6 @@ static void TestAtomicDmoFiles()
     std::filesystem::remove(truncatedPath, removeError);
     std::filesystem::remove(sampledPath, removeError);
     std::filesystem::remove(sharewarePath, removeError);
-    dmo.Shutdown();
     engine.Shutdown();
 }
 

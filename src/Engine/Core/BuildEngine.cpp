@@ -76,7 +76,6 @@ void BuildEngine::PopulateInterfaces() noexcept
     exports_.network = network_.get();
     exports_.console = &console_;
     exports_.debugOverlay = &debugOverlay_;
-    exports_.demos = &demos_;
     exports_.audio = &audio_;
 }
 
