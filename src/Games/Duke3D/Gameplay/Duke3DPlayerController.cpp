@@ -14,12 +14,39 @@ constexpr double FullTurn = 6.28318530717958647692;
 constexpr double AngleUnitsPerTurn = 2048.0;
 constexpr double PlayerEyeHeight = 38.0 * 256.0;
 constexpr double CrouchedEyeHeight = 24.0 * 256.0;
-constexpr double PlayerClipRadius = 128.0;
+constexpr double PlayerClipRadius = 164.0;
 constexpr double VerticalClearance = 4.0 * 256.0;
+constexpr double PlayerFloorClearance = 20.0 * 256.0;
+constexpr double WaterFloorClearance = 4.0 * 256.0;
 constexpr double Gravity = 4200.0;
 constexpr double JumpSpeed = 1650.0;
 constexpr std::uint32_t PlayerClipMask = 0x00010001u;
 constexpr std::int16_t PlayerSpriteStatus = 10;
+constexpr double PlayerPhysicsTicSeconds = 1.0 / 30.0;
+constexpr std::int32_t PlayerWalkingInput = 40;
+constexpr std::int32_t PlayerRunningInput = 80;
+constexpr std::int32_t PlayerMaximumMovementInput = 90;
+constexpr std::int64_t PlayerMovementTicScale = 4 * 64;
+constexpr std::int64_t PlayerFrictionScale = 1 << 16;
+constexpr std::int64_t PlayerBaseFriction = 53200;
+constexpr std::int64_t PlayerCrouchFriction = 0x2000;
+constexpr std::int64_t PlayerWaterFriction = 0x1400;
+constexpr std::int64_t PlayerMinimumVelocity = 2048;
+constexpr double PlayerVelocityPositionScale = 16384.0;
+}
+
+static std::int64_t ShiftRightArithmetic(std::int64_t value, unsigned int shift) noexcept
+{
+    const std::int64_t divisor = std::int64_t{ 1 } << shift;
+    if (value >= 0) return value / divisor;
+    return -(((-value) + divisor - 1) / divisor);
+}
+
+static std::int64_t ApplyPlayerFriction(std::int64_t velocity,
+                                        std::int64_t friction) noexcept
+{
+    const std::int64_t product = velocity * friction;
+    return ShiftRightArithmetic(product, 16);
 }
 
 bool Duke3DPlayerController::Initialize(const BuildGameImports &imports)
@@ -30,6 +57,9 @@ bool Duke3DPlayerController::Initialize(const BuildGameImports &imports)
     imports_ = &imports;
     keysDown_.fill(false);
     verticalSpeed_ = 0.0;
+    horizontalVelocityX_ = 0;
+    horizontalVelocityY_ = 0;
+    movementTicAccumulator_ = 0.0;
     mouseDeltaX_ = 0;
     mouseDeltaY_ = 0;
     jumpRequested_ = false;
@@ -89,6 +119,9 @@ void Duke3DPlayerController::Shutdown() noexcept
     damageFlashRemaining_ = 0.0;
     lastDamageType_ = Duke3DDamageType::Generic;
     verticalSpeed_ = 0.0;
+    horizontalVelocityX_ = 0;
+    horizontalVelocityY_ = 0;
+    movementTicAccumulator_ = 0.0;
     selectedInventoryItem_ = Duke3DInventoryItem::Medkit;
     alwaysRun_ = false;
     invertMouse_ = false;
@@ -137,6 +170,9 @@ bool Duke3DPlayerController::Respawn() noexcept
     mouseDeltaY_ = 0;
     jumpRequested_ = false;
     verticalSpeed_ = 0.0;
+    horizontalVelocityX_ = 0;
+    horizontalVelocityY_ = 0;
+    movementTicAccumulator_ = 0.0;
     grounded_ = false;
     damageFlashRemaining_ = 0.0;
     lastDamageType_ = Duke3DDamageType::Generic;
@@ -187,7 +223,16 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
     state_.UpdateTimedEffects(step);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
     UpdateLook(step);
-    UpdateHorizontalMovement(step);
+
+    movementTicAccumulator_ += step;
+    while (movementTicAccumulator_ + 1.0e-9 >= PlayerPhysicsTicSeconds)
+    {
+        UpdateHorizontalMovement(PlayerPhysicsTicSeconds);
+        movementTicAccumulator_ -= PlayerPhysicsTicSeconds;
+    }
+
+    // Vertical movement has its own follow-up parity task. Keep its current
+    // time step separate from the new original-rate horizontal simulation.
     UpdateVerticalMovement(step);
     UpdatePlayerSprite();
 
@@ -369,6 +414,9 @@ bool Duke3DPlayerController::TeleportTo(const BuildVector3 &position,
     camera.sector = actualSector;
     camera.angle = angle & 2047;
     verticalSpeed_ = 0.0;
+    horizontalVelocityX_ = 0;
+    horizontalVelocityY_ = 0;
+    movementTicAccumulator_ = 0.0;
     jumpRequested_ = false;
     grounded_ = false;
     UpdatePlayerSprite();
@@ -435,57 +483,90 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
 {
     BuildCamera &camera = imports_->world->camera;
 
-    double forward = 0.0;
-    double sideways = 0.0;
-    if (IsDown(BuildKey::W) || IsDown(BuildKey::Up)) forward += 1.0;
-    if (IsDown(BuildKey::S) || IsDown(BuildKey::Down)) forward -= 1.0;
-    if (IsDown(BuildKey::D)) sideways += 1.0;
-    if (IsDown(BuildKey::A)) sideways -= 1.0;
+    std::int32_t forward = 0;
+    std::int32_t sideways = 0;
+    if (IsDown(BuildKey::W) || IsDown(BuildKey::Up)) forward += 1;
+    if (IsDown(BuildKey::S) || IsDown(BuildKey::Down)) forward -= 1;
+    if (IsDown(BuildKey::D)) sideways += 1;
+    if (IsDown(BuildKey::A)) sideways -= 1;
 
     const double targetRoll = screenTilting_ == 0 ? 0.0 :
-        sideways * (screenTilting_ == 2 ? 6.0 : 3.0);
+        static_cast<double>(sideways) * (screenTilting_ == 2 ? 6.0 : 3.0);
     const double rollStep = std::clamp(deltaSeconds * 8.0, 0.0, 1.0);
     camera.rollDegrees += (targetRoll - camera.rollDegrees) * rollStep;
 
-    if (forward == 0.0 && sideways == 0.0) return;
-
-    const double angle = static_cast<double>(camera.angle) * (FullTurn / AngleUnitsPerTurn);
-    const double forwardX = std::cos(angle);
-    const double forwardY = std::sin(angle);
-    const double rightX = -forwardY;
-    const double rightY = forwardX;
-
-    double moveX = forwardX * forward + rightX * sideways;
-    double moveY = forwardY * forward + rightY * sideways;
-    const double moveLength = std::sqrt(moveX * moveX + moveY * moveY);
-    if (moveLength > 0.0)
-    {
-        moveX /= moveLength;
-        moveY /= moveLength;
-    }
-
     const bool sprintKey = IsDown(BuildKey::LeftShift) || IsDown(BuildKey::RightShift);
     const bool running = alwaysRun_ != sprintKey;
-    double speed = running ? 1600.0 : 900.0;
-    const bool crouched = (IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl)) &&
-        !state_.HasJetpackActive() && !underwater_ && !onLadder_;
-    if (crouched) speed *= 0.45;
-    speed *= traversalSpeedScale_;
-    speed *= state_.GetMovementSpeedMultiplier();
+    const std::int32_t keyMove = running ? PlayerRunningInput : PlayerWalkingInput;
 
+    forward *= keyMove;
+    sideways *= keyMove;
+    forward = std::clamp(forward, -PlayerMaximumMovementInput, PlayerMaximumMovementInput);
+    sideways = std::clamp(sideways, -PlayerMaximumMovementInput, PlayerMaximumMovementInput);
+
+    const double angle = static_cast<double>(camera.angle) *
+        (FullTurn / AngleUnitsPerTurn);
+    const std::int64_t sine = static_cast<std::int64_t>(
+        std::lround(std::sin(angle) * 16384.0));
+    const std::int64_t cosine = static_cast<std::int64_t>(
+        std::lround(std::cos(angle) * 16384.0));
+
+    // Duke3D keeps forward and sideways input independent. Diagonal movement
+    // is not normalized, so it can reach a higher total speed.
+    const std::int64_t forwardX = ShiftRightArithmetic(
+        static_cast<std::int64_t>(forward) * cosine, 9);
+    const std::int64_t forwardY = ShiftRightArithmetic(
+        static_cast<std::int64_t>(forward) * sine, 9);
+    const std::int64_t sideX = ShiftRightArithmetic(
+        -static_cast<std::int64_t>(sideways) * sine, 9);
+    const std::int64_t sideY = ShiftRightArithmetic(
+        static_cast<std::int64_t>(sideways) * cosine, 9);
+
+    const std::int64_t steroidScale =
+        state_.HasSteroidsActive() && !state_.HasJetpackActive() ? 2 : 1;
+    horizontalVelocityX_ += (forwardX + sideX) *
+        PlayerMovementTicScale * steroidScale;
+    horizontalVelocityY_ += (forwardY + sideY) *
+        PlayerMovementTicScale * steroidScale;
+
+    std::int64_t friction = PlayerBaseFriction;
+    const bool crouchPressed = IsDown(BuildKey::LeftControl) ||
+        IsDown(BuildKey::RightControl);
+    if (grounded_ && crouchPressed)
+        friction -= PlayerCrouchFriction;
+    else if (underwater_)
+        friction -= PlayerWaterFriction;
+
+    horizontalVelocityX_ = ApplyPlayerFriction(horizontalVelocityX_, friction);
+    horizontalVelocityY_ = ApplyPlayerFriction(horizontalVelocityY_, friction);
+
+    if (horizontalVelocityX_ > -PlayerMinimumVelocity &&
+        horizontalVelocityX_ < PlayerMinimumVelocity &&
+        horizontalVelocityY_ > -PlayerMinimumVelocity &&
+        horizontalVelocityY_ < PlayerMinimumVelocity)
+    {
+        horizontalVelocityX_ = 0;
+        horizontalVelocityY_ = 0;
+    }
+
+    if (horizontalVelocityX_ == 0 && horizontalVelocityY_ == 0)
+        return;
+
+    const double floorClearance = underwater_
+        ? WaterFloorClearance : PlayerFloorClearance;
+    const BuildVector2 movement{
+        static_cast<double>(horizontalVelocityX_) / PlayerVelocityPositionScale,
+        static_cast<double>(horizontalVelocityY_) / PlayerVelocityPositionScale
+    };
     const BuildMoveResult moved = imports_->geometry->ClipMove(
-        camera.position, camera.sector,
-        { moveX * speed * deltaSeconds, moveY * speed * deltaSeconds },
-        crouched ? PlayerClipRadius * 0.75 : PlayerClipRadius,
-        crouched ? CrouchedEyeHeight : VerticalClearance,
-        crouched ? CrouchedEyeHeight : VerticalClearance, PlayerClipMask);
+        camera.position, camera.sector, movement, PlayerClipRadius,
+        VerticalClearance, floorClearance, PlayerClipMask);
     camera.position = moved.position;
     camera.sector = moved.sector;
 
     const BuildMoveResult pushed = imports_->geometry->PushMove(
-        camera.position, camera.sector, crouched ? PlayerClipRadius * 0.75 : PlayerClipRadius,
-        crouched ? CrouchedEyeHeight : VerticalClearance,
-        crouched ? CrouchedEyeHeight : VerticalClearance, PlayerClipMask);
+        camera.position, camera.sector, PlayerClipRadius,
+        VerticalClearance, floorClearance, PlayerClipMask);
     camera.position = pushed.position;
     camera.sector = pushed.sector;
 }
