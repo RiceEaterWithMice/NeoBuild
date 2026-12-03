@@ -1740,8 +1740,11 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
         dmo_.AdvancePlaybackTime(deltaSeconds, dmoInput);
     if (wasPlayingDmo && !hasDmoInput)
     {
-        StopDmoPlayback();
-        OpenMainMenu();
+        if (dmo_.GetMode() == Duke3DDmoSystem::Mode::Idle)
+        {
+            StopDmoPlayback();
+            OpenMainMenu();
+        }
         return;
     }
 
