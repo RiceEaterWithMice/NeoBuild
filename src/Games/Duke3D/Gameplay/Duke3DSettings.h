@@ -25,6 +25,7 @@ struct Duke3DSettings
     bool ambienceEnabled = true;
     bool reverseStereo = false;
     bool parentalLock = false;
+    std::string parentalPassword;
     bool recordingDemo = false;
 
     bool Load(const BuildGameImports &imports, std::string *error = nullptr);
