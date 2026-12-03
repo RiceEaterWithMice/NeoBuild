@@ -1,4 +1,4 @@
-# Optional actor definitions for the new Duke3DX runtime.
+# Optional actor definitions for the new NeoBuild runtime.
 # Copy this file to DUKE3D.ACTORS and replace tile numbers with tile numbers
 # from game data that you are allowed to use.
 #
