@@ -262,13 +262,13 @@ void Duke3DWeaponSystem::ResetTransientState() noexcept
     state_ = Duke3DWeaponState::Ready;
     fireHeld_ = false;
     fireRequested_ = false;
+    holstered_ = false;
 }
 
 void Duke3DWeaponSystem::ClearFireInput() noexcept
 {
     fireHeld_ = false;
     fireRequested_ = false;
-    holstered_ = false;
 }
 
 void Duke3DWeaponSystem::SelectDmoWeapon(Duke3DWeapon weapon) noexcept
