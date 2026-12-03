@@ -90,3 +90,27 @@ The engine service independently implements the documented file structure
 and stream behavior. It does not copy original game source or binary demo
 assets. Refer to the original source archive's GPL terms for that third-party
 code; this implementation does not change those terms.
+
+
+## Native DMO implementation update — 2026-12-03
+
+The earlier verification warning above is superseded for the current PR #23 follow-up branch. A dedicated game-module codec and game-loop integration have now been added:
+
+- New files: src/Games/Duke3D/Gameplay/Duke3DDmoSystem.h and .cpp.
+- Atomic/registered v1.5 version 116 and VOLUMEONE/shareware version 27 are supported.
+- Single-player headers and 12-byte input records are explicitly serialized/deserialized; byte order and alignment bytes are controlled rather than relying on compiler struct packing.
+- 2,520-record recording batches use BuildLzwCompression::CompressRecords / DecompressRecords to preserve delta resets at the original dfwrite batch boundaries.
+- Record menu saves Demos/menu_recording.DMO. Commands duke_dmo_record <name> and duke_dmo_play <name> expose native DMO. Custom D3RP/.D3D replay commands remain separate.
+- Playback uses a 26 Hz tic accumulator and routes world-space fvel/svel movement through NeoBuild collision, adapting selected action bits to the existing player and weapon systems.
+- Title idle attract logic attempts the conventional DEMO1/2/3.DMO files after 45 seconds. This is explicitly requested new behavior; original v1.5 GAME.C has automatic playback disabled by which_demo=0.
+
+Tests added in Duke3DGameplayTests cover a 2,521-frame round-trip across the original batch boundary, header values, version 27 and 116, truncation/version-zero rejection, stock and secret-map header derivation, and 60Hz-to-26Hz sample timing. The repository's supplied sample DMO files have version byte zero and have not yet been identified as v1.5 version-27 or version-116 files. No known-good external stock demo fixture has yet been decoded by this implementation.
+
+Important remaining limitations:
+- Only one-player recordings are supported; multiplayer streams are rejected.
+- The game module adapts input and movement to its own simulation; exact Build physics, weapon timings, actors, RNG and animation synchronization are not claimed.
+- The full original action mask is not yet mapped. Open/Use, Center View, Turn Around, Holster and Quick Kick still need coverage.
+- The attract attempt needs testing against genuine version-27/116 data and careful validation of playback exit/title return.
+- The new codec and integration have not yet passed a complete CI matrix on the exact current PR head. The latest failures observed on earlier heads (missing cmath and nested menu parent restoration) have been corrected, and new runs must validate those corrections.
+
+See DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md for the commit sequence, CI run IDs and next steps.
