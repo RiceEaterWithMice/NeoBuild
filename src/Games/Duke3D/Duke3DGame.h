@@ -100,10 +100,12 @@ private:
     std::uint8_t difficulty_ = 1;
     std::uint8_t dmoPreviousDifficulty_ = 1;
     bool dmoPreviousAlwaysRun_ = false;
+    bool dmoPreviousRecordingDemo_ = false;
     double attractIdleSeconds_ = 0.0;
     std::uint8_t attractDemoIndex_ = 0;
     bool dmoPlaybackActive_ = false;
     bool dmoFireHeld_ = false;
+    std::uint32_t dmoPreviousActionBits_ = 0;
     Duke3DEdition edition_ = Duke3DEdition::Shareware;
     std::array<std::uint8_t, 768> normalPalette_{};
     bool introPaletteSaved_ = false;
