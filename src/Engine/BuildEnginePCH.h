@@ -1,5 +1,5 @@
-#pragma once
-
+#ifndef BUILD_ENGINE_PCH_H
+#define BUILD_ENGINE_PCH_H
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -22,3 +22,5 @@
 #include "Core/BuildExport.h"
 #include "Core/BuildModule.h"
 #include "Core/BuildTypes.h"
+
+#endif
