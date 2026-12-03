@@ -496,9 +496,6 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
     menu_.OpenMain(false);
     if (edition_ == Duke3DEdition::Shareware || !LoadLogoAnimation())
         StartTitleIntro();
-    std::string titleMusicError;
-    if (!sounds_.PlayTitleMusic(&titleMusicError) && !titleMusicError.empty())
-        std::cerr << "Duke3D: title music is unavailable: " << titleMusicError << '\n';
     PlayMenuSounds();
     imports_->view->SetMouseCapture(false);
 
@@ -1187,7 +1184,7 @@ void Duke3DGame::UpdateLogoAnimation(double deltaSeconds)
     {
         logoAnimationActive_ = false;
         logoFramePixels_.clear();
-        menu_.StartIntro();
+        StartTitleIntro();
         return;
     }
 
@@ -1198,7 +1195,7 @@ void Duke3DGame::UpdateLogoAnimation(double deltaSeconds)
     {
         logoAnimationActive_ = false;
         logoFramePixels_.clear();
-        menu_.StartIntro();
+        StartTitleIntro();
         return;
     }
 
@@ -1214,7 +1211,7 @@ void Duke3DGame::UpdateLogoAnimation(double deltaSeconds)
                   << " could not be decoded: " << error << '\n';
         logoAnimationActive_ = false;
         logoFramePixels_.clear();
-        menu_.StartIntro();
+        StartTitleIntro();
         return;
     }
     logoAnimationFrame_ = targetFrame;
@@ -1420,7 +1417,7 @@ void Duke3DGame::HandleInput(const BuildInputEvent &event)
         {
             logoAnimationActive_ = false;
             logoFramePixels_.clear();
-            menu_.StartIntro();
+            StartTitleIntro();
         }
         return;
     }
@@ -2080,7 +2077,7 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
             {
                 logoAnimationActive_ = false;
                 logoFramePixels_.clear();
-                menu_.StartIntro();
+                StartTitleIntro();
             }
             return;
         }
