@@ -846,7 +846,15 @@ static void TestOverlayAndTileOperations(BuildEngine &engine)
     assert(view->DrawAutomap(options));
     assert(view->DrawText(4.0f, 4.0f, "BUILD", 15));
     assert(view->DrawRotatedTile(1, 0, 0, 80.0f, 60.0f, 32.0f, 32.0f, 0.5f));
-    assert(view->GetPendingOverlayCount() > 4);
+    const std::array<std::uint8_t, 4> indexedPixels = { 0, 1, 2, 3 };
+    std::array<std::uint8_t, 768> indexedPalette{};
+    indexedPalette[3] = 63;
+    indexedPalette[4] = 32;
+    indexedPalette[8] = 16;
+    assert(view->DrawIndexedImage(indexedPixels.data(), indexedPixels.size(),
+                                  2, 2, indexedPalette.data(),
+                                  160.0f, 100.0f, 320.0f, 200.0f));
+    assert(view->GetPendingOverlayCount() > 5);
     view->ClearOverlay();
     assert(view->GetPendingOverlayCount() == 0);
 }
