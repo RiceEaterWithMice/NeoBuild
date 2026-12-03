@@ -93,7 +93,7 @@ Current branch changes:
 - Clear the saved wall texture vector when the map/world is cleared or the game shuts down.
 
 Important unfinished issues discovered during checkpoint review:
-- **Fix the newline literal in `Duke3DSettings::ToText()` immediately.** The latest branch source currently contains `output << "parental_password " << parentalPassword << '\\n';` in the C++ source (a multi-character literal), not the intended `'\n'`. Settings round-trip is therefore not yet trustworthy.
+- The password serializer newline and text-input NUL terminator defects have been fixed in the follow-up batch. Regression coverage now checks settings round-trip, maximum password length, first-time password entry, password challenge entry and Escape cancellation. These changes are pushed but not yet compiled or executed.
 - The current password action accepts and overwrites a configured password when Adult Mode is off. The original password-change semantics need to be checked against `MENUES.C`; do not allow password replacement without the appropriate challenge.
 - The code path for first-time password setup, enabling Adult Mode, entering a password to unlock, and changing an existing password needs a deliberate transition table matching the original source. The current state machine is only a first pass.
 - The original lock affects graphics and game content as well as sounds. The current wall substitution only covers three wall tile IDs. Check sprite pictures, animated walls, user content and any other original lockout cases in `MENUES.C` / `GAME.C`.
@@ -195,3 +195,24 @@ Pixel identity needs original executable captures at matched map, coordinates, a
 ## Validation policy
 
 At checkpoint time, no local build, CTest run, visual comparison or post-fix CI run has been performed for this follow-up branch. The changes are pushed but remain unvalidated. Do not mark the PR ready or merge it. After each fix, validate on the exact current head and record evidence here. Follow the repository's existing rule to merge only once every required CI job is green on the exact PR head and the PR is mergeable.
+
+
+## Continuation progress — first 5-commit batch
+
+Commits pushed after the previous checkpoint:
+
+- `8e29f6060a2d42b4ae7d219da5b77105941bf1f2` — fix parental password settings newline serialization.
+- `0ca8cfa788b9af4b2b74e577798e01a7266d3cc2` — fix null termination in parental password text input.
+- `2174d5bebc02da357a886745aa84475553b264f5` — test parental password settings persistence and validation.
+- `cbf55a3d3f8a48c7da08a2879cacfaf094d0e188` — test Adult Mode password setup challenge and cancellation.
+- This documentation commit records the batch and its validation status.
+
+The source-level transition sequence was rechecked against original `MENUES.C` lines 1354–1435:
+- selecting Adult Mode enables lockout immediately if it was previously off;
+- selecting Adult Mode while locked and a password exists opens the password challenge;
+- selecting Adult Mode while locked but without a password turns lockout off immediately;
+- Enter Password stores a new password if no password exists or lockout is off;
+- Enter Password with an existing password and active lockout only unlocks on an exact match;
+- unlocking restores the saved animated-wall texture IDs, except screen-break frames.
+
+The current module's menu/game action sequence follows those broad transitions. Full content filtering still needs to handle original animated-wall state and any additional content paths. The new tests cover menu state and submitted candidates; game-side correct-vs-incorrect verification still needs a focused seam/test, and the full test executable has not been run.
