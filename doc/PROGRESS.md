@@ -694,7 +694,8 @@ Branch: `parity/duke3d-player-physics-03-collision-geometry`
 Base: Part 1B merge `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`
 PR: [#34](https://github.com/RiceEaterWithMice/NeoBuild/pull/34)
 Current PR head was recorded when the PR opened; check live Actions for its exact head.
-Windows, Linux, macOS and BSD validation is now running.
+Windows, Linux, macOS and BSD validation is running on the previous code head;
+a fresh matrix is required after the source-order/hard-landing test correction.
 
 Part 1C compares normal player collision behavior with Atomic v1.5 `PLAYER.C`
 and corrects the normal `PushMove` call. The normal path uses `ClipMove`
