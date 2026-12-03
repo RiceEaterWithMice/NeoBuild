@@ -65,6 +65,13 @@ translation-unit outputs. FreeBSD ccache storage is kept in the shared
 workspace so the host Actions cache can restore and save it around the BSD VM
 action.
 
+The cache environment is job-scoped so configure and compile steps use the same
+cache directory. When PCH and ccache are both enabled, the CMake helper applies
+the compiler-specific PCH options required by ccache (Clang disables embedded
+PCH timestamps; GCC enables PCH preprocessing), and CI sets the documented
+`pch_defines,time_macros` sloppiness settings. The PCH headers use include
+guards for ccache compatibility.
+
 This is most useful for successive commits/PR updates; the first cache fill is
 necessarily a cold compile. A cache hit should not be treated as a substitute
 for compiling a new or changed source file.
