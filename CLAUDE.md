@@ -15,7 +15,7 @@ copyrighted.
 
 ## Read before working
 
-Read `doc/README.md`, `doc/PROGRESS.md` and, for Duke3D work,
+Read `doc/INDEX.md`, `doc/PROGRESS.md` and, for Duke3D work,
 `doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md` before editing. Then read
 the parity audit and the focused subsystem notes relevant to the task.
 Historical notes can contain stale branch and CI snapshots; refresh GitHub
