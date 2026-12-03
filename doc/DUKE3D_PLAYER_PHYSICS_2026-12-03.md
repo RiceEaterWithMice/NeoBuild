@@ -12,11 +12,11 @@ The user requested that Duke3D parity work start with player physics and be
 split into small, reviewable parts. This is an explicit execution-order change
 from the older roadmap, which listed the early shareware DMO decoder first.
 
-**Current increment: Part 1B — vertical movement, jump and landing.** Part 1A
-(horizontal momentum) is implemented on its own branch and is awaiting the final
-macOS ARM64 rerun after Linux, Windows and BSD passed. This work adds the
-source-based normal jump/fall loop on the same 30 Hz simulation clock; it does
-not claim that the full player physics system is complete.
+**Current increment: Part 1B — vertical movement, jump and landing.** Part 1A (horizontal momentum) was squash-merged by PR #32 into `main` at
+`f05dc8c4bf551a803957eafb6e0564782c5cdf03` after all Linux, Windows, BSD and
+macOS checks passed on exact head `d31207e74345f74bdd1d2d11ed0f988f8ccdf205`.
+Part 1B adds the source-based normal jump/fall loop on the same 30 Hz simulation
+clock; it does not claim that the full player physics system is complete.
 
 ## Behavioral reference
 
@@ -161,8 +161,8 @@ part.
 ## Handoff for the next agent
 
 Start by checking the live PR heads and CI. Part 1B is implemented on
-`parity/duke3d-player-physics-02-vertical-movement`, stacked on Part 1A. Inspect
-both branches and their exact-head workflow results before merging. The next
+`parity/duke3d-player-physics-02-vertical-movement`, now based directly on
+`main` after Part 1A merged. Inspect its PR #33 exact-head workflow results. The next
 physics increment after Part 1B is validated should be Part 1C
 (collision/geometry). Update this work log,
 `doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md`,
@@ -178,15 +178,16 @@ like the native tag resolver. The test now shuts down the custom rule table
 before checking built-in lotag 1 and lotag 2 behavior.
 
 Correction commit: `d31207e74345f74bdd1d2d11ed0f988f8ccdf205`.
-On that exact Part 1A head, Linux, Windows and BSD workflow families passed;
-macOS x64 passed and the macOS ARM64 job was cancelled. The cancelled ARM64
-job was explicitly rerun. Do not call Part 1A fully green until that rerun
-finishes successfully.
+On that exact Part 1A head, Linux, Windows, BSD and macOS workflow families
+all passed, including macOS ARM64 after its explicit rerun. All 21 check runs
+reported success. PR #32 was marked ready and squash-merged into `main` as
+`f05dc8c4bf551a803957eafb6e0564782c5cdf03`.
 
 ## Part 1B — vertical movement, jump and landing
 
-Branch: `parity/duke3d-player-physics-02-vertical-movement`, stacked on
-Part 1A head `d31207e74345f74bdd1d2d11ed0f988f8ccdf205`.
+Branch: `parity/duke3d-player-physics-02-vertical-movement`, based on `main`
+after Part 1A merge commit `f05dc8c4bf551a803957eafb6e0564782c5cdf03`.
+PR: [#33](https://github.com/RiceEaterWithMice/NeoBuild/pull/33).
 
 The normal ground/air path now runs inside the same fixed 30 Hz movement loop
 as Part 1A. It replaces the previous frame-rate-scaled gravity/jump impulse
@@ -228,5 +229,7 @@ this session. GitHub CI for Part 1B must be checked on its exact PR head before
 calling it validated. Fall damage, falling-counter damage thresholds, death
 and associated audio/visual responses remain outside this increment.
 
-Current implementation checkpoint before the documentation update:
-`d531e3676a454e71cf69c6ab641bd6508c3668cd`.
+The final trajectory/landing test adjustment is in `05d710ae3e4dea61cd66d35ec17312da89673798`.
+The clean-base branch reconstruction uses code commit
+`ac707fd99b8c5a119fafcba273a0bdcd209da86a` and documentation commit
+`f4dd9a5f023cb720b3bc32e1885c6308921450d0`. CI is running on the rebased PR head.
