@@ -151,6 +151,21 @@ static void TestTraversalRules()
     Require(!traversal.Resolve(ladder).onLadder,
             "ladder rule does not match a different hitag");
 
+    // Test the built-in tags after removing the custom lotag 1 water rule.
+    traversal.Shutdown();
+
+    BuildSector stockWater;
+    stockWater.lotag = 2;
+    stockWater.hitag = 99;
+    Require(traversal.Resolve(stockWater).underwater,
+            "native lotag 2 sectors are recognized as underwater without custom rules");
+
+    BuildSector stockShallowWater;
+    stockShallowWater.lotag = 1;
+    stockShallowWater.hitag = 99;
+    Require(!traversal.Resolve(stockShallowWater).underwater,
+            "native lotag 1 shallow-water sectors are distinct from underwater sectors");
+
     Require(!traversal.LoadFromText("water 1 -1 2.0 0.5\n", &error),
             "traversal rejects a movement scale above one");
 }
@@ -182,28 +197,137 @@ static void TestPlayerMovement()
     Duke3DPlayerController player;
     Require(player.Initialize(imports), "player controller initializes");
 
-    BuildInputEvent forward;
-    forward.type = BuildInputEventType::KeyDown;
-    forward.key = BuildKey::W;
-    player.HandleInput(forward);
-    player.FixedUpdate(1.0 / 60.0);
-    Require(world.camera.position.x > 0.0, "forward input moves the camera");
+    const auto sendKey = [&player](BuildKey key, BuildInputEventType type)
+    {
+        BuildInputEvent event;
+        event.type = type;
+        event.key = key;
+        player.HandleInput(event);
+    };
+    const auto tick = [&player]()
+    {
+        player.FixedUpdate(1.0 / 30.0);
+    };
 
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double walkingDistance = world.camera.position.x;
+    Require(walkingDistance > 0.0,
+            "forward input accelerates the player at the original 30 Hz physics rate");
+
+    // Releasing movement input should not stop the player in a single frame.
+    sendKey(BuildKey::W, BuildInputEventType::KeyUp);
+    const double positionAtRelease = world.camera.position.x;
+    tick();
+    const double firstDrift = world.camera.position.x - positionAtRelease;
+    const double positionAfterFirstDrift = world.camera.position.x;
+    tick();
+    const double secondDrift = world.camera.position.x - positionAfterFirstDrift;
+    Require(firstDrift > 0.0 && secondDrift > 0.0 && secondDrift < firstDrift,
+            "horizontal momentum continues after release and decays under friction");
+
+    // Focus loss clears held input but keeps the existing momentum under friction.
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
     BuildInputEvent focusLost;
     focusLost.type = BuildInputEventType::FocusLost;
     player.HandleInput(focusLost);
-    const double positionAfterFocusLoss = world.camera.position.x;
-    player.FixedUpdate(1.0 / 60.0);
-    Require(world.camera.position.x == positionAfterFocusLoss,
-            "losing window focus clears held movement keys");
+    const double positionAtFocusLoss = world.camera.position.x;
+    tick();
+    const double focusLossDrift = world.camera.position.x - positionAtFocusLoss;
+    Require(focusLossDrift > 0.0,
+            "focus loss clears movement input without discarding physical momentum");
+    for (int index = 0; index < 80; ++index) tick();
+    const double settledPosition = world.camera.position.x;
+    tick();
+    Require(std::abs(world.camera.position.x - settledPosition) < 0.001,
+            "ground friction eventually brings the player to rest");
 
-    BuildInputEvent jump;
-    jump.type = BuildInputEventType::KeyDown;
-    jump.key = BuildKey::Space;
-    player.HandleInput(jump);
+    // Forward and sideways inputs remain independent, so diagonal travel is faster.
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    player.SetMovementOptions(false, 2.0, false, 1);
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double forwardOnlyDistance = world.camera.position.x;
+
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    sendKey(BuildKey::D, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double diagonalDistance = std::hypot(
+        world.camera.position.x, world.camera.position.y);
+    Require(diagonalDistance > forwardOnlyDistance * 1.3,
+            "diagonal movement keeps independent forward and sideways input");
+
+    // Grounded crouching uses the stronger original friction value.
+    player.TeleportTo({ 0.0, 0.0, 2048.0 }, 0, 0);
+    sendKey(BuildKey::LeftControl, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double crouchedDistance = world.camera.position.x;
+    Require(crouchedDistance < forwardOnlyDistance,
+            "grounded crouching applies its stronger horizontal friction");
+
+    // Underwater movement uses the original underwater friction modifier.
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    Duke3DTraversalProfile underwaterProfile;
+    underwaterProfile.underwater = true;
+    player.SetTraversalProfile(underwaterProfile);
+    sendKey(BuildKey::LeftControl, BuildInputEventType::KeyUp);
+    for (int index = 0; index < 10; ++index) tick();
+    const double underwaterDistance = world.camera.position.x;
+    Require(underwaterDistance < forwardOnlyDistance,
+            "underwater movement applies its separate horizontal friction");
+
+    player.SetTraversalProfile(Duke3DTraversalProfile{});
+    sendKey(BuildKey::LeftControl, BuildInputEventType::KeyUp);
+
+    // Running doubles input thrust. The comparison starts from the same location.
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    player.SetMovementOptions(false, 2.0, false, 1);
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double walkingReference = world.camera.position.x;
+
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    player.SetMovementOptions(true, 2.0, false, 1);
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double runningReference = world.camera.position.x;
+    Require(runningReference > walkingReference * 1.9,
+            "run mode applies twice the normal horizontal movement thrust");
+
+    // Holding Run while always-run is enabled must not turn running off.
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    player.SetMovementOptions(true, 2.0, false, 1);
+    sendKey(BuildKey::LeftShift, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double alwaysRunWithRunKeyReference = world.camera.position.x;
+    Require(std::abs(alwaysRunWithRunKeyReference - runningReference) < 0.01,
+            "always-run and the Run key combine with original OR semantics");
+    sendKey(BuildKey::LeftShift, BuildInputEventType::KeyUp);
+
+    // The internal 30 Hz movement clock must give the same result at 30 and 60 FPS.
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    player.SetMovementOptions(false, 2.0, false, 1);
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double thirtyFpsPosition = world.camera.position.x;
+
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 20; ++index)
+        player.FixedUpdate(1.0 / 60.0);
+    const double sixtyFpsPosition = world.camera.position.x;
+    Require(std::abs(thirtyFpsPosition - sixtyFpsPosition) < 0.01,
+            "horizontal movement is independent of render frame rate");
+
+    player.HandleInput(focusLost);
+    for (int index = 0; index < 80; ++index) tick();
     const double floorPosition = world.camera.position.z;
-    player.FixedUpdate(1.0 / 60.0);
-    Require(world.camera.position.z < floorPosition, "jump input moves the camera upward");
+    sendKey(BuildKey::Space, BuildInputEventType::KeyDown);
+    tick();
+    Require(world.camera.position.z < floorPosition,
+            "jump input moves the camera upward");
 
     player.Damage(12, Duke3DDamageType::Electric);
     Require(player.GetDamageFlashAlpha() > 0.9f && player.GetDamageFlashColor() == 10,
@@ -1235,7 +1359,7 @@ static void TestPlayerSettingsControls()
     Require(player.TeleportTo(start, 0, 0), "player returns to its test start point");
     player.SetMovementOptions(true, 2.0, false);
     player.HandleInput(move);
-    player.FixedUpdate(1.0 / 60.0);
+    player.FixedUpdate(1.0 / 30.0);
     const double runDistance = std::hypot(world.camera.position.x - start.x,
                                           world.camera.position.y - start.y);
     Require(runDistance > walkDistance,

@@ -1,6 +1,6 @@
 # Project memory and developer handoff
 
-This document preserves the project-related working memory available during the 2026-12-01 NeoBuild session. It is intended to prevent repeated discovery and to help future work preserve established architectural and coding decisions.
+This document preserves project-related working memory through the 2026-12-03 NeoBuild session. It is intended to prevent repeated discovery and to help future work preserve established architectural and coding decisions.
 
 ## 1. NeoBuild / Build Engine goals
 
@@ -180,3 +180,63 @@ Project requirement: use FluidSynth for every MIDI synthesis path. Do not reintr
 SoundFonts are separate assets and are not bundled. When FluidSynth is present without a SoundFont, MIDI output is silent; when FluidSynth itself is unavailable, playback reports that condition rather than switching to another synth.
 
 Vendor package boundary: `src/ThirdParty/fluidsynth` contains headers and Windows x86/x64 import/runtime libraries, but no Windows ARM binaries and no POSIX libraries. Windows ARM therefore requires a deployment-provided FluidSynth 3 DLL; POSIX build environments must install a development package. Document this limitation instead of implying the vendor package covers ARM or every operating system.
+
+
+## 10. Current Duke3D player physics increment — 2026-12-03
+
+The user directed that new Duke3D parity work start with player physics and be
+split into small increments. This overrides the older roadmap order while the
+physics workstream is active; the shareware 1.0/1.1 DMO decoder remains an
+unresolved, deferred task.
+
+- PR #32: https://github.com/RiceEaterWithMice/NeoBuild/pull/32
+- Branch: `parity/duke3d-player-physics-01-horizontal-momentum`
+- Base: main `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`
+- Source head at this memory checkpoint: `f472e686848b2905fa052b46abb35167db1618b5` (the documentation checkpoint follows separately)
+- Scope: Part 1A horizontal acceleration/momentum, 30 Hz update clock,
+  walking/running thrust, fixed-point friction, crouch and underwater damping,
+  native underwater sector lotag 2, and Run/always-run OR behavior.
+- Tests cover unnormalized diagonal movement, coasting, normal/crouch/water
+  friction, focus loss, running, 30/60 FPS consistency and native underwater
+  tag detection.
+- The Atomic v1.5 `USER.CON` `RUNNINGSPEED 53200` value is currently used as
+  the pinned baseline; it must become edition/config driven when original CON
+  behavior is implemented.
+- Vertical/jump/gravity, exact Build collision, step-up/slopes, ladders,
+  special movement locks, damage/knockback/death, and DMO movement integration
+  remain open. Do not call the port 1:1.
+- Build/CI validation was still running at this update. No test pass is claimed.
+
+The detailed source notes and next-agent instructions are in
+`doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md`; the live handoff is in
+`doc/PROGRESS.md` and `doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md`.
+
+
+### Part 1A CI correction — 2026-12-03
+
+The first complete matrix run showed the controller and test target compiled,
+but a pre-existing player settings test failed because it teleported (resetting
+the 30 Hz accumulator) and advanced only one 60 Hz frame. The test was corrected
+to advance a full 1/30-second interval. The correction is in source commit
+`2148f13e7ab1120f855d1075249ab240869e7a56`. On the fresh run, Linux x64
+Release and Linux ARM64 Debug passed; remaining Windows/Linux/macOS/BSD jobs
+were pending or in progress. The current draft PR is #32; no full CI pass is
+claimed yet.
+
+
+### Part 1A collision-parameter source review — 2026-12-03
+
+A further pass through the v1.5 `PLAYER.C` source confirmed the exact
+movement and final push-out parameters. The controller now uses ClipMove
+radius 164 and ceiling clearance `4 << 8`, with floor clearance `4 << 8`
+for lotag 1 shallow water and `20 << 8` otherwise. PushMove now uses radius
+128, ceiling `4 << 8` and floor `20 << 8`. Native lotag 2 remains the
+underwater-friction tag; native lotag 1 is explicitly not treated as underwater.
+
+Still missing are the original near-surface shallow-water condition,
+sprite-bridge detection, shrink-based additional friction and the grounded
+knee-weapon crouch-friction case. Exact Build collision and sine-table parity
+also remain outstanding. Source commits for these updates are
+`829279c326ca5dd166f64848353810f98fcc3268` and
+`f472e686848b2905fa052b46abb35167db1618b5`. CI for the latest source
+changes must be checked before declaring Part 1A complete.

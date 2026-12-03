@@ -17,6 +17,32 @@ boundary or planning a commercial release.
 - First-person movement, looking, jumping and engine collision checks.
 - Crosshair, configured weapon view tiles, player information and automap.
 
+### Player physics parity work — Part 1A in progress
+
+- The feature branch `parity/duke3d-player-physics-01-horizontal-momentum`
+  adds source-referenced horizontal momentum, a 30 Hz update clock,
+  run/walk thrust, fixed-point friction and drift after input release.
+- Grounded crouch and underwater friction changes are included. Native
+  lotag 2 is underwater; lotag 1 remains shallow water. Run/always-run uses
+  the original OR behavior.
+- Movement collision uses radius 164 for ClipMove and radius 128 for the final
+  PushMove. Shallow-water lotag 1 currently selects the short `4 << 8`
+  ClipMove floor clearance; normal/underwater sectors use `20 << 8`.
+  Sprite-bridge detection and the source's near-surface test remain open.
+- The Atomic v1.5 `RUNNINGSPEED 53200` setting is currently a reference
+  constant; edition-specific CON configuration is still needed.
+- Tests cover acceleration, diagonal input, coasting/friction, focus loss,
+  Run behavior, native water tags and 30/60 FPS consistency. CI discovered
+  and prompted correction of a legacy test that advanced only half a player
+  physics tic after teleport.
+- Later source changes added the shallow-water and PushMove parameters.
+  Exact-head CI for the latest branch head is pending; do not describe this
+  branch as validated or merged yet.
+- Vertical/jump/gravity, sprite bridges, step-up, slopes, water transitions,
+  ladders, knockback, shrink damping and DMO input remain incomplete. See
+  `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md`.
+
+
 ### Milestone 0.3.0 – gameplay event scripts
 
 - `Duke3DScriptRuntime` loads the optional `DUKE3D.SCRIPT` file.

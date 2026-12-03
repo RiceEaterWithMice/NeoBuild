@@ -68,6 +68,15 @@ for the status bar, number graphics, inventory icons and weapon view. The
 original ART files are not included; place data you are allowed to use in the
 game's Data folder.
 
+Horizontal ground movement is being brought closer to the original player
+physics in staged changes. The first increment uses 30 Hz horizontal momentum,
+walking/running thrust and friction rather than stopping as soon as a key is
+released. Native sector lotag 2 is recognized as underwater for the movement
+friction rules. This is not full movement parity: vertical motion, collision response,
+slopes, water, ladders, knockback and native DMO movement still have gaps. See
+[`doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md`](../../../doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md)
+for the current work and remaining parts.
+
 ## Gameplay event scripts
 
 Copy `Data/DUKE3D.SCRIPT.example` to `Data/DUKE3D.SCRIPT` and edit it for your

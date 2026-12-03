@@ -422,3 +422,83 @@ opening the Save Game screen (no action), then selecting the first slot
 the menu implementation was left unchanged. Fresh exact-head CI must verify
 the test correction. This note records the cause and does not claim the new
 matrix has passed.
+
+
+## 10. Duke3D parity continuation — player physics
+
+### 2026-12-03 — Start with player physics in staged increments
+
+The user asked to continue Duke3D parity work from the repository README and
+documentation, beginning with player physics. The work is intentionally split
+into small slices so another coding session can continue without repeating the
+source review.
+
+The current slice is **Part 1A — horizontal momentum**. A focused draft PR was
+opened:
+
+- PR #32: https://github.com/RiceEaterWithMice/NeoBuild/pull/32
+- Branch: `parity/duke3d-player-physics-01-horizontal-momentum`
+- Main base: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`
+- Source code head at this archive checkpoint: `f472e686848b2905fa052b46abb35167db1618b5` (the documentation checkpoint follows in a separate commit)
+
+The reference is the public Atomic Edition v1.5 source release pinned at
+`commercial-game-sources/duke_nukem_3d` commit
+`e75bb067c0d3eba8f716b7781a5c5b6ec93cc2d4`. The consulted behavior includes
+30 Hz player updates, walking/running inputs of 40/80, independent forward and
+sideways input (no diagonal normalization), persistent world-space momentum,
+16.16 friction using the Atomic `RUNNINGSPEED 53200` setting, stronger grounded
+crouch and underwater damping, steroid thrust, and Run/always-run OR semantics.
+No original C source or game assets were copied into the implementation.
+
+The implementation adds fixed-tic horizontal movement state to
+`Duke3DPlayerController`, auto-detects native underwater sector lotag 2 in
+`Duke3DTraversalSystem`, and extends gameplay tests for movement, friction,
+focus loss, diagonal input, Run behavior, native water tags and render-rate
+independence. The work log is
+`doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md`.
+
+**Validation was pending** when this entry was written. CI runs had started for
+the PR head; no build/test pass or full parity claim should be assumed. The
+next implementation slice is Part 1B (vertical movement/jump/gravity) after
+Part 1A has passed its exact-head CI and test review. The shareware 1.0/1.1 DMO
+decoder remains unresolved and is deferred by the user's requested order.
+
+
+### 2026-12-03 — Part 1A CI feedback and test-timing fix
+
+The initial full-matrix workflow built the changed code but found that the
+existing `TestPlayerSettingsControls` failed on multiple architectures. The
+test teleported the player, which resets the newly added 30 Hz movement clock,
+then advanced only one 60 Hz frame before measuring run distance. No movement
+tic had elapsed, so the test compared zero distance. The test now advances a
+full 1/30-second interval after the teleport. No player-controller behavior
+was changed to work around the test.
+
+The correction is in source commit
+`2148f13e7ab1120f855d1075249ab240869e7a56`. The fresh CI run showed Linux x64
+Release and Linux ARM64 Debug passing at the time of this update; the rest of
+the Windows/Linux/macOS/BSD matrix was still in progress or queued. No overall
+green result is claimed. The PR remains a draft pending exact-head CI.
+
+
+### 2026-12-03 — Player collision parameters checked against original source
+
+A further pass through Atomic v1.5 `PLAYER.C` showed that the movement clip
+and final push-out use different radii and that shallow water is not the same
+as underwater:
+
+- The player `clipmove` uses radius 164, ceiling clearance `4 << 8`, and
+  floor clearance `4 << 8` for shallow-water lotag 1 or sprite bridges;
+  otherwise the floor clearance is `20 << 8`.
+- The subsequent `pushmove` uses radius 128, ceiling `4 << 8`, floor
+  `20 << 8`.
+- Underwater lotag 2 changes horizontal friction, but does not select the
+  shallow-water floor clearance.
+
+The controller now reflects those radii and clearances for sectors it can
+identify. Sprite bridges and the source's near-surface test for shallow-water
+sectors are still unimplemented. The tests also check that native lotag 1 is
+not classified as underwater, while lotag 2 is. These changes are on source
+heads `829279c326ca5dd166f64848353810f98fcc3268` and
+`f472e686848b2905fa052b46abb35167db1618b5`. Exact-head CI is pending; no
+full pass is claimed.

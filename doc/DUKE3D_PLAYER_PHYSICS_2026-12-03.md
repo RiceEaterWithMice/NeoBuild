@@ -1,0 +1,169 @@
+# Duke3D player physics work log
+
+Last updated: 2026-12-03 UTC
+
+## Purpose and current scope
+
+This document records the staged player-physics parity work. It is written so
+another agent can continue from the current source state without repeating the
+source review.
+
+The user requested that Duke3D parity work start with player physics and be
+split into small, reviewable parts. This is an explicit execution-order change
+from the older roadmap, which listed the early shareware DMO decoder first.
+
+**Current increment: Part 1A — horizontal movement momentum.** This covers
+keyboard-driven ground-plane acceleration, running/walking input, momentum,
+friction and the original player-update rate. It does not claim that the full
+player physics system is complete.
+
+## Behavioral reference
+
+The reference reviewed for this increment is the public Duke3D v1.5 Atomic
+Edition source release, pinned at
+`commercial-game-sources/duke_nukem_3d` commit
+`e75bb067c0d3eba8f716b7781a5c5b6ec93cc2d4`. Relevant source areas are
+`source/PLAYER.C`, `source/DUKE3D.H`, `source/GLOBAL.C` and
+`testdata/USER.CON`. The repository also records that
+`screenshots/dukenukem3d-master.zip` matches the key v1.5 source files.
+This is a behavioral reference only: do not copy original source, CON scripts
+or assets into NeoBuild. The source consultation means this project is not
+clean-room development; preserve the licensing note in the parity audit.
+
+The following behavior was verified from the v1.5 reference:
+
+- Player movement updates use `TICSPERFRAME`, which is four ticks of a
+  120 Hz engine clock. The player simulation therefore advances at 30 Hz.
+- Normal keyboard movement input is 40 units and running input is 80.
+  Forward/back and sideways values are clamped independently to -90..90.
+  The original does not normalize diagonal keyboard movement.
+- Input is transformed through the 2048-unit player-angle circle, then added
+  to persistent world-space horizontal momentum.
+- Momentum is integrated into position after friction. Releasing the keys
+  does not stop the player immediately.
+- The Atomic `USER.CON` sets `RUNNINGSPEED` to 53200. Friction is applied
+  as a 16.16 fixed-point value. Grounded crouching subtracts `0x2000`;
+  underwater movement subtracts `0x1400`. The reference stops very small
+  horizontal momentum when both components fall below 2048.
+- Active steroids double horizontal movement thrust while the jetpack is off.
+
+The base friction value is a game configuration value. The current increment
+uses the verified Atomic v1.5 value of 53200; it must become edition/config
+driven when the original CON runtime is implemented. The old global default
+of `0xcc00` is not a substitute for parsing the active edition's CON data.
+
+## Part 1A implementation
+
+Branch: `parity/duke3d-player-physics-01-horizontal-momentum`
+
+The current implementation changes `Duke3DPlayerController.cpp` and its
+header, plus `Duke3DTraversalSystem.cpp`:
+
+- Stores horizontal X/Y momentum as integer fixed-point velocity instead of
+  deriving a fresh displacement from each frame's key state.
+- Advances horizontal movement through a 30 Hz accumulator, independent of
+  render frame rate.
+- Uses independent forward and strafe input components; diagonal movement is
+  not normalized.
+- Applies the 40/80 walking/running input values and the source's 90-unit
+  per-axis input limit. The Run key and always-run setting combine with OR
+  semantics, matching the reference.
+- Applies 16.16 friction, the grounded-crouch and underwater friction changes,
+  and the steroid thrust multiplier.
+- Recognizes native sector lotag 2 as underwater without requiring a custom
+  `DUKE3D.TRAVERSAL` rule.
+- Continues moving after the input is released and lets friction reduce the
+  stored momentum.
+- Retains the configured traversal horizontal scale for explicit
+  NeoBuild-specific traversal rules.
+- Uses the engine `ClipMove` service with the source's 164-unit radius and
+  `4 << 8` ceiling clearance. Normal and underwater movement use
+  `20 << 8` floor clearance; native shallow-water lotag 1 uses `4 << 8`.
+  The source also uses that shorter clearance on sprite bridges, which are not
+  yet recognized here. The shallow-water proximity check is also simplified
+  to the sector tag.
+- Applies the final push-out with the source's 128-unit radius, `4 << 8`
+  ceiling clearance and `20 << 8` floor clearance.
+- The engine collision implementation is still a floating-point approximation,
+  not a bit-exact port of original Build `clipmove`/`pushmove`.
+
+The input rotation currently rounds sine/cosine values for the 2048-angle
+circle. The original uses its integer sine table. Exact table parity remains
+a follow-up rather than being claimed here. The native shallow-water floor
+clearance currently uses lotag 1 without the original near-surface test, and
+sprite bridges are not detected yet.
+
+## Tests added
+
+`src/Games/Duke3D/Tests/Duke3DGameplayTests.cpp` extends
+`TestPlayerMovement` to cover:
+
+- forward acceleration at the 30 Hz simulation rate;
+- independent diagonal input without speed normalization;
+- grounded crouch and underwater friction modifiers;
+- native lotag 2 underwater detection, lotag 1 shallow-water distinction and
+  Run/always-run input semantics;
+- momentum continuing after key release and decaying under friction;
+- focus loss clearing held keys without erasing physical momentum;
+- running applying twice the normal input thrust;
+- equivalent horizontal movement at 30 Hz and 60 Hz render updates;
+- the existing jump, damage-feedback and DMO action-mask checks.
+
+The CMake target is `duke3d_gameplay_tests`, registered with CTest as
+`duke3d_gameplay_tests`.
+
+**Validation status:** the initial full-matrix run at the earlier PR head
+`38658c120513233f165f80f792fe0208871dda61` built successfully, but the
+gameplay tests failed on multiple targets in an older settings-controls test.
+That test teleported the player (which correctly resets the 30 Hz accumulator)
+and then advanced only one 60 Hz frame, so no horizontal movement tic elapsed.
+The test was corrected to advance a full 1/30-second interval.
+
+The correction is in source commit
+`2148f13e7ab1120f855d1075249ab240869e7a56`. The subsequent source commits
+`829279c326ca5dd166f64848353810f98fcc3268` and
+`f472e686848b2905fa052b46abb35167db1618b5` corrected shallow-water and
+push-out clearances and added the native lotag 1 distinction test. CI results
+from the earlier source head do not validate these later changes. A fresh
+full-matrix run for the final PR head is still required. A green unit test does
+not prove parity against the original executable.
+
+## Known gaps deliberately left for later parts
+
+1. **Part 1B — vertical movement:** exact jump input timing, jump/fall momentum,
+   gravity, ceiling/floor contact, variable eye height and landing behavior.
+2. **Part 1C — collision and geometry:** wall sliding, step-up/step-down,
+   slopes, sector transitions, moving sectors, elevators and sprite bridges.
+3. **Part 1D — special traversal:** underwater vertical movement, water entry
+   and exit, ladders, jetpack and crouch/standing transitions.
+4. **Part 1E — player reactions:** knockback, hard landing, transporter holds,
+   damage movement locks, death and respawn transitions.
+5. **Input/demo integration:** `ApplyDmoInput` still follows its prior direct
+   displacement path and has not been converted to this momentum model.
+   Original DMO recording/playback input semantics must be handled in a
+   separate bounded change.
+6. **Edition configuration:** friction and other physics constants must come
+   from the edition-matched CON/runtime data rather than remaining Atomic
+   v1.5 constants.
+7. **Exact Build collision:** current engine collision is not bit-exact with
+   original Build fixed-point `clipmove`/`pushmove`; geometry parity needs
+   its own work. Sprite-bridge recognition and the original shallow-water
+   near-surface test are still missing.
+8. **Other movement modifiers:** the original applies additional friction
+   while shrunk and has a grounded knee-weapon special case in its crouch
+   friction branch. These remain for a later player-effects/weapon slice.
+
+Do not fill these gaps with arbitrary tuning values or fake behavior. Record
+the reference, implement one behavior, and add a regression test for each
+part.
+
+## Handoff for the next agent
+
+Start by checking the live PR head and CI. Read this file, then inspect the
+current `Duke3DPlayerController.cpp`, `Duke3DPlayerController.h` and
+`TestPlayerMovement` before editing. Keep Part 1A focused until its tests and
+CI are green. The next physics increment should be Part 1B (vertical movement)
+unless the user changes the requested order. Update this work log,
+`doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md`,
+`doc/PROGRESS.md`, `doc/INDEX.md` and `src/Games/Duke3D/PORT_STATUS.md`
+after each significant change.

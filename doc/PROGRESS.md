@@ -8,7 +8,8 @@ Last updated: 2026-12-03
 
 - PR #23, the engine-owned DMO / `.D3D` removal / parental-lock follow-up, was merged on 2026-12-03. Merge commit: `63d44f646842f8d971a149bff1f09fc284c449cb`.
 - PR #23 did not make Duke3D 1:1. The CON runtime is still a NeoBuild-specific approximation; player physics, world interactions, actors, renderer, HUD, audio, original saves and multiplayer still have significant parity gaps.
-- The immediate next implementation task is to support the actual Duke3D 1.0/1.1 shareware demos `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO`. The early format has a 9-byte header; offset 4 is the episode index, not a version byte. The existing engine codec's newer header/record assumptions do not prove compatibility with these files.
+- The user-directed next workstream starts with player physics, split into small focused parts. Part 1A adds horizontal momentum, 30 Hz movement updates, run/walk thrust and friction; see [DUKE3D_PLAYER_PHYSICS_2026-12-03.md](DUKE3D_PLAYER_PHYSICS_2026-12-03.md). CI exposed an old settings test that advanced only half a 30 Hz movement interval after teleport; that test is corrected to advance 1/30 second. Further source review corrected the shallow-water `ClipMove` floor clearance and final `PushMove` radius/clearances, and added a lotag 1/2 distinction test. These follow-up changes are in source commits `829279c326ca5dd166f64848353810f98fcc3268` and `f472e686848b2905fa052b46abb35167db1618b5`; the previous partial green results at `2148f13e7ab1120f855d1075249ab240869e7a56` do not validate them. Recheck the final PR head; full matrix validation is pending.
+- The shareware 1.0/1.1 DMO decoder remains unresolved and is deferred while the requested player-physics slices are implemented. The supplied `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` use an early 9-byte header; offset 4 is the episode index, not a version byte. Do not claim those files are supported.
 - The recommended dependency order is: parity harness → DMO/resource/edition compatibility → original CON parser/runtime → player/world/weapon/actor simulation → Build renderer parity → HUD/menu/audio completion → save/load and multiplayer → edition-wide acceptance.
 - Renderer reference capture/test work can proceed alongside CON/gameplay work after the canonical test scenes and world-state interfaces are stable.
 - Do not copy original Duke3D source, CON scripts or game assets into the module. This repository's source consultation is not clean-room development; preserve the licensing disclosure and do not overstate dual-licensing rights.
@@ -613,3 +614,64 @@ and 40% (OpenBSD), with 14 fewer Ninja steps per job. Each BSD CTest run passed
 15/15 tests. Unity builds and higher parallelism were deliberately not enabled
 due to source-collision and VM memory-pressure risks. A warm-cache comparison
 is still useful to quantify the additional incremental-build benefit.
+
+
+## Player physics parity — Part 1A in progress (2026-12-03)
+
+The user asked to start Duke3D parity work with player physics and break it into
+bounded increments. The active branch is
+`parity/duke3d-player-physics-01-horizontal-momentum`, based on main
+`fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`.
+
+Part 1A replaces immediate fixed-speed keyboard movement with persistent
+horizontal momentum, source-backed run/walk thrust, 16.16 friction and an
+internal 30 Hz movement clock. Grounded crouch and underwater friction changes
+are included. The Atomic v1.5 `RUNNINGSPEED 53200` value is currently pinned
+from its USER.CON reference and must become edition/config driven when CON
+compatibility is implemented.
+
+The gameplay test now covers acceleration, unnormalized diagonal movement,
+coasting, normal/crouch/underwater friction, native lotag 2 water detection, focus loss,
+Run/always-run semantics, run thrust and 30/60 FPS consistency. The code and test have been committed,
+but no build or test has been observed in this session. Treat validation as
+pending until the exact PR head's CI is checked.
+
+Deferred physics parts: 1B vertical/jump/gravity; 1C collision/stepping/slopes;
+1D water/ladders/jetpack/crouch transitions; 1E knockback, damage locks, death
+and respawn. DMO playback remains on its existing direct-movement bridge and
+needs a separate input-parity change.
+
+See [the player physics work log](DUKE3D_PLAYER_PHYSICS_2026-12-03.md) and the
+[parity roadmap](DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md).
+
+
+### Part 1A CI feedback — 2026-12-03
+
+The first full-matrix run found one shared gameplay-test failure on Linux and
+macOS targets: the existing player settings test teleported the player, then
+advanced only one 1/60-second frame. Teleport resets the new 30 Hz movement
+accumulator, so the test had not advanced enough time for a physics tic. The
+test now advances 1/30 second for the running measurement. This does not change
+the player implementation. Fresh CI was started at source commit
+`2148f13e7ab1120f855d1075249ab240869e7a56`; Linux x64 Release and Linux ARM64
+Debug had passed at this checkpoint, and other platform jobs were still
+running or queued. Do not mark Part 1A validated until every expected job passes
+at the exact final PR head.
+
+
+### Part 1A collision-parameter follow-up — 2026-12-03
+
+A second comparison with the v1.5 `PLAYER.C` movement calls corrected the
+engine collision parameters used by the new horizontal momentum path:
+
+- `ClipMove`: radius 164, ceiling `4 << 8`; floor `4 << 8` for shallow-water
+  lotag 1 and `20 << 8` otherwise.
+- Final `PushMove`: radius 128, ceiling `4 << 8`, floor `20 << 8`.
+
+The original also selects the short floor clearance for sprite bridges and only
+treats shallow-water sectors as such when the player is near the surface; those
+two details are not yet implemented. The gameplay test now checks that native
+lotag 1 is not classified as underwater, while lotag 2 is. The implementation
+source checkpoint is `f472e686848b2905fa052b46abb35167db1618b5`; the consolidated
+documentation checkpoint was `9608a407ad27e17949565e4fb61bba59da736029`.
+Exact-head CI after these latest source and documentation updates is pending.
