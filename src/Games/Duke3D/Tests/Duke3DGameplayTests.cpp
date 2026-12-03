@@ -1762,6 +1762,12 @@ static void TestAtomicDmoFiles()
     Require(header.volumeNumber == 0 && header.levelNumber == 0 &&
                 header.playerSkill == 2 && header.boardName.empty(),
             "stock map metadata uses the original volume and level fields");
+    Duke3DDmoHeader secretLevelHeader;
+    Require(Duke3DDmoSystem::MakeHeaderForMap("E4L11.MAP", 3, secretLevelHeader) &&
+                secretLevelHeader.volumeNumber == 3 &&
+                secretLevelHeader.levelNumber == 10 &&
+                secretLevelHeader.boardName.empty(),
+            "two-digit secret levels use original DMO volume and level fields");
 
     Duke3DDmoSystem dmo;
     Require(dmo.Initialize(imports), "Atomic DMO service initializes");
