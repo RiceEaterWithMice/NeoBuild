@@ -1,6 +1,6 @@
 # Build digest
 
-commit: 63d44f646842
+commit: 07d8f4cfdd82
 
 - windows-arm32-debug: success
 - windows-arm32-release: success
@@ -156,7 +156,7 @@ warnings: 542 in 82 kinds
 - [3x] No preset found on channel 0 [bank=0 prog=30]
   - 13: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=30]
 - [2x] C4996
-  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(397): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 - [2x] C4244
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(77): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
@@ -343,7 +343,7 @@ warnings: 542 in 82 kinds
 - [3x] No preset found on channel 0 [bank=0 prog=30]
   - 13: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=30]
 - [2x] C4996
-  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(397): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 - [2x] C4244
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(77): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
@@ -530,7 +530,7 @@ warnings: 542 in 82 kinds
 - [3x] No preset found on channel 0 [bank=0 prog=30]
   - 13: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=30]
 - [2x] C4996
-  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(397): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 - [2x] C4244
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(77): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
@@ -717,7 +717,7 @@ warnings: 542 in 82 kinds
 - [3x] No preset found on channel 0 [bank=0 prog=30]
   - 13: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=30]
 - [2x] C4996
-  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(391): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(397): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 - [2x] C4244
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(77): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
