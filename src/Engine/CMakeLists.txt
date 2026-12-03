@@ -21,6 +21,7 @@ set(RUNTIME_SOURCES
     Systems/BuildInputSystem.cpp
     Systems/BuildConsole.cpp
     Systems/BuildDebugOverlay.cpp
+    Systems/BuildDemoSystem.cpp
     Systems/BuildReliableUdpNetwork.cpp
     Systems/BuildVoxelSystem.cpp
     Audio/BuildSound.cpp

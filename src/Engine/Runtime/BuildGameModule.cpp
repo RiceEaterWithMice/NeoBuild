@@ -141,6 +141,7 @@ bool BuildGameModule::Load(const std::filesystem::path &path,
     gameImports_.audio = imports.audio;
     gameImports_.network = imports.network;
     gameImports_.console = imports.console;
+    gameImports_.demos = imports.demos;
 
     game_ = exports_->CreateGame();
     if (!game_)

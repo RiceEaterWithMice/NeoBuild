@@ -25,8 +25,9 @@ class BuildMirrorSystem;
 class BuildVoxelSystem;
 class BuildConsole;
 class BuildDebugOverlay;
+class BuildDemoSystem;
 
-inline constexpr std::uint32_t BuildEngineApiVersion = 3;
+inline constexpr std::uint32_t BuildEngineApiVersion = 4;
 
 // Imports are dependencies made available to a module during initialization.
 // They are object pointers, not dispatch tables or C function pointers.
@@ -57,6 +58,7 @@ struct BuildEngineImports
     BuildNetwork *network = nullptr;
     BuildConsole *console = nullptr;
     BuildDebugOverlay *debugOverlay = nullptr;
+    BuildDemoSystem *demos = nullptr;
 };
 
 // Exports are the engine-owned objects a host application may retain while the

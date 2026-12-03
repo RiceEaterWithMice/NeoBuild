@@ -23,8 +23,9 @@ class BuildInputSystem;
 class BuildAudio;
 class BuildNetwork;
 class BuildConsole;
+class BuildDemoSystem;
 
-inline constexpr std::uint32_t BuildGameApiVersion = 5;
+inline constexpr std::uint32_t BuildGameApiVersion = 6;
 
 // Restricted game-facing imports. Native platform handles, window creation and
 // the renderer backend are intentionally not exposed to game modules.
@@ -50,6 +51,7 @@ struct BuildGameImports
     BuildAudio *audio = nullptr;
     BuildNetwork *network = nullptr;
     BuildConsole *console = nullptr;
+    BuildDemoSystem *demos = nullptr;
 };
 
 struct BuildGameFrameContext
