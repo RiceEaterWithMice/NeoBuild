@@ -306,3 +306,19 @@ healthcheckdb
 # SCons object cache
 .scons_cache/
 .sconsign.dblite
+
+# Local compiler caches and CMake/Ninja state
+.ccache/
+.cache/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+.ninja_deps
+.ninja_log
+
+# Compiler coverage and profiling output
+*.gcda
+*.gcno
+*.profraw
+*.profdata
