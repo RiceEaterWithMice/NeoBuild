@@ -21,6 +21,7 @@ This directory contains NeoBuild's project memory, implementation progress, arch
 - [Duke3D Options parity](DUKE3D_OPTIONS_PARITY_2026-12-02.md) — ten-row Options/Sounds behavior and remaining gaps.
 - [Duke3D ART animations](DUKE3D_ART_ANIMATIONS.md) — ART animation metadata and the intentional empty-frame exception.
 - [Duke3D music](DUKE3D_MUSIC.md) — map-to-MIDI manifest and FluidSynth-only playback behavior.
+- [Duke3D player physics work log](DUKE3D_PLAYER_PHYSICS_2026-12-03.md) — staged movement parity work, source-backed behavior, test coverage and next physics parts.
 - [FluidSynth migration](FLUIDSYNTH_MIGRATION.md) — required MIDI backend, platform linking and SoundFont policy.
 - [FluidSynth CI fix](FLUIDESYNTH_CI_FIX_2026-12-02.md) — settings return-code regression and BSD ARM64 package requirements.
 
@@ -38,7 +39,7 @@ Repository: [RiceEaterWithMice/NeoBuild](https://github.com/RiceEaterWithMice/Ne
 
 Default branch: `main`
 
-Main commit when this index was refreshed: `f90b6804f886b443fc1bb410d4d611e02abe4053` (2026-12-03 UTC).
+Main baseline for the player-physics branch: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9` (2026-12-03 UTC). The player-physics work is in a separate feature branch and is not part of main yet.
 
 Recent merged work:
 
