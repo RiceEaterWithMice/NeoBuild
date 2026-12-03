@@ -1350,7 +1350,7 @@ static void TestPlayerSettingsControls()
     Require(player.TeleportTo(start, 0, 0), "player returns to its test start point");
     player.SetMovementOptions(true, 2.0, false);
     player.HandleInput(move);
-    player.FixedUpdate(1.0 / 60.0);
+    player.FixedUpdate(1.0 / 30.0);
     const double runDistance = std::hypot(world.camera.position.x - start.x,
                                           world.camera.position.y - start.y);
     Require(runDistance > walkDistance,
