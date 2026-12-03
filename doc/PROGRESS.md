@@ -619,8 +619,8 @@ is still useful to quantify the additional incremental-build benefit.
 ## Player physics parity — Parts 1A and 1B (2026-12-03)
 
 The user directed Duke3D parity work to start with player physics and split it
-into bounded implementations. Part 1A is merged into `main`; Part 1B is a
-separate draft PR based on that merge.
+into bounded implementations. Part 1A and Part 1B are merged into `main`; Part
+1C is the active collision/geometry increment.
 
 ### Part 1A — horizontal movement
 
@@ -647,8 +647,8 @@ squash-merged into `main` as `f05dc8c4bf551a803957eafb6e0564782c5cdf03`.
 Branch: `parity/duke3d-player-physics-02-vertical-movement`
 PR: [#33](https://github.com/RiceEaterWithMice/NeoBuild/pull/33)
 Base: `main` at Part 1A merge `f05dc8c4bf551a803957eafb6e0564782c5cdf03`
-Code/test checkpoint: `05d710ae3e4dea61cd66d35ec17312da89673798`
-Clean-based PR commits: `ac707fd99b8c5a119fafcba273a0bdcd209da86a`, then docs `f4dd9a5f023cb720b3bc32e1885c6308921450d0` (subsequent doc updates follow).
+Squash merge: `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`
+Exact tested head: `13348651292f6c3cdf166a5a6e0d5bad4400e231`
 
 The normal ground/air simulation now runs at 30 Hz with the horizontal
 movement step. It uses the Atomic v1.5 `PLAYER.C` vertical rules: +80 BUILD
@@ -666,12 +666,11 @@ normal-sector fall that enters hard-landing state and verifies the horizontal
 movement lock, plus a shallow-water fall that confirms the reaction is skipped. The prior one-frame jump assertion was
 removed because the original sine-counter arc needs multiple player tics.
 
-No local build or CTest was run during this implementation. The first Part 1B
-matrix found a test input-state leak in the 30/60 FPS comparison: Space stayed
-held during the teleport/setup tic for the second sample. The test now releases
-Space before that setup tic; no controller code changed. The corrected test is
-in commit `5c98ced138a7d1ea25a8261dd1efb206d28ef0a7`; fresh exact-head CI is
-required. Camera/body Z offsets
+The first Part 1B matrix found a test input-state leak in the 30/60 FPS
+comparison: Space stayed held during the teleport/setup tic for the second
+sample. The test now releases Space before that setup tic; no controller code
+changed. The corrected test was included in the final exact-head PR matrix,
+which passed on all Windows, Linux, macOS and BSD configurations. Camera/body Z offsets
 still need comparison against a matched original executable capture. The
 generated sine table is not byte-identical to the original integer table.
 Underwater/ladder/jetpack branches and the native DMO input bridge remain on
@@ -681,10 +680,51 @@ Part 1E.
 
 ### Next physics work
 
-After Part 1B passes exact-head CI and its camera offset assumptions are
-checked, Part 1C should address wall collision response, stepping, slopes,
-portals and moving-sector collision. Do not move to Part 1D before Part 1C is
-reviewed and validated.
+This was the historical handoff before Part 1B merged. Part 1C is now active
+on `parity/duke3d-player-physics-03-collision-geometry`; see the current entry
+below. Do not move to Part 1D before Part 1C is reviewed and validated.
 
 See `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` and the parity roadmap for the
 source review, remaining gaps and per-part acceptance criteria.
+
+
+## Player physics parity — Part 1C collision and geometry (2026-12-03)
+
+Branch: `parity/duke3d-player-physics-03-collision-geometry`
+Base: Part 1B merge `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`
+Current implementation is committed; PR/CI validation has not yet been started.
+
+Part 1C compares normal player collision behavior with Atomic v1.5 `PLAYER.C`
+and corrects the normal `PushMove` call. The normal path uses `ClipMove`
+radius 164, ceiling clearance 4 BUILD units, and a floor clearance of 4 units
+for near-surface shallow water or sprite bridges, otherwise 20 units. Its final
+`PushMove` uses radius 164 and 4-unit ceiling/floor clearances. The previously
+documented radius-128 / 4-unit ceiling / 20-unit floor `PushMove` call belongs
+to a separate special early-return branch, not normal movement.
+
+The player now detects shallow water from lotag 1, the floor-hit kind and the
+true sloped-floor distance. For a sector floor hit the player must be within
+`PHEIGHT + (16 << 8)`; a non-bridge sprite floor hit retains lotag-1 behavior.
+A cstat-33 floor-aligned sprite is a bridge, uses the short horizontal floor
+clearance, and overrides the sector's shallow-water tag for vertical movement. The shared collision service no longer treats floor-aligned
+sprites as circular horizontal blockers in ClipMove/PushMove.
+
+Gameplay regression coverage has been added for a walkable connected portal,
+an excessive step-up, near-surface lotag-1 portal clearance, deep lotag-1
+normal-clearance behavior, a cstat-33 sprite bridge, diagonal wall contact with
+tangent sliding, sloped-floor following, and a floor plane moved while the
+player is standing on it. Engine
+tests additionally check that a floor-aligned sprite does not block horizontal
+ClipMove or PushMove.
+
+Limitations: BuildGeometry still uses floating-point collision and an
+iterative slide solver. This is not bit-exact original Build collision. The
+moving-floor test proves floor re-query/ground tracking only; it does not
+prove every elevator, sector operator, or moving-sector carry rule. Wall-
+aligned sprite collisions, full pusher behavior and exact integer collision
+arithmetic remain open.
+
+No local build or CTest was run. The next step is to finish review of the
+current diff, open focused draft PR #34, and validate the exact PR head across
+Windows, Linux, macOS and BSD. Fix failures using the CI logs. Part 1D remains
+deferred until Part 1C has passed.

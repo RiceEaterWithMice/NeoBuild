@@ -470,6 +470,194 @@ static void BuildTestRoom(BuildWorld &world)
     world.camera.horizon = 100;
 }
 
+static void TestPlayerCollisionAndGeometry()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless collision test disables rendering");
+    Require(engine.Initialize(), "engine initializes for player collision tests");
+
+    BuildWorld &world = engine.GetWorld();
+    world.sectors.clear();
+    world.walls.clear();
+    world.sprites.clear();
+    world.tiles.clear();
+
+    BuildSector first;
+    first.firstWall = 0;
+    first.wallCount = 4;
+    first.ceilingZ = -32768;
+    first.floorZ = 8192;
+    BuildSector second = first;
+    second.firstWall = 4;
+    world.sectors = { first, second };
+
+    BuildWall portal0; portal0.x = 0; portal0.y = 0; portal0.point2 = 1;
+    BuildWall portal1; portal1.x = 1024; portal1.y = 0; portal1.point2 = 2;
+    portal1.nextWall = 7; portal1.nextSector = 1;
+    BuildWall portal2; portal2.x = 1024; portal2.y = 1024; portal2.point2 = 3;
+    BuildWall portal3; portal3.x = 0; portal3.y = 1024; portal3.point2 = 0;
+    BuildWall portal4; portal4.x = 1024; portal4.y = 0; portal4.point2 = 5;
+    BuildWall portal5; portal5.x = 2048; portal5.y = 0; portal5.point2 = 6;
+    BuildWall portal6; portal6.x = 2048; portal6.y = 1024; portal6.point2 = 7;
+    BuildWall portal7; portal7.x = 1024; portal7.y = 1024; portal7.point2 = 4;
+    portal7.nextWall = 1; portal7.nextSector = 0;
+    world.walls = {
+        portal0, portal1, portal2, portal3,
+        portal4, portal5, portal6, portal7
+    };
+    world.camera.position = { 512.0, 512.0, -2048.0 };
+    world.camera.sector = 0;
+    world.camera.angle = 0;
+
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for portal movement");
+
+    const auto sendKey = [&player](BuildKey key, BuildInputEventType type)
+    {
+        BuildInputEvent event;
+        event.type = type;
+        event.key = key;
+        player.HandleInput(event);
+    };
+    const auto tick = [&player]()
+    {
+        player.FixedUpdate(1.0 / 30.0);
+    };
+
+    // A small floor rise is a walkable step and the player sprite follows the portal.
+    world.sectors[1].floorZ = 6144;
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 16 && world.camera.sector == 0; ++index) tick();
+    Require(world.camera.sector == 1,
+            "player crosses a connected portal with a walkable floor step");
+    Require(world.camera.position.z < -2048.0,
+            "player height follows the raised sector floor boundary");
+    bool playerSpriteMoved = false;
+    for (const BuildSprite &sprite : world.sprites)
+        if (sprite.status == 10 && sprite.sector == 1)
+            playerSpriteMoved = true;
+    Require(playerSpriteMoved,
+            "player sprite sector follows the camera through a portal");
+
+    // A step that exceeds the original available floor clearance blocks the portal.
+    world.sectors[1].floorZ = 0;
+    Require(player.TeleportTo({ 512.0, 512.0, -2048.0 }, 0, 0),
+            "player returns to the first sector before the high-step test");
+    for (int index = 0; index < 16; ++index) tick();
+    Require(world.camera.sector == 0 && world.camera.position.x < 900.0,
+            "an excessive step-up is blocked by the portal floor clearance");
+
+    // Lotag 1 only uses the shallow-water clearance near its surface.
+    world.sectors[0].lotag = 1;
+    world.sectors[0].floorZ = 8192;
+    world.sectors[1].floorZ = 2048;
+    Require(player.TeleportTo({ 512.0, 512.0, -2048.0 }, 0, 0),
+            "player returns to the shallow-water sector");
+    for (int index = 0; index < 16 && world.camera.sector == 0; ++index) tick();
+    Require(world.camera.sector == 1,
+            "near-surface shallow water uses the original four-unit portal clearance");
+
+    // Farther than PHEIGHT + 16 units, lotag 1 uses normal floor clearance.
+    world.sectors[0].floorZ = 8192;
+    world.sectors[1].floorZ = 8192 - (40 * 256);
+    Require(player.TeleportTo({ 512.0, 512.0, 8192.0 - (55 * 256) }, 0, 0),
+            "player returns to lotag-1 water for the deep-water test");
+    for (int index = 0; index < 16 && world.camera.sector == 0; ++index) tick();
+    Require(world.camera.sector == 0,
+            "deep lotag-1 sectors use normal twenty-unit clearance rather than shallow-water clearance");
+
+    // A floor-aligned cstat 33 sprite is a bridge, not a water floor or a blocking wall.
+    sendKey(BuildKey::W, BuildInputEventType::KeyUp);
+    world.sectors.assign(1, BuildSector{});
+    world.sectors[0].firstWall = 0;
+    world.sectors[0].wallCount = 4;
+    world.sectors[0].ceilingZ = -32768;
+    world.sectors[0].floorZ = 16384;
+    world.sectors[0].lotag = 1;
+    world.walls = {
+        BuildWall{ 0, 0, 1 },
+        BuildWall{ 1024, 0, 2 },
+        BuildWall{ 1024, 1024, 3 },
+        BuildWall{ 0, 1024, 0 }
+    };
+    world.tiles.resize(1);
+    world.tiles[0].width = 64;
+    world.tiles[0].height = 128;
+    world.sprites.resize(1);
+    BuildSprite bridge;
+    bridge.position = { 512.0, 512.0, 8192.0 };
+    bridge.sector = 0;
+    bridge.status = 1;
+    bridge.texture = 0;
+    bridge.flags = 33;
+    bridge.xRepeat = 32;
+    bridge.yRepeat = 32;
+    bridge.clipDistance = 0;
+    world.sprites.push_back(bridge);
+    Require(player.TeleportTo({ 512.0, 512.0, -2048.0 }, 0, 0),
+            "player starts above the sprite bridge");
+    tick();
+    Require(player.IsGrounded() && std::abs(world.camera.position.z + 2048.0) < 512.0,
+            "sprite bridge supplies a walkable floor and overrides the sector water tag");
+
+    world.sprites.resize(1); // Keep the player sprite and remove the test bridge.
+    // Contact with a wall removes only the movement into it, preserving wall sliding.
+    world.sectors.assign(1, BuildSector{});
+    world.sectors[0].firstWall = 0;
+    world.sectors[0].wallCount = 4;
+    world.sectors[0].ceilingZ = -32768;
+    world.sectors[0].floorZ = 8192;
+    world.walls = {
+        BuildWall{ 0, 0, 1 },
+        BuildWall{ 1024, 0, 2 },
+        BuildWall{ 1024, 2048, 3 },
+        BuildWall{ 0, 2048, 0 }
+    };
+    Require(player.TeleportTo({ 500.0, 512.0, -2048.0 }, 0, 0),
+            "player returns to the collision room");
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    sendKey(BuildKey::D, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 16; ++index) tick();
+    Require(world.camera.position.x > 700.0 && world.camera.position.x <= 861.0 &&
+            world.camera.position.y > 700.0,
+            "wall collision blocks forward motion while preserving the tangent slide");
+    sendKey(BuildKey::W, BuildInputEventType::KeyUp);
+    sendKey(BuildKey::D, BuildInputEventType::KeyUp);
+
+    // Walking up a slope keeps the camera at the original player floor offset.
+    world.sectors[0].floorFlags = 2;
+    world.sectors[0].floorSlope = 256;
+    const double startFloor = imports.geometry->GetFloorZ(0, 512.0, 512.0);
+    Require(player.TeleportTo({ 512.0, 512.0, startFloor - 40.0 * 256.0 }, 0, 0),
+            "player starts on the sloped floor");
+    tick();
+    sendKey(BuildKey::D, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 8; ++index) tick();
+    const double slopeFloor = imports.geometry->GetFloorZ(
+        0, world.camera.position.x, world.camera.position.y);
+    Require(std::abs(world.camera.position.z - (slopeFloor - 40.0 * 256.0)) < 512.0,
+            "vertical physics follows the actual sloped floor height");
+    sendKey(BuildKey::D, BuildInputEventType::KeyUp);
+
+    // Moving floor geometry is re-queried and pushes a grounded player with it.
+    world.sectors[0].floorFlags = 0;
+    world.sectors[0].floorSlope = 0;
+    Require(player.TeleportTo({ 512.0, 512.0, 8192.0 - 40.0 * 256.0 }, 0, 0),
+            "player returns to the flat floor before the moving-sector test");
+    tick();
+    const double oldFloorPosition = world.camera.position.z;
+    world.sectors[0].floorZ -= 2048;
+    for (int index = 0; index < 8; ++index) tick();
+    const double expectedFloorPosition = world.sectors[0].floorZ - 40.0 * 256.0;
+    Require(world.camera.position.z < oldFloorPosition - 1024.0 &&
+            std::abs(world.camera.position.z - expectedFloorPosition) < 512.0,
+            "a moving sector floor cannot rise through a grounded player");
+
+    player.Shutdown();
+    engine.Shutdown();
+}
+
 static void TestActorsWeaponsAndPickups()
 {
     BuildEngine engine;
@@ -2581,6 +2769,7 @@ int main()
     TestSpawnRules();
     TestPlayerState();
     TestPlayerMovement();
+    TestPlayerCollisionAndGeometry();
     TestTraversalRules();
     TestActorsWeaponsAndPickups();
     TestActorStateMachine();

@@ -226,33 +226,41 @@ were pending or in progress. The current draft PR is #32; no full CI pass is
 claimed yet.
 
 
-### Part 1A collision-parameter source review — 2026-12-03
+### Historical Part 1A collision-parameter note — superseded by Part 1C
 
 A further pass through the v1.5 `PLAYER.C` source confirmed the exact
 movement and final push-out parameters. The controller now uses ClipMove
 radius 164 and ceiling clearance `4 << 8`, with floor clearance `4 << 8`
-for lotag 1 shallow water and `20 << 8` otherwise. PushMove now uses radius
-128, ceiling `4 << 8` and floor `20 << 8`. Native lotag 2 remains the
+for lotag 1 shallow water and `20 << 8` otherwise. This earlier note described
+`PushMove` as radius 128, ceiling `4 << 8` and floor `20 << 8`; Part 1C source
+review later corrected that for the normal movement path to radius 164 with
+both clearances `4 << 8`. The radius-128 call belongs to a separate early-return
+branch. Native lotag 2 remains the
 underwater-friction tag; native lotag 1 is explicitly not treated as underwater.
 
-Still missing are the original near-surface shallow-water condition,
-sprite-bridge detection, shrink-based additional friction and the grounded
-knee-weapon crouch-friction case. Exact Build collision and sine-table parity
-also remain outstanding. Source commits for these updates are
+At that checkpoint the near-surface shallow-water condition and sprite-bridge
+detection were still missing. Part 1C now adds those checks. Shrink-based
+additional friction and the grounded knee-weapon crouch-friction case remain
+open, as do exact Build collision and sine-table parity. Source commits for these updates are
 `829279c326ca5dd166f64848353810f98fcc3268` and
 `f472e686848b2905fa052b46abb35167db1618b5`. CI for the latest source
 changes must be checked before declaring Part 1A complete.
 
-## 11. Duke3D player physics — Part 1B vertical movement (2026-12-03)
+## 11. Historical Duke3D player physics — Part 1B vertical movement (2026-12-03)
+
+Part 1B is now merged; this section preserves the implementation history. The current workstream state is in Section 12 below.
 
 Part 1A was merged by PR #32 into `main` as
 `f05dc8c4bf551a803957eafb6e0564782c5cdf03` after the exact PR head
 `d31207e74345f74bdd1d2d11ed0f988f8ccdf205` passed all Linux, Windows, BSD
 and macOS checks (including macOS ARM64). All 21 check runs were successful.
 
-Part 1B is on `parity/duke3d-player-physics-02-vertical-movement`, now based
-directly on `main`, and is draft PR #33:
+Part 1B was implemented on `parity/duke3d-player-physics-02-vertical-movement`
+and merged by PR #33:
 https://github.com/RiceEaterWithMice/NeoBuild/pull/33
+Merge commit: `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`.
+Its exact PR head `13348651292f6c3cdf166a5a6e0d5bad4400e231` passed the
+Windows, Linux, macOS and BSD workflows.
 The original implementation/test checkpoint before the clean-base rebuild is
 `05d710ae3e4dea61cd66d35ec17312da89673798`. The current clean-base branch
 has source/test commit `ac707fd99b8c5a119fafcba273a0bdcd209da86a` followed
@@ -273,17 +281,16 @@ ceiling clearance, vertical 30/60 FPS equivalence and a long-fall hard-landing l
 lock. The prior one-frame jump assertion was incorrect because the original
 jump is a multi-tic sine-counter arc.
 
-No local build or CTest run has been performed. The rebased PR #33 matrix is
-running. Remaining limitations: camera/body Z offsets have not been checked
+No local build or CTest run was performed; validation was through the exact-head CI matrix. Remaining limitations: camera/body Z offsets have not been checked
 with a matched original executable capture; the engine sine table is rounded
 floating-point generated rather than bit-identical; underwater/ladder/jetpack
 still use the previous traversal path; ApplyDmoInput still uses a separate
 direct-movement bridge; fall damage, quick-kill and landing feedback are
 deferred to Part 1E.
 
-Next step after exact-head Part 1B validation is Part 1C: wall collision
-response, stepping, slopes, portals and moving-sector collision. Do not move
-to Part 1D before Part 1C is reviewed. DMO compatibility remains deferred by
+Part 1C is the active follow-up: wall collision response, stepping, slopes,
+portals and moving-sector floor re-query. Do not move to Part 1D before Part 1C
+is reviewed and validated. DMO compatibility remains deferred by
 the user's explicit player-physics-first ordering.
 
 ### Part 1B CI correction — vertical frame-rate test setup
@@ -304,3 +311,44 @@ water lotag 1. A test performs a long shallow-water fall and asserts that the
 hard-landing counter remains zero. Code commit:
 `830823ca94a79518c303db41c542cb0d57806454`; regression test commit:
 `b07327f32f3c55b0d9089d3de4b34173f09fad31`. Full exact-head CI is still needed.
+
+
+## 12. Duke3D player physics — Part 1C collision and geometry (2026-12-03)
+
+Active branch: `parity/duke3d-player-physics-03-collision-geometry`
+Base commit: Part 1B merge `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`
+Part 1A and Part 1B are merged to `main`. Part 1C code and regression tests
+are committed; the focused PR and exact-head CI are still pending.
+
+Source comparison fixed the normal player collision call chain. Atomic v1.5
+`PLAYER.C` uses `getzrange` at 163 units, then `clipmove` radius 164 with
+4-unit ceiling clearance and 4-unit floor clearance for shallow water or
+sprite bridges (20 units otherwise), then normal-path `pushmove` radius 164
+with 4-unit ceiling and floor clearances. The earlier radius-128 / 4-unit
+ceiling / 20-unit floor `pushmove` is only in a separate early-return branch.
+
+Part 1C adds near-surface lotag-1 classification based on the real sloped
+floor and floor-hit kind, cstat-33 floor sprite bridge detection, and short
+clearance for both water surface and bridge movement. A non-bridge sprite
+floor hit retains shallow-water behavior, matching the original sector-tag
+filter condition. The generic engine
+ClipMove/PushMove routines ignore floor-aligned sprites as horizontal round
+blockers. Portal, step, wall-slide, slope-follow and grounded floor-plane
+re-query tests were added, alongside engine tests for floor sprites.
+
+Current implementation commits include:
+- `c661fc93123621e832964fca692982a9675c07d6` — player geometry queries
+- `ff0702ab46c459084fbeabd83e74de09a7df542f` — source collision parameters
+- `28e87a1b3a8a94a288c48db0d1bfec55b112ca97` — floor-aligned sprite collision
+- `1a5f8b8a566c7cc4be9ff28b312dd8840ebb1a25` — engine regression tests
+- `8e89fba2b63ab005444fa612a729b7a567bce9bb` — water/bridge player tests
+- `4e03c804fe07973bfe7f1219d7b86ce2b69f3959` — non-bridge sprite floor-hit behavior
+- `8c75979f630a626bfc95bf2fc1c93d8b11b7a160` — deep-water and wall-slide tests
+- `d451917db127314330babb8c58490516aeaa32dc` — diagonal wall-slide test
+
+The branch remains unbuilt locally. After PR creation, validate the exact
+head in all platform workflows. Do not claim bit-exact original Build
+collision: current geometry is floating point, and complete moving-sector
+pushers/carry, exact fixed-point arithmetic and wall-aligned sprite behavior
+remain open. The moving-floor test proves floor re-query/ground following
+only.

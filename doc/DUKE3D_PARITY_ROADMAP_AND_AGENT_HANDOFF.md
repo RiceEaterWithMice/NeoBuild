@@ -48,9 +48,9 @@ The active workstream is documented in
 
 | Part | Scope | Current status |
 |---|---|---|
-| 1A | Horizontal input, momentum, run/walk thrust, friction, water modifiers and 30 Hz simulation | Merged to `main` by PR #32 at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`; all four platform workflow families passed on the exact PR head |
-| 1B | Jump/fall/gravity, landing, ceiling/floor contact and player eye height | Implemented on `parity/duke3d-player-physics-02-vertical-movement`; PR #33 draft based on `main`; rebased-head CI pending |
-| 1C | Wall collision response, stepping, slopes, portals and moving-sector collision | Next after Part 1B exact-head validation |
+| 1A | Horizontal input, momentum, run/walk thrust, friction, water modifiers and 30 Hz simulation | Merged to `main` by PR #32 at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`; all platform checks passed on the exact PR head |
+| 1B | Jump/fall/gravity, landing, ceiling/floor contact and player eye height | Merged to `main` by PR #33 at `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`; all platform checks passed on the exact PR head |
+| 1C | Wall collision response, stepping, slopes, portals and moving-sector collision | In progress on `parity/duke3d-player-physics-03-collision-geometry`; code/tests added, CI pending |
 | 1D | Swimming, water transitions, ladders, jetpack and crouch transitions | Not started |
 | 1E | Knockback, fall damage, movement locks, death and respawn behavior | Partially started by the hard-landing movement lock in Part 1B; remaining reactions not started |
 | Follow-up | Native DMO input must use the same verified movement semantics | Not started; current demo bridge remains separate |
@@ -60,11 +60,13 @@ regression tests. Do not tune constants by feel. Part 1A also recognizes native 
 reference Run/always-run input semantics. The Atomic v1.5 value
 `RUNNINGSPEED 53200` is used by Part 1A as a pinned reference value; it must
 eventually come from the active edition's CON runtime rather than a permanent
-hardcoded default. The controller now uses the source's 164-unit ClipMove and 128-unit PushMove
-radii, with the shallow-water/normal floor-clearance distinction. Sprite-bridge
-recognition and the near-surface shallow-water test are still missing. The
-engine `ClipMove`/`PushMove` algorithms and rounded trigonometry remain
-approximations.
+hardcoded default. The normal player path uses `ClipMove` radius 164 with a
+4-unit ceiling clearance and 4/20-unit dynamic floor clearance, followed by
+`PushMove` radius 164 with 4-unit ceiling/floor clearances. A separate special
+early-return path in the original uses `PushMove` radius 128 and a 20-unit
+floor clearance; do not conflate the two call sites. Part 1C adds near-surface shallow-water and floor-aligned
+sprite-bridge detection. The engine `ClipMove`/`PushMove` algorithms and
+rounded trigonometry remain approximations.
 
 The full original CON runtime remains a dependency for map- and actor-specific
 rules, and the shareware 1.0/1.1 DMO decoder remains unresolved. Starting with
@@ -402,18 +404,19 @@ The PR numbering is a planning sequence, not a requirement to wait for one entir
 
 ## Immediate task card for the next coding agent
 
-**Do this next: implement and validate the Duke3D 1.0/1.1 shareware DMO reader.**
+**Current task: finish and validate Part 1C on `parity/duke3d-player-physics-03-collision-geometry`.** Part 1A and Part 1B are merged to `main`; their merge commits are recorded above. The Part 1C branch started from Part 1B merge `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`.
 
-1. Refresh `main` and read the documents listed above.
-2. Inspect the current engine DMO codec, its tests and the three supplied shareware demo files.
-3. Confirm the 9-byte legacy header and 10-byte per-player record layout against the actual sample files and source/reference evidence.
-4. Determine compression, delta encoding, tic rate and multi-level behavior from evidence. Record uncertainties; do not guess.
-5. Add a separate legacy-format reader to the engine-owned `BuildDemoSystem` and adapt its inputs to the current game bridge.
-6. Test all three supplied demos, malformed/truncated inputs, record and compression boundaries, and the title-attract playback path.
-7. Check for any later-generation DMO version-label/header mismatch in the current v27/v116 implementation; resolve it against the actual target source before changing version identifiers.
-8. Run focused tests, then the relevant platform matrix. Continue independent work while CI runs, inspect exact-head failures and never report unobserved success.
-9. Update `DUKE3D_DEMO_PARITY_2026-12-02.md`, `DUKE3D_PARITY_AUDIT.md`, `PROGRESS.md` and this roadmap with the result and remaining limitations.
-10. Open a focused follow-up PR. Do not combine the DMO compatibility work with a renderer or CON rewrite.
+1. Refresh the live branch head and read `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` before editing.
+2. Inspect the current Part 1C diff, especially the near-surface water and sprite-bridge tests, the floor-aligned sprite collision change in `BuildGeometry`, and the player portal/slope tests.
+3. Run the focused gameplay and engine test targets through GitHub CI. There was no local build/CTest run during implementation; do not state otherwise.
+4. Fix any failing test using the exact workflow logs. Do not weaken geometry assertions to make CI green.
+5. Keep the source correction in mind: the normal Atomic player path uses `ClipMove(164, 4<<8, dynamic floor clearance)` followed by `PushMove(164, 4<<8, 4<<8)`. The `PushMove(128, 4<<8, 20<<8)` parameters belong to a different early-return branch.
+6. The current geometry service remains floating-point and is not a bit-exact Build collision port. Record what has actual regression coverage and what remains an approximation.
+7. After Part 1C is validated, start Part 1D in a separate branch for underwater vertical movement, water transitions, ladders, jetpack and crouch/standing transitions.
+8. Keep fall damage, quick-kill, transporter and other player reactions in Part 1E. Keep DMO input integration separate until its timing/format behavior is verified.
+9. Update the physics work log, parity audit, port status, progress, project memory, conversation archive, README and this handoff after each significant change.
+
+**Part 1C acceptance boundary:** wall sliding, portal transitions, reasonable step-up/step-down handling, sloped-floor following, near-surface shallow-water clearance, sprite-bridge classification, and grounded floor-plane re-query are covered by tests. Do not describe this as full original Build `clipmove`/`pushmove` parity or complete moving-sector pusher behavior.
 
 ## Current known code entry points
 
