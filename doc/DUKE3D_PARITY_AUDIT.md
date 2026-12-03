@@ -97,7 +97,7 @@ same map, position, camera, resolution and palette.
 | `SOUNDS.C` / `SOUNDEFS.H` | Sound definitions, priorities, positional playback and voice management | Alias-based WAV playback and software MIDI synthesis | Major gap |
 | `ANIMLIB.C` / `playanm` | ANM animation decoding and playback | Shareware ART title cards only | Atomic movie missing |
 | Original HUD/status bar | Status bar, face, weapon hand frames, inventory, messages and view effects | Partial tile-backed HUD and simple idle/fire weapon view | Major gap |
-| Original save/demo system | Native save/demo semantics and compatibility | Custom save format plus custom D3RP/.D3D event replay; original .DMO, native attract playback and original save-game compatibility are outstanding | Major gap |
+| Original save/demo system | Native save/demo semantics and compatibility | Native single-player DMO v27/v116 codec and Record/console playback integration plus separate custom D3RP/.D3D replay; multiplayer demos, exact simulation replay and original save-game compatibility remain unsupported | Partial |
 | Multiplayer | Network sync, sessions, menus and player rules | No original-compatible multiplayer | Missing |
 | BUILD renderer | Original visibility, wall bunches, portals, slopes, masking and sprite rules | OpenGL geometry/portal-scissor approximation | Not bit-exact |
 
@@ -207,3 +207,8 @@ performed and CI was not awaited.
 ## Follow-up verification correction — 2026-12-02
 
 The earlier menu-parity progress note stated that a native Atomic Edition DMO writer/reader existed. During the source-parity follow-up, the actual current branch tree and replay implementation were rechecked. The inspected Duke3DReplaySystem writes a custom D3RP stream, and no BuildDemoSystem implementation was found in the tree or repository code search. The native DMO claim is therefore withdrawn until the corresponding engine-owned implementation can be located and validated. See DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md for the code/document discrepancy, supplied DMO header observations and source-layout notes.
+
+
+## Native DMO follow-up — 2026-12-03
+
+PR #23 now contains a distinct single-player native DMO codec and gameplay integration. See DUKE3D_DEMO_PARITY_2026-12-02.md for exact field layout and test coverage, and DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md for current commit/CI status. The three supplied version-zero sample files remain unresolved; v1.5 version 116 and VOLUMEONE version 27 are supported. Automatic attract playback is a user-requested behavior despite original v1.5 source disabling it. This remains an adapted demo playback layer, not a deterministic reimplementation of the original Build simulation.
