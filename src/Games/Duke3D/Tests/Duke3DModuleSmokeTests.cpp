@@ -153,6 +153,64 @@ bool WriteLegacyUserCon(const std::filesystem::path &directory)
     return user.good();
 }
 
+bool WriteLogoAnmFixture(const std::filesystem::path &path)
+{
+    constexpr std::size_t PageOffset = 0x0b00;
+    constexpr std::size_t DescriptorOffset = 1280;
+    const std::vector<std::uint8_t> firstFrame = {
+        0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0
+    };
+    const std::vector<std::uint8_t> secondFrame = {
+        0, 0, 0, 0, 1, 2, 1, 0, 0
+    };
+    std::vector<std::uint8_t> bytes(
+        PageOffset + 8u + 4u + firstFrame.size() + secondFrame.size(), 0);
+    const auto writeU16 = [&bytes](std::size_t offset, std::uint16_t value)
+    {
+        bytes[offset] = static_cast<std::uint8_t>(value & 0xffu);
+        bytes[offset + 1] = static_cast<std::uint8_t>(value >> 8);
+    };
+    const auto writeU32 = [&bytes](std::size_t offset, std::uint32_t value)
+    {
+        for (unsigned int shift = 0; shift < 32; shift += 8)
+            bytes[offset + shift / 8] = static_cast<std::uint8_t>((value >> shift) & 0xffu);
+    };
+
+    std::copy_n("LPF ", 4, bytes.begin());
+    writeU16(4, 256);
+    writeU16(6, 1);
+    writeU32(8, 2);
+    writeU16(12, 256);
+    writeU16(14, static_cast<std::uint16_t>(DescriptorOffset));
+    std::copy_n("ANIM", 4, bytes.begin() + 16);
+    writeU16(20, 320);
+    writeU16(22, 200);
+    bytes[29] = 1;
+    bytes[31] = 1;
+    writeU32(64, 2);
+    writeU16(68, 18);
+
+    bytes[256 + 4] = 63;
+    bytes[256 + 5] = 32;
+    bytes[256 + 6] = 16;
+
+    writeU16(DescriptorOffset, 0);
+    writeU16(DescriptorOffset + 2, 2);
+    writeU16(DescriptorOffset + 4,
+        static_cast<std::uint16_t>(firstFrame.size() + secondFrame.size()));
+    writeU16(PageOffset, 0);
+    writeU16(PageOffset + 2, 2);
+    writeU16(PageOffset + 4,
+        static_cast<std::uint16_t>(firstFrame.size() + secondFrame.size()));
+    writeU16(PageOffset + 8, static_cast<std::uint16_t>(firstFrame.size()));
+    writeU16(PageOffset + 10, static_cast<std::uint16_t>(secondFrame.size()));
+    std::copy(firstFrame.begin(), firstFrame.end(),
+        bytes.begin() + static_cast<std::ptrdiff_t>(PageOffset + 12));
+    std::copy(secondFrame.begin(), secondFrame.end(),
+        bytes.begin() + static_cast<std::ptrdiff_t>(PageOffset + 12 + firstFrame.size()));
+    return WriteBytes(path, bytes);
+}
+
 bool WriteRequiredManifests(const std::filesystem::path &directory,
                             bool useLegacyUserCon, bool sharewareEdition)
 {
@@ -243,7 +301,8 @@ int main(int argc, char **argv)
 {
     bool useLegacyUserCon = false;
     bool sharewareEdition = false;
-    if (argc < 2 || argc > 4)
+    bool logoAnm = false;
+    if (argc < 2 || argc > 5)
     {
         std::cerr << "Usage: duke3d_module_smoke_tests <Duke3DGame-module> "
                      "[--legacy-user-con] [--shareware-edition]\n";
@@ -256,6 +315,8 @@ int main(int argc, char **argv)
             useLegacyUserCon = true;
         else if (option == "--shareware-edition")
             sharewareEdition = true;
+        else if (option == "--logo-anm")
+            logoAnm = true;
         else
         {
             std::cerr << "Unknown module smoke option: " << option << '\n';
@@ -286,6 +347,7 @@ int main(int argc, char **argv)
         !WriteSoundFixture(contentPath / "SMOKE.WAV") ||
         !WriteMidiFixture(contentPath / "SMOKE.MID") ||
         !WriteRequiredManifests(contentPath, useLegacyUserCon, sharewareEdition) ||
+        (logoAnm && !WriteLogoAnmFixture(contentPath / "LOGO.ANM")) ||
         !WriteMapFixture(contentPath) ||
         !WriteManifest(manifestPath, modulePath, contentDirectory))
     {
