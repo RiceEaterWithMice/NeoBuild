@@ -960,16 +960,16 @@ bool Duke3DGame::StartMap(const std::string &mapName)
     scripts_.TriggerMapStart();
     showAutomap_ = false;
     sessionStarted_ = true;
-    if (settings_.recordingDemo && replay_.GetMode() == Duke3DReplaySystem::Mode::Idle)
+    if (settings_.recordingDemo && dmo_.GetMode() == Duke3DDmoSystem::Mode::Idle &&
+        replay_.GetMode() == Duke3DReplaySystem::Mode::Idle)
     {
-        if (replay_.BeginRecording(imports_->world->mapName))
-        {
-            pendingDemoName_ = "menu_recording";
-            menuMessage_ = "Demo recording enabled.";
-        } else
+        std::string demoError;
+        if (BeginDmoRecording("menu_recording", &demoError))
+            menuMessage_ = "Original DMO recording enabled.";
+        else
         {
             settings_.recordingDemo = false;
-            menuMessage_ = "Could not start demo recording.";
+            menuMessage_ = "Could not start DMO recording: " + demoError;
         }
     }
     return true;
