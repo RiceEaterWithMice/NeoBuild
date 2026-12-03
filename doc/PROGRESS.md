@@ -662,7 +662,8 @@ movement lock used by the original hard-landing state.
 
 Tests now cover a multi-tic jump after a tap, landing back on the floor,
 insufficient ceiling clearance, vertical 30/60 FPS equivalence and a long
-fall that enters hard-landing state and verifies the horizontal movement lock. The prior one-frame jump assertion was
+normal-sector fall that enters hard-landing state and verifies the horizontal
+movement lock, plus a shallow-water fall that confirms the reaction is skipped. The prior one-frame jump assertion was
 removed because the original sine-counter arc needs multiple player tics.
 
 No local build or CTest was run during this implementation. The first Part 1B
