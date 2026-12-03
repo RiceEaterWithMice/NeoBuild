@@ -1341,6 +1341,31 @@ void Duke3DGame::HandleInput(const BuildInputEvent &event)
     ProcessInput(event);
 }
 
+void Duke3DGame::ActivateNearTag()
+{
+    if (!imports_ || !imports_->world || !imports_->geometry) return;
+
+    const BuildCamera &camera = imports_->world->camera;
+    const BuildNearTagResult tag = imports_->geometry->FindNearTag(
+        camera.position, camera.sector, camera.angle, 1024.0, 0x07u);
+    if (!tag.found) return;
+
+    if (episode_.TryExit(tag.lotag, tag.hitag))
+    {
+        scripts_.SetMessage("Level complete. Press Enter to continue.");
+        return;
+    }
+
+    bool handled = scripts_.TriggerUse(tag.lotag, tag.hitag);
+    if (!handled)
+    {
+        std::string message;
+        handled = worldObjects_.ActivateByTag(tag.lotag, tag.hitag, &message);
+        if (!message.empty()) scripts_.SetMessage(std::move(message));
+    }
+    if (!handled) worldSimulation_.ActivateByTag(tag.lotag, tag.hitag);
+}
+
 void Duke3DGame::ProcessInput(const BuildInputEvent &event)
 {
     if (!imports_ || !initialized_) return;
@@ -1681,27 +1706,8 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
         if (event.key == BuildKey::Tab)
             showAutomap_ = !showAutomap_;
         else if (event.key == BuildKey::E)
-        {
-            const BuildCamera &camera = imports_->world->camera;
-            const BuildNearTagResult tag = imports_->geometry->FindNearTag(
-                camera.position, camera.sector, camera.angle, 1024.0, 0x07u);
-            if (tag.found)
-            {
-                if (episode_.TryExit(tag.lotag, tag.hitag))
-                {
-                    scripts_.SetMessage("Level complete. Press Enter to continue.");
-                    return;
-                }
-                bool handled = scripts_.TriggerUse(tag.lotag, tag.hitag);
-                if (!handled)
-                {
-                    std::string message;
-                    handled = worldObjects_.ActivateByTag(tag.lotag, tag.hitag, &message);
-                    if (!message.empty()) scripts_.SetMessage(std::move(message));
-                }
-                if (!handled) worldSimulation_.ActivateByTag(tag.lotag, tag.hitag);
-            }
-        } else if (event.key == BuildKey::F5)
+            ActivateNearTag();
+        else if (event.key == BuildKey::F5)
         {
             std::string error;
             if (SaveGame(QuickSavePath, &error)) scripts_.SetMessage("Game saved.");
@@ -1806,10 +1812,30 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
             player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::NightVision);
         if ((newActions & (1u << 16)) != 0)
             player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Medkit);
-        if ((newActions & ((1u << 20) | (1u << 27))) != 0)
-            player_.CycleInventoryItem();
+        if ((newActions & (1u << 18)) != 0)
+        {
+            imports_->world->camera.horizon = 100;
+            imports_->world->camera.rollDegrees = 0.0;
+            imports_->view->SetCamera(imports_->world->camera);
+        }
+        if ((newActions & (1u << 19)) != 0)
+            weapons_.ToggleHolster();
+        if ((newActions & (1u << 20)) != 0)
+            player_.CycleInventoryItem(true);
+        if ((newActions & (1u << 22)) != 0)
+            weapons_.QuickKick();
         if ((newActions & (1u << 25)) != 0)
             player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Jetpack);
+        if ((newActions & (1u << 27)) != 0)
+            player_.CycleInventoryItem(false);
+        if ((newActions & (1u << 28)) != 0)
+        {
+            imports_->world->camera.angle =
+                (imports_->world->camera.angle + 1024) & 2047;
+            imports_->view->SetCamera(imports_->world->camera);
+        }
+        if ((newActions & (1u << 29)) != 0)
+            ActivateNearTag();
         if ((newActions & (1u << 30)) != 0)
             player_.UseSelectedInventoryItem();
         dmoPreviousActionBits_ = dmoInput.bits;
