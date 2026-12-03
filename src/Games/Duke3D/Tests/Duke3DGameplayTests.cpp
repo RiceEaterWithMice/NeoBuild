@@ -363,6 +363,7 @@ static void TestPlayerMovement()
     sendKey(BuildKey::Space, BuildInputEventType::KeyDown);
     for (int index = 0; index < 12; ++index) tick();
     const double thirtyFpsJumpPosition = world.camera.position.z;
+    sendKey(BuildKey::Space, BuildInputEventType::KeyUp);
 
     player.TeleportTo({ 0.0, 0.0, -2048.0 }, 0, 0);
     tick();
