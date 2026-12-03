@@ -236,6 +236,7 @@ static void TestAnmAnimation()
     assert(decoder.Load(anm, &error));
     assert(decoder.IsLoaded());
     assert(decoder.GetFrameCount() == 2);
+    assert(decoder.GetPlaybackFrameCount() == 1);
     assert(decoder.GetFramesPerSecond() == 18);
     assert(decoder.GetPalette()[3] == 10);
     assert(decoder.GetPalette()[4] == 20);
