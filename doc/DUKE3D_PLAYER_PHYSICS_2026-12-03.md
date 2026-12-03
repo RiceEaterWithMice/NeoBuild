@@ -314,8 +314,9 @@ tic, rather than waiting for the following tic.
 
 Regression coverage added:
 
-- Crossing a connected portal with a walkable floor step, rejecting an
-  excessive step-up, and stepping down onto a lower floor followed by gravity.
+- Crossing a connected portal with a walkable floor step (the new sector floor
+  is followed on subsequent vertical tics), rejecting an excessive step-up,
+  and stepping down onto a lower floor followed by gravity.
 - Near-surface lotag-1 passage using the four-unit floor clearance, deep
   lotag-1 behavior using the normal twenty-unit clearance, and rejection of
   neighboring floor following when a step exceeds the available clearance.
@@ -341,5 +342,5 @@ No local build or CTest has been run for Part 1C. Draft PR #34 is open at
 [the collision/geometry PR](https://github.com/RiceEaterWithMice/NeoBuild/pull/34).
 The earlier matrix passed several platform jobs on an earlier head, but the
 source-order and same-tic landing correction requires a fresh exact-head
-Windows, Linux, macOS and BSD matrix before this increment can be considered
-validated.
+Windows, Linux, macOS and BSD matrix after the latest source and test commits
+before this increment can be considered validated.
