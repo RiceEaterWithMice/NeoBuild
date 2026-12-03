@@ -125,10 +125,11 @@ The correction is in source commit
 `2148f13e7ab1120f855d1075249ab240869e7a56`. The subsequent source commits
 `829279c326ca5dd166f64848353810f98fcc3268` and
 `f472e686848b2905fa052b46abb35167db1618b5` corrected shallow-water and
-push-out clearances and added the native lotag 1 distinction test. CI results
-from the earlier source head do not validate these later changes. A fresh
-full-matrix run for the final PR head is still required. A green unit test does
-not prove parity against the original executable.
+push-out clearances and added the native lotag 1 distinction test. The final
+Part 1A PR head `d31207e74345f74bdd1d2d11ed0f988f8ccdf205` then passed all 21
+Linux, Windows, macOS and BSD checks and was squash-merged as
+`f05dc8c4bf551a803957eafb6e0564782c5cdf03`. A green unit test still does not
+prove parity against the original executable.
 
 ## Known gaps deliberately left for later parts
 
