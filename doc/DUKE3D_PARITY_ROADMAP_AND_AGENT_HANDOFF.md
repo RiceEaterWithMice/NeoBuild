@@ -90,7 +90,7 @@ Renderer groundwork and matched capture tooling can proceed in parallel with CON
 
 ## Priority 1 — Fix DMO generation compatibility and edition/resource correctness
 
-<badge>Immediate next implementation task</badge>
+**Immediate next implementation task**
 
 The supplied shareware data **does include** `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO`. The current engine codec does not yet demonstrate compatibility with these early shareware demos. This is a genuine compatibility gap, not a missing-asset issue.
 
