@@ -9,10 +9,7 @@
                 "/d",
                 "/s",
                 "/c",
-                "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
-                "\"x64\"",
-                "win64-debug",
-                "build"
+                "\"\"${workspaceFolder}\\\\.vscode\\\\scripts\\\\devcmd.cmd\" x64 win64-debug build\""
             ],
             "options": {
                 "cwd": "${workspaceFolder}"
@@ -34,10 +31,7 @@
                 "/d",
                 "/s",
                 "/c",
-                "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
-                "\"x64\"",
-                "win64-release",
-                "build"
+                "\"\"${workspaceFolder}\\\\.vscode\\\\scripts\\\\devcmd.cmd\" x64 win64-release build\""
             ],
             "options": {
                 "cwd": "${workspaceFolder}"
@@ -56,10 +50,7 @@
                 "/d",
                 "/s",
                 "/c",
-                "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
-                "\"x86\"",
-                "win86-debug",
-                "build"
+                "\"\"${workspaceFolder}\\\\.vscode\\\\scripts\\\\devcmd.cmd\" x86 win86-debug build\""
             ],
             "options": {
                 "cwd": "${workspaceFolder}"
@@ -78,10 +69,7 @@
                 "/d",
                 "/s",
                 "/c",
-                "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
-                "\"x86\"",
-                "win86-release",
-                "build"
+                "\"\"${workspaceFolder}\\\\.vscode\\\\scripts\\\\devcmd.cmd\" x86 win86-release build\""
             ],
             "options": {
                 "cwd": "${workspaceFolder}"
@@ -100,10 +88,7 @@
                 "/d",
                 "/s",
                 "/c",
-                "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
-                "\"x64\"",
-                "win64-debug",
-                "configure"
+                "\"\"${workspaceFolder}\\\\.vscode\\\\scripts\\\\devcmd.cmd\" x64 win64-debug configure\""
             ],
             "options": {
                 "cwd": "${workspaceFolder}"
@@ -122,10 +107,7 @@
                 "/d",
                 "/s",
                 "/c",
-                "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
-                "\"x64\"",
-                "win64-debug",
-                "clean"
+                "\"\"${workspaceFolder}\\\\.vscode\\\\scripts\\\\devcmd.cmd\" x64 win64-debug clean\""
             ],
             "options": {
                 "cwd": "${workspaceFolder}"
@@ -144,10 +126,7 @@
                 "/d",
                 "/s",
                 "/c",
-                "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
-                "\"x64\"",
-                "win64-debug",
-                "test"
+                "\"\"${workspaceFolder}\\\\.vscode\\\\scripts\\\\devcmd.cmd\" x64 win64-debug test\""
             ],
             "options": {
                 "cwd": "${workspaceFolder}"
