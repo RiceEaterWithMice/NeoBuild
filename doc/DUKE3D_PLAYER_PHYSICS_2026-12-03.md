@@ -314,8 +314,8 @@ tic, rather than waiting for the following tic.
 
 Regression coverage added:
 
-- Crossing a connected portal with a walkable floor step, and rejecting an
-  excessive step-up.
+- Crossing a connected portal with a walkable floor step, rejecting an
+  excessive step-up, and stepping down onto a lower floor followed by gravity.
 - Near-surface lotag-1 passage using the four-unit floor clearance, deep
   lotag-1 behavior using the normal twenty-unit clearance, and rejection of
   neighboring floor following when a step exceeds the available clearance.
@@ -325,8 +325,9 @@ Regression coverage added:
   tangent slide.
 - Same-tic hard-landing lock: movement input pressed immediately before floor
   contact produces no horizontal displacement on the landing tic.
-- Following a sloped floor and a floor plane moved while the player is
-  standing on it.
+- Following a sloped floor with a test that verifies the floor height actually
+  changes along the traveled path, and following a floor plane moved while the
+  player is standing on it.
 - Engine-level `ClipMove`/`PushMove` checks for floor-aligned sprites.
 
 These changes do not make the engine collision implementation bit-exact to
