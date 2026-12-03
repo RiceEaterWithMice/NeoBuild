@@ -70,11 +70,11 @@ public:
     std::string GetStartingMap() const;
 
     static bool MakeHeaderForMap(const std::string &mapName, std::uint8_t skill,
-                                 Duke3DDmoHeader &header) noexcept;
+                                 Duke3DDmoHeader &header);
+    static bool ValidateHeader(const Duke3DDmoHeader &header,
+                               std::string *error = nullptr);
 
 private:
-    static bool ValidateHeader(const Duke3DDmoHeader &header,
-                               std::string *error = nullptr) noexcept;
     static void WriteInput(const Duke3DDmoInput &input,
                            std::vector<std::uint8_t> &bytes);
     static bool ReadInput(const std::uint8_t *bytes, std::size_t size,
