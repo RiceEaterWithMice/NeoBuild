@@ -340,8 +340,8 @@ a hard-landing counter blocks movement on the landing tic. A non-bridge sprite
 floor hit retains shallow-water behavior, matching the original sector-tag
 filter condition. The generic engine
 ClipMove/PushMove routines ignore floor-aligned sprites as horizontal round
-blockers. Portal, step, wall-slide, slope-follow and grounded floor-plane
-re-query tests were added, alongside engine tests for floor sprites.
+blockers. Portal step-up and step-down, wall-slide, measurable slope-follow and grounded
+floor-plane re-query tests were added, alongside engine tests for floor sprites.
 
 Current implementation commits include:
 - `c661fc93123621e832964fca692982a9675c07d6` — player geometry queries
@@ -356,6 +356,7 @@ Current implementation commits include:
 - `0391c36d24bac9e5c0bd9af934c407bf48159be2` — use original 163-unit player Z-range query
 - `e7f55bf3a8c68fd54300a3c5a53916ea79e8f684` — vertical-before-horizontal player tic order
 - `aa1731595a34e00a64160ba78282c5da143637f4` — same-tic hard-landing test
+- `67c998a3ba3cc1beca12a469cb36d16ce701d869` — portal step-down and measurable slope tests
 - `d451917db127314330babb8c58490516aeaa32dc` — diagonal wall-slide test
 
 The branch remains unbuilt locally. After PR creation, validate the exact
