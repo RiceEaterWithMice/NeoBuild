@@ -375,8 +375,7 @@ bool Duke3DDmoSystem::AdvancePlaybackTime(double deltaSeconds,
 
 bool Duke3DDmoSystem::EndRecording(const std::string &path, std::string *error)
 {
-    if (!imports_ || !imports_->fileSystem || mode_ != Mode::Recording ||
-        path.empty() || frames_.empty())
+    if (!imports_ || !imports_->fileSystem || mode_ != Mode::Recording || path.empty())
     {
         if (error) *error = "DMO recording is not active, empty or has an invalid path";
         return false;
@@ -439,6 +438,11 @@ bool Duke3DDmoSystem::BeginPlayback(const std::string &path, std::string *error)
     std::uint32_t frameCount = 0;
     Duke3DDmoHeader parsedHeader;
     if (!ReadHeader(bytes, frameCount, parsedHeader, error)) return false;
+    if (frameCount == 0)
+    {
+        if (error) *error = "DMO file contains no recorded tics";
+        return false;
+    }
 
     std::vector<Duke3DDmoInput> loadedFrames;
     loadedFrames.reserve(frameCount);
