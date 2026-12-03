@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Duke3DPlayerState.h"
+#include "Duke3DDmoSystem.h"
 #include <SDK/BuildGame.h>
 
 #include <array>
@@ -15,6 +16,8 @@ public:
     void Shutdown() noexcept;
     void HandleInput(const BuildInputEvent &event) noexcept;
     void FixedUpdate(double deltaSeconds);
+    std::uint32_t GetDmoActionBits(bool firing) const noexcept;
+    void ApplyDmoInput(const Duke3DDmoInput &input, double deltaSeconds);
     void SetMovementOptions(bool alwaysRun, double mouseSensitivity,
                             bool invertMouse, std::uint8_t screenTilting = 1) noexcept;
     void SetTraversalProfile(const Duke3DTraversalProfile &profile) noexcept;
