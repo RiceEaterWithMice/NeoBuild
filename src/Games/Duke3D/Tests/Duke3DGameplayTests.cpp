@@ -182,28 +182,90 @@ static void TestPlayerMovement()
     Duke3DPlayerController player;
     Require(player.Initialize(imports), "player controller initializes");
 
-    BuildInputEvent forward;
-    forward.type = BuildInputEventType::KeyDown;
-    forward.key = BuildKey::W;
-    player.HandleInput(forward);
-    player.FixedUpdate(1.0 / 60.0);
-    Require(world.camera.position.x > 0.0, "forward input moves the camera");
+    const auto sendKey = [&player](BuildKey key, BuildInputEventType type)
+    {
+        BuildInputEvent event;
+        event.type = type;
+        event.key = key;
+        player.HandleInput(event);
+    };
+    const auto tick = [&player]()
+    {
+        player.FixedUpdate(1.0 / 30.0);
+    };
 
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double walkingDistance = world.camera.position.x;
+    Require(walkingDistance > 0.0,
+            "forward input accelerates the player at the original 30 Hz physics rate");
+
+    // Releasing movement input should not stop the player in a single frame.
+    sendKey(BuildKey::W, BuildInputEventType::KeyUp);
+    const double positionAtRelease = world.camera.position.x;
+    tick();
+    const double firstDrift = world.camera.position.x - positionAtRelease;
+    const double positionAfterFirstDrift = world.camera.position.x;
+    tick();
+    const double secondDrift = world.camera.position.x - positionAfterFirstDrift;
+    Require(firstDrift > 0.0 && secondDrift > 0.0 && secondDrift < firstDrift,
+            "horizontal momentum continues after release and decays under friction");
+
+    // Focus loss clears held input but keeps the existing momentum under friction.
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
     BuildInputEvent focusLost;
     focusLost.type = BuildInputEventType::FocusLost;
     player.HandleInput(focusLost);
-    const double positionAfterFocusLoss = world.camera.position.x;
-    player.FixedUpdate(1.0 / 60.0);
-    Require(world.camera.position.x == positionAfterFocusLoss,
-            "losing window focus clears held movement keys");
+    const double positionAtFocusLoss = world.camera.position.x;
+    tick();
+    const double focusLossDrift = world.camera.position.x - positionAtFocusLoss;
+    Require(focusLossDrift > 0.0,
+            "focus loss clears movement input without discarding physical momentum");
+    for (int index = 0; index < 80; ++index) tick();
+    const double settledPosition = world.camera.position.x;
+    tick();
+    Require(std::abs(world.camera.position.x - settledPosition) < 0.001,
+            "ground friction eventually brings the player to rest");
 
-    BuildInputEvent jump;
-    jump.type = BuildInputEventType::KeyDown;
-    jump.key = BuildKey::Space;
-    player.HandleInput(jump);
+    // Running doubles input thrust. The comparison starts from the same location.
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    player.SetMovementOptions(false, 2.0, false, 1);
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double walkingReference = world.camera.position.x;
+
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    player.SetMovementOptions(true, 2.0, false, 1);
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double runningReference = world.camera.position.x;
+    Require(runningReference > walkingReference * 1.9,
+            "run mode applies twice the normal horizontal movement thrust");
+
+    // The internal 30 Hz movement clock must give the same result at 30 and 60 FPS.
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    player.SetMovementOptions(false, 2.0, false, 1);
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double thirtyFpsPosition = world.camera.position.x;
+
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 20; ++index)
+        player.FixedUpdate(1.0 / 60.0);
+    const double sixtyFpsPosition = world.camera.position.x;
+    Require(std::abs(thirtyFpsPosition - sixtyFpsPosition) < 0.01,
+            "horizontal movement is independent of render frame rate");
+
+    player.HandleInput(focusLost);
+    for (int index = 0; index < 80; ++index) tick();
     const double floorPosition = world.camera.position.z;
-    player.FixedUpdate(1.0 / 60.0);
-    Require(world.camera.position.z < floorPosition, "jump input moves the camera upward");
+    sendKey(BuildKey::Space, BuildInputEventType::KeyDown);
+    tick();
+    Require(world.camera.position.z < floorPosition,
+            "jump input moves the camera upward");
 
     player.Damage(12, Duke3DDamageType::Electric);
     Require(player.GetDamageFlashAlpha() > 0.9f && player.GetDamageFlashColor() == 10,
