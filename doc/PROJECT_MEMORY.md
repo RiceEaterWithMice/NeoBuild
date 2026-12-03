@@ -182,7 +182,9 @@ SoundFonts are separate assets and are not bundled. When FluidSynth is present w
 Vendor package boundary: `src/ThirdParty/fluidsynth` contains headers and Windows x86/x64 import/runtime libraries, but no Windows ARM binaries and no POSIX libraries. Windows ARM therefore requires a deployment-provided FluidSynth 3 DLL; POSIX build environments must install a development package. Document this limitation instead of implying the vendor package covers ARM or every operating system.
 
 
-## 10. Current Duke3D player physics increment — 2026-12-03
+## 10. Historical Duke3D player physics checkpoint — 2026-12-03
+
+The status in this section is a historical snapshot from before PR #32 completed. Section 11 below records the current merge, validation and Part 1B branch state.
 
 The user directed that new Duke3D parity work start with player physics and be
 split into small increments. This overrides the older roadmap order while the
