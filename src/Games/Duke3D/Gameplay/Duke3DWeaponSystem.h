@@ -37,6 +37,7 @@ public:
     void FixedUpdate(double deltaSeconds);
     void ResetTransientState() noexcept;
     void ClearFireInput() noexcept;
+    void SelectDmoWeapon(Duke3DWeapon weapon) noexcept;
 
     bool IsFiring() const noexcept;
     Duke3DWeaponState GetState() const noexcept;
