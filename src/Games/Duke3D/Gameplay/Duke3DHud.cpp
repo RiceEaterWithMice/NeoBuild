@@ -150,22 +150,23 @@ void Duke3DHud::Render(const BuildGameImports &imports,
         if (!weapons)
             throw std::runtime_error("Duke3D HUD requires the weapon system");
         const std::int32_t weaponTile = weapons->GetHudTile();
-        if (weaponTile < 0)
-            throw std::runtime_error("Duke3D weapon HUD tile is not configured");
-        const BuildTile *tile = assets->GetTile(static_cast<std::size_t>(weaponTile));
-        if (!tile || tile->width == 0 || tile->height == 0)
-            throw std::runtime_error("Duke3D is missing required weapon ART tile " +
-                                     std::to_string(weaponTile));
+        if (weaponTile >= 0)
+        {
+            const BuildTile *tile = assets->GetTile(static_cast<std::size_t>(weaponTile));
+            if (!tile || tile->width == 0 || tile->height == 0)
+                throw std::runtime_error("Duke3D is missing required weapon ART tile " +
+                                         std::to_string(weaponTile));
 
-        const float targetHeight = std::min(height * 0.48f,
-            static_cast<float>(tile->height) * scale * 2.4f);
-        const float aspect = static_cast<float>(tile->width) /
-            static_cast<float>(tile->height);
-        const float targetWidth = targetHeight * aspect;
-        const float recoil = weapons->GetHudRecoil();
-        view.DrawRotatedTile(static_cast<std::uint32_t>(weaponTile),
-            0, 0, centerX, height - targetHeight * 0.42f + recoil * 18.0f,
-            targetWidth, targetHeight, 0.0f);
+            const float targetHeight = std::min(height * 0.48f,
+                static_cast<float>(tile->height) * scale * 2.4f);
+            const float aspect = static_cast<float>(tile->width) /
+                static_cast<float>(tile->height);
+            const float targetWidth = targetHeight * aspect;
+            const float recoil = weapons->GetHudRecoil();
+            view.DrawRotatedTile(static_cast<std::uint32_t>(weaponTile),
+                0, 0, centerX, height - targetHeight * 0.42f + recoil * 18.0f,
+                targetWidth, targetHeight, 0.0f);
+        }
 
         DrawTile(view, assets, CrosshairTile, centerX, centerY,
                  scale, 0, 0, 18.0f * scale);
