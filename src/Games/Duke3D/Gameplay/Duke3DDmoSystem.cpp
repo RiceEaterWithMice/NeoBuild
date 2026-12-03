@@ -54,7 +54,7 @@ void WriteFixedText(std::vector<std::uint8_t> &bytes,
 {
     for (std::size_t index = 0; index < capacity; ++index)
     {
-        const char character = index < value.size() ? value[index] : '\\0';
+        const char character = index < value.size() ? value[index] : '\0';
         WriteU8(bytes, static_cast<std::uint8_t>(character));
     }
 }
@@ -71,8 +71,17 @@ bool ReadFixedText(const std::uint8_t *bytes, std::size_t size, std::string &val
 bool IsSafeName(const std::string &value, std::size_t maximumSize)
 {
     if (value.size() > maximumSize) return false;
-    for (unsigned char character : value)
-        if (character < 32u || character > 126u) return false;
+    if (!value.empty() && (value.front() == '/' || value.front() == '\\\\')) return false;
+    for (std::size_t index = 0; index < value.size(); ++index)
+    {
+        const unsigned char character = static_cast<unsigned char>(value[index]);
+        if (character < 32u || character > 126u || character == ':' || character == '\\\\')
+            return false;
+        if (character == '.' && index + 1 < value.size() && value[index + 1] == '.' &&
+            (index == 0 || value[index - 1] == '/' ||
+             (index + 2 == value.size()) || value[index + 2] == '/'))
+            return false;
+    }
     return true;
 }
 
@@ -215,7 +224,7 @@ bool Duke3DDmoSystem::ValidateHeader(const Duke3DDmoHeader &header,
 
 bool Duke3DDmoSystem::MakeHeaderForMap(const std::string &mapName,
                                       std::uint8_t skill,
-                                      Duke3DDmoHeader &header) noexcept
+                                      Duke3DDmoHeader &header)
 {
     header = {};
     header.playerSkill = skill;
@@ -225,7 +234,7 @@ bool Duke3DDmoSystem::MakeHeaderForMap(const std::string &mapName,
     std::string normalized = mapName;
     std::transform(normalized.begin(), normalized.end(), normalized.begin(),
         [](unsigned char character) { return static_cast<char>(std::toupper(character)); });
-    if (normalized.size() == 7 && normalized[0] == 'E' &&
+    if (normalized.size() == 8 && normalized[0] == 'E' &&
         std::isdigit(static_cast<unsigned char>(normalized[1])) &&
         normalized[2] == 'L' &&
         std::isdigit(static_cast<unsigned char>(normalized[3])) &&
