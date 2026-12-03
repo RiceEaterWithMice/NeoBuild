@@ -1,0 +1,24 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include "../Duke3DPlayerState.h"
+
+#include <Assets/BuildAssetManager.h>
+#include <Core/BuildTypes.h>
+#include <SDK/BuildGame.h>
+#include <Systems/BuildDemoSystem.h>
