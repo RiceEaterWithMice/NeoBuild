@@ -138,15 +138,19 @@ Duke3D adds these commands while its module is loaded:
   `shells`, `rockets`, `pipebombs`, `shrinker`, `devastator`, `tripmines`,
   `freezer` and `expander`.
 - `duke_save_slot <1-8>` / `duke_load_slot <1-8>`: save or load a numbered slot.
-- `duke_demo_record <name>`: start an input recording.
-- `duke_demo_stop`: save a recording or stop playback.
-- `duke_demo_play <name>`: play a recording from the `Demos/` folder.
+- `duke_dmo_record <name>`: record a native single-player `.DMO` file.
+- `duke_dmo_stop`: stop native demo recording or playback.
+- `duke_dmo_play <name>`: play `Demos/<name>.DMO`.
 
 The console is an engine service. Game modules register and remove their own
 commands during their lifetime; they do not create a separate console or
-access the window and renderer directly. Demo recordings contain keyboard and
-mouse input events, not game snapshots, and may differ if timing or content
-changes. The `duke3d_content_check` executable checks a data directory and map
+access the window and renderer directly. DMO files store player input records,
+not game snapshots. Playback is adapted to NeoBuild's current simulation and
+is not guaranteed to be deterministic with the original Build engine. The
+current engine codec does not yet decode the early 1.0/1.1 shareware DMO layout
+used by the supplied `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO`; see
+`doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md` for the next compatibility
+task. The `duke3d_content_check` executable checks a data directory and map
 before a game session is started.
 
 
