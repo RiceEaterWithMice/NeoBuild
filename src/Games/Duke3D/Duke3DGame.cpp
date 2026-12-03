@@ -495,7 +495,7 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
     menu_.SetEpisodes(std::move(episodes));
     menu_.OpenMain(false);
     if (edition_ == Duke3DEdition::Shareware || !LoadLogoAnimation())
-        menu_.StartIntro();
+        StartTitleIntro();
     std::string titleMusicError;
     if (!sounds_.PlayTitleMusic(&titleMusicError) && !titleMusicError.empty())
         std::cerr << "Duke3D: title music is unavailable: " << titleMusicError << '\n';
@@ -1126,6 +1126,14 @@ void Duke3DGame::StopDmoPlayback() noexcept
     }
     player_.ClearInputState();
     weapons_.ClearFireInput();
+}
+
+void Duke3DGame::StartTitleIntro()
+{
+    menu_.StartIntro();
+    std::string titleMusicError;
+    if (!sounds_.PlayTitleMusic(&titleMusicError) && !titleMusicError.empty())
+        std::cerr << "Duke3D: title music is unavailable: " << titleMusicError << '\\n';
 }
 
 bool Duke3DGame::LoadLogoAnimation()
