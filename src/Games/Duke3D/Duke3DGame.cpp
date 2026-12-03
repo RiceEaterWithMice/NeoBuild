@@ -14,6 +14,8 @@
 #include <Resources/BuildFileSystem.h>
 
 #include <algorithm>
+#include <chrono>
+#include <filesystem>
 #include <array>
 #include <initializer_list>
 #include <charconv>
@@ -2012,7 +2014,7 @@ bool Duke3DGame::SaveGame(const std::string &path, std::string *error) const
 
 bool Duke3DGame::LoadGame(const std::string &path, std::string *error)
 {
-    if (!imports_ || !initialized_)
+    if (!imports_ || !initialized_ || !imports_->world)
     {
         if (error) *error = "game is not initialized";
         return false;
@@ -2022,13 +2024,92 @@ bool Duke3DGame::LoadGame(const std::string &path, std::string *error)
     if (!saveSystem_.GetMapName(*imports_, path, savedMap, error))
         return false;
 
-    // A save can be opened from the main menu, so load its map before applying
-    // the rest of the saved player and level state.
-    if (!sessionStarted_ || savedMap != imports_->world->mapName)
+    const bool hadActiveSession = sessionStarted_;
+    const std::string previousMap = hadActiveSession ? imports_->world->mapName : std::string{};
+    std::string rollbackPath;
+    if (hadActiveSession)
+    {
+        const auto uniqueValue = std::chrono::steady_clock::now().time_since_epoch().count();
+        rollbackPath = "Saves/ROLLBACK_" + std::to_string(uniqueValue) + ".SAV";
+        std::string backupError;
+        if (!SaveGame(rollbackPath, &backupError))
+        {
+            if (error) *error = "could not protect the current game before loading: " + backupError;
+            return false;
+        }
+    }
+
+    const auto removeRollbackFile = [this, &rollbackPath]()
+    {
+        if (rollbackPath.empty() || !imports_ || !imports_->platform) return;
+        std::error_code removeError;
+        std::filesystem::remove(imports_->platform->ResolvePath(rollbackPath), removeError);
+    };
+
+    const auto restorePreviousState = [this, hadActiveSession, &previousMap,
+                                       &rollbackPath, &removeRollbackFile]() -> bool
+    {
+        requestQuit_ = false;
+        bool restored = false;
+        if (hadActiveSession)
+        {
+            if (StartMap(previousMap))
+            {
+                std::string restoreError;
+                restored = saveSystem_.Load(*imports_, player_.GetMutableState(), actors_,
+                    interactions_, pickups_, scripts_, worldSimulation_, worldObjects_,
+                    episode_, rollbackPath, &restoreError);
+                if (restored)
+                {
+                    weapons_.ResetTransientState();
+                    actors_.ResetTransientState();
+                    mapEvents_.FinishVehicleSequences();
+                    observedKillCount_ = actors_.GetKillCount();
+                    observedPickupCount_ = pickups_.GetCollectedCount();
+                    sessionStarted_ = true;
+                }
+            }
+        } else
+        {
+            // A failed title-screen load must not leave the attempted map running.
+            ShutdownGameplaySystems();
+            sessionStarted_ = false;
+            sounds_.StopMusic();
+            BuildWorld &world = *imports_->world;
+            world.sectors.clear();
+            world.walls.clear();
+            world.sprites.clear();
+            parentalLockSystem_.Reset();
+            world.mapName.clear();
+            world.camera = {};
+            world.camera.position = { 0.0, 0.0, 0.0 };
+            world.camera.horizon = 100;
+            world.camera.fieldOfView = 90.0;
+            world.camera.sector = -1;
+            world.parallaxTileBits = 0;
+            if (imports_->view) imports_->view->SetCamera(world.camera);
+            std::string ignored;
+            sounds_.PlayTitleMusic(&ignored);
+            restored = true;
+        }
+
+        requestQuit_ = false;
+        removeRollbackFile();
+        return restored;
+    };
+
+    // The full save is validated only after its target map is available. Keep a
+    // temporary snapshot so a bad save cannot replace or partially destroy the
+    // game that was already running.
+    if (!hadActiveSession || savedMap != imports_->world->mapName)
     {
         if (!StartMap(savedMap))
         {
-            if (error) *error = "could not load the map stored in the save: " + savedMap;
+            const std::string loadError = "could not load the map stored in the save: " + savedMap;
+            const bool restored = restorePreviousState();
+            if (error)
+                *error = restored ? loadError :
+                    loadError + "; the previous game could not be restored";
             return false;
         }
     }
@@ -2036,7 +2117,14 @@ bool Duke3DGame::LoadGame(const std::string &path, std::string *error)
     if (!saveSystem_.Load(*imports_, player_.GetMutableState(), actors_,
                           interactions_, pickups_, scripts_, worldSimulation_,
                           worldObjects_, episode_, path, error))
+    {
+        const std::string loadError = error ? *error : "save data is invalid";
+        const bool restored = restorePreviousState();
+        if (error)
+            *error = restored ? loadError :
+                loadError + "; the previous game could not be restored";
         return false;
+    }
 
     weapons_.ResetTransientState();
     actors_.ResetTransientState();
@@ -2044,6 +2132,7 @@ bool Duke3DGame::LoadGame(const std::string &path, std::string *error)
     observedKillCount_ = actors_.GetKillCount();
     observedPickupCount_ = pickups_.GetCollectedCount();
     sessionStarted_ = true;
+    removeRollbackFile();
     return true;
 }
 
