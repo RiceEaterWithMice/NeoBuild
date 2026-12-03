@@ -7,6 +7,7 @@ This folder preserves the available project conversation history, working memory
 - CONVERSATION_ARCHIVE.md — chronological reconstruction of relevant conversations, decisions, questions, and actions.
 - PROJECT_MEMORY.md — retained project context, architecture goals, coding preferences, edition compatibility decisions, and cross-project continuity notes.
 - DUKE3D_SESSION_HANDOFF_2026-12-02.md — current PR #10/#11 status, shareware/retail/Atomic audio behavior, CI regression evidence, next actions, and the automatic-merge guideline.
+- DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md — pushed source-parity follow-up branch, Adult Mode/password work, actual DMO/ANM source findings, CI failure evidence and exact next actions.
 - PROGRESS.md — repository milestones, completed work, pull requests, CI results, current branch state, and next actions.
 - RENDERING_INVESTIGATION.md — screenshot observations, source-level findings, renderer fixes, performance work, and remaining visual limitations.
 - DUKE3D_MUSIC.md — map-to-MIDI manifest format and FluidSynth-only playback behavior.
@@ -22,6 +23,8 @@ Updated on 2026-12-02 from repository state, GitHub PR/CI evidence, messages vis
 This is a faithful reconstruction and engineering handoff, not a verbatim export of every historical ChatGPT message. Earlier conversations represented only by summaries are recorded as summaries. Exact user requests are quoted only where their wording was available. Unavailable historical messages have not been fabricated.
 
 The notes distinguish changes confirmed in the repository or GitHub, findings inferred from source inspection, and items that still require runtime testing with original game data.
+
+The current source-parity checkpoint supersedes any older statement that native DMO support is already implemented unless the corresponding engine implementation can be located and verified in code. See DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md for this discrepancy and the current follow-up branch.
 
 ## Current repository snapshot
 
