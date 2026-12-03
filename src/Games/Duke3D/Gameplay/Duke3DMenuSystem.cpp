@@ -1010,6 +1010,8 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
 
     if (screen_ == Screen::ParentalPassword)
     {
+        if (!hasGame_)
+            DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
         DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale);
         DrawDukeBigText(view, assets, centerX, y(43.0f), "ADULT MODE", scale);
         const std::string prompt = parentalLocked_ && parentalPasswordConfigured_
@@ -1109,14 +1111,17 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
                      OrderingFirstTile + static_cast<std::uint32_t>(selectedDifficulty_),
                      centerX, y(100.0f), scale);
         return;
-    } else if (screen_ == Screen::LoadGame || screen_ == Screen::SaveGame)
+    } else if (screen_ == Screen::LoadGame || screen_ == Screen::SaveGame ||
+               !hasGame_)
     {
+        // At the title screen there is no live game view behind the menus.
+        // Use the original metal panel as a readable backdrop in that case.
         DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
-        DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale);
+        DrawMenuTile(view, assets, MenuBarTile, centerX,
+                     y(screen_ == Screen::Options ? 10.0f : 19.0f), scale);
     } else
     {
-        // Episode, Options, Sounds and Parental Lock pages use the metal
-        // heading bar over the game view in the original menu code.
+        // During gameplay these pages are transparent overlays on the live view.
         DrawMenuTile(view, assets, MenuBarTile, centerX,
                      y(screen_ == Screen::Options ? 10.0f : 19.0f), scale);
     }
