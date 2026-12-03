@@ -57,6 +57,8 @@ public:
 
     bool BeginRecording(const Duke3DDmoHeader &header, std::string *error = nullptr);
     bool RecordFrame(const Duke3DDmoInput &input);
+    bool RecordTimeStep(double deltaSeconds, const Duke3DDmoInput &sample);
+    bool AdvancePlaybackTime(double deltaSeconds, Duke3DDmoInput &input) noexcept;
     bool EndRecording(const std::string &path, std::string *error = nullptr);
 
     bool BeginPlayback(const std::string &path, std::string *error = nullptr);
@@ -84,5 +86,12 @@ private:
     Duke3DDmoHeader header_;
     std::vector<Duke3DDmoInput> frames_;
     std::size_t playbackPosition_ = 0;
+    double recordingTickTime_ = 0.0;
+    double playbackTickTime_ = 0.0;
+    double pendingAngle_ = 0.0;
+    double pendingHorizon_ = 0.0;
+    double pendingForward_ = 0.0;
+    double pendingSideways_ = 0.0;
+    std::uint32_t pendingBits_ = 0;
     Mode mode_ = Mode::Idle;
 };
