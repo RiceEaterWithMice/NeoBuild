@@ -269,6 +269,14 @@ void Duke3DWeaponSystem::ClearFireInput() noexcept
     fireRequested_ = false;
 }
 
+void Duke3DWeaponSystem::SelectDmoWeapon(Duke3DWeapon weapon) noexcept
+{
+    if (!player_ || !IsWeaponSupported(weapon) ||
+        !player_->GetState().OwnsWeapon(weapon))
+        return;
+    RequestWeapon(weapon);
+}
+
 bool Duke3DWeaponSystem::IsFiring() const noexcept
 {
     return state_ == Duke3DWeaponState::Firing || fireHeld_ || fireRequested_;
