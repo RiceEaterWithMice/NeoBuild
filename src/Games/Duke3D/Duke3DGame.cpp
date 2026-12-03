@@ -592,10 +592,11 @@ void Duke3DGame::RegisterConsoleCommands()
         }
         if (dmo_.GetMode() == Duke3DDmoSystem::Mode::Recording)
         {
+            const std::string recordingName = pendingDmoName_.empty()
+                ? "menu_recording" : pendingDmoName_;
             std::string error;
             if (EndDmoRecording(&error))
-                console->AddLog("Original DMO saved: Demos/" +
-                    (pendingDmoName_.empty() ? std::string("menu_recording") : pendingDmoName_) + ".DMO");
+                console->AddLog("Original DMO saved: Demos/" + recordingName + ".DMO");
             else
                 console->AddLog("Could not save DMO: " + error);
         } else if (dmo_.GetMode() == Duke3DDmoSystem::Mode::Playback)
