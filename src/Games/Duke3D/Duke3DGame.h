@@ -19,6 +19,7 @@
 #include "Gameplay/Duke3DSaveSlots.h"
 #include "Gameplay/Duke3DReplaySystem.h"
 #include "Gameplay/Duke3DDmoSystem.h"
+#include <Resources/BuildAnmAnimation.h>
 #include "Gameplay/Duke3DSoundBank.h"
 #include <SDK/BuildGame.h>
 
@@ -70,6 +71,8 @@ private:
     bool BeginDmoPlayback(const std::string &path, std::string *error = nullptr);
     void StopDmoPlayback() noexcept;
     void UpdateDmoAttract(double deltaSeconds) noexcept;
+    bool LoadLogoAnimation() noexcept;
+    void UpdateLogoAnimation(double deltaSeconds) noexcept;
 
     const BuildGameImports *imports_ = nullptr;
     Duke3DPlayerController player_;
@@ -89,6 +92,12 @@ private:
     Duke3DSaveSystem saveSystem_;
     Duke3DReplaySystem replay_;
     Duke3DDmoSystem dmo_;
+    BuildAnmAnimation logoAnimation_;
+    std::vector<std::uint8_t> logoFramePixels_;
+    double logoAnimationElapsed_ = 0.0;
+    std::size_t logoAnimationFrame_ = 0;
+    bool logoAnimationActive_ = false;
+    bool logoAnimationPlayed_ = false;
     Duke3DSoundBank sounds_;
     Duke3DHud hud_;
     std::size_t observedKillCount_ = 0;
