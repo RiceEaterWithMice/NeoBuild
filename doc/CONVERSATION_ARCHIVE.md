@@ -605,3 +605,14 @@ movement on that same tic. It also verifies movement remains blocked while
 the counter is active. This is a stricter test than pressing W on the frame
 after landing. The latest PR #34 head must receive a fresh full platform
 matrix; results from the earlier head do not validate this correction.
+
+
+### 2026-12-03 — Part 1C portal timing regression
+
+With vertical movement executed before horizontal collision, a player crosses
+a sector portal during `ClipMove` after that tic's vertical floor resolution.
+The player therefore follows the destination sector floor on the next vertical
+tic. The portal-step test now waits those subsequent tics before checking the
+camera height; it does not change the player update order to make the assertion
+pass. The test also covers a step-down and verifies gravity moves the player
+toward the lower destination floor.
