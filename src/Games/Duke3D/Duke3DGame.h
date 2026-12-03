@@ -71,8 +71,8 @@ private:
     bool BeginDmoPlayback(const std::string &path, std::string *error = nullptr);
     void StopDmoPlayback() noexcept;
     void UpdateDmoAttract(double deltaSeconds) noexcept;
-    bool LoadLogoAnimation() noexcept;
-    void UpdateLogoAnimation(double deltaSeconds) noexcept;
+    bool LoadLogoAnimation();
+    void UpdateLogoAnimation(double deltaSeconds);
 
     const BuildGameImports *imports_ = nullptr;
     Duke3DPlayerController player_;
