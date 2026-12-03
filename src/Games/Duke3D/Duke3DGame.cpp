@@ -1899,6 +1899,7 @@ void Duke3DGame::Update(double deltaSeconds)
     if (!imports_ || !initialized_) return;
     menu_.Update(deltaSeconds);
     PlayMenuSounds();
+    UpdateDmoAttract(deltaSeconds);
     if (!sessionStarted_ || menu_.IsOpen() ||
         gameFlow_.GetState() != Duke3DGameFlow::State::Playing ||
         episode_.GetStage() != Duke3DEpisodeSystem::Stage::Playing)
