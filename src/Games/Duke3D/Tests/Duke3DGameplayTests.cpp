@@ -1853,6 +1853,28 @@ static void TestAtomicDmoFiles()
                 dmo.GetPlaybackPosition() == 26,
             "one second of 60 Hz playback consumes exactly 26 DMO tics");
 
+    Duke3DDmoHeader sharewareHeader = header;
+    sharewareHeader.version = Duke3DDmoSystem::SharewareVersion;
+    Require(dmo.BeginRecording(sharewareHeader, &error),
+            "shareware version-27 DMO recording starts");
+    Duke3DDmoInput sharewareInput;
+    sharewareInput.forward = 40;
+    sharewareInput.bits = 1u << 2;
+    Require(dmo.RecordFrame(sharewareInput),
+            "shareware DMO accepts a single input record");
+    const std::filesystem::path sharewarePath =
+        std::filesystem::temp_directory_path() / "duke3d_shareware_v27.DMO";
+    Require(dmo.EndRecording(sharewarePath.string(), &error),
+            "shareware version-27 DMO file is written");
+    Require(dmo.BeginPlayback(sharewarePath.string(), &error) &&
+                dmo.GetHeader().version == Duke3DDmoSystem::SharewareVersion,
+            "DMO reader supports the original VOLUMEONE version byte 27");
+    Duke3DDmoInput sharewareRead;
+    Require(dmo.ConsumeFrame(sharewareRead) && sharewareRead.forward == 40 &&
+                sharewareRead.bits == (1u << 2),
+            "shareware DMO preserves its input record");
+    dmo.Stop();
+
     std::vector<std::uint8_t> incompatible = bytes;
     incompatible[4] = 0;
     const std::filesystem::path incompatiblePath =
@@ -1876,6 +1898,7 @@ static void TestAtomicDmoFiles()
     std::filesystem::remove(incompatiblePath, removeError);
     std::filesystem::remove(truncatedPath, removeError);
     std::filesystem::remove(sampledPath, removeError);
+    std::filesystem::remove(sharewarePath, removeError);
     dmo.Shutdown();
     engine.Shutdown();
 }
