@@ -399,3 +399,54 @@ The ANM decoder is implemented and synthetic tests are present, but it is not ye
 6. Validate the synthetic decoder tests and all CI matrix jobs on the exact current PR head.
 
 The decoder currently implements standard 0xB00 page placement and assumes the offset-table entries are lengths for records in that page. Verify with an actual registered/Atomic LOGO.ANM file, especially if continuation descriptors are encountered. The decoder honors continuation flags and the original record-level continuation size header, but multi-page continuation interoperability has not been confirmed with a genuine file.
+
+## Continuation progress — LOGO.ANM integration and explicit game API 5 update
+
+The following work was added after the indexed-image / ANM decoder checkpoint:
+
+### Registered/Atomic logo playback
+
+- The game module now tries `LOGO.ANM` only for registered/Atomic editions; shareware continues to use its original ART title sequence.
+- The loader tries loose files first and then the mounted group file system.
+- The decoder supplies indexed frames and palette to the new `BuildGameView::DrawIndexedImage` entry point.
+- The animation advances using its declared frames-per-second value. Any key-down or mouse-button-down skips it; completion, decode failure or view failure starts the existing DREALMS/title sequence.
+- Title music starts after the ANM completes or is skipped, not underneath the ANM, matching the ordering in the original `GAME.C` startup path.
+- A synthetic `LOGO.ANM` fixture is now supported by the Duke3D module smoke test. The registered fixture and an Atomic-edition fixture are separate CTest cases; the existing registered smoke test without an ANM covers the optional missing-file fallback.
+- No commercial `LOGO.ANM` binary or frames have been copied into the repository. Real-file visual timing/fade/audio validation is still required.
+
+### Explicit game-module API 5
+
+The indexed-image virtual method extends the game-view vtable, so this is an ABI change. It is now represented as an explicit game API bump rather than silently using API 4:
+
+- `BuildGameApiVersion` is 5.
+- `BuildGameManifestData::apiVersion` defaults to the SDK constant.
+- All bundled module templates (example template, Duke3D, KenBuild, KenBuild test, SampleGame) declare API 5.
+- Duke3D smoke manifests are generated from `BuildGameApiVersion`.
+- The runtime version string and `src/README.md` document API 5.
+- Engine manifest tests assert the default version and verify that an API-4 manifest parses as API 4; the module loader's strict compatibility check remains the execution gate and must reject loading an API-4 module into the API-5 host.
+
+This corrects the earlier API-5 mismatch diagnosis: the initial PR #22 attempt changed manifests without bumping the SDK/runtime. This follow-up bumps both sides consistently and must rebuild every bundled game module.
+
+### Additional decoder / smoke test hardening
+
+- ANM source files are limited to 16 MiB.
+- Each 64 KiB large-page payload is checked not to cross into the next page.
+- The synthetic decoder test now covers a short skip followed by a one-pixel dump in a delta frame as well as full-frame long-run expansion and backwards seeking.
+- The registered/Atomic smoke harness writes a synthetic two-frame ANM and exercises the module startup path, while not distributing the real commercial asset.
+- The smoke argument parser accepts all supported flags together and rejects incompatible shareware+Atomic selection or shareware+logo fixture combinations.
+- The post-logo startup sequence funnels through one `StartTitleIntro` method so the title music and ART/DREALMS intro start at the same point for natural completion, skip and fallback paths.
+
+### Renderer parity remaining
+
+The indexed image overlay is now available for actual cinematic frames, but this does not finish the original Build renderer work:
+- Detail remains a rendering-quality approximation.
+- Floor shadows remain a functional approximation.
+- Screen size changes the viewport, but the original Build status-bar and view-window composition has not been proven pixel-identical.
+- Camera roll remains a simple movement-based approximation, not a verified port of the original screen-tilting path.
+- No matched captures from the original executable have been recorded for exact pixel comparison.
+
+These renderer differences need a separate source-to-source port against original Build/Duke call sites and screenshots at matched resolution, map, camera, palette and input; do not claim 1:1 renderer parity yet.
+
+### Validation status
+
+All current changes are pushed to the same stacked draft PR #23 branch. The latest branch head and current workflow run IDs should be refreshed from GitHub before any merge/readiness decision. CI must be evaluated on the exact latest head, and no successful matrix result is claimed until all expected Linux, Windows, macOS and BSD jobs complete successfully.
