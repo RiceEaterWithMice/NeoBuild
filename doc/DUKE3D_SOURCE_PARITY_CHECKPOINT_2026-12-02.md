@@ -264,3 +264,69 @@ The DMO system now provides `RecordTimeStep` and `AdvancePlaybackTime`, resampli
 The player-controller bridge can capture original action-mask bits (Jump, Crouch, Fire, Run, weapon selection and selected inventory/view actions) and apply DMO world-space movement at 26 tics per second using the engine geometry collision methods. The weapon system exposes a selection request entry point for the DMO weapon-selection nibble.
 
 **Integration is still in progress:** `Duke3DGame.h` now declares the DMO service, helper methods, recording name, fire state, saved playback settings and attract-mode timer. The game initialization/shutdown, Record menu, console commands and fixed-update loop have not yet been connected to these declarations. No local build or test has run, and no CI result is claimed.
+
+## Continuation progress — native DMO game integration and CI findings
+
+### Implementation commits after the 26 Hz/player bridge checkpoint
+
+- c316a8c9b1542f2229f5999ff0db1de023262cb2 — track DMO playback settings and action edges.
+- f2778ba3fcee86ba1bc0d886eb14ca80608e36c4 — initialize native DMO system.
+- e448c85ce29566c81968c331ac54ea7eabd2dfc4 — start native DMO recording on menu-recording startup.
+- 1f80e52e3c4f997b25d874c78ca18e43c3e814ac — add DMO record/playback/attract helpers.
+- 165c37572dbb38262fe24d1abb19542a6d6e4405 — add native DMO console commands while preserving D3D commands.
+- d060b5c17a3406b4f49367ba931d8c019155759e — flush DMO recording and stop playback on lifecycle transitions.
+- 968b4e71eee0e98add0911bdbf73430541f5e3ed — switch Options Record row to native DMO.
+- 8a432922b0ec026117ef4171027d28c19191c1cd — integrate DMO playback/record capture into FixedUpdate.
+- 887724115d67f7e610a5b5e747fb6c50a6039734 — invoke idle title-screen attract attempts.
+- d3894adc728be9fc3b81562d7c763e3116c6d6c7 — add shareware DMO version 27.
+- d919994df082988d231c7361d63f27e82d11d418 — support version 27 and 116 in codec.
+- 967bfadc039a0ede504d3668399b3ddafe3fe5f0 — allow zero-frame output and select DMO version per edition.
+- b714490fb0541d76cb6d2e3d45e5bde79989c8c7 — allow shareware attract lookup.
+- b4ef3d7f317b0c864fe89b85d039b08270dcef47 — allow single-player co-op flag values.
+- 415f7aa5e07ee228cb6c66e9932c8616522c21f2 — test shareware version-27 DMO and map headers.
+- acfbfa8d2d6c918e1673befba5552d54bffecf0b — support two-digit secret map names such as E4L11.MAP.
+- 0a2571b37ddcd4fc20a644d12770308cd9b54737 — test two-digit secret-map encoding.
+- cd232ada673568611b77c749769c3885ded2c508 — fix DMO stop-command filename reporting.
+- f8ca26c36e773df7873f3d8b86e87dc6a07a3850 — include cmath for DMO sampling math.
+- f3c68d317cf0027fe36182ec62da766c21498823 — preserve the caller of nested Options menus.
+- fb7708002f35213b5bb1519f3adc688bb89a7212 — restore Options/submenu return navigation.
+- a4f8c0a92ca813205a69d8d6b6a7e7048eaad68f — keep DMO playback alive on zero-delta engine updates.
+
+Refresh PR #23 for the live head SHA before using this list as the latest revision.
+
+### DMO game integration now present
+
+- The Options Record row writes Demos/menu_recording.DMO; pre-level recording is deferred until the level starts.
+- Console commands duke_dmo_record and duke_dmo_play operate on original DMO files under Demos/.
+- Existing duke_demo_record and duke_demo_play remain custom D3D regression traces. duke_demo_stop stops either active format.
+- Recording captures world-position, angle and horizon deltas plus adapted Atomic action bits, then resamples the samples into 26 Hz tics.
+- Playback consumes 26 Hz tics and applies world-space movement through engine collision/clip APIs. Firing, weapon selection and several inventory actions are adapted to current gameplay systems.
+- Menu and module lifecycle stop playback and flush active recordings. F12 stops DMO playback.
+- The title menu waits 45 seconds of idle time and tries DEMO1.DMO, DEMO2.DMO and DEMO3.DMO from mounted game data. This is the user-requested attract behavior; the consulted v1.5 source itself sets which_demo=0 (automatic demo cycling disabled). Current code plays only version 27 or 116 files. The repository's three supplied version-0 samples are therefore rejected and are not usable attract fixtures.
+
+### DMO interoperability limits
+
+- Codec supports original Atomic/registered BYTEVERSION 116 and VOLUMEONE/shareware BYTEVERSION 27.
+- Single-player only. It accepts the co-op setting field but rejects multi-player player counts.
+- fvel/svel are recorded and replayed as world-space movement vectors, not local forward/strafe keys.
+- The module adapts the original action bits to its current gameplay systems. It does not reproduce original Build physics, weapon timing, actor AI, random state or exact tics.
+- The writer uses the existing bounded BuildLzwCompression delta-block service. Round-trip tests exercise 2,521 frames and both versions, but no known-good externally generated version-27/116 demo fixture has yet been decoded.
+- The version-zero DEMO1.DMO / DEMO2.DMO / DEMO3.DMO provenance remains unknown.
+- Attract playback has a 45-second title idle timeout and tries conventional filenames. It needs validation with a genuine version-27/116 data pack.
+
+### CI validation evidence and fixes
+
+The first workflow run on the DMO-integrated head showed:
+- Linux x64 Debug and Release failed compiling Duke3DDmoSystem.cpp: std::isfinite and std::lround were not found because cmath was missing. The include was added in f8ca26c36e773df7873f3d8b86e87dc6a07a3850.
+- Windows x64 Debug built and ran tests, but duke3d_gameplay_tests failed at “Escape exits the original Options page without an extra Back row”. Root cause: parentScreen_ was reused for both Options' caller (Main/Pause) and its nested Sounds/Parental Lock submenu. The nested screen overwrote the Options caller, so Escape from Options returned to Options again. A dedicated optionsParentScreen_ now preserves the original caller, and GoBack restores it after returning from Sounds/Parental Lock. Fixes: f3c68d317cf0027fe36182ec62da766c21498823 and fb7708002f35213b5bb1519f3adc688bb89a7212.
+- Review also found that zero-delta updates made AdvancePlaybackTime return false and incorrectly stopped DMO playback. a4f8c0a92ca813205a69d8d6b6a7e7048eaad68f stops only when the DMO system has actually reached Idle.
+
+These failures were observed on an earlier head before the fixes above. Post-fix CI must finish on the exact current PR #23 head. No green status is claimed from earlier runs. The Windows log showed the six shareware map smoke tests passing, but the gameplay test had the menu-parent issue described above.
+
+### Remaining DMO/gameplay tasks
+
+- Add native DMO handling for Open bit 29, center-view bit 18, turn-around bit 28, holster bit 19, Quick Kick bit 22 and the other relevant original action bits. Current bridge covers movement, Jump/Crouch/Run/Fire, weapon selection and several inventory bits, but not the full original action mask.
+- Open must use the same near-tag flow as regular E input, including exit triggers, CON event hooks and world-object activation.
+- Verify recording around pause/menu transitions, weapon fire and short recordings (including zero tics).
+- Run native DMO round-trip tests on the actual test executable.
+- Add an external v1.5/shareware DMO fixture once a known-good file and version are identified; do not mislabel version-zero files.
