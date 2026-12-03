@@ -619,15 +619,16 @@ is still useful to quantify the additional incremental-build benefit.
 ## Player physics parity — Parts 1A and 1B (2026-12-03)
 
 The user directed Duke3D parity work to start with player physics and split it
-into bounded implementations. Part 1A and Part 1B are kept on separate
-branches; Part 1B is stacked on the corrected Part 1A head.
+into bounded implementations. Part 1A is merged into `main`; Part 1B is a
+separate draft PR based on that merge.
 
 ### Part 1A — horizontal movement
 
 Branch: `parity/duke3d-player-physics-01-horizontal-momentum`
 PR: [#32](https://github.com/RiceEaterWithMice/NeoBuild/pull/32)
 Base: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`
-Latest Part 1A commit: `d31207e74345f74bdd1d2d11ed0f988f8ccdf205`
+Part 1A PR #32 squash merge: `f05dc8c4bf551a803957eafb6e0564782c5cdf03`
+Exact tested PR head: `d31207e74345f74bdd1d2d11ed0f988f8ccdf205`
 
 Part 1A implements source-referenced 30 Hz horizontal momentum, run/walk
 thrust, 16.16 friction, steroid thrust, lotag 1/2 distinction and the
@@ -637,17 +638,17 @@ driven when the CON runtime exists.
 
 The first run after the new lotag distinction test failed because the test
 left a custom lotag-1 water rule active. The test now clears that rule before
-testing native sector behavior. On exact head `d31207e...`, the Linux,
-Windows and BSD workflow families passed; macOS x64 passed. The macOS ARM64
-job was cancelled and an explicit rerun was requested. Part 1A is not fully
-validated until that job passes.
+testing native sector behavior. On exact head `d31207e...`, Linux, Windows, BSD and macOS (x64 and ARM64)
+all passed. All 21 check runs report success. PR #32 was marked ready and
+squash-merged into `main` as `f05dc8c4bf551a803957eafb6e0564782c5cdf03`.
 
 ### Part 1B — vertical movement, jump and landing
 
-Branch: `parity/duke3d-player-physics-02-vertical-movement`, stacked on
-Part 1A commit `d31207e74345f74bdd1d2d11ed0f988f8ccdf205`.
-Implementation checkpoint: `d531e3676a454e71cf69c6ab641bd6508c3668cd`
-(documentation and handoff commits follow).
+Branch: `parity/duke3d-player-physics-02-vertical-movement`
+PR: [#33](https://github.com/RiceEaterWithMice/NeoBuild/pull/33)
+Base: `main` at Part 1A merge `f05dc8c4bf551a803957eafb6e0564782c5cdf03`
+Code/test checkpoint: `05d710ae3e4dea61cd66d35ec17312da89673798`
+Clean-based PR commits: `ac707fd99b8c5a119fafcba273a0bdcd209da86a`, then docs `f4dd9a5f023cb720b3bc32e1885c6308921450d0` (subsequent doc updates follow).
 
 The normal ground/air simulation now runs at 30 Hz with the horizontal
 movement step. It uses the Atomic v1.5 `PLAYER.C` vertical rules: +80 BUILD
@@ -664,8 +665,8 @@ insufficient ceiling clearance, vertical 30/60 FPS equivalence and a long
 fall that enters hard-landing state. The prior one-frame jump assertion was
 removed because the original sine-counter arc needs multiple player tics.
 
-No local build or CTest was run during this implementation. Part 1B has not
-yet been opened for CI validation at this checkpoint. Camera/body Z offsets
+No local build or CTest was run during this implementation. Part 1B is open as
+draft PR #33; the rebased exact-head Linux, Windows, macOS and BSD matrix is running. Camera/body Z offsets
 still need comparison against a matched original executable capture. The
 generated sine table is not byte-identical to the original integer table.
 Underwater/ladder/jetpack branches and the native DMO input bridge remain on
