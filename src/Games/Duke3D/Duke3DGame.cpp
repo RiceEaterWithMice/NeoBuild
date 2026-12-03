@@ -1360,6 +1360,12 @@ void Duke3DGame::Shutdown() noexcept
     if (introPaletteSaved_ && imports_->palette)
         imports_->palette->SetBasePalette(normalPalette_);
     introPaletteSaved_ = false;
+    logoAnimation_.Clear();
+    logoFramePixels_.clear();
+    logoAnimationElapsed_ = 0.0;
+    logoAnimationFrame_ = 0;
+    logoAnimationActive_ = false;
+    logoAnimationPlayed_ = false;
 
     UnregisterConsoleCommands();
     if (dmo_.GetMode() == Duke3DDmoSystem::Mode::Recording)
