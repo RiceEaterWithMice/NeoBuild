@@ -40,6 +40,24 @@ option(BUILD_ENGINE_ENABLE_OPENGL_RENDERER "Build the OpenGL 3.3 core renderer b
 option(BUILD_ENGINE_ENABLE_IMGUI "Build the Dear ImGui developer overlay" ON)
 option(BUILD_TESTING "Build the engine and game tests" OFF)
 option(BUILD_ENGINE_USE_PCH "Use precompiled headers for large C++ targets" ON)
+
+function(build_engine_enable_precompiled_headers target header)
+    if(NOT BUILD_ENGINE_USE_PCH)
+        return()
+    endif()
+
+    target_precompile_headers(${target} PRIVATE "${header}")
+
+    # ccache needs the compiler to expose PCH dependencies in its preprocessor
+    # output and Clang must ignore the embedded PCH timestamp.
+    if(CMAKE_CXX_COMPILER_LAUNCHER STREQUAL "ccache")
+        if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+            target_compile_options(${target} PRIVATE -Xclang -fno-pch-timestamp)
+        elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+            target_compile_options(${target} PRIVATE -fpch-preprocess)
+        endif()
+    endif()
+endfunction()
 option(BUILD_ENGINE_ENABLE_TESTING "Deprecated alias for BUILD_TESTING" OFF)
 if(BUILD_ENGINE_ENABLE_TESTING)
     set(BUILD_TESTING ON)
