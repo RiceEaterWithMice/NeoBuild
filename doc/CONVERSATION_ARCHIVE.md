@@ -591,3 +591,17 @@ limit. This behavior has a high-step and deep-water portal regression test.
 
 The current exact-head platform CI must be checked after these latest code
 and doc updates. No local CMake build or CTest has been performed.
+
+### 2026-12-03 — Part 1C player tic order correction
+
+Reviewing the original Atomic `PLAYER.C` confirmed that normal vertical physics
+and ceiling contact complete before the player applies horizontal movement
+thrust and calls `clipmove`. `Duke3DPlayerController::FixedUpdate` now executes
+vertical movement before horizontal movement for each fixed 30 Hz tic.
+
+The long-fall test was changed to stop immediately before the contact tic,
+press W, and verify the newly-created hard-landing counter blocks horizontal
+movement on that same tic. It also verifies movement remains blocked while
+the counter is active. This is a stricter test than pressing W on the frame
+after landing. The latest PR #34 head must receive a fresh full platform
+matrix; results from the earlier head do not validate this correction.
