@@ -48,6 +48,9 @@ private:
     std::array<bool, static_cast<std::size_t>(BuildKey::Count)> keysDown_{};
     std::int32_t playerSprite_ = -1;
     double verticalSpeed_ = 0.0;
+    std::int64_t horizontalVelocityX_ = 0;
+    std::int64_t horizontalVelocityY_ = 0;
+    double movementTicAccumulator_ = 0.0;
     std::int32_t mouseDeltaX_ = 0;
     std::int32_t mouseDeltaY_ = 0;
     bool jumpRequested_ = false;
