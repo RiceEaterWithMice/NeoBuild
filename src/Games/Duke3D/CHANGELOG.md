@@ -1,3 +1,14 @@
+# Duke3D changelog
+
+## Unreleased
+
+- Added the original Parental Lock password-entry challenge and password-gated Adult Mode unlock, with masked input and persistent settings.
+- Added original single-player Duke3D DMO recording/playback for VOLUMEONE version 27 and registered/Atomic version 116. The custom D3D event replay remains a separate engine regression-trace format.
+- Added the original 26 Hz DMO input clock and a gameplay adapter for world-space movement, firing, weapon selection, Open, inventory, holster, Quick Kick, turn-around and center view.
+- Added optional registered/Atomic LOGO.ANM playback using a bounds-checked Run/Skip/Dump decoder and indexed-palette image rendering. Shareware continues to use the ART intro.
+- Raised the game-module API to version 5 for the appended indexed-image view interface. All bundled module templates must be rebuilt and declare API 5.
+- Remaining limitations: DMO multiplayer and exact original simulation replay are unsupported; the bundled version-zero demo files have not been identified; renderer detail, floor-shadow, viewport and camera-roll behavior remains an approximation pending matched original-executable captures.
+
 # Changelog
 
 ## 2.4.1 – edition-specific weapon audio
