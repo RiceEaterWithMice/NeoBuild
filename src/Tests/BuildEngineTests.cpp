@@ -2,6 +2,7 @@
 #include <Assets/BuildArtManager.h>
 #include <Assets/BuildMapManager.h>
 #include <Resources/BuildLzwCompression.h>
+#include <Resources/BuildAnmAnimation.h>
 #include <Resources/BuildVoxel.h>
 #include <Core/BuildMirrorSystem.h>
 #include <Geometry/BuildPortalVisibility.h>
