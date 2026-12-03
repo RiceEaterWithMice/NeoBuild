@@ -17,6 +17,7 @@
 #include "../Gameplay/Duke3DSpawnRules.h"
 #include "../Gameplay/Duke3DMapEventSystem.h"
 #include "../Gameplay/Duke3DReplaySystem.h"
+#include "../Gameplay/Duke3DDmoSystem.h"
 #include <Core/BuildEngine.h>
 
 #include <cstdlib>
@@ -1748,6 +1749,103 @@ static void TestWeaponVisualDefinitions()
     std::filesystem::remove_all(contentDirectory, error);
 }
 
+static void TestAtomicDmoFiles()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
+    Require(engine.Initialize(), "engine initializes for Atomic DMO test");
+    const BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    Duke3DDmoHeader header;
+    Require(Duke3DDmoSystem::MakeHeaderForMap("E1L1.MAP", 2, header),
+            "stock episode map produces an Atomic DMO header");
+    Require(header.volumeNumber == 0 && header.levelNumber == 0 &&
+                header.playerSkill == 2 && header.boardName.empty(),
+            "stock map metadata uses the original volume and level fields");
+
+    Duke3DDmoSystem dmo;
+    Require(dmo.Initialize(imports), "Atomic DMO service initializes");
+    std::string error;
+    Require(dmo.BeginRecording(header, &error), "Atomic DMO recording starts");
+    constexpr std::size_t FrameCount = Duke3DDmoSystem::RecordsPerBatch + 1;
+    for (std::size_t frame = 0; frame < FrameCount; ++frame)
+    {
+        Duke3DDmoInput input;
+        input.angle = static_cast<std::int8_t>(static_cast<int>(frame % 80) - 40);
+        input.horizon = static_cast<std::int8_t>(static_cast<int>(frame % 40) - 20);
+        input.forward = frame % 2 == 0 ? 1200 : -1200;
+        input.sideways = static_cast<std::int16_t>(static_cast<int>(frame % 200) - 100);
+        input.bits = 1u << static_cast<unsigned int>(frame % 32);
+        Require(dmo.RecordFrame(input), "Atomic DMO accepts each bounded input record");
+    }
+
+    const std::filesystem::path path =
+        std::filesystem::temp_directory_path() / "duke3d_atomic_v1_5_test.DMO";
+    Require(dmo.EndRecording(path.string(), &error),
+            "Atomic DMO recording writes a native DMO file");
+    Require(dmo.GetMode() == Duke3DDmoSystem::Mode::Idle,
+            "Atomic DMO returns to idle after writing");
+
+    std::vector<std::uint8_t> bytes;
+    Require(imports.fileSystem->ReadFile(path.string(), bytes) &&
+                bytes.size() > 675 + FrameCount * Duke3DDmoSystem::RecordSize / 2,
+            "written DMO has a full header and compressed record payload");
+    const std::uint32_t ticCount = static_cast<std::uint32_t>(bytes[0]) |
+        (static_cast<std::uint32_t>(bytes[1]) << 8) |
+        (static_cast<std::uint32_t>(bytes[2]) << 16) |
+        (static_cast<std::uint32_t>(bytes[3]) << 24);
+    Require(ticCount == FrameCount && bytes[4] == Duke3DDmoSystem::AtomicVersion,
+            "DMO header contains the original 32-bit tic count and version 116");
+    Require(bytes[5] == 0 && bytes[6] == 0 && bytes[7] == 2 &&
+                bytes[10] == 1 && bytes[11] == 0 && bytes[546] == 0,
+            "DMO header stores episode, level, skill, single-player count and empty stock board name");
+
+    Require(dmo.BeginPlayback(path.string(), &error),
+            "Atomic DMO reader opens a file produced by the native writer");
+    Require(dmo.GetHeader().playerCount == 1 &&
+                dmo.GetStartingMap() == "E1L1.MAP" &&
+                dmo.GetFrameCount() == FrameCount,
+            "DMO reader restores the stock map metadata and exact frame count");
+    for (std::size_t frame = 0; frame < FrameCount; ++frame)
+    {
+        Duke3DDmoInput input;
+        Require(dmo.ConsumeFrame(input), "DMO playback supplies every frame");
+        Require(input.angle == static_cast<std::int8_t>(static_cast<int>(frame % 80) - 40) &&
+                    input.horizon == static_cast<std::int8_t>(static_cast<int>(frame % 40) - 20) &&
+                    input.forward == (frame % 2 == 0 ? 1200 : -1200) &&
+                    input.sideways == static_cast<std::int16_t>(static_cast<int>(frame % 200) - 100) &&
+                    input.bits == (1u << static_cast<unsigned int>(frame % 32)),
+                "DMO reader restores the exact 12-byte input record");
+    }
+    Require(dmo.GetMode() == Duke3DDmoSystem::Mode::Idle,
+            "DMO playback returns to idle after the last tic");
+
+    std::vector<std::uint8_t> incompatible = bytes;
+    incompatible[4] = 0;
+    const std::filesystem::path incompatiblePath =
+        std::filesystem::temp_directory_path() / "duke3d_old_version.DMO";
+    Require(imports.fileSystem->WriteFile(incompatiblePath.string(), incompatible),
+            "incompatible DMO fixture is written");
+    Require(!dmo.BeginPlayback(incompatiblePath.string(), &error) &&
+                error.find("version 0") != std::string::npos,
+            "Atomic DMO reader rejects version-zero demos instead of misreading their different header");
+
+    std::vector<std::uint8_t> truncated(bytes.begin(), bytes.begin() + 100);
+    const std::filesystem::path truncatedPath =
+        std::filesystem::temp_directory_path() / "duke3d_truncated.DMO";
+    Require(imports.fileSystem->WriteFile(truncatedPath.string(), truncated),
+            "truncated DMO fixture is written");
+    Require(!dmo.BeginPlayback(truncatedPath.string(), &error),
+            "Atomic DMO reader rejects a truncated header");
+
+    std::error_code removeError;
+    std::filesystem::remove(path, removeError);
+    std::filesystem::remove(incompatiblePath, removeError);
+    std::filesystem::remove(truncatedPath, removeError);
+    dmo.Shutdown();
+    engine.Shutdown();
+}
+
 static void TestInputReplay()
 {
     BuildEngine engine;
@@ -2152,6 +2250,7 @@ int main()
     TestGameFlowAndMenu();
     TestEnemyProjectiles();
     TestWeaponVisualDefinitions();
+    TestAtomicDmoFiles();
     TestInputReplay();
     TestSaveSlots();
     TestSaveAndLoad();
