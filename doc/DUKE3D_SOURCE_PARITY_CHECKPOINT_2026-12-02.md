@@ -216,3 +216,32 @@ The source-level transition sequence was rechecked against original `MENUES.C` l
 - unlocking restores the saved animated-wall texture IDs, except screen-break frames.
 
 The current module's menu/game action sequence follows those broad transitions. Full content filtering still needs to handle original animated-wall state and any additional content paths. The new tests cover menu state and submitted candidates; game-side correct-vs-incorrect verification still needs a focused seam/test, and the full test executable has not been run.
+
+## Continuation progress — second 7-commit batch: Atomic DMO codec
+
+The following commits implement a separate native Atomic DMO codec and its tests:
+
+- `c6d571d19c79080585d23e6a568ff449d15f8286` — add Atomic DMO stream interface.
+- `ad6ef4d4d9910b771a8b76fb0b541f1815107514` — implement Atomic DMO header and input stream codec.
+- `5223f9b74f56470d489e17c801f3a3e478b2f272` — expose safe Atomic DMO header validation.
+- `dad7287b51cb648c937c2e5d57fae7b67b7702d7` — harden Atomic DMO filenames and stock map parsing.
+- `2974c30b1b6d27a5fea50cd5e163dde8b01f11ea` — build Atomic DMO codec in Duke3D module and tests.
+- `19014a5a3b883692a6d3e67aaee69b2fc8afd864` — fix DMO filename separator character validation.
+- `105316a98253475e4cea48af3ef3ce9db4689eb9` — test Atomic v1.5 DMO header, record batches and round-trip.
+
+New files:
+- `src/Games/Duke3D/Gameplay/Duke3DDmoSystem.h`
+- `src/Games/Duke3D/Gameplay/Duke3DDmoSystem.cpp`
+
+The codec:
+- writes Atomic v1.5 `BYTEVERSION == 116`;
+- emits the 675-byte single-player header (including the per-player aim-mode byte);
+- serializes the 12-byte Watcom input layout explicitly, including zeroed padding bytes;
+- uses `BuildLzwCompression::CompressRecords` / `DecompressRecords` and resets record delta state at each 2,520-record `dfwrite` batch boundary;
+- supports only single-player streams and rejects multiplayer/co-op headers;
+- bounds file size, frame count, header strings, batch framing, block output sizes and trailing data;
+- derives stock episode/level map names from the original volume/level bytes, while keeping custom board filenames separate.
+
+The new regression test writes and reads 2,521 frames to cross the original 2,520-tic flush boundary, checks the native header fields and record data, and rejects version-zero and truncated inputs. The existing supplied `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` have version byte zero and therefore are **not** accepted as Atomic v1.5 test fixtures. Their precise source version/header variant remains unidentified.
+
+**Integration still outstanding:** the current Duke3D Record menu, `duke_demo_record`, `duke_demo_play` and attract sequence still use or omit the old `.D3D` event replay pathway. The newly added `Duke3DDmoSystem` has not yet been wired into the game loop or exposed through commands, and the native codec test has not yet been compiled or run. Do not claim that recording in the game now emits .DMO until that integration is complete.
