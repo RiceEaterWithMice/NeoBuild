@@ -1315,6 +1315,12 @@ static void TestCaseInsensitiveLookup(BuildEngine &engine, const std::filesystem
     assert(files->ReadFile(root / "DATA" / "NukeLand.Map", bytes) && bytes.size() == 3);
     assert(!files->ReadFile(root / "data" / "missing.map", bytes));
     assert(!files->ReadFile(root / "nodir" / "nukeland.map", bytes));
+    {
+        std::ofstream file(root / "Data" / "REMOVE.ME", std::ios::binary);
+        file.write("test", 4);
+    }
+    assert(files->DeleteFile(root / "data" / "remove.me"));
+    assert(!std::filesystem::exists(root / "Data" / "REMOVE.ME"));
     std::filesystem::remove_all(root, error);
 }
 
