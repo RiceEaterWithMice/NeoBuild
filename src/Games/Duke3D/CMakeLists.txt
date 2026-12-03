@@ -11,6 +11,7 @@ set(DUKE3D_SOURCES
     Gameplay/Duke3DEpisodeSystem.cpp
     Gameplay/Duke3DGameFlow.cpp
     Gameplay/Duke3DSettings.cpp
+    Gameplay/Duke3DParentalLockSystem.cpp
     Gameplay/Duke3DMenuSystem.cpp
     Gameplay/Duke3DScriptRuntime.cpp
     Gameplay/Duke3DMapEventSystem.cpp
@@ -91,6 +92,7 @@ if(BUILD_TESTING)
         Gameplay/Duke3DEpisodeSystem.cpp
         Gameplay/Duke3DGameFlow.cpp
         Gameplay/Duke3DSettings.cpp
+        Gameplay/Duke3DParentalLockSystem.cpp
         Gameplay/Duke3DMenuSystem.cpp
         Gameplay/Duke3DScriptRuntime.cpp
         Gameplay/Duke3DMapEventSystem.cpp

@@ -10,6 +10,7 @@
 #include "../Gameplay/Duke3DEpisodeSystem.h"
 #include "../Gameplay/Duke3DGameFlow.h"
 #include "../Gameplay/Duke3DSettings.h"
+#include "../Gameplay/Duke3DParentalLockSystem.h"
 #include "../Gameplay/Duke3DMenuSystem.h"
 #include "../Gameplay/Duke3DScriptRuntime.h"
 #include "../Gameplay/Duke3DSaveSystem.h"
@@ -1245,6 +1246,48 @@ static void TestPlayerSettingsControls()
     engine.Shutdown();
 }
 
+static void TestParentalLockWallFiltering()
+{
+    BuildWorld world;
+    world.walls.resize(5);
+    world.walls[0].texture = 1280;
+    world.walls[1].texture = 1289;
+    world.walls[2].texture = 1298;
+    world.walls[3].texture = 1293;
+    world.walls[4].texture = 268;
+
+    Duke3DParentalLockSystem parentalLock;
+    parentalLock.Apply(world, true);
+    Require(world.walls[0].texture == 1293 &&
+                world.walls[1].texture == 268 &&
+                world.walls[2].texture == 268 &&
+                world.walls[3].texture == 1293 &&
+                world.walls[4].texture == 268,
+            "Adult Mode substitutes only the three interactive female-picture wall tiles");
+    parentalLock.Apply(world, true);
+    Require(world.walls[0].texture == 1293 &&
+                world.walls[1].texture == 268 &&
+                world.walls[2].texture == 268,
+            "applying the Adult Mode wall filter repeatedly is idempotent");
+    parentalLock.Apply(world, false);
+    Require(world.walls[0].texture == 1280 &&
+                world.walls[1].texture == 1289 &&
+                world.walls[2].texture == 1298 &&
+                world.walls[3].texture == 1293 &&
+                world.walls[4].texture == 268,
+            "unlocking restores original wall tiles and preserves pre-censored artwork");
+
+    parentalLock.Apply(world, true);
+    parentalLock.Reset();
+    world.walls.clear();
+    world.walls.resize(1);
+    world.walls[0].texture = 1289;
+    parentalLock.Apply(world, true);
+    parentalLock.Apply(world, false);
+    Require(world.walls[0].texture == 1289,
+            "resetting the wall filter between maps prevents stale wall-index restoration");
+}
+
 static void TestGameFlowAndMenu()
 {
     Duke3DGameFlow flow;
@@ -2415,6 +2458,7 @@ int main()
     TestWorldObjectsAndKeycards();
     TestEpisodeProgression();
     TestPlayerSettingsControls();
+    TestParentalLockWallFiltering();
     TestGameFlowAndMenu();
     TestEnemyProjectiles();
     TestWeaponVisualDefinitions();
