@@ -1429,8 +1429,57 @@ static void TestGameFlowAndMenu()
     menu.HandleInput(enter);
     Require(menu.GetScreen() == Duke3DMenuSystem::Screen::ParentalLock,
             "the Parental Lock row opens its dedicated page");
+    menu.SetParentalLockState(false, false);
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::ToggleParentalLock,
-            "Parental Lock can be toggled");
+            "Adult Mode can be enabled before a password has been configured");
+    menu.SetParentalLockState(true, false);
+    menu.HandleInput(down);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::ParentalPassword,
+            "Enter Password opens first-time password setup");
+    BuildInputEvent passwordText;
+    passwordText.type = BuildInputEventType::TextInput;
+    passwordText.text[0] = 'h';
+    passwordText.text[1] = 'u';
+    passwordText.text[2] = 'n';
+    passwordText.text[3] = 't';
+    passwordText.text[4] = 'e';
+    passwordText.text[5] = 'r';
+    passwordText.text[6] = '2';
+    passwordText.text[7] = '\0';
+    Require(menu.HandleInput(passwordText) == Duke3DMenuSystem::Action::None &&
+                menu.GetPasswordInput() == "hunter2",
+            "password text input accepts printable characters and stops at the NUL terminator");
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::SubmitParentalPassword,
+            "Enter submits first-time parental password setup");
+    menu.FinishPasswordEntry();
+    menu.SetParentalLockState(true, true);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::ParentalLock,
+            "password setup returns to the Adult Mode page");
+    menu.HandleInput(optionsHome);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::ParentalPassword,
+            "turning Adult Mode off with a password configured requests the password challenge");
+    passwordText.text[0] = 'w';
+    passwordText.text[1] = 'r';
+    passwordText.text[2] = 'o';
+    passwordText.text[3] = 'n';
+    passwordText.text[4] = 'g';
+    passwordText.text[5] = '\0';
+    Require(menu.HandleInput(passwordText) == Duke3DMenuSystem::Action::None &&
+                menu.GetPasswordInput() == "wrong",
+            "password challenge accepts a candidate for verification");
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::SubmitParentalPassword,
+            "password challenge submits the candidate for game-side verification");
+    menu.FinishPasswordEntry();
+    menu.SetParentalLockState(true, true);
+    menu.HandleInput(optionsHome);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::ParentalPassword,
+            "Adult Mode remains locked until the candidate has been verified");
+    menu.HandleInput(optionsEscape);
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::ParentalLock,
+            "Escape cancels password entry without leaving the Parental Lock page");
     menu.HandleInput(optionsEscape);
     Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Options,
             "Escape returns from Parental Lock to Options");
