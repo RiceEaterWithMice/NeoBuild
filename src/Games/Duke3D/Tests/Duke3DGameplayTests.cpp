@@ -151,6 +151,9 @@ static void TestTraversalRules()
     Require(!traversal.Resolve(ladder).onLadder,
             "ladder rule does not match a different hitag");
 
+    // Test the built-in tags after removing the custom lotag 1 water rule.
+    traversal.Shutdown();
+
     BuildSector stockWater;
     stockWater.lotag = 2;
     stockWater.hitag = 99;
