@@ -1,3 +1,5 @@
+> **Verification status correction — 2026-12-02:** This document's implementation claims are not confirmed by the current repository source tree. The inspected Duke3DReplaySystem.cpp writes the custom D3RP/.D3D event format; no BuildDemoSystem implementation or native DMO engine service was found in the current branch tree/search. Treat the DMO writer/reader described below as an unverified prior note, not an implemented feature, until actual source code and tests are located. The sample DMO files in screenshots/DUKE3D also report version byte 0 at offset 4; identify their source version before using them as Atomic v1.5 (BYTEVERSION 116) fixtures. See DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md for the current investigation and next steps.
+
 # Duke3D native demo support — 2026-12-02
 
 ## Engine ownership
