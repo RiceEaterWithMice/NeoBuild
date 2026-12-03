@@ -179,7 +179,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: source-package-${{ github.sha }}
-          path: ${{ runner.temp }}/Duke3DX-${{ github.sha }}-source.zip
+          path: ${{ runner.temp }}/NeoBuild-${{ github.sha }}-source.zip
           if-no-files-found: error
           retention-days: 7
 
