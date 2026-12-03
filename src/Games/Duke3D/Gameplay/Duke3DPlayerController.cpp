@@ -27,7 +27,7 @@ constexpr std::int32_t PlayerWalkingInput = 40;
 constexpr std::int32_t PlayerRunningInput = 80;
 constexpr std::int32_t PlayerMaximumMovementInput = 90;
 constexpr std::int64_t PlayerMovementTicScale = 4 * 64;
-constexpr std::int64_t PlayerFrictionScale = 1 << 16;
+constexpr unsigned int PlayerFrictionShift = 16;
 constexpr std::int64_t PlayerBaseFriction = 53200;
 constexpr std::int64_t PlayerCrouchFriction = 0x2000;
 constexpr std::int64_t PlayerWaterFriction = 0x1400;
@@ -46,7 +46,7 @@ static std::int64_t ApplyPlayerFriction(std::int64_t velocity,
                                         std::int64_t friction) noexcept
 {
     const std::int64_t product = velocity * friction;
-    return ShiftRightArithmetic(product, 16);
+    return ShiftRightArithmetic(product, PlayerFrictionShift);
 }
 
 bool Duke3DPlayerController::Initialize(const BuildGameImports &imports)
