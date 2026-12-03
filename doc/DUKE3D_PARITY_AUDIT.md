@@ -92,7 +92,7 @@ same map, position, camera, resolution and palette.
 | `GAME.C` | Main loop, startup, title/logo sequence, map changes, intermission, demos and gameplay coordination | Module lifecycle, title ART/LOGO.ANM startup, engine-owned native single-player DMO read/write and an adapted 26 Hz player bridge; simulation parity remains partial | Partial |
 | `GAMEDEF.C` | Original CON parser/runtime and game definitions | New bounded `DUKE3D.SCRIPT` event file | Not compatible |
 | `ACTORS.C` | Full enemy/boss AI, animation, attacks, damage and reactions | Configurable starter AI and simplified projectile/damage rules | Major gap |
-| `PLAYER.C` | Player physics, movement, weapons, inventory, damage and effects | Part 1A adds source-referenced 30 Hz horizontal momentum/thrust/friction; vertical, traversal, collision, weapon and reaction behavior remain approximate | Major gap |
+| `PLAYER.C` | Player physics, movement, weapons, inventory, damage and effects | Part 1A adds source-referenced 30 Hz horizontal momentum/thrust/friction and native underwater lotag detection; vertical, collision, weapon and reaction behavior remain approximate | Major gap |
 | `PREMAP.C` / `SECTOR.C` | Map setup, animated sectors, doors, switches, lifts, palettes and map behavior | Partial tag-driven interactions and world simulation | Major gap |
 | `SOUNDS.C` / `SOUNDEFS.H` | Sound definitions, priorities, positional playback and voice management | Alias-based WAV playback and software MIDI synthesis | Major gap |
 | `ANIMLIB.C` / `playanm` | ANM animation decoding and playback | Bounds-checked ANM decoder and indexed LOGO.ANM startup path; synthetic smoke fixtures only | Partial |
