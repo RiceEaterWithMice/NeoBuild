@@ -524,10 +524,12 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
 
     const std::int64_t steroidScale =
         state_.HasSteroidsActive() && !state_.HasJetpackActive() ? 2 : 1;
-    horizontalVelocityX_ += (forwardX + sideX) *
-        PlayerMovementTicScale * steroidScale;
-    horizontalVelocityY_ += (forwardY + sideY) *
-        PlayerMovementTicScale * steroidScale;
+    const double movementScale = traversalSpeedScale_ *
+        static_cast<double>(steroidScale);
+    horizontalVelocityX_ += static_cast<std::int64_t>(std::llround(
+        static_cast<double>(forwardX + sideX) * PlayerMovementTicScale * movementScale));
+    horizontalVelocityY_ += static_cast<std::int64_t>(std::llround(
+        static_cast<double>(forwardY + sideY) * PlayerMovementTicScale * movementScale));
 
     std::int64_t friction = PlayerBaseFriction;
     const bool crouchPressed = IsDown(BuildKey::LeftControl) ||
