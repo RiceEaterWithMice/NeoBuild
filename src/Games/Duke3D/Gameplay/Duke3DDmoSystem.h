@@ -10,6 +10,7 @@
 
 struct Duke3DDmoHeader
 {
+    std::uint8_t version = 116;
     std::uint8_t volumeNumber = 0;
     std::uint8_t levelNumber = 0;
     std::uint8_t playerSkill = 1;
@@ -46,6 +47,7 @@ public:
         Playback
     };
 
+    static constexpr std::uint8_t SharewareVersion = 27;
     static constexpr std::uint8_t AtomicVersion = 116;
     static constexpr std::size_t RecordSize = 12;
     static constexpr std::size_t RecordsPerBatch = 2520;
