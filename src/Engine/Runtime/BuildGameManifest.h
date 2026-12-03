@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Core/BuildExport.h"
+#include "../SDK/BuildGame.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -13,7 +14,7 @@ struct BuildGameManifestData
     std::string version;
     std::filesystem::path module;
     std::filesystem::path contentDirectory;
-    std::uint32_t apiVersion = 2;
+    std::uint32_t apiVersion = BuildGameApiVersion;
     std::filesystem::path manifestPath;
 };
 
