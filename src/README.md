@@ -226,7 +226,7 @@ On Windows, configure SDL2 through your package manager/toolchain (for example, 
 - Music: `Music()` plays Standard MIDI files (format 0/1/2) through FluidSynth. FluidSynth is the only MIDI synthesizer; a SoundFont is required for audible playback, and a missing bank never enables a fallback. Other music formats (for example KenBuild's `.KDM`) are not supported.
 - Not verified here: audible output on real hardware. Mixer, decoders, sequencer and the SDL2 backend (dummy driver) are covered by `build_audio_tests`.
 
-API versions: `BuildEngineApiVersion` remains 2. `BuildGameApiVersion` is 5: version 5 adds palette-indexed image drawing to `BuildGameView` for game-owned cinematics such as Duke3D `LOGO.ANM`. Game manifests must declare `"apiVersion": 5` and game modules must be rebuilt against this SDK.
+API versions: `BuildEngineApiVersion` remains 2. `BuildGameApiVersion` is 6. Version 5 added palette-indexed image drawing to `BuildGameView` for game-owned cinematics such as Duke3D `LOGO.ANM`; version 6 adds the engine-owned native DMO service pointer to `BuildGameImports`. Game manifests must declare `"apiVersion": 6`, and every game module must be rebuilt against this SDK.
 
 ### Map editor
 
@@ -264,7 +264,7 @@ A game manifest looks like this:
     "id": "sample-build-game",
     "name": "Sample BUILD Game",
     "version": "1.0.0",
-    "apiVersion": 3,
+    "apiVersion": 6,
     "module": "SampleBuildGame.dll",
     "contentDirectory": "Data"
 }
