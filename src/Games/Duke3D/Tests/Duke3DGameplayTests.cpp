@@ -378,22 +378,33 @@ static void TestPlayerMovement()
     // A long fall reaches the original hard-landing state instead of stopping instantly.
     world.sectors[0].ceilingZ = -100000;
     player.TeleportTo({ 0.0, 0.0, -90000.0 }, 0, 0);
-    for (int index = 0; index < 70 && !player.IsGrounded(); ++index) tick();
-    Require(player.IsGrounded() && player.GetHardLandingCounter() > 0,
-            "a long fall produces the original hard-landing movement lock");
+    const double landingFloorLimit = world.sectors[0].floorZ - (40.0 * 256.0);
+    for (int index = 0;
+         index < 70 && world.camera.position.z < landingFloorLimit; ++index)
+        tick();
+    Require(!player.IsGrounded() && world.camera.position.z >= landingFloorLimit,
+            "fall test reaches the floor contact tic before landing is resolved");
+
+    // The original resolves landing before horizontal input on the same tic.
     const double landingPositionX = world.camera.position.x;
     sendKey(BuildKey::W, BuildInputEventType::KeyDown);
     tick();
+    Require(player.IsGrounded() && player.GetHardLandingCounter() > 0,
+            "a long fall enters the original hard-landing state");
     Require(std::abs(world.camera.position.x - landingPositionX) < 0.001,
-            "hard landing temporarily blocks horizontal movement");
+            "hard landing blocks horizontal movement on the landing tic");
     sendKey(BuildKey::W, BuildInputEventType::KeyUp);
+    const double positionDuringHardLanding = world.camera.position.x;
+    tick();
+    Require(std::abs(world.camera.position.x - positionDuringHardLanding) < 0.001,
+            "hard landing keeps horizontal movement locked while its counter remains active");
 
-    // The original does not apply hard-landing reactions in shallow water.
+    // Shallow water suppresses the hard-landing reaction at the water surface.
     world.sectors[0].lotag = 1;
     player.TeleportTo({ 0.0, 0.0, -90000.0 }, 0, 0);
     for (int index = 0; index < 70 && !player.IsGrounded(); ++index) tick();
     Require(player.IsGrounded() && player.GetHardLandingCounter() == 0,
-            "shallow-water landings do not create a hard-landing movement lock");
+            "near-surface shallow-water landings do not create a hard-landing movement lock");
     world.sectors[0].lotag = 0;
 
     world.sectors[0].ceilingZ = originalCeiling;
