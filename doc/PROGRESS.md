@@ -591,8 +591,11 @@ The branch changes:
   run the pull-request workflows, avoiding a duplicate push + PR matrix for
   the same branch commit.
 
-See [BUILD_PERFORMANCE.md](BUILD_PERFORMANCE.md) for exact target boundaries,
-baseline run evidence, cache behavior and tradeoffs. Do not claim an actual
-speedup until the new full matrix completes and a cold/warm FreeBSD ARM64
-comparison is recorded. Unity builds and higher parallelism were deliberately
-not enabled due to source-collision and VM memory-pressure risks.
+See [BUILD_PERFORMANCE.md](BUILD_PERFORMANCE.md) for the measured results.
+The exact PR #28 head `aa340e33f64350afbd7a60798640d46b874567dd` passed all
+four platform workflow families: Linux, Windows, macOS and BSD. The BSD ARM64
+compile/link intervals improved by approximately 35% (FreeBSD), 50% (NetBSD)
+and 40% (OpenBSD), with 14 fewer Ninja steps per job. Each BSD CTest run passed
+15/15 tests. Unity builds and higher parallelism were deliberately not enabled
+due to source-collision and VM memory-pressure risks. A warm-cache comparison
+is still useful to quantify the additional incremental-build benefit.
