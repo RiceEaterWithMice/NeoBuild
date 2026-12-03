@@ -422,3 +422,43 @@ opening the Save Game screen (no action), then selecting the first slot
 the menu implementation was left unchanged. Fresh exact-head CI must verify
 the test correction. This note records the cause and does not claim the new
 matrix has passed.
+
+
+## 10. Duke3D parity continuation — player physics
+
+### 2026-12-03 — Start with player physics in staged increments
+
+The user asked to continue Duke3D parity work from the repository README and
+documentation, beginning with player physics. The work is intentionally split
+into small slices so another coding session can continue without repeating the
+source review.
+
+The current slice is **Part 1A — horizontal momentum**. A focused draft PR was
+opened:
+
+- PR #32: https://github.com/RiceEaterWithMice/NeoBuild/pull/32
+- Branch: `parity/duke3d-player-physics-01-horizontal-momentum`
+- Main base: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`
+- Feature head at this archive update: `92ed933028eec7864a250c1ab36756bf2216e4dc`
+
+The reference is the public Atomic Edition v1.5 source release pinned at
+`commercial-game-sources/duke_nukem_3d` commit
+`e75bb067c0d3eba8f716b7781a5c5b6ec93cc2d4`. The consulted behavior includes
+30 Hz player updates, walking/running inputs of 40/80, independent forward and
+sideways input (no diagonal normalization), persistent world-space momentum,
+16.16 friction using the Atomic `RUNNINGSPEED 53200` setting, stronger grounded
+crouch and underwater damping, steroid thrust, and Run/always-run OR semantics.
+No original C source or game assets were copied into the implementation.
+
+The implementation adds fixed-tic horizontal movement state to
+`Duke3DPlayerController`, auto-detects native underwater sector lotag 2 in
+`Duke3DTraversalSystem`, and extends gameplay tests for movement, friction,
+focus loss, diagonal input, Run behavior, native water tags and render-rate
+independence. The work log is
+`doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md`.
+
+**Validation was pending** when this entry was written. CI runs had started for
+the PR head; no build/test pass or full parity claim should be assumed. The
+next implementation slice is Part 1B (vertical movement/jump/gravity) after
+Part 1A has passed its exact-head CI and test review. The shareware 1.0/1.1 DMO
+decoder remains unresolved and is deferred by the user's requested order.
