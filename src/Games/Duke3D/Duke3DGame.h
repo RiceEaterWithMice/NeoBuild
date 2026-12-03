@@ -18,6 +18,7 @@
 #include "Gameplay/Duke3DSaveSystem.h"
 #include "Gameplay/Duke3DSaveSlots.h"
 #include "Gameplay/Duke3DReplaySystem.h"
+#include "Gameplay/Duke3DDmoSystem.h"
 #include "Gameplay/Duke3DSoundBank.h"
 #include <SDK/BuildGame.h>
 
@@ -63,6 +64,11 @@ private:
     void RegisterConsoleCommands();
     void UnregisterConsoleCommands() noexcept;
     void ProcessInput(const BuildInputEvent &event);
+    bool BeginDmoRecording(const std::string &name, std::string *error = nullptr);
+    bool EndDmoRecording(std::string *error = nullptr);
+    bool BeginDmoPlayback(const std::string &path, std::string *error = nullptr);
+    void StopDmoPlayback() noexcept;
+    void UpdateDmoAttract(double deltaSeconds) noexcept;
 
     const BuildGameImports *imports_ = nullptr;
     Duke3DPlayerController player_;
@@ -81,15 +87,23 @@ private:
     Duke3DMapEventSystem mapEvents_;
     Duke3DSaveSystem saveSystem_;
     Duke3DReplaySystem replay_;
+    Duke3DDmoSystem dmo_;
     Duke3DSoundBank sounds_;
     Duke3DHud hud_;
     std::size_t observedKillCount_ = 0;
     std::size_t observedPickupCount_ = 0;
     std::string startingMap_ = "E1L1.MAP";
     std::string pendingDemoName_;
+    std::string pendingDmoName_;
     std::string menuMessage_;
     std::vector<std::int16_t> parentalWallTextures_;
     std::uint8_t difficulty_ = 1;
+    std::uint8_t dmoPreviousDifficulty_ = 1;
+    bool dmoPreviousAlwaysRun_ = false;
+    double attractIdleSeconds_ = 0.0;
+    std::uint8_t attractDemoIndex_ = 0;
+    bool dmoPlaybackActive_ = false;
+    bool dmoFireHeld_ = false;
     Duke3DEdition edition_ = Duke3DEdition::Shareware;
     std::array<std::uint8_t, 768> normalPalette_{};
     bool introPaletteSaved_ = false;
