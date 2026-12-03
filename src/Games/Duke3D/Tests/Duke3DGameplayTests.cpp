@@ -180,7 +180,7 @@ static void TestPlayerMovement()
     BuildSector room;
     room.firstWall = 0;
     room.wallCount = 4;
-    room.ceilingZ = -8192;
+    room.ceilingZ = -32768;
     room.floorZ = 8192;
     world.sectors.push_back(room);
     world.walls = {
@@ -322,12 +322,66 @@ static void TestPlayerMovement()
             "horizontal movement is independent of render frame rate");
 
     player.HandleInput(focusLost);
-    for (int index = 0; index < 80; ++index) tick();
+    player.TeleportTo({ 0.0, 0.0, -2048.0 }, 0, 0);
+    tick();
     const double floorPosition = world.camera.position.z;
+    Require(player.IsGrounded(),
+            "the player settles onto the floor before the jump test");
+
+    // The original jump is a timed sine arc, not a one-frame velocity impulse.
     sendKey(BuildKey::Space, BuildInputEventType::KeyDown);
     tick();
-    Require(world.camera.position.z < floorPosition,
-            "jump input moves the camera upward");
+    sendKey(BuildKey::Space, BuildInputEventType::KeyUp);
+    for (int index = 0; index < 12; ++index) tick();
+    const double jumpHeight = floorPosition - world.camera.position.z;
+    Require(jumpHeight > 5000.0,
+            "the original jump counter drives a multi-tic upward arc after the button is released");
+
+    for (int index = 0; index < 60 && !player.IsGrounded(); ++index) tick();
+    Require(player.IsGrounded() &&
+            std::abs(world.camera.position.z - floorPosition) < 512.0,
+            "jump gravity returns the player to the floor");
+
+    // A ceiling less than 56 BUILD units above the floor blocks jumping.
+    const std::int32_t originalCeiling = world.sectors[0].ceilingZ;
+    world.sectors[0].ceilingZ = world.sectors[0].floorZ - (55 * 256);
+    player.TeleportTo({ 0.0, 0.0, -2048.0 }, 0, 0);
+    tick();
+    const double blockedJumpStart = world.camera.position.z;
+    sendKey(BuildKey::Space, BuildInputEventType::KeyDown);
+    tick();
+    sendKey(BuildKey::Space, BuildInputEventType::KeyUp);
+    for (int index = 0; index < 8; ++index) tick();
+    Require(std::abs(world.camera.position.z - blockedJumpStart) < 512.0,
+            "the original minimum ceiling clearance prevents jumping");
+    world.sectors[0].ceilingZ = originalCeiling;
+
+    // The same jump must produce the same fixed-tic result at different render rates.
+    player.TeleportTo({ 0.0, 0.0, -2048.0 }, 0, 0);
+    tick();
+    sendKey(BuildKey::Space, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 12; ++index) tick();
+    const double thirtyFpsJumpPosition = world.camera.position.z;
+
+    player.TeleportTo({ 0.0, 0.0, -2048.0 }, 0, 0);
+    tick();
+    sendKey(BuildKey::Space, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 24; ++index)
+        player.FixedUpdate(1.0 / 60.0);
+    const double sixtyFpsJumpPosition = world.camera.position.z;
+    Require(std::abs(thirtyFpsJumpPosition - sixtyFpsJumpPosition) < 0.01,
+            "vertical jump and gravity are independent of render frame rate");
+    sendKey(BuildKey::Space, BuildInputEventType::KeyUp);
+
+    // A long fall reaches the original hard-landing state instead of stopping instantly.
+    world.sectors[0].ceilingZ = -100000;
+    player.TeleportTo({ 0.0, 0.0, -90000.0 }, 0, 0);
+    for (int index = 0; index < 70 && !player.IsGrounded(); ++index) tick();
+    Require(player.IsGrounded() && player.GetHardLandingCounter() > 0,
+            "a long fall produces the original hard-landing movement lock");
+    world.sectors[0].ceilingZ = originalCeiling;
+    player.TeleportTo({ 0.0, 0.0, -2048.0 }, 0, 0);
+    for (int index = 0; index < 8; ++index) tick();
 
     player.Damage(12, Duke3DDamageType::Electric);
     Require(player.GetDamageFlashAlpha() > 0.9f && player.GetDamageFlashColor() == 10,
