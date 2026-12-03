@@ -147,6 +147,7 @@ See [Duke3D licensing notes](src/Games/Duke3D/LICENSING.md), [the engine license
 - [Duke3D parity roadmap and agent handoff](doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md) — the implementation order and next task for coding agents.
 - [Duke3D parity audit](doc/DUKE3D_PARITY_AUDIT.md) — current compatibility gaps.
 - [Duke3D port status](src/Games/Duke3D/PORT_STATUS.md) — implemented systems and known limits.
+- [Duke3D player physics work log](doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md) — staged parity work, source-backed movement behavior and next physics parts.
 - [KenBuild module guide](src/Games/KenBuild/README.md) — module-specific build and port notes.
 - [Game module template](src/Examples/GameModuleTemplate/README.md) — starting point for an external game DLL.
 - [Build performance notes](doc/BUILD_PERFORMANCE.md) — CI timing, precompiled headers and compiler-cache findings.
