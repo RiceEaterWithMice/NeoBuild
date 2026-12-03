@@ -136,7 +136,7 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
         });
         console->RegisterCommand("version", "Show the engine version", [console](const BuildConsole::Arguments &)
         {
-            console->AddLog("Build3DX engine runtime - Engine API 3, Game SDK API 5");
+            console->AddLog("NeoBuild BuildEngine - Engine API 3, Game SDK API 6");
         });
         console->RegisterCommand("platform", "Show the target operating system and CPU architecture", [console](const BuildConsole::Arguments &)
         {
