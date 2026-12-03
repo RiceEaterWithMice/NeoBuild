@@ -39,6 +39,7 @@ option(BUILD_ENGINE_ENABLE_SDL2 "Enable the SDL2 window and input backend when S
 option(BUILD_ENGINE_ENABLE_OPENGL_RENDERER "Build the OpenGL 3.3 core renderer backend" ON)
 option(BUILD_ENGINE_ENABLE_IMGUI "Build the Dear ImGui developer overlay" ON)
 option(BUILD_TESTING "Build the engine and game tests" OFF)
+option(BUILD_ENGINE_USE_PCH "Use precompiled headers for large C++ targets" ON)
 option(BUILD_ENGINE_ENABLE_TESTING "Deprecated alias for BUILD_TESTING" OFF)
 if(BUILD_ENGINE_ENABLE_TESTING)
     set(BUILD_TESTING ON)
