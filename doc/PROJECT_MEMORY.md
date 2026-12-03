@@ -192,7 +192,7 @@ unresolved, deferred task.
 - PR #32: https://github.com/RiceEaterWithMice/NeoBuild/pull/32
 - Branch: `parity/duke3d-player-physics-01-horizontal-momentum`
 - Base: main `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`
-- Current head at this memory update: `92ed933028eec7864a250c1ab36756bf2216e4dc`
+- Source head at this memory checkpoint: `f472e686848b2905fa052b46abb35167db1618b5` (the documentation checkpoint follows separately)
 - Scope: Part 1A horizontal acceleration/momentum, 30 Hz update clock,
   walking/running thrust, fixed-point friction, crouch and underwater damping,
   native underwater sector lotag 2, and Run/always-run OR behavior.
@@ -222,3 +222,21 @@ to advance a full 1/30-second interval. The correction is in source commit
 Release and Linux ARM64 Debug passed; remaining Windows/Linux/macOS/BSD jobs
 were pending or in progress. The current draft PR is #32; no full CI pass is
 claimed yet.
+
+
+### Part 1A collision-parameter source review — 2026-12-03
+
+A further pass through the v1.5 `PLAYER.C` source confirmed the exact
+movement and final push-out parameters. The controller now uses ClipMove
+radius 164 and ceiling clearance `4 << 8`, with floor clearance `4 << 8`
+for lotag 1 shallow water and `20 << 8` otherwise. PushMove now uses radius
+128, ceiling `4 << 8` and floor `20 << 8`. Native lotag 2 remains the
+underwater-friction tag; native lotag 1 is explicitly not treated as underwater.
+
+Still missing are the original near-surface shallow-water condition,
+sprite-bridge detection, shrink-based additional friction and the grounded
+knee-weapon crouch-friction case. Exact Build collision and sine-table parity
+also remain outstanding. Source commits for these updates are
+`829279c326ca5dd166f64848353810f98fcc3268` and
+`f472e686848b2905fa052b46abb35167db1618b5`. CI for the latest source
+changes must be checked before declaring Part 1A complete.

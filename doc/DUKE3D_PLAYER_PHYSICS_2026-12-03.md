@@ -76,13 +76,22 @@ header, plus `Duke3DTraversalSystem.cpp`:
   stored momentum.
 - Retains the configured traversal horizontal scale for explicit
   NeoBuild-specific traversal rules.
-- Uses the existing engine `ClipMove` and `PushMove` services for collision.
-  The engine collision implementation is still a floating-point approximation,
-  not a bit-exact port of original Build `clipmove`.
+- Uses the engine `ClipMove` service with the source's 164-unit radius and
+  `4 << 8` ceiling clearance. Normal and underwater movement use
+  `20 << 8` floor clearance; native shallow-water lotag 1 uses `4 << 8`.
+  The source also uses that shorter clearance on sprite bridges, which are not
+  yet recognized here. The shallow-water proximity check is also simplified
+  to the sector tag.
+- Applies the final push-out with the source's 128-unit radius, `4 << 8`
+  ceiling clearance and `20 << 8` floor clearance.
+- The engine collision implementation is still a floating-point approximation,
+  not a bit-exact port of original Build `clipmove`/`pushmove`.
 
 The input rotation currently rounds sine/cosine values for the 2048-angle
 circle. The original uses its integer sine table. Exact table parity remains
-a follow-up rather than being claimed here.
+a follow-up rather than being claimed here. The native shallow-water floor
+clearance currently uses lotag 1 without the original near-surface test, and
+sprite bridges are not detected yet.
 
 ## Tests added
 
@@ -92,7 +101,8 @@ a follow-up rather than being claimed here.
 - forward acceleration at the 30 Hz simulation rate;
 - independent diagonal input without speed normalization;
 - grounded crouch and underwater friction modifiers;
-- native lotag 2 underwater-sector detection and Run/always-run input semantics;
+- native lotag 2 underwater detection, lotag 1 shallow-water distinction and
+  Run/always-run input semantics;
 - momentum continuing after key release and decaying under friction;
 - focus loss clearing held keys without erasing physical momentum;
 - running applying twice the normal input thrust;
@@ -110,11 +120,13 @@ and then advanced only one 60 Hz frame, so no horizontal movement tic elapsed.
 The test was corrected to advance a full 1/30-second interval.
 
 The correction is in source commit
-`2148f13e7ab1120f855d1075249ab240869e7a56`. On its fresh CI run, Linux x64
-Release and Linux ARM64 Debug had passed; the remaining Windows, Linux, macOS
-and BSD jobs were still running or queued when this checkpoint was written.
-Do not mark the increment validated until all expected jobs pass on the final
-PR head. A green unit test does not prove parity against the original executable.
+`2148f13e7ab1120f855d1075249ab240869e7a56`. The subsequent source commits
+`829279c326ca5dd166f64848353810f98fcc3268` and
+`f472e686848b2905fa052b46abb35167db1618b5` corrected shallow-water and
+push-out clearances and added the native lotag 1 distinction test. CI results
+from the earlier source head do not validate these later changes. A fresh
+full-matrix run for the final PR head is still required. A green unit test does
+not prove parity against the original executable.
 
 ## Known gaps deliberately left for later parts
 
@@ -134,7 +146,12 @@ PR head. A green unit test does not prove parity against the original executable
    from the edition-matched CON/runtime data rather than remaining Atomic
    v1.5 constants.
 7. **Exact Build collision:** current engine collision is not bit-exact with
-   original Build fixed-point `clipmove`; geometry parity needs its own work.
+   original Build fixed-point `clipmove`/`pushmove`; geometry parity needs
+   its own work. Sprite-bridge recognition and the original shallow-water
+   near-surface test are still missing.
+8. **Other movement modifiers:** the original applies additional friction
+   while shrunk and has a grounded knee-weapon special case in its crouch
+   friction branch. These remain for a later player-effects/weapon slice.
 
 Do not fill these gaps with arbitrary tuning values or fake behavior. Record
 the reference, implement one behavior, and add a regression test for each

@@ -8,7 +8,7 @@ Last updated: 2026-12-03
 
 - PR #23, the engine-owned DMO / `.D3D` removal / parental-lock follow-up, was merged on 2026-12-03. Merge commit: `63d44f646842f8d971a149bff1f09fc284c449cb`.
 - PR #23 did not make Duke3D 1:1. The CON runtime is still a NeoBuild-specific approximation; player physics, world interactions, actors, renderer, HUD, audio, original saves and multiplayer still have significant parity gaps.
-- The user-directed next workstream starts with player physics, split into small focused parts. Part 1A adds horizontal momentum, 30 Hz movement updates, run/walk thrust and friction; see [DUKE3D_PLAYER_PHYSICS_2026-12-03.md](DUKE3D_PLAYER_PHYSICS_2026-12-03.md). CI exposed an old settings test that advanced only half a 30 Hz movement interval after teleport; that test is corrected to advance 1/30 second. Fresh CI at source commit `2148f13e7ab1120f855d1075249ab240869e7a56` had Linux x64 Release and Linux ARM64 Debug passing, with the rest of the Windows/Linux/macOS/BSD matrix still running or queued.
+- The user-directed next workstream starts with player physics, split into small focused parts. Part 1A adds horizontal momentum, 30 Hz movement updates, run/walk thrust and friction; see [DUKE3D_PLAYER_PHYSICS_2026-12-03.md](DUKE3D_PLAYER_PHYSICS_2026-12-03.md). CI exposed an old settings test that advanced only half a 30 Hz movement interval after teleport; that test is corrected to advance 1/30 second. Further source review corrected the shallow-water `ClipMove` floor clearance and final `PushMove` radius/clearances, and added a lotag 1/2 distinction test. These follow-up changes are in source commits `829279c326ca5dd166f64848353810f98fcc3268` and `f472e686848b2905fa052b46abb35167db1618b5`; the previous partial green results at `2148f13e7ab1120f855d1075249ab240869e7a56` do not validate them. Recheck the final PR head; full matrix validation is pending.
 - The shareware 1.0/1.1 DMO decoder remains unresolved and is deferred while the requested player-physics slices are implemented. The supplied `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` use an early 9-byte header; offset 4 is the episode index, not a version byte. Do not claim those files are supported.
 - The recommended dependency order is: parity harness → DMO/resource/edition compatibility → original CON parser/runtime → player/world/weapon/actor simulation → Build renderer parity → HUD/menu/audio completion → save/load and multiplayer → edition-wide acceptance.
 - Renderer reference capture/test work can proceed alongside CON/gameplay work after the canonical test scenes and world-state interfaces are stable.
@@ -657,3 +657,19 @@ the player implementation. Fresh CI was started at source commit
 Debug had passed at this checkpoint, and other platform jobs were still
 running or queued. Do not mark Part 1A validated until every expected job passes
 at the exact final PR head.
+
+
+### Part 1A collision-parameter follow-up — 2026-12-03
+
+A second comparison with the v1.5 `PLAYER.C` movement calls corrected the
+engine collision parameters used by the new horizontal momentum path:
+
+- `ClipMove`: radius 164, ceiling `4 << 8`; floor `4 << 8` for shallow-water
+  lotag 1 and `20 << 8` otherwise.
+- Final `PushMove`: radius 128, ceiling `4 << 8`, floor `20 << 8`.
+
+The original also selects the short floor clearance for sprite bridges and only
+treats shallow-water sectors as such when the player is near the surface; those
+two details are not yet implemented. The gameplay test now checks that native
+lotag 1 is not classified as underwater, while lotag 2 is. Exact-head CI for
+these latest source changes is pending.

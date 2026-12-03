@@ -48,7 +48,7 @@ The active workstream is documented in
 
 | Part | Scope | Current status |
 |---|---|---|
-| 1A | Horizontal input, momentum, run/walk thrust, friction and 30 Hz simulation | Implemented on `parity/duke3d-player-physics-01-horizontal-momentum`; tests added, build/CI validation pending |
+| 1A | Horizontal input, momentum, run/walk thrust, friction, water modifiers and 30 Hz simulation | Implemented on `parity/duke3d-player-physics-01-horizontal-momentum`; source-based clip/push parameters and tests added; latest exact-head CI pending |
 | 1B | Jump/fall/gravity, landing, ceiling/floor contact and player eye height | Not started |
 | 1C | Wall collision response, stepping, slopes, portals and moving-sector collision | Not started |
 | 1D | Swimming, water transitions, ladders, jetpack and crouch transitions | Not started |
@@ -60,8 +60,11 @@ regression tests. Do not tune constants by feel. Part 1A also recognizes native 
 reference Run/always-run input semantics. The Atomic v1.5 value
 `RUNNINGSPEED 53200` is used by Part 1A as a pinned reference value; it must
 eventually come from the active edition's CON runtime rather than a permanent
-hardcoded default. The current engine `ClipMove`/`PushMove` behavior and
-rounded trigonometry are still approximations.
+hardcoded default. The controller now uses the source's 164-unit ClipMove and 128-unit PushMove
+radii, with the shallow-water/normal floor-clearance distinction. Sprite-bridge
+recognition and the near-surface shallow-water test are still missing. The
+engine `ClipMove`/`PushMove` algorithms and rounded trigonometry remain
+approximations.
 
 The full original CON runtime remains a dependency for map- and actor-specific
 rules, and the shareware 1.0/1.1 DMO decoder remains unresolved. Starting with

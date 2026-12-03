@@ -439,7 +439,7 @@ opened:
 - PR #32: https://github.com/RiceEaterWithMice/NeoBuild/pull/32
 - Branch: `parity/duke3d-player-physics-01-horizontal-momentum`
 - Main base: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`
-- Source code head at this archive checkpoint: `2148f13e7ab1120f855d1075249ab240869e7a56` (the documentation checkpoint follows in a separate commit)
+- Source code head at this archive checkpoint: `f472e686848b2905fa052b46abb35167db1618b5` (the documentation checkpoint follows in a separate commit)
 
 The reference is the public Atomic Edition v1.5 source release pinned at
 `commercial-game-sources/duke_nukem_3d` commit
@@ -479,3 +479,26 @@ The correction is in source commit
 Release and Linux ARM64 Debug passing at the time of this update; the rest of
 the Windows/Linux/macOS/BSD matrix was still in progress or queued. No overall
 green result is claimed. The PR remains a draft pending exact-head CI.
+
+
+### 2026-12-03 — Player collision parameters checked against original source
+
+A further pass through Atomic v1.5 `PLAYER.C` showed that the movement clip
+and final push-out use different radii and that shallow water is not the same
+as underwater:
+
+- The player `clipmove` uses radius 164, ceiling clearance `4 << 8`, and
+  floor clearance `4 << 8` for shallow-water lotag 1 or sprite bridges;
+  otherwise the floor clearance is `20 << 8`.
+- The subsequent `pushmove` uses radius 128, ceiling `4 << 8`, floor
+  `20 << 8`.
+- Underwater lotag 2 changes horizontal friction, but does not select the
+  shallow-water floor clearance.
+
+The controller now reflects those radii and clearances for sectors it can
+identify. Sprite bridges and the source's near-surface test for shallow-water
+sectors are still unimplemented. The tests also check that native lotag 1 is
+not classified as underwater, while lotag 2 is. These changes are on source
+heads `829279c326ca5dd166f64848353810f98fcc3268` and
+`f472e686848b2905fa052b46abb35167db1618b5`. Exact-head CI is pending; no
+full pass is claimed.
