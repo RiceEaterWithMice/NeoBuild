@@ -25,7 +25,7 @@ jobs:
           unzip -Z1 screenshots/dukenukem3d-master.zip > media-output/source-archive-list.txt
           while IFS= read -r entry; do
             case "${entry##*/}" in
-              MENUES.C|GAME.C|PREMAP.C|SOUNDS.C|GAMEDEF.H|SOUNDEFS.H|LOADSAVE.C|USER.CON|DEFS.CON|CONFIG.C)
+              MENUES.C|GAME.C|PREMAP.C|SOUNDS.C|GAMEDEF.H|SOUNDEFS.H|LOADSAVE.C|USER.CON|DEFS.CON|CONFIG.C|ANIMLIB.C|ANIMLIB.H)
                 unzip -p screenshots/dukenukem3d-master.zip "$entry" > "media-output/source/${entry##*/}" || true
                 ;;
             esac
