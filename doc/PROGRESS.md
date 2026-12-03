@@ -462,3 +462,34 @@ The focused fixes are proposed on `fix/fluidsynth-init-and-bsd-arm64` in PR #21:
 - install the missing FreeBSD ARM64 dependencies.
 
 See [FLUIDESYNTH_CI_FIX_2026-12-02.md](FLUIDESYNTH_CI_FIX_2026-12-02.md) for CI run IDs and technical evidence. PR checks must finish on the exact PR head before merge; no green status is claimed here.
+
+
+## Duke3D source parity follow-up checkpoint — 2026-12-02
+
+The user requested the remaining source-level parity gaps be addressed in a new PR and then asked that current work be pushed and all implementation memory saved before proceeding. A stacked follow-up branch was created from PR #22's head and pushed:
+
+- Branch: fix/duke3d-source-parity-followup
+- Starting head: 04f778e3c11f8eeb7359a95ae6929c67cee12db5 (PR #22 menu parity head at branch creation)
+- Checkpoint head before docs: 5c89dea2d9be30b43c41c15d7f62b49e5bc03fd3
+- Primary checkpoint: doc/DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md
+
+Pushed changes so far:
+- Reverted five game manifest templates from API version 5 to 4 to match the observed SDK/loader contract. This remains subject to checking full API-v5 support.
+- Began the original Adult Mode/Parental Lock password flow, with persistent settings, masked 19-character input, submission handling and partial wall-texture substitutions.
+- Added portable dynamic FluidSynth loading for POSIX alongside Windows loading, using Homebrew candidates and an override path on macOS; changed macOS CI to enable it.
+- Removed the armhf FluidSynth development package from Linux ARM32 cross-build CI and configured the dynamic runtime path to avoid the unsatisfied Noble armhf audio package dependency.
+
+CI evidence from PR #22:
+- macOS ARM64 job 143877149172 failed at link time due to unresolved FluidSynth symbols.
+- Linux ARM32 job 143877151864 failed during apt package installation because of unsatisfied libasound2t64:armhf dependencies pulled by the FluidSynth development package.
+- The attempted fixes have been pushed, but no post-fix run or local build/test has been performed. No green status is claimed.
+
+Important defects/unverified work recorded in the checkpoint:
+- Duke3DSettings::ToText() currently has an incorrectly escaped newline literal after the password field; fix before relying on settings persistence.
+- Password setup/change/unlock transitions need to match the original MENUES.C semantics and have dedicated tests; do not permit unverified password replacement.
+- The current module replay system still writes custom D3RP/.D3D, not native .DMO. Older DUKE3D_DEMO_PARITY_2026-12-02.md documentation claims a native engine DMO service, but no BuildDemoSystem exists in the inspected branch tree or search result. Treat those claims as stale until actual code is found.
+- Supplied sample DMO files have version byte 0 at offset 4; original v1.5 Atomic uses version 116, so establish which demo version the samples represent before using them as Atomic v1.5 fixtures.
+- Original ANMLIB source was inspected, but no LOGO.ANM decoder has been implemented.
+- Renderer detail/shadow/viewport/roll behavior remains approximate, not pixel-identical.
+
+Do not mark the follow-up PR ready or merge it. Complete the password state machine/tests, native DMO implementation/fixture validation, ANM decoder and renderer parity work, then validate the exact current head across CI. Full details and source references are in the checkpoint document.
