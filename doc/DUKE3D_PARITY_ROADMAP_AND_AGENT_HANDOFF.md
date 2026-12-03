@@ -56,7 +56,8 @@ The active workstream is documented in
 | Follow-up | Native DMO input must use the same verified movement semantics | Not started; current demo bridge remains separate |
 
 Keep each part in a separate focused change with source-backed behavior and
-regression tests. Do not tune constants by feel. The Atomic v1.5 value
+regression tests. Do not tune constants by feel. Part 1A also recognizes native underwater sector lotag 2 and applies the
+reference Run/always-run input semantics. The Atomic v1.5 value
 `RUNNINGSPEED 53200` is used by Part 1A as a pinned reference value; it must
 eventually come from the active edition's CON runtime rather than a permanent
 hardcoded default. The current engine `ClipMove`/`PushMove` behavior and
