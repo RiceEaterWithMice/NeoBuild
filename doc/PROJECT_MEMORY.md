@@ -182,7 +182,9 @@ SoundFonts are separate assets and are not bundled. When FluidSynth is present w
 Vendor package boundary: `src/ThirdParty/fluidsynth` contains headers and Windows x86/x64 import/runtime libraries, but no Windows ARM binaries and no POSIX libraries. Windows ARM therefore requires a deployment-provided FluidSynth 3 DLL; POSIX build environments must install a development package. Document this limitation instead of implying the vendor package covers ARM or every operating system.
 
 
-## 10. Current Duke3D player physics increment — 2026-12-03
+## 10. Historical Duke3D player physics checkpoint — 2026-12-03
+
+The status in this section is a historical snapshot from before PR #32 completed. Section 11 below records the current merge, validation and Part 1B branch state.
 
 The user directed that new Duke3D parity work start with player physics and be
 split into small increments. This overrides the older roadmap order while the
@@ -240,3 +242,65 @@ also remain outstanding. Source commits for these updates are
 `829279c326ca5dd166f64848353810f98fcc3268` and
 `f472e686848b2905fa052b46abb35167db1618b5`. CI for the latest source
 changes must be checked before declaring Part 1A complete.
+
+## 11. Duke3D player physics — Part 1B vertical movement (2026-12-03)
+
+Part 1A was merged by PR #32 into `main` as
+`f05dc8c4bf551a803957eafb6e0564782c5cdf03` after the exact PR head
+`d31207e74345f74bdd1d2d11ed0f988f8ccdf205` passed all Linux, Windows, BSD
+and macOS checks (including macOS ARM64). All 21 check runs were successful.
+
+Part 1B is on `parity/duke3d-player-physics-02-vertical-movement`, now based
+directly on `main`, and is draft PR #33:
+https://github.com/RiceEaterWithMice/NeoBuild/pull/33
+The original implementation/test checkpoint before the clean-base rebuild is
+`05d710ae3e4dea61cd66d35ec17312da89673798`. The current clean-base branch
+has source/test commit `ac707fd99b8c5a119fafcba273a0bdcd209da86a` followed
+by docs commit `f4dd9a5f023cb720b3bc32e1885c6308921450d0`; later doc refreshes
+follow that. CI must be checked on the current exact PR head, not those
+historical checkpoints.
+
+Normal gravity, jump, floor smoothing, ceiling contact and hard-landing
+movement locking now run on the same 30 Hz player tic as Part 1A. Source values
+include gravity +80 per tic, fall speed cap 6144, ground damping 768,
+jump-counter step 180, counter limit 1280, minimum headroom 56 BUILD units,
+ceiling clearance 4 BUILD units and hard-landing threshold `6144 >> 1` with
+duration `poszv >> 10`. Lotag 1 uses the 34-unit shallow-water floor offset
+and source-style surface easing.
+
+Tests cover a multi-tic tap jump, release continuation, landing, minimum
+ceiling clearance, vertical 30/60 FPS equivalence and a long-fall hard-landing lock that blocks horizontal input
+lock. The prior one-frame jump assertion was incorrect because the original
+jump is a multi-tic sine-counter arc.
+
+No local build or CTest run has been performed. The rebased PR #33 matrix is
+running. Remaining limitations: camera/body Z offsets have not been checked
+with a matched original executable capture; the engine sine table is rounded
+floating-point generated rather than bit-identical; underwater/ladder/jetpack
+still use the previous traversal path; ApplyDmoInput still uses a separate
+direct-movement bridge; fall damage, quick-kill and landing feedback are
+deferred to Part 1E.
+
+Next step after exact-head Part 1B validation is Part 1C: wall collision
+response, stepping, slopes, portals and moving-sector collision. Do not move
+to Part 1D before Part 1C is reviewed. DMO compatibility remains deferred by
+the user's explicit player-physics-first ordering.
+
+### Part 1B CI correction — vertical frame-rate test setup
+
+The first exact-head Part 1B matrix failed the vertical 30/60 FPS comparison
+on Linux ARM64. The test left Space held after the 30 Hz sample, teleported
+and advanced a setup tic, unintentionally starting the 60 Hz jump before its
+measurement. Space KeyUp is now sent before teleport and the setup tic. This
+is a test-only correction, not a controller change. Commit:
+`5c98ced138a7d1ea25a8261dd1efb206d28ef0a7`. CI must rerun on the new head.
+
+### Part 1B source correction — shallow-water hard landings
+
+Atomic `PLAYER.C` sets `hard_landing` only when `psectlotag` is neither 1 nor
+2. The normal vertical branch already excludes lotag 2 by taking the
+underwater path; the new hard-landing condition now also excludes shallow
+water lotag 1. A test performs a long shallow-water fall and asserts that the
+hard-landing counter remains zero. Code commit:
+`830823ca94a79518c303db41c542cb0d57806454`; regression test commit:
+`b07327f32f3c55b0d9089d3de4b34173f09fad31`. Full exact-head CI is still needed.

@@ -502,3 +502,38 @@ not classified as underwater, while lotag 2 is. These changes are on source
 heads `829279c326ca5dd166f64848353810f98fcc3268` and
 `f472e686848b2905fa052b46abb35167db1618b5`. Exact-head CI is pending; no
 full pass is claimed.
+
+### 2026-12-03 — Part 1B vertical physics implementation
+
+Part 1A's lotag test was corrected in commit
+`d31207e74345f74bdd1d2d11ed0f988f8ccdf205`: the custom `water 1` test rule
+must be removed before checking native sector lotag behavior. On that exact
+head Linux, Windows and BSD passed; macOS x64 passed; macOS ARM64 was
+cancelled and explicitly rerun.
+
+Part 1B was started on
+`parity/duke3d-player-physics-02-vertical-movement`, stacked on the corrected
+Part 1A branch. Code checkpoint before docs:
+`d531e3676a454e71cf69c6ab641bd6508c3668cd`. Normal jump/fall simulation now
+runs with the 30 Hz movement accumulator. The implementation uses the
+Atomic v1.5 `PLAYER.C` gravity increment/cap, floor easing, jump counter and
+sine-table arc, ceiling stop, minimum jump clearance and hard-landing
+movement lock. The tests were expanded to check the multi-tic jump trajectory,
+release behavior, landing, insufficient headroom, 30/60 FPS equivalence and
+long-fall hard landing.
+
+No local build or CTest run was available. Part 1B awaits CI on its exact PR
+head. Runtime comparison is still required for camera/body Z offsets and
+sine-table precision. Water/ladder/jetpack traversal, DMO input, fall damage,
+quick-kill, landing feedback and remaining reactions are not part of this
+slice. Next is Part 1C (collision response, stepping, slopes, portals and
+moving-sector collision) only after Part 1B validation.
+
+### 2026-12-03 — Part 1A merged; Part 1B rebased onto main
+
+PR #32 passed all 21 exact-head check runs on `d31207e74345f74bdd1d2d11ed0f988f8ccdf205` and was squash-merged into `main` as
+`f05dc8c4bf551a803957eafb6e0564782c5cdf03`.
+
+Part 1B PR #33 was re-based from its original stacked branch onto the updated `main` so the review diff contains only the vertical slice. The clean-base Part 1B branch is `parity/duke3d-player-physics-02-vertical-movement`; its first commit adds code/tests and the second records docs. New exact-head CI runs must be used for validation; earlier runs on the stacked branch are stale.
+
+The current Part 1B acceptance target remains the same: vertical jump/fall, floor/ceiling contact, minimum clearance, render-rate independence and hard-landing lock. Runtime camera/body offset comparison and the listed Part 1D/1E gaps remain open.

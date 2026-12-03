@@ -39,7 +39,7 @@ Repository: [RiceEaterWithMice/NeoBuild](https://github.com/RiceEaterWithMice/Ne
 
 Default branch: `main`
 
-Main baseline for the player-physics branch: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9` (2026-12-03 UTC). The player-physics work is in a separate feature branch and is not part of main yet.
+Player-physics baseline: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`. Part 1A (horizontal momentum) is merged into `main` at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`; Part 1B (vertical movement) continues on draft PR #33.
 
 Recent merged work:
 
@@ -49,6 +49,7 @@ Recent merged work:
 | #27 | Duke3D menu coverage, Atomic intro, submenu panels and transactional save loading | `4681ec551014e17f296612d732ef311588ac8888` |
 | #29 | Duke3D parity roadmap and agent handoff | `f90b6804f886b443fc1bb410d4d611e02abe4053` |
 | #30 | VS Code workspace, CMake helpers, project/agent guidance and CI source-artifact path correction | `bba4e5ac64f05436d35205936e9e368d30ca61dc` |
+| #32 | Duke3D Part 1A horizontal player momentum, thrust and friction | `f05dc8c4bf551a803957eafb6e0564782c5cdf03` |
 
 Older PR and CI details are preserved in the historical progress/archive documents. Always refresh live GitHub state before relying on any old branch, head SHA, PR status or workflow result.
 

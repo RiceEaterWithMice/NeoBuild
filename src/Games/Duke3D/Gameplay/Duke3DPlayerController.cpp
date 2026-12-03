@@ -20,7 +20,14 @@ constexpr double PlayerFloorClearance = 20.0 * 256.0;
 constexpr double ShallowWaterFloorClearance = 4.0 * 256.0;
 constexpr double PlayerPushMoveRadius = 128.0;
 constexpr double Gravity = 4200.0;
-constexpr double JumpSpeed = 1650.0;
+constexpr std::int64_t PlayerGroundOffset = 40 * 256;
+constexpr std::int64_t PlayerShallowWaterGroundOffset = 34 * 256;
+constexpr std::int64_t PlayerGravityPerTic = 80;
+constexpr std::int64_t PlayerMaximumFallSpeed = 4096 + 2048;
+constexpr std::int64_t PlayerHardLandingMinimumSpeed = 6144 >> 1;
+constexpr std::int64_t PlayerMinimumJumpClearance = 56 * 256;
+constexpr std::int32_t PlayerMaximumJumpCounter = 1024 + 256;
+constexpr std::int32_t PlayerJumpCounterStep = 180;
 constexpr std::uint32_t PlayerClipMask = 0x00010001u;
 constexpr std::int16_t PlayerSpriteStatus = 10;
 constexpr double PlayerPhysicsTicSeconds = 1.0 / 30.0;
@@ -58,9 +65,14 @@ bool Duke3DPlayerController::Initialize(const BuildGameImports &imports)
     imports_ = &imports;
     keysDown_.fill(false);
     verticalSpeed_ = 0.0;
+    verticalVelocity_ = 0;
     horizontalVelocityX_ = 0;
     horizontalVelocityY_ = 0;
     movementTicAccumulator_ = 0.0;
+    jumpingToggle_ = false;
+    jumpingCounter_ = 0;
+    fallingCounter_ = 0;
+    hardLandingCounter_ = 0;
     mouseDeltaX_ = 0;
     mouseDeltaY_ = 0;
     jumpRequested_ = false;
@@ -120,9 +132,14 @@ void Duke3DPlayerController::Shutdown() noexcept
     damageFlashRemaining_ = 0.0;
     lastDamageType_ = Duke3DDamageType::Generic;
     verticalSpeed_ = 0.0;
+    verticalVelocity_ = 0;
     horizontalVelocityX_ = 0;
     horizontalVelocityY_ = 0;
     movementTicAccumulator_ = 0.0;
+    jumpingToggle_ = false;
+    jumpingCounter_ = 0;
+    fallingCounter_ = 0;
+    hardLandingCounter_ = 0;
     selectedInventoryItem_ = Duke3DInventoryItem::Medkit;
     alwaysRun_ = false;
     invertMouse_ = false;
@@ -171,9 +188,14 @@ bool Duke3DPlayerController::Respawn() noexcept
     mouseDeltaY_ = 0;
     jumpRequested_ = false;
     verticalSpeed_ = 0.0;
+    verticalVelocity_ = 0;
     horizontalVelocityX_ = 0;
     horizontalVelocityY_ = 0;
     movementTicAccumulator_ = 0.0;
+    jumpingToggle_ = false;
+    jumpingCounter_ = 0;
+    fallingCounter_ = 0;
+    hardLandingCounter_ = 0;
     grounded_ = false;
     damageFlashRemaining_ = 0.0;
     lastDamageType_ = Duke3DDamageType::Generic;
@@ -229,12 +251,9 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
     while (movementTicAccumulator_ + 1.0e-9 >= PlayerPhysicsTicSeconds)
     {
         UpdateHorizontalMovement(PlayerPhysicsTicSeconds);
+        UpdateVerticalMovement(PlayerPhysicsTicSeconds);
         movementTicAccumulator_ -= PlayerPhysicsTicSeconds;
     }
-
-    // Vertical movement has its own follow-up parity task. Keep its current
-    // time step separate from the new original-rate horizontal simulation.
-    UpdateVerticalMovement(step);
     UpdatePlayerSprite();
 
     imports_->view->SetCamera(imports_->world->camera);
@@ -347,6 +366,16 @@ Duke3DPlayerState &Duke3DPlayerController::GetMutableState() noexcept
     return state_;
 }
 
+bool Duke3DPlayerController::IsGrounded() const noexcept
+{
+    return grounded_;
+}
+
+std::uint8_t Duke3DPlayerController::GetHardLandingCounter() const noexcept
+{
+    return hardLandingCounter_;
+}
+
 void Duke3DPlayerController::Damage(std::int32_t amount, Duke3DDamageType type) noexcept
 {
     if (amount <= 0 || state_.GetHealth() <= 0) return;
@@ -415,10 +444,15 @@ bool Duke3DPlayerController::TeleportTo(const BuildVector3 &position,
     camera.sector = actualSector;
     camera.angle = angle & 2047;
     verticalSpeed_ = 0.0;
+    verticalVelocity_ = 0;
     horizontalVelocityX_ = 0;
     horizontalVelocityY_ = 0;
     movementTicAccumulator_ = 0.0;
     jumpRequested_ = false;
+    jumpingToggle_ = false;
+    jumpingCounter_ = 0;
+    fallingCounter_ = 0;
+    hardLandingCounter_ = 0;
     grounded_ = false;
     UpdatePlayerSprite();
     imports_->view->SetCamera(camera);
@@ -483,6 +517,14 @@ void Duke3DPlayerController::UpdateLook(double deltaSeconds)
 void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
 {
     BuildCamera &camera = imports_->world->camera;
+
+    if (hardLandingCounter_ > 0)
+    {
+        horizontalVelocityX_ = 0;
+        horizontalVelocityY_ = 0;
+        --hardLandingCounter_;
+        return;
+    }
 
     std::int32_t forward = 0;
     std::int32_t sideways = 0;
@@ -587,46 +629,61 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
         static_cast<std::size_t>(camera.sector) >= imports_->world->sectors.size())
         return;
 
+    const BuildSector &sector =
+        imports_->world->sectors[static_cast<std::size_t>(camera.sector)];
     const bool crouched = (IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl)) &&
         !state_.HasJetpackActive() && !underwater_ && !onLadder_;
     const double eyeHeight = crouched ? CrouchedEyeHeight : PlayerEyeHeight;
-    const double clearance = crouched ? CrouchedEyeHeight : VerticalClearance;
+    const double specialClearance = crouched ? CrouchedEyeHeight : VerticalClearance;
     const BuildVerticalRange range = imports_->geometry->GetZRange(
-        camera.position, camera.sector, crouched ? PlayerClipRadius * 0.75 : PlayerClipRadius,
-        PlayerClipMask);
-    const double floorLimit = range.floorZ - eyeHeight;
-    const double ceilingLimit = range.ceilingZ + clearance;
+        camera.position, camera.sector,
+        crouched ? PlayerClipRadius * 0.75 : PlayerClipRadius, PlayerClipMask);
+    const double specialFloorLimit = range.floorZ - eyeHeight;
+    const double specialCeilingLimit = range.ceilingZ + specialClearance;
 
     if (onLadder_ && ladderClimbSpeed_ > 0.0)
     {
-        const bool climbUp = IsDown(BuildKey::W) || IsDown(BuildKey::Up) || IsDown(BuildKey::Space);
+        verticalVelocity_ = 0;
+        jumpingCounter_ = 0;
+        fallingCounter_ = 0;
+        hardLandingCounter_ = 0;
+
+        const bool climbUp = IsDown(BuildKey::W) || IsDown(BuildKey::Up) ||
+            IsDown(BuildKey::Space);
         const bool climbDown = IsDown(BuildKey::S) || IsDown(BuildKey::Down) ||
             IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl);
-        verticalSpeed_ = climbUp == climbDown ? 0.0 : (climbUp ? -ladderClimbSpeed_ : ladderClimbSpeed_);
+        verticalSpeed_ = climbUp == climbDown ? 0.0 :
+            (climbUp ? -ladderClimbSpeed_ : ladderClimbSpeed_);
         camera.position.z += verticalSpeed_ * deltaSeconds;
-        camera.position.z = std::clamp(camera.position.z, ceilingLimit, floorLimit);
-        grounded_ = camera.position.z >= floorLimit;
+        camera.position.z = std::clamp(camera.position.z,
+            specialCeilingLimit, specialFloorLimit);
+        grounded_ = camera.position.z >= specialFloorLimit;
         jumpRequested_ = false;
         return;
     }
 
     if (state_.HasJetpackActive())
     {
+        verticalVelocity_ = 0;
+        jumpingCounter_ = 0;
+        fallingCounter_ = 0;
+        hardLandingCounter_ = 0;
+
         if (IsDown(BuildKey::Space)) verticalSpeed_ = -900.0;
         else if (IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl))
             verticalSpeed_ = 900.0;
         else verticalSpeed_ *= 0.8;
         jumpRequested_ = false;
         camera.position.z += verticalSpeed_ * deltaSeconds;
-        if (camera.position.z >= floorLimit)
+        if (camera.position.z >= specialFloorLimit)
         {
-            camera.position.z = floorLimit;
+            camera.position.z = specialFloorLimit;
             if (verticalSpeed_ > 0.0) verticalSpeed_ = 0.0;
             grounded_ = true;
         } else grounded_ = false;
-        if (camera.position.z < ceilingLimit)
+        if (camera.position.z < specialCeilingLimit)
         {
-            camera.position.z = ceilingLimit;
+            camera.position.z = specialCeilingLimit;
             if (verticalSpeed_ < 0.0) verticalSpeed_ = 0.0;
         }
         return;
@@ -634,53 +691,155 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
 
     if (underwater_)
     {
+        verticalVelocity_ = 0;
+        jumpingCounter_ = 0;
+        fallingCounter_ = 0;
+        hardLandingCounter_ = 0;
+
         if (IsDown(BuildKey::Space)) verticalSpeed_ = -520.0;
         else if (IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl))
             verticalSpeed_ = 520.0;
         else verticalSpeed_ *= std::max(0.0, 1.0 - 3.0 * deltaSeconds);
         verticalSpeed_ += Gravity * gravityScale_ * deltaSeconds;
         camera.position.z += verticalSpeed_ * deltaSeconds;
-        if (camera.position.z >= floorLimit)
+        if (camera.position.z >= specialFloorLimit)
         {
-            camera.position.z = floorLimit;
+            camera.position.z = specialFloorLimit;
             if (verticalSpeed_ > 0.0) verticalSpeed_ = 0.0;
             grounded_ = true;
         } else grounded_ = false;
-        if (camera.position.z < ceilingLimit)
+        if (camera.position.z < specialCeilingLimit)
         {
-            camera.position.z = ceilingLimit;
+            camera.position.z = specialCeilingLimit;
             if (verticalSpeed_ < 0.0) verticalSpeed_ = 0.0;
         }
         jumpRequested_ = false;
         return;
     }
 
-    if (jumpRequested_ && grounded_)
-    {
-        verticalSpeed_ = -JumpSpeed;
-        grounded_ = false;
-    }
-    jumpRequested_ = false;
+    // Duke3D stores vertical velocity in BUILD Z units per player tic.
+    // The original PLAYER.C adds gc + 80; gc is zero in the referenced release.
+    const std::int64_t floorZ = static_cast<std::int64_t>(std::llround(range.floorZ));
+    const std::int64_t ceilingZ = static_cast<std::int64_t>(std::llround(range.ceilingZ));
+    const std::int64_t floorOffset = crouched
+        ? static_cast<std::int64_t>(CrouchedEyeHeight)
+        : (sector.lotag == 1 ? PlayerShallowWaterGroundOffset : PlayerGroundOffset);
+    const std::int64_t floorLimit = floorZ - floorOffset;
+    const std::int64_t ceilingLimit = ceilingZ + static_cast<std::int64_t>(VerticalClearance);
+    std::int64_t playerZ = static_cast<std::int64_t>(std::llround(camera.position.z));
+    const bool jumpDown = IsDown(BuildKey::Space) || jumpRequested_;
+    const bool shallowWater = sector.lotag == 1;
 
-    verticalSpeed_ += Gravity * deltaSeconds;
-    camera.position.z += verticalSpeed_ * deltaSeconds;
-
-    if (camera.position.z >= floorLimit)
+    if (playerZ < floorLimit)
     {
-        camera.position.z = floorLimit;
-        verticalSpeed_ = 0.0;
-        grounded_ = true;
+        const bool snapToSlope = !jumpDown && grounded_ &&
+            (sector.floorFlags & 2u) != 0 &&
+            playerZ >= floorLimit - (16 * 256);
+        if (snapToSlope)
+        {
+            playerZ = floorLimit;
+        } else
+        {
+            grounded_ = false;
+            verticalVelocity_ += PlayerGravityPerTic;
+            if (verticalVelocity_ >= PlayerMaximumFallSpeed)
+                verticalVelocity_ = PlayerMaximumFallSpeed;
+
+            if (verticalVelocity_ > 2400 && fallingCounter_ < 255)
+                ++fallingCounter_;
+        }
     } else
     {
-        grounded_ = false;
+        fallingCounter_ = 0;
+        if (!grounded_ && !shallowWater &&
+            verticalVelocity_ > PlayerHardLandingMinimumSpeed)
+            hardLandingCounter_ = static_cast<std::uint8_t>(
+                std::min<std::int64_t>(255, verticalVelocity_ >> 10));
+
+        grounded_ = true;
+        if (!shallowWater)
+        {
+            std::int64_t correction = ShiftRightArithmetic(floorLimit - playerZ, 1);
+            if (std::abs(correction) < 256)
+                correction = 0;
+            playerZ += correction;
+
+            verticalVelocity_ -= 768;
+            if (verticalVelocity_ < 0)
+                verticalVelocity_ = 0;
+        } else if (jumpingCounter_ == 0)
+        {
+            // The original moves the camera toward the water surface while
+            // keeping it at least 16 BUILD units above the floor.
+            const std::int64_t waterSurfacePosition = floorZ - (floorOffset >> 1);
+            playerZ += ShiftRightArithmetic(waterSurfacePosition - playerZ, 1);
+            if (playerZ > floorZ - (16 * 256))
+            {
+                playerZ = floorZ - (16 * 256);
+                verticalVelocity_ = ShiftRightArithmetic(verticalVelocity_, 1);
+            }
+        }
+
+        if (!jumpDown && jumpingToggle_)
+            jumpingToggle_ = false;
+        else if (jumpDown && !jumpingToggle_ && jumpingCounter_ == 0)
+        {
+            if (floorZ - ceilingZ > PlayerMinimumJumpClearance)
+            {
+                jumpingCounter_ = 1;
+                jumpingToggle_ = true;
+            }
+        }
+
+        if (jumpingCounter_ > 0 && !jumpDown)
+            jumpingToggle_ = false;
     }
 
-    if (camera.position.z < ceilingLimit)
+    if (jumpingCounter_ > 0)
     {
-        camera.position.z = ceilingLimit;
-        if (verticalSpeed_ < 0.0) verticalSpeed_ = 0.0;
+        if (!jumpDown && jumpingToggle_)
+            jumpingToggle_ = false;
+
+        if (jumpingCounter_ < PlayerMaximumJumpCounter)
+        {
+            if (shallowWater && jumpingCounter_ > 768)
+            {
+                jumpingCounter_ = 0;
+                verticalVelocity_ = -512;
+            } else
+            {
+                const std::int32_t sineIndex =
+                    (2048 - 128 + jumpingCounter_) & 2047;
+                const std::int64_t sine =
+                    imports_->world->sineTable[static_cast<std::size_t>(sineIndex)];
+                verticalVelocity_ -= sine / 12;
+                jumpingCounter_ += PlayerJumpCounterStep;
+                grounded_ = false;
+            }
+        } else
+        {
+            jumpingCounter_ = 0;
+            verticalVelocity_ = 0;
+        }
     }
+
+    playerZ += verticalVelocity_;
+    if (playerZ < ceilingLimit)
+    {
+        jumpingCounter_ = 0;
+        if (verticalVelocity_ < 0)
+        {
+            horizontalVelocityX_ = 0;
+            horizontalVelocityY_ = 0;
+        }
+        verticalVelocity_ = 128;
+        playerZ = ceilingLimit;
+    }
+
+    camera.position.z = static_cast<double>(playerZ);
+    jumpRequested_ = false;
 }
+
 
 void Duke3DPlayerController::UpdatePlayerSprite() noexcept
 {

@@ -26,6 +26,8 @@ public:
 
     const Duke3DPlayerState &GetState() const noexcept;
     Duke3DPlayerState &GetMutableState() noexcept;
+    bool IsGrounded() const noexcept;
+    std::uint8_t GetHardLandingCounter() const noexcept;
     void Damage(std::int32_t amount, Duke3DDamageType type = Duke3DDamageType::Generic) noexcept;
     float GetDamageFlashAlpha() const noexcept;
     std::uint8_t GetDamageFlashColor() const noexcept;
@@ -48,12 +50,17 @@ private:
     std::array<bool, static_cast<std::size_t>(BuildKey::Count)> keysDown_{};
     std::int32_t playerSprite_ = -1;
     double verticalSpeed_ = 0.0;
+    std::int64_t verticalVelocity_ = 0;
     std::int64_t horizontalVelocityX_ = 0;
     std::int64_t horizontalVelocityY_ = 0;
     double movementTicAccumulator_ = 0.0;
     std::int32_t mouseDeltaX_ = 0;
     std::int32_t mouseDeltaY_ = 0;
     bool jumpRequested_ = false;
+    bool jumpingToggle_ = false;
+    std::int32_t jumpingCounter_ = 0;
+    std::int32_t fallingCounter_ = 0;
+    std::uint8_t hardLandingCounter_ = 0;
     bool grounded_ = false;
     bool underwater_ = false;
     bool onLadder_ = false;
