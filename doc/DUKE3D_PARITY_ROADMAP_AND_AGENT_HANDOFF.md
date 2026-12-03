@@ -48,8 +48,8 @@ The active workstream is documented in
 
 | Part | Scope | Current status |
 |---|---|---|
-| 1A | Horizontal input, momentum, run/walk thrust, friction, water modifiers and 30 Hz simulation | Implemented on `parity/duke3d-player-physics-01-horizontal-momentum`; Linux, Windows and BSD passed; macOS ARM64 rerun pending |
-| 1B | Jump/fall/gravity, landing, ceiling/floor contact and player eye height | Implemented on `parity/duke3d-player-physics-02-vertical-movement`; stacked on 1A; CI pending |
+| 1A | Horizontal input, momentum, run/walk thrust, friction, water modifiers and 30 Hz simulation | Merged to `main` by PR #32 at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`; all four platform workflow families passed on the exact PR head |
+| 1B | Jump/fall/gravity, landing, ceiling/floor contact and player eye height | Implemented on `parity/duke3d-player-physics-02-vertical-movement`; PR #33 draft based on `main`; rebased-head CI pending |
 | 1C | Wall collision response, stepping, slopes, portals and moving-sector collision | Next after Part 1B exact-head validation |
 | 1D | Swimming, water transitions, ladders, jetpack and crouch transitions | Not started |
 | 1E | Knockback, fall damage, movement locks, death and respawn behavior | Partially started by the hard-landing movement lock in Part 1B; remaining reactions not started |
