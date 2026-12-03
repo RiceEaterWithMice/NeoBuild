@@ -266,6 +266,10 @@ bool Duke3DDmoSystem::BeginRecording(const Duke3DDmoHeader &header,
     header_ = header;
     frames_.clear();
     playbackPosition_ = 0;
+    recordingTickTime_ = 0.0;
+    playbackTickTime_ = 0.0;
+    pendingAngle_ = pendingHorizon_ = pendingForward_ = pendingSideways_ = 0.0;
+    pendingBits_ = 0;
     mode_ = Mode::Recording;
     if (error) error->clear();
     return true;
@@ -298,6 +302,72 @@ bool Duke3DDmoSystem::ReadInput(const std::uint8_t *bytes, std::size_t size,
     input.forward = static_cast<std::int16_t>(ReadU16(bytes + 2));
     input.sideways = static_cast<std::int16_t>(ReadU16(bytes + 4));
     input.bits = ReadU32(bytes + 8);
+    return true;
+}
+
+bool Duke3DDmoSystem::RecordTimeStep(double deltaSeconds,
+                                                const Duke3DDmoInput &sample)
+{
+    if (mode_ != Mode::Recording || !std::isfinite(deltaSeconds) ||
+        deltaSeconds <= 0.0 || frames_.size() >= MaximumFrames)
+        return false;
+
+    constexpr double TicDuration = 1.0 / 26.0;
+    double remaining = std::min(deltaSeconds, 0.5);
+    while (remaining > 0.0)
+    {
+        const double portion = std::min(remaining, TicDuration - recordingTickTime_);
+        pendingAngle_ += static_cast<double>(sample.angle) * portion;
+        pendingHorizon_ += static_cast<double>(sample.horizon) * portion;
+        pendingForward_ += static_cast<double>(sample.forward) * portion;
+        pendingSideways_ += static_cast<double>(sample.sideways) * portion;
+        pendingBits_ |= sample.bits;
+        recordingTickTime_ += portion;
+        remaining -= portion;
+
+        if (recordingTickTime_ + 1.0e-9 >= TicDuration)
+        {
+            Duke3DDmoInput frame;
+            frame.angle = static_cast<std::int8_t>(std::clamp(
+                static_cast<int>(std::lround(pendingAngle_ / TicDuration)), -128, 127));
+            frame.horizon = static_cast<std::int8_t>(std::clamp(
+                static_cast<int>(std::lround(pendingHorizon_ / TicDuration)), -128, 127));
+            frame.forward = static_cast<std::int16_t>(std::clamp(
+                static_cast<int>(std::lround(pendingForward_ / TicDuration)),
+                static_cast<int>(std::numeric_limits<std::int16_t>::min()),
+                static_cast<int>(std::numeric_limits<std::int16_t>::max())));
+            frame.sideways = static_cast<std::int16_t>(std::clamp(
+                static_cast<int>(std::lround(pendingSideways_ / TicDuration)),
+                static_cast<int>(std::numeric_limits<std::int16_t>::min()),
+                static_cast<int>(std::numeric_limits<std::int16_t>::max())));
+            frame.bits = pendingBits_;
+            frames_.push_back(frame);
+            recordingTickTime_ = 0.0;
+            pendingAngle_ = pendingHorizon_ = pendingForward_ = pendingSideways_ = 0.0;
+            pendingBits_ = 0;
+            if (frames_.size() >= MaximumFrames) return false;
+        }
+    }
+    return true;
+}
+
+bool Duke3DDmoSystem::AdvancePlaybackTime(double deltaSeconds,
+                                         Duke3DDmoInput &input) noexcept
+{
+    if (mode_ != Mode::Playback || playbackPosition_ >= frames_.size() ||
+        !std::isfinite(deltaSeconds) || deltaSeconds < 0.0)
+        return false;
+
+    constexpr double TicDuration = 1.0 / 26.0;
+    input = frames_[playbackPosition_];
+    playbackTickTime_ += std::min(deltaSeconds, TicDuration);
+    if (playbackTickTime_ + 1.0e-9 >= TicDuration)
+    {
+        playbackTickTime_ = 0.0;
+        ++playbackPosition_;
+        if (playbackPosition_ >= frames_.size())
+            mode_ = Mode::Idle;
+    }
     return true;
 }
 
@@ -412,6 +482,8 @@ bool Duke3DDmoSystem::BeginPlayback(const std::string &path, std::string *error)
     header_ = std::move(parsedHeader);
     frames_ = std::move(loadedFrames);
     playbackPosition_ = 0;
+    recordingTickTime_ = 0.0;
+    playbackTickTime_ = 0.0;
     mode_ = Mode::Playback;
     if (error) error->clear();
     return true;
@@ -430,6 +502,10 @@ void Duke3DDmoSystem::Stop() noexcept
 {
     frames_.clear();
     playbackPosition_ = 0;
+    recordingTickTime_ = 0.0;
+    playbackTickTime_ = 0.0;
+    pendingAngle_ = pendingHorizon_ = pendingForward_ = pendingSideways_ = 0.0;
+    pendingBits_ = 0;
     mode_ = Mode::Idle;
     header_ = {};
 }
