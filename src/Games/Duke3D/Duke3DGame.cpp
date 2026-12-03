@@ -1153,7 +1153,7 @@ bool Duke3DGame::LoadLogoAnimation() noexcept
         logoAnimation_.GetFrameCount() == 0 ||
         !logoAnimation_.DecodeFrame(0, logoFramePixels_, &error))
     {
-        std::cerr << "Duke3D: LOGO.ANM could not be decoded: " << error << '\\n';
+        std::cerr << "Duke3D: LOGO.ANM could not be decoded: " << error << '\n';
         logoAnimation_.Clear();
         logoFramePixels_.clear();
         logoAnimationPlayed_ = true;
@@ -1203,7 +1203,7 @@ void Duke3DGame::UpdateLogoAnimation(double deltaSeconds) noexcept
     if (!logoAnimation_.DecodeFrame(targetFrame, logoFramePixels_, &error))
     {
         std::cerr << "Duke3D: LOGO.ANM frame " << targetFrame
-                  << " could not be decoded: " << error << '\\n';
+                  << " could not be decoded: " << error << '\n';
         logoAnimationActive_ = false;
         logoFramePixels_.clear();
         menu_.StartIntro();
