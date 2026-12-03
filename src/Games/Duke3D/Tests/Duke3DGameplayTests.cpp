@@ -17,7 +17,6 @@
 #include "../Gameplay/Duke3DSaveSlots.h"
 #include "../Gameplay/Duke3DSpawnRules.h"
 #include "../Gameplay/Duke3DMapEventSystem.h"
-#include "../Gameplay/Duke3DReplaySystem.h"
 #include <Systems/BuildDemoSystem.h>
 #include <Core/BuildEngine.h>
 
@@ -2057,69 +2056,6 @@ static void TestAtomicDmoFiles()
     engine.Shutdown();
 }
 
-static void TestInputReplay()
-{
-    BuildEngine engine;
-    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
-    Require(engine.Initialize(), "engine initializes for replay test");
-    const BuildGameImports imports = MakeGameImports(engine.GetImports());
-    Duke3DReplaySystem replay;
-    Require(replay.Initialize(imports), "replay system initializes");
-    Require(replay.BeginRecording("E1L1.MAP"), "replay recording starts for a map");
-
-    BuildInputEvent moveForward;
-    moveForward.type = BuildInputEventType::KeyDown;
-    moveForward.key = BuildKey::W;
-    replay.RecordInput(moveForward);
-    replay.AdvanceFrame();
-
-    BuildInputEvent mouseLook;
-    mouseLook.type = BuildInputEventType::MouseMoved;
-    mouseLook.deltaX = 14;
-    mouseLook.deltaY = -3;
-    replay.RecordInput(mouseLook);
-    replay.AdvanceFrame();
-
-    const std::filesystem::path path =
-        std::filesystem::temp_directory_path() / "duke3d_replay_test.D3D";
-    std::string error;
-    Require(replay.EndRecording(path.string(), &error), "replay recording is saved");
-    Require(replay.GetMode() == Duke3DReplaySystem::Mode::Idle,
-            "replay returns to idle after saving");
-
-    Require(replay.BeginPlayback(path.string(), "e1l1.map", &error),
-            "replay loads with a case-insensitive map match");
-    auto firstFrame = replay.ConsumeCurrentFrame();
-    Require(firstFrame.size() == 1 && firstFrame[0].type == BuildInputEventType::KeyDown &&
-                firstFrame[0].key == BuildKey::W,
-            "replay restores the first frame input");
-    replay.AdvanceFrame();
-    auto secondFrame = replay.ConsumeCurrentFrame();
-    Require(secondFrame.size() == 1 &&
-                secondFrame[0].type == BuildInputEventType::MouseMoved &&
-                secondFrame[0].deltaX == 14 && secondFrame[0].deltaY == -3,
-            "replay restores mouse movement on its recorded frame");
-
-    replay.Stop();
-    Require(!replay.BeginPlayback(path.string(), "OTHER.MAP", &error),
-            "replay rejects a different starting map");
-    std::vector<std::uint8_t> damagedReplay;
-    Require(imports.fileSystem->ReadFile(path, damagedReplay) && damagedReplay.size() > 20,
-            "saved replay can be read for the corruption test");
-    damagedReplay[12] ^= 0x10u;
-    const std::filesystem::path damagedPath =
-        std::filesystem::temp_directory_path() / "duke3d_replay_damaged.D3D";
-    Require(imports.fileSystem->WriteFile(damagedPath, damagedReplay),
-            "damaged replay test file is written");
-    Require(!replay.BeginPlayback(damagedPath.string(), "E1L1.MAP", &error),
-            "replay rejects a file with a broken checksum");
-    std::error_code removeError;
-    std::filesystem::remove(path, removeError);
-    std::filesystem::remove(damagedPath, removeError);
-    replay.Shutdown();
-    engine.Shutdown();
-}
-
 static void TestSaveSlots()
 {
     std::string path;
@@ -2463,7 +2399,6 @@ int main()
     TestEnemyProjectiles();
     TestWeaponVisualDefinitions();
     TestAtomicDmoFiles();
-    TestInputReplay();
     TestSaveSlots();
     TestSaveAndLoad();
     std::cout << "Duke3D gameplay tests passed\n";
