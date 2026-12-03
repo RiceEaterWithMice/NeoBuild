@@ -270,7 +270,9 @@ Source review corrected an important collision-parameter distinction in the
 normal player path. Atomic v1.5 `PLAYER.C` uses:
 
 - `getzrange` with a 163-unit search distance to determine floor/ceiling hits
-  and detect floor sprites.
+  and detect floor sprites. The player controller now passes 163 for both the
+  horizontal movement classification and vertical floor query, regardless of
+  crouch state.
 - `clipmove` radius 164, ceiling clearance `4 << 8`, and floor clearance
   `4 << 8` for effective shallow-water sectors or sprite bridges, otherwise
   `20 << 8`.
