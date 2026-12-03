@@ -212,9 +212,14 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
         const std::size_t sourceOffset = AnmPaletteOffset +
             index * AnmPaletteEntrySize;
         const std::size_t destinationOffset = index * 3u;
-        palette_[destinationOffset] = source[sourceOffset + 2u];
-        palette_[destinationOffset + 1u] = source[sourceOffset + 1u];
-        palette_[destinationOffset + 2u] = source[sourceOffset];
+        // ANIMLIB exposes RGB values, then MENUES.C shifts each channel to
+        // the six-bit palette range used by the original video hardware.
+        palette_[destinationOffset] = static_cast<std::uint8_t>(
+            source[sourceOffset + 2u] >> 2);
+        palette_[destinationOffset + 1u] = static_cast<std::uint8_t>(
+            source[sourceOffset + 1u] >> 2);
+        palette_[destinationOffset + 2u] = static_cast<std::uint8_t>(
+            source[sourceOffset] >> 2);
     }
 
     source_ = source;
@@ -240,6 +245,11 @@ void BuildAnmAnimation::Clear() noexcept
 bool BuildAnmAnimation::IsLoaded() const noexcept
 {
     return !source_.empty() && !frames_.empty();
+}
+
+std::size_t BuildAnmAnimation::GetPlaybackFrameCount() const noexcept
+{
+    return frames_.empty() ? 0 : frames_.size() - 1;
 }
 
 std::size_t BuildAnmAnimation::GetFrameCount() const noexcept

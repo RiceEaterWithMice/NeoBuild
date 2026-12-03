@@ -20,6 +20,9 @@ public:
     bool Load(const std::vector<std::uint8_t> &source, std::string *error = nullptr);
     void Clear() noexcept;
     bool IsLoaded() const noexcept;
+    // Original ANIMLIB draws records 0 through nRecords - 2; the final
+    // record is reserved for the loop delta and is not shown as a frame.
+    std::size_t GetPlaybackFrameCount() const noexcept;
     std::size_t GetFrameCount() const noexcept;
     std::uint16_t GetFramesPerSecond() const noexcept;
     const std::array<std::uint8_t, 768> &GetPalette() const noexcept;

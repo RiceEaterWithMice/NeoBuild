@@ -209,9 +209,9 @@ static void TestAnmAnimation()
     writeU16(68, 18);
 
     // ANIMLIB stores palette entries as B, G, R, ignored alpha.
-    anm[PaletteOffset + 4] = 30;
-    anm[PaletteOffset + 5] = 20;
-    anm[PaletteOffset + 6] = 10;
+    anm[PaletteOffset + 4] = 120;
+    anm[PaletteOffset + 5] = 80;
+    anm[PaletteOffset + 6] = 40;
     anm[PaletteOffset + 7] = 255;
 
     writeU16(DescriptorOffset, 0);
@@ -236,6 +236,7 @@ static void TestAnmAnimation()
     assert(decoder.Load(anm, &error));
     assert(decoder.IsLoaded());
     assert(decoder.GetFrameCount() == 2);
+    assert(decoder.GetPlaybackFrameCount() == 1);
     assert(decoder.GetFramesPerSecond() == 18);
     assert(decoder.GetPalette()[3] == 10);
     assert(decoder.GetPalette()[4] == 20);
@@ -1315,6 +1316,12 @@ static void TestCaseInsensitiveLookup(BuildEngine &engine, const std::filesystem
     assert(files->ReadFile(root / "DATA" / "NukeLand.Map", bytes) && bytes.size() == 3);
     assert(!files->ReadFile(root / "data" / "missing.map", bytes));
     assert(!files->ReadFile(root / "nodir" / "nukeland.map", bytes));
+    {
+        std::ofstream file(root / "Data" / "REMOVE.ME", std::ios::binary);
+        file.write("test", 4);
+    }
+    assert(files->DeleteFile(root / "data" / "remove.me"));
+    assert(!std::filesystem::exists(root / "Data" / "REMOVE.ME"));
     std::filesystem::remove_all(root, error);
 }
 
