@@ -160,6 +160,8 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
 
         const std::size_t recordDataOffset = pageContentOffset + offsetsBytes;
         const std::size_t recordDataEnd = recordDataOffset + descriptorBytes;
+        if (recordDataEnd > pageOffset + AnmPageStride)
+            return fail("ANM large-page payload overlaps the next page");
         std::size_t accumulatedRecordBytes = 0;
         for (std::size_t recordIndex = 0; recordIndex < pageRecords; ++recordIndex)
         {
