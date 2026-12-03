@@ -1820,6 +1820,39 @@ static void TestAtomicDmoFiles()
     Require(dmo.GetMode() == Duke3DDmoSystem::Mode::Idle,
             "DMO playback returns to idle after the last tic");
 
+    Require(dmo.BeginRecording(header, &error),
+            "Atomic DMO time-sampled recording starts");
+    Duke3DDmoInput fixedRateInput;
+    fixedRateInput.angle = 16;
+    fixedRateInput.horizon = -4;
+    fixedRateInput.forward = 40;
+    fixedRateInput.sideways = -12;
+    fixedRateInput.bits = 1u << 5;
+    for (int index = 0; index < 60; ++index)
+        Require(dmo.RecordTimeStep(1.0 / 60.0, fixedRateInput),
+                "60 Hz engine updates can be accumulated into 26 Hz DMO tics");
+    Require(dmo.GetFrameCount() == 26,
+            "one second of 60 Hz simulation produces exactly 26 original DMO tics");
+    const std::filesystem::path sampledPath =
+        std::filesystem::temp_directory_path() / "duke3d_atomic_sampled.DMO";
+    Require(dmo.EndRecording(sampledPath.string(), &error),
+            "time-sampled DMO recording is written");
+    Require(dmo.BeginPlayback(sampledPath.string(), &error),
+            "time-sampled DMO playback is opened");
+    for (int index = 0; index < 60; ++index)
+    {
+        Duke3DDmoInput input;
+        Require(dmo.AdvancePlaybackTime(1.0 / 60.0, input),
+                "60 Hz playback clock supplies the current 26 Hz DMO tic");
+        Require(input.angle == 16 && input.horizon == -4 &&
+                    input.forward == 40 && input.sideways == -12 &&
+                    input.bits == (1u << 5),
+                "time-sampled playback preserves the current DMO tic until its 26 Hz boundary");
+    }
+    Require(dmo.GetMode() == Duke3DDmoSystem::Mode::Idle &&
+                dmo.GetPlaybackPosition() == 26,
+            "one second of 60 Hz playback consumes exactly 26 DMO tics");
+
     std::vector<std::uint8_t> incompatible = bytes;
     incompatible[4] = 0;
     const std::filesystem::path incompatiblePath =
@@ -1842,6 +1875,7 @@ static void TestAtomicDmoFiles()
     std::filesystem::remove(path, removeError);
     std::filesystem::remove(incompatiblePath, removeError);
     std::filesystem::remove(truncatedPath, removeError);
+    std::filesystem::remove(sampledPath, removeError);
     dmo.Shutdown();
     engine.Shutdown();
 }
