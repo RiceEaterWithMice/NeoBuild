@@ -212,6 +212,33 @@ static void TestPlayerMovement()
     Require(player.GetDamageFlashAlpha() < 0.5f,
             "damage feedback fades over time");
 
+    const auto press = [&player](BuildKey key)
+    {
+        BuildInputEvent event;
+        event.type = BuildInputEventType::KeyDown;
+        event.key = key;
+        player.HandleInput(event);
+    };
+    press(BuildKey::Space);
+    press(BuildKey::PageUp);
+    press(BuildKey::I);
+    press(BuildKey::Home);
+    press(BuildKey::H);
+    press(BuildKey::B);
+    press(BuildKey::K);
+    press(BuildKey::J);
+    press(BuildKey::N);
+    press(BuildKey::Backspace);
+    press(BuildKey::E);
+    press(BuildKey::V);
+    const std::uint32_t dmoActions = player.GetDmoActionBits(true);
+    const std::uint32_t expectedDmoActions =
+        (1u << 0) | (1u << 2) | (1u << 3) | (1u << 13) | (1u << 18) |
+        (1u << 19) | (1u << 20) | (1u << 22) | (1u << 25) | (1u << 27) |
+        (1u << 28) | (1u << 29) | (1u << 30);
+    Require((dmoActions & expectedDmoActions) == expectedDmoActions,
+            "player controls serialize the original DMO action-mask bit positions");
+
     player.Shutdown();
     engine.Shutdown();
 }
@@ -386,6 +413,13 @@ static void TestActorsWeaponsAndPickups()
                 player.GetState().HasKeycard(Duke3DKeycard::Blue) &&
                 player.GetState().HasKeycard(Duke3DKeycard::Yellow),
             "Duke3D access-card palettes select all three keycard colors");
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::Steroids, 1);
+    Require(player.CycleInventoryItem(true) &&
+                player.GetSelectedInventoryItem() == Duke3DInventoryItem::Steroids,
+            "DMO inventory-left action cycles backward through available items");
+    Require(player.CycleInventoryItem(false) &&
+                player.GetSelectedInventoryItem() == Duke3DInventoryItem::Medkit,
+            "DMO inventory-right action cycles forward through available items");
 
     Duke3DWeaponSystem weapons;
     Require(weapons.Initialize(imports, player, actors), "weapon system initializes");
@@ -401,6 +435,17 @@ static void TestActorsWeaponsAndPickups()
             "pistol shot spends one bullet after the built-in battery ammo pickup");
     Require(actors.GetHealth(static_cast<std::size_t>(enemyIndex)) == 20,
             "pistol ray hit damages the registered actor");
+    Require(weapons.GetHudTile() >= 0 && !weapons.IsHolstered(),
+            "weapon viewmodel starts visible");
+    weapons.ToggleHolster();
+    Require(weapons.IsHolstered() && weapons.GetHudTile() == -1,
+            "holster action hides the weapon viewmodel");
+    weapons.ClearFireInput();
+    Require(weapons.IsHolstered(),
+            "clearing held fire input does not undo the holster state");
+    weapons.ToggleHolster();
+    Require(!weapons.IsHolstered() && weapons.GetHudTile() >= 0,
+            "holster action restores the current weapon viewmodel");
 
     Require(actors.ApplyDamage(static_cast<std::size_t>(enemyIndex), 20),
             "actor accepts a final damage hit");
