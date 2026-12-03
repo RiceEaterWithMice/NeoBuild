@@ -528,3 +528,12 @@ sine-table precision. Water/ladder/jetpack traversal, DMO input, fall damage,
 quick-kill, landing feedback and remaining reactions are not part of this
 slice. Next is Part 1C (collision response, stepping, slopes, portals and
 moving-sector collision) only after Part 1B validation.
+
+### 2026-12-03 — Part 1A merged; Part 1B rebased onto main
+
+PR #32 passed all 21 exact-head check runs on `d31207e74345f74bdd1d2d11ed0f988f8ccdf205` and was squash-merged into `main` as
+`f05dc8c4bf551a803957eafb6e0564782c5cdf03`.
+
+Part 1B PR #33 was re-based from its original stacked branch onto the updated `main` so the review diff contains only the vertical slice. The clean-base Part 1B branch is `parity/duke3d-player-physics-02-vertical-movement`; its first commit adds code/tests and the second records docs. New exact-head CI runs must be used for validation; earlier runs on the stacked branch are stale.
+
+The current Part 1B acceptance target remains the same: vertical jump/fall, floor/ceiling contact, minimum clearance, render-rate independence and hard-landing lock. Runtime camera/body offset comparison and the listed Part 1D/1E gaps remain open.
