@@ -342,6 +342,9 @@ filter condition. The generic engine
 ClipMove/PushMove routines ignore floor-aligned sprites as horizontal round
 blockers. Portal step-up and step-down, wall-slide, measurable slope-follow and grounded
 floor-plane re-query tests were added, alongside engine tests for floor sprites.
+The step-down room extends beyond GetZRange's broad neighboring-sector search;
+the player must move clear of the old sector floor before descending to the
+lower destination floor.
 
 Current implementation commits include:
 - `c661fc93123621e832964fca692982a9675c07d6` — player geometry queries
@@ -358,6 +361,7 @@ Current implementation commits include:
 - `aa1731595a34e00a64160ba78282c5da143637f4` — same-tic hard-landing test
 - `67c998a3ba3cc1beca12a469cb36d16ce701d869` — portal step-down and measurable slope tests
 - `b8fddca2ed0aa868ed6fe32d5cccde6d0800af9c` — test floor following after portal crossing on later vertical tics
+- `ad3cfde17a20a9d4ca365f75117ac399bf6b7c3f` — extend the step-down room beyond the neighbor floor query range
 - `d451917db127314330babb8c58490516aeaa32dc` — diagonal wall-slide test
 
 The branch remains unbuilt locally. After PR creation, validate the exact
