@@ -786,6 +786,47 @@ void Duke3DGame::ApplySettings() noexcept
                                settings_.invertMouse, settings_.screenTilting);
 }
 
+void Duke3DGame::ApplyParentalLockToWorld() noexcept
+{
+    if (!imports_ || !imports_->world) return;
+
+    // Atomic's Adult Mode replaces the three interactive wall screens with
+    // blank/broken-screen artwork. Keep the original wall IDs so unlocking
+    // restores the map exactly as it was loaded.
+    constexpr std::int16_t FemalePictureOne = 1280;
+    constexpr std::int16_t FemalePictureTwo = 1289;
+    constexpr std::int16_t FemalePictureThree = 1298;
+    constexpr std::int16_t BlankScreen = 1293;
+    constexpr std::int16_t BrokenScreen = 268;
+
+    auto &walls = imports_->world->walls;
+    if (settings_.parentalLock)
+    {
+        if (parentalWallTextures_.size() != walls.size())
+            parentalWallTextures_.assign(walls.size(), -1);
+        for (std::size_t index = 0; index < walls.size(); ++index)
+        {
+            BuildWall &wall = walls[index];
+            if (wall.texture != FemalePictureOne &&
+                wall.texture != FemalePictureTwo &&
+                wall.texture != FemalePictureThree)
+                continue;
+            if (parentalWallTextures_[index] < 0)
+                parentalWallTextures_[index] = wall.texture;
+            wall.texture = wall.texture == FemalePictureOne ? BlankScreen : BrokenScreen;
+        }
+        return;
+    }
+
+    const std::size_t restoreCount = std::min(walls.size(), parentalWallTextures_.size());
+    for (std::size_t index = 0; index < restoreCount; ++index)
+    {
+        if (parentalWallTextures_[index] >= 0)
+            walls[index].texture = parentalWallTextures_[index];
+    }
+    parentalWallTextures_.clear();
+}
+
 void Duke3DGame::SaveMenuSettings() noexcept
 {
     ApplySettings();
@@ -814,6 +855,8 @@ bool Duke3DGame::LoadStartingMap(const std::string &mapName, std::string *error)
     imports_->view->SetCamera(world.camera);
     PrepareMapSpritesForRendering();
     ApplySettings();
+    parentalWallTextures_.clear();
+    ApplyParentalLockToWorld();
     if (error) error->clear();
     return true;
 }
@@ -946,6 +989,7 @@ void Duke3DGame::OpenMainMenu() noexcept
         world.sectors.clear();
         world.walls.clear();
         world.sprites.clear();
+        parentalWallTextures_.clear();
         world.mapName.clear();
         world.camera = {};
         world.camera.position = { 0.0, 0.0, 0.0 };
@@ -1032,6 +1076,7 @@ void Duke3DGame::Shutdown() noexcept
 
     UnregisterConsoleCommands();
     ShutdownGameplaySystems();
+    parentalWallTextures_.clear();
     episode_.Shutdown();
     replay_.Shutdown();
     sounds_.Shutdown();
@@ -1088,6 +1133,8 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
     // decides what Enter, Escape and the arrow keys do.
     if (menu_.IsOpen())
     {
+        menu_.SetParentalLockState(settings_.parentalLock,
+                                   !settings_.parentalPassword.empty());
         const Duke3DMenuSystem::Action action = menu_.HandleInput(event);
         PlayMenuSounds();
         switch (action)
@@ -1277,8 +1324,33 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
             break;
         case Duke3DMenuSystem::Action::ToggleParentalLock:
             settings_.parentalLock = !settings_.parentalLock;
+            ApplyParentalLockToWorld();
             SaveMenuSettings();
             break;
+        case Duke3DMenuSystem::Action::SubmitParentalPassword:
+        {
+            const std::string password = menu_.GetPasswordInput();
+            if (password.empty())
+            {
+                menuMessage_ = "Enter a password first.";
+            } else if (settings_.parentalPassword.empty() || !settings_.parentalLock)
+            {
+                settings_.parentalPassword = password;
+                menuMessage_ = "Parental password saved.";
+                SaveMenuSettings();
+            } else if (password == settings_.parentalPassword)
+            {
+                settings_.parentalLock = false;
+                ApplyParentalLockToWorld();
+                menuMessage_ = "Adult Mode enabled.";
+                SaveMenuSettings();
+            } else
+            {
+                menuMessage_ = "Incorrect password.";
+            }
+            menu_.FinishPasswordEntry();
+            break;
+        }
         case Duke3DMenuSystem::Action::ToggleRecording:
             if (!sessionStarted_)
             {
