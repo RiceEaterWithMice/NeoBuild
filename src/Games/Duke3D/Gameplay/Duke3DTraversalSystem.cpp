@@ -181,6 +181,15 @@ Duke3DTraversalProfile Duke3DTraversalSystem::Resolve(const BuildSector &sector)
             (iterator->hitag == -1 || iterator->hitag == sector.hitag))
             return iterator->profile;
 
+    // Duke3D uses sector lotag 2 for underwater movement. Keep this native
+    // map behavior available even when no optional traversal file is present.
+    if (sector.lotag == 2)
+    {
+        Duke3DTraversalProfile profile;
+        profile.underwater = true;
+        return profile;
+    }
+
     return {};
 }
 
