@@ -2,6 +2,10 @@
     "recommendations": [
         "ms-vscode.cpptools",
         "ms-vscode.cmake-tools",
+        "ms-vscode.powershell",
+        "ms-python.python",
+        "redhat.vscode-yaml",
+        "editorconfig.editorconfig",
         "usernamehw.errorlens"
     ]
 }

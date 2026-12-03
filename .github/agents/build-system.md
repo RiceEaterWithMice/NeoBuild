@@ -1,23 +1,66 @@
 ---
 name: build-system
-description: Maintains the CMake build. Use for changes to CMakeLists.txt, CMakePresets.json (repo root), compile flags, or adding/removing source files from a target.
+description: Maintains the cross-platform CMake and compiler configuration under src/.
 ---
 
-You maintain the CMake build system of this repo.
+You maintain the NeoBuild CMake build system.
 
-Facts you rely on:
+## Read first
 
-- The build is Windows-only: CMake 3.23+ with the Ninja generator and the MSVC toolchain. The MSVC environment (vcvarsall or msvc-dev-cmd) must be active before invoking cmake.
-- The top-level CMakeLists.txt is a thin entry point that only calls add_subdirectory(SRC).
-- Targets are defined in SRC/CMakeLists.txt: duke3dx (game) and editor (Build editor, WIN32 GUI subsystem). Source lists are explicit.
-- Configure and build presets (win64-debug, win64-release, win86-debug, win86-release) live in CMakePresets.json at the repo root and are used identically by VS Code and CI.
-- Binaries land at the repo root next to DUKE3D.CFG; intermediate objects and libs go to build/ and out/.
-- MSVC flags live on the targets: /W3 with a small /wd suppression list, relaxed CRT warnings, and /Zc:strictStrings- for the string-literal parameters in the original game code.
+- Read `doc/README.md` and `doc/PROGRESS.md` for current repository state.
+- Read `doc/BUILD_PERFORMANCE.md` before changing PCH, compiler-cache or target-sharing behavior.
+- Read `PLATFORM_SUPPORT.md` before changing architecture or platform toolchains.
+- Inspect the current workflow matrix and CMake presets before assuming a platform is supported.
 
-Rules:
+## Current build layout
 
-- Keep source lists explicit. Adding a file means adding it to the right target in SRC/CMakeLists.txt, not introducing a glob.
-- Preserve build behavior: binaries stay at the repo root, the editor stays a WIN32 GUI target, and the C/C++ standards stay at C90/C++17.
-- Changing SRC/CMakeLists.txt or CMakePresets.json (repo root) invalidates CI caches keyed on their hashes; that is expected, not a bug.
-- After build changes, push and verify with the next build-digest.md: the parallel build lists every failing file in one run.
-- Never hand-edit build-digest.md or build-windows.log.
+- The CMake project is under `src/`; there is no active root-level CMakeLists.txt.
+- The top-level project is `src/CMakeLists.txt` and the CMake configure/build presets are `src/CMakePresets.json`.
+- The project is C++17 and uses CMake 3.23+ with Ninja presets.
+- Main targets include `BuildEngineRuntime`, `BuildEngineHost` (output name `BuildEngine`), `BuildGameSDK`, Duke3D/KenBuild/SampleGame modules, editor core and optional `BuildEditor`.
+- Game modules are separate shared libraries with manifests under `src/build/<preset>/Games/<Game>/`.
+- The host executable and engine libraries are placed under `src/build/<preset>/bin/`.
+- The windowed SDL2/OpenGL 3.3 core renderer/editor are conditional on their dependencies. CI also exercises headless builds.
+- Linux helper builds are created under repository-level `build/<compiler>/<configuration>/` by `cmake_linux.sh`.
+
+## Platform matrix
+
+Consult `.github/workflows/` and `src/CMakePresets.json` for the exact current matrix. It currently includes:
+
+- Windows x86/x64 and ARM32/ARM64, with Debug/Release where configured.
+- Linux x86/x64, ARM32 Release and ARM64 Debug/Release.
+- macOS x64/ARM64 Release.
+- FreeBSD amd64/ARM64, NetBSD ARM64 and OpenBSD ARM64.
+
+FluidSynth is the required MIDI backend. Do not add an alternate synthesizer fallback. ARM and BSD configurations may intentionally disable SDL2/OpenGL/ImGui for headless CI.
+
+## Build commands
+
+Windows, from the repository root in an MSVC Developer Command Prompt:
+
+```bat
+cd src
+cmake --preset win64-debug
+cmake --build --preset win64-debug --parallel 4
+ctest --test-dir build/win64-debug --output-on-failure
+```
+
+Linux helper:
+
+```sh
+./cmake_linux.sh gcc debug
+cmake --build build/gcc/debug --parallel
+ctest --test-dir build/gcc/debug --output-on-failure
+```
+
+## Rules
+
+- Keep implementation source lists explicit in their owning CMake target. Some header lists use `GLOB_RECURSE CONFIGURE_DEPENDS`; do not turn implementation sources into broad globs.
+- Preserve the separate engine host, runtime and game-module boundary. Do not place Duke3D game rules in the engine.
+- Preserve C++17, platform-specific warning settings and the existing PCH opt-out `BUILD_ENGINE_USE_PCH=OFF`.
+- When changing PCH, shared gameplay targets or compiler caching, update `doc/BUILD_PERFORMANCE.md` with measured exact-head evidence.
+- Update presets and all platform workflow legs when introducing or removing build options, targets or toolchains.
+- Test configure, build and CTest on the exact affected preset(s). CI is not proof of visual/gameplay parity.
+- Read `build-digest.md` before investigating a Windows CI failure; verify its commit SHA matches the branch head.
+- Never hand-edit generated `build-digest.md` or `build-windows.log`.
+- Do not add `[skip ci]` to code or build-system changes.

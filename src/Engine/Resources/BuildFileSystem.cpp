@@ -112,6 +112,15 @@ bool BuildFileSystem::WriteFile(const std::filesystem::path &path, const std::ve
     return file.good();
 }
 
+bool BuildFileSystem::DeleteFile(const std::filesystem::path &path) const
+{
+    if (!imports_ || !imports_->platform || path.empty()) return false;
+    const std::filesystem::path resolved =
+        BuildMatchExistingCase(imports_->platform->ResolvePath(path));
+    std::error_code error;
+    return std::filesystem::remove(resolved, error) && !error;
+}
+
 bool BuildFileSystem::MountGroupArchive(const std::filesystem::path &path)
 {
     if (!imports_ || !imports_->platform) return false;

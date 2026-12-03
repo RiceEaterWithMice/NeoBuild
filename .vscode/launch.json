@@ -2,36 +2,70 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Duke3DX (x64 debug)",
+            "name": "BuildEngine - Duke3D (x64 Debug)",
             "type": "cppvsdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/duke3dx.exe",
-            "cwd": "${workspaceFolder}",
-            "preLaunchTask": "Build (x64 debug)"
+            "program": "${workspaceFolder}/src/build/win64-debug/bin/BuildEngine.exe",
+            "args": [
+                "--game",
+                "${workspaceFolder}/src/build/win64-debug/Games/Duke3D/game.json"
+            ],
+            "cwd": "${workspaceFolder}/src/build/win64-debug",
+            "preLaunchTask": "Build (x64 debug)",
+            "stopAtEntry": false,
+            "environment": []
         },
         {
-            "name": "Duke3DX (x64 release)",
+            "name": "BuildEngine - Duke3D (x64 Release)",
             "type": "cppvsdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/duke3dx.exe",
-            "cwd": "${workspaceFolder}",
-            "preLaunchTask": "Build (x64 release)"
+            "program": "${workspaceFolder}/src/build/win64-release/bin/BuildEngine.exe",
+            "args": [
+                "--game",
+                "${workspaceFolder}/src/build/win64-release/Games/Duke3D/game.json"
+            ],
+            "cwd": "${workspaceFolder}/src/build/win64-release",
+            "preLaunchTask": "Build (x64 release)",
+            "stopAtEntry": false,
+            "environment": []
         },
         {
-            "name": "Editor (x64 debug)",
+            "name": "BuildEngine - Duke3D (x86 Debug)",
             "type": "cppvsdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/editor.exe",
-            "cwd": "${workspaceFolder}",
-            "preLaunchTask": "Build (x64 debug)"
+            "program": "${workspaceFolder}/src/build/win86-debug/bin/BuildEngine.exe",
+            "args": [
+                "--game",
+                "${workspaceFolder}/src/build/win86-debug/Games/Duke3D/game.json"
+            ],
+            "cwd": "${workspaceFolder}/src/build/win86-debug",
+            "preLaunchTask": "Build (x86 debug)",
+            "stopAtEntry": false,
+            "environment": []
         },
         {
-            "name": "Editor (x64 release)",
+            "name": "BuildEngine - KenBuild (x64 Debug)",
             "type": "cppvsdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/editor.exe",
-            "cwd": "${workspaceFolder}",
-            "preLaunchTask": "Build (x64 release)"
+            "program": "${workspaceFolder}/src/build/win64-debug/bin/BuildEngine.exe",
+            "args": [
+                "--game",
+                "${workspaceFolder}/src/build/win64-debug/Games/KenBuild/game.json"
+            ],
+            "cwd": "${workspaceFolder}/src/build/win64-debug",
+            "preLaunchTask": "Build (x64 debug)",
+            "stopAtEntry": false,
+            "environment": []
+        },
+        {
+            "name": "BuildEditor (x64 Debug)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/src/build/win64-debug/bin/BuildEditor.exe",
+            "cwd": "${workspaceFolder}/src/build/win64-debug",
+            "preLaunchTask": "Build (x64 debug)",
+            "stopAtEntry": false,
+            "environment": []
         }
     ]
 }

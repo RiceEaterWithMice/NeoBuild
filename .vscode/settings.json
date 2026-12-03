@@ -8,26 +8,41 @@
             "path": "${env:windir}\\System32\\cmd.exe",
             "args": [
                 "/k",
-                "call .vscode\\scripts\\devcmd.cmd x64"
+                "call \"${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd\" x64"
             ],
             "icon": "terminal-cmd"
         }
     },
     "terminal.integrated.cwd": "${workspaceFolder}",
-    "terminal.integrated.defaultProfile.windows": "Command Prompt",
+    "terminal.integrated.defaultProfile.windows": "Developer Command Prompt",
     "terminal.integrated.scrollback": 10000,
     "terminal.integrated.enablePersistentSessions": true,
-    "search.exclude": {
-        "**/build": true,
-        "**/out": true
-    },
-    "files.watcherExclude": {
-        "**/build/**": true,
-        "**/out/**": true
-    },
+    "cmake.sourceDirectory": "${workspaceFolder}/src",
+    "cmake.useCMakePresets": "always",
     "cmake.configureOnOpen": false,
+    "cmake.buildBeforeRun": true,
     "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
     "C_Cpp.errorSquiggles": "enabled",
     "C_Cpp.intelliSenseEngine": "default",
-    "editor.formatOnSave": false
+    "editor.formatOnSave": false,
+    "editor.detectIndentation": false,
+    "editor.tabSize": 4,
+    "editor.insertSpaces": true,
+    "files.exclude": {
+        "**/build": true,
+        "**/out": true,
+        "**/.ccache": true
+    },
+    "search.exclude": {
+        "**/build": true,
+        "**/out": true,
+        "**/.ccache": true,
+        "**/ThirdParty/**": true
+    },
+    "files.watcherExclude": {
+        "**/build/**": true,
+        "**/out/**": true,
+        "**/.ccache/**": true,
+        "**/ThirdParty/**": true
+    }
 }

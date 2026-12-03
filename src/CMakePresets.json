@@ -25,7 +25,7 @@
     {
       "name": "win64-debug",
       "inherits": "windows-base",
-      "displayName": "Duke3DX x64 debug",
+      "displayName": "NeoBuild x64 debug",
       "architecture": {
         "value": "x64",
         "strategy": "external"
@@ -37,7 +37,7 @@
     {
       "name": "win64-release",
       "inherits": "windows-base",
-      "displayName": "Duke3DX x64 release",
+      "displayName": "NeoBuild x64 release",
       "architecture": {
         "value": "x64",
         "strategy": "external"
@@ -49,7 +49,7 @@
     {
       "name": "win86-debug",
       "inherits": "windows-base",
-      "displayName": "Duke3DX x86 debug",
+      "displayName": "NeoBuild x86 debug",
       "architecture": {
         "value": "x86",
         "strategy": "external"
@@ -61,7 +61,7 @@
     {
       "name": "win86-release",
       "inherits": "windows-base",
-      "displayName": "Duke3DX x86 release",
+      "displayName": "NeoBuild x86 release",
       "architecture": {
         "value": "x86",
         "strategy": "external"
@@ -84,7 +84,7 @@
     {
       "name": "winarm32-debug",
       "inherits": "windows-arm-base",
-      "displayName": "Duke3DX Windows ARM32 debug",
+      "displayName": "NeoBuild Windows ARM32 debug",
       "architecture": {
         "value": "ARM",
         "strategy": "external"
@@ -96,7 +96,7 @@
     {
       "name": "winarm64-debug",
       "inherits": "windows-arm-base",
-      "displayName": "Duke3DX Windows ARM64 debug",
+      "displayName": "NeoBuild Windows ARM64 debug",
       "architecture": {
         "value": "ARM64",
         "strategy": "external"
@@ -108,7 +108,7 @@
     {
       "name": "winarm32-release",
       "inherits": "windows-arm-base",
-      "displayName": "Duke3DX Windows ARM32 release",
+      "displayName": "NeoBuild Windows ARM32 release",
       "architecture": {
         "value": "ARM",
         "strategy": "external"
@@ -120,7 +120,7 @@
     {
       "name": "winarm64-release",
       "inherits": "windows-arm-base",
-      "displayName": "Duke3DX Windows ARM64 release",
+      "displayName": "NeoBuild Windows ARM64 release",
       "architecture": {
         "value": "ARM64",
         "strategy": "external"
@@ -158,7 +158,7 @@
     {
       "name": "linux-x86-debug",
       "inherits": "linux-x86-cross-base",
-      "displayName": "Duke3DX Linux i686 Debug",
+      "displayName": "NeoBuild Linux i686 Debug",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug"
       }
@@ -166,7 +166,7 @@
     {
       "name": "linux-x86-release",
       "inherits": "linux-x86-cross-base",
-      "displayName": "Duke3DX Linux i686 Release",
+      "displayName": "NeoBuild Linux i686 Release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }
@@ -174,7 +174,7 @@
     {
       "name": "linux-x64-release",
       "inherits": "linux-base",
-      "displayName": "Duke3DX Linux x86_64 Release",
+      "displayName": "NeoBuild Linux x86_64 Release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }
@@ -182,7 +182,7 @@
     {
       "name": "linux-x64-debug",
       "inherits": "linux-base",
-      "displayName": "Duke3DX Linux x86_64 Debug",
+      "displayName": "NeoBuild Linux x86_64 Debug",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug"
       }
@@ -190,7 +190,7 @@
     {
       "name": "linux-arm64-release",
       "inherits": "linux-base",
-      "displayName": "Duke3DX Linux ARM64 Release",
+      "displayName": "NeoBuild Linux ARM64 Release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }
@@ -198,7 +198,7 @@
     {
       "name": "linux-arm64-debug",
       "inherits": "linux-base",
-      "displayName": "Duke3DX Linux ARM64 Debug",
+      "displayName": "NeoBuild Linux ARM64 Debug",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug"
       }
@@ -206,7 +206,7 @@
     {
       "name": "linux-armhf-release",
       "inherits": "linux-base",
-      "displayName": "Duke3DX Linux ARM32 Release",
+      "displayName": "NeoBuild Linux ARM32 Release",
       "toolchainFile": "${sourceDir}/cmake/toolchains/linux-armhf.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
@@ -233,7 +233,7 @@
     {
       "name": "macos-arm64-release",
       "inherits": "macos-base",
-      "displayName": "Duke3DX macOS ARM64 Release",
+      "displayName": "NeoBuild macOS ARM64 Release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }
@@ -241,7 +241,7 @@
     {
       "name": "macos-x64-release",
       "inherits": "macos-base",
-      "displayName": "Duke3DX macOS x64 Release",
+      "displayName": "NeoBuild macOS x64 Release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }

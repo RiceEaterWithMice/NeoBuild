@@ -230,17 +230,12 @@ boundary or planning a commercial release.
   explicit branches while retaining each level's default normal and secret
   destinations.
 
-### Milestone 2.1.0 – input demo recording and playback
+### Historical milestone 2.1.0 – input demo recording (removed 2026-12-03)
 
-- `duke_demo_record <name>` records supported keyboard and mouse input events
-  against fixed-update frame numbers. `duke_demo_stop` writes the demo below
-  `Demos/`, and `duke_demo_play <name>` plays it back on the same starting map.
-- Demo files have a version, event and size limits, map check and checksum.
-  Names are restricted to letters, numbers, underscore and hyphen.
-- Playback can be stopped with F12 or the console. Held player and firing input
-  is cleared when playback ends.
-- This records input, not full game snapshots. It does not guarantee identical
-  results when game data, fixed-update timing or code versions differ.
+The temporary game-local keyboard/mouse `.D3D` replay system described in the
+original milestone was removed. Do not use or restore its commands or file
+format. The current demo path is the engine-owned native single-player DMO
+service described in the current-state note below.
 
 ### Milestone 2.2.0 – content diagnostics
 
@@ -290,8 +285,10 @@ compatibility-tested Duke3D release.
   lets the player select a skill level. Custom map names appear as their own
   choices. The menu uses the original title/menu ART tile numbers where
   available, but it is a new menu system, not a copy of the original code.
-  Attract loops, demo playback from the title screen and full original menu
-  behavior are not implemented.
+  The title screen attempts `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` after
+  45 seconds idle. This is an intentional attract feature; the current codec
+  cannot yet decode the supplied early 1.0/1.1 shareware layout, so successful
+  playback from those files is not established.
 - The pause menu and main menu now share one menu system. Required menu, status-bar,
   number, inventory, keycard and crosshair ART tiles are validated before play.
   The Plutonium Pak badge and weapon-view frames are edition-dependent; a missing
@@ -308,9 +305,14 @@ compatibility-tested Duke3D release.
 - Save version 7 still does not store active projectiles, deployed mines,
   impact effects, player jump momentum, selected inventory slot, script timer
   remainders, firing input or the engine animation clock.
-- Demo files record input events only; they are not original demo-file compatible
-  and do not guarantee deterministic playback across changes. No multiplayer
-  rules, original music or speech are included.
+- The engine owns the current single-player DMO service through
+  `BuildGameImports::demos`. The module commands are `duke_dmo_record`,
+  `duke_dmo_play` and `duke_dmo_stop`; the NeoBuild-only `.D3D` replay
+  system and `Duke3DReplaySystem` were deleted. The current codec's newer
+  single-player header/record implementation does not yet support the early
+  Duke3D 1.0/1.1 shareware DMO layout used by the supplied `DEMO1/2/3.DMO`.
+  Parsing a demo and reproducing original-Build simulation deterministically are
+  separate compatibility requirements. Multiplayer demos are unsupported.
 - The content checker requires the standard palette/table files and either a
   `DUKE3D.SOUNDS` manifest or legacy `USER.CON` sound definitions. It validates
   non-empty decoded image data for map and required module textures, and reports
@@ -342,7 +344,6 @@ file access and module lifetime.
 - `Duke3DSettings` / `Duke3DMenuSystem`: saved player options and main/pause menus.
 - `Duke3DScriptRuntime`: bounded map events and player rewards.
 - `Duke3DSaveSystem` / `Duke3DSaveSlots`: versioned save data, restoration and fixed numbered slots.
-- `Duke3DReplaySystem`: fixed-frame keyboard and mouse input recording/playback.
 - `Duke3DHud`: player information, configured weapon view tiles, messages
   and automap.
 
