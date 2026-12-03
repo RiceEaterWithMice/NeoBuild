@@ -630,8 +630,9 @@ are included. The Atomic v1.5 `RUNNINGSPEED 53200` value is currently pinned
 from its USER.CON reference and must become edition/config driven when CON
 compatibility is implemented.
 
-The gameplay test now covers acceleration, coasting, friction, focus loss,
-run thrust and 30/60 FPS consistency. The code and test have been committed,
+The gameplay test now covers acceleration, unnormalized diagonal movement,
+coasting, normal/crouch/underwater friction, focus loss, run thrust and 30/60
+FPS consistency. The code and test have been committed,
 but no build or test has been observed in this session. Treat validation as
 pending until the exact PR head's CI is checked.
 
