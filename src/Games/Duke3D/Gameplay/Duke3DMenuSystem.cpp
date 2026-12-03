@@ -1109,6 +1109,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     case Screen::Options: heading = "OPTIONS"; break;
     case Screen::Sounds: heading = "SOUNDS"; break;
     case Screen::ParentalLock: heading = "PARENTAL LOCK"; break;
+    case Screen::ParentalPassword: return;
     case Screen::Help:
     case Screen::HowToOrder:
     case Screen::Credits:
