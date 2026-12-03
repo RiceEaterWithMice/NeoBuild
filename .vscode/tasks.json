@@ -10,7 +10,7 @@
                 "/s",
                 "/c",
                 "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
-                "x64",
+                "\"x64\"",
                 "win64-debug",
                 "build"
             ],
@@ -35,7 +35,7 @@
                 "/s",
                 "/c",
                 "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
-                "x64",
+                "\"x64\"",
                 "win64-release",
                 "build"
             ],
@@ -57,7 +57,7 @@
                 "/s",
                 "/c",
                 "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
-                "x86",
+                "\"x86\"",
                 "win86-debug",
                 "build"
             ],
@@ -79,7 +79,7 @@
                 "/s",
                 "/c",
                 "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
-                "x86",
+                "\"x86\"",
                 "win86-release",
                 "build"
             ],
@@ -101,7 +101,7 @@
                 "/s",
                 "/c",
                 "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
-                "x64",
+                "\"x64\"",
                 "win64-debug",
                 "configure"
             ],
@@ -123,7 +123,7 @@
                 "/s",
                 "/c",
                 "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
-                "x64",
+                "\"x64\"",
                 "win64-debug",
                 "clean"
             ],
@@ -145,7 +145,7 @@
                 "/s",
                 "/c",
                 "${workspaceFolder}\\.vscode\\scripts\\devcmd.cmd",
-                "x64",
+                "\"x64\"",
                 "win64-debug",
                 "test"
             ],
