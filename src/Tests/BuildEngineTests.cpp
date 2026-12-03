@@ -1197,6 +1197,15 @@ static void TestGameManifest(const std::filesystem::path &directory)
     assert(parsed.apiVersion == BuildGameApiVersion);
     assert(parsed.module == std::filesystem::path("TestGame.dll"));
     assert(parsed.contentDirectory == std::filesystem::path("Data"));
+    assert(BuildGameManifestData{}.apiVersion == BuildGameApiVersion);
+
+    const auto oldApiPath = directory / "old-api-game.json";
+    {
+        std::ofstream manifest(oldApiPath, std::ios::binary | std::ios::trunc);
+        manifest << "{ \"id\": \"old\", \"name\": \"Old\", "
+                    "\"module\": \"old.dll\", \"apiVersion\": 4 }";
+    }
+    assert(!loader.Load(oldApiPath, parsed, &error));
 
     const auto invalidPath = directory / "invalid-game.json";
     {
