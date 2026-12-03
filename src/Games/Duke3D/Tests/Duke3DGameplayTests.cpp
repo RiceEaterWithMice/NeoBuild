@@ -229,6 +229,43 @@ static void TestPlayerMovement()
     Require(std::abs(world.camera.position.x - settledPosition) < 0.001,
             "ground friction eventually brings the player to rest");
 
+    // Forward and sideways inputs remain independent, so diagonal travel is faster.
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    player.SetMovementOptions(false, 2.0, false, 1);
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double forwardOnlyDistance = world.camera.position.x;
+
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    sendKey(BuildKey::D, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double diagonalDistance = std::hypot(
+        world.camera.position.x, world.camera.position.y);
+    Require(diagonalDistance > forwardOnlyDistance * 1.3,
+            "diagonal movement keeps independent forward and sideways input");
+
+    // Grounded crouching uses the stronger original friction value.
+    player.TeleportTo({ 0.0, 0.0, 2048.0 }, 0, 0);
+    sendKey(BuildKey::LeftControl, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 10; ++index) tick();
+    const double crouchedDistance = world.camera.position.x;
+    Require(crouchedDistance < forwardOnlyDistance,
+            "grounded crouching applies its stronger horizontal friction");
+
+    // Underwater movement uses the original underwater friction modifier.
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+    Duke3DTraversalProfile underwaterProfile;
+    underwaterProfile.underwater = true;
+    player.SetTraversalProfile(underwaterProfile);
+    sendKey(BuildKey::LeftControl, BuildInputEventType::KeyUp);
+    for (int index = 0; index < 10; ++index) tick();
+    const double underwaterDistance = world.camera.position.x;
+    Require(underwaterDistance < forwardOnlyDistance,
+            "underwater movement applies its separate horizontal friction");
+
+    player.SetTraversalProfile(Duke3DTraversalProfile{});
+    sendKey(BuildKey::LeftControl, BuildInputEventType::KeyUp);
+
     // Running doubles input thrust. The comparison starts from the same location.
     player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
     player.SetMovementOptions(false, 2.0, false, 1);
