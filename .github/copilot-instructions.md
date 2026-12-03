@@ -1,67 +1,123 @@
-# Duke3DX — Copilot instructions
+# NeoBuild — Copilot instructions
 
-Duke3DX is a cleanroom reimplementation of the Build engine running the
-original Duke Nukem 3D 1.5 game code with minimal modifications, ported
-to modern C++ and Win32. Windows only. The build is CMake with the Ninja
-generator and the MSVC toolchain; configure and build presets for
-x86/x64 and debug/release live in CMakePresets.json at the repo root.
+NeoBuild is a cross-platform C++17 BUILD-derived engine and host. The
+`BuildEngine` executable loads separate game modules through the versioned
+BuildGame SDK. The repository contains the BuildEngine runtime, optional
+SDL2/OpenGL 3.3 core host backend, editor, KenBuild module, sample module and
+an independently implemented Duke3D module.
 
-## Build
+The original Duke3D source archive has been consulted as a behavioral
+reference. This project is **not clean-room development** and must not be
+described as formally clean-room. Do not copy original game source, CON files,
+maps, graphics, music or sounds into the implementation or repository. Load
+user-owned data at runtime. Review `src/Games/Duke3D/LICENSING.md` before
+making licensing or distribution claims.
 
-    cmake --preset win64-debug
-    cmake --build --preset win64-debug
-    cmake --preset win64-release
-    cmake --preset win86-debug
+## Read before working
 
-- Presets: win64-debug, win64-release, win86-debug, win86-release.
-- The MSVC environment (vcvarsall or msvc-dev-cmd) must be active before
-  invoking cmake; Ninja finds cl.exe through it.
-- Run cmake from the repo root; the top-level CMakeLists.txt defers to SRC.
-- Binaries (duke3dx.exe, editor.exe) land at the repo root next to
-  DUKE3D.CFG; objects and intermediate libs go to build/ and out/.
+1. Read `doc/README.md` and the current handoff in `doc/PROGRESS.md`.
+2. Read `doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md` before Duke3D work.
+3. Read `doc/DUKE3D_PARITY_AUDIT.md` and the relevant subsystem notes.
+4. Check the live branch, open PRs, CI state and source tree. Documentation
+   snapshots are historical and may be stale.
 
-## Layout
+The roadmap defines the dependency order, acceptance criteria and immediate
+Duke3D next task. Keep it current when significant work changes priorities.
 
-- CMakeLists.txt (repo root) — entry point, only calls add_subdirectory(SRC).
-- SRC/CMakeLists.txt — target definitions: duke3dx (game) and editor
-  (Build editor, WIN32 GUI subsystem). Sources are listed explicitly.
-- CMakePresets.json (repo root) — configure and build presets shared by VS Code
-  and CI.
-- SRC/ — all engine and game sources (Build engine + Duke Nukem 3D 1.5
-  game code, GPL).
+## Build layout
 
-## CI
+The top-level CMake project is under `src/`, not the repository root.
+CMake configure/build presets are in `src/CMakePresets.json`.
 
-One workflow builds per push, then a second publishes its results:
+Windows (from the repository root, in a Developer Command Prompt):
 
-- build-windows (ci-windows.yml) — matrix of x86/x64 times debug/release,
-  built with CMake presets under MSVC.
-- publish (ci-publish.yml) — after the build finishes, commits
-  build-digest.md and build-windows.log to the repo root.
+```bat
+cd src
+cmake --preset win64-debug
+cmake --build --preset win64-debug --parallel 4
+ctest --test-dir build/win64-debug --output-on-failure
+```
 
-Working rules:
+Other Windows presets include `win64-release`, `win86-debug`,
+`win86-release`, plus ARM32/ARM64 debug and release presets.
 
-1. Read build-digest.md first: per-leg status, errors, failure context and warning kinds. Open build-windows.log only when the digest trims a context block you need.
-2. Fix every error AND every warning. The build compiles with /W3 and a small suppression list; a change is not done until the digest shows zero warnings.
-3. Never hand-edit build-digest.md or build-windows.log. They are bot outputs regenerated every run.
-4. [skip ci] in a commit message skips all workflows for that commit. Use it only for pushes that cannot affect the build (docs, notes). Never put it on a code push.
-5. Digest files in the repo root can lag the branch head: the publish job also pushes. Match the commit sha printed at the top of build-digest.md against the branch head before diagnosing.
+Linux helper:
 
-## Code style
+```sh
+./cmake_linux.sh gcc debug
+cmake --build build/gcc/debug --parallel
+ctest --test-dir build/gcc/debug --output-on-failure
+```
 
-- No formatter is configured. Keep new code consistent with the
-  surrounding style, and keep formatting changes in their own commit,
-  never mixed into a functional change.
-- Comments: plain English, only where the code is not self-explanatory.
-  No line-by-line noise, no commented-out code left behind.
-- Edits are surgical and behavior-preserving. No drive-by rewrites or
-  style-only refactors of engine code.
+Native Linux, macOS and BSD builds use CMake/Ninja and require the platform
+FluidSynth development package. SDL2 and OpenGL enable the windowed renderer;
+CI also builds headless configurations. Check `.github/workflows/` for the
+current architecture matrix instead of assuming Windows-only support.
 
-## Workflow
+## Output and targets
 
-- Work on a feature branch, open a PR into main, squash merge when CI is
-  green.
-- Commit messages: plain-English bullet lists. One logical change per
-  commit.
-- After pushing, the publish job may push a digest commit on the same
-  branch; rebase on it instead of discarding it.
+- Host: `src/build/<preset>/bin/BuildEngine.exe` on Windows (no suffix on
+  POSIX).
+- Editor: `src/build/<preset>/bin/BuildEditor.exe` when SDL2/OpenGL editor
+  dependencies are available.
+- Duke3D module and manifest:
+  `src/build/<preset>/Games/Duke3D/Duke3DGame.dll` and `game.json`
+  (platform library suffix varies).
+- KenBuild module and manifest:
+  `src/build/<preset>/Games/KenBuild/`.
+
+Launch the Duke3D module through its manifest:
+
+```bat
+BuildEngine.exe --game Games\Duke3D\game.json
+```
+
+The working directory and exact manifest path depend on the selected preset.
+Never point VS Code at the old `duke3dx.exe` layout.
+
+## Engineering rules
+
+- Keep the host/platform services in the engine and game-specific behavior in
+  the game module. Do not add Duke3D-specific rules to BuildEngineRuntime.
+- Keep the implementation object-oriented and responsibility-driven. Avoid
+  compatibility wrappers, anonymous namespace workarounds and legacy global
+  API shims.
+- Do not add mock/fallback game behavior or silently hide missing required
+  assets. Missing required data must produce a useful error.
+- Preserve native `.DMO` as the only Duke3D demo format; do not reintroduce
+  the removed NeoBuild-only `.D3D` replay format.
+- Use the surrounding C++17 style: four-space indentation, `} else {`,
+  pointer/reference spacing such as `char *location`, and plain-English
+  comments that explain intent.
+- Add regression tests for behavior, malformed external data and failure
+  paths. A successful build is not evidence of runtime or original-game
+  parity.
+- Update `doc/PROGRESS.md`, the subsystem notes and the parity roadmap with
+  implementation status, exact test evidence and remaining limitations.
+- Keep changes focused and reviewable. Do not mix drive-by formatting with
+  functional changes.
+
+## Licensing and parity
+
+Do not claim the Duke3D module is 1:1 until the edition-specific parity gates
+in the roadmap are met. Do not claim formal clean-room status. Original game
+data remains separately copyrighted; do not add commercial assets to the
+repository. The project's repository license cannot supersede third-party
+GPL or other license grants.
+
+## Pull requests and CI
+
+- Use a focused branch and open a PR into `main`.
+- Push meaningful checkpoints; do not leave large amounts of work unpushed.
+- Do not wait for CI before continuing independent implementation work, but
+  inspect all exact-head checks before merging.
+- Once every expected job has completed successfully on the exact current PR
+  head and there are no blocking review requests, squash-merge immediately
+  without asking for a second confirmation.
+- Pending, failed, cancelled, skipped, missing or stale jobs are not green.
+  If checks fail, diagnose and fix them, push a new commit and validate that
+  exact new head.
+- Never claim a build, test, runtime check or visual comparison passed unless
+  that exact result was observed.
+- Never hand-edit generated CI outputs such as `build-digest.md` or
+  `build-windows.log`; the workflow publishes those files.

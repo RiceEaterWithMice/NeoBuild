@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(Build3DX VERSION 0.1.0 LANGUAGES CXX)
+project(NeoBuild VERSION 0.1.0 LANGUAGES CXX)
 
 if(APPLE)
 	set(BUILD_ENGINE_RELATIVE_RPATH "@loader_path")

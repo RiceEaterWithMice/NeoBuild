@@ -1,4 +1,4 @@
-# Optional sector movement rules for Duke3DX.
+# Optional sector movement rules for NeoBuild.
 # Match sectors by lotag and hitag. Use -1 to match any hitag.
 #
 # water <lotag> <hitag> <horizontal_speed_scale> <gravity_scale>
