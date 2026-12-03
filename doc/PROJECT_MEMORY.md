@@ -317,8 +317,8 @@ hard-landing counter remains zero. Code commit:
 
 Active branch: `parity/duke3d-player-physics-03-collision-geometry`
 Base commit: Part 1B merge `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`
-Part 1A and Part 1B are merged to `main`. Part 1C code and regression tests
-are committed; the focused PR and exact-head CI are still pending.
+Part 1A and Part 1B are merged to `main`. Part 1C code and regression tests are committed on draft PR #34:
+https://github.com/RiceEaterWithMice/NeoBuild/pull/34. Exact-head CI is running.
 
 Source comparison fixed the normal player collision call chain. Atomic v1.5
 `PLAYER.C` uses `getzrange` at 163 units, then `clipmove` radius 164 with
@@ -329,7 +329,10 @@ ceiling / 20-unit floor `pushmove` is only in a separate early-return branch.
 
 Part 1C adds near-surface lotag-1 classification based on the real sloped
 floor and floor-hit kind, cstat-33 floor sprite bridge detection, and short
-clearance for both water surface and bridge movement. A non-bridge sprite
+clearance for both water surface and bridge movement. Neighbor-sector floor
+smoothing is limited to the available vertical clearance (20 units normally,
+30 near shallow water) so a high portal step cannot raise the player before
+ClipMove checks it. A non-bridge sprite
 floor hit retains shallow-water behavior, matching the original sector-tag
 filter condition. The generic engine
 ClipMove/PushMove routines ignore floor-aligned sprites as horizontal round
@@ -344,6 +347,8 @@ Current implementation commits include:
 - `8e89fba2b63ab005444fa612a729b7a567bce9bb` — water/bridge player tests
 - `4e03c804fe07973bfe7f1219d7b86ce2b69f3959` — non-bridge sprite floor-hit behavior
 - `8c75979f630a626bfc95bf2fc1c93d8b11b7a160` — deep-water and wall-slide tests
+- `ed45fb5165abe71bee6ffbb2e777244d80d8a0ac` — clamp vertical floor following to walkable portal step height
+- `97fc6d5f53901277f614738bc52dbae2c1d67764` — keep step clearance arithmetic in integer BUILD units
 - `d451917db127314330babb8c58490516aeaa32dc` — diagonal wall-slide test
 
 The branch remains unbuilt locally. After PR creation, validate the exact
