@@ -1,6 +1,20 @@
 # Development progress and current handoff
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
+
+## Current Duke3D handoff — 2026-12-03
+
+**Start with [DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md](DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md).** It is the authoritative priority order and contains a ready-to-execute task card for the next coding agent. The older sections below preserve chronological implementation history; branch, PR and CI statements inside those historical entries may have been superseded.
+
+- PR #23, the engine-owned DMO / `.D3D` removal / parental-lock follow-up, was merged on 2026-12-03. Merge commit: `63d44f646842f8d971a149bff1f09fc284c449cb`.
+- PR #23 did not make Duke3D 1:1. The CON runtime is still a NeoBuild-specific approximation; player physics, world interactions, actors, renderer, HUD, audio, original saves and multiplayer still have significant parity gaps.
+- The immediate next implementation task is to support the actual Duke3D 1.0/1.1 shareware demos `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO`. The early format has a 9-byte header; offset 4 is the episode index, not a version byte. The existing engine codec's newer header/record assumptions do not prove compatibility with these files.
+- The recommended dependency order is: parity harness → DMO/resource/edition compatibility → original CON parser/runtime → player/world/weapon/actor simulation → Build renderer parity → HUD/menu/audio completion → save/load and multiplayer → edition-wide acceptance.
+- Renderer reference capture/test work can proceed alongside CON/gameplay work after the canonical test scenes and world-state interfaces are stable.
+- Do not copy original Duke3D source, CON scripts or game assets into the module. This repository's source consultation is not clean-room development; preserve the licensing disclosure and do not overstate dual-licensing rights.
+
+See `DUKE3D_PARITY_AUDIT.md` for the subsystem gap matrix and `DUKE3D_DEMO_PARITY_2026-12-02.md` for engine codec details plus the corrected legacy-format gap.
+
 
 ## Duke3D edition-aware parity follow-up — 2026-12-02
 
