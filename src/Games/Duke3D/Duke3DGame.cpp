@@ -569,7 +569,8 @@ void Duke3DGame::RegisterConsoleCommands()
         "Record input to a named demo: duke_demo_record <name>",
         [this, console](const BuildConsole::Arguments &arguments)
     {
-        if (replay_.GetMode() != Duke3DReplaySystem::Mode::Idle ||
+        if (dmo_.GetMode() != Duke3DDmoSystem::Mode::Idle ||
+            replay_.GetMode() != Duke3DReplaySystem::Mode::Idle ||
             arguments.size() != 1 || !ParseSafeDemoName(arguments[0]) ||
             !replay_.BeginRecording(imports_->world->mapName))
         {
@@ -588,7 +589,20 @@ void Duke3DGame::RegisterConsoleCommands()
             console->AddLog("Usage: duke_demo_stop");
             return;
         }
-        if (replay_.GetMode() == Duke3DReplaySystem::Mode::Recording)
+        if (dmo_.GetMode() == Duke3DDmoSystem::Mode::Recording)
+        {
+            std::string error;
+            if (EndDmoRecording(&error))
+                console->AddLog("Original DMO saved: Demos/" +
+                    (pendingDmoName_.empty() ? std::string("menu_recording") : pendingDmoName_) + ".DMO");
+            else
+                console->AddLog("Could not save DMO: " + error);
+        } else if (dmo_.GetMode() == Duke3DDmoSystem::Mode::Playback)
+        {
+            StopDmoPlayback();
+            OpenMainMenu();
+            console->AddLog("DMO playback stopped");
+        } else if (replay_.GetMode() == Duke3DReplaySystem::Mode::Recording)
         {
             const std::string path = "Demos/" + pendingDemoName_ + ".D3D";
             std::string error;
@@ -611,7 +625,8 @@ void Duke3DGame::RegisterConsoleCommands()
     console->RegisterCommand("duke_demo_play", "Play a named demo: duke_demo_play <name>",
         [this, console](const BuildConsole::Arguments &arguments)
     {
-        if (replay_.GetMode() != Duke3DReplaySystem::Mode::Idle ||
+        if (dmo_.GetMode() != Duke3DDmoSystem::Mode::Idle ||
+            replay_.GetMode() != Duke3DReplaySystem::Mode::Idle ||
             arguments.size() != 1 || !ParseSafeDemoName(arguments[0]))
         {
             console->AddLog("Usage: duke_demo_play <name> (stop the current demo first)");
@@ -623,6 +638,38 @@ void Duke3DGame::RegisterConsoleCommands()
             console->AddLog("Playing demo " + arguments[0]);
         else
             console->AddLog("Could not play demo: " + error);
+    });
+
+    console->RegisterCommand("duke_dmo_record",
+        "Record an original Atomic DMO file: duke_dmo_record <name>",
+        [this, console](const BuildConsole::Arguments &arguments)
+    {
+        std::string error;
+        if (arguments.size() != 1 || !ParseSafeDemoName(arguments[0]) ||
+            !BeginDmoRecording(arguments[0], &error))
+        {
+            console->AddLog("Usage: duke_dmo_record <name> (letters, numbers, _ and - only)");
+            if (!error.empty()) console->AddLog(error);
+            return;
+        }
+        console->AddLog("Recording original DMO " + arguments[0] +
+            "; use duke_demo_stop to finish");
+    });
+
+    console->RegisterCommand("duke_dmo_play",
+        "Play an original Atomic DMO file: duke_dmo_play <name>",
+        [this, console](const BuildConsole::Arguments &arguments)
+    {
+        if (arguments.size() != 1 || !ParseSafeDemoName(arguments[0]))
+        {
+            console->AddLog("Usage: duke_dmo_play <name>");
+            return;
+        }
+        std::string error;
+        if (BeginDmoPlayback("Demos/" + arguments[0] + ".DMO", &error))
+            console->AddLog("Playing original DMO " + arguments[0]);
+        else
+            console->AddLog("Could not play DMO: " + error);
     });
 
     console->RegisterCommand("duke_give_health", "Restore player health: duke_give_health <amount>",
@@ -682,6 +729,8 @@ void Duke3DGame::UnregisterConsoleCommands() noexcept
     imports_->console->UnregisterCommand("duke_demo_record");
     imports_->console->UnregisterCommand("duke_demo_stop");
     imports_->console->UnregisterCommand("duke_demo_play");
+    imports_->console->UnregisterCommand("duke_dmo_record");
+    imports_->console->UnregisterCommand("duke_dmo_play");
     imports_->console->UnregisterCommand("duke_save_slot");
     imports_->console->UnregisterCommand("duke_load_slot");
     imports_->console->UnregisterCommand("duke_status");
