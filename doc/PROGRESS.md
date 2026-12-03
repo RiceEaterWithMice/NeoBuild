@@ -713,10 +713,10 @@ clearance, and overrides the sector's shallow-water tag for vertical movement. T
 sprites as circular horizontal blockers in ClipMove/PushMove.
 
 Gameplay regression coverage has been added for a walkable connected portal,
-an excessive step-up, near-surface lotag-1 portal clearance, deep lotag-1
-normal-clearance behavior, a cstat-33 sprite bridge, diagonal wall contact with
-tangent sliding, sloped-floor following, and a floor plane moved while the
-player is standing on it. Engine
+an excessive step-up, a step-down followed by gravity, near-surface lotag-1
+portal clearance, deep lotag-1 normal-clearance behavior, a cstat-33 sprite
+bridge, diagonal wall contact with tangent sliding, measurable sloped-floor
+traversal, and a floor plane moved while the player is standing on it. Engine
 tests additionally check that a floor-aligned sprite does not block horizontal
 ClipMove or PushMove.
 
