@@ -46,7 +46,7 @@ endif()
 install(TARGETS duke3d_content_check RUNTIME DESTINATION Tools)
 
 add_library(Duke3DGame SHARED ${DUKE3D_SOURCES} ${DUKE3D_HEADERS})
-target_link_libraries(Duke3DGame PRIVATE BuildGameSDK Duke3DGameplay)
+target_link_libraries(Duke3DGame PRIVATE Duke3DGameplay)
 target_compile_features(Duke3DGame PRIVATE cxx_std_17)
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "Duke3D" FILES ${DUKE3D_SOURCES} ${DUKE3D_GAMEPLAY_SOURCES} ${DUKE3D_HEADERS})
 
@@ -95,7 +95,7 @@ if(BUILD_TESTING)
     endif()
 
     add_executable(duke3d_gameplay_tests Tests/Duke3DGameplayTests.cpp)
-    target_link_libraries(duke3d_gameplay_tests PRIVATE Duke3DGameplay BuildEngineRuntime)
+    target_link_libraries(duke3d_gameplay_tests PRIVATE Duke3DGameplay)
     target_compile_features(duke3d_gameplay_tests PRIVATE cxx_std_17)
     target_include_directories(duke3d_gameplay_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     add_test(NAME duke3d_gameplay_tests COMMAND duke3d_gameplay_tests)
