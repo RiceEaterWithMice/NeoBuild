@@ -346,3 +346,21 @@ The existing audio test's early return when the synthesizer was unavailable had 
 FreeBSD ARM64 also lacked `pkgconf` and FluidSynth in its package preparation step. Both dependencies were added.
 
 The work was placed on branch `fix/fluidsynth-init-and-bsd-arm64` for PR #21. The fix is not considered validated until all platform workflow jobs pass on the exact PR head. See [FLUIDESYNTH_CI_FIX_2026-12-02.md](FLUIDESYNTH_CI_FIX_2026-12-02.md) for the detailed failure evidence and workflow run links.
+
+
+## Duke3D source parity follow-up — 2026-12-02
+
+The user requested a new PR implementing the remaining source-level differences identified against the Duke3D v1.5 Atomic Edition source archive: real Parental Lock password entry/unlock; native .DMO recording instead of only the custom .D3D event format; closing the remaining original Build renderer gaps; and native DMO attract/registered-Atomic LOGO.ANM playback.
+
+The work began on a new branch stacked on the then-current PR #22 head:
+- Source branch: fix/duke3d-menu-parity, starting SHA 04f778e3c11f8eeb7359a95ae6929c67cee12db5.
+- Follow-up branch: fix/duke3d-source-parity-followup.
+- Pushed pre-checkpoint code head: 5c89dea2d9be30b43c41c15d7f62b49e5bc03fd3.
+
+The current branch includes an initial parental password/menu/wall-filter implementation, attempted FluidSynth CI repairs for macOS ARM64 and Linux ARM32, and manifest API-version reversions. It is not validated and must not be merged.
+
+The user then interrupted to explicitly request that the current work be pushed and all memory recorded in doc/ before continuing. The implementation notes, exact commit list, CI job IDs and symptoms, source references, discovered code defects, DMO documentation/code discrepancy, and continuation checklist are preserved in doc/DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md. This file is the primary continuation handoff for the follow-up.
+
+Do not treat the old DMO parity note as proof of implementation. The inspected Duke3DReplaySystem.cpp writes custom D3RP replay data; the current branch tree/search did not reveal the claimed engine-owned BuildDemoSystem. The supplied sample DMO files have version byte 0, while the v1.5 Atomic source uses BYTEVERSION == 116; sample provenance needs to be identified. Original ANIMLIB.C/H was inspected for the bounds-checked ANM decoder design, but registered/Atomic LOGO.ANM decoding remains unimplemented.
+
+Validation must happen after fixes on the exact new branch/PR head. No post-fix CI pass or local build/test has been claimed at this point.
