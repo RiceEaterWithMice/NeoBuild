@@ -19,6 +19,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .ccache/freebsd-amd64
+          key: ccache-freebsd-amd64-${{ github.sha }}
+          restore-keys: |
+            ccache-freebsd-amd64-
       - name: configure, build and test on FreeBSD
         uses: vmactions/freebsd-vm@v1
         with:
@@ -26,9 +32,13 @@ jobs:
           arch: x86_64
           cache-after-prepare: true
           prepare: |
-            pkg install -y cmake ninja pkgconf fluidsynth
+            pkg install -y cmake ninja pkgconf fluidsynth ccache
           run: |
+            export CCACHE_DIR="$PWD/.ccache/freebsd-amd64"
+            export CCACHE_BASEDIR="$PWD"
+            ccache --max-size=2G
             cmake -S src -B src/build/freebsd-amd64 -G Ninja \
+              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
               -DCMAKE_BUILD_TYPE=Release \
               -DBUILD_TESTING=ON \
               -DBUILD_ENGINE_ENABLE_SDL2=OFF \
@@ -42,6 +52,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .ccache/freebsd-arm64
+          key: ccache-freebsd-arm64-${{ github.sha }}
+          restore-keys: |
+            ccache-freebsd-arm64-
       - name: configure, build and test on FreeBSD ARM64
         uses: vmactions/freebsd-vm@v1
         with:
@@ -49,9 +65,13 @@ jobs:
           arch: aarch64
           cache-after-prepare: true
           prepare: |
-            pkg install -y cmake ninja pkgconf fluidsynth
+            pkg install -y cmake ninja pkgconf fluidsynth ccache
           run: |
+            export CCACHE_DIR="$PWD/.ccache/freebsd-arm64"
+            export CCACHE_BASEDIR="$PWD"
+            ccache --max-size=2G
             cmake -S src -B src/build/freebsd-arm64 -G Ninja \
+              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
               -DCMAKE_BUILD_TYPE=Release \
               -DBUILD_TESTING=ON \
               -DBUILD_ENGINE_ENABLE_SDL2=OFF \
