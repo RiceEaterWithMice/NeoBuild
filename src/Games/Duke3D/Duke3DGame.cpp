@@ -408,6 +408,12 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
         imports_ = nullptr;
         return false;
     }
+    if (!dmo_.Initialize(imports))
+    {
+        replay_.Shutdown();
+        imports_ = nullptr;
+        return false;
+    }
     imports.world->Reset();
 
     std::string resourceError;
