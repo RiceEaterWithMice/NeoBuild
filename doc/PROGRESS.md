@@ -671,5 +671,7 @@ engine collision parameters used by the new horizontal momentum path:
 The original also selects the short floor clearance for sprite bridges and only
 treats shallow-water sectors as such when the player is near the surface; those
 two details are not yet implemented. The gameplay test now checks that native
-lotag 1 is not classified as underwater, while lotag 2 is. Exact-head CI for
-these latest source changes is pending.
+lotag 1 is not classified as underwater, while lotag 2 is. The implementation
+source checkpoint is `f472e686848b2905fa052b46abb35167db1618b5`; the consolidated
+documentation checkpoint was `9608a407ad27e17949565e4fb61bba59da736029`.
+Exact-head CI after these latest source and documentation updates is pending.
