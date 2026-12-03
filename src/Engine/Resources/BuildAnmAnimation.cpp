@@ -57,8 +57,10 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
         return SetError(error, message);
     };
 
-    if (source.size() < AnmDefaultPageOffset)
-        return fail("ANM file is shorter than its fixed header, palette and page table");
+    constexpr std::size_t MaximumAnmFileSize = 16u * 1024u * 1024u;
+    if (source.size() < AnmDefaultPageOffset ||
+        source.size() > MaximumAnmFileSize)
+        return fail("ANM file is outside the supported 16 MiB size limit");
 
     if (source[0] != 'L' || source[1] != 'P' || source[2] != 'F' || source[3] != ' ')
         return fail("ANM file has an invalid LPF signature");
@@ -149,6 +151,8 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
             return fail("ANM page header does not match its descriptor table entry");
 
         const std::size_t offsetsBytes = static_cast<std::size_t>(pageRecords) * 2u;
+        if (offsetsBytes + descriptorBytes > AnmPageStride - AnmPageHeaderSize)
+            return fail("ANM large-page payload crosses its 64 KiB page boundary");
         const std::size_t pageContentOffset = pageOffset + AnmPageHeaderSize;
         if (offsetsBytes > source.size() - pageContentOffset ||
             descriptorBytes > source.size() - pageContentOffset - offsetsBytes)
