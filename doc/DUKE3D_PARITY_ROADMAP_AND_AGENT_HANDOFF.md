@@ -35,6 +35,37 @@ Then inspect the live code and tests. At minimum, refresh the current `main` SHA
 - **Documentation is part of the change.** Update this roadmap, `doc/PROGRESS.md`, and the relevant subsystem document when behavior, test coverage, limitations or priorities change. Keep historic notes but label them as historical when superseded.
 - **A green CI run is necessary, not sufficient.** Automated tests do not prove pixel, timing, audio or deterministic simulation parity. A 1:1 claim requires original-game comparisons and edition-wide runtime evidence.
 
+## User-directed player physics execution order — 2026-12-03
+
+The user explicitly requested that the next parity implementation work start
+with player physics, divided into small parts to keep each change reviewable.
+This temporarily overrides the older task order below, which listed early
+shareware DMO decoding as the immediate next implementation task. The DMO
+format gap is still real; it is deferred, not considered fixed.
+
+The active workstream is documented in
+[`DUKE3D_PLAYER_PHYSICS_2026-12-03.md`](DUKE3D_PLAYER_PHYSICS_2026-12-03.md).
+
+| Part | Scope | Current status |
+|---|---|---|
+| 1A | Horizontal input, momentum, run/walk thrust, friction and 30 Hz simulation | Implemented on `parity/duke3d-player-physics-01-horizontal-momentum`; tests added, build/CI validation pending |
+| 1B | Jump/fall/gravity, landing, ceiling/floor contact and player eye height | Not started |
+| 1C | Wall collision response, stepping, slopes, portals and moving-sector collision | Not started |
+| 1D | Swimming, water transitions, ladders, jetpack and crouch transitions | Not started |
+| 1E | Knockback, hard landing, movement locks, death and respawn behavior | Not started |
+| Follow-up | Native DMO input must use the same verified movement semantics | Not started; current demo bridge remains separate |
+
+Keep each part in a separate focused change with source-backed behavior and
+regression tests. Do not tune constants by feel. The Atomic v1.5 value
+`RUNNINGSPEED 53200` is used by Part 1A as a pinned reference value; it must
+eventually come from the active edition's CON runtime rather than a permanent
+hardcoded default. The current engine `ClipMove`/`PushMove` behavior and
+rounded trigonometry are still approximations.
+
+The full original CON runtime remains a dependency for map- and actor-specific
+rules, and the shareware 1.0/1.1 DMO decoder remains unresolved. Starting with
+the independent horizontal movement slice does not change either limitation.
+
 ## Dependency order at a glance
 
 ```text
@@ -88,9 +119,9 @@ Renderer groundwork and matched capture tooling can proceed in parallel with CON
 - Each known discrepancy has a reference, reproduction steps and a named subsystem.
 - The parity audit links to the test/capture proving any item marked as tested.
 
-## Priority 1 — Fix DMO generation compatibility and edition/resource correctness
+## Priority 1 — Fix DMO generation compatibility and edition/resource correctness (deferred during player-physics work)
 
-**Immediate next implementation task**
+**Deferred implementation task while the user-directed player-physics workstream is active.**
 
 The supplied shareware data **does include** `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO`. The current engine codec does not yet demonstrate compatibility with these early shareware demos. This is a genuine compatibility gap, not a missing-asset issue.
 
