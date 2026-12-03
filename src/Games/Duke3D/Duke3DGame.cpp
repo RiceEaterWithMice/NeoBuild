@@ -1057,7 +1057,7 @@ bool Duke3DGame::LoadLogoAnimation()
 
     std::string error;
     if (!logoAnimation_.Load(data, &error) ||
-        logoAnimation_.GetFrameCount() == 0 ||
+        logoAnimation_.GetPlaybackFrameCount() == 0 ||
         !logoAnimation_.DecodeFrame(0, logoFramePixels_, &error))
     {
         std::cerr << "Duke3D: LOGO.ANM could not be decoded: " << error << '\n';
@@ -1083,10 +1083,9 @@ void Duke3DGame::UpdateLogoAnimation(double deltaSeconds)
 
     const std::uint16_t frameRate = std::max<std::uint16_t>(
         logoAnimation_.GetFramesPerSecond(), 1);
-    const std::size_t recordCount = logoAnimation_.GetFrameCount();
     // MENUES.C loops i from 1 to nRecords - 1. ANIM_DrawFrame(i) decodes
     // record i - 1, so the final record is never shown as a normal frame.
-    const std::size_t frameCount = recordCount > 1 ? recordCount - 1 : recordCount;
+    const std::size_t frameCount = logoAnimation_.GetPlaybackFrameCount();
     if (frameCount == 0)
     {
         logoAnimationActive_ = false;
