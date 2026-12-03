@@ -542,8 +542,10 @@ static void TestPlayerCollisionAndGeometry()
     for (int index = 0; index < 16 && world.camera.sector == 0; ++index) tick();
     Require(world.camera.sector == 1,
             "player crosses a connected portal with a walkable floor step");
+    // Vertical movement runs before horizontal portal crossing in the original tic.
+    for (int index = 0; index < 8; ++index) tick();
     Require(world.camera.position.z < -2048.0,
-            "player height follows the raised sector floor boundary");
+            "player height follows the raised sector floor after entering the portal");
     bool playerSpriteMoved = false;
     for (const BuildSprite &sprite : world.sprites)
         if (sprite.status == 10 && sprite.sector == 1)
