@@ -301,6 +301,7 @@ int main(int argc, char **argv)
 {
     bool useLegacyUserCon = false;
     bool sharewareEdition = false;
+    bool atomicEdition = false;
     bool logoAnm = false;
     if (argc < 2 || argc > 5)
     {
@@ -315,6 +316,8 @@ int main(int argc, char **argv)
             useLegacyUserCon = true;
         else if (option == "--shareware-edition")
             sharewareEdition = true;
+        else if (option == "--atomic-edition")
+            atomicEdition = true;
         else if (option == "--logo-anm")
             logoAnm = true;
         else
@@ -346,7 +349,7 @@ int main(int argc, char **argv)
         !WriteLookupFixture(contentPath / "LOOKUP.DAT") ||
         !WriteSoundFixture(contentPath / "SMOKE.WAV") ||
         !WriteMidiFixture(contentPath / "SMOKE.MID") ||
-        !WriteRequiredManifests(contentPath, useLegacyUserCon, sharewareEdition) ||
+        !WriteRequiredManifests(contentPath, useLegacyUserCon, sharewareEdition, atomicEdition) ||
         (logoAnm && !WriteLogoAnmFixture(contentPath / "LOGO.ANM")) ||
         !WriteMapFixture(contentPath) ||
         !WriteManifest(manifestPath, modulePath, contentDirectory))
