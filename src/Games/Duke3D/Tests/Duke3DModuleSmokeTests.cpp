@@ -213,11 +213,13 @@ bool WriteLogoAnmFixture(const std::filesystem::path &path)
 }
 
 bool WriteRequiredManifests(const std::filesystem::path &directory,
-                            bool useLegacyUserCon, bool sharewareEdition)
+                            bool useLegacyUserCon, bool sharewareEdition,
+                            bool atomicEdition)
 {
     std::ofstream edition(directory / "DUKE3D.EDITION", std::ios::trunc);
     if (!edition) return false;
-    edition << (sharewareEdition ? "shareware\n" : "registered\n");
+    edition << (sharewareEdition ? "shareware\n" :
+        (atomicEdition ? "atomic\n" : "registered\n"));
     if (!edition.good()) return false;
 
     if (useLegacyUserCon)
@@ -307,7 +309,8 @@ int main(int argc, char **argv)
     if (argc < 2 || argc > 5)
     {
         std::cerr << "Usage: duke3d_module_smoke_tests <Duke3DGame-module> "
-                     "[--legacy-user-con] [--shareware-edition]\n";
+                     "[--legacy-user-con] [--shareware-edition] "
+                     "[--atomic-edition] [--logo-anm]\n";
         return 2;
     }
     for (int index = 2; index < argc; ++index)
