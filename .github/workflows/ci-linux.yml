@@ -17,6 +17,10 @@ jobs:
   build:
     name: linux-${{ matrix.arch }}-${{ matrix.config }}
     runs-on: ${{ matrix.runner }}
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache/linux-${{ matrix.arch }}-${{ matrix.config }}
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_SLOPPINESS: pch_defines,time_macros
     strategy:
       fail-fast: false
       matrix:
