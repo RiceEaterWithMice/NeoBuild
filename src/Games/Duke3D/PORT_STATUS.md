@@ -279,9 +279,9 @@ This is a functional development port foundation, not a complete or
 compatibility-tested Duke3D release.
 
 - Player physics is being ported in bounded source-referenced increments.
-  Horizontal momentum and the normal 30 Hz jump/fall loop are implemented on
-  feature branches; they are not yet a complete or runtime-verified physics
-  replacement. Vertical camera offsets, the generated sine table, shallow-water
+  Horizontal momentum is merged into `main`; the normal 30 Hz jump/fall loop
+  is under validation in draft PR #33. This is not yet a complete or
+  runtime-verified physics replacement. Vertical camera offsets, the generated sine table, shallow-water
   proximity, special traversal, fall damage and other player reactions remain
   open. See `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` for branch/CI state.
 
