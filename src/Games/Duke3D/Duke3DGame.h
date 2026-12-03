@@ -73,6 +73,7 @@ private:
     void UpdateDmoAttract(double deltaSeconds) noexcept;
     bool LoadLogoAnimation();
     void UpdateLogoAnimation(double deltaSeconds);
+    void StartTitleIntro();
 
     const BuildGameImports *imports_ = nullptr;
     Duke3DPlayerController player_;
