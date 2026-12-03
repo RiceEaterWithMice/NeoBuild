@@ -1,5 +1,4 @@
-set(DUKE3D_SOURCES
-    Duke3DGame.cpp
+set(DUKE3D_GAMEPLAY_SOURCES
     Gameplay/Duke3DPlayerController.cpp
     Gameplay/Duke3DTraversalSystem.cpp
     Gameplay/Duke3DActorSystem.cpp
@@ -16,9 +15,26 @@ set(DUKE3D_SOURCES
     Gameplay/Duke3DScriptRuntime.cpp
     Gameplay/Duke3DMapEventSystem.cpp
     Gameplay/Duke3DSaveSystem.cpp
-    Gameplay/Duke3DSaveSlots.cpp
+    Gameplay/Duke3DSaveSlots.cpp)
+
+set(DUKE3D_SOURCES
+    Duke3DGame.cpp
     Gameplay/Duke3DHud.cpp)
+
 file(GLOB_RECURSE DUKE3D_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
+
+# Compile gameplay implementation once and share the same objects between the
+# loadable game module and its standalone gameplay test executable.
+add_library(Duke3DGameplay STATIC ${DUKE3D_GAMEPLAY_SOURCES})
+target_link_libraries(Duke3DGameplay PUBLIC BuildGameSDK)
+target_include_directories(Duke3DGameplay PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(Duke3DGameplay PUBLIC cxx_std_17)
+set_target_properties(Duke3DGameplay PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+build_engine_enable_precompiled_headers(Duke3DGameplay "${CMAKE_CURRENT_SOURCE_DIR}/Gameplay/Duke3DGameplayPCH.h")
+
+source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" PREFIX "Duke3D Gameplay"
+    FILES ${DUKE3D_GAMEPLAY_SOURCES})
 
 add_executable(duke3d_content_check Tools/Duke3DContentCheck.cpp)
 target_link_libraries(duke3d_content_check PRIVATE BuildEngineRuntime)
@@ -30,9 +46,9 @@ endif()
 install(TARGETS duke3d_content_check RUNTIME DESTINATION Tools)
 
 add_library(Duke3DGame SHARED ${DUKE3D_SOURCES} ${DUKE3D_HEADERS})
-target_link_libraries(Duke3DGame PRIVATE BuildGameSDK)
+target_link_libraries(Duke3DGame PRIVATE Duke3DGameplay)
 target_compile_features(Duke3DGame PRIVATE cxx_std_17)
-source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "Duke3D" FILES ${DUKE3D_SOURCES} ${DUKE3D_HEADERS})
+source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "Duke3D" FILES ${DUKE3D_SOURCES} ${DUKE3D_GAMEPLAY_SOURCES} ${DUKE3D_HEADERS})
 
 set_target_properties(Duke3DGame PROPERTIES
     PREFIX ""
@@ -78,27 +94,8 @@ if(BUILD_TESTING)
         set_tests_properties(duke3d_shareware_module_smoke PROPERTIES TIMEOUT 120)
     endif()
 
-    add_executable(duke3d_gameplay_tests
-        Tests/Duke3DGameplayTests.cpp
-        Gameplay/Duke3DPlayerController.cpp
-        Gameplay/Duke3DTraversalSystem.cpp
-        Gameplay/Duke3DActorSystem.cpp
-        Gameplay/Duke3DWeaponSystem.cpp
-        Gameplay/Duke3DPickupSystem.cpp
-        Gameplay/Duke3DWorldInteraction.cpp
-        Gameplay/Duke3DWorldSimulation.cpp
-        Gameplay/Duke3DWorldObjectSystem.cpp
-        Gameplay/Duke3DEpisodeSystem.cpp
-        Gameplay/Duke3DGameFlow.cpp
-        Gameplay/Duke3DSettings.cpp
-        Gameplay/Duke3DParentalLockSystem.cpp
-        Gameplay/Duke3DMenuSystem.cpp
-        Gameplay/Duke3DScriptRuntime.cpp
-        Gameplay/Duke3DMapEventSystem.cpp
-        Gameplay/Duke3DSaveSystem.cpp
-        Gameplay/Duke3DSaveSlots.cpp
-    )
-    target_link_libraries(duke3d_gameplay_tests PRIVATE BuildEngineRuntime)
+    add_executable(duke3d_gameplay_tests Tests/Duke3DGameplayTests.cpp)
+    target_link_libraries(duke3d_gameplay_tests PRIVATE Duke3DGameplay)
     target_compile_features(duke3d_gameplay_tests PRIVATE cxx_std_17)
     target_include_directories(duke3d_gameplay_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     add_test(NAME duke3d_gameplay_tests COMMAND duke3d_gameplay_tests)

@@ -2,7 +2,7 @@ name: build-linux
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -17,6 +17,10 @@ jobs:
   build:
     name: linux-${{ matrix.arch }}-${{ matrix.config }}
     runs-on: ${{ matrix.runner }}
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache/linux-${{ matrix.arch }}-${{ matrix.config }}
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_SLOPPINESS: pch_defines,time_macros
     strategy:
       fail-fast: false
       matrix:
@@ -58,19 +62,25 @@ jobs:
             cross: true
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .ccache/linux-${{ matrix.arch }}-${{ matrix.config }}
+          key: ccache-linux-${{ matrix.arch }}-${{ matrix.config }}-${{ github.sha }}
+          restore-keys: |
+            ccache-linux-${{ matrix.arch }}-${{ matrix.config }}-
 
       - name: install native build dependencies
         if: matrix.cross == false
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build pkg-config libfluidsynth-dev libsdl2-dev libgl1-mesa-dev libglu1-mesa-dev
+          sudo apt-get install -y ninja-build ccache pkg-config libfluidsynth-dev libsdl2-dev libgl1-mesa-dev libglu1-mesa-dev
 
       - name: install Linux x86 cross compiler and emulator
         if: matrix.arch == 'x86'
         run: |
           sudo dpkg --add-architecture i386
           sudo apt-get update
-          sudo apt-get install -y ninja-build pkg-config g++-i686-linux-gnu qemu-user libfluidsynth-dev:i386
+          sudo apt-get install -y ninja-build ccache pkg-config g++-i686-linux-gnu qemu-user libfluidsynth-dev:i386
           echo "PKG_CONFIG_LIBDIR=/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig" >> "$GITHUB_ENV"
           echo "LD_LIBRARY_PATH=/usr/lib/i386-linux-gnu" >> "$GITHUB_ENV"
 
@@ -95,7 +105,7 @@ jobs:
           EOF
 
           sudo apt-get update
-          sudo apt-get install -y ninja-build g++-arm-linux-gnueabihf qemu-user
+          sudo apt-get install -y ninja-build ccache g++-arm-linux-gnueabihf qemu-user
           echo "LD_LIBRARY_PATH=/usr/lib/arm-linux-gnueabihf" >> "$GITHUB_ENV"
 
       - name: print target information
@@ -113,15 +123,23 @@ jobs:
       - name: configure
         working-directory: src
         run: |
+          export CCACHE_DIR="$GITHUB_WORKSPACE/.ccache/linux-${{ matrix.arch }}-${{ matrix.config }}"
+          export CCACHE_BASEDIR="$GITHUB_WORKSPACE"
+          ccache --max-size=2G
           if [[ "${{ matrix.arch }}" == "arm32" ]]; then
-            cmake --preset ${{ matrix.preset }} -DBUILD_ENGINE_FLUIDSYNTH_DYNAMIC=ON
+            cmake --preset ${{ matrix.preset }} \
+              -DBUILD_ENGINE_FLUIDSYNTH_DYNAMIC=ON \
+              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           else
-            cmake --preset ${{ matrix.preset }}
+            cmake --preset ${{ matrix.preset }} \
+              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           fi
 
       - name: build
         working-directory: src
-        run: cmake --build --preset ${{ matrix.preset }} --parallel 4
+        run: |
+          cmake --build --preset ${{ matrix.preset }} --parallel 4
+          ccache --show-stats
 
       - name: test
         working-directory: src

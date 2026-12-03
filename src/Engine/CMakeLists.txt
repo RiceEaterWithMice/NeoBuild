@@ -35,6 +35,7 @@ set(RUNTIME_SOURCES
 file(GLOB_RECURSE RUNTIME_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
 
 add_library(BuildEngineRuntime SHARED ${RUNTIME_SOURCES} ${RUNTIME_HEADERS})
+build_engine_enable_precompiled_headers(BuildEngineRuntime "${CMAKE_CURRENT_SOURCE_DIR}/BuildEnginePCH.h")
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "Engine" FILES ${RUNTIME_SOURCES} ${RUNTIME_HEADERS})
 
 add_library(BuildGameSDK INTERFACE)
