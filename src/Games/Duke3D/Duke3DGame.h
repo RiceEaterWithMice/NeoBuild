@@ -24,6 +24,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 enum class Duke3DEdition : std::uint8_t
 {
@@ -57,6 +58,7 @@ private:
     void PrepareMapSpritesForRendering() noexcept;
     bool LoadGameSounds(std::string *error);
     void ApplySettings() noexcept;
+    void ApplyParentalLockToWorld() noexcept;
     void SaveMenuSettings() noexcept;
     void RegisterConsoleCommands();
     void UnregisterConsoleCommands() noexcept;
@@ -86,6 +88,7 @@ private:
     std::string startingMap_ = "E1L1.MAP";
     std::string pendingDemoName_;
     std::string menuMessage_;
+    std::vector<std::int16_t> parentalWallTextures_;
     std::uint8_t difficulty_ = 1;
     Duke3DEdition edition_ = Duke3DEdition::Shareware;
     std::array<std::uint8_t, 768> normalPalette_{};
