@@ -99,14 +99,57 @@ The build parallelism remains at the current per-runner values. Increasing
 the job count on emulated BSD ARM64 VMs can increase memory pressure and
 context switching; benchmark the new PCH build before changing those values.
 
-## Validation status
+## Validation results — 2026-12-03
 
-The changes have been committed to the
-`perf/compilation-times` branch. The new PCH, shared-object graph and cache
-configuration still require a fresh complete Linux, Windows, macOS and BSD
-matrix on the exact PR head.
+The complete Linux, Windows, macOS and BSD matrices passed on PR #28 head
+`aa340e33f64350afbd7a60798640d46b874567dd`.
 
-No post-change speedup is claimed yet. Compare the new FreeBSD ARM64 elapsed
-time and Ninja compile/link timestamps with the baseline above. Also check the
-first build (cold cache) separately from a later commit (warm cache), because
-those measure different optimizations.
+All seven Linux configurations passed, all eight Windows configurations
+passed, both macOS architectures passed, and all four BSD jobs passed. Each
+BSD job ran all 15 CTest tests successfully.
+
+### BSD compilation interval
+
+The following measures the elapsed time between Ninja's first compilation
+step and its final link step in the baseline and optimized logs. It excludes
+VM boot, package installation, CMake configuration and CTest, making it more
+useful for comparing compiler work than the overall workflow duration.
+
+| Target | Baseline compile/link | PCH/shared-target compile/link | Improvement | Ninja steps |
+| --- | ---: | ---: | ---: | ---: |
+| FreeBSD ARM64 | 26m 52s | 17m 23s | 35% | 112 -> 98 |
+| NetBSD ARM64 | 19m 42s | 9m 54s | 50% | 112 -> 98 |
+| OpenBSD ARM64 | 27m 11s | 16m 12s | 40% | 111 -> 97 |
+
+These are wall-clock intervals around parallel Ninja work, not summed CPU
+time. They are CI observations rather than controlled microbenchmarks, but
+they compare the same workflow targets and build settings before and after
+the change.
+
+Whole-job timings are noisier because BSD VM provisioning and package
+installation vary. In particular, adding ccache to FreeBSD's VM dependency
+set increases package setup work on the cold run. The first FreeBSD amd64 job
+therefore took longer overall even though its actual CMake build fell from
+112 to 98 steps and its logged compilation/link phase improved.
+
+### Other platform measurements
+
+On the same Linux x64 runners/configurations, the observed job time changed
+from 93s to 58s for Debug and from 128s to 94s for Release. The Release Ninja
+graph changed from 126 to 112 steps. These are first-run observations, so
+ccache was cold; ccache reported 91/91 compilation calls cacheable and saved
+the cache for subsequent revisions.
+
+The Windows x86/x64/ARM32/ARM64 Debug/Release matrix and both macOS
+architectures also passed with PCH enabled.
+
+### Cache follow-up
+
+The first ccache run is a cold fill (all misses). Its cache is saved using
+per-platform/architecture/configuration keys with restore prefixes. A later
+commit should be measured separately to confirm warm-cache hits; the first
+run does not demonstrate the full incremental-cache benefit.
+
+The BSD ARM64 compile-time goal is substantially improved, but the full
+workflow still includes VM boot and package setup. The CI times shown by
+GitHub Actions should not be presented as pure compiler times.
