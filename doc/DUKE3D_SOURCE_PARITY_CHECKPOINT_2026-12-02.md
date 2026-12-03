@@ -330,3 +330,72 @@ These failures were observed on an earlier head before the fixes above. Post-fix
 - Verify recording around pause/menu transitions, weapon fire and short recordings (including zero tics).
 - Run native DMO round-trip tests on the actual test executable.
 - Add an external v1.5/shareware DMO fixture once a known-good file and version are identified; do not mislabel version-zero files.
+
+## Continuation progress — indexed-image overlay and ANM decoder batch
+
+Commits pushed after the prior DMO action-mask checkpoint:
+
+- `6d2248c98d7dc0caaa3a8798c07d6914ebe8bae3` — add indexed-image overlay payload to engine render commands.
+- `a7ac12a5708136f39c16ace79400ec94f09e4082` — expose a default indexed-image draw method on the game view interface.
+- `b3ee9c67c6bee1f850391f5e0e2f4c18417a1c33` — implement indexed-image queueing in BuildViewSystem.
+- `876452b43f947e143e7fe1d76a6c23b65545e0eb` — render palette-indexed image overlays in OpenGL.
+- `1ba197957f128f820c2cdb4b488a4d7f9f37acf7` — indexed-image overlay regression test.
+- `de591cde49ad330d61f4fab148f592538613e39e` — initial ANM decoder interface file (created on default branch in error; see repository hygiene note below).
+- `736ead4f810370dd451ca367f6a740be31700d5e` — initial ANM decoder implementation file (created on default branch in error; see repository hygiene note below).
+- `6be855d704f26f63c68d2df0688874f2706df323` — add ANM decoder interface to the PR branch.
+- `9777c82dbb75e627d7f7c2911fbfeb60f2bc9e28` — add bounds-checked ANM decoder implementation to the PR branch.
+- `ee4f0982494b269063fb6b6b4b20e8fa886f26db` — include ANM decoder in the engine runtime CMake target.
+- `12dba63663a4b373a2175a187bce1a4b48e39eb5` — include ANM decoder in engine tests.
+- `ac3a3ba20a8732bf778e0557fdf54e2c5c0daeb1` — align zero-count long operations and frame-count behavior with ANIMLIB.
+- `0075fd6e0ed53e600554301e43143d5b2010356c` — synthetic ANM page/palette/RunSkipDump/delta/backwards-seek tests.
+
+The engine now has a new indexed-image overlay API:
+- `BuildGameView::DrawIndexedImage` is a default virtual method appended to the interface, keeping existing implementations source-compatible.
+- `BuildViewSystem` validates and copies a bounded 8-bit indexed image and 768-byte RGB palette into an overlay command.
+- `BuildOpenGLRenderer` uploads an RGBA texture for that command and draws it in the overlay pass.
+- Engine tests exercise the new overlay queue.
+
+New decoder files on the PR branch:
+- `src/Engine/Resources/BuildAnmAnimation.h`
+- `src/Engine/Resources/BuildAnmAnimation.cpp`
+
+The decoder currently:
+- validates LPF and ANIM signatures, dimensions, variant, version, pixel type, compression type and palette layout;
+- reads the 256 large-page descriptor table and page headers, checks bounds and record coverage, and locates frame records by per-page relative lengths;
+- extracts the indexed 320x200 palette (reordering file BGR to output RGB);
+- supports the original RunSkipDump short/long dump, run and skip operations, including the legacy zero-count long operations;
+- keeps the previous decoded image for forward delta frames and resets/replays when seeking backwards;
+- rejects malformed/truncated page records, out-of-range offsets, oversized operations and unsupported animation variants.
+
+Synthetic test builds a two-frame ANM:
+- frame 0 is a full-frame long run;
+- frame 1 is a one-pixel short dump delta;
+- tests palette channel order, exact frame pixels, backwards seeking and truncation rejection.
+No original commercial LOGO.ANM file or frame data has been added to the repository.
+
+### Repository hygiene note
+
+The initial calls that created the two ANM files omitted the `branch` parameter, so GitHub placed those temporary commits on the default `main` branch. This was detected immediately. The same file contents were then created on the intended PR branch using commits `6be855d...` and `9777c82...`, and the two accidental files were deleted from main using commits `69725997efa00ef7acbf9a501edcae4fd0ebe167` and `55ad4eb0f5bb0ae3a9af894e2e79629fce431d67`. Main therefore has only the add/delete history and no remaining ANM file additions; the implementation lives on PR #23.
+
+### Validation state
+
+PR #23 is still a draft. A fresh full CI matrix has been started for head `0075fd6e0ed53e600554301e43143d5b2010356c`:
+- Linux run `47005497473`
+- BSD run `47005497461`
+- Windows run `47005497469`
+- macOS run `47005497466`
+There are duplicate runs for the same head as well. They were queued/pending at checkpoint time; no pass is claimed.
+
+The prior common MSVC compile issue (literal backslash-n in the DMO recording condition) was corrected in `8fe8a99e6729d681108910b982b104970f8303e0`; the later DMO action and ANM commits have not yet completed validation on a green exact-head matrix.
+
+### Remaining ANM and logo integration
+
+The ANM decoder is implemented and synthetic tests are present, but it is not yet connected to the Duke3D title/intro. Next work:
+1. Connect the file service to load `LOGO.ANM` only for registered/Atomic editions when present; do not require it in shareware.
+2. Add an ANM playback timer that advances at the header frames-per-second value and allows key input to skip.
+3. Draw the current indexed frame through `BuildGameView::DrawIndexedImage` and switch to the existing DREALMS/BETASCREEN sequence after completion or skip.
+4. Add game-level tests for missing optional LOGO.ANM, supported edition gating, skip behavior and exact frame count/sequence.
+5. Validate with a user-provided registered/Atomic data set that contains LOGO.ANM; this repository does not contain the commercial file.
+6. Validate the synthetic decoder tests and all CI matrix jobs on the exact current PR head.
+
+The decoder currently implements standard 0xB00 page placement and assumes the offset-table entries are lengths for records in that page. Verify with an actual registered/Atomic LOGO.ANM file, especially if continuation descriptors are encountered. The decoder honors continuation flags and the original record-level continuation size header, but multi-page continuation interoperability has not been confirmed with a genuine file.
