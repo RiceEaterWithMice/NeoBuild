@@ -214,9 +214,9 @@ bool Duke3DDmoSystem::ValidateHeader(const Duke3DDmoHeader &header,
     };
     if ((header.version != AtomicVersion && header.version != SharewareVersion) ||
         header.volumeNumber > 3 || header.levelNumber > 10 || header.playerSkill > 4)
-        return fail("DMO episode, level or skill is outside the Atomic Edition range");
-    if (header.playerCount != 1 || header.cooperative != 0)
-        return fail("only single-player Atomic DMO streams are supported");
+        return fail("DMO version, episode, level or skill is outside the supported game ranges");
+    if (header.playerCount != 1)
+        return fail("only single-player DMO streams are supported");
     if (header.friendlyFire > 1 || header.monstersOff > 1)
         return fail("DMO boolean header fields are invalid");
     if (!IsSafeName(header.boardName, BoardNameBytes - 1))
