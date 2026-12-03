@@ -1071,6 +1071,8 @@ bool Duke3DGame::LoadLogoAnimation()
     logoAnimationElapsed_ = 0.0;
     logoAnimationActive_ = true;
     logoAnimationPlayed_ = true;
+    // MENUES.C plays FLY_BY when the first ANM image is displayed.
+    sounds_.Play("intro_flyby");
     return true;
 }
 
@@ -1081,7 +1083,10 @@ void Duke3DGame::UpdateLogoAnimation(double deltaSeconds)
 
     const std::uint16_t frameRate = std::max<std::uint16_t>(
         logoAnimation_.GetFramesPerSecond(), 1);
-    const std::size_t frameCount = logoAnimation_.GetFrameCount();
+    const std::size_t recordCount = logoAnimation_.GetFrameCount();
+    // MENUES.C loops i from 1 to nRecords - 1. ANIM_DrawFrame(i) decodes
+    // record i - 1, so the final record is never shown as a normal frame.
+    const std::size_t frameCount = recordCount > 1 ? recordCount - 1 : recordCount;
     if (frameCount == 0)
     {
         logoAnimationActive_ = false;
@@ -1119,10 +1124,8 @@ void Duke3DGame::UpdateLogoAnimation(double deltaSeconds)
     }
     logoAnimationFrame_ = targetFrame;
 
-    // MENUES.C calls logoanimsounds() after drawing these original ANM frames.
-    if (previousFrame < 1 && targetFrame >= 1)
-        sounds_.Play("intro_flyby");
-    if (previousFrame < 19 && targetFrame >= 19)
+    // MENUES.C calls logoanimsounds(i) after displaying record i - 1.
+    if (previousFrame < 18 && targetFrame >= 18)
         sounds_.Play("intro_bomb");
 }
 
