@@ -1,11 +1,9 @@
 name: Inspect Duke3D reference media
 
 on:
-  push:
+  pull_request:
     branches:
-      - fix/duke3d-menu-background-intro-saves
-    paths:
-      - .github/workflows/inspect-duke3d-reference-media.yml
+      - main
 
 permissions:
   contents: read
