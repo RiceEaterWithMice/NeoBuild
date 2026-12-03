@@ -8,7 +8,8 @@ Last updated: 2026-12-03
 
 - PR #23, the engine-owned DMO / `.D3D` removal / parental-lock follow-up, was merged on 2026-12-03. Merge commit: `63d44f646842f8d971a149bff1f09fc284c449cb`.
 - PR #23 did not make Duke3D 1:1. The CON runtime is still a NeoBuild-specific approximation; player physics, world interactions, actors, renderer, HUD, audio, original saves and multiplayer still have significant parity gaps.
-- The immediate next implementation task is to support the actual Duke3D 1.0/1.1 shareware demos `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO`. The early format has a 9-byte header; offset 4 is the episode index, not a version byte. The existing engine codec's newer header/record assumptions do not prove compatibility with these files.
+- The user-directed next workstream starts with player physics, split into small focused parts. Part 1A adds horizontal momentum, 30 Hz movement updates, run/walk thrust and friction; see [DUKE3D_PLAYER_PHYSICS_2026-12-03.md](DUKE3D_PLAYER_PHYSICS_2026-12-03.md). Its tests are added but build/CI validation is still pending on the feature branch.
+- The shareware 1.0/1.1 DMO decoder remains unresolved and is deferred while the requested player-physics slices are implemented. The supplied `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` use an early 9-byte header; offset 4 is the episode index, not a version byte. Do not claim those files are supported.
 - The recommended dependency order is: parity harness → DMO/resource/edition compatibility → original CON parser/runtime → player/world/weapon/actor simulation → Build renderer parity → HUD/menu/audio completion → save/load and multiplayer → edition-wide acceptance.
 - Renderer reference capture/test work can proceed alongside CON/gameplay work after the canonical test scenes and world-state interfaces are stable.
 - Do not copy original Duke3D source, CON scripts or game assets into the module. This repository's source consultation is not clean-room development; preserve the licensing disclosure and do not overstate dual-licensing rights.
@@ -613,3 +614,31 @@ and 40% (OpenBSD), with 14 fewer Ninja steps per job. Each BSD CTest run passed
 15/15 tests. Unity builds and higher parallelism were deliberately not enabled
 due to source-collision and VM memory-pressure risks. A warm-cache comparison
 is still useful to quantify the additional incremental-build benefit.
+
+
+## Player physics parity — Part 1A in progress (2026-12-03)
+
+The user asked to start Duke3D parity work with player physics and break it into
+bounded increments. The active branch is
+`parity/duke3d-player-physics-01-horizontal-momentum`, based on main
+`fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`.
+
+Part 1A replaces immediate fixed-speed keyboard movement with persistent
+horizontal momentum, source-backed run/walk thrust, 16.16 friction and an
+internal 30 Hz movement clock. Grounded crouch and underwater friction changes
+are included. The Atomic v1.5 `RUNNINGSPEED 53200` value is currently pinned
+from its USER.CON reference and must become edition/config driven when CON
+compatibility is implemented.
+
+The gameplay test now covers acceleration, coasting, friction, focus loss,
+run thrust and 30/60 FPS consistency. The code and test have been committed,
+but no build or test has been observed in this session. Treat validation as
+pending until the exact PR head's CI is checked.
+
+Deferred physics parts: 1B vertical/jump/gravity; 1C collision/stepping/slopes;
+1D water/ladders/jetpack/crouch transitions; 1E knockback, damage locks, death
+and respawn. DMO playback remains on its existing direct-movement bridge and
+needs a separate input-parity change.
+
+See [the player physics work log](DUKE3D_PLAYER_PHYSICS_2026-12-03.md) and the
+[parity roadmap](DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md).
