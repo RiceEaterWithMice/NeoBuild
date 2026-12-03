@@ -49,6 +49,7 @@ Recent merged work:
 | #27 | Duke3D menu coverage, Atomic intro, submenu panels and transactional save loading | `4681ec551014e17f296612d732ef311588ac8888` |
 | #29 | Duke3D parity roadmap and agent handoff | `f90b6804f886b443fc1bb410d4d611e02abe4053` |
 | #30 | VS Code workspace, CMake helpers, project/agent guidance and CI source-artifact path correction | `bba4e5ac64f05436d35205936e9e368d30ca61dc` |
+| #32 | Duke3D Part 1A horizontal player momentum, thrust and friction | `f05dc8c4bf551a803957eafb6e0564782c5cdf03` |
 
 Older PR and CI details are preserved in the historical progress/archive documents. Always refresh live GitHub state before relying on any old branch, head SHA, PR status or workflow result.
 
