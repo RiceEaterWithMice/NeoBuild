@@ -1576,29 +1576,31 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
             if (!sessionStarted_)
             {
                 settings_.recordingDemo = !settings_.recordingDemo;
+                SaveMenuSettings();
                 menuMessage_ = settings_.recordingDemo
-                    ? "Demo recording will start when the next level loads."
-                    : "Demo recording for the next level cancelled.";
-            } else if (replay_.GetMode() == Duke3DReplaySystem::Mode::Recording &&
-                       pendingDemoName_ == "menu_recording")
+                    ? "Original DMO recording will start when the next level loads."
+                    : "DMO recording for the next level cancelled.";
+            } else if (dmo_.GetMode() == Duke3DDmoSystem::Mode::Recording &&
+                       pendingDmoName_ == "menu_recording")
             {
                 std::string error;
-                if (replay_.EndRecording("Demos/menu_recording.D3D", &error))
+                if (EndDmoRecording(&error))
                 {
-                    settings_.recordingDemo = false;
-                    pendingDemoName_.clear();
-                    menuMessage_ = "Demo saved: Demos/menu_recording.D3D";
+                    SaveMenuSettings();
+                    menuMessage_ = "Original demo saved: Demos/menu_recording.DMO";
                 } else
-                    menuMessage_ = "Could not save demo: " + error;
-            } else if (replay_.GetMode() == Duke3DReplaySystem::Mode::Idle)
+                    menuMessage_ = "Could not save DMO: " + error;
+            } else if (dmo_.GetMode() == Duke3DDmoSystem::Mode::Idle &&
+                       replay_.GetMode() == Duke3DReplaySystem::Mode::Idle)
             {
-                if (replay_.BeginRecording(imports_->world->mapName))
+                std::string error;
+                if (BeginDmoRecording("menu_recording", &error))
                 {
-                    pendingDemoName_ = "menu_recording";
                     settings_.recordingDemo = true;
-                    menuMessage_ = "Demo recording enabled.";
+                    SaveMenuSettings();
+                    menuMessage_ = "Original DMO recording enabled.";
                 } else
-                    menuMessage_ = "Could not start demo recording.";
+                    menuMessage_ = "Could not start DMO recording: " + error;
             } else
                 menuMessage_ = "Another demo operation is already active.";
             break;
