@@ -108,7 +108,8 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
     if (pageTableEnd > source.size() || pageTableEnd > AnmDefaultPageOffset)
         return fail("ANM large-page descriptor table overlaps page data or exceeds the file");
 
-    const std::size_t actualFrames = frameCount == 0 ? recordCount : frameCount;
+    // The original ANIMLIB API exposes nRecords as its frame count. nFrames is advisory metadata.
+    const std::size_t actualFrames = recordCount;
     std::vector<FrameRecord> parsedFrames(actualFrames);
     std::vector<bool> frameFound(actualFrames, false);
 
@@ -333,22 +334,24 @@ bool BuildAnmAnimation::DecodeRunSkipDump(
             if (sourceOffset >= sourceSize)
                 return fail("ANM long-run operation is missing its pixel value");
             const std::uint8_t pixel = source[sourceOffset++];
-            const std::size_t runLength = count - 0x4000u;
-            if (runLength == 0 || runLength > destination.size() - destinationOffset)
-                return fail("ANM long-run operation has an invalid or oversized count");
+            const std::size_t runLength = count == 0x4000u
+                ? ImageBufferSize : count - 0x4000u;
+            if (runLength > destination.size() - destinationOffset)
+                return fail("ANM long-run operation exceeds image bounds");
             std::fill_n(destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset),
                         runLength, pixel);
             destinationOffset += runLength;
             continue;
         }
 
-        if (count == 0 || count > sourceSize - sourceOffset ||
-            count > destination.size() - destinationOffset)
+        const std::size_t dumpLength = count == 0 ? ImageBufferSize : count;
+        if (dumpLength > sourceSize - sourceOffset ||
+            dumpLength > destination.size() - destinationOffset)
             return fail("ANM long-dump operation exceeds input or image bounds");
-        std::copy_n(source + sourceOffset, count,
+        std::copy_n(source + sourceOffset, dumpLength,
                     destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset));
-        sourceOffset += count;
-        destinationOffset += count;
+        sourceOffset += dumpLength;
+        destinationOffset += dumpLength;
     }
 }
 
