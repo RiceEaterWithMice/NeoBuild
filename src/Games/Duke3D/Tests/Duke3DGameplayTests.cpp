@@ -151,6 +151,12 @@ static void TestTraversalRules()
     Require(!traversal.Resolve(ladder).onLadder,
             "ladder rule does not match a different hitag");
 
+    BuildSector stockWater;
+    stockWater.lotag = 2;
+    stockWater.hitag = 99;
+    Require(traversal.Resolve(stockWater).underwater,
+            "native lotag 2 sectors are recognized as underwater without custom rules");
+
     Require(!traversal.LoadFromText("water 1 -1 2.0 0.5\n", &error),
             "traversal rejects a movement scale above one");
 }
