@@ -71,7 +71,8 @@ game's Data folder.
 Horizontal ground movement is being brought closer to the original player
 physics in staged changes. The first increment uses 30 Hz horizontal momentum,
 walking/running thrust and friction rather than stopping as soon as a key is
-released. This is not full movement parity: vertical motion, collision response,
+released. Native sector lotag 2 is recognized as underwater for the movement
+friction rules. This is not full movement parity: vertical motion, collision response,
 slopes, water, ladders, knockback and native DMO movement still have gaps. See
 [`doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md`](../../../doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md)
 for the current work and remaining parts.
