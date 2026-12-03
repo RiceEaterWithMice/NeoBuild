@@ -39,7 +39,7 @@ Repository: [RiceEaterWithMice/NeoBuild](https://github.com/RiceEaterWithMice/Ne
 
 Default branch: `main`
 
-Main baseline for the player-physics branch: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9` (2026-12-03 UTC). The player-physics work is in a separate feature branch and is not part of main yet.
+Player-physics baseline: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`. Part 1A (horizontal momentum) is merged into `main` at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`; Part 1B (vertical movement) continues on draft PR #33.
 
 Recent merged work:
 
