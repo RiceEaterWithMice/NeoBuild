@@ -1,0 +1,196 @@
+# Duke3D source parity follow-up checkpoint — 2026-12-02
+
+## Why this checkpoint exists
+
+The user asked to implement the remaining source-level gaps against the Duke3D v1.5 Atomic Edition source archive, and then explicitly requested that the current branch be pushed and all working knowledge be saved in `doc/` before continuing. This file is the handoff for that work. It records repository state, evidence, changes already pushed, issues still present in those changes, and the next concrete tasks.
+
+This is an engineering checkpoint, not a claim that the parity work is complete or that the branch builds.
+
+## Repository and branch state
+
+- Repository: https://github.com/RiceEaterWithMice/NeoBuild
+- Source reference archive: `screenshots/dukenukem3d-master.zip`
+- Shareware/reference data: `screenshots/DUKE3D/` (includes `DUKE3D.GRP` and three `.DMO` samples).
+- Existing menu parity PR: [PR #22](https://github.com/RiceEaterWithMice/NeoBuild/pull/22), branch `fix/duke3d-menu-parity`.
+- PR #22 head used as the starting point: `04f778e3c11f8eeb7359a95ae6929c67cee12db5`.
+- New follow-up branch: `fix/duke3d-source-parity-followup`.
+- Latest pushed head at checkpoint: `5c89dea2d9be30b43c41c15d7f62b49e5bc03fd3`.
+- New follow-up branch is a stack on PR #22's head; the intended PR base is `fix/duke3d-menu-parity`, not `main`, so PR #22's menu work is not duplicated in the follow-up diff.
+- The follow-up has been pushed to GitHub. A draft PR is intended after this checkpoint is committed; do not merge while implementation and validation remain incomplete.
+
+### Commits added after the PR #22 head
+
+The branch currently contains these pushed commits (oldest to newest):
+
+- `1ab708fdb38c572968ac617020e67739551b82c4` — fix bundled game manifest API versions
+- `42cf2b3c15aea6c47487a1580ae881069ff8b413` — fix bundled game manifest API versions
+- `a2b87c504279f2b4e748f5fbcb8c255c68898863` — fix bundled game manifest API versions
+- `5cd96a16ce61ea3b86dfeb661c7f40193ac7cc3c` — fix bundled game manifest API versions
+- `1c9863283839086ab737c2567c67b87a783b6d43` — fix bundled game manifest API versions
+- `ae4081389f172bd9b6df3502132e987624e38e30` — add persistent parental password state
+- `329310d224f2c07cfd2084cfc8e974383a18c592` — persist original-style parental password in DUKE3D.CFG
+- `a48ea6700b01df326c09ad7c50b835228717b434` — add original Adult Mode password-entry menu state
+- `a483dd65cee67e4258b7a9f4cf99691d8c350954` — implement original Duke3D parental lock password menu
+- `bfc99767eac8bce073d3aecbe84c1fe3b8e5e2c8` — track parental lock wall texture restoration
+- `8690bec2ed64d12a8a0b1c03febe426f95cb98d2` — restore Duke3D Adult Mode wall-screen filtering and password handling
+- `1916ee7cac6d1e7b28fb166b28641c63650dd102` — persist parental password to Duke3D settings
+- `7a8d5a6940a44d8712cb12f0b739bb090e996090` — complete menu screen rendering switch
+- `4ec310436fa1bcdd24ea48eb091512561056d467` — make dynamic FluidSynth available for non-Windows build targets
+- `c6a2ea2416ac165ac63ad2ecb4b0c24732bb0315` — load FluidSynth at runtime on Windows, macOS and POSIX
+- `dc950ba7ee25d75e8fd5fc22232683d7eb278c75` — align portable FluidSynth option with loader compile definition
+- `9b9e85dc20098a55dd17cd1ff61f80312a821a8f` — use portable FluidSynth runtime loading in macOS CI
+- `5c89dea2d9be30b43c41c15d7f62b49e5bc03fd3` — remove broken ARMHF FluidSynth dev dependency and use runtime loading
+
+The five manifest commits change these templates from API version 5 back to API version 4, matching the checked-in SDK/loader contract observed in this branch:
+- `src/Examples/GameModuleTemplate/game.json.in`
+- `src/Games/Duke3D/game.json.in`
+- `src/Games/KenBuild/game-test.json.in`
+- `src/Games/KenBuild/game.json.in`
+- `src/Games/SampleGame/game.json.in`
+
+Do not squash or discard these commits before validating whether API version 5 is supported throughout the host, SDK and every module. The current branch takes the conservative route of restoring the version-4 contract.
+
+## User's requested source-level gaps
+
+The work is explicitly intended to address:
+
+1. Parental Lock is currently only a USER.CON lockout-sound filter; original password-entry and unlock challenge are missing.
+2. Record writes the module's custom `.D3D` input-event format; it must write original Duke3D `.DMO` files for compatibility.
+3. Detail, floor shadows, viewport sizing and camera roll are functional renderer approximations, not pixel-identical ports of original Build.
+4. Native original `.DMO` attract playback and registered/Atomic `LOGO.ANM` decoding remain gaps.
+
+The source ZIP was checked against the public v1.5 source mirror by the existing parity audit. Relevant source files:
+- `source/MENUES.C` — Adult Mode / parental password menu and lock behavior.
+- `source/GAME.C` — demo record/playback header, record buffers, attract sequence, menu and animation integration.
+- `source/DUKE3D.H` — Atomic input record layout and constants.
+- `source/ANIMLIB.C` / `source/ANIMLIB.H` — original ANM large-page format and run/skip/dump decoder.
+- `source/NAMES.H` — ART tile identifiers for female pictures, blank screen and screen-break artwork.
+
+The earlier audit document `doc/DUKE3D_PARITY_AUDIT.md` identifies the source release as Duke3D 1.5 Atomic Edition and warns that the supplied shareware GRP is a different edition.
+
+## What is currently implemented on the follow-up branch
+
+### Parental password flow — partial and needs correction/tests
+
+Touched files:
+- `src/Games/Duke3D/Gameplay/Duke3DSettings.h`
+- `src/Games/Duke3D/Gameplay/Duke3DSettings.cpp`
+- `src/Games/Duke3D/Gameplay/Duke3DMenuSystem.h`
+- `src/Games/Duke3D/Gameplay/Duke3DMenuSystem.cpp`
+- `src/Games/Duke3D/Duke3DGame.h`
+- `src/Games/Duke3D/Duke3DGame.cpp`
+
+Current branch changes:
+- Add `Duke3DSettings::parentalPassword`.
+- Parse a `parental_password` key from `DUKE3D.CFG`, with a maximum of 19 printable non-space ASCII characters.
+- Add a `ParentalPassword` menu state, text-input handling, Backspace, Enter and Escape handling, and masked asterisk rendering.
+- Show Adult Mode and Enter Password choices on the Parental Lock page.
+- Add an action for submitting the entered password.
+- Add an engine/game-module hook that attempts to replace the original female-picture wall textures while Adult Mode is locked, and restore the saved wall textures when unlocked:
+  - FEMPIC1 = 1280 becomes BLANKSCREEN = 1293.
+  - FEMPIC2 = 1289 and FEMPIC3 = 1298 become SCREENBREAK6 = 268.
+- Clear the saved wall texture vector when the map/world is cleared or the game shuts down.
+
+Important unfinished issues discovered during checkpoint review:
+- **Fix the newline literal in `Duke3DSettings::ToText()` immediately.** The latest branch source currently contains `output << "parental_password " << parentalPassword << '\\n';` in the C++ source (a multi-character literal), not the intended `'\n'`. Settings round-trip is therefore not yet trustworthy.
+- The current password action accepts and overwrites a configured password when Adult Mode is off. The original password-change semantics need to be checked against `MENUES.C`; do not allow password replacement without the appropriate challenge.
+- The code path for first-time password setup, enabling Adult Mode, entering a password to unlock, and changing an existing password needs a deliberate transition table matching the original source. The current state machine is only a first pass.
+- The original lock affects graphics and game content as well as sounds. The current wall substitution only covers three wall tile IDs. Check sprite pictures, animated walls, user content and any other original lockout cases in `MENUES.C` / `GAME.C`.
+- Add unit tests for: setting a first password; persisting/loading it; length and allowed-character validation; masked display; wrong password; correct unlock; re-lock; existing-password change; Escape cancellation; and wall texture restore after map reload.
+- Add a regression test for `Duke3DSettings::ToText()` containing exactly one newline after the password value.
+- No build or tests have been executed after these changes. Treat them as unvalidated.
+
+The current test `TestGameFlowAndMenu()` still covers only the old direct toggle behavior. It has not yet been expanded for the new password state. It must be updated without weakening existing menu tests.
+
+## Demo-format status: important source/code discrepancy to resolve
+
+`src/Games/Duke3D/Gameplay/Duke3DReplaySystem.cpp` is the implementation inspected in the current code path. It writes a custom file with magic `D3RP`, a replay version, map-name string, a count of generic `BuildInputEvent` records and a checksum. It is not the original Atomic `.DMO` format.
+
+The branch tree does not contain a file or class named `BuildDemoSystem`, despite older text in `doc/DUKE3D_DEMO_PARITY_2026-12-02.md` claiming an engine-owned `BuildDemoSystem` already implements DMO. A GitHub code search for `BuildDemoSystem` in this repository returned no result. Treat that old document's DMO implementation claims as **unverified/stale** until the actual code is located and checked. Do not rely on a documentation claim in place of source implementation.
+
+The supplied sample files:
+- `screenshots/DUKE3D/DEMO1.DMO` — 8,370 bytes, first four bytes decode to 2,933 tics, byte at offset 4 is 0.
+- `screenshots/DUKE3D/DEMO2.DMO` — 5,385 bytes, first four bytes decode to 1,645 tics, byte at offset 4 is 0.
+- `screenshots/DUKE3D/DEMO3.DMO` — 13,940 bytes (header not yet fully analyzed).
+  
+The v1.5 Atomic source uses `BYTEVERSION == 116` outside `VOLUMEONE`; `VOLUMEONE` uses 27. The sample version byte observed at offset 4 is 0, so identify which original game/demo version generated these samples before treating them as v1.5 golden fixtures. Preserve them as external interoperability fixtures; do not overwrite them.
+
+Original v1.5 `GAME.C` behavior inspected:
+- The header starts with a 32-bit tic count, then version and game/session fields.
+- It writes volume, level, skill, co-op/friendly fire, player count, monster/respawn settings, player names, autorun, board filename and one aim-mode byte per player.
+- Input is recorded from `sync[]` into a `recsync[]` buffer sized by `RECSYNCBUFSIZ == 2520`.
+- Full and final partial buffers are flushed with `dfwrite`; playback reads batches through `kdfread`.
+- `record()` writes one input record per connected player per tic.
+- Original input `input` contains signed angular/horizon bytes, signed forward/strafe shorts and a 32-bit action mask. In 32-bit Watcom layout the record is 12 bytes with padding before the action mask.
+- `BYTEVERSION` is 116 for Atomic v1.5 and 27 for VOLUMEONE/shareware.
+- The consulted source initializes `which_demo = 0`, with a comment about demo playback crash behavior. The requested native attract playback still needs to be implemented and its intended compatibility behavior documented; do not accidentally claim the original source automatically plays demos by default.
+
+Next implementation should live in an engine-owned native demo service, with a clear API for game modules to start/stop/play demos. Keep `.D3D` for NeoBuild input traces and implement `.DMO` as a distinct format. Do not just rename the extension. Validate exact header sizes, byte order, per-record packing, batch delta rules and LZW blocks against the v1.5 source and supplied sample files. Add external golden-file read tests and writer interoperability tests.
+
+## ANM / LOGO.ANM decoder research already completed
+
+Original `ANIMLIB.H` describes:
+- A 128-byte `lpfileheader` with `LPF ` ID, `ANIM` content type, width/height, compression type, frame count, frame rate and other metadata.
+- Large-page descriptors with base record, record count and byte count.
+- Palette data after the 128-byte header plus a 128-byte reserved region. Each of the 256 palette entries consumes four bytes in the original decoder; the red/green/blue bytes are reordered into the module palette.
+- Large-page descriptors follow the palette.
+- Large pages begin at offset `0xB00` and are addressed at 64 KiB page intervals.
+- Each frame record has an offset entry and compressed payload; the original decompressor supports run, short skip, short dump, long skip, long dump, long run and stop operations.
+- Frame delta decoding applies to the 320x200 (65,536-byte buffer) image; frame ordering and continuation flags must be respected across large-page boundaries.
+
+Original `ANIMLIB.C` calls `findpage`, `loadpage`, `renderframe` and `CPlayRunSkipDump`; the decoder keeps the previous frame so a delta sequence can be played forward efficiently. A correct new implementation must validate all offsets, descriptor bounds, record lengths, frame dimensions, palette data and decompressed output bounds rather than directly porting the original unchecked pointer arithmetic.
+
+No LOGO.ANM decoder has been implemented on this branch yet. Locate the registered/Atomic `LOGO.ANM` from permitted user data or a representative sample, implement a bounds-checked decoder in the engine, expose decoded indexed frames/palette to the game module, and reproduce the original frame rate, palette transitions, fades, audio cues and skip behavior.
+
+## CI failures investigated and current fixes pushed
+
+The parent PR #22 workflow logs exposed two concrete failures:
+
+### macOS ARM64
+
+Workflow job ID: `143877149172`.
+
+The job compiled source files but failed during the final dylib link because the macOS build directly referenced FluidSynth symbols such as `new_fluid_settings`, `fluid_settings_setnum`, `new_fluid_synth`, `fluid_synth_write_float` and the matching cleanup/event functions. The log ended with `Undefined symbols for architecture arm64`. The macOS link line did not resolve FluidSynth symbols even though Homebrew packages had been installed.
+
+Pushed attempt:
+- Add portable runtime loading of FluidSynth in `BuildFluidSynth.cpp` using `dlopen` / `dlsym` on POSIX and the existing `LoadLibraryA` / `GetProcAddress` path on Windows.
+- Add common macOS Homebrew candidates and support an explicit `FLUIDSYNTH_LIBRARY` override.
+- Enable `BUILD_ENGINE_FLUIDSYNTH_DYNAMIC=ON` in macOS CI and export the Homebrew `libfluidsynth.3.dylib` path.
+- Retain the vendored public header for compile-time API types.
+
+### Linux ARM32
+
+Workflow job ID: `143877151864`.
+
+The job failed during apt package installation. Pulling `libfluidsynth-dev:armhf` also selected `libasound2-dev:armhf`, `libfluidsynth3:armhf`, SDL audio/runtime dependencies and other armhf dependencies, but Ubuntu Noble could not satisfy the requested `libasound2t64:armhf` dependency set. The job failed before CMake configuration/build.
+
+Pushed attempt:
+- Stop installing the armhf FluidSynth development package in the cross-compile job.
+- Use the project's vendored FluidSynth headers and the POSIX dynamic loader for ARM32, enabling `BUILD_ENGINE_FLUIDSYNTH_DYNAMIC=ON`.
+- Keep `PKG_CONFIG_LIBDIR` and target FluidSynth development metadata out of this cross-only job; native Linux targets still use packaged FluidSynth.
+
+### CI validation status
+
+These changes have been pushed, but **no post-fix workflow run has been inspected and no CI pass is claimed**. The dynamic-loader code, CMake option propagation and Homebrew dylib name must be confirmed by actual CI. The Linux ARM32 cross-build should be checked for all remaining non-FluidSynth library dependencies after the removed package is no longer pulled in.
+
+## Rendering parity status
+
+The renderer differences listed by the user are not solved by this checkpoint. Detail, floor shadows, screen-size/viewport scaling and camera roll remain functional approximations. The target is the original Build renderer's actual behavior, not merely matching current UI controls. Compare original `engine.c` / renderer behavior and relevant Duke3D calls, then port semantics into the API-independent engine renderer. Avoid game-specific special cases in the generic renderer unless the interface is explicitly designed for them.
+
+Pixel identity needs original executable captures at matched map, coordinates, angle, horizon, palette, screen resolution and frame. The screenshots currently in the repository reveal issues but are not reference-executable expected output.
+
+## Immediate continuation checklist
+
+1. Fix the malformed password newline literal in `Duke3DSettings::ToText()`.
+2. Re-open original `MENUES.C` at the parental lock code and draw a behavior/state transition table; repair password setup, change, lock and unlock semantics to match.
+3. Add focused parental-lock/menu/settings tests, including persistence and wrong/correct passwords.
+4. Reconcile the stale DMO documentation with code. Implement or locate an actual engine-owned native DMO service; keep `.D3D` distinct.
+5. Analyze all three supplied DMO header versions, compare the source reader/writer and LZW implementation, and add genuine external fixtures.
+6. Implement a bounds-checked ANM decoder and connect registered/Atomic `LOGO.ANM` intro playback to the title/menu timeline.
+7. Correct the CI fixes if necessary, push, then inspect the exact new head's macOS ARM64, Linux ARM32 and full platform matrix.
+8. Port the remaining renderer approximations against original source behavior and add deterministic/rendering regressions.
+9. Update this checkpoint, `DUKE3D_PARITY_AUDIT.md`, `DUKE3D_DEMO_PARITY_2026-12-02.md`, `PROGRESS.md` and `CONVERSATION_ARCHIVE.md` as implementation and test evidence changes.
+
+## Validation policy
+
+At checkpoint time, no local build, CTest run, visual comparison or post-fix CI run has been performed for this follow-up branch. The changes are pushed but remain unvalidated. Do not mark the PR ready or merge it. After each fix, validate on the exact current head and record evidence here. Follow the repository's existing rule to merge only once every required CI job is green on the exact PR head and the PR is mergeable.
