@@ -29,10 +29,16 @@ jobs:
             preset: macos-arm64-release
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .ccache/macos-${{ matrix.arch }}
+          key: ccache-macos-${{ matrix.arch }}-${{ github.sha }}
+          restore-keys: |
+            ccache-macos-${{ matrix.arch }}-
 
       - name: install SDL2 and FluidSynth
         run: |
-          brew install sdl2 fluid-synth
+          brew install ccache sdl2 fluid-synth
           echo "FLUIDSYNTH_LIBRARY=$(brew --prefix fluid-synth)/lib/libfluidsynth.3.dylib" >> "$GITHUB_ENV"
 
       - name: print target information
@@ -46,11 +52,19 @@ jobs:
       - name: configure
         working-directory: src
         run: |
-          cmake --preset ${{ matrix.preset }} -DCMAKE_PREFIX_PATH="$(brew --prefix sdl2)" -DBUILD_ENGINE_FLUIDSYNTH_DYNAMIC=ON
+          export CCACHE_DIR="$GITHUB_WORKSPACE/.ccache/macos-${{ matrix.arch }}"
+          export CCACHE_BASEDIR="$GITHUB_WORKSPACE"
+          ccache --max-size=2G
+          cmake --preset ${{ matrix.preset }} \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix sdl2)" \
+            -DBUILD_ENGINE_FLUIDSYNTH_DYNAMIC=ON \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: build
         working-directory: src
-        run: cmake --build --preset ${{ matrix.preset }} --parallel 3
+        run: |
+          cmake --build --preset ${{ matrix.preset }} --parallel 3
+          ccache --show-stats
 
       - name: test
         working-directory: src
