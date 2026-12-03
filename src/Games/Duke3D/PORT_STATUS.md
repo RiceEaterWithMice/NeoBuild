@@ -343,7 +343,7 @@ file access and module lifetime.
 - `Duke3DGameFlow`: pause, death, respawn and game-over state changes.
 - `Duke3DSettings` / `Duke3DMenuSystem`: saved player options and main/pause menus.
 - `Duke3DScriptRuntime`: bounded map events and player rewards.
-`Duke3DSaveSystem` / `Duke3DSaveSlots`: versioned save data, restoration and fixed numbered slots.
+- `Duke3DSaveSystem` / `Duke3DSaveSlots`: versioned save data, restoration and fixed numbered slots.
 - `Duke3DHud`: player information, configured weapon view tiles, messages
   and automap.
 
