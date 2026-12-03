@@ -1,5 +1,5 @@
-#pragma once
-
+#ifndef DUKE3D_GAMEPLAY_PCH_H
+#define DUKE3D_GAMEPLAY_PCH_H
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -22,3 +22,5 @@
 #include <Core/BuildTypes.h>
 #include <SDK/BuildGame.h>
 #include <Systems/BuildDemoSystem.h>
+
+#endif
