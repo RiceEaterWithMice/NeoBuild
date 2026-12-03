@@ -1106,6 +1106,7 @@ void Duke3DGame::UpdateLogoAnimation(double deltaSeconds)
         frameCount - 1);
     if (targetFrame == logoAnimationFrame_) return;
 
+    const std::size_t previousFrame = logoAnimationFrame_;
     std::string error;
     if (!logoAnimation_.DecodeFrame(targetFrame, logoFramePixels_, &error))
     {
@@ -1117,6 +1118,12 @@ void Duke3DGame::UpdateLogoAnimation(double deltaSeconds)
         return;
     }
     logoAnimationFrame_ = targetFrame;
+
+    // MENUES.C calls logoanimsounds() after drawing these original ANM frames.
+    if (previousFrame < 1 && targetFrame >= 1)
+        sounds_.Play("intro_flyby");
+    if (previousFrame < 19 && targetFrame >= 19)
+        sounds_.Play("intro_bomb");
 }
 
 void Duke3DGame::UpdateDmoAttract(double deltaSeconds) noexcept
