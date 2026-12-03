@@ -508,8 +508,8 @@ static void TestPlayerCollisionAndGeometry()
     BuildWall portal2; portal2.x = 1024; portal2.y = 1024; portal2.point2 = 3;
     BuildWall portal3; portal3.x = 0; portal3.y = 1024; portal3.point2 = 0;
     BuildWall portal4; portal4.x = 1024; portal4.y = 0; portal4.point2 = 5;
-    BuildWall portal5; portal5.x = 2048; portal5.y = 0; portal5.point2 = 6;
-    BuildWall portal6; portal6.x = 2048; portal6.y = 1024; portal6.point2 = 7;
+    BuildWall portal5; portal5.x = 4096; portal5.y = 0; portal5.point2 = 6;
+    BuildWall portal6; portal6.x = 4096; portal6.y = 1024; portal6.point2 = 7;
     BuildWall portal7; portal7.x = 1024; portal7.y = 1024; portal7.point2 = 4;
     portal7.nextWall = 1; portal7.nextSector = 0;
     world.walls = {
@@ -569,9 +569,10 @@ static void TestPlayerCollisionAndGeometry()
     Require(world.camera.sector == 1,
             "player crosses a portal onto a lower floor");
     const double stepDownStartZ = world.camera.position.z;
-    for (int index = 0; index < 8; ++index) tick();
-    Require(world.camera.position.z > stepDownStartZ,
-            "vertical movement follows the lower floor after a step down");
+    // Leave the old portal floor outside GetZRange's broad neighboring-sector search.
+    for (int index = 0; index < 80; ++index) tick();
+    Require(world.camera.sector == 1 && world.camera.position.z > stepDownStartZ,
+            "vertical movement follows the lower floor after clearing the portal range");
 
     // Lotag 1 only uses the shallow-water clearance near its surface.
     world.sectors[0].lotag = 1;
