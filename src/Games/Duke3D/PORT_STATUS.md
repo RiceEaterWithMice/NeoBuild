@@ -17,6 +17,21 @@ boundary or planning a commercial release.
 - First-person movement, looking, jumping and engine collision checks.
 - Crosshair, configured weapon view tiles, player information and automap.
 
+### Player physics parity work — Part 1A in progress
+
+- The feature branch `parity/duke3d-player-physics-01-horizontal-momentum`
+  adds source-referenced horizontal momentum, 30 Hz movement updates,
+  run/walk thrust, friction and momentum decay after input release.
+- Grounded crouch and underwater friction changes are included. The Atomic
+  v1.5 `RUNNINGSPEED 53200` setting is currently used as a reference constant;
+  edition-specific CON configuration is still needed.
+- The gameplay test covers acceleration, coasting, focus loss, run thrust and
+  consistent results at 30/60 FPS. Build and CI validation are pending; this
+  branch must not be described as validated or merged yet.
+- This is only the horizontal movement slice. Jump/gravity, collision response,
+  step-up, slopes, water/ladder transitions, knockback and DMO input remain
+  incomplete. See `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md`.
+
 ### Milestone 0.3.0 – gameplay event scripts
 
 - `Duke3DScriptRuntime` loads the optional `DUKE3D.SCRIPT` file.
