@@ -18,7 +18,6 @@
 #include "Gameplay/Duke3DMapEventSystem.h"
 #include "Gameplay/Duke3DSaveSystem.h"
 #include "Gameplay/Duke3DSaveSlots.h"
-#include "Gameplay/Duke3DReplaySystem.h"
 #include <Systems/BuildDemoSystem.h>
 #include <Resources/BuildAnmAnimation.h>
 #include "Gameplay/Duke3DSoundBank.h"
@@ -92,7 +91,6 @@ private:
     Duke3DScriptRuntime scripts_;
     Duke3DMapEventSystem mapEvents_;
     Duke3DSaveSystem saveSystem_;
-    Duke3DReplaySystem replay_;
     BuildDemoSystem *dmo_ = nullptr;
     BuildAnmAnimation logoAnimation_;
     std::vector<std::uint8_t> logoFramePixels_;
@@ -105,7 +103,6 @@ private:
     std::size_t observedKillCount_ = 0;
     std::size_t observedPickupCount_ = 0;
     std::string startingMap_ = "E1L1.MAP";
-    std::string pendingDemoName_;
     std::string pendingDmoName_;
     std::string menuMessage_;
     Duke3DParentalLockSystem parentalLockSystem_;
