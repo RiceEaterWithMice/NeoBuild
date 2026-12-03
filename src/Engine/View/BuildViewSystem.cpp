@@ -254,6 +254,43 @@ bool BuildViewSystem::DrawRotatedTile(std::uint32_t tile, std::uint8_t palette,
     return true;
 }
 
+bool BuildViewSystem::DrawIndexedImage(const std::uint8_t *pixels,
+                                                    std::size_t pixelCount,
+                                                    std::uint32_t width,
+                                                    std::uint32_t height,
+                                                    const std::uint8_t *rgbPalette,
+                                                    float centerX, float centerY,
+                                                    float drawWidth, float drawHeight)
+{
+    if (!pixels || !rgbPalette || width == 0 || height == 0 ||
+        static_cast<std::uint64_t>(width) * height != pixelCount ||
+        pixelCount > 320u * 240u ||
+        !std::isfinite(centerX) || !std::isfinite(centerY) ||
+        !std::isfinite(drawWidth) || !std::isfinite(drawHeight) ||
+        drawWidth <= 0.0f || drawHeight <= 0.0f)
+        return false;
+
+    BuildOverlayCommand command;
+    command.type = BuildOverlayType::IndexedImage;
+    command.imageWidth = width;
+    command.imageHeight = height;
+    command.imagePixels.assign(pixels, pixels + pixelCount);
+    std::copy_n(rgbPalette, command.imagePalette.size(), command.imagePalette.begin());
+
+    const float left = centerX - drawWidth * 0.5f;
+    const float top = centerY - drawHeight * 0.5f;
+    const float right = centerX + drawWidth * 0.5f;
+    const float bottom = centerY + drawHeight * 0.5f;
+    command.vertices = {{
+        { left, top, 0.0f, 0.0f },
+        { right, top, 1.0f, 0.0f },
+        { right, bottom, 1.0f, 1.0f },
+        { left, bottom, 0.0f, 1.0f }
+    }};
+    overlayCommands_.push_back(std::move(command));
+    return true;
+}
+
 bool BuildViewSystem::AddClippedLine(float x1, float y1, float x2, float y2,
                                      const BuildAutomapOptions &clip, std::uint8_t color)
 {
