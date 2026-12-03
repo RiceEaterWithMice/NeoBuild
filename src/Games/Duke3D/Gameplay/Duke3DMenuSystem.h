@@ -130,6 +130,7 @@ private:
 
     Screen screen_ = Screen::Closed;
     Screen parentScreen_ = Screen::Main;
+    Screen optionsParentScreen_ = Screen::Main;
     std::vector<std::pair<std::string, std::string>> episodes_;
     std::size_t selection_ = 0;
     std::size_t selectedEpisode_ = 0;
