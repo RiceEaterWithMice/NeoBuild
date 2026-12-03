@@ -1314,6 +1314,55 @@ static void TestGameFlowAndMenu()
                 loadedSettings.parentalPassword == settings.parentalPassword &&
                 !loadedSettings.recordingDemo,
             "all persistent audio/video settings round trip without persisting live recording state");
+    Duke3DSettings parentalSettings;
+    parentalSettings.parentalLock = true;
+    Require(parentalSettings.SubmitParentalPassword("") ==
+                Duke3DSettings::ParentalPasswordResult::Empty,
+            "empty parental passwords are rejected");
+    Require(parentalSettings.SubmitParentalPassword("bad password") ==
+                Duke3DSettings::ParentalPasswordResult::Invalid &&
+                parentalSettings.SubmitParentalPassword(std::string(20, 'x')) ==
+                Duke3DSettings::ParentalPasswordResult::Invalid,
+            "password setup rejects spaces and values longer than nineteen characters");
+    Require(parentalSettings.SubmitParentalPassword("hunter2") ==
+                Duke3DSettings::ParentalPasswordResult::Stored &&
+                parentalSettings.parentalLock &&
+                parentalSettings.parentalPassword == "hunter2",
+            "first-time password setup stores the password without disabling an active lock");
+    Require(parentalSettings.SubmitParentalPassword("wrong") ==
+                Duke3DSettings::ParentalPasswordResult::Incorrect &&
+                parentalSettings.parentalLock &&
+                parentalSettings.parentalPassword == "hunter2",
+            "a wrong password leaves Adult Mode locked and preserves the saved password");
+    Require(parentalSettings.SubmitParentalPassword("hunter2") ==
+                Duke3DSettings::ParentalPasswordResult::Unlocked &&
+                !parentalSettings.parentalLock,
+            "the correct password unlocks Adult Mode");
+    parentalSettings.parentalLock = true;
+    Require(parentalSettings.SubmitParentalPassword("hunter2") ==
+                Duke3DSettings::ParentalPasswordResult::Unlocked &&
+                !parentalSettings.parentalLock,
+            "the existing password can re-unlock a re-locked game");
+    Require(parentalSettings.SubmitParentalPassword("newpass") ==
+                Duke3DSettings::ParentalPasswordResult::Stored &&
+                parentalSettings.parentalPassword == "newpass" &&
+                !parentalSettings.parentalLock,
+            "an unlocked game can change its existing password");
+    parentalSettings.parentalLock = true;
+    Require(parentalSettings.SubmitParentalPassword("hunter2") ==
+                Duke3DSettings::ParentalPasswordResult::Incorrect &&
+                parentalSettings.parentalLock,
+            "the previous password no longer unlocks Adult Mode after a password change");
+    Require(parentalSettings.SubmitParentalPassword("newpass") ==
+                Duke3DSettings::ParentalPasswordResult::Unlocked &&
+                !parentalSettings.parentalLock,
+            "the replacement password unlocks Adult Mode");
+    Duke3DSettings persistedParentalSettings;
+    Require(persistedParentalSettings.LoadFromText(parentalSettings.ToText(), &error) &&
+                persistedParentalSettings.parentalPassword == "newpass" &&
+                !persistedParentalSettings.parentalLock,
+            "password changes and unlock state persist through DUKE3D.CFG");
+
     Require(!loadedSettings.LoadFromText("mouse_sensitivity 99\n", &error) &&
                 !loadedSettings.LoadFromText("screen_size 65\n", &error) &&
                 !loadedSettings.LoadFromText("brightness 64\n", &error) &&

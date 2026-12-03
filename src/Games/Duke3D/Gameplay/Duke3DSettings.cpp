@@ -52,6 +52,30 @@ bool Duke3DSettings::Save(const BuildGameImports &imports, std::string *error) c
     return true;
 }
 
+Duke3DSettings::ParentalPasswordResult Duke3DSettings::SubmitParentalPassword(
+    const std::string &candidate)
+{
+    if (candidate.empty()) return ParentalPasswordResult::Empty;
+    if (candidate.size() > 19 ||
+        std::any_of(candidate.begin(), candidate.end(), [](unsigned char value)
+        {
+            return value < 33u || value > 126u || value == '#';
+        }))
+        return ParentalPasswordResult::Invalid;
+
+    if (parentalPassword.empty() || !parentalLock)
+    {
+        parentalPassword = candidate;
+        return ParentalPasswordResult::Stored;
+    }
+    if (candidate == parentalPassword)
+    {
+        parentalLock = false;
+        return ParentalPasswordResult::Unlocked;
+    }
+    return ParentalPasswordResult::Incorrect;
+}
+
 bool Duke3DSettings::LoadFromText(const std::string &source, std::string *error)
 {
     if (source.size() > 16u * 1024u)
