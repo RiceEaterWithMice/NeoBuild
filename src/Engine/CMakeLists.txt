@@ -133,8 +133,26 @@ if(BUILD_ENGINE_ENABLE_OPENGL_RENDERER)
         message(FATAL_ERROR "The OpenGL host renderer requires the SDL2 window/context backend")
     endif()
     find_package(OpenGL REQUIRED)
-    target_sources(BuildEngineRuntime PRIVATE Renderer/BuildOpenGLRenderer.cpp)
-    source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "Engine" FILES Renderer/BuildOpenGLRenderer.cpp)
+    # The renderer loads GL 3.3 core entry points through glad (generated in
+    # multi-context mode), so it only needs the headers from the system GL.
+    # gl.c is plain C but is built as C++ to keep the project CXX-only.
+    set(BUILD_ENGINE_GLAD_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/glad")
+    add_library(BuildEngineGlad STATIC "${BUILD_ENGINE_GLAD_DIR}/src/gl.c")
+    set_source_files_properties("${BUILD_ENGINE_GLAD_DIR}/src/gl.c" PROPERTIES LANGUAGE CXX)
+    target_include_directories(BuildEngineGlad PUBLIC "${BUILD_ENGINE_GLAD_DIR}/include")
+    set_target_properties(BuildEngineGlad PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    if(MSVC)
+        target_compile_options(BuildEngineGlad PRIVATE /W0)
+    else()
+        target_compile_options(BuildEngineGlad PRIVATE -w)
+    endif()
+    target_sources(BuildEngineRuntime PRIVATE
+        Renderer/BuildOpenGLRenderer.cpp
+        Renderer/BuildGLCore.cpp
+        Renderer/BuildGLCore.h)
+    source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "Engine"
+        FILES Renderer/BuildOpenGLRenderer.cpp Renderer/BuildGLCore.cpp Renderer/BuildGLCore.h)
+    target_link_libraries(BuildEngineRuntime PRIVATE BuildEngineGlad)
     target_link_libraries(BuildEngineRuntime PUBLIC OpenGL::GL)
     if(TARGET OpenGL::GLU)
         target_link_libraries(BuildEngineRuntime PUBLIC OpenGL::GLU)
@@ -153,7 +171,7 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_draw.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_tables.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp"
-            "${BUILD_ENGINE_IMGUI_DIR}/backends/imgui_impl_opengl2.cpp")
+            "${BUILD_ENGINE_IMGUI_DIR}/backends/imgui_impl_opengl3.cpp")
         target_include_directories(BuildEngineImGui PUBLIC "${BUILD_ENGINE_IMGUI_DIR}")
         target_link_libraries(BuildEngineImGui PUBLIC OpenGL::GL)
         set_target_properties(BuildEngineImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -168,9 +186,9 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
                 "${BUILD_ENGINE_IMGUI_DIR}/imgui.h"
                 "${BUILD_ENGINE_IMGUI_DIR}/imconfig.h"
                 "${BUILD_ENGINE_IMGUI_DIR}/imgui_internal.h"
-                "${BUILD_ENGINE_IMGUI_DIR}/backends/imgui_impl_opengl2.cpp"
-                "${BUILD_ENGINE_IMGUI_DIR}/backends/imgui_impl_opengl2.h")
-        message(STATUS "Dear ImGui developer overlay enabled (OpenGL2 backend)")
+                "${BUILD_ENGINE_IMGUI_DIR}/backends/imgui_impl_opengl3.cpp"
+                "${BUILD_ENGINE_IMGUI_DIR}/backends/imgui_impl_opengl3.h")
+        message(STATUS "Dear ImGui developer overlay enabled (OpenGL3 backend)")
     else()
         message(STATUS "Dear ImGui overlay requested but disabled: enable BUILD_ENGINE_ENABLE_OPENGL_RENDERER")
     endif()

@@ -6,16 +6,21 @@
 
 #include <cstdint>
 #include <array>
+#include <memory>
 #include <unordered_map>
 #include <vector>
 
 struct BuildMirrorSurface;
+class BuildGLCore;
 
-// Fixed-function OpenGL backend. The host owns the window and GL context and
+// OpenGL 3.3 core backend. The host owns the window and GL context and
 // must make that context current before calling BuildViewSystem::RenderFrame().
 class BUILD_ENGINE_API BuildOpenGLRenderer final : public BuildRenderer
 {
 public:
+    BuildOpenGLRenderer();
+    ~BuildOpenGLRenderer() override;
+
     bool Initialize(const BuildEngineImports &imports) override;
     void Shutdown() noexcept override;
 
@@ -78,6 +83,7 @@ private:
     void SetScissor(std::int32_t x, std::int32_t y,
                     std::int32_t width, std::int32_t height);
 
+    std::unique_ptr<BuildGLCore> gl_;
     std::unordered_map<std::uint64_t, unsigned int> textures_;
     std::unordered_map<std::uint64_t, MirrorTexture> mirrorTextures_;
     BuildViewport viewport_;

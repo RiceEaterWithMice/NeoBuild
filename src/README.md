@@ -24,7 +24,7 @@ The shared `BuildEngineRuntime` owns engine subsystems and is linked by both the
 | `Resources` | Loose files, mounted GRP archives, BUILD LZW block/record streams and KVX parsing/mesh generation |
 | `Assets` | ART v1 archives, BUILD v7 maps, palette, lookup and runtime tables |
 | `Geometry` | Sector/slope/intersection queries, portal visibility, hitscan, movement and sprite ownership |
-| `Renderer` | Renderer contract and optional fixed-function OpenGL 1.x implementation, including planar mirrors and voxel sprites |
+| `Renderer` | Renderer contract and optional OpenGL 3.3 core implementation, including planar mirrors and voxel sprites |
 | `View` | Camera/viewport orchestration, overlays, automap and screenshot writing |
 | `Systems` | Byte-oriented cache, timer scheduler, input state, reliable UDP transport and voxel asset ownership |
 | `Audio` | Software sound mixer, WAV/VOC decoding, MIDI sequencer and FluidSynth integration, output backends (null, SDL2) |
@@ -47,7 +47,7 @@ cmake --build build --config Release
 ctest --test-dir build --output-on-failure
 ```
 
-To enable a real window and fixed-function OpenGL renderer, install SDL2 and OpenGL development packages and configure:
+To enable a real window and OpenGL 3.3 core renderer, install SDL2 and OpenGL development packages and configure:
 
 ```sh
 cmake -S . -B build-windowed \
@@ -94,7 +94,7 @@ In the standalone runtime configuration, the `BuildEngine` executable (built by 
 
 ### Rendering and view
 
-- Optional fixed-function OpenGL backend draws textured sector ceiling/floor surfaces, upper/lower/masked wall bands, animated/palette-remapped tiles, billboard/wall/floor-aligned sprites, KVX voxel sprites and parallax sky.
+- Optional OpenGL 3.3 core backend draws textured sector ceiling/floor surfaces, upper/lower/masked wall bands, animated/palette-remapped tiles, billboard/wall/floor-aligned sprites, KVX voxel sprites and parallax sky.
 - Masked walls are rendered in a separate pass. Wall/sprite mapping handles principal BUILD repeat, pan, alignment, centering, translucency and flip flags.
 - Portal scissor spans restrict sector geometry and sprite drawing to visible screen openings.
 - **Planar mirrors:** `BuildMirrorSystem::AddSurface()` registers a wall as a mirror. For each visible mirror, the renderer reflects the camera across the wall, clips the reflected scene against the mirror plane, renders one non-recursive reflection pass to the host framebuffer, copies that pass into a per-mirror texture, and composites the texture onto the wall. Portal upper/lower wall bands remain intact; only the mirror opening is replaced. Reflectivity is an attenuation/tint control, and resolution scale controls the reflection pass size. Other mirrors render as ordinary wall geometry during a reflection pass, so only the current target mirror is excluded and recursive reflections are avoided.
@@ -143,7 +143,7 @@ The host can adjust a mirror after registration with `SetEnabled`, `SetReflectiv
 
 This is a substantial functional migration, not a claim that every pixel and fixed-point edge case matches the original game engine.
 
-- **Renderer parity:** the backend is a fixed-function OpenGL implementation. Its portal scanner is a new per-column interval solver, not the original BUILD VSP/most-buffer/wall-bunch algorithm. Wall/surface texture mapping, clipping and cstat edge cases still need comparative validation against reference maps and screenshots. Real Windows OpenGL context/GPU execution has not been tested in this environment.
+- **Renderer parity:** the backend is an OpenGL 3.3 core implementation (shader based, batched draws). Its portal scanner is a new per-column interval solver, not the original BUILD VSP/most-buffer/wall-bunch algorithm. Wall/surface texture mapping, clipping and cstat edge cases still need comparative validation against reference maps and screenshots. Real Windows OpenGL context/GPU execution has not been tested in this environment.
 - **Mirror constraints:** mirrors use a per-mirror reflected scene pass and `glCopyTexSubImage2D`, not FBOs. Only one reflection level is rendered; recursive mirror-in-mirror reflections are intentionally disabled. A current double-buffered GL context is expected. The backend syntax-checks against local GL declaration stubs, but a real GPU frame has not been validated. Mirrors are registered by the host per loaded map; successful map replacement clears those registrations.
 - **KVX face flags:** the public KVX format description identifies the low six bits as the six exposed faces, but does not document a named bit-to-axis ordering. The current `BuildVoxelFace` ordering is an engine-side convention and must be checked against representative game KVX assets or the original BUILD voxel renderer before claiming exact face-culling/shading parity.
 - **KVX rendering parity:** the parser and generated mesh path are new because the supplied `qloadkvx` and `drawvox` functions are empty stubs. The renderer uses generated OpenGL quads, a basic face shade model and distance-based mip selection. It is not the original BUILD column/slab software renderer. Native KVX model corpus testing and screenshot comparison are still required. `voxelScale` is an explicit world-units-per-voxel property rather than an exact recreation of all legacy `xrepeat`/`yrepeat` scaling semantics.

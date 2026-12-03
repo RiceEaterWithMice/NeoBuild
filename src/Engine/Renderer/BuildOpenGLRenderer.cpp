@@ -7,34 +7,30 @@
 #include "../Core/BuildMirrorSystem.h"
 #include "../Geometry/BuildGeometry.h"
 #include "../Geometry/BuildPortalVisibility.h"
+#include "../Systems/BuildConsole.h"
 #include "../Systems/BuildVoxelSystem.h"
 #include "../Resources/BuildVoxel.h"
 
 #if defined(_WIN32)
-#ifndef WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #define WIN32_LEAN_AND_MEAN
-#endif
 #include <windows.h>
-#include <GL/gl.h>
-#undef min
-#undef max
-typedef void (CALLBACK *_GLUfuncptr)(void);
-#elif defined(__APPLE__)
-#include <OpenGL/gl.h>
-#else
-#include <GL/gl.h>
 #endif
+
+#include "BuildGLCore.h"
 
 #if defined(BUILD_ENGINE_HAS_GLU)
 #if defined(__APPLE__)
 #include <OpenGL/glu.h>
-typedef void (*_GLUfuncptr)(void);
 #else
 #include <GL/glu.h>
 #endif
-#ifndef CALLBACK
-#define CALLBACK
 #endif
+
+#if !defined(CALLBACK)
+#define CALLBACK
 #endif
 
 #include <algorithm>
@@ -45,6 +41,7 @@ typedef void (*_GLUfuncptr)(void);
 #include <deque>
 #include <memory>
 #include <limits>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -166,24 +163,26 @@ struct BuildGLTessVertex
 
 struct BuildGLTessContext
 {
+    BuildGLCore *gl = nullptr;
     std::deque<BuildGLTessVertex> vertices;
 };
 
-static void CALLBACK BuildGLTessBegin(GLenum primitive, void *)
+static void CALLBACK BuildGLTessBegin(GLenum primitive, void *polygonData)
 {
-    glBegin(primitive);
+    static_cast<BuildGLTessContext *>(polygonData)->gl->Begin(primitive);
 }
 
-static void CALLBACK BuildGLTessVertexCallback(void *vertexData, void *)
+static void CALLBACK BuildGLTessVertexCallback(void *vertexData, void *polygonData)
 {
+    BuildGLCore *gl = static_cast<BuildGLTessContext *>(polygonData)->gl;
     const auto *vertex = static_cast<const BuildGLTessVertex *>(vertexData);
-    glTexCoord2d(vertex->texture[0], vertex->texture[1]);
-    glVertex3d(vertex->position[0], vertex->position[1], vertex->position[2]);
+    gl->TexCoord2d(vertex->texture[0], vertex->texture[1]);
+    gl->Vertex3d(vertex->position[0], vertex->position[1], vertex->position[2]);
 }
 
-static void CALLBACK BuildGLTessEnd(void *)
+static void CALLBACK BuildGLTessEnd(void *polygonData)
 {
-    glEnd();
+    static_cast<BuildGLTessContext *>(polygonData)->gl->End();
 }
 
 static void CALLBACK BuildGLTessCombine(GLdouble coordinates[3], void *vertexData[4],
@@ -271,12 +270,25 @@ static std::size_t BuildGLAnimatedTile(const BuildEngineImports *imports,
     return imports->art->GetAnimatedTile(tileIndex, world.animationClock);
 }
 
+BuildOpenGLRenderer::BuildOpenGLRenderer() = default;
+
+BuildOpenGLRenderer::~BuildOpenGLRenderer() = default;
+
 bool BuildOpenGLRenderer::Initialize(const BuildEngineImports &imports)
 {
     if (!BuildModule::Initialize(imports)) return false;
-    if (!imports.world || !imports.assets || !imports.palette || !imports.geometry ||
-        glGetString(GL_VERSION) == nullptr)
+    if (!imports.world || !imports.assets || !imports.palette || !imports.geometry)
     {
+        BuildModule::Shutdown();
+        return false;
+    }
+    gl_ = std::make_unique<BuildGLCore>();
+    std::string error;
+    if (!gl_->Initialize(&error))
+    {
+        if (imports.console)
+            imports.console->AddLog("OpenGL renderer: " + error);
+        gl_.reset();
         BuildModule::Shutdown();
         return false;
     }
@@ -295,10 +307,15 @@ void BuildOpenGLRenderer::Shutdown() noexcept
     for (const auto &entry : textures_) handles.push_back(entry.second);
     for (const auto &entry : mirrorTextures_)
         if (entry.second.handle != 0) handles.push_back(entry.second.handle);
-    if (!handles.empty())
-        glDeleteTextures(static_cast<GLsizei>(handles.size()), handles.data());
+    if (gl_ && !handles.empty())
+        gl_->DeleteTextures(static_cast<GLsizei>(handles.size()), handles.data());
     textures_.clear();
     mirrorTextures_.clear();
+    if (gl_)
+    {
+        gl_->Shutdown();
+        gl_.reset();
+    }
     frameActive_ = false;
     BuildModule::Shutdown();
 }
@@ -325,23 +342,23 @@ bool BuildOpenGLRenderer::ConfigureCamera(const BuildCamera &camera, bool reflec
     const double frustumTop = halfHeight * 2.0 * horizon;
     const double frustumBottom = frustumTop - halfHeight * 2.0;
 
-    glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-    glFrustum(-halfWidth, halfWidth, frustumBottom, frustumTop, nearPlane, farPlane);
+    gl_->MatrixMode(BGL_PROJECTION);
+    gl_->LoadIdentity();
+    gl_->Frustum(-halfWidth, halfWidth, frustumBottom, frustumTop, nearPlane, farPlane);
 
-    glMatrixMode(GL_MODELVIEW);
-    glLoadIdentity();
+    gl_->MatrixMode(BGL_MODELVIEW);
+    gl_->LoadIdentity();
     // ReflectCameraAcrossWall already reflects both camera position and yaw.
     // A second model-view reflection would undo the horizontal mirror image.
     (void)reflected;
     const double angle = static_cast<double>(camera.angle & 2047) * (360.0 / 2048.0);
-    glRotated(90.0 + angle, 0.0, 1.0, 0.0);
-    glRotated(camera.rollDegrees, 0.0, 0.0, 1.0);
+    gl_->Rotated(90.0 + angle, 0.0, 1.0, 0.0);
+    gl_->Rotated(camera.rollDegrees, 0.0, 0.0, 1.0);
     const BuildVector3 cameraPosition = BuildGLToWorld(camera.position);
-    glTranslated(-cameraPosition.x, -cameraPosition.y, -cameraPosition.z);
+    gl_->Translated(-cameraPosition.x, -cameraPosition.y, -cameraPosition.z);
 
-    glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-    return glGetError() == GL_NO_ERROR;
+    gl_->Color4f(1.0f, 1.0f, 1.0f, 1.0f);
+    return gl_->GetError() == GL_NO_ERROR;
 }
 
 bool BuildOpenGLRenderer::BeginFrame(const BuildWorld &world, const BuildCamera &camera)
@@ -354,15 +371,20 @@ bool BuildOpenGLRenderer::BeginFrame(const BuildWorld &world, const BuildCamera 
         resourceRevision_ = world.resourceRevision;
     }
 
+    gl_->ResetState();
+    // World textures use nearest filtering in high-detail mode and bilinear
+    // filtering otherwise. Sky, mirrors and overlays override this locally.
+    gl_->SetSampler(world.detailHigh ? BuildGLCore::Sampler::NearestRepeat
+                                     : BuildGLCore::Sampler::LinearRepeat);
     viewportOffsetX_ = 0;
     viewportOffsetY_ = 0;
-    glViewport(0, 0, static_cast<GLsizei>(viewport_.width), static_cast<GLsizei>(viewport_.height));
-    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glEnable(GL_DEPTH_TEST);
-    glDepthFunc(GL_LEQUAL);
-    glDisable(GL_CULL_FACE);
-    glEnable(GL_TEXTURE_2D);
+    gl_->Viewport(0, 0, static_cast<GLsizei>(viewport_.width), static_cast<GLsizei>(viewport_.height));
+    gl_->ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    gl_->Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    gl_->Enable(GL_DEPTH_TEST);
+    gl_->DepthFunc(GL_LEQUAL);
+    gl_->Disable(GL_CULL_FACE);
+    gl_->Enable(GL_TEXTURE_2D);
     activeCamera_ = camera;
     reflectedView_ = false;
     frameActive_ = ConfigureCamera(camera, false);
@@ -387,13 +409,10 @@ bool BuildOpenGLRenderer::BindTile(std::size_t tileIndex, std::uint8_t paletteIn
             static_cast<int>(shadeCount) - 1)) : 0;
     const std::uint64_t key = (static_cast<std::uint64_t>(tileIndex) << 16u) |
         (static_cast<std::uint64_t>(paletteIndex) << 8u) | shadeLevel;
-    const GLint textureFilter = imports_->world->detailHigh ? GL_NEAREST : GL_LINEAR;
     const auto existing = textures_.find(key);
     if (existing != textures_.end())
     {
-        glBindTexture(GL_TEXTURE_2D, existing->second);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, textureFilter);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, textureFilter);
+        gl_->BindTexture(GL_TEXTURE_2D, existing->second);
         return true;
     }
 
@@ -433,20 +452,16 @@ bool BuildOpenGLRenderer::BindTile(std::size_t tileIndex, std::uint8_t paletteIn
     }
 
     unsigned int texture = 0;
-    glGenTextures(1, &texture);
+    gl_->GenTextures(1, &texture);
     if (texture == 0) return false;
-    glBindTexture(GL_TEXTURE_2D, texture);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, textureFilter);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, textureFilter);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
+    gl_->BindTexture(GL_TEXTURE_2D, texture);
+    gl_->PixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
                  static_cast<GLsizei>(tile->width), static_cast<GLsizei>(tile->height),
                  0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
-    if (glGetError() != GL_NO_ERROR)
+    if (gl_->GetError() != GL_NO_ERROR)
     {
-        glDeleteTextures(1, &texture);
+        gl_->DeleteTextures(1, &texture);
         return false;
     }
     textures_.emplace(key, texture);
@@ -511,45 +526,45 @@ void BuildOpenGLRenderer::DrawWallSpan(
         (((textureWall.flags & 128u) != 0) || forcefield);
     if (maskedPass)
     {
-        glEnable(GL_ALPHA_TEST);
-        glAlphaFunc(GL_GREATER, 0.05f);
+        gl_->Enable(BGL_ALPHA_TEST);
+        gl_->AlphaFunc(GL_GREATER, 0.05f);
     }
     else
     {
-        glDisable(GL_ALPHA_TEST);
+        gl_->Disable(BGL_ALPHA_TEST);
     }
 
     if (translucent)
     {
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glDepthMask(GL_FALSE);
+        gl_->Enable(GL_BLEND);
+        gl_->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        gl_->DepthMask(GL_FALSE);
     }
     else
     {
-        glDisable(GL_BLEND);
-        glDepthMask(GL_TRUE);
+        gl_->Disable(GL_BLEND);
+        gl_->DepthMask(GL_TRUE);
     }
 
     const float brightness = BuildGLShadeMultiplier(imports_, shade);
     const float opacity = translucent ? static_cast<float>(std::clamp(alpha, 0.0, 1.0)) : 1.0f;
-    glColor4f(brightness, brightness, brightness, opacity);
+    gl_->Color4f(brightness, brightness, brightness, opacity);
 
     const BuildVector3 a = BuildGLToWorld({ x1, y1, top1 });
     const BuildVector3 b = BuildGLToWorld({ x2, y2, top2 });
     const BuildVector3 c = BuildGLToWorld({ x2, y2, bottom2 });
     const BuildVector3 d = BuildGLToWorld({ x1, y1, bottom1 });
-    glBegin(GL_QUADS);
-    glTexCoord2d(u0, vTop1); glVertex3d(a.x, a.y, a.z);
-    glTexCoord2d(u1, vTop2); glVertex3d(b.x, b.y, b.z);
-    glTexCoord2d(u1, vBottom2); glVertex3d(c.x, c.y, c.z);
-    glTexCoord2d(u0, vBottom1); glVertex3d(d.x, d.y, d.z);
-    glEnd();
+    gl_->Begin(GL_QUADS);
+    gl_->TexCoord2d(u0, vTop1); gl_->Vertex3d(a.x, a.y, a.z);
+    gl_->TexCoord2d(u1, vTop2); gl_->Vertex3d(b.x, b.y, b.z);
+    gl_->TexCoord2d(u1, vBottom2); gl_->Vertex3d(c.x, c.y, c.z);
+    gl_->TexCoord2d(u0, vBottom1); gl_->Vertex3d(d.x, d.y, d.z);
+    gl_->End();
 
     if (translucent)
     {
-        glDepthMask(GL_TRUE);
-        glDisable(GL_BLEND);
+        gl_->DepthMask(GL_TRUE);
+        gl_->Disable(GL_BLEND);
     }
 }
 
@@ -654,23 +669,26 @@ void BuildOpenGLRenderer::DrawParallaxSky(const BuildWorld &world)
         v1 = -v1;
     }
 
-    glPushAttrib(GL_ALL_ATTRIB_BITS);
-    glDisable(GL_DEPTH_TEST);
-    glDepthMask(GL_FALSE);
-    glDisable(GL_ALPHA_TEST);
-    glDisable(GL_BLEND);
-    glEnable(GL_TEXTURE_2D);
-    glColor4f(BuildGLShadeMultiplier(imports_, skyShade),
+    gl_->PushState();
+    // Sky tiles are stretched several times over, so smooth them to avoid tall
+    // blocky texels.
+    gl_->SetSampler(BuildGLCore::Sampler::LinearRepeat);
+    gl_->Disable(GL_DEPTH_TEST);
+    gl_->DepthMask(GL_FALSE);
+    gl_->Disable(BGL_ALPHA_TEST);
+    gl_->Disable(GL_BLEND);
+    gl_->Enable(GL_TEXTURE_2D);
+    gl_->Color4f(BuildGLShadeMultiplier(imports_, skyShade),
               BuildGLShadeMultiplier(imports_, skyShade),
               BuildGLShadeMultiplier(imports_, skyShade), 1.0f);
 
-    glMatrixMode(GL_PROJECTION);
-    glPushMatrix();
-    glLoadIdentity();
-    glOrtho(0.0, screenWidth, screenHeight, 0.0, -1.0, 1.0);
-    glMatrixMode(GL_MODELVIEW);
-    glPushMatrix();
-    glLoadIdentity();
+    gl_->MatrixMode(BGL_PROJECTION);
+    gl_->PushMatrix();
+    gl_->LoadIdentity();
+    gl_->Ortho(0.0, screenWidth, screenHeight, 0.0, -1.0, 1.0);
+    gl_->MatrixMode(BGL_MODELVIEW);
+    gl_->PushMatrix();
+    gl_->LoadIdentity();
 
     std::size_t boundTile = std::numeric_limits<std::size_t>::max();
     bool batchActive = false;
@@ -685,7 +703,7 @@ void BuildOpenGLRenderer::DrawParallaxSky(const BuildWorld &world)
         {
             if (batchActive)
             {
-                glEnd();
+                gl_->End();
                 batchActive = false;
             }
             if (!BindTile(tileIndex, skyPalette, skyShade))
@@ -696,9 +714,7 @@ void BuildOpenGLRenderer::DrawParallaxSky(const BuildWorld &world)
             boundTile = tileIndex;
             // Sky tiles are stretched several times over, so smooth them to avoid
             // tall blocky texels. They are never used as wall or floor textures.
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glBegin(GL_QUADS);
+            gl_->Begin(GL_QUADS);
             batchActive = true;
         }
         if (!batchActive) continue;
@@ -712,19 +728,19 @@ void BuildOpenGLRenderer::DrawParallaxSky(const BuildWorld &world)
             u0 = 1.0f - u0;
             u1 = 1.0f - u1;
         }
-        glTexCoord2f(u0, static_cast<float>(v0)); glVertex2f(static_cast<float>(x), 0.0f);
-        glTexCoord2f(u1, static_cast<float>(v0)); glVertex2f(static_cast<float>(x + 1), 0.0f);
-        glTexCoord2f(u1, static_cast<float>(v1)); glVertex2f(static_cast<float>(x + 1), static_cast<float>(screenHeight));
-        glTexCoord2f(u0, static_cast<float>(v1)); glVertex2f(static_cast<float>(x), static_cast<float>(screenHeight));
+        gl_->TexCoord2f(u0, static_cast<float>(v0)); gl_->Vertex2f(static_cast<float>(x), 0.0f);
+        gl_->TexCoord2f(u1, static_cast<float>(v0)); gl_->Vertex2f(static_cast<float>(x + 1), 0.0f);
+        gl_->TexCoord2f(u1, static_cast<float>(v1)); gl_->Vertex2f(static_cast<float>(x + 1), static_cast<float>(screenHeight));
+        gl_->TexCoord2f(u0, static_cast<float>(v1)); gl_->Vertex2f(static_cast<float>(x), static_cast<float>(screenHeight));
     }
-    if (batchActive) glEnd();
+    if (batchActive) gl_->End();
 
-    glMatrixMode(GL_MODELVIEW);
-    glPopMatrix();
-    glMatrixMode(GL_PROJECTION);
-    glPopMatrix();
-    glMatrixMode(GL_MODELVIEW);
-    glPopAttrib();
+    gl_->MatrixMode(BGL_MODELVIEW);
+    gl_->PopMatrix();
+    gl_->MatrixMode(BGL_PROJECTION);
+    gl_->PopMatrix();
+    gl_->MatrixMode(BGL_MODELVIEW);
+    gl_->PopState();
 }
 
 void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceiling)
@@ -758,10 +774,10 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
         ? static_cast<double>(surfaceTile->height) : 64.0;
     const double textureUScale = 1.0 / (16.0 * textureWidth);
     const double textureVScale = 1.0 / (16.0 * textureHeight);
-    if (textured) glEnable(GL_TEXTURE_2D);
-    else glDisable(GL_TEXTURE_2D);
+    if (textured) gl_->Enable(GL_TEXTURE_2D);
+    else gl_->Disable(GL_TEXTURE_2D);
     const float brightness = BuildGLShade(shade);
-    glColor4f(brightness, brightness, brightness, 1.0f);
+    gl_->Color4f(brightness, brightness, brightness, 1.0f);
 
 #if defined(BUILD_ENGINE_HAS_GLU)
     if (contours.size() > 1)
@@ -770,6 +786,7 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
         if (tessellator)
         {
             BuildGLTessContext context;
+            context.gl = gl_.get();
             gluTessProperty(tessellator, GLU_TESS_WINDING_RULE, GLU_TESS_WINDING_ODD);
             gluTessNormal(tessellator, 0.0, 1.0, 0.0);
             gluTessCallback(tessellator, GLU_TESS_BEGIN_DATA,
@@ -823,7 +840,7 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
     const auto triangles = BuildGLTriangulate(points);
     if (triangles.empty()) return;
 
-    glBegin(GL_TRIANGLES);
+    gl_->Begin(GL_TRIANGLES);
     for (const auto &triangle : triangles)
     {
         std::array<std::size_t, 3> order = triangle;
@@ -836,13 +853,13 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
                 : imports_->geometry->GetFloorZ(static_cast<std::int32_t>(sectorIndex), point.x, point.y);
             const double xPan = ceiling ? sector.ceilingXPan : sector.floorXPan;
             const double yPan = ceiling ? sector.ceilingYPan : sector.floorYPan;
-            glTexCoord2d(point.x * textureUScale + xPan / 256.0,
+            gl_->TexCoord2d(point.x * textureUScale + xPan / 256.0,
                          point.y * textureVScale + yPan / 256.0);
             const BuildVector3 vertex = BuildGLToWorld({ point.x, point.y, z });
-            glVertex3d(vertex.x, vertex.y, vertex.z);
+            gl_->Vertex3d(vertex.x, vertex.y, vertex.z);
         }
     }
-    glEnd();
+    gl_->End();
 }
 
 void BuildOpenGLRenderer::DrawSectorWalls(std::size_t sectorIndex)
@@ -1110,7 +1127,7 @@ void BuildOpenGLRenderer::DrawMaskedWalls(const BuildWorld &world)
         for (const BuildPortalScissor &clip : clips)
         {
             if (clip.width <= 0 || clip.height <= 0) continue;
-            glEnable(GL_SCISSOR_TEST);
+            gl_->Enable(GL_SCISSOR_TEST);
             SetScissor(clip.x, clip.y, clip.width, clip.height);
             DrawWallSpan(draw.textureWall, draw.tile, draw.palette, draw.shade, true,
                          draw.alpha, draw.x1, draw.y1, draw.x2, draw.y2,
@@ -1119,17 +1136,17 @@ void BuildOpenGLRenderer::DrawMaskedWalls(const BuildWorld &world)
                          draw.referenceBottom1, draw.referenceBottom2);
         }
     }
-    glDisable(GL_SCISSOR_TEST);
-    glDepthMask(GL_TRUE);
-    glDisable(GL_BLEND);
-    glDisable(GL_ALPHA_TEST);
+    gl_->Disable(GL_SCISSOR_TEST);
+    gl_->DepthMask(GL_TRUE);
+    gl_->Disable(GL_BLEND);
+    gl_->Disable(BGL_ALPHA_TEST);
 }
 
 void BuildOpenGLRenderer::SetScissor(std::int32_t x, std::int32_t y,
                                      std::int32_t width, std::int32_t height)
 {
     if (width <= 0 || height <= 0) return;
-    glScissor(viewportOffsetX_ + x,
+    gl_->Scissor(viewportOffsetX_ + x,
               viewportOffsetY_ + static_cast<GLint>(viewport_.height) - y - height,
               width, height);
 }
@@ -1140,15 +1157,14 @@ void BuildOpenGLRenderer::DrawSpriteShadows(const BuildWorld &world)
         !imports_->portalVisibility)
         return;
 
-    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT |
-                 GL_TEXTURE_BIT | GL_CURRENT_BIT);
-    glEnable(GL_DEPTH_TEST);
-    glDepthMask(GL_FALSE);
-    glDisable(GL_TEXTURE_2D);
-    glDisable(GL_ALPHA_TEST);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glColor4f(0.0f, 0.0f, 0.0f, 0.28f);
+    gl_->PushState();
+    gl_->Enable(GL_DEPTH_TEST);
+    gl_->DepthMask(GL_FALSE);
+    gl_->Disable(GL_TEXTURE_2D);
+    gl_->Disable(BGL_ALPHA_TEST);
+    gl_->Enable(GL_BLEND);
+    gl_->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    gl_->Color4f(0.0f, 0.0f, 0.0f, 0.28f);
 
     constexpr double Tau = 6.28318530717958647692;
     for (const BuildSprite &sprite : world.sprites)
@@ -1179,22 +1195,22 @@ void BuildOpenGLRenderer::DrawSpriteShadows(const BuildWorld &world)
         for (const BuildPortalScissor &clip : clips)
         {
             if (clip.width <= 0 || clip.height <= 0) continue;
-            glEnable(GL_SCISSOR_TEST);
+            gl_->Enable(GL_SCISSOR_TEST);
             SetScissor(clip.x, clip.y, clip.width, clip.height);
-            glBegin(GL_TRIANGLE_FAN);
-            glVertex3d(center.x, center.y + 0.0002, center.z);
+            gl_->Begin(GL_TRIANGLE_FAN);
+            gl_->Vertex3d(center.x, center.y + 0.0002, center.z);
             for (int point = 0; point <= 16; ++point)
             {
                 const double angle = Tau * static_cast<double>(point) / 16.0;
-                glVertex3d(center.x + std::cos(angle) * radiusX,
+                gl_->Vertex3d(center.x + std::cos(angle) * radiusX,
                            center.y + 0.0002,
                            center.z + std::sin(angle) * radiusZ);
             }
-            glEnd();
+            gl_->End();
         }
     }
-    glDisable(GL_SCISSOR_TEST);
-    glPopAttrib();
+    gl_->Disable(GL_SCISSOR_TEST);
+    gl_->PopState();
 }
 
 void BuildOpenGLRenderer::DrawSprites(const BuildWorld &world)
@@ -1233,11 +1249,11 @@ void BuildOpenGLRenderer::DrawSprites(const BuildWorld &world)
         return a.distanceSquared > b.distanceSquared;
     });
 
-    glEnable(GL_ALPHA_TEST);
-    glAlphaFunc(GL_GREATER, 0.05f);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glDepthMask(GL_FALSE);
+    gl_->Enable(BGL_ALPHA_TEST);
+    gl_->AlphaFunc(GL_GREATER, 0.05f);
+    gl_->Enable(GL_BLEND);
+    gl_->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    gl_->DepthMask(GL_FALSE);
 
     for (const SpriteDraw &draw : drawList)
     {
@@ -1250,7 +1266,7 @@ void BuildOpenGLRenderer::DrawSprites(const BuildWorld &world)
             for (const BuildPortalScissor &clip : clips)
             {
                 if (clip.width <= 0 || clip.height <= 0) continue;
-                glEnable(GL_SCISSOR_TEST);
+                gl_->Enable(GL_SCISSOR_TEST);
                 SetScissor(clip.x, clip.y, clip.width, clip.height);
                 DrawVoxelSprite(world, sprite);
             }
@@ -1280,7 +1296,7 @@ void BuildOpenGLRenderer::DrawSprites(const BuildWorld &world)
         const float v1 = flipY ? 0.0f : 1.0f;
         const bool translucent = (sprite.flags & 2u) != 0;
         const float shade = BuildGLShadeMultiplier(imports_, sprite.shade);
-        glColor4f(shade, shade, shade, translucent ? 0.55f : 1.0f);
+        gl_->Color4f(shade, shade, shade, translucent ? 0.55f : 1.0f);
 
         if (alignment == 32)
         {
@@ -1307,7 +1323,7 @@ void BuildOpenGLRenderer::DrawSprites(const BuildWorld &world)
         for (const BuildPortalScissor &clip : clips)
         {
             if (clip.width <= 0 || clip.height <= 0) continue;
-            glEnable(GL_SCISSOR_TEST);
+            gl_->Enable(GL_SCISSOR_TEST);
             SetScissor(clip.x, clip.y, clip.width, clip.height);
 
             if (alignment == 32)
@@ -1319,12 +1335,12 @@ void BuildOpenGLRenderer::DrawSprites(const BuildWorld &world)
                 const double forwardZ = std::cos(angle);
                 const double halfWidth = width * 0.5;
                 const double halfDepth = height * 0.5;
-                glBegin(GL_QUADS);
-                glTexCoord2f(u0, v0); glVertex3d(center.x - rightX * halfWidth - forwardX * halfDepth, center.y, center.z - rightZ * halfWidth - forwardZ * halfDepth);
-                glTexCoord2f(u1, v0); glVertex3d(center.x + rightX * halfWidth - forwardX * halfDepth, center.y, center.z + rightZ * halfWidth - forwardZ * halfDepth);
-                glTexCoord2f(u1, v1); glVertex3d(center.x + rightX * halfWidth + forwardX * halfDepth, center.y, center.z + rightZ * halfWidth + forwardZ * halfDepth);
-                glTexCoord2f(u0, v1); glVertex3d(center.x - rightX * halfWidth + forwardX * halfDepth, center.y, center.z - rightZ * halfWidth + forwardZ * halfDepth);
-                glEnd();
+                gl_->Begin(GL_QUADS);
+                gl_->TexCoord2f(u0, v0); gl_->Vertex3d(center.x - rightX * halfWidth - forwardX * halfDepth, center.y, center.z - rightZ * halfWidth - forwardZ * halfDepth);
+                gl_->TexCoord2f(u1, v0); gl_->Vertex3d(center.x + rightX * halfWidth - forwardX * halfDepth, center.y, center.z + rightZ * halfWidth - forwardZ * halfDepth);
+                gl_->TexCoord2f(u1, v1); gl_->Vertex3d(center.x + rightX * halfWidth + forwardX * halfDepth, center.y, center.z + rightZ * halfWidth + forwardZ * halfDepth);
+                gl_->TexCoord2f(u0, v1); gl_->Vertex3d(center.x - rightX * halfWidth + forwardX * halfDepth, center.y, center.z - rightZ * halfWidth + forwardZ * halfDepth);
+                gl_->End();
             }
             else
             {
@@ -1336,20 +1352,20 @@ void BuildOpenGLRenderer::DrawSprites(const BuildWorld &world)
                 const double halfWidth = width * 0.5;
                 const double halfHeight = height * 0.5;
                 const double centerY = (sprite.flags & 128u) != 0 ? center.y : center.y + halfHeight;
-                glBegin(GL_QUADS);
-                glTexCoord2f(u0, v0); glVertex3d(center.x - rightX * halfWidth, centerY + halfHeight, center.z - rightZ * halfWidth);
-                glTexCoord2f(u1, v0); glVertex3d(center.x + rightX * halfWidth, centerY + halfHeight, center.z + rightZ * halfWidth);
-                glTexCoord2f(u1, v1); glVertex3d(center.x + rightX * halfWidth, centerY - halfHeight, center.z + rightZ * halfWidth);
-                glTexCoord2f(u0, v1); glVertex3d(center.x - rightX * halfWidth, centerY - halfHeight, center.z - rightZ * halfWidth);
-                glEnd();
+                gl_->Begin(GL_QUADS);
+                gl_->TexCoord2f(u0, v0); gl_->Vertex3d(center.x - rightX * halfWidth, centerY + halfHeight, center.z - rightZ * halfWidth);
+                gl_->TexCoord2f(u1, v0); gl_->Vertex3d(center.x + rightX * halfWidth, centerY + halfHeight, center.z + rightZ * halfWidth);
+                gl_->TexCoord2f(u1, v1); gl_->Vertex3d(center.x + rightX * halfWidth, centerY - halfHeight, center.z + rightZ * halfWidth);
+                gl_->TexCoord2f(u0, v1); gl_->Vertex3d(center.x - rightX * halfWidth, centerY - halfHeight, center.z - rightZ * halfWidth);
+                gl_->End();
             }
         }
     }
 
-    glDisable(GL_SCISSOR_TEST);
-    glDepthMask(GL_TRUE);
-    glDisable(GL_BLEND);
-    glDisable(GL_ALPHA_TEST);
+    gl_->Disable(GL_SCISSOR_TEST);
+    gl_->DepthMask(GL_TRUE);
+    gl_->Disable(GL_BLEND);
+    gl_->Disable(BGL_ALPHA_TEST);
 }
 
 void BuildOpenGLRenderer::DrawVoxelSprite(const BuildWorld &world, const BuildSprite &sprite)
@@ -1377,22 +1393,22 @@ void BuildOpenGLRenderer::DrawVoxelSprite(const BuildWorld &world, const BuildSp
     const bool translucent = (sprite.flags & 2u) != 0;
     const float alpha = translucent ? 0.55f : 1.0f;
 
-    glPushAttrib(GL_ALL_ATTRIB_BITS);
-    glDisable(GL_TEXTURE_2D);
-    glDisable(GL_ALPHA_TEST);
-    glEnable(GL_DEPTH_TEST);
-    glDepthMask(GL_TRUE);
+    gl_->PushState();
+    gl_->Disable(GL_TEXTURE_2D);
+    gl_->Disable(BGL_ALPHA_TEST);
+    gl_->Enable(GL_DEPTH_TEST);
+    gl_->DepthMask(GL_TRUE);
     if (translucent)
     {
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        gl_->Enable(GL_BLEND);
+        gl_->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     }
     else
     {
-        glDisable(GL_BLEND);
+        gl_->Disable(GL_BLEND);
     }
 
-    glBegin(GL_QUADS);
+    gl_->Begin(GL_QUADS);
     for (const BuildVoxelQuad &quad : mesh->quads)
     {
         float faceShade = 0.82f;
@@ -1438,7 +1454,7 @@ void BuildOpenGLRenderer::DrawVoxelSprite(const BuildWorld &world, const BuildSp
         const float red = static_cast<float>(color[0]) * (1.0f / 63.0f) * shade * faceShade;
         const float green = static_cast<float>(color[1]) * (1.0f / 63.0f) * shade * faceShade;
         const float blue = static_cast<float>(color[2]) * (1.0f / 63.0f) * shade * faceShade;
-        glColor4f(std::clamp(red, 0.0f, 1.0f), std::clamp(green, 0.0f, 1.0f),
+        gl_->Color4f(std::clamp(red, 0.0f, 1.0f), std::clamp(green, 0.0f, 1.0f),
                   std::clamp(blue, 0.0f, 1.0f), alpha);
 
         for (const BuildVoxelVertex &vertex : quad.vertices)
@@ -1450,11 +1466,11 @@ void BuildOpenGLRenderer::DrawVoxelSprite(const BuildWorld &world, const BuildSp
             const double worldY = sprite.position.y + localX * sine + localY * cosine;
             const BuildVector3 position = BuildGLToWorld({ worldX, worldY,
                 sprite.position.z + localZ });
-            glVertex3d(position.x, position.y, position.z);
+            gl_->Vertex3d(position.x, position.y, position.z);
         }
     }
-    glEnd();
-    glPopAttrib();
+    gl_->End();
+    gl_->PopState();
     (void)world;
 }
 
@@ -1481,9 +1497,9 @@ bool BuildOpenGLRenderer::ConfigureMirrorClipPlane(const BuildWorld &world,
         sign * (dy * static_cast<double>(wall.x) - dx * static_cast<double>(wall.y)) /
             1024.0
     };
-    glClipPlane(GL_CLIP_PLANE0, plane);
-    glEnable(GL_CLIP_PLANE0);
-    return glGetError() == GL_NO_ERROR;
+    gl_->ClipPlane(BGL_CLIP_PLANE0, plane);
+    gl_->Enable(BGL_CLIP_PLANE0);
+    return gl_->GetError() == GL_NO_ERROR;
 }
 
 bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera &camera,
@@ -1508,24 +1524,24 @@ bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera
         viewport_ = fullViewport;
         viewportOffsetX_ = fullOffsetX;
         viewportOffsetY_ = fullOffsetY;
-        glViewport(0, 0, static_cast<GLsizei>(viewport_.width),
+        gl_->Viewport(0, 0, static_cast<GLsizei>(viewport_.width),
                    static_cast<GLsizei>(viewport_.height));
     };
 
     activeCamera_ = camera;
     reflectedView_ = reflected;
     activeMirrorWall_ = mirrorWall;
-    glViewport(viewportOffsetX_, viewportOffsetY_,
+    gl_->Viewport(viewportOffsetX_, viewportOffsetY_,
                static_cast<GLsizei>(viewport_.width),
                static_cast<GLsizei>(viewport_.height));
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glEnable(GL_DEPTH_TEST);
-    glDepthFunc(GL_LEQUAL);
-    glDisable(GL_CULL_FACE);
-    glEnable(GL_TEXTURE_2D);
-    glDisable(GL_BLEND);
-    glDepthMask(GL_TRUE);
-    glDisable(GL_ALPHA_TEST);
+    gl_->Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    gl_->Enable(GL_DEPTH_TEST);
+    gl_->DepthFunc(GL_LEQUAL);
+    gl_->Disable(GL_CULL_FACE);
+    gl_->Enable(GL_TEXTURE_2D);
+    gl_->Disable(GL_BLEND);
+    gl_->DepthMask(GL_TRUE);
+    gl_->Disable(BGL_ALPHA_TEST);
 
     if (!ConfigureCamera(camera, reflected))
     {
@@ -1536,7 +1552,7 @@ bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera
     }
     if (mirrorWall >= 0 && !ConfigureMirrorClipPlane(world, mirrorWall, world.camera))
     {
-        glDisable(GL_CLIP_PLANE0);
+        gl_->Disable(BGL_CLIP_PLANE0);
         reflectedView_ = false;
         activeMirrorWall_ = -1;
         restoreViewport();
@@ -1545,7 +1561,7 @@ bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera
 
     if (!imports_->portalVisibility->Scan(camera, viewport_))
     {
-        glDisable(GL_CLIP_PLANE0);
+        gl_->Disable(BGL_CLIP_PLANE0);
         reflectedView_ = false;
         activeMirrorWall_ = -1;
         restoreViewport();
@@ -1561,7 +1577,7 @@ bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera
         for (const BuildPortalScissor &clip : clips)
         {
             if (clip.width <= 0 || clip.height <= 0) continue;
-            glEnable(GL_SCISSOR_TEST);
+            gl_->Enable(GL_SCISSOR_TEST);
             SetScissor(clip.x, clip.y, clip.width, clip.height);
             DrawSectorSurface(sectorIndex, true);
             DrawSectorSurface(sectorIndex, false);
@@ -1569,16 +1585,16 @@ bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera
         }
     }
 
-    glDisable(GL_SCISSOR_TEST);
+    gl_->Disable(GL_SCISSOR_TEST);
     DrawMaskedWalls(world);
     DrawSpriteShadows(world);
     DrawSprites(world);
-    glDisable(GL_ALPHA_TEST);
-    glDisable(GL_CLIP_PLANE0);
+    gl_->Disable(BGL_ALPHA_TEST);
+    gl_->Disable(BGL_CLIP_PLANE0);
     reflectedView_ = false;
     activeMirrorWall_ = -1;
     restoreViewport();
-    return glGetError() == GL_NO_ERROR;
+    return gl_->GetError() == GL_NO_ERROR;
 }
 
 bool BuildOpenGLRenderer::EnsureMirrorTexture(std::uint64_t mirrorId,
@@ -1589,28 +1605,24 @@ bool BuildOpenGLRenderer::EnsureMirrorTexture(std::uint64_t mirrorId,
     MirrorTexture &target = mirrorTextures_[mirrorId];
     if (target.handle == 0)
     {
-        glGenTextures(1, &target.handle);
+        gl_->GenTextures(1, &target.handle);
         if (target.handle == 0) return false;
-        glBindTexture(GL_TEXTURE_2D, target.handle);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
+        gl_->BindTexture(GL_TEXTURE_2D, target.handle);
     }
     else
     {
-        glBindTexture(GL_TEXTURE_2D, target.handle);
+        gl_->BindTexture(GL_TEXTURE_2D, target.handle);
     }
 
     if (target.width != width || target.height != height)
     {
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
+        gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
                      static_cast<GLsizei>(width), static_cast<GLsizei>(height),
                      0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
         target.width = width;
         target.height = height;
     }
-    return glGetError() == GL_NO_ERROR;
+    return gl_->GetError() == GL_NO_ERROR;
 }
 
 bool BuildOpenGLRenderer::BuildMirrorPositions(
@@ -1658,8 +1670,8 @@ bool BuildOpenGLRenderer::ProjectMirrorPositions(
 {
     std::array<GLdouble, 16> modelView{};
     std::array<GLdouble, 16> projection{};
-    glGetDoublev(GL_MODELVIEW_MATRIX, modelView.data());
-    glGetDoublev(GL_PROJECTION_MATRIX, projection.data());
+    gl_->GetDoublev(BGL_MODELVIEW_MATRIX, modelView.data());
+    gl_->GetDoublev(BGL_PROJECTION_MATRIX, projection.data());
 
     for (std::size_t index = 0; index < positions.size(); ++index)
     {
@@ -1691,12 +1703,13 @@ bool BuildOpenGLRenderer::ProjectMirrorPositions(
 void BuildOpenGLRenderer::DrawMirrorSurfaces(const std::vector<MirrorDraw> &mirrors)
 {
     if (!imports_ || !imports_->mirrors || !imports_->portalVisibility || mirrors.empty()) return;
-    glPushAttrib(GL_ALL_ATTRIB_BITS);
-    glEnable(GL_DEPTH_TEST);
-    glDepthMask(GL_TRUE);
-    glDisable(GL_ALPHA_TEST);
-    glEnable(GL_TEXTURE_2D);
-    glDisable(GL_CULL_FACE);
+    gl_->PushState();
+    gl_->SetSampler(BuildGLCore::Sampler::LinearClamp);
+    gl_->Enable(GL_DEPTH_TEST);
+    gl_->DepthMask(GL_TRUE);
+    gl_->Disable(BGL_ALPHA_TEST);
+    gl_->Enable(GL_TEXTURE_2D);
+    gl_->Disable(GL_CULL_FACE);
 
     for (const MirrorDraw &mirror : mirrors)
     {
@@ -1704,30 +1717,30 @@ void BuildOpenGLRenderer::DrawMirrorSurfaces(const std::vector<MirrorDraw> &mirr
         if (texture == mirrorTextures_.end() || texture->second.handle == 0) continue;
         const auto &clips = imports_->portalVisibility->GetScissorRectangles(
             static_cast<std::size_t>(mirror.sector));
-        glBindTexture(GL_TEXTURE_2D, texture->second.handle);
-        glDisable(GL_BLEND);
-        glColor4f(mirror.reflectivity, mirror.reflectivity,
+        gl_->BindTexture(GL_TEXTURE_2D, texture->second.handle);
+        gl_->Disable(GL_BLEND);
+        gl_->Color4f(mirror.reflectivity, mirror.reflectivity,
                   mirror.reflectivity, 1.0f);
 
         for (const BuildPortalScissor &clip : clips)
         {
             if (clip.width <= 0 || clip.height <= 0) continue;
-            glEnable(GL_SCISSOR_TEST);
+            gl_->Enable(GL_SCISSOR_TEST);
             SetScissor(clip.x, clip.y, clip.width, clip.height);
-            glBegin(GL_QUADS);
+            gl_->Begin(GL_QUADS);
             for (std::size_t index = 0; index < mirror.positions.size(); ++index)
             {
                 const BuildVector3 &position = mirror.positions[index];
                 const BuildOverlayVertex &uv = mirror.projected[index];
-                glTexCoord2f(uv.u, uv.v);
-                glVertex3d(position.x, position.y, position.z);
+                gl_->TexCoord2f(uv.u, uv.v);
+                gl_->Vertex3d(position.x, position.y, position.z);
             }
-            glEnd();
+            gl_->End();
         }
     }
 
-    glDisable(GL_SCISSOR_TEST);
-    glPopAttrib();
+    gl_->Disable(GL_SCISSOR_TEST);
+    gl_->PopState();
 }
 
 bool BuildOpenGLRenderer::RenderWorld(const BuildWorld &world)
@@ -1796,11 +1809,11 @@ bool BuildOpenGLRenderer::RenderWorld(const BuildWorld &world)
 
             const auto texture = mirrorTextures_.find(surface.id);
             if (texture == mirrorTextures_.end() || texture->second.handle == 0) continue;
-            glBindTexture(GL_TEXTURE_2D, texture->second.handle);
-            glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0,
+            gl_->BindTexture(GL_TEXTURE_2D, texture->second.handle);
+            gl_->CopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0,
                                 static_cast<GLsizei>(targetWidth),
                                 static_cast<GLsizei>(targetHeight));
-            if (glGetError() != GL_NO_ERROR) continue;
+            if (gl_->GetError() != GL_NO_ERROR) continue;
 
             // The reflected render left the reflected camera matrices active.
             // Project the mirror polygon with the viewer's actual camera so its
@@ -1820,7 +1833,7 @@ bool BuildOpenGLRenderer::RenderWorld(const BuildWorld &world)
             if (std::find(activeMirrorIds.begin(), activeMirrorIds.end(), texture->first) == activeMirrorIds.end())
             {
                 if (texture->second.handle != 0)
-                    glDeleteTextures(1, &texture->second.handle);
+                    gl_->DeleteTextures(1, &texture->second.handle);
                 texture = mirrorTextures_.erase(texture);
             }
             else
@@ -1833,11 +1846,11 @@ bool BuildOpenGLRenderer::RenderWorld(const BuildWorld &world)
     {
         if (!RenderScene(world, world.camera, false, -1)) return false;
         for (const auto &texture : mirrorTextures_)
-            if (texture.second.handle != 0) glDeleteTextures(1, &texture.second.handle);
+            if (texture.second.handle != 0) gl_->DeleteTextures(1, &texture.second.handle);
         mirrorTextures_.clear();
     }
 
-    return glGetError() == GL_NO_ERROR;
+    return gl_->GetError() == GL_NO_ERROR;
 }
 
 bool BuildOpenGLRenderer::RenderOverlays(
@@ -1847,28 +1860,27 @@ bool BuildOpenGLRenderer::RenderOverlays(
 
     viewportOffsetX_ = 0;
     viewportOffsetY_ = 0;
-    glViewport(0, 0, static_cast<GLsizei>(viewport_.width),
+    gl_->Viewport(0, 0, static_cast<GLsizei>(viewport_.width),
                static_cast<GLsizei>(viewport_.height));
-    glPushAttrib(GL_ALL_ATTRIB_BITS);
-    glMatrixMode(GL_PROJECTION);
-    glPushMatrix();
-    glLoadIdentity();
-    glOrtho(0.0, static_cast<double>(viewport_.width),
+    gl_->PushState();
+    gl_->MatrixMode(BGL_PROJECTION);
+    gl_->PushMatrix();
+    gl_->LoadIdentity();
+    gl_->Ortho(0.0, static_cast<double>(viewport_.width),
             static_cast<double>(viewport_.height), 0.0, -1.0, 1.0);
-    glMatrixMode(GL_MODELVIEW);
-    glPushMatrix();
-    glLoadIdentity();
+    gl_->MatrixMode(BGL_MODELVIEW);
+    gl_->PushMatrix();
+    gl_->LoadIdentity();
 
-    glDisable(GL_DEPTH_TEST);
-    glDepthMask(GL_FALSE);
-    glDisable(GL_CULL_FACE);
-    glDisable(GL_LIGHTING);
+    gl_->Disable(GL_DEPTH_TEST);
+    gl_->DepthMask(GL_FALSE);
+    gl_->Disable(GL_CULL_FACE);
 
     for (const BuildOverlayCommand &command : commands)
     {
         if (command.hasClip && command.clipWidth > 0.0f && command.clipHeight > 0.0f)
         {
-            glEnable(GL_SCISSOR_TEST);
+            gl_->Enable(GL_SCISSOR_TEST);
             const int x = static_cast<int>(std::max(0.0f, command.clipX));
             const int y = static_cast<int>(std::max(0.0f, command.clipY));
             const int width = static_cast<int>(std::max(0.0f, command.clipWidth));
@@ -1877,7 +1889,7 @@ bool BuildOpenGLRenderer::RenderOverlays(
         }
         else
         {
-            glDisable(GL_SCISSOR_TEST);
+            gl_->Disable(GL_SCISSOR_TEST);
         }
 
         if (command.type == BuildOverlayType::IndexedImage)
@@ -1902,31 +1914,30 @@ bool BuildOpenGLRenderer::RenderOverlays(
             }
 
             GLuint imageTexture = 0;
-            glGenTextures(1, &imageTexture);
+            gl_->GenTextures(1, &imageTexture);
             if (imageTexture == 0) continue;
-            glBindTexture(GL_TEXTURE_2D, imageTexture);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
+            gl_->BindTexture(GL_TEXTURE_2D, imageTexture);
+            gl_->SetSampler(BuildGLCore::Sampler::NearestClamp);
+            gl_->PixelStorei(GL_UNPACK_ALIGNMENT, 1);
+            gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
                 static_cast<GLsizei>(command.imageWidth),
                 static_cast<GLsizei>(command.imageHeight), 0,
                 GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
-            glEnable(GL_TEXTURE_2D);
-            glDisable(GL_ALPHA_TEST);
-            glDisable(GL_BLEND);
-            glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-            glBegin(GL_QUADS);
+            gl_->Enable(GL_TEXTURE_2D);
+            gl_->Disable(BGL_ALPHA_TEST);
+            gl_->Disable(GL_BLEND);
+            gl_->Color4f(1.0f, 1.0f, 1.0f, 1.0f);
+            gl_->Begin(GL_QUADS);
             for (const BuildOverlayVertex &vertex : command.vertices)
             {
-                glTexCoord2f(vertex.u, vertex.v);
-                glVertex2f(vertex.x, vertex.y);
+                gl_->TexCoord2f(vertex.u, vertex.v);
+                gl_->Vertex2f(vertex.x, vertex.y);
             }
-            glEnd();
-            glDisable(GL_TEXTURE_2D);
-            glDeleteTextures(1, &imageTexture);
+            gl_->End();
+            gl_->Disable(GL_TEXTURE_2D);
+            gl_->DeleteTextures(1, &imageTexture);
+            gl_->SetSampler(world.detailHigh ? BuildGLCore::Sampler::NearestRepeat
+                                             : BuildGLCore::Sampler::LinearRepeat);
             continue;
         }
 
@@ -1941,41 +1952,50 @@ bool BuildOpenGLRenderer::RenderOverlays(
                 const unsigned int value = colors[colorOffset + index];
                 return static_cast<GLubyte>(value <= 63u ? value * 4u : value);
             };
-            glDisable(GL_TEXTURE_2D);
-            glDisable(GL_BLEND);
-            glColor3ub(channel(0), channel(1), channel(2));
-            glLineWidth(std::max(1.0f, command.vertices[1].u));
-            glBegin(GL_LINES);
-            glVertex2f(command.vertices[0].x, command.vertices[0].y);
-            glVertex2f(command.vertices[1].x, command.vertices[1].y);
-            glEnd();
+            gl_->Disable(GL_TEXTURE_2D);
+            gl_->Disable(GL_BLEND);
+            gl_->Color3ub(channel(0), channel(1), channel(2));
+            // Core profile has no wide lines, so a line is drawn as a thin quad.
+            const float half = std::max(1.0f, command.vertices[1].u) * 0.5f;
+            const float lx = command.vertices[1].x - command.vertices[0].x;
+            const float ly = command.vertices[1].y - command.vertices[0].y;
+            const float length = std::sqrt(lx * lx + ly * ly);
+            if (length <= 0.0f) continue;
+            const float nx = -ly / length * half;
+            const float ny = lx / length * half;
+            gl_->Begin(GL_QUADS);
+            gl_->Vertex2f(command.vertices[0].x + nx, command.vertices[0].y + ny);
+            gl_->Vertex2f(command.vertices[1].x + nx, command.vertices[1].y + ny);
+            gl_->Vertex2f(command.vertices[1].x - nx, command.vertices[1].y - ny);
+            gl_->Vertex2f(command.vertices[0].x - nx, command.vertices[0].y - ny);
+            gl_->End();
             continue;
         }
 
         if (command.type == BuildOverlayType::TileQuad)
         {
             if (!BindTile(command.tile, command.palette, command.shade)) continue;
-            glEnable(GL_TEXTURE_2D);
-            glEnable(GL_ALPHA_TEST);
-            glAlphaFunc(GL_GREATER, 0.0f);
+            gl_->Enable(GL_TEXTURE_2D);
+            gl_->Enable(BGL_ALPHA_TEST);
+            gl_->AlphaFunc(GL_GREATER, 0.0f);
             if (command.translucent)
             {
-                glEnable(GL_BLEND);
-                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                gl_->Enable(GL_BLEND);
+                gl_->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
             }
             else
             {
-                glDisable(GL_BLEND);
+                gl_->Disable(GL_BLEND);
             }
             const float shade = BuildGLShadeMultiplier(imports_, command.shade);
-            glColor4f(shade, shade, shade, command.translucent ? 0.65f : 1.0f);
-            glBegin(GL_QUADS);
+            gl_->Color4f(shade, shade, shade, command.translucent ? 0.65f : 1.0f);
+            gl_->Begin(GL_QUADS);
             for (const BuildOverlayVertex &vertex : command.vertices)
             {
-                glTexCoord2f(vertex.u, vertex.v);
-                glVertex2f(vertex.x, vertex.y);
+                gl_->TexCoord2f(vertex.u, vertex.v);
+                gl_->Vertex2f(vertex.x, vertex.y);
             }
-            glEnd();
+            gl_->End();
             continue;
         }
 
@@ -1990,14 +2010,14 @@ bool BuildOpenGLRenderer::RenderOverlays(
                 const unsigned int value = colors[colorOffset + index];
                 return static_cast<GLubyte>(value <= 63u ? value * 4u : value);
             };
-            glDisable(GL_TEXTURE_2D);
-            glDisable(GL_BLEND);
-            glColor3ub(channel(0), channel(1), channel(2));
+            gl_->Disable(GL_TEXTURE_2D);
+            gl_->Disable(GL_BLEND);
+            gl_->Color3ub(channel(0), channel(1), channel(2));
             const auto &font = command.smallFont ? world.smallTextFont : world.textFont;
             const float characterWidth = command.smallFont ? 4.0f : 8.0f;
             float x = command.vertices[0].x;
             const float y = command.vertices[0].y;
-            glBegin(GL_QUADS);
+            gl_->Begin(GL_QUADS);
             for (const unsigned char character : command.text)
             {
                 const std::size_t glyphOffset = static_cast<std::size_t>(character) * 8u;
@@ -2009,26 +2029,26 @@ bool BuildOpenGLRenderer::RenderOverlays(
                         if ((bits & (1u << (7u - glyphX))) == 0) continue;
                         const float px = x + static_cast<float>(glyphX);
                         const float py = y + static_cast<float>(glyphY);
-                        glVertex2f(px, py);
-                        glVertex2f(px + 1.0f, py);
-                        glVertex2f(px + 1.0f, py + 1.0f);
-                        glVertex2f(px, py + 1.0f);
+                        gl_->Vertex2f(px, py);
+                        gl_->Vertex2f(px + 1.0f, py);
+                        gl_->Vertex2f(px + 1.0f, py + 1.0f);
+                        gl_->Vertex2f(px, py + 1.0f);
                     }
                 }
                 x += characterWidth;
             }
-            glEnd();
+            gl_->End();
         }
     }
 
-    glDisable(GL_SCISSOR_TEST);
-    glMatrixMode(GL_MODELVIEW);
-    glPopMatrix();
-    glMatrixMode(GL_PROJECTION);
-    glPopMatrix();
-    glMatrixMode(GL_MODELVIEW);
-    glPopAttrib();
-    return glGetError() == GL_NO_ERROR;
+    gl_->Disable(GL_SCISSOR_TEST);
+    gl_->MatrixMode(BGL_MODELVIEW);
+    gl_->PopMatrix();
+    gl_->MatrixMode(BGL_PROJECTION);
+    gl_->PopMatrix();
+    gl_->MatrixMode(BGL_MODELVIEW);
+    gl_->PopState();
+    return gl_->GetError() == GL_NO_ERROR;
 }
 
 bool BuildOpenGLRenderer::ReadFrameRGBA(std::vector<std::uint8_t> &pixels)
@@ -2039,19 +2059,19 @@ bool BuildOpenGLRenderer::ReadFrameRGBA(std::vector<std::uint8_t> &pixels)
     if (pixelCount > std::numeric_limits<std::size_t>::max() / 4u)
         return false;
     pixels.resize(static_cast<std::size_t>(pixelCount) * 4u);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, static_cast<GLsizei>(viewport_.width),
+    gl_->PixelStorei(GL_PACK_ALIGNMENT, 1);
+    gl_->ReadPixels(0, 0, static_cast<GLsizei>(viewport_.width),
                  static_cast<GLsizei>(viewport_.height), GL_RGBA, GL_UNSIGNED_BYTE,
                  pixels.data());
-    return glGetError() == GL_NO_ERROR;
+    return gl_->GetError() == GL_NO_ERROR;
 }
 
 bool BuildOpenGLRenderer::EndFrame()
 {
     if (!frameActive_) return false;
-    glFlush();
+    gl_->Flush();
     frameActive_ = false;
-    return glGetError() == GL_NO_ERROR;
+    return gl_->GetError() == GL_NO_ERROR;
 }
 
 void BuildOpenGLRenderer::InvalidateTextures() noexcept
@@ -2064,7 +2084,7 @@ void BuildOpenGLRenderer::InvalidateTextures() noexcept
     std::vector<unsigned int> handles;
     handles.reserve(textures_.size());
     for (const auto &entry : textures_) handles.push_back(entry.second);
-    glDeleteTextures(static_cast<GLsizei>(handles.size()), handles.data());
+    gl_->DeleteTextures(static_cast<GLsizei>(handles.size()), handles.data());
     textures_.clear();
     resourceRevision_ = imports_ && imports_->world ? imports_->world->resourceRevision : 0;
 }

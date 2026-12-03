@@ -114,6 +114,9 @@ int main(int argc, char **argv)
     }
 
     BuildEngine engine;
+    // The editor draws through its own ImGui context, and the engine renderer
+    // needs a GL context that does not exist until after engine initialization.
+    engine.ConfigureRenderer(nullptr);
     if (!engine.Initialize())
     {
         std::cerr << "BuildEditor: engine initialization failed\n";
