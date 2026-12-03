@@ -20,6 +20,7 @@
 #include <cctype>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <utility>
 #include <string_view>
@@ -1730,6 +1731,18 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
         player_.ClearInputState();
         weapons_.ClearFireInput();
     }
+
+    const bool wasPlayingDmo = dmo_.GetMode() == Duke3DDmoSystem::Mode::Playback;
+    Duke3DDmoInput dmoInput;
+    const bool hasDmoInput = wasPlayingDmo &&
+        dmo_.AdvancePlaybackTime(deltaSeconds, dmoInput);
+    if (wasPlayingDmo && !hasDmoInput)
+    {
+        StopDmoPlayback();
+        OpenMainMenu();
+        return;
+    }
+
     if (episode_.GetStage() != Duke3DEpisodeSystem::Stage::Playing) return;
 
     gameFlow_.FixedUpdate(deltaSeconds, player_.GetState().GetHealth(),
@@ -1760,7 +1773,87 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
 
     episode_.FixedUpdate(deltaSeconds);
     traversal_.FixedUpdate();
-    player_.FixedUpdate(deltaSeconds);
+
+    const BuildCamera cameraBefore = imports_->world->camera;
+    if (hasDmoInput)
+    {
+        player_.ApplyDmoInput(dmoInput, deltaSeconds);
+
+        const bool fireDown = (dmoInput.bits & (1u << 2)) != 0;
+        if (fireDown != dmoFireHeld_)
+        {
+            BuildInputEvent fireEvent;
+            fireEvent.type = fireDown ? BuildInputEventType::MouseButtonDown :
+                BuildInputEventType::MouseButtonUp;
+            fireEvent.mouseButton = 1;
+            weapons_.HandleInput(fireEvent);
+            dmoFireHeld_ = fireDown;
+        }
+
+        const std::uint32_t newActions = dmoInput.bits & ~dmoPreviousActionBits_;
+        const std::uint32_t weaponSelection = (dmoInput.bits >> 8) & 0x0fu;
+        if (weaponSelection >= 1u &&
+            weaponSelection <= static_cast<std::uint32_t>(Duke3DWeapon::Count) - 1u)
+            weapons_.SelectDmoWeapon(static_cast<Duke3DWeapon>(weaponSelection));
+        if ((newActions & (1u << 12)) != 0)
+            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Steroids);
+        if ((newActions & (1u << 15)) != 0)
+            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::NightVision);
+        if ((newActions & (1u << 16)) != 0)
+            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Medkit);
+        if ((newActions & ((1u << 20) | (1u << 27))) != 0)
+            player_.CycleInventoryItem();
+        if ((newActions & (1u << 25)) != 0)
+            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Jetpack);
+        if ((newActions & (1u << 30)) != 0)
+            player_.UseSelectedInventoryItem();
+        dmoPreviousActionBits_ = dmoInput.bits;
+    } else
+        player_.FixedUpdate(deltaSeconds);
+
+    if (dmo_.GetMode() == Duke3DDmoSystem::Mode::Recording)
+    {
+        const BuildCamera &cameraAfter = imports_->world->camera;
+        const double step = std::clamp(deltaSeconds, 0.0, 0.1);
+        if (step > 0.0)
+        {
+            constexpr double DmoTicsPerSecond = 26.0;
+            std::int32_t angleDelta = cameraAfter.angle - cameraBefore.angle;
+            if (angleDelta > 1023) angleDelta -= 2048;
+            else if (angleDelta < -1024) angleDelta += 2048;
+
+            Duke3DDmoInput sample;
+            sample.angle = static_cast<std::int8_t>(std::clamp(
+                static_cast<int>(std::lround(
+                    static_cast<double>(angleDelta) / (step * DmoTicsPerSecond))),
+                -127, 127));
+            sample.horizon = static_cast<std::int8_t>(std::clamp(
+                static_cast<int>(std::lround(
+                    static_cast<double>(cameraAfter.horizon - cameraBefore.horizon) /
+                    (step * DmoTicsPerSecond))), -127, 127));
+            sample.forward = static_cast<std::int16_t>(std::clamp(
+                static_cast<int>(std::lround(
+                    (cameraAfter.position.x - cameraBefore.position.x) /
+                    (step * DmoTicsPerSecond))),
+                static_cast<int>(std::numeric_limits<std::int16_t>::min()),
+                static_cast<int>(std::numeric_limits<std::int16_t>::max())));
+            sample.sideways = static_cast<std::int16_t>(std::clamp(
+                static_cast<int>(std::lround(
+                    (cameraAfter.position.y - cameraBefore.position.y) /
+                    (step * DmoTicsPerSecond))),
+                static_cast<int>(std::numeric_limits<std::int16_t>::min()),
+                static_cast<int>(std::numeric_limits<std::int16_t>::max())));
+            sample.bits = player_.GetDmoActionBits(weapons_.IsFiring());
+            if (!dmo_.RecordTimeStep(step, sample))
+            {
+                std::string error;
+                if (!EndDmoRecording(&error)) dmo_.Stop();
+                menuMessage_ = error.empty() ? "DMO recording reached its size limit." :
+                    "DMO recording stopped: " + error;
+            }
+        }
+    }
+
     weapons_.FixedUpdate(deltaSeconds);
     actors_.FixedUpdate(deltaSeconds, player_);
     pickups_.FixedUpdate(player_);
@@ -1792,6 +1885,12 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
     {
         mapEvents_.ApplyCameraShake(imports_->world->camera);
         imports_->view->SetCamera(imports_->world->camera);
+    }
+
+    if (dmoPlaybackActive_ && dmo_.GetMode() == Duke3DDmoSystem::Mode::Idle)
+    {
+        StopDmoPlayback();
+        OpenMainMenu();
     }
 }
 
