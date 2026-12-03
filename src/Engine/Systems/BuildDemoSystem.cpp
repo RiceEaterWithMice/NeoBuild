@@ -390,13 +390,17 @@ bool BuildDemoSystem::AdvancePlaybackTime(double deltaSeconds,
 
     constexpr double TicDuration = 1.0 / 26.0;
     input = frames_[playbackPosition_];
-    playbackTickTime_ += std::min(deltaSeconds, TicDuration);
-    if (playbackTickTime_ + 1.0e-9 >= TicDuration)
+    playbackTickTime_ += std::min(deltaSeconds, 0.5);
+    while (playbackTickTime_ + 1.0e-9 >= TicDuration)
     {
-        playbackTickTime_ = 0.0;
+        playbackTickTime_ = std::max(0.0, playbackTickTime_ - TicDuration);
         ++playbackPosition_;
         if (playbackPosition_ >= frames_.size())
+        {
+            playbackTickTime_ = 0.0;
             mode_ = Mode::Idle;
+            break;
+        }
     }
     return true;
 }
