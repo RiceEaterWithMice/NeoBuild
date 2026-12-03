@@ -1205,7 +1205,8 @@ static void TestGameManifest(const std::filesystem::path &directory)
         manifest << "{ \"id\": \"old\", \"name\": \"Old\", "
                     "\"module\": \"old.dll\", \"apiVersion\": 4 }";
     }
-    assert(!loader.Load(oldApiPath, parsed, &error));
+    assert(loader.Load(oldApiPath, parsed, &error));
+    assert(parsed.apiVersion == 4);
 
     const auto invalidPath = directory / "invalid-game.json";
     {
