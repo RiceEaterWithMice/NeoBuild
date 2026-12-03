@@ -18,6 +18,7 @@ This folder preserves the available project conversation history, working memory
 - DUKE3D_OPTIONS_PARITY_2026-12-02.md — ten-row Options/Sounds behavior, password and wall-filter tests, DMO recording path and remaining renderer gaps.
 - DUKE3D_ART_ANIMATIONS.md — ART animation metadata and the intentional 4894 -> 4895 empty-frame exception.
 - PLATFORM_SUPPORT.md — current Windows/Linux/macOS/BSD architecture matrix, ARM32/ARM64 toolchains, CMake presets, loader paths, and CI limitations.
+- BUILD_PERFORMANCE.md — CI timing baseline, shared Duke3D gameplay objects, precompiled headers, compiler caches, and validation status.
 
 ## Archive coverage and provenance
 
