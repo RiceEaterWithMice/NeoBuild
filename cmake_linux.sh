@@ -1,60 +1,65 @@
 #!/bin/sh
+set -eu
 
-BUILD_DIR=build/gcc/debug
-DIRECTORY="gcc"
-BUILDTYPE="debug"
-CMAKE_BUILD_TYPE="Debug"
-CMAKE_GENERATOR="Ninja"
+usage()
+{
+    echo "Usage: $0 <gcc|clang|clang-libc++> <debug|release|reldeb>" >&2
+    exit 2
+}
 
-if [ "$#" -ne "2" ]; then
-  echo "Usage cmake_linux.sh <gcc|clang|clang-libc++> <debug|release|reldeb>"
-  exit 1
-fi  
+[ "$#" -eq 2 ] || usage
 
-if [ "$#" -ge "1" ]; then 
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+COMPILER=$1
+CONFIG=$2
+CXX_FLAGS=
 
-  if [ "$1" = "gcc" ]; then
-    export CXX="g++"
-    export CC="gcc"
-    DIRECTORY="gcc"
-  fi
+case "$COMPILER" in
+    gcc)
+        CC=gcc
+        CXX=g++
+        ;;
+    clang)
+        CC=clang
+        CXX=clang++
+        CXX_FLAGS="-stdlib=libstdc++"
+        ;;
+    clang-libc++)
+        CC=clang
+        CXX=clang++
+        CXX_FLAGS="-stdlib=libc++"
+        ;;
+    *)
+        usage
+        ;;
+esac
 
-  if [ "$1" = "clang" ]; then
-    export CXX="clang++"
-    export CC="clang"   
-    DIRECTORY="clang"
-    CMAKE_CXX_FLAGS="-stdlib=libstdc++"
-  fi 
+case "$CONFIG" in
+    debug)
+        BUILD_CONFIG=debug
+        CMAKE_BUILD_TYPE=Debug
+        ;;
+    release)
+        BUILD_CONFIG=release
+        CMAKE_BUILD_TYPE=Release
+        ;;
+    reldeb)
+        BUILD_CONFIG=relwithdebinfo
+        CMAKE_BUILD_TYPE=RelWithDebInfo
+        ;;
+    *)
+        usage
+        ;;
+esac
 
-  if [ "$1" = "clang-libc++" ]; then
-    export CXX="clang++"
-    export CC="clang"   
-    DIRECTORY="clang-libc++"
-    CMAKE_CXX_FLAGS="-stdlib=libc++"
-  fi  
-fi
+BUILD_DIR="$SCRIPT_DIR/build/$COMPILER/$BUILD_CONFIG"
+mkdir -p "$BUILD_DIR"
 
-if [ "$#" -ge "2" ]; then 
+export CC
+export CXX
 
-  if [ "$2" = "debug" ]; then
-    BUILDTYPE="debug"
-    CMAKE_BUILD_TYPE="Debug"
-  fi
-
-  if [ "$2" = "release" ]; then
-    BUILDTYPE="release"
-    CMAKE_BUILD_TYPE="Release"
-  fi  
-
-  if [ "$2" = "reldeb" ]; then
-    BUILDTYPE="relwithdebinfo"
-    CMAKE_BUILD_TYPE="relwithdebinfo"
-  fi    
-fi
-
-BUILDDIR=build/$DIRECTORY/$BUILDTYPE
-
-mkdir -p $BUILDDIR
-cd $BUILDDIR
-
-cmake -G"$CMAKE_GENERATOR" -DCMAKE_BUILD_TYPE=$CMAKE_BUILD_TYPE -DCMAKE_CXX_FLAGS="$CMAKE_CXX_FLAGS" -DFORCE_COLOR_OUTPUT=ON ../../../src
+cmake -S "$SCRIPT_DIR/src" -B "$BUILD_DIR" -G Ninja \
+    -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE" \
+    -DCMAKE_CXX_FLAGS="$CXX_FLAGS" \
+    -DFORCE_COLOR_OUTPUT=ON \
+    -DBUILD_TESTING=ON
