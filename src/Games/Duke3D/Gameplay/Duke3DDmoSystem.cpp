@@ -236,14 +236,20 @@ bool Duke3DDmoSystem::MakeHeaderForMap(const std::string &mapName,
     std::string normalized = mapName;
     std::transform(normalized.begin(), normalized.end(), normalized.begin(),
         [](unsigned char character) { return static_cast<char>(std::toupper(character)); });
-    if (normalized.size() == 8 && normalized[0] == 'E' &&
+    if ((normalized.size() == 8 || normalized.size() == 9) &&
+        normalized[0] == 'E' &&
         std::isdigit(static_cast<unsigned char>(normalized[1])) &&
-        normalized[2] == 'L' &&
-        std::isdigit(static_cast<unsigned char>(normalized[3])) &&
-        normalized.substr(4) == ".MAP")
+        normalized[2] == 'L' && normalized.substr(normalized.size() - 4) == ".MAP")
     {
+        const std::string levelText = normalized.substr(3, normalized.size() - 7);
+        if (levelText.empty() || levelText.size() > 2 ||
+            !std::all_of(levelText.begin(), levelText.end(), [](unsigned char character)
+            {
+                return std::isdigit(character) != 0;
+            }))
+            return false;
         const unsigned int volume = static_cast<unsigned int>(normalized[1] - '1');
-        const unsigned int level = static_cast<unsigned int>(normalized[3] - '1');
+        const unsigned int level = static_cast<unsigned int>(std::stoi(levelText) - 1);
         if (volume > 3 || level > 10) return false;
         header.volumeNumber = static_cast<std::uint8_t>(volume);
         header.levelNumber = static_cast<std::uint8_t>(level);
