@@ -22,8 +22,10 @@ boundary or planning a commercial release.
 - The feature branch `parity/duke3d-player-physics-01-horizontal-momentum`
   adds source-referenced horizontal momentum, 30 Hz movement updates,
   run/walk thrust, friction and momentum decay after input release.
-- Grounded crouch and underwater friction changes are included. The Atomic
-  v1.5 `RUNNINGSPEED 53200` setting is currently used as a reference constant;
+- Grounded crouch and underwater friction changes are included; native
+  sector lotag 2 is recognized as underwater without a custom rule. Run and
+  always-run input follow the reference OR behavior. The Atomic v1.5
+  `RUNNINGSPEED 53200` setting is currently used as a reference constant;
   edition-specific CON configuration is still needed.
 - The gameplay test covers acceleration, coasting, focus loss, run thrust and
   consistent results at 30/60 FPS. Build and CI validation are pending; this
