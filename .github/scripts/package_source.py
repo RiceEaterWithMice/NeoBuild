@@ -55,7 +55,7 @@ def main() -> int:
                 archive.write(source, relative_path.as_posix())
 
         package_info = (
-            "Duke3DX source package\n"
+            "NeoBuild source package\n"
             "Contents are the Git-tracked source files for this revision.\n"
             "The older MyEngineUpdated.zip snapshot is intentionally omitted.\n"
         )
