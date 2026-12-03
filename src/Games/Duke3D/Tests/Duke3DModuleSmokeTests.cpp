@@ -162,7 +162,7 @@ bool WriteLogoAnmFixture(const std::filesystem::path &path)
         0, 0, 0, 0, 0x80, 0x00, 0xc0, 1, 0x80, 0, 0
     };
     const std::vector<std::uint8_t> secondFrame = {
-        0, 0, 0, 0, 1, 2, 1, 0, 0
+        0, 0, 0, 0, 1, 2, 0x80, 0, 0
     };
     std::vector<std::uint8_t> bytes(
         PageOffset + 8u + 4u + firstFrame.size() + secondFrame.size(), 0);
