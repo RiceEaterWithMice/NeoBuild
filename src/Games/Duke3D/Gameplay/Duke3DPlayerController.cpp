@@ -17,6 +17,8 @@ constexpr double CrouchedEyeHeight = 24.0 * 256.0;
 constexpr double PlayerClipRadius = 164.0;
 constexpr double VerticalClearance = 4.0 * 256.0;
 constexpr double PlayerFloorClearance = 20.0 * 256.0;
+constexpr double ShallowWaterFloorClearance = 4.0 * 256.0;
+constexpr double PlayerPushMoveRadius = 128.0;
 constexpr double Gravity = 4200.0;
 constexpr double JumpSpeed = 1650.0;
 constexpr std::uint32_t PlayerClipMask = 0x00010001u;
@@ -553,7 +555,13 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
     if (horizontalVelocityX_ == 0 && horizontalVelocityY_ == 0)
         return;
 
-    const double floorClearance = PlayerFloorClearance;
+    // Duke3D keeps the player slightly closer to the floor in shallow-water
+    // sectors. Underwater sectors (lotag 2) use the normal floor clearance.
+    const bool shallowWater = camera.sector >= 0 &&
+        static_cast<std::size_t>(camera.sector) < imports_->world->sectors.size() &&
+        imports_->world->sectors[static_cast<std::size_t>(camera.sector)].lotag == 1;
+    const double floorClearance = shallowWater
+        ? ShallowWaterFloorClearance : PlayerFloorClearance;
     const BuildVector2 movement{
         static_cast<double>(horizontalVelocityX_) / PlayerVelocityPositionScale,
         static_cast<double>(horizontalVelocityY_) / PlayerVelocityPositionScale
@@ -564,9 +572,10 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
     camera.position = moved.position;
     camera.sector = moved.sector;
 
+    // The original Build player uses a smaller radius for its final push-out.
     const BuildMoveResult pushed = imports_->geometry->PushMove(
-        camera.position, camera.sector, PlayerClipRadius,
-        VerticalClearance, floorClearance, PlayerClipMask);
+        camera.position, camera.sector, PlayerPushMoveRadius,
+        VerticalClearance, PlayerFloorClearance, PlayerClipMask);
     camera.position = pushed.position;
     camera.sector = pushed.sector;
 }
