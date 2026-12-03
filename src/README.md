@@ -107,7 +107,7 @@ In the standalone runtime configuration, the `BuildEngine` executable (built by 
 - `BuildCache` is a byte-oriented LRU cache with explicit insert/find/erase and memory accounting; it is not the old pointer/lock based `cache1d` allocator.
 - `BuildTimer` uses `std::chrono::steady_clock`, delta/elapsed queries, one-shot and repeating callback scheduling, cancellation and bounded callback pumping.
 - `BuildReliableUdpNetwork` owns its UDP socket and per-peer reliability state. It implements the BUILD-style `BN` transport marker, CRC-16, sequence/acknowledgement tracking, two-packet batching, retransmission, ordered delivery and peer timeouts. Peers must be configured explicitly with `SetPeer()` before packets from them are accepted.
-- `BuildDemoSystem` owns native single-player Duke3D DMO v27/v116 recording and playback. Game modules receive the service through `BuildGameImports`; the engine owns its lifecycle and filesystem/compression dependencies. The obsolete NeoBuild-only `.D3D` input-event replay format has been removed; `.DMO` is the only demo format.
+- `BuildDemoSystem` owns the current native single-player Duke3D DMO recording and playback implementation. Game modules receive the service through `BuildGameImports`; the engine owns its lifecycle and filesystem/compression dependencies. The obsolete NeoBuild-only `.D3D` input-event replay format has been removed; `.DMO` is the only demo format. The current codec does not yet read the early Duke3D 1.0/1.1 shareware demo layout used by the supplied `DEMO1/2/3.DMO`, and playback through the current gameplay simulation is not a claim of deterministic original-Build replay. See `doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md` for the compatibility task.
 
 ## Usage
 
