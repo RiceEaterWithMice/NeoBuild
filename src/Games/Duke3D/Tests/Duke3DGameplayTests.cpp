@@ -380,6 +380,12 @@ static void TestPlayerMovement()
     for (int index = 0; index < 70 && !player.IsGrounded(); ++index) tick();
     Require(player.IsGrounded() && player.GetHardLandingCounter() > 0,
             "a long fall produces the original hard-landing movement lock");
+    const double landingPositionX = world.camera.position.x;
+    sendKey(BuildKey::W, BuildInputEventType::KeyDown);
+    tick();
+    Require(std::abs(world.camera.position.x - landingPositionX) < 0.001,
+            "hard landing temporarily blocks horizontal movement");
+    sendKey(BuildKey::W, BuildInputEventType::KeyUp);
     world.sectors[0].ceilingZ = originalCeiling;
     player.TeleportTo({ 0.0, 0.0, -2048.0 }, 0, 0);
     for (int index = 0; index < 8; ++index) tick();
