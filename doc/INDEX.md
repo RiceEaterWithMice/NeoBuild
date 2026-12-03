@@ -21,7 +21,7 @@ This directory contains NeoBuild's project memory, implementation progress, arch
 - [Duke3D Options parity](DUKE3D_OPTIONS_PARITY_2026-12-02.md) — ten-row Options/Sounds behavior and remaining gaps.
 - [Duke3D ART animations](DUKE3D_ART_ANIMATIONS.md) — ART animation metadata and the intentional empty-frame exception.
 - [Duke3D music](DUKE3D_MUSIC.md) — map-to-MIDI manifest and FluidSynth-only playback behavior.
-- [FluidSynth migration](FLUIDESYNTH_MIGRATION.md) — required MIDI backend, platform linking and SoundFont policy.
+- [FluidSynth migration](FLUIDSYNTH_MIGRATION.md) — required MIDI backend, platform linking and SoundFont policy.
 - [FluidSynth CI fix](FLUIDESYNTH_CI_FIX_2026-12-02.md) — settings return-code regression and BSD ARM64 package requirements.
 
 ## Engine and development documents
