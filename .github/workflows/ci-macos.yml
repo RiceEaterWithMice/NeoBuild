@@ -17,6 +17,10 @@ jobs:
   build:
     name: macos-${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache/macos-${{ matrix.arch }}
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_SLOPPINESS: pch_defines,time_macros
     strategy:
       fail-fast: false
       matrix:
