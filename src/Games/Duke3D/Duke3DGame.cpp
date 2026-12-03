@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
+#include <system_error>
 #include <array>
 #include <initializer_list>
 #include <charconv>
@@ -2093,6 +2094,11 @@ bool Duke3DGame::LoadGame(const std::string &path, std::string *error)
             restored = true;
         }
 
+        if (!restored)
+        {
+            // Never leave a half-loaded map running when even the rollback fails.
+            OpenMainMenu();
+        }
         requestQuit_ = false;
         removeRollbackFile();
         return restored;
