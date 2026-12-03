@@ -404,7 +404,8 @@ bool Duke3DDmoSystem::AdvancePlaybackTime(double deltaSeconds,
 
 bool Duke3DDmoSystem::EndRecording(const std::string &path, std::string *error)
 {
-    if (!imports_ || !imports_->fileSystem || mode_ != Mode::Recording ||\n        path.empty() || frames_.empty())
+    if (!imports_ || !imports_->fileSystem || mode_ != Mode::Recording ||
+        path.empty() || frames_.empty())
     {
         if (error) *error = "DMO recording is not active, empty or has an invalid path";
         return false;
