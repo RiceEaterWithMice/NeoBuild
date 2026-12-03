@@ -1,5 +1,6 @@
 #include <Core/BuildEngine.h>
 #include <Runtime/BuildApplication.h>
+#include <SDK/BuildGame.h>
 
 #include <chrono>
 #include <cstdint>
@@ -289,7 +290,7 @@ bool WriteManifest(const std::filesystem::path &path,
          << "  \"id\": \"duke3d-smoke\",\n"
          << "  \"name\": \"Duke3D Module Smoke Test\",\n"
          << "  \"version\": \"test\",\n"
-         << "  \"apiVersion\": 4,\n"
+         << "  \"apiVersion\": " << BuildGameApiVersion << ",\n"
          << "  \"module\": \"" << modulePath.filename().string() << "\",\n"
          << "  \"contentDirectory\": \"" << contentDirectory << "\"\n"
          << "}\n";
