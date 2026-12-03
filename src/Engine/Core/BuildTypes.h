@@ -131,7 +131,8 @@ enum class BuildOverlayType : std::uint8_t
 {
     Line,
     TileQuad,
-    Text
+    Text,
+    IndexedImage
 };
 
 struct BuildOverlayVertex
@@ -154,6 +155,10 @@ struct BuildOverlayCommand
     bool translucent = false;
     bool flipX = false;
     bool flipY = false;
+    std::vector<std::uint8_t> imagePixels;
+    std::array<std::uint8_t, 768> imagePalette{};
+    std::uint32_t imageWidth = 0;
+    std::uint32_t imageHeight = 0;
     bool hasClip = false;
     float clipX = 0.0f;
     float clipY = 0.0f;
