@@ -66,7 +66,8 @@ The current implementation changes
 - Uses independent forward and strafe input components; diagonal movement is
   not normalized.
 - Applies the 40/80 walking/running input values and the source's 90-unit
-  per-axis input limit.
+  per-axis input limit. The Run key and always-run setting combine with OR
+  semantics, matching the reference.
 - Applies 16.16 friction, the grounded-crouch and underwater friction changes,
   and the steroid thrust multiplier.
 - Continues moving after the input is released and lets friction reduce the
@@ -87,6 +88,8 @@ a follow-up rather than being claimed here.
 `TestPlayerMovement` to cover:
 
 - forward acceleration at the 30 Hz simulation rate;
+- independent diagonal input without speed normalization;
+- grounded crouch and underwater friction modifiers;
 - momentum continuing after key release and decaying under friction;
 - focus loss clearing held keys without erasing physical momentum;
 - running applying twice the normal input thrust;
