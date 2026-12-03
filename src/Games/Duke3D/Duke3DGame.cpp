@@ -837,42 +837,7 @@ void Duke3DGame::ApplySettings() noexcept
 void Duke3DGame::ApplyParentalLockToWorld() noexcept
 {
     if (!imports_ || !imports_->world) return;
-
-    // Atomic's Adult Mode replaces the three interactive wall screens with
-    // blank/broken-screen artwork. Keep the original wall IDs so unlocking
-    // restores the map exactly as it was loaded.
-    constexpr std::int16_t FemalePictureOne = 1280;
-    constexpr std::int16_t FemalePictureTwo = 1289;
-    constexpr std::int16_t FemalePictureThree = 1298;
-    constexpr std::int16_t BlankScreen = 1293;
-    constexpr std::int16_t BrokenScreen = 268;
-
-    auto &walls = imports_->world->walls;
-    if (settings_.parentalLock)
-    {
-        if (parentalWallTextures_.size() != walls.size())
-            parentalWallTextures_.assign(walls.size(), -1);
-        for (std::size_t index = 0; index < walls.size(); ++index)
-        {
-            BuildWall &wall = walls[index];
-            if (wall.texture != FemalePictureOne &&
-                wall.texture != FemalePictureTwo &&
-                wall.texture != FemalePictureThree)
-                continue;
-            if (parentalWallTextures_[index] < 0)
-                parentalWallTextures_[index] = wall.texture;
-            wall.texture = wall.texture == FemalePictureOne ? BlankScreen : BrokenScreen;
-        }
-        return;
-    }
-
-    const std::size_t restoreCount = std::min(walls.size(), parentalWallTextures_.size());
-    for (std::size_t index = 0; index < restoreCount; ++index)
-    {
-        if (parentalWallTextures_[index] >= 0)
-            walls[index].texture = parentalWallTextures_[index];
-    }
-    parentalWallTextures_.clear();
+    parentalLockSystem_.Apply(*imports_->world, settings_.parentalLock);
 }
 
 void Duke3DGame::SaveMenuSettings() noexcept
@@ -903,7 +868,7 @@ bool Duke3DGame::LoadStartingMap(const std::string &mapName, std::string *error)
     imports_->view->SetCamera(world.camera);
     PrepareMapSpritesForRendering();
     ApplySettings();
-    parentalWallTextures_.clear();
+    parentalLockSystem_.Reset();
     ApplyParentalLockToWorld();
     if (error) error->clear();
     return true;
@@ -1277,7 +1242,7 @@ void Duke3DGame::OpenMainMenu() noexcept
         world.sectors.clear();
         world.walls.clear();
         world.sprites.clear();
-        parentalWallTextures_.clear();
+        parentalLockSystem_.Reset();
         world.mapName.clear();
         world.camera = {};
         world.camera.position = { 0.0, 0.0, 0.0 };
@@ -1376,7 +1341,7 @@ void Duke3DGame::Shutdown() noexcept
     } else if (dmoPlaybackActive_)
         StopDmoPlayback();
     ShutdownGameplaySystems();
-    parentalWallTextures_.clear();
+    parentalLockSystem_.Reset();
     episode_.Shutdown();
     replay_.Shutdown();
     sounds_.Shutdown();

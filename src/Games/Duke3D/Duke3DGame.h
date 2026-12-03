@@ -10,6 +10,7 @@
 #include "Gameplay/Duke3DEpisodeSystem.h"
 #include "Gameplay/Duke3DGameFlow.h"
 #include "Gameplay/Duke3DMenuSystem.h"
+#include "Gameplay/Duke3DParentalLockSystem.h"
 #include "Gameplay/Duke3DSettings.h"
 #include "Gameplay/Duke3DPlayerController.h"
 #include "Gameplay/Duke3DTraversalSystem.h"
@@ -107,7 +108,7 @@ private:
     std::string pendingDemoName_;
     std::string pendingDmoName_;
     std::string menuMessage_;
-    std::vector<std::int16_t> parentalWallTextures_;
+    Duke3DParentalLockSystem parentalLockSystem_;
     std::uint8_t difficulty_ = 1;
     std::uint8_t dmoPreviousDifficulty_ = 1;
     bool dmoPreviousAlwaysRun_ = false;
