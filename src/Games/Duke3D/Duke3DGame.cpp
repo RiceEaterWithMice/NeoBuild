@@ -1128,7 +1128,7 @@ void Duke3DGame::StopDmoPlayback() noexcept
     weapons_.ClearFireInput();
 }
 
-bool Duke3DGame::LoadLogoAnimation() noexcept
+bool Duke3DGame::LoadLogoAnimation()
 {
     logoAnimation_.Clear();
     logoFramePixels_.clear();
@@ -1167,7 +1167,7 @@ bool Duke3DGame::LoadLogoAnimation() noexcept
     return true;
 }
 
-void Duke3DGame::UpdateLogoAnimation(double deltaSeconds) noexcept
+void Duke3DGame::UpdateLogoAnimation(double deltaSeconds)
 {
     if (!logoAnimationActive_ || !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
         return;
