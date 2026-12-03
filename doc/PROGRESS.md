@@ -504,3 +504,30 @@ ANM tests use synthetic indexed frames and test LPF/ANIM header validation, larg
 The renderer details called out by the user are not yet pixel-identical. Detail, floor shadows, viewport/status-bar composition and camera roll are still approximations; these need matched original-executable captures and a focused port of original Build/Duke source semantics. Do not mark renderer 1:1.
 
 PR #23 remains a draft. Recheck exact current head CI for Linux, Windows, macOS and BSD after these commits. Do not claim green or merge until all expected jobs complete successfully on the same head.
+## PR #23 follow-up: engine-owned DMO and removal of .D3D — 2026-12-03 UTC
+
+The Duke3D follow-up branch now routes native single-player DMO v27/v116
+through engine-owned `BuildDemoSystem`, exposed through
+`BuildGameImports::demos`. The duplicate game-local codec and the old
+NeoBuild `.D3D` event replay system were removed completely, including
+commands, source files, tests and CMake entries. The native commands are
+`duke_dmo_record`, `duke_dmo_play` and `duke_dmo_stop`.
+
+Parental password transitions are centralized and covered by tests for
+first-time setup, invalid/empty and wrong passwords, correct unlock, re-lock,
+password replacement and settings persistence. Wall-picture censoring and
+restoration are isolated in `Duke3DParentalLockSystem` with direct tests.
+
+Updated documentation: `DUKE3D_DEMO_PARITY_2026-12-02.md`,
+`DUKE3D_OPTIONS_PARITY_2026-12-02.md`, `DUKE3D_MENU_PARITY_2026-12-02.md`,
+`DUKE3D_MENU_IMPLEMENTATION.md` and `DUKE3D_PARITY_AUDIT.md`. The source
+checkpoint section in that handoff lists the implementation commit sequence
+and outstanding validation.
+
+Latest recorded head: `9c0c2c046a9a9feb5c7c3c1c3f4f4a9c42b0ec79`.
+The four PR Actions workflows were pending at last inspection: Linux
+`47019123029`, Windows `47019123102`, macOS `47019123042`, BSD
+`47019123056`. No local build/CTest execution or exact-head CI pass is
+claimed. The PR stays draft because renderer parity remains approximate,
+commercial LOGO.ANM and known-good DMO fixtures are unavailable for external
+verification, and larger gameplay parity gaps remain.

@@ -450,3 +450,94 @@ These renderer differences need a separate source-to-source port against origina
 ### Validation status
 
 All current changes are pushed to the same stacked draft PR #23 branch. The latest branch head and current workflow run IDs should be refreshed from GitHub before any merge/readiness decision. CI must be evaluated on the exact latest head, and no successful matrix result is claimed until all expected Linux, Windows, macOS and BSD jobs complete successfully.
+
+## Native DMO ownership, .D3D removal and parental-lock completion — 2026-12-03 UTC
+
+This section supersedes the earlier continuation notes in this file that say
+the DMO codec is game-owned, that `.D3D` should remain as a separate format,
+or that registered/Atomic `LOGO.ANM` playback is not integrated.
+
+### Implementation pushed to PR #23
+
+The PR branch now contains these follow-up commits:
+
+- `bab55fb` — remove the invalid `exports_.demos` assignment that failed the
+  Windows/Linux/macOS/BSD builds; connect Duke3D to the engine-owned demo service
+  through `BuildGameImports::demos`; delete the duplicate game-local DMO codec.
+- `d9eabce` — update the player controller to use engine `BuildDmoInput`
+  instead of the removed game-local DMO type.
+- `3b8eb02`, `51eb925` — centralize parental password setup, validation,
+  unlock and replacement in `Duke3DSettings::SubmitParentalPassword`; wire
+  the game handler to those transitions; add tests for empty/invalid input,
+  first setup, wrong/correct password, re-locking, password changes and
+  settings persistence.
+- `70230d8`, `2205fe9` — extract wall-picture censoring/restoration into
+  `Duke3DParentalLockSystem`; test the three known interactive picture tiles,
+  idempotent filtering, unlock restoration and map reset.
+- `9a47ee2`, `3a7247b` — remove the old NeoBuild-only `.D3D` input-event
+  replay path from Duke3D: remove members, commands, input hooks, fixed-update
+  event injection, tests and CMake entries; delete `Duke3DReplaySystem.h/.cpp`.
+  Native `.DMO` is now the only demo format.
+- `c7fd6b3`, `8a7b8de`, `9c0c2c0` — correct the engine README, DMO/menu/
+  options parity notes and source-parity audit to reflect the current code.
+
+The full native codec now lives in `src/Engine/Systems/BuildDemoSystem.*`.
+`BuildEngine` initializes and shuts it down with the engine modules; the
+service is passed into Duke3D via `BuildGameImports::demos`. The game does not
+own its lifecycle. DMO supports single-player version 27 (shareware) and 116
+(registered/Atomic v1.5), explicit little-endian header/record serialization,
+12-byte input records, 2,520-record batches and bounded LZW block handling.
+The old custom replay class and `.D3D` extension are fully removed.
+
+The Record menu and console commands now use native `.DMO`:
+`duke_dmo_record <name>`, `duke_dmo_play <name>` and `duke_dmo_stop`.
+The title menu attempts DEMO1/2/3.DMO after 45 seconds idle. This is an
+intentional animated-menu behavior; the original v1.5 source initializes
+`which_demo` to zero and disables automatic attract playback.
+
+### Current verified-by-source state and remaining limits
+
+- Parental password state transitions and wall restoration have dedicated
+  regression tests, but the test suite still needs a successful exact-head
+  execution before runtime correctness is claimed.
+- Native DMO unit tests cover v27/v116, batch-boundary round trips, header/map
+  values, tic accumulation and malformed data. The supplied sample DMO files
+  have version byte zero and are not known-good v27/v116 fixtures; external
+  stock-demo interoperability has not been demonstrated.
+- Registered/Atomic LOGO.ANM decoding and indexed playback are integrated.
+  Synthetic registered/Atomic smoke fixtures exercise startup; no commercial
+  LOGO.ANM asset is in the repository, so real-file timing/palette verification
+  remains outstanding.
+- Adult Mode filters the three known interactive picture wall tiles and the
+  USER.CON sound definitions marked for lockout. It does not censor every
+  adult image, animation or scripted effect.
+- Detail, floor shadows, screen-size/status-bar composition and camera roll
+  remain renderer approximations. There are no matched original-executable
+  captures proving pixel identity. Other major gameplay parity gaps in the
+  audit (CON compatibility, actors, world effects, physics and multiplayer)
+  remain outside what this follow-up has closed.
+
+### Validation
+
+Exact PR head at this checkpoint:
+`9c0c2c046a9a9feb5c7c3c1c3f4f4a9c42b0ec79`.
+
+The four exact-head Actions workflows were created and were still pending at
+the last status check:
+
+- Linux: run `47019123029`
+- Windows: run `47019123102`
+- macOS: run `47019123042`
+- BSD: run `47019123056`
+
+The earlier all-platform failure on `c1c9af5` was caused by the invalid
+`exports_.demos` member assignment; that assignment has been removed. A
+second stale-header issue found during review was also fixed. These new runs
+must still be inspected on the same exact head. No local compile/CTest result
+is claimed: this session could not obtain a local repository checkout because
+the environment could not resolve github.com.
+
+PR #23 remains a draft. Do not mark ready or merge until the exact-head matrix
+passes, external DMO/ANM validation is reviewed, and the remaining renderer/
+gameplay parity scope is either completed or explicitly split into follow-up
+work with the user's agreement.
