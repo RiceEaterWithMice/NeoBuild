@@ -1164,6 +1164,14 @@ void Duke3DGame::UpdateDmoAttract(double deltaSeconds) noexcept
 
 void Duke3DGame::OpenMainMenu() noexcept
 {
+    if (dmoPlaybackActive_ || dmo_.GetMode() == Duke3DDmoSystem::Mode::Playback)
+        StopDmoPlayback();
+    if (dmo_.GetMode() == Duke3DDmoSystem::Mode::Recording)
+    {
+        std::string error;
+        if (!EndDmoRecording(&error))
+            dmo_.Stop();
+    }
     if (replay_.GetMode() == Duke3DReplaySystem::Mode::Recording &&
         pendingDemoName_ == "menu_recording")
     {
@@ -1268,12 +1276,20 @@ void Duke3DGame::Shutdown() noexcept
     introPaletteSaved_ = false;
 
     UnregisterConsoleCommands();
+    if (dmo_.GetMode() == Duke3DDmoSystem::Mode::Recording)
+    {
+        std::string error;
+        if (!EndDmoRecording(&error)) dmo_.Stop();
+    } else if (dmoPlaybackActive_)
+        StopDmoPlayback();
     ShutdownGameplaySystems();
     parentalWallTextures_.clear();
     episode_.Shutdown();
+    dmo_.Shutdown();
     replay_.Shutdown();
     sounds_.Shutdown();
     pendingDemoName_.clear();
+    pendingDmoName_.clear();
 
     if (imports_->art) imports_->art->Clear();
     if (imports_->assets) imports_->assets->Clear();
@@ -1295,6 +1311,18 @@ void Duke3DGame::Shutdown() noexcept
 void Duke3DGame::HandleInput(const BuildInputEvent &event)
 {
     if (!imports_ || !initialized_) return;
+    if (menu_.GetScreen() == Duke3DMenuSystem::Screen::Main)
+        attractIdleSeconds_ = 0.0;
+    if (dmo_.GetMode() == Duke3DDmoSystem::Mode::Playback)
+    {
+        if (event.type == BuildInputEventType::KeyDown && !event.repeat &&
+            event.key == BuildKey::F12)
+        {
+            StopDmoPlayback();
+            OpenMainMenu();
+        }
+        return;
+    }
     if (replay_.GetMode() == Duke3DReplaySystem::Mode::Playback)
     {
         if (event.type == BuildInputEventType::KeyDown && !event.repeat &&
