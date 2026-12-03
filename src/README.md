@@ -56,7 +56,7 @@ cmake -S . -B build-windowed \
 cmake --build build-windowed --config Release
 ```
 
-The SDL2 platform creates the window and compatibility GL context before engine subsystem initialization. GLU is used when available for tessellation of multiple sector contours (including holes). Without GLU, the fallback ear-clips one simple contour; holes/multiple contours are not preserved by that fallback.
+The SDL2 platform creates the window and requests an OpenGL 3.3 core context before engine subsystem initialization. GLU is used when available for tessellation of multiple sector contours (including holes). Without GLU, the fallback ear-clips one simple contour; holes/multiple contours are not preserved by that fallback.
 
 ### Windows / Visual Studio
 
