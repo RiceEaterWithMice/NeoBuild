@@ -316,7 +316,9 @@ Regression coverage added:
 
 - Crossing a connected portal with a walkable floor step (the new sector floor
   is followed on subsequent vertical tics), rejecting an excessive step-up,
-  and stepping down onto a lower floor followed by gravity.
+  and stepping down onto a lower floor after moving outside the broad neighboring
+  sector range query. The step-down room is deliberately longer than that query
+  radius so it proves the player is following the destination floor.
 - Near-surface lotag-1 passage using the four-unit floor clearance, deep
   lotag-1 behavior using the normal twenty-unit clearance, and rejection of
   neighboring floor following when a step exceeds the available clearance.
