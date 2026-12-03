@@ -110,14 +110,15 @@ sound definitions; full censorship of every adult graphic, animation and
 scripted effect is not implemented.
 
 Record can arm recording from the title menu or start/stop recording in-game.
-The engine-owned BuildDemoSystem writes both NeoBuild's .D3D event replay and
-a native single-player Atomic Edition v1.5 .DMO stream. The DMO writer uses
-the original version byte, 12-byte Watcom input layout, recorder flush batches
-and length-prefixed raw LZW fallback blocks. The engine can read DMO files and
-feed their 26 Hz controls into the current player and weapon systems. This is
-not a deterministic reproduction of original Build gameplay physics or
-multiplayer. Renderer controls remain functional approximations, not
-pixel-identical reimplementations of the original Build renderer.
+The engine-owned BuildDemoSystem is the only demo codec and writes native
+single-player Duke3D .DMO streams (version 27 for shareware and 116 for
+registered/Atomic v1.5). It uses the original 12-byte Watcom input layout,
+2,520-record flush batches and LZW block handling. The engine reads the same
+format and feeds 26 Hz controls into the current player and weapon systems.
+The old NeoBuild-only .D3D event-replay format and its Duke3DReplaySystem,
+commands, tests and build entries have been removed. This is not deterministic
+original-Build simulation or multiplayer demo support. Renderer controls
+remain functional approximations, not pixel-identical reimplementations.
 
 Difficulty confirmation now selects the four original Duke speech sounds:
 JIBBED_ACTOR6, BONUS_SPEECH1, DUKE_GETWEAPON2 and JIBBED_ACTOR5. Entering the
@@ -125,16 +126,20 @@ in-game menu stops active effects, matching the original FX_StopAllSounds
 behavior, while music is paused separately.
 
 The original v1.5 source has `which_demo` initialized to zero with an adjacent
-comment explaining why automatic attract playback was disabled. The engine
-now supports explicit native Atomic Edition `.DMO` playback through
-`duke_dmo_play <name>`; this remains separate from the engine-owned `.D3D`
-input-event replay format. The title menu does not automatically launch an
-attract demo, matching the original source's disabled `which_demo` setting.
+comment explaining why automatic attract playback was disabled. NeoBuild now
+attempts `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` after 45 seconds of main-menu
+idle time to provide the requested animated menu background. This is an
+intentional behavior addition, not exact reproduction of the original
+disabled `which_demo` path. Explicit playback uses `duke_dmo_play <name>`.
 
 
-Registered and Atomic startup currently skip the shareware ART intro rather than
-playing the wrong sequence. Native `LOGO.ANM` decoding is still missing, so the
-registered/Atomic movie is not yet reproduced.
+Shareware continues through its DREALMS / BETASCREEN ART-card intro.
+Registered and Atomic startup now attempt `LOGO.ANM` through the bounded ANM
+decoder and indexed-image renderer path. Playback uses the declared frame rate,
+supports key/mouse skipping and falls back to the DREALMS/title sequence if the
+optional asset is missing or cannot be decoded. Synthetic registered/Atomic
+smoke fixtures cover startup; no commercial LOGO.ANM is bundled, so exact
+real-file palette, timing and visual parity remains unverified.
 
 The original slider track and thumb are ART tiles 2489 and 2490. The
 sensitivity value is clamped by the module's configuration range and mapped

@@ -57,7 +57,7 @@ relevant to the game module.
 | Main menu order | Six original entries | Six original entries | Six entries |
 | BIGHOLE title backdrop | Main menu | Main menu | Drawn in all editions |
 | How to Order pages | ART 3270–3273 | Not used | Required only for shareware |
-| Atomic logo movie | Not in shareware GRP | `LOGO.ANM` in VOLUMEALL path | Not implemented yet |
+| Atomic logo movie | Not in shareware GRP | `LOGO.ANM` in VOLUMEALL path | Bounded ANM decoding, indexed playback and synthetic edition smoke tests; real-file validation pending |
 | Plutonium Pak emblem | Missing in supplied shareware ART | Present in Atomic data | Optional by asset presence |
 
 `DUKE3D.EDITION` accepts `auto`, `shareware`, `registered` and
@@ -89,23 +89,24 @@ same map, position, camera, resolution and palette.
 | Original source area | Original responsibilities | Current module implementation | Parity |
 | --- | --- | --- | --- |
 | `MENUES.C` | Main/pause menus, Help/How to Order, saves, options, credits, cursor and menu animation | Main/in-game menus, Help/Credits ART pages, ten-row Options, seven-row Sounds submenu, persisted settings and Adult Mode password flow; content filtering and pixel-level rendering remain partial | Partial |
-| `GAME.C` | Main loop, startup, title/logo sequence, map changes, intermission, demos and gameplay coordination | Module lifecycle, custom flow, title ART sequence, engine-owned event replay and Atomic v1.5 single-player DMO read/write; simulation parity and automatic attract mode remain partial | Partial |
+| `GAME.C` | Main loop, startup, title/logo sequence, map changes, intermission, demos and gameplay coordination | Module lifecycle, title ART/LOGO.ANM startup, engine-owned native single-player DMO read/write and an adapted 26 Hz player bridge; simulation parity remains partial | Partial |
 | `GAMEDEF.C` | Original CON parser/runtime and game definitions | New bounded `DUKE3D.SCRIPT` event file | Not compatible |
 | `ACTORS.C` | Full enemy/boss AI, animation, attacks, damage and reactions | Configurable starter AI and simplified projectile/damage rules | Major gap |
 | `PLAYER.C` | Player physics, movement, weapons, inventory, damage and effects | Custom player controller/state with simplified timing/physics | Major gap |
 | `PREMAP.C` / `SECTOR.C` | Map setup, animated sectors, doors, switches, lifts, palettes and map behavior | Partial tag-driven interactions and world simulation | Major gap |
 | `SOUNDS.C` / `SOUNDEFS.H` | Sound definitions, priorities, positional playback and voice management | Alias-based WAV playback and software MIDI synthesis | Major gap |
-| `ANIMLIB.C` / `playanm` | ANM animation decoding and playback | Shareware ART title cards only | Atomic movie missing |
+| `ANIMLIB.C` / `playanm` | ANM animation decoding and playback | Bounds-checked ANM decoder and indexed LOGO.ANM startup path; synthetic smoke fixtures only | Partial |
 | Original HUD/status bar | Status bar, face, weapon hand frames, inventory, messages and view effects | Partial tile-backed HUD and simple idle/fire weapon view | Major gap |
-| Original save/demo system | Native save/demo semantics and compatibility | Native single-player DMO v27/v116 codec and Record/console playback integration plus separate custom D3RP/.D3D replay; multiplayer demos, exact simulation replay and original save-game compatibility remain unsupported | Partial |
+| Original save/demo system | Native save/demo semantics and compatibility | Engine-owned native single-player DMO v27/v116 codec and Record/console playback integration; no `.D3D` replay remains. Multiplayer demos, external golden-fixture validation, deterministic simulation and original save compatibility remain unsupported | Partial |
 | Multiplayer | Network sync, sessions, menus and player rules | No original-compatible multiplayer | Missing |
 | BUILD renderer | Original visibility, wall bunches, portals, slopes, masking and sprite rules | OpenGL geometry/portal-scissor approximation | Not bit-exact |
 
 ## Required parity milestones
 
-1. **Title and attract mode:** decode registered `LOGO.ANM`, restore original
-   shareware/full title timing, fades, palette changes, sounds, skipping,
-   attract loops and title-demo handoff.
+1. **Title and attract mode:** validate registered/Atomic `LOGO.ANM` with a
+   genuine commercial data set; verify full timing, fades, palettes, sounds
+   and skipping. Confirm the 45-second native-DMO menu attract feature as an
+   intentional addition (the original v1.5 `which_demo` path is disabled).
 2. **Menus:** match main/pause menus, Help/How to Order, original credits,
    options, save/load, menu cursors, sound cues, focus and screen transitions.
 3. **CON runtime:** implement the original CON language features required by
@@ -123,9 +124,10 @@ same map, position, camera, resolution and palette.
    inventory, keys, messages, damage overlays and view effects.
 8. **Audio/music:** match sound priority/positionalization/voice channels,
    music selection, OPL/General MIDI timbre and original sound triggers.
-9. **Save/demo/multiplayer:** Atomic v1.5 single-player DMO input files are now
-   written and read by the engine; original save-game compatibility, full
-   original gameplay simulation and multiplayer/network rules remain open.
+9. **Save/demo/multiplayer:** the engine owns the native v27/v116 single-player
+   DMO reader/writer; the old `.D3D` replay has been removed. Original save
+   compatibility, external demo fixtures, deterministic simulation and
+   multiplayer/network rules remain open.
 10. **Edition/data matrix:** run shareware v1.1, registered v1.3D and Atomic
     v1.5 with their own GRPs, map sets, sound definitions, palettes and assets.
 
@@ -189,19 +191,19 @@ The Parental Lock page reproduces Adult Mode / Enter Password with masked
 filter still covers USER.CON sounds marked with the legacy lockout flag, not
 every adult graphic, animation or scripted effect.
 
-The engine owns the custom .D3D event replay plus a native single-player Atomic
-Edition v1.5 .DMO writer/reader. DMO output uses version 116, the 12-byte
-Watcom input record layout, 2,520-tic recorder flush batches and raw LZW
-fallback blocks supported by the original reader. `duke_dmo_play <name>`
-loads the board named in the header and feeds its 26 Hz action stream into
-NeoBuild's player and weapon systems. This is native file-format support with
-adapted controls, not a byte-for-byte simulation of original Build physics,
-actors, randomness or multiplayer.
+The engine owns the native v27/v116 single-player DMO reader/writer and
+its 26 Hz timing service. Duke3D receives that service through
+`BuildGameImports::demos`; the game module only adapts input bits and movement
+to its player/weapon systems. The previous game-local DMO duplicate and the
+NeoBuild-only `.D3D` event replay system have both been deleted. DMO playback
+is not deterministic original-Build simulation and does not support multiplayer.
 
-Automatic title-screen attract playback remains disabled, matching the
-consulted source's `which_demo = 0` setting. Native `LOGO.ANM` playback and
-pixel-exact renderer controls remain open. No local build/test execution was
-performed and CI was not awaited.
+The title menu attempts DEMO1.DMO, DEMO2.DMO and DEMO3.DMO after 45 seconds
+idle. This is an intentional animated-background feature; original v1.5 has
+`which_demo = 0` and disables automatic attract playback. Registered/Atomic
+LOGO.ANM is connected through the bounded decoder and indexed-image view path,
+but only synthetic test fixtures are available. The exact registered asset
+and pixel-identical renderer parity remain unverified.
 
 
 ## Follow-up verification correction — 2026-12-02
@@ -212,3 +214,20 @@ The earlier menu-parity progress note stated that a native Atomic Edition DMO wr
 ## Native DMO follow-up — 2026-12-03
 
 PR #23 now contains a distinct single-player native DMO codec and gameplay integration. See DUKE3D_DEMO_PARITY_2026-12-02.md for exact field layout and test coverage, and DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md for current commit/CI status. The three supplied version-zero sample files remain unresolved; v1.5 version 116 and VOLUMEONE version 27 are supported. Automatic attract playback is a user-requested behavior despite original v1.5 source disabling it. This remains an adapted demo playback layer, not a deterministic reimplementation of the original Build simulation.
+
+
+## Engine-owned DMO consolidation and .D3D removal — 2026-12-03
+
+The latest PR #23 commits moved the native codec from the temporary Duke3D
+module implementation into `src/Engine/Systems/BuildDemoSystem.*`. The engine
+owns its initialization/shutdown and exposes it to the game module. The old
+`Duke3DReplaySystem` and its proprietary `.D3D` event format have been removed
+from the module, tests and CMake. Native `.DMO` is now the only demo format.
+See `DUKE3D_DEMO_PARITY_2026-12-02.md` for format and compatibility limits.
+
+The parental-password transitions are centralized in `Duke3DSettings` and
+covered by regression tests; wall-picture filtering/restoration is isolated in
+`Duke3DParentalLockSystem` with direct tests for unlock and map reset. Full
+adult-content censorship and pixel-identical renderer parity remain open.
+Current CI must be checked on the exact latest PR head before validation or
+merge; no local build/test result is claimed.
