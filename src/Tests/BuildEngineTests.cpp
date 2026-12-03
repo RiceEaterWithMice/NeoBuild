@@ -209,9 +209,9 @@ static void TestAnmAnimation()
     writeU16(68, 18);
 
     // ANIMLIB stores palette entries as B, G, R, ignored alpha.
-    anm[PaletteOffset + 4] = 30;
-    anm[PaletteOffset + 5] = 20;
-    anm[PaletteOffset + 6] = 10;
+    anm[PaletteOffset + 4] = 120;
+    anm[PaletteOffset + 5] = 80;
+    anm[PaletteOffset + 6] = 40;
     anm[PaletteOffset + 7] = 255;
 
     writeU16(DescriptorOffset, 0);
