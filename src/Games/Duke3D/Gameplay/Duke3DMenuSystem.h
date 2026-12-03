@@ -29,6 +29,7 @@ public:
         Credits,
         Sounds,
         ParentalLock,
+        ParentalPassword,
         ConfirmQuit
     };
 
@@ -63,6 +64,7 @@ public:
         ToggleAmbience,
         ToggleReverseStereo,
         ToggleParentalLock,
+        SubmitParentalPassword,
         ToggleRecording,
         Quit
     };
@@ -95,6 +97,9 @@ public:
     void OpenMain(bool hasGame) noexcept;
     void OpenPause() noexcept;
     void StartIntro() noexcept;
+    void SetParentalLockState(bool locked, bool passwordConfigured) noexcept;
+    const std::string &GetPasswordInput() const noexcept;
+    void FinishPasswordEntry() noexcept;
     void Update(double deltaSeconds) noexcept;
     bool IsIntroActive() const noexcept;
     std::uint32_t ConsumeEvents() noexcept;
@@ -137,4 +142,7 @@ private:
     bool introActive_ = false;
     bool hasGame_ = false;
     bool sharewareEdition_ = true;
+    bool parentalLocked_ = false;
+    bool parentalPasswordConfigured_ = false;
+    std::string passwordInput_;
 };
