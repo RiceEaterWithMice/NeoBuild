@@ -1230,7 +1230,7 @@ static void TestGameFlowAndMenu()
         "detail_high 0\nshadows_enabled 0\nscreen_tilting 2\n"
         "screen_size 48\nbrightness 40\nsound_enabled 0\nmusic_enabled 0\n"
         "sound_volume 128\nmusic_volume 96\nduke_talk_enabled 0\n"
-        "ambience_enabled 0\nreverse_stereo 1\nparental_lock 1\n", &error),
+        "ambience_enabled 0\nreverse_stereo 1\nparental_lock 1\nparental_password hunter2\n", &error),
         "player and audio/video settings parse");
     Require(settings.mouseSensitivity == 3.5 && settings.invertMouse && settings.alwaysRun &&
                 !settings.detailHigh && !settings.shadowsEnabled &&
@@ -1239,9 +1239,12 @@ static void TestGameFlowAndMenu()
                 !settings.musicEnabled && settings.soundVolume == 128 &&
                 settings.musicVolume == 96 && !settings.dukeTalkEnabled &&
                 !settings.ambienceEnabled && settings.reverseStereo &&
-                settings.parentalLock,
-            "all original Options and Sounds controls load into runtime settings");
+                settings.parentalLock && settings.parentalPassword == "hunter2",
+            "all original Options and Sounds controls and parental password load into runtime settings");
     const std::string savedSettings = settings.ToText();
+    Require(savedSettings.find("parental_password hunter2\n") != std::string::npos &&
+                savedSettings.find("parental_password hunter2\\n") == std::string::npos,
+            "parental password serialization writes a single newline terminator");
     Duke3DSettings loadedSettings;
     Require(loadedSettings.LoadFromText(savedSettings, &error),
             "player settings can be serialized and read again");
@@ -1261,14 +1264,16 @@ static void TestGameFlowAndMenu()
                 loadedSettings.ambienceEnabled == settings.ambienceEnabled &&
                 loadedSettings.reverseStereo == settings.reverseStereo &&
                 loadedSettings.parentalLock == settings.parentalLock &&
+                loadedSettings.parentalPassword == settings.parentalPassword &&
                 !loadedSettings.recordingDemo,
             "all persistent audio/video settings round trip without persisting live recording state");
     Require(!loadedSettings.LoadFromText("mouse_sensitivity 99\n", &error) &&
                 !loadedSettings.LoadFromText("screen_size 65\n", &error) &&
                 !loadedSettings.LoadFromText("brightness 64\n", &error) &&
                 !loadedSettings.LoadFromText("screen_tilting 3\n", &error) &&
-                !loadedSettings.LoadFromText("sound_volume 300\n", &error),
-            "settings reject values outside their safe ranges");
+                !loadedSettings.LoadFromText("sound_volume 300\n", &error) &&
+                !loadedSettings.LoadFromText("parental_password " + std::string(20, 'x') + "\n", &error),
+            "settings reject values outside their safe ranges, including oversized parental passwords");
 
     Duke3DMenuSystem menu;
     menu.SetSharewareEdition(true);
