@@ -8,7 +8,7 @@ Last updated: 2026-12-03
 
 - PR #23, the engine-owned DMO / `.D3D` removal / parental-lock follow-up, was merged on 2026-12-03. Merge commit: `63d44f646842f8d971a149bff1f09fc284c449cb`.
 - PR #23 did not make Duke3D 1:1. The CON runtime is still a NeoBuild-specific approximation; player physics, world interactions, actors, renderer, HUD, audio, original saves and multiplayer still have significant parity gaps.
-- The user-directed next workstream starts with player physics, split into small focused parts. Part 1A adds horizontal momentum, 30 Hz movement updates, run/walk thrust and friction; see [DUKE3D_PLAYER_PHYSICS_2026-12-03.md](DUKE3D_PLAYER_PHYSICS_2026-12-03.md). Its tests are added but build/CI validation is still pending on the feature branch.
+- The user-directed next workstream starts with player physics, split into small focused parts. Part 1A adds horizontal momentum, 30 Hz movement updates, run/walk thrust and friction; see [DUKE3D_PLAYER_PHYSICS_2026-12-03.md](DUKE3D_PLAYER_PHYSICS_2026-12-03.md). CI exposed an old settings test that advanced only half a 30 Hz movement interval after teleport; that test is corrected to advance 1/30 second. Fresh CI at source commit `2148f13e7ab1120f855d1075249ab240869e7a56` had Linux x64 Release and Linux ARM64 Debug passing, with the rest of the Windows/Linux/macOS/BSD matrix still running or queued.
 - The shareware 1.0/1.1 DMO decoder remains unresolved and is deferred while the requested player-physics slices are implemented. The supplied `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` use an early 9-byte header; offset 4 is the episode index, not a version byte. Do not claim those files are supported.
 - The recommended dependency order is: parity harness → DMO/resource/edition compatibility → original CON parser/runtime → player/world/weapon/actor simulation → Build renderer parity → HUD/menu/audio completion → save/load and multiplayer → edition-wide acceptance.
 - Renderer reference capture/test work can proceed alongside CON/gameplay work after the canonical test scenes and world-state interfaces are stable.
@@ -643,3 +643,17 @@ needs a separate input-parity change.
 
 See [the player physics work log](DUKE3D_PLAYER_PHYSICS_2026-12-03.md) and the
 [parity roadmap](DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md).
+
+
+### Part 1A CI feedback — 2026-12-03
+
+The first full-matrix run found one shared gameplay-test failure on Linux and
+macOS targets: the existing player settings test teleported the player, then
+advanced only one 1/60-second frame. Teleport resets the new 30 Hz movement
+accumulator, so the test had not advanced enough time for a physics tic. The
+test now advances 1/30 second for the running measurement. This does not change
+the player implementation. Fresh CI was started at source commit
+`2148f13e7ab1120f855d1075249ab240869e7a56`; Linux x64 Release and Linux ARM64
+Debug had passed at this checkpoint, and other platform jobs were still
+running or queued. Do not mark Part 1A validated until every expected job passes
+at the exact final PR head.

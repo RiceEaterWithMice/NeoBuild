@@ -210,3 +210,15 @@ unresolved, deferred task.
 The detailed source notes and next-agent instructions are in
 `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md`; the live handoff is in
 `doc/PROGRESS.md` and `doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md`.
+
+
+### Part 1A CI correction — 2026-12-03
+
+The first complete matrix run showed the controller and test target compiled,
+but a pre-existing player settings test failed because it teleported (resetting
+the 30 Hz accumulator) and advanced only one 60 Hz frame. The test was corrected
+to advance a full 1/30-second interval. The correction is in source commit
+`2148f13e7ab1120f855d1075249ab240869e7a56`. On the fresh run, Linux x64
+Release and Linux ARM64 Debug passed; remaining Windows/Linux/macOS/BSD jobs
+were pending or in progress. The current draft PR is #32; no full CI pass is
+claimed yet.

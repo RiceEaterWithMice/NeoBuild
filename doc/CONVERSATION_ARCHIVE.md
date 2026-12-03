@@ -439,7 +439,7 @@ opened:
 - PR #32: https://github.com/RiceEaterWithMice/NeoBuild/pull/32
 - Branch: `parity/duke3d-player-physics-01-horizontal-momentum`
 - Main base: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`
-- Feature head at this archive update: `92ed933028eec7864a250c1ab36756bf2216e4dc`
+- Source code head at this archive checkpoint: `2148f13e7ab1120f855d1075249ab240869e7a56` (the documentation checkpoint follows in a separate commit)
 
 The reference is the public Atomic Edition v1.5 source release pinned at
 `commercial-game-sources/duke_nukem_3d` commit
@@ -462,3 +462,20 @@ the PR head; no build/test pass or full parity claim should be assumed. The
 next implementation slice is Part 1B (vertical movement/jump/gravity) after
 Part 1A has passed its exact-head CI and test review. The shareware 1.0/1.1 DMO
 decoder remains unresolved and is deferred by the user's requested order.
+
+
+### 2026-12-03 — Part 1A CI feedback and test-timing fix
+
+The initial full-matrix workflow built the changed code but found that the
+existing `TestPlayerSettingsControls` failed on multiple architectures. The
+test teleported the player, which resets the newly added 30 Hz movement clock,
+then advanced only one 60 Hz frame before measuring run distance. No movement
+tic had elapsed, so the test compared zero distance. The test now advances a
+full 1/30-second interval after the teleport. No player-controller behavior
+was changed to work around the test.
+
+The correction is in source commit
+`2148f13e7ab1120f855d1075249ab240869e7a56`. The fresh CI run showed Linux x64
+Release and Linux ARM64 Debug passing at the time of this update; the rest of
+the Windows/Linux/macOS/BSD matrix was still in progress or queued. No overall
+green result is claimed. The PR remains a draft pending exact-head CI.

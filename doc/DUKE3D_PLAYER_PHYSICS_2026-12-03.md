@@ -70,7 +70,6 @@ header, plus `Duke3DTraversalSystem.cpp`:
   semantics, matching the reference.
 - Applies 16.16 friction, the grounded-crouch and underwater friction changes,
   and the steroid thrust multiplier.
-- Combines the Run key and always-run setting with the original OR behavior.
 - Recognizes native sector lotag 2 as underwater without requiring a custom
   `DUKE3D.TRAVERSAL` rule.
 - Continues moving after the input is released and lets friction reduce the
@@ -103,11 +102,19 @@ a follow-up rather than being claimed here.
 The CMake target is `duke3d_gameplay_tests`, registered with CTest as
 `duke3d_gameplay_tests`.
 
-**Validation status:** the source and tests have been committed to the feature
-branch, but no build or test result has been observed in this session. Do not
-mark this increment validated until the branch's Windows/Linux CI and the
-gameplay test are checked at the exact PR head. A green unit test does not
-prove parity against the original executable.
+**Validation status:** the initial full-matrix run at the earlier PR head
+`38658c120513233f165f80f792fe0208871dda61` built successfully, but the
+gameplay tests failed on multiple targets in an older settings-controls test.
+That test teleported the player (which correctly resets the 30 Hz accumulator)
+and then advanced only one 60 Hz frame, so no horizontal movement tic elapsed.
+The test was corrected to advance a full 1/30-second interval.
+
+The correction is in source commit
+`2148f13e7ab1120f855d1075249ab240869e7a56`. On its fresh CI run, Linux x64
+Release and Linux ARM64 Debug had passed; the remaining Windows, Linux, macOS
+and BSD jobs were still running or queued when this checkpoint was written.
+Do not mark the increment validated until all expected jobs pass on the final
+PR head. A green unit test does not prove parity against the original executable.
 
 ## Known gaps deliberately left for later parts
 
