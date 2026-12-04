@@ -1298,7 +1298,7 @@ static void TestPortalVisibilityAndCollision(BuildEngine &engine)
     assert(maximumPortalX == static_cast<std::int32_t>(world.viewport.width));
 
     // Move the camera close enough that a portal endpoint crosses the near plane.
-    world.camera.position = { 4080.25, 2048.5, 0.0 };
+    world.camera.position = { 4015.25, 2048.5, 0.0 };
     world.camera.angle = 128;
     assert(portalVisibility->Scan(world.camera, world.viewport));
     const BuildPortalSectorState *nearSector = portalVisibility->GetSectorState(1);
