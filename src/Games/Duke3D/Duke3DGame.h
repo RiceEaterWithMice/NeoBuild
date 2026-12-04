@@ -55,6 +55,10 @@ private:
     bool StartGameplaySystems();
     void ShutdownGameplaySystems() noexcept;
     bool StartMap(const std::string &mapName);
+    void QueueMapStart(const std::string &mapName, bool resetGameFlow = false,
+                       bool completeRespawn = false);
+    void QueueGameLoad(const std::string &path);
+    bool CompletePendingMenuOperation();
     void OpenMainMenu() noexcept;
     void PlayMenuSounds() noexcept;
     void PrepareMapSpritesForRendering() noexcept;
@@ -100,6 +104,18 @@ private:
     std::size_t observedKillCount_ = 0;
     std::size_t observedPickupCount_ = 0;
     std::string startingMap_ = "E1L1.MAP";
+    enum class PendingMenuOperation : std::uint8_t
+    {
+        None,
+        StartMap,
+        LoadGame
+    };
+
+    PendingMenuOperation pendingMenuOperation_ = PendingMenuOperation::None;
+    std::string pendingMenuTarget_;
+    bool pendingMenuNeedsPresentation_ = false;
+    bool pendingMenuResetGameFlow_ = false;
+    bool pendingMenuCompleteRespawn_ = false;
     std::string pendingDmoName_;
     std::string menuMessage_;
     Duke3DParentalLockSystem parentalLockSystem_;

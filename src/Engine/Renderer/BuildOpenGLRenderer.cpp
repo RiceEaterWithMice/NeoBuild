@@ -1,4 +1,5 @@
 #include "BuildOpenGLRenderer.h"
+#include "BuildSurfaceTextureMapping.h"
 
 #include "../Assets/BuildAssetManager.h"
 #include "../Assets/BuildArtManager.h"
@@ -777,8 +778,6 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
         ? static_cast<double>(surfaceTile->width) : 64.0;
     const double textureHeight = surfaceTile && surfaceTile->height > 0
         ? static_cast<double>(surfaceTile->height) : 64.0;
-    const double textureUScale = 1.0 / (16.0 * textureWidth);
-    const double textureVScale = 1.0 / (16.0 * textureHeight);
     if (textured) gl_->Enable(GL_TEXTURE_2D);
     else gl_->Disable(GL_TEXTURE_2D);
     const float brightness = BuildGLShade(shade);
@@ -818,10 +817,11 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
                     vertex.position[0] = position.x;
                     vertex.position[1] = position.y;
                     vertex.position[2] = position.z;
-                    const double xPan = ceiling ? sector.ceilingXPan : sector.floorXPan;
-                    const double yPan = ceiling ? sector.ceilingYPan : sector.floorYPan;
-                    vertex.texture[0] = point.x * textureUScale + xPan / 256.0;
-                    vertex.texture[1] = point.y * textureVScale + yPan / 256.0;
+                    const BuildSurfaceTextureCoordinate textureCoordinate =
+                        BuildSurfaceTextureMapping::Map(world, sector, ceiling,
+                            point.x, point.y, textureWidth, textureHeight);
+                    vertex.texture[0] = textureCoordinate.u;
+                    vertex.texture[1] = textureCoordinate.v;
                     gluTessVertex(tessellator, vertex.position, &vertex);
                 }
                 gluTessEndContour(tessellator);
@@ -856,10 +856,10 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
             const double z = ceiling
                 ? imports_->geometry->GetCeilingZ(static_cast<std::int32_t>(sectorIndex), point.x, point.y)
                 : imports_->geometry->GetFloorZ(static_cast<std::int32_t>(sectorIndex), point.x, point.y);
-            const double xPan = ceiling ? sector.ceilingXPan : sector.floorXPan;
-            const double yPan = ceiling ? sector.ceilingYPan : sector.floorYPan;
-            gl_->TexCoord2d(point.x * textureUScale + xPan / 256.0,
-                         point.y * textureVScale + yPan / 256.0);
+            const BuildSurfaceTextureCoordinate textureCoordinate =
+                BuildSurfaceTextureMapping::Map(world, sector, ceiling,
+                    point.x, point.y, textureWidth, textureHeight);
+            gl_->TexCoord2d(textureCoordinate.u, textureCoordinate.v);
             const BuildVector3 vertex = BuildGLToWorld({ point.x, point.y, z });
             gl_->Vertex3d(vertex.x, vertex.y, vertex.z);
         }

@@ -7,6 +7,7 @@
 #include <Resources/BuildVoxel.h>
 #include <Core/BuildMirrorSystem.h>
 #include <Geometry/BuildPortalVisibility.h>
+#include <Renderer/BuildSurfaceTextureMapping.h>
 #include <Systems/BuildReliableUdpNetwork.h>
 #include <Systems/BuildTimer.h>
 #include <View/BuildViewSystem.h>
@@ -1091,6 +1092,66 @@ static void TestPaletteFiles(BuildEngine &engine, const std::filesystem::path &d
     assert(engine.GetWorld().palette[21u * 3u] == 10);
 }
 
+static void TestSurfaceTextureMapping()
+{
+    BuildWorld world;
+    BuildSector sector;
+    sector.floorXPan = 64;
+    sector.floorYPan = 128;
+
+    const BuildSurfaceTextureCoordinate base =
+        BuildSurfaceTextureMapping::Map(world, sector, false, 160.0, 320.0, 64.0, 64.0);
+    assert(std::abs(base.u - (160.0 / 1024.0 + 0.25)) < 1.0e-9);
+    assert(std::abs(base.v - (320.0 / 1024.0 + 0.5)) < 1.0e-9);
+
+    sector.floorFlags = 4;
+    const BuildSurfaceTextureCoordinate swapped =
+        BuildSurfaceTextureMapping::Map(world, sector, false, 160.0, 320.0, 64.0, 64.0);
+    assert(std::abs(swapped.u - (320.0 / 1024.0 + 0.25)) < 1.0e-9);
+    assert(std::abs(swapped.v - (160.0 / 1024.0 + 0.5)) < 1.0e-9);
+
+    sector.floorFlags = 16u | 32u;
+    const BuildSurfaceTextureCoordinate flipped =
+        BuildSurfaceTextureMapping::Map(world, sector, false, 160.0, 320.0, 64.0, 64.0);
+    assert(std::abs(flipped.u - (-160.0 / 1024.0 + 0.25)) < 1.0e-9);
+    assert(std::abs(flipped.v - (-320.0 / 1024.0 + 0.5)) < 1.0e-9);
+
+    sector.floorFlags = 8;
+    const BuildSurfaceTextureCoordinate smooshed =
+        BuildSurfaceTextureMapping::Map(world, sector, false, 160.0, 320.0, 64.0, 64.0);
+    assert(std::abs(smooshed.u - (160.0 / 512.0 + 0.25)) < 1.0e-9);
+    assert(std::abs(smooshed.v - (320.0 / 512.0 + 0.5)) < 1.0e-9);
+
+    world.walls.resize(2);
+    world.walls[0].x = 10;
+    world.walls[0].y = 20;
+    world.walls[0].point2 = 1;
+    world.walls[1].x = 10;
+    world.walls[1].y = 120;
+    sector.firstWall = 0;
+    sector.floorFlags = 64;
+    sector.floorXPan = 0;
+    sector.floorYPan = 0;
+    const BuildSurfaceTextureCoordinate aligned =
+        BuildSurfaceTextureMapping::Map(world, sector, false, 30.0, 120.0, 64.0, 64.0);
+    assert(std::abs(aligned.u - (100.0 / 1024.0)) < 1.0e-9);
+    assert(std::abs(aligned.v - (20.0 / 1024.0)) < 1.0e-9);
+
+    sector.floorFlags = 64u | 2u;
+    sector.floorSlope = 4096;
+    const BuildSurfaceTextureCoordinate alignedSlope =
+        BuildSurfaceTextureMapping::Map(world, sector, false, 30.0, 120.0, 64.0, 64.0);
+    assert(std::abs(alignedSlope.u - (100.0 / 1024.0)) < 1.0e-9);
+    assert(std::abs(alignedSlope.v - (20.0 * std::sqrt(2.0) / 1024.0)) < 1.0e-9);
+
+    sector.floorFlags = 64u | 4u | 2u;
+    const BuildSurfaceTextureCoordinate alignedSwappedSlope =
+        BuildSurfaceTextureMapping::Map(world, sector, false, 30.0, 120.0, 64.0, 64.0);
+    assert(std::abs(alignedSwappedSlope.u -
+                    (20.0 * std::sqrt(2.0) / 1024.0)) < 1.0e-9);
+    assert(std::abs(alignedSwappedSlope.v - (100.0 / 1024.0)) < 1.0e-9);
+}
+
 static void TestPortalVisibilityAndCollision(BuildEngine &engine)
 {
     BuildWorld &world = engine.GetWorld();
@@ -1249,6 +1310,21 @@ static void TestPortalVisibilityAndCollision(BuildEngine &engine)
     assert(maximumPortalHeight < 40);
     assert(minimumPortalX == 0);
     assert(maximumPortalX == static_cast<std::int32_t>(world.viewport.width));
+
+    // Move the camera close enough that a portal endpoint crosses the near plane.
+    world.camera.position = { 4015.25, 2048.5, 0.0 };
+    world.camera.angle = 128;
+    assert(portalVisibility->Scan(world.camera, world.viewport));
+    const BuildPortalSectorState *nearSector = portalVisibility->GetSectorState(1);
+    assert(nearSector != nullptr && nearSector->visible);
+    const auto &nearScissors = portalVisibility->GetScissorRectangles(1);
+    assert(!nearScissors.empty());
+    for (const BuildPortalScissor &rectangle : nearScissors)
+    {
+        assert(rectangle.x >= 0);
+        assert(rectangle.width > 0);
+        assert(rectangle.x + rectangle.width <= static_cast<std::int32_t>(world.viewport.width));
+    }
 }
 
 static void TestTimerScheduler(BuildEngine &engine)
@@ -1778,6 +1854,7 @@ static void TestLongStepStaysInsideRoom(BuildEngine &engine)
 
 int main()
 {
+    TestSurfaceTextureMapping();
     auto first = std::make_unique<BuildEngine>();
     auto second = std::make_unique<BuildEngine>();
     assert(first->ConfigureRenderer(nullptr));

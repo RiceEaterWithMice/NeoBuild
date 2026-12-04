@@ -926,6 +926,113 @@ bool Duke3DGame::StartMap(const std::string &mapName)
     return true;
 }
 
+void Duke3DGame::QueueMapStart(const std::string &mapName,
+                              bool resetGameFlow, bool completeRespawn)
+{
+    if (!imports_ || !imports_->view) return;
+
+    pendingMenuOperation_ = PendingMenuOperation::StartMap;
+    pendingMenuTarget_ = mapName;
+    pendingMenuNeedsPresentation_ = true;
+    pendingMenuResetGameFlow_ = resetGameFlow;
+    pendingMenuCompleteRespawn_ = completeRespawn;
+
+    std::string title = mapName;
+    for (std::size_t index = 0; index < episode_.GetLevelCount(); ++index)
+    {
+        const Duke3DEpisodeSystem::Level *level = episode_.GetLevelAt(index);
+        if (level && level->mapName == mapName)
+        {
+            title = level->title;
+            break;
+        }
+    }
+
+    menuMessage_.clear();
+    menu_.OpenLoading(std::move(title));
+    imports_->view->SetMouseCapture(false);
+}
+
+void Duke3DGame::QueueGameLoad(const std::string &path)
+{
+    if (!imports_ || !imports_->view) return;
+
+    pendingMenuOperation_ = PendingMenuOperation::LoadGame;
+    pendingMenuTarget_ = path;
+    pendingMenuNeedsPresentation_ = true;
+    pendingMenuResetGameFlow_ = true;
+    pendingMenuCompleteRespawn_ = false;
+
+    menuMessage_.clear();
+    menu_.OpenLoading("LOADING...", true);
+    imports_->view->SetMouseCapture(false);
+}
+
+bool Duke3DGame::CompletePendingMenuOperation()
+{
+    if (pendingMenuOperation_ == PendingMenuOperation::None)
+        return false;
+
+    if (pendingMenuNeedsPresentation_)
+    {
+        pendingMenuNeedsPresentation_ = false;
+        return true;
+    }
+
+    const PendingMenuOperation operation = pendingMenuOperation_;
+    const std::string target = std::move(pendingMenuTarget_);
+    const bool resetGameFlow = pendingMenuResetGameFlow_;
+    const bool completeRespawn = pendingMenuCompleteRespawn_;
+    pendingMenuOperation_ = PendingMenuOperation::None;
+    pendingMenuTarget_.clear();
+    pendingMenuResetGameFlow_ = false;
+    pendingMenuCompleteRespawn_ = false;
+
+    bool succeeded = false;
+    std::string error;
+    if (operation == PendingMenuOperation::StartMap)
+        succeeded = StartMap(target);
+    else
+        succeeded = LoadGame(target, &error);
+
+    if (!succeeded)
+    {
+        if (operation == PendingMenuOperation::LoadGame)
+        {
+            menuMessage_ = "Load failed: " + error;
+            if (sessionStarted_)
+                menu_.OpenPause();
+            else
+                menu_.OpenMain(false);
+        } else
+        {
+            if (completeRespawn)
+                player_.GetMutableState().SetLives(0);
+            menuMessage_ = "Could not load " + target;
+            if (sessionStarted_)
+                menu_.OpenPause();
+            else
+                menu_.OpenMain(false);
+        }
+        return true;
+    }
+
+    if (resetGameFlow)
+        gameFlow_.Reset();
+    if (completeRespawn)
+    {
+        player_.GetMutableState().PrepareRespawn();
+        gameFlow_.CompleteRespawn();
+    }
+    if (operation == PendingMenuOperation::LoadGame)
+        scripts_.SetMessage("Game loaded.");
+
+    menu_.Close();
+    menuMessage_.clear();
+    imports_->view->SetMouseCapture(true);
+    return true;
+}
+
 bool Duke3DGame::BeginDmoRecording(const std::string &name, std::string *error)
 {
     if (!imports_ || !imports_->world || !sessionStarted_ ||
@@ -1133,6 +1240,11 @@ void Duke3DGame::OpenMainMenu() noexcept
     sounds_.StopMusic();
     if (sessionStarted_) ShutdownGameplaySystems();
     sessionStarted_ = false;
+    pendingMenuOperation_ = PendingMenuOperation::None;
+    pendingMenuTarget_.clear();
+    pendingMenuNeedsPresentation_ = false;
+    pendingMenuResetGameFlow_ = false;
+    pendingMenuCompleteRespawn_ = false;
 
     if (imports_ && imports_->world)
     {
@@ -1241,6 +1353,11 @@ void Duke3DGame::Shutdown() noexcept
     episode_.Shutdown();
     sounds_.Shutdown();
     pendingDmoName_.clear();
+    pendingMenuOperation_ = PendingMenuOperation::None;
+    pendingMenuTarget_.clear();
+    pendingMenuNeedsPresentation_ = false;
+    pendingMenuResetGameFlow_ = false;
+    pendingMenuCompleteRespawn_ = false;
 
     if (imports_->art) imports_->art->Clear();
     if (imports_->assets) imports_->assets->Clear();
@@ -1347,49 +1464,23 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
         {
             difficulty_ = menu_.GetSelectedDifficulty();
             player_.GetMutableState().StartNewGame();
-            const std::string mapName = menu_.GetSelectedEpisodeMap();
-            if (StartMap(mapName))
-            {
-                menu_.Close();
-                gameFlow_.Reset();
-                menuMessage_.clear();
-                imports_->view->SetMouseCapture(true);
-            } else
-                menuMessage_ = "Could not start " + mapName;
+            QueueMapStart(menu_.GetSelectedEpisodeMap(), true);
             break;
         }
         case Duke3DMenuSystem::Action::ContinueGame:
         {
-            std::string error;
-            if (LoadGame(QuickSavePath, &error))
-            {
-                menu_.Close();
-                gameFlow_.Reset();
-                menuMessage_.clear();
-                scripts_.SetMessage("Game loaded.");
-                imports_->view->SetMouseCapture(true);
-            } else
-                menuMessage_ = "Continue failed: " + error;
+            QueueGameLoad(QuickSavePath);
             break;
         }
         case Duke3DMenuSystem::Action::LoadSlot:
         {
             std::string savePath;
-            std::string error;
             if (!Duke3DSaveSlots::GetPath(menu_.GetSelectedSlot(), savePath))
             {
                 menuMessage_ = "That save slot is not valid.";
                 break;
             }
-            if (LoadGame(savePath, &error))
-            {
-                menu_.Close();
-                gameFlow_.Reset();
-                menuMessage_.clear();
-                scripts_.SetMessage("Game loaded.");
-                imports_->view->SetMouseCapture(true);
-            } else
-                menuMessage_ = "Load failed: " + error;
+            QueueGameLoad(savePath);
             break;
         }
         case Duke3DMenuSystem::Action::SaveSlot:
@@ -1416,14 +1507,7 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
             if (!sessionStarted_) break;
             const std::string currentMap = imports_->world->mapName;
             player_.GetMutableState().PrepareRespawn();
-            if (StartMap(currentMap))
-            {
-                menu_.Close();
-                gameFlow_.Reset();
-                menuMessage_.clear();
-                imports_->view->SetMouseCapture(true);
-            } else
-                menuMessage_ = "Could not restart " + currentMap;
+            QueueMapStart(currentMap, true);
             break;
         }
         case Duke3DMenuSystem::Action::ReturnToMainMenu:
@@ -1604,8 +1688,8 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
             if (episode_.Continue())
             {
                 std::string nextMap;
-                if (episode_.ConsumeTransition(nextMap) && !StartMap(nextMap))
-                    scripts_.SetMessage("Unable to load next map: " + nextMap);
+                if (episode_.ConsumeTransition(nextMap))
+                    QueueMapStart(nextMap);
             } else
                 scripts_.SetMessage("Episode complete.");
         }
@@ -1618,7 +1702,7 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
             (event.key == BuildKey::Enter || event.key == BuildKey::KeypadEnter))
         {
             player_.GetMutableState().StartNewGame();
-            if (StartMap(startingMap_)) gameFlow_.Reset();
+            QueueMapStart(startingMap_, true);
         }
         return;
     }
@@ -1629,7 +1713,7 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
             (event.key == BuildKey::Enter || event.key == BuildKey::KeypadEnter))
         {
             player_.GetMutableState().StartNewGame();
-            if (StartMap(startingMap_)) gameFlow_.Reset();
+            QueueMapStart(startingMap_, true);
         }
         return;
     }
@@ -1666,9 +1750,7 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
             else scripts_.SetMessage("Save failed: " + error);
         } else if (event.key == BuildKey::F9)
         {
-            std::string error;
-            if (LoadGame(QuickSavePath, &error)) scripts_.SetMessage("Game loaded.");
-            else scripts_.SetMessage("Load failed: " + error);
+            QueueGameLoad(QuickSavePath);
         }
     }
 }
@@ -1700,14 +1782,7 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
     {
         player_.GetMutableState().UseLife();
         const std::string currentMap = imports_->world->mapName;
-        if (StartMap(currentMap))
-        {
-            player_.GetMutableState().PrepareRespawn();
-            gameFlow_.CompleteRespawn();
-        } else
-        {
-            player_.GetMutableState().SetLives(0);
-        }
+        QueueMapStart(currentMap, false, true);
         return;
     }
 
@@ -1871,6 +1946,7 @@ void Duke3DGame::Update(double deltaSeconds)
     menu_.Update(deltaSeconds);
     PlayMenuSounds();
     UpdateDmoAttract(deltaSeconds);
+    if (CompletePendingMenuOperation()) return;
     if (!sessionStarted_ || menu_.IsOpen() ||
         gameFlow_.GetState() != Duke3DGameFlow::State::Playing ||
         episode_.GetStage() != Duke3DEpisodeSystem::Stage::Playing)

@@ -191,27 +191,24 @@ bool BuildPortalVisibility::ProjectPortal(
 
     const std::int32_t x0Clamped = std::max(0, x0);
     const std::int32_t x1Clamped = std::min(static_cast<std::int32_t>(viewport.width) - 1, x1);
-    const std::int32_t mapX0Rounded = static_cast<std::int32_t>(std::llround(mapX0));
-    const std::int32_t mapY0Rounded = static_cast<std::int32_t>(std::llround(mapY0));
-    const std::int32_t mapX1Rounded = static_cast<std::int32_t>(std::llround(mapX1));
-    const std::int32_t mapY1Rounded = static_cast<std::int32_t>(std::llround(mapY1));
-
+    // The near-plane intersection is fractional. Keep it fractional when
+    // evaluating sloped surfaces so the portal edge matches the rendered wall.
     const double currentCeiling0 = imports_->geometry->GetCeilingZ(
-        static_cast<std::int32_t>(sectorIndex), mapX0Rounded, mapY0Rounded);
+        static_cast<std::int32_t>(sectorIndex), mapX0, mapY0);
     const double currentCeiling1 = imports_->geometry->GetCeilingZ(
-        static_cast<std::int32_t>(sectorIndex), mapX1Rounded, mapY1Rounded);
+        static_cast<std::int32_t>(sectorIndex), mapX1, mapY1);
     const double currentFloor0 = imports_->geometry->GetFloorZ(
-        static_cast<std::int32_t>(sectorIndex), mapX0Rounded, mapY0Rounded);
+        static_cast<std::int32_t>(sectorIndex), mapX0, mapY0);
     const double currentFloor1 = imports_->geometry->GetFloorZ(
-        static_cast<std::int32_t>(sectorIndex), mapX1Rounded, mapY1Rounded);
+        static_cast<std::int32_t>(sectorIndex), mapX1, mapY1);
     const double neighborCeiling0 = imports_->geometry->GetCeilingZ(
-        wall.nextSector, mapX0Rounded, mapY0Rounded);
+        wall.nextSector, mapX0, mapY0);
     const double neighborCeiling1 = imports_->geometry->GetCeilingZ(
-        wall.nextSector, mapX1Rounded, mapY1Rounded);
+        wall.nextSector, mapX1, mapY1);
     const double neighborFloor0 = imports_->geometry->GetFloorZ(
-        wall.nextSector, mapX0Rounded, mapY0Rounded);
+        wall.nextSector, mapX0, mapY0);
     const double neighborFloor1 = imports_->geometry->GetFloorZ(
-        wall.nextSector, mapX1Rounded, mapY1Rounded);
+        wall.nextSector, mapX1, mapY1);
 
     currentCeiling = { projectY(currentCeiling0, view0.y), projectY(currentCeiling1, view1.y),
                        screenX0, screenX1 };
