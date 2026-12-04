@@ -34,7 +34,8 @@ add_library(BuildEditorCore STATIC
     EditorDataDiscovery.cpp
     EditorConsole.cpp
     EditorGameFolderPicker.cpp
-    EditorThreeDView.cpp)
+    EditorThreeDView.cpp
+    EditorGizmos.cpp)
 target_include_directories(BuildEditorCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
     PRIVATE ${IMVIEWGUIZMO_DIR})
 target_link_libraries(BuildEditorCore PUBLIC BuildEngineRuntime BuildEditorImGui BuildEditorImGuizmo)
