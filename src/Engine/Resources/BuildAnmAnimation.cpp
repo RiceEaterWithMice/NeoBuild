@@ -4,27 +4,24 @@
 #include <limits>
 #include <utility>
 
-namespace
-{
-constexpr std::size_t AnmHeaderSize = 128;
-constexpr std::size_t AnmCycleBlockSize = 128;
-constexpr std::size_t AnmPaletteOffset = AnmHeaderSize + AnmCycleBlockSize;
-constexpr std::size_t AnmPaletteEntrySize = 4;
-constexpr std::size_t AnmPaletteBytes = 256 * AnmPaletteEntrySize;
-constexpr std::size_t AnmDefaultPageOffset = 0x0500;
-constexpr std::size_t AnmPageStride = 0x10000;
-constexpr std::size_t AnmPageHeaderSize = 8;
-constexpr std::size_t AnmDescriptorSize = 6;
-constexpr std::size_t AnmMaximumPages = 256;
-constexpr std::uint16_t AnmContinueFromPrevious = 0x8000u;
-constexpr std::uint16_t AnmContinueToNext = 0x4000u;
-constexpr std::uint16_t AnmRecordCountMask = 0x3fffu;
+static constexpr std::size_t AnmHeaderSize = 128;
+static constexpr std::size_t AnmCycleBlockSize = 128;
+static constexpr std::size_t AnmPaletteOffset = AnmHeaderSize + AnmCycleBlockSize;
+static constexpr std::size_t AnmPaletteEntrySize = 4;
+static constexpr std::size_t AnmPaletteBytes = 256 * AnmPaletteEntrySize;
+static constexpr std::size_t AnmDefaultPageOffset = 0x0500;
+static constexpr std::size_t AnmPageStride = 0x10000;
+static constexpr std::size_t AnmPageHeaderSize = 8;
+static constexpr std::size_t AnmDescriptorSize = 6;
+static constexpr std::size_t AnmMaximumPages = 256;
+static constexpr std::uint16_t AnmContinueFromPrevious = 0x8000u;
+static constexpr std::uint16_t AnmContinueToNext = 0x4000u;
+static constexpr std::uint16_t AnmRecordCountMask = 0x3fffu;
 
-bool SetError(std::string *error, const char *message)
+static bool SetError(std::string *error, const char *message)
 {
     if (error) *error = message;
     return false;
-}
 }
 
 std::uint16_t BuildAnmAnimation::ReadU16(const std::uint8_t *bytes) noexcept
