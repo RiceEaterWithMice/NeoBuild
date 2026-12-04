@@ -124,6 +124,9 @@ struct BuildViewport
     std::uint32_t width = 640;
     std::uint32_t height = 480;
     double aspect = 4.0 / 3.0;
+    // Framebuffer origin, measured from the lower-left corner.
+    std::uint32_t x = 0;
+    std::uint32_t y = 0;
 };
 
 
