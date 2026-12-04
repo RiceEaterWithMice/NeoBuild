@@ -1,7 +1,14 @@
+/**
+ * @file BuildWallTextureMapping.h
+ * @brief Calculates texture coordinates for map walls.
+ */
 #pragma once
 
 #include "../Core/BuildWorld.h"
 
+/**
+ * @brief Stores the build wall texture coordinates data used by this part of NeoBuild.
+ */
 struct BuildWallTextureCoordinates
 {
     double u0 = 0.0;
@@ -12,9 +19,27 @@ struct BuildWallTextureCoordinates
     double vBottom2 = 0.0;
 };
 
+/**
+ * @brief Calculates texture coordinates for map walls.
+ */
 class BuildWallTextureMapping final
 {
 public:
+    /**
+     * @brief Handles map for this object.
+     * @param wall The wall value used by this operation.
+     * @param top1 The top1 value used by this operation.
+     * @param top2 The top2 value used by this operation.
+     * @param bottom1 The bottom1 value used by this operation.
+     * @param bottom2 The bottom2 value used by this operation.
+     * @param referenceTop1 The reference top1 value used by this operation.
+     * @param referenceTop2 The reference top2 value used by this operation.
+     * @param referenceBottom1 The reference bottom1 value used by this operation.
+     * @param referenceBottom2 The reference bottom2 value used by this operation.
+     * @param tileWidth The tile width value used by this operation.
+     * @param tileHeight The tile height value used by this operation.
+     * @return The map value.
+     */
     static BuildWallTextureCoordinates Map(
         const BuildWall &wall,
         double top1, double top2, double bottom1, double bottom2,
