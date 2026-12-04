@@ -15,16 +15,18 @@ making licensing or distribution claims.
 
 ## Read before working
 
-1. Read the repository README and doc/INDEX.md.
-2. Read doc/ENGINE_PARITY.md for shared engine work.
-3. Read doc/GAME_MODULE_PARITY.md for Duke3D/KenBuild module work.
-4. Read the technical reference for the subsystem being changed.
-5. Refresh the live branch, source tree, PR and CI state before relying on
-   previous progress notes.
+1. Read the repository README and `doc/INDEX.md`.
+2. Read `doc/PROJECT_MEMORY.md` for durable architecture decisions and
+   contributor preferences.
+3. Read `doc/ENGINE_PARITY.md` for shared engine work.
+4. Read `doc/GAME_MODULE_PARITY.md` for Duke3D/KenBuild module work.
+5. Read the focused technical reference for the subsystem being changed.
+6. Refresh the live branch, source tree, PR and CI state before relying on
+   previous context.
 
 There are exactly two parity status documents. Update the relevant one when
-an engine or game-module behavior changes. PROGRESS.md is historical work
-history, not a third status ledger.
+an engine or game-module behavior changes. Do not create a third status
+ledger, chronological progress log or per-PR diary.
 
 ## Build layout
 
@@ -94,18 +96,17 @@ Never point VS Code at the old `duke3dx.exe` layout.
 - Add regression tests for behavior, malformed external data and failure
   paths. A successful build is not evidence of runtime or original-game
   parity.
-- Update the relevant engine/game parity document, technical subsystem notes and `doc/PROGRESS.md` with
-  implementation status, exact test evidence and remaining limitations.
-- Keep changes focused and reviewable. Do not mix drive-by formatting with
-  functional changes.
+- Update the relevant engine/game parity document and focused technical
+  reference with implementation status, exact test evidence and remaining
+  limitations. Do not recreate a chronological progress log.
 
 ## Licensing and parity
 
-Do not claim the Duke3D module is 1:1 until the edition-specific parity gates
-in the roadmap are met. Do not claim formal clean-room status. Original game
-data remains separately copyrighted; do not add commercial assets to the
-repository. The project's repository license cannot supersede third-party
-GPL or other license grants.
+Do not claim the Duke3D module is 1:1 until the edition-specific acceptance
+gates in `doc/GAME_MODULE_PARITY.md` are met. Do not claim formal clean-room
+status. Original game data remains separately copyrighted; do not add
+commercial assets to the repository. The project's repository license cannot
+supersede third-party GPL or other license grants.
 
 ## Pull requests and CI
 
@@ -118,7 +119,7 @@ GPL or other license grants.
   without asking for a second confirmation.
 - Pending, failed, cancelled, skipped, missing or stale jobs are not green.
   If checks fail, diagnose and fix them, push a new commit and validate that
-  exact new head.
+  exact head.
 - Never claim a build, test, runtime check or visual comparison passed unless
   that exact result was observed.
 - Never hand-edit generated CI outputs such as `build-digest.md` or
