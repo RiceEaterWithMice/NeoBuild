@@ -37,17 +37,17 @@
 #include <vector>
 
 /**
- * @brief Provides the build engine operations used by this part of NeoBuild.
+ * @brief Coordinates the shared services used by the host and game modules.
  */
 class BUILD_ENGINE_API BuildEngine final
 {
 public:
     /**
      * @brief Creates this object and sets up its initial state.
-     * @param compression The compression value used by this operation.
-     * @param renderer The renderer value used by this operation.
-     * @param network The network value used by this operation.
-     * @param audioBackend The audio backend value used by this operation.
+     * @param compression Compression service used to read game resources.
+     * @param renderer Renderer that draws the game world.
+     * @param network Network service used by the engine.
+     * @param audioBackend Audio backend used for playback.
      */
     BuildEngine(std::unique_ptr<BuildCompression> compression = {},
                 std::unique_ptr<BuildRenderer> renderer = {},
@@ -59,24 +59,24 @@ public:
     ~BuildEngine();
 
     /**
-     * @brief Creates this object and sets up its initial state.
+     * @brief Disables copying because the engine owns shared service objects.
      */
     BuildEngine(const BuildEngine &) = delete;
     BuildEngine &operator=(const BuildEngine &) = delete;
     /**
-     * @brief Creates this object and sets up its initial state.
+     * @brief Disables moving because other systems may hold pointers to its services.
      */
     BuildEngine(BuildEngine &&) = delete;
     BuildEngine &operator=(BuildEngine &&) = delete;
 
     /**
-     * @brief Handles configure renderer for this object.
+     * @brief Sets the renderer used to draw the world.
      * @param renderer The renderer value used by this operation.
      * @return true when the operation succeeds; otherwise false.
      */
     bool ConfigureRenderer(std::unique_ptr<BuildRenderer> renderer);
     /**
-     * @brief Handles configure audio backend for this object.
+     * @brief Sets the audio backend used for sound and music.
      * @param backend The backend value used by this operation.
      * @return true when the operation succeeds; otherwise false.
      */
