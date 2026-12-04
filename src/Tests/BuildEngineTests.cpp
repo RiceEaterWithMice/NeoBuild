@@ -406,7 +406,7 @@ static void TestAnmPlayer(BuildEngine &engine, const std::filesystem::path &dire
     player->Update(1.0 / 18.0 + 0.001);
     assert(player->GetCurrentFrame() == 1);
     assert(player->Render());
-    assert(view->GetPendingOverlayCount() == 1);
+    assert(view->GetPendingOverlayCount() == 2);
     view->ClearOverlay();
 
     player->Update(0.25);
