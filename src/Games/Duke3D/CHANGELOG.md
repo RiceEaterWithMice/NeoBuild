@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed episode selection opening the incorrect How to Order artwork instead
+  of the four-choice skill selection screen. The skill menu now renders its
+  menu panel, heading, difficulty labels and selection cursor.
+
 - Added the original Parental Lock password-entry challenge and password-gated Adult Mode unlock, with masked input and persistent settings.
 - Added engine-owned single-player Duke3D DMO recording/playback for VOLUMEONE version 27 and registered/Atomic version 116. The obsolete NeoBuild-only `.D3D` event replay format has been removed; `.DMO` is the only demo format.
 - Added the original 26 Hz DMO input clock and a gameplay adapter for world-space movement, firing, weapon selection, Open, inventory, holster, Quick Kick, turn-around and center view.
