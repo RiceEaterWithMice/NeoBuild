@@ -77,6 +77,62 @@ public:
         std::int32_t number = -1;
     };
 
+    // These values are shared by USER.CON, DEFS.CON and MUSICANDSFX markers.
+    static constexpr std::int32_t LoopFlag = 1;
+    static constexpr std::int32_t AmbientFlag = 2;
+    static constexpr std::int32_t PlayerVoiceFlag = 4;
+    static constexpr std::int32_t ParentalLockFlag = 8;
+    static constexpr std::int32_t GlobalFlag = 16;
+    static constexpr std::int32_t DukeTagFlag = 128;
+
+    static bool ParseMetadataFields(std::istringstream &row, NumberedSound &definition,
+                                    bool &hasMetadata, std::string *error = nullptr)
+    {
+        row >> std::ws;
+        if (row.eof())
+        {
+            hasMetadata = false;
+            return true;
+        }
+
+        long pitchLow = 0;
+        long pitchHigh = 0;
+        long priority = 0;
+        long flags = 0;
+        long volumeAdjustment = 0;
+        std::string extra;
+        if (!(row >> pitchLow >> pitchHigh >> priority >> flags >> volumeAdjustment) ||
+            (row >> extra) ||
+            pitchLow < -12000 || pitchLow > 12000 ||
+            pitchHigh < -12000 || pitchHigh > 12000 ||
+            priority < 0 || priority > 255 ||
+            flags < 0 || flags > 255 ||
+            volumeAdjustment < -32768 || volumeAdjustment > 32767)
+        {
+            if (error) *error = "expected pitch minimum, pitch maximum, priority, flags and volume adjustment";
+            return false;
+        }
+
+        definition.pitchMin = static_cast<std::int32_t>(pitchLow);
+        definition.pitchMax = static_cast<std::int32_t>(pitchHigh);
+        definition.priority = static_cast<std::int32_t>(priority);
+        definition.flags = static_cast<std::int32_t>(flags);
+        definition.volumeAdjustment = static_cast<std::int32_t>(volumeAdjustment);
+        hasMetadata = true;
+        return true;
+    }
+
+    void StopVoice(BuildVoiceHandle handle) noexcept
+    {
+        if (!audio_ || handle <= 0) return;
+        audio_->Stop(handle);
+        activeVoices_.erase(std::remove_if(activeVoices_.begin(), activeVoices_.end(),
+            [handle](const ActiveVoice &voice) { return voice.handle == handle; }),
+            activeVoices_.end());
+        ambienceVoices_.erase(std::remove(ambienceVoices_.begin(),
+            ambienceVoices_.end(), handle), ambienceVoices_.end());
+    }
+
     const NumberedSound *FindNumberedSound(std::int32_t number) const noexcept
     {
         const auto found = numbered_.find(number);
@@ -144,6 +200,7 @@ public:
             if (voice.handle != handle) continue;
             if (!voice.positional) return false;
             BuildVoiceParams spatial;
+            spatial.volume = voice.baseVolume;
             if (!PrepareSpatialParams(voice.definition, voice.number, voice.alias,
                     position, sector, attenuationRadius, voice.ambience, spatial))
                 return false;
@@ -484,19 +541,9 @@ private:
                 !IsSafeAssetPath(definition.path))
                 continue;
 
-            row >> pitchLow >> pitchHigh >> priority >> flags >> volumeAdjustment;
-            if (pitchLow < -12000 || pitchLow > 12000 ||
-                pitchHigh < -12000 || pitchHigh > 12000 ||
-                priority < 0 || priority > 255 ||
-                flags < 0 || flags > 255 ||
-                volumeAdjustment < -32768 || volumeAdjustment > 32767)
-                continue;
+            bool hasMetadata = false;
+            if (!ParseMetadataFields(row, definition, hasMetadata)) continue;
 
-            definition.pitchMin = static_cast<std::int32_t>(pitchLow);
-            definition.pitchMax = static_cast<std::int32_t>(pitchHigh);
-            definition.priority = static_cast<std::int32_t>(priority);
-            definition.flags = static_cast<std::int32_t>(flags);
-            definition.volumeAdjustment = static_cast<std::int32_t>(volumeAdjustment);
             const std::string key = UpperCopy(name);
             const auto number = numbers.find(key);
             if (number != numbers.end())
@@ -599,36 +646,13 @@ private:
                 return false;
             }
 
-            std::string firstValue;
             bool hasMetadata = false;
-            if (row >> firstValue)
+            std::string metadataError;
+            if (!ParseMetadataFields(row, definition, hasMetadata, &metadataError))
             {
-                std::istringstream value(firstValue);
-                long pitchLow = 0;
-                long pitchHigh = 0;
-                long priority = 0;
-                long flags = 0;
-                long volumeAdjustment = 0;
-                std::string extra;
-                if (!(value >> pitchLow) || (value >> extra) ||
-                    !(row >> pitchHigh >> priority >> flags >> volumeAdjustment) ||
-                    (row >> extra) ||
-                    pitchLow < -12000 || pitchLow > 12000 ||
-                    pitchHigh < -12000 || pitchHigh > 12000 ||
-                    priority < 0 || priority > 255 ||
-                    flags < 0 || flags > 255 ||
-                    volumeAdjustment < -32768 || volumeAdjustment > 32767)
-                {
-                    if (error) *error = "DUKE3D.SOUNDS line " + std::to_string(lineNumber) +
-                        " has invalid sound metadata";
-                    return false;
-                }
-                definition.pitchMin = static_cast<std::int32_t>(pitchLow);
-                definition.pitchMax = static_cast<std::int32_t>(pitchHigh);
-                definition.priority = static_cast<std::int32_t>(priority);
-                definition.flags = static_cast<std::int32_t>(flags);
-                definition.volumeAdjustment = static_cast<std::int32_t>(volumeAdjustment);
-                hasMetadata = true;
+                if (error) *error = "DUKE3D.SOUNDS line " + std::to_string(lineNumber) +
+                    " has invalid sound metadata: " + metadataError;
+                return false;
             }
 
             if (!LoadSoundAsset(name, definition.path, error))
@@ -833,12 +857,6 @@ private:
         return true;
     }
 
-    static constexpr std::int32_t LoopFlag = 1;
-    static constexpr std::int32_t AmbientFlag = 2;
-    static constexpr std::int32_t PlayerVoiceFlag = 4;
-    static constexpr std::int32_t ParentalLockFlag = 8;
-    static constexpr std::int32_t GlobalFlag = 16;
-    static constexpr std::int32_t DukeTagFlag = 128;
     static constexpr std::int32_t MaximumSoundInstances = 4;
     static constexpr std::int32_t DirectSoundVolume = 150;
 
@@ -854,6 +872,7 @@ private:
         BuildVector3 position{};
         std::int32_t sector = -1;
         double attenuationRadius = 0.0;
+        std::int32_t baseVolume = DirectSoundVolume;
     };
 
     void PruneVoices()
@@ -956,7 +975,7 @@ private:
         }
 
         const bool positional = position &&
-            (definition.flags & (PlayerVoiceFlag | DukeTagFlag)) == 0;
+            (definition.flags & DukeTagFlag) == 0;
         std::size_t matchingVoices = 0;
         const auto matching = [number, &alias](const ActiveVoice &voice)
         {
@@ -967,8 +986,6 @@ private:
             if (matching(voice)) ++matchingVoices;
 
         if ((definition.flags & LoopFlag) != 0 && matchingVoices != 0) return 0;
-        if (matchingVoices >= static_cast<std::size_t>(MaximumSoundInstances)) return 0;
-
         if (owner >= 0)
         {
             const auto previous = std::find_if(activeVoices_.begin(), activeVoices_.end(),
@@ -988,6 +1005,22 @@ private:
             {
                 audio_->Stop(previous->handle);
                 activeVoices_.erase(previous);
+                --matchingVoices;
+            }
+        }
+        if (matchingVoices >= static_cast<std::size_t>(MaximumSoundInstances)) return 0;
+
+        if (positional && imports_ && imports_->world)
+        {
+            const BuildCamera &camera = imports_->world->camera;
+            if (camera.sector >= 0 &&
+                static_cast<std::size_t>(camera.sector) < imports_->world->sectors.size() &&
+                imports_->world->sectors[static_cast<std::size_t>(camera.sector)].lotag == 2)
+            {
+                if (number == 9 || number == 14 || number == 17 || alias == "explosion")
+                    params.pitchCents -= 1024;
+                else if ((definition.flags & PlayerVoiceFlag) == 0)
+                    params.pitchCents = -768;
             }
         }
 
@@ -1020,6 +1053,7 @@ private:
         if (position) active.position = *position;
         active.sector = sourceSector;
         active.attenuationRadius = attenuationRadius;
+        active.baseVolume = std::min(params.volume, DirectSoundVolume);
         activeVoices_.push_back(std::move(active));
         if (ambience || (definition.flags & AmbientFlag) != 0)
             ambienceVoices_.push_back(handle);
