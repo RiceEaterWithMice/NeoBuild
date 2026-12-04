@@ -1,6 +1,6 @@
 /**
  * @file EditorGizmos.h
- * @brief Provides the gizmos used to move objects and control the editor camera.
+ * @brief Defines the camera and sprite transform gizmos used by the map editor.
  */
 #pragma once
 
@@ -12,8 +12,9 @@
 namespace EditorGizmos
 {
     /**
-     * @brief Lists the values used for operation.
+     * @brief Selects the transform applied by the editor gizmo: move, rotate or scale.
      */
+
     enum class Operation
     {
         Translate,
