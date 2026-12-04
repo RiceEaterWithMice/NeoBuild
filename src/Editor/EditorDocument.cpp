@@ -16,7 +16,6 @@ static constexpr std::int32_t CoordinateLimit = 1 << 19;
 static constexpr std::size_t MaximumValidationMessages = 100;
 static constexpr double BoundarySpriteTolerance = 256.0;
 
-
 static std::int64_t LoopArea2(const std::vector<EditorPoint> &loop)
 {
     std::int64_t area = 0;
@@ -29,15 +28,12 @@ static std::int64_t LoopArea2(const std::vector<EditorPoint> &loop)
     return area;
 }
 
-
 static std::int64_t Cross(const EditorPoint &o, const EditorPoint &a, const EditorPoint &b)
 {
     return static_cast<std::int64_t>(a.x - o.x) * (b.y - o.y) - static_cast<std::int64_t>(a.y - o.y) * (b.x - o.x);
 }
 
-
 static int Sign(std::int64_t value) { return value > 0 ? 1 : (value < 0 ? -1 : 0); }
-
 
 static bool OnSegment(const EditorPoint &a, const EditorPoint &b, const EditorPoint &p)
 {
@@ -61,7 +57,6 @@ static bool SegmentsIntersect(const EditorPoint &a, const EditorPoint &b, const 
     return false;
 }
 
-
 static double DistanceToSegmentSquared(double px, double py, double ax, double ay, double bx, double by)
 {
     const double dx = bx - ax;
@@ -75,31 +70,31 @@ static double DistanceToSegmentSquared(double px, double py, double ax, double a
 }
 
 EditorDocument::EditorDocument(BuildEngine &engine)
-    
+
     : engine_(engine), world_(&engine.GetWorld())
 {
 }
 
 void EditorDocument::New()
 {
-    
+
     world_->sectors.clear();
-    
+
     world_->walls.clear();
-    
+
     world_->sprites.clear();
     world_->camera.position = {0.0, 0.0, 0.0};
     world_->camera.angle = 0;
     world_->camera.sector = -1;
-    
+
     world_->mapName.clear();
-    
+
     selection_.Clear();
-    
+
     undo_.clear();
-    
+
     redo_.clear();
-    
+
     path_.clear();
     dirty_ = false;
 }
@@ -112,11 +107,11 @@ bool EditorDocument::Load(const std::filesystem::path &path, std::string *error)
         if (error) *error = "Unable to load map: " + path.string();
         return false;
     }
-    
+
     selection_.Clear();
-    
+
     undo_.clear();
-    
+
     redo_.clear();
     path_ = path;
     dirty_ = false;
@@ -163,7 +158,7 @@ void EditorDocument::Restore(const Snapshot &snapshot)
     world_->walls = snapshot.walls;
     world_->sprites = snapshot.sprites;
     world_->camera = snapshot.camera;
-    
+
     ClampSelection();
 }
 
@@ -182,10 +177,10 @@ void EditorDocument::ClampSelection()
 
 void EditorDocument::BeginEdit()
 {
-    
+
     undo_.push_back(Capture());
     if (undo_.size() > MaximumUndoSteps) undo_.erase(undo_.begin());
-    
+
     redo_.clear();
     dirty_ = true;
 }
@@ -198,11 +193,11 @@ void EditorDocument::DiscardEdit()
 bool EditorDocument::Undo()
 {
     if (undo_.empty()) return false;
-    
+
     redo_.push_back(Capture());
-    
+
     Restore(undo_.back());
-    
+
     undo_.pop_back();
     dirty_ = true;
     return true;
@@ -211,11 +206,11 @@ bool EditorDocument::Undo()
 bool EditorDocument::Redo()
 {
     if (redo_.empty()) return false;
-    
+
     undo_.push_back(Capture());
-    
+
     Restore(redo_.back());
-    
+
     redo_.pop_back();
     dirty_ = true;
     return true;
@@ -382,10 +377,10 @@ std::int32_t EditorDocument::InsertWallAfter(std::int32_t wall)
     const std::int32_t sector = SectorOfWall(wall);
     if (sector < 0 || world_->walls.size() >= BuildMaxWalls) return -1;
     const std::int32_t at = wall + 1;
-    
+
     ShiftWallIndices(at, 1);
     BuildWall copy = world_->walls[static_cast<std::size_t>(wall)];
-    
+
     world_->walls.insert(world_->walls.begin() + at, copy);
     world_->walls[static_cast<std::size_t>(wall)].point2 = static_cast<std::uint32_t>(at);
     world_->sectors[static_cast<std::size_t>(sector)].wallCount += 1;
@@ -429,7 +424,7 @@ std::int32_t EditorDocument::SplitWall(std::int32_t wall, std::int32_t x, std::i
         world_->walls[static_cast<std::size_t>(first)].nextWall = n;
         world_->walls[static_cast<std::size_t>(n)].nextWall = first;
     }
-    
+
     selection_.Clear();
     return first;
 }
@@ -442,7 +437,7 @@ std::int32_t EditorDocument::LinkCoincidentWalls()
         const BuildWall &a = world_->walls[i];
         if (a.nextWall >= 0 || a.point2 >= world_->walls.size()) continue;
         const BuildWall &b = world_->walls[a.point2];
-        
+
         open.emplace(std::array<std::int32_t, 4>{a.x, a.y, b.x, b.y}, static_cast<std::int32_t>(i));
     }
     std::int32_t links = 0;
@@ -484,7 +479,7 @@ std::int32_t EditorDocument::AddSector(const std::vector<EditorPoint> &input, st
     for (const EditorPoint &p : input)
     {
         if (!loop.empty() && loop.back().x == p.x && loop.back().y == p.y) continue;
-        
+
         loop.push_back(p);
     }
     while (loop.size() > 1 && loop.front().x == loop.back().x && loop.front().y == loop.back().y) loop.pop_back();
@@ -529,13 +524,13 @@ std::int32_t EditorDocument::AddSector(const std::vector<EditorPoint> &input, st
         wall.overTexture = wallTexture;
         wall.xRepeat = 8;
         wall.yRepeat = 8;
-        
+
         world_->walls.push_back(wall);
     }
-    
+
     world_->sectors.push_back(sector);
     const std::int32_t index = static_cast<std::int32_t>(world_->sectors.size() - 1);
-    
+
     LinkCoincidentWalls();
 
     if (world_->camera.sector < 0 && world_->sectors.size() == 1)
@@ -544,7 +539,7 @@ std::int32_t EditorDocument::AddSector(const std::vector<EditorPoint> &input, st
         world_->camera.position = {static_cast<double>(w0.x), static_cast<double>(w0.y), static_cast<double>(floorZ - 8192)};
         world_->camera.sector = index;
     }
-    
+
     selection_.Clear();
     selection_.sector = index;
     return index;
@@ -568,7 +563,7 @@ bool EditorDocument::DeleteSector(std::int32_t sectorIndex)
         }
     }
 
-    
+
     world_->walls.erase(world_->walls.begin() + first, world_->walls.begin() + end);
     const auto remap = [first, end, count](std::int32_t index) -> std::int32_t
     {
@@ -582,12 +577,12 @@ bool EditorDocument::DeleteSector(std::int32_t sectorIndex)
         w.point2 = static_cast<std::uint32_t>(std::max(0, remap(static_cast<std::int32_t>(w.point2))));
         w.nextWall = remap(w.nextWall);
         if (w.nextSector == sectorIndex) w.nextSector = -1;
-        
+
         else if (w.nextSector > sectorIndex) --w.nextSector;
         if (w.nextWall < 0) w.nextSector = -1;
     }
 
-    
+
     world_->sectors.erase(world_->sectors.begin() + sectorIndex);
     for (BuildSector &s : world_->sectors)
         if (static_cast<std::int32_t>(s.firstWall) >= end) s.firstWall -= static_cast<std::uint32_t>(count);
@@ -596,14 +591,14 @@ bool EditorDocument::DeleteSector(std::int32_t sectorIndex)
     {
         BuildSprite &sprite = world_->sprites[i];
         if (sprite.sector == sectorIndex) world_->sprites.erase(world_->sprites.begin() + static_cast<std::ptrdiff_t>(i));
-        
+
         else if (sprite.sector > sectorIndex) --sprite.sector;
     }
     if (world_->camera.sector == sectorIndex) world_->camera.sector = -1;
-    
+
     else if (world_->camera.sector > sectorIndex) --world_->camera.sector;
 
-    
+
     selection_.Clear();
     return true;
 }
@@ -624,12 +619,12 @@ std::int32_t EditorDocument::AddSprite(std::int32_t x, std::int32_t y, std::int1
     sprite.texture = texture;
     sprite.xRepeat = 64;
     sprite.yRepeat = 64;
-    
+
     world_->sprites.push_back(sprite);
     const std::int32_t index = static_cast<std::int32_t>(world_->sprites.size() - 1);
-    
+
     selection_.Clear();
-    
+
     selection_.sprites.insert(index);
     return index;
 }
@@ -637,9 +632,9 @@ std::int32_t EditorDocument::AddSprite(std::int32_t x, std::int32_t y, std::int1
 bool EditorDocument::DeleteSprite(std::int32_t sprite)
 {
     if (sprite < 0 || static_cast<std::size_t>(sprite) >= world_->sprites.size()) return false;
-    
+
     world_->sprites.erase(world_->sprites.begin() + sprite);
-    
+
     selection_.Clear();
     return true;
 }
@@ -670,7 +665,7 @@ std::vector<std::string> EditorDocument::Validate() const
 
     if (!world_->IsValid())
     {
-        
+
         report("Wall or sector indices are out of range; the map cannot be checked further");
         return problems;
     }
@@ -679,7 +674,7 @@ std::vector<std::string> EditorDocument::Validate() const
     if (world_->sprites.size() > BuildMaxSprites) report("Too many sprites");
 
     BuildGeometry *geometry = engine_.GetExports().geometry;
-    
+
     std::vector<std::int32_t> owner(world_->walls.size(), -1);
     for (std::size_t s = 0; s < world_->sectors.size(); ++s)
     {
@@ -694,7 +689,7 @@ std::vector<std::string> EditorDocument::Validate() const
             o = static_cast<std::int32_t>(s);
         }
 
-        
+
         std::vector<bool> visited(sector.wallCount, false);
         for (std::uint32_t i = 0; i < sector.wallCount; ++i)
         {
@@ -710,7 +705,7 @@ std::vector<std::string> EditorDocument::Validate() const
                 if (current == sector.firstWall + i) { closed = true; break; }
             }
             if (!closed) report(name + " has an unclosed wall loop starting at wall " + std::to_string(sector.firstWall + i));
-            
+
             else if (length < 3) report(name + " has a loop with fewer than three walls");
         }
     }
@@ -727,7 +722,7 @@ std::vector<std::string> EditorDocument::Validate() const
         }
         if (static_cast<std::size_t>(wall.nextWall) >= world_->walls.size())
         {
-            
+
             report(name + " links to a wall that does not exist");
             continue;
         }
@@ -737,7 +732,7 @@ std::vector<std::string> EditorDocument::Validate() const
         const BuildWall &b = world_->walls[wall.point2];
         const BuildWall &ob = world_->walls[other.point2];
         if (wall.x != ob.x || wall.y != ob.y || b.x != other.x || b.y != other.y)
-            
+
             report(name + " and its linked wall do not share the same endpoints");
     }
 
@@ -759,14 +754,14 @@ std::vector<std::string> EditorDocument::Validate() const
                 nearest = std::min(nearest, DistanceToSegmentSquared(sprite.position.x, sprite.position.y, a.x, a.y, b.x, b.y));
             }
             if (nearest > BoundarySpriteTolerance * BoundarySpriteTolerance)
-                
+
                 report(name + " lies outside sector " + std::to_string(sprite.sector));
         }
     }
 
     const BuildCamera &camera = world_->camera;
     if (!world_->sectors.empty() && (camera.sector < 0 || static_cast<std::size_t>(camera.sector) >= world_->sectors.size()))
-        
+
         report("The player start is not inside a sector");
     return problems;
 }

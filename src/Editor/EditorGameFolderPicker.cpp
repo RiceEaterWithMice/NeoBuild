@@ -17,14 +17,14 @@ void EditorUi::DrawGameFolderPicker()
     {
         const std::string currentPath = dialogDirectory_.string();
         std::snprintf(gameFolderPathBuffer_.data(), gameFolderPathBuffer_.size(),
-            
+
             "%s", currentPath.c_str());
         ImGui::OpenPopup("Browse game folder");
         openGameFolderPopup_ = false;
     }
 
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(),
-        
+
         ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(620.0f, 460.0f), ImGuiCond_Appearing);
     bool open = true;
@@ -36,12 +36,12 @@ void EditorUi::DrawGameFolderPicker()
     {
         const std::string currentPath = dialogDirectory_.string();
         std::snprintf(gameFolderPathBuffer_.data(), gameFolderPathBuffer_.size(),
-            
+
             "%s", currentPath.c_str());
     };
     ImGui::SetNextItemWidth(-1.0f);
     if (ImGui::InputText("Folder path", gameFolderPathBuffer_.data(),
-        
+
         gameFolderPathBuffer_.size(), ImGuiInputTextFlags_EnterReturnsTrue))
     {
         const fs::path entered = fs::u8path(gameFolderPathBuffer_.data());
@@ -49,10 +49,10 @@ void EditorUi::DrawGameFolderPicker()
         if (fs::is_directory(entered, pathError))
         {
             dialogDirectory_ = entered;
-            
+
             updatePath();
         } else
-            
+
             Post("Not a folder: " + entered.string());
     }
 
@@ -63,10 +63,10 @@ void EditorUi::DrawGameFolderPicker()
         if (fs::is_directory(entered, pathError))
         {
             dialogDirectory_ = entered;
-            
+
             updatePath();
         } else
-            
+
             Post("Not a folder: " + entered.string());
     }
     ImGui::SameLine();
@@ -76,7 +76,7 @@ void EditorUi::DrawGameFolderPicker()
         if (!parent.empty() && parent != dialogDirectory_)
         {
             dialogDirectory_ = parent;
-            
+
             updatePath();
         }
     }
@@ -86,11 +86,11 @@ void EditorUi::DrawGameFolderPicker()
         if (const char *home = std::getenv("HOME"))
             dialogDirectory_ = fs::u8path(home);
 #if defined(_WIN32)
-        
+
         else if (const char *profile = std::getenv("USERPROFILE"))
             dialogDirectory_ = fs::u8path(profile);
 #endif
-        
+
         updatePath();
     }
 
@@ -102,13 +102,13 @@ void EditorUi::DrawGameFolderPicker()
     {
         std::error_code entryError;
         if (it->is_directory(entryError))
-            
+
             directories.push_back(it->path());
     }
     std::sort(directories.begin(), directories.end());
 
     ImGui::BeginChild("GameFolderEntries", ImVec2(0.0f,
-        
+
         -ImGui::GetFrameHeightWithSpacing() * 2.0f), ImGuiChildFlags_Borders);
     for (const fs::path &directory : directories)
     {
@@ -116,7 +116,7 @@ void EditorUi::DrawGameFolderPicker()
         if (ImGui::Selectable(label.c_str(), false))
         {
             dialogDirectory_ = directory;
-            
+
             updatePath();
         }
     }
@@ -128,7 +128,7 @@ void EditorUi::DrawGameFolderPicker()
         std::string error;
         if (!EditorDataDiscovery::Inspect(dialogDirectory_, candidate))
             error = "No TILES000.ART or GRP archive was found in " + dialogDirectory_.string();
-        
+
         else if (!dataLoader_ || !dataLoader_(candidate, &error))
         {
             if (error.empty())
@@ -137,15 +137,15 @@ void EditorUi::DrawGameFolderPicker()
 
         if (error.empty())
         {
-            
+
             Post("Game folder: " + candidate.directory.string() + " (" + candidate.label + ")");
-            
+
             SetStartDirectory(candidate.directory);
             clearTexturesNextFrame_ = true;
             open = false;
         } else
         {
-            
+
             Post(error);
         }
     }
