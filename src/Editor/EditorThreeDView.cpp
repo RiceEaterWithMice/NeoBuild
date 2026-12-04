@@ -54,7 +54,41 @@ public:
 
         bool found = false;
         clearanceSquared = -1.0;
-        constexpr int SampleCount = 36;
+
+        BuildVector2 vertexAverage{};
+        for (std::uint64_t index = sector.firstWall; index < end; ++index)
+        {
+            const BuildWall &wall = world.walls[static_cast<std::size_t>(index)];
+            vertexAverage.x += wall.x;
+            vertexAverage.y += wall.y;
+        }
+        vertexAverage.x /= static_cast<double>(sector.wallCount);
+        vertexAverage.y /= static_cast<double>(sector.wallCount);
+        if (geometry.IsInsideSector(sectorIndex, vertexAverage))
+        {
+            result = vertexAverage;
+            found = true;
+            clearanceSquared = 0.0;
+        }
+
+        const BuildWall &firstWall = world.walls[sector.firstWall];
+        for (std::uint64_t index = sector.firstWall + 1; index + 1 < end; ++index)
+        {
+            const BuildWall &secondWall = world.walls[static_cast<std::size_t>(index)];
+            const BuildWall &thirdWall = world.walls[static_cast<std::size_t>(index + 1)];
+            const BuildVector2 triangleCenter{
+                (static_cast<double>(firstWall.x) + secondWall.x + thirdWall.x) / 3.0,
+                (static_cast<double>(firstWall.y) + secondWall.y + thirdWall.y) / 3.0
+            };
+            if (geometry.IsInsideSector(sectorIndex, triangleCenter) && !found)
+            {
+                result = triangleCenter;
+                found = true;
+                clearanceSquared = 0.0;
+            }
+        }
+
+        constexpr int SampleCount = 72;
         for (int y = 1; y < SampleCount; ++y)
         {
             for (int x = 1; x < SampleCount; ++x)
