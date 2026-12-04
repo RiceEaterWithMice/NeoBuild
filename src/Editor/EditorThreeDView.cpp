@@ -45,12 +45,15 @@ void EditorUi::InitializeThreeDView()
         if (editorCamera3D_.sector >= 0 &&
             static_cast<std::size_t>(editorCamera3D_.sector) < world.sectors.size())
         {
-            const BuildSector &sector =
-                world.sectors[static_cast<std::size_t>(editorCamera3D_.sector)];
-            if (editorCamera3D_.position.z <= sector.ceilingZ ||
-                editorCamera3D_.position.z >= sector.floorZ)
-                editorCamera3D_.position.z =
-                    (static_cast<double>(sector.ceilingZ) + sector.floorZ) * 0.5;
+            const double ceilingZ = geometry->GetCeilingZ(
+                editorCamera3D_.sector,
+                editorCamera3D_.position.x, editorCamera3D_.position.y);
+            const double floorZ = geometry->GetFloorZ(
+                editorCamera3D_.sector,
+                editorCamera3D_.position.x, editorCamera3D_.position.y);
+            if (editorCamera3D_.position.z <= ceilingZ ||
+                editorCamera3D_.position.z >= floorZ)
+                editorCamera3D_.position.z = (ceilingZ + floorZ) * 0.5;
         }
     }
 
@@ -111,8 +114,6 @@ void EditorUi::DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size)
         {editorCamera3D_.position.x, editorCamera3D_.position.y},
         editorCamera3D_.sector);
     if (sector < 0) return;
-    const double floorZ = geometry->GetFloorZ(sector,
-        editorCamera3D_.position.x, editorCamera3D_.position.y);
     const double spacing = std::max(1, grid_);
     const double extent = spacing * 24.0;
     const double left = std::floor((editorCamera3D_.position.x - extent) / spacing) * spacing;
@@ -122,9 +123,11 @@ void EditorUi::DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size)
 
     for (double x = left; x <= right; x += spacing)
     {
+        const double topZ = geometry->GetFloorZ(sector, x, top);
+        const double bottomZ = geometry->GetFloorZ(sector, x, bottom);
         ImVec2 a, b;
-        if (!ProjectThreeDPoint(x, top, floorZ, origin, size, a) ||
-            !ProjectThreeDPoint(x, bottom, floorZ, origin, size, b))
+        if (!ProjectThreeDPoint(x, top, topZ, origin, size, a) ||
+            !ProjectThreeDPoint(x, bottom, bottomZ, origin, size, b))
             continue;
         const bool major = std::fabs(std::fmod(std::fabs(x), spacing * 8.0)) < 0.5;
         drawList->AddLine(a, b, major ? IM_COL32(82, 92, 108, 150) :
@@ -132,9 +135,11 @@ void EditorUi::DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size)
     }
     for (double y = top; y <= bottom; y += spacing)
     {
+        const double leftZ = geometry->GetFloorZ(sector, left, y);
+        const double rightZ = geometry->GetFloorZ(sector, right, y);
         ImVec2 a, b;
-        if (!ProjectThreeDPoint(left, y, floorZ, origin, size, a) ||
-            !ProjectThreeDPoint(right, y, floorZ, origin, size, b))
+        if (!ProjectThreeDPoint(left, y, leftZ, origin, size, a) ||
+            !ProjectThreeDPoint(right, y, rightZ, origin, size, b))
             continue;
         const bool major = std::fabs(std::fmod(std::fabs(y), spacing * 8.0)) < 0.5;
         drawList->AddLine(a, b, major ? IM_COL32(82, 92, 108, 150) :
