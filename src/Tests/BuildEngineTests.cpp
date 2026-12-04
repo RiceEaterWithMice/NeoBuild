@@ -249,12 +249,14 @@ static std::vector<std::uint8_t> MakeSyntheticAnmFixture()
 
     const auto writePage = [&](std::size_t pageOffset,
                                std::size_t firstRecord,
-                               std::size_t recordCount)
+                               std::size_t recordCount,
+                               std::uint16_t pageFlags,
+                               std::size_t pageBytes)
     {
-        // The copied page header must not override the authoritative table.
-        writeU16(pageOffset, 77);
-        writeU16(pageOffset + 2, 99);
-        writeU16(pageOffset + 4, 123);
+        // The descriptor is repeated at the front of each large page.
+        writeU16(pageOffset, static_cast<std::uint16_t>(firstRecord));
+        writeU16(pageOffset + 2, static_cast<std::uint16_t>(recordCount) | pageFlags);
+        writeU16(pageOffset + 4, static_cast<std::uint16_t>(pageBytes));
         std::size_t dataOffset = pageOffset + 8u + recordCount * 2u;
         for (std::size_t index = 0; index < recordCount; ++index)
         {
@@ -266,8 +268,8 @@ static std::vector<std::uint8_t> MakeSyntheticAnmFixture()
             dataOffset += record.size();
         }
     };
-    writePage(PageOffset, 2, 2);
-    writePage(secondPageOffset, 0, 2);
+    writePage(PageOffset, 2, 2, 0, firstPageBytes);
+    writePage(secondPageOffset, 0, 2, 0, secondPageBytes);
     return anm;
 }
 
@@ -367,6 +369,9 @@ static void TestAnmAnimation()
         put16(TableOffset, 0);
         put16(TableOffset + 2, 1);
         put16(TableOffset + 4, static_cast<std::uint16_t>(record.size() + operations.size()));
+        put16(FirstPageOffset, 0);
+        put16(FirstPageOffset + 2, 1);
+        put16(FirstPageOffset + 4, static_cast<std::uint16_t>(record.size() + operations.size()));
         put16(FirstPageOffset + 8, static_cast<std::uint16_t>(record.size() + operations.size()));
         std::copy(record.begin(), record.end(), result.begin() + FirstPageOffset + 10);
         std::copy(operations.begin(), operations.end(),
@@ -430,9 +435,15 @@ static void TestAnmAnimation()
         put16(TableOffset + 6, 0);
         put16(TableOffset + 8, 0x8001);
         put16(TableOffset + 10, static_cast<std::uint16_t>(secondFragmentSize));
+        put16(FirstPageOffset, 0);
+        put16(FirstPageOffset + 2, 0x4001);
+        put16(FirstPageOffset + 4, static_cast<std::uint16_t>(SplitOffset));
         put16(FirstPageOffset + 8, static_cast<std::uint16_t>(SplitOffset));
         std::copy(record.begin(), record.begin() + static_cast<std::ptrdiff_t>(SplitOffset),
                   longDumpAnm.begin() + FirstPageOffset + 10);
+        put16(secondPageOffset, 0);
+        put16(secondPageOffset + 2, 0x8001);
+        put16(secondPageOffset + 4, static_cast<std::uint16_t>(secondFragmentSize));
         put16(secondPageOffset + 8, static_cast<std::uint16_t>(secondFragmentSize));
         std::copy(record.begin() + static_cast<std::ptrdiff_t>(SplitOffset), record.end(),
                   longDumpAnm.begin() + secondPageOffset + 10);
@@ -452,6 +463,9 @@ static void TestAnmAnimation()
     std::vector<std::uint8_t> brokenPage = anm;
     brokenPage[1280 + 4]--;
     assert(!invalid.Load(brokenPage, &error));
+    std::vector<std::uint8_t> mismatchedPage = anm;
+    mismatchedPage[0x0b00]++;
+    assert(!invalid.Load(mismatchedPage, &error));
 
     // A page record may be split between physical pages. The descriptor flags
     // and logical base record join the two byte ranges before decoding.
@@ -495,9 +509,15 @@ static void TestAnmAnimation()
     put16(1280 + 6, 0);
     put16(1280 + 8, static_cast<std::uint16_t>(0x8002));
     put16(1280 + 10, static_cast<std::uint16_t>(frame.size() - split));
+    put16(0x0b00, 0);
+    put16(0x0b00 + 2, 0x4001);
+    put16(0x0b00 + 4, static_cast<std::uint16_t>(split));
     put16(0x0b00 + 8, static_cast<std::uint16_t>(split));
     std::copy(frame.begin(), frame.begin() + static_cast<std::ptrdiff_t>(split),
               continued.begin() + static_cast<std::ptrdiff_t>(0x0b00 + 10));
+    put16(secondPage, 0);
+    put16(secondPage + 2, 0x8002);
+    put16(secondPage + 4, static_cast<std::uint16_t>(frame.size() - split));
     put16(secondPage + 8, static_cast<std::uint16_t>(frame.size() - split));
     put16(secondPage + 10, 0);
     std::copy(frame.begin() + static_cast<std::ptrdiff_t>(split), frame.end(),

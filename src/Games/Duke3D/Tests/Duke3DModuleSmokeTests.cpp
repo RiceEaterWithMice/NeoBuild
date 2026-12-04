@@ -205,10 +205,9 @@ bool WriteLogoAnmFixture(const std::filesystem::path &path)
     writeU16(DescriptorOffset, 0);
     writeU16(DescriptorOffset + 2, 2);
     writeU16(DescriptorOffset + 4, static_cast<std::uint16_t>(recordBytes));
-    // The in-page descriptor copy is not authoritative and may be stale.
-    writeU16(PageOffset, 7);
-    writeU16(PageOffset + 2, 8);
-    writeU16(PageOffset + 4, 9);
+    writeU16(PageOffset, 0);
+    writeU16(PageOffset + 2, 2);
+    writeU16(PageOffset + 4, static_cast<std::uint16_t>(recordBytes));
     writeU16(PageOffset + 8, static_cast<std::uint16_t>(firstFrame.size()));
     writeU16(PageOffset + 10, static_cast<std::uint16_t>(secondFrame.size()));
     std::copy(firstFrame.begin(), firstFrame.end(),

@@ -90,7 +90,7 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
         maximumPages != AnmMaximumPages ||
         maximumRecordsPerPage == 0 ||
         maximumRecordsPerPage > 256u ||
-        descriptorOffset < AnmPaletteOffset + AnmPaletteBytes)
+        descriptorOffset != AnmPaletteOffset + AnmPaletteBytes)
         return fail("ANM page table or record counts are outside supported limits");
 
     if (width != Width || height != Height || variant != 0 ||
@@ -156,8 +156,16 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
             return fail("ANM large page header is truncated");
         const std::size_t pageOffset = static_cast<std::size_t>(pageOffset64);
 
-        // Some encoders leave stale values in this copy. The descriptor table
-        // is the authoritative source for each page's record range and size.
+        // Each large page repeats its descriptor before the two-byte padding.
+        // Check that copy against the table before trusting either structure.
+        const std::uint16_t pageHeaderBase = ReadU16(source.data() + pageOffset);
+        const std::uint16_t pageHeaderRecords = ReadU16(source.data() + pageOffset + 2u);
+        const std::uint16_t pageHeaderBytes = ReadU16(source.data() + pageOffset + 4u);
+        if (pageHeaderBase != baseRecord ||
+            pageHeaderRecords != rawPageRecords ||
+            pageHeaderBytes != pageBytes)
+            return fail("ANM large-page header does not match its descriptor-table entry");
+
         const std::size_t offsetsBytes = static_cast<std::size_t>(pageRecords) * 2u;
         if (offsetsBytes + pageBytes > AnmPageStride - AnmPageHeaderSize)
             return fail("ANM large-page payload crosses its 64 KiB page boundary");
