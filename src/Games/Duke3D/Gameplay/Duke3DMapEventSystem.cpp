@@ -13,7 +13,7 @@ namespace
 {
 constexpr double TickSeconds = 1.0 / 30.0;
 constexpr double Pi = 3.14159265358979323846;
-constexpr std::int32_t LoopFlag = 2;
+constexpr std::int32_t LoopFlag = 1;
 constexpr std::int32_t SectorRandomFlag = 16;
 constexpr std::int32_t ReverbLow = 1000;
 constexpr std::int32_t ReverbHigh = 2000;
@@ -140,20 +140,6 @@ double Duke3DMapEventSystem::DistanceToPlayer(const BuildSprite &sprite) const n
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-void Duke3DMapEventSystem::PanVoice(BuildVoiceHandle voice, const BuildSprite &sprite, double radius) const
-{
-    if (!imports_->audio || voice == 0) return;
-    const BuildCamera &camera = imports_->world->camera;
-    const double dx = sprite.position.x - camera.position.x;
-    const double dy = sprite.position.y - camera.position.y;
-    const double bearing = std::atan2(dy, dx) * (2048.0 / (2.0 * Pi));
-    const std::int32_t relative = static_cast<std::int32_t>(std::lround(bearing)) - camera.angle;
-    const double span = std::max(radius, 1.0);
-    const std::int32_t distance = static_cast<std::int32_t>(
-        std::clamp(DistanceToPlayer(sprite) * 255.0 / span, 0.0, 255.0));
-    imports_->audio->Pan3D(voice, relative, distance);
-}
-
 void Duke3DMapEventSystem::UpdateEmitters(double deltaSeconds)
 {
     BuildWorld &world = *imports_->world;
@@ -186,14 +172,17 @@ void Duke3DMapEventSystem::UpdateEmitters(double deltaSeconds)
             {
                 BuildVoiceParams params;
                 params.loop = true;
-                params.volume = 0;
-                emitter.voice = sounds_->PlayNumbered(emitter.sound, params, true);
+                emitter.voice = sounds_->PlayNumberedAt(emitter.sound,
+                    sprite.position, sprite.sector, params, true,
+                    static_cast<std::int32_t>(emitter.sprite), emitter.radius);
             } else if (!near && playing)
             {
                 audio->Stop(emitter.voice);
                 emitter.voice = 0;
             }
-            if (near && emitter.voice != 0) PanVoice(emitter.voice, sprite, emitter.radius);
+            if (near && emitter.voice != 0)
+                sounds_->UpdateVoicePosition(emitter.voice, sprite.position,
+                    sprite.sector, emitter.radius);
             continue;
         }
 
@@ -205,7 +194,8 @@ void Duke3DMapEventSystem::UpdateEmitters(double deltaSeconds)
             const std::int32_t number = emitter.sound +
                 static_cast<std::int32_t>(NextRandom() % static_cast<std::uint32_t>(variants));
             emitter.cooldown = RandomSoundCooldown;
-            sounds_->PlayNumbered(number, {}, true);
+            sounds_->PlayNumberedAt(number, sprite.position, sprite.sector,
+                {}, true, static_cast<std::int32_t>(emitter.sprite));
         }
         emitter.inside = inSector;
     }
@@ -235,11 +225,14 @@ void Duke3DMapEventSystem::UpdateVehicles()
         ++vehicle.tick;
 
         if (vehicle.tick == VehicleSoundTick && sounds_)
-            sounds_->PlayNumbered(WarAmbienceSound, {}, true);
+            sounds_->PlayNumberedAt(WarAmbienceSound, sprite.position,
+                sprite.sector, {}, true, static_cast<std::int32_t>(vehicle.sprite));
 
         if (vehicle.tick > VehicleLifetimeTicks)
         {
-            if (sounds_) sounds_->PlayNumbered(ExplosionSound);
+            if (sounds_) sounds_->PlayNumberedAt(ExplosionSound,
+                sprite.position, sprite.sector, {}, false,
+                static_cast<std::int32_t>(vehicle.sprite));
             SpawnFlash(sprite.position, sprite.sector);
             shakeTicks_ = ShakeDurationTicks;
             Hide(vehicle.sprite);

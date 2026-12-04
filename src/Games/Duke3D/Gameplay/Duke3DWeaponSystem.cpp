@@ -694,7 +694,7 @@ void Duke3DWeaponSystem::FireHitscan(const WeaponProfile &profile)
             camera.position, camera.sector, direction, profile.range, true,
             ProjectileClipMask);
         if (!hit.hit) continue;
-        PlaySound("bullet_impact");
+        PlaySound("bullet_impact", &hit.position, hit.sector);
         if (hit.type != BuildRayHit::Type::Sprite || hit.sprite < 0)
             continue;
 
@@ -858,7 +858,7 @@ void Duke3DWeaponSystem::Explode(const Projectile &projectile)
 {
     actors_->ApplyRadiusDamage(projectile.position, projectile.sector,
         projectile.explosionRadius, projectile.damage);
-    PlaySound("explosion");
+    PlaySound("explosion", &projectile.position, projectile.sector);
 }
 
 std::int32_t Duke3DWeaponSystem::AcquireProjectileSprite(
@@ -935,10 +935,13 @@ void Duke3DWeaponSystem::ShowImpact(Projectile &projectile,
     projectile.spriteIndex = -1;
 }
 
-void Duke3DWeaponSystem::PlaySound(const std::string &name)
+void Duke3DWeaponSystem::PlaySound(const std::string &name,
+                                   const BuildVector3 *position,
+                                   std::int32_t sector)
 {
     if (!sounds_) return;
     if (name.empty() || !sounds_->HasSound(name))
         throw std::runtime_error("Duke3D is missing required sound asset '" + name + "'");
-    sounds_->Play(name);
+    if (position) sounds_->PlayAt(name, *position, sector);
+    else sounds_->Play(name);
 }

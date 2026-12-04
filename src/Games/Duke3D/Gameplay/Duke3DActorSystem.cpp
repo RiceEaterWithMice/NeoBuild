@@ -294,6 +294,8 @@ bool Duke3DActorSystem::ApplyDamage(std::size_t spriteIndex,
         ? imports_->sprites->Get(spriteIndex) : nullptr;
     const Duke3DActorDefinition *definition = sprite
         ? FindDefinition(sprite->texture) : nullptr;
+    const BuildVector3 soundPosition = sprite ? sprite->position : BuildVector3{};
+    const std::int32_t soundSector = sprite ? sprite->sector : -1;
     double scaledAmount = static_cast<double>(amount);
     if (actor->effect == Duke3DActorEffect::Expanded)
         scaledAmount *= ExpandedDamageScale;
@@ -310,12 +312,14 @@ bool Duke3DActorSystem::ApplyDamage(std::size_t spriteIndex,
         actor->effectRemaining = 0.0;
         RemoveActorFromWorld(*actor);
         ++killCount_;
-        if (sounds_) sounds_->Play("enemy_death");
+        if (sounds_ && sprite)
+            sounds_->PlayAt("enemy_death", soundPosition, soundSector, {}, static_cast<std::int32_t>(spriteIndex));
     } else
     {
         actor->state = Duke3DActorState::Pain;
         actor->stateTimer = definition ? definition->painDuration : 0.2;
-        if (sounds_) sounds_->Play("enemy_pain");
+        if (sounds_ && sprite)
+            sounds_->PlayAt("enemy_pain", soundPosition, soundSector, {}, static_cast<std::int32_t>(spriteIndex));
     }
     return true;
 }

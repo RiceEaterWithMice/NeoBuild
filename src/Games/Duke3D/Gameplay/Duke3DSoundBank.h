@@ -333,6 +333,8 @@ public:
     void StopAllSounds() noexcept
     {
         if (audio_) audio_->StopAll();
+        activeVoices_.clear();
+        ambienceVoices_.clear();
     }
 
     void PauseMusic() noexcept

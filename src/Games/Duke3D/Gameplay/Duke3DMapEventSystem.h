@@ -68,7 +68,6 @@ private:
     void SpawnFlash(const BuildVector3 &position, std::int16_t sector);
     void Hide(std::size_t spriteIndex) noexcept;
     double DistanceToPlayer(const BuildSprite &sprite) const noexcept;
-    void PanVoice(BuildVoiceHandle voice, const BuildSprite &sprite, double radius) const;
     std::uint32_t NextRandom() noexcept;
 
     const BuildGameImports *imports_ = nullptr;
