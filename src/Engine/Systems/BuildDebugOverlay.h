@@ -3,6 +3,7 @@
 #include "../Core/BuildExport.h"
 #include "../Core/BuildModule.h"
 #include "../Core/BuildInputEvent.h"
+#include "BuildConsole.h"
 
 #include <array>
 #include <cstddef>
@@ -28,6 +29,8 @@ public:
 
     bool IsAvailable() const noexcept;
     bool IsConsoleOpen() const noexcept;
+    // 0 when fully hidden, 1 when fully dropped down.
+    float GetConsoleSlide() const noexcept;
     void SetConsoleOpen(bool open) noexcept;
     void ToggleConsole() noexcept;
     bool IsPerformanceVisible() const noexcept;
@@ -57,4 +60,8 @@ private:
     bool showPerformance_ = true;
     bool focusCommandInput_ = false;
     bool scrollConsoleToBottom_ = true;
+    float consoleSlide_ = 0.0f;
+    std::vector<BuildConsoleEntry> logCache_;
+    std::uint64_t logCacheRevision_ = 0;
+    bool logCacheValid_ = false;
 };

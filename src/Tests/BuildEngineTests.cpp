@@ -21,7 +21,9 @@
 #include <cassert>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
+#include <iostream>
 #include <fstream>
 #include <memory>
 #include <vector>
@@ -835,7 +837,6 @@ static void TestPortalVisibilityAndCollision(BuildEngine &engine)
     spriteHit = geometry->HitScan({ 7, 3, -50 }, 0, { 0, 0, 1 }, 200, true);
     assert(spriteHit.hit && spriteHit.type == BuildRayHit::Type::Sprite);
     assert(std::abs(spriteHit.position.z + 16.0) < 0.01);
-
     // Floor-aligned sprites are support surfaces, not round horizontal walls.
     const BuildMoveResult acrossFloorSprite = geometry->ClipMove(
         { 5, 5, -16 }, 0, { 4, 0 }, 1, 1, 1, 0x00010001u);
@@ -1178,6 +1179,61 @@ static void TestConsole(BuildEngine &engine)
     }));
     assert(console->UnregisterCommand("test_command"));
     assert(!console->UnregisterCommand("test_command"));
+
+    // Severity comes from the call or, for plain AddLog, from the wording.
+    assert(BuildConsole::ClassifyText("Could not open file") == BuildConsoleSeverity::Error);
+    assert(BuildConsole::ClassifyText("WARNING: low memory") == BuildConsoleSeverity::Warning);
+    assert(BuildConsole::ClassifyText("all good") == BuildConsoleSeverity::Info);
+    assert(BuildConsole::ClassifyText("all good", true) == BuildConsoleSeverity::Warning);
+    console->ClearLog();
+    const std::uint64_t revision = console->GetLogRevision();
+    console->AddLog(BuildConsoleSeverity::Command, "] hello");
+    console->AddLog("Failed to load tile");
+    console->AddLog("Ready");
+    assert(console->GetLogRevision() != revision);
+    const std::vector<BuildConsoleEntry> entries = console->GetLogEntries();
+    assert(entries.size() == 3);
+    assert(entries[0].severity == BuildConsoleSeverity::Command);
+    assert(entries[1].severity == BuildConsoleSeverity::Error);
+    assert(entries[2].severity == BuildConsoleSeverity::Info);
+
+    // Captured stdout and stderr end up in the log and are still forwarded.
+    console->ClearLog();
+    assert(console->CaptureStandardStreams());
+    assert(console->IsCapturingStandardStreams());
+    std::cout << "capture check: plain line" << std::endl;
+    std::cerr << "capture check: stderr line" << std::endl;
+    std::cout << "capture check: error while loading" << std::endl;
+#if defined(__unix__) || defined(__APPLE__)
+    std::printf("capture check: printf line\n");
+    std::fflush(stdout);
+#endif
+    const auto findEntry = [console](const char *needle) -> const BuildConsoleEntry *
+    {
+        static std::vector<BuildConsoleEntry> snapshot;
+        snapshot = console->GetLogEntries();
+        for (const BuildConsoleEntry &entry : snapshot)
+            if (entry.text.find(needle) != std::string::npos) return &entry;
+        return nullptr;
+    };
+    const auto waitFor = [&findEntry](const char *needle)
+    {
+        for (int attempt = 0; attempt < 200 && !findEntry(needle); ++attempt)
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        return findEntry(needle);
+    };
+    const BuildConsoleEntry *plain = waitFor("plain line");
+    assert(plain && plain->severity == BuildConsoleSeverity::Info);
+    const BuildConsoleEntry *standardError = waitFor("stderr line");
+    assert(standardError && standardError->severity == BuildConsoleSeverity::Warning);
+    const BuildConsoleEntry *failure = waitFor("error while loading");
+    assert(failure && failure->severity == BuildConsoleSeverity::Error);
+#if defined(__unix__) || defined(__APPLE__)
+    assert(waitFor("printf line"));
+#endif
+    console->ReleaseStandardStreams();
+    assert(!console->IsCapturingStandardStreams());
+    console->ClearLog();
 }
 
 static void TestGameManifest(const std::filesystem::path &directory)

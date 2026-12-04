@@ -1,4 +1,5 @@
 // BuildEditor host: SDL2 window + OpenGL 3 context + Dear ImGui.
+#include "EditorDataDiscovery.h"
 #include "EditorDocument.h"
 #include "EditorUi.h"
 
@@ -10,6 +11,7 @@
 #include <SDL_opengl.h>
 
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <cstdint>
 #include <filesystem>
@@ -27,7 +29,9 @@ static void PrintUsage(const char *executable)
         << "BuildEditor - Build map editor\n\n"
         << "Usage: " << executable << " [options] [map]\n\n"
         << "Options:\n"
-        << "  --data <dir>        Folder with tiles000.art, palette.dat, tables.dat\n"
+        << "  --data <dir>        Folder with tiles000.art (or a GRP), palette.dat, tables.dat.\n"
+        << "                      Without it the editor reuses the last choice or offers\n"
+        << "                      the folders it finds (set BUILD_DATA_DIR to add one).\n"
         << "  --width <pixels>    Window width (default 1440)\n"
         << "  --height <pixels>   Window height (default 900)\n"
         << "  --frames <count>    Exit after a fixed number of frames\n"
@@ -39,6 +43,59 @@ static bool ParseInt(std::string_view text, int &value)
 {
     const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
     return result.ec == std::errc{} && result.ptr == text.data() + text.size();
+}
+
+// Case-insensitive lookup so original upper-case file names work on Linux.
+static fs::path FindFile(const fs::path &directory, std::string_view name)
+{
+    std::error_code ec;
+    fs::directory_iterator it(directory, fs::directory_options::skip_permission_denied, ec);
+    for (const fs::directory_iterator end; !ec && it != end; it.increment(ec))
+    {
+        std::string candidate = it->path().filename().string();
+        std::transform(candidate.begin(), candidate.end(), candidate.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (candidate == name) return it->path();
+    }
+    return {};
+}
+
+// Loads tables, palette and tile art from a loose folder or from a GRP.
+static bool LoadGameData(BuildEngine &engine, const EditorDataCandidate &candidate, std::string *error)
+{
+    const BuildEngineExports &exports = engine.GetExports();
+    if (!exports.assets || !exports.palette || !exports.art)
+    {
+        if (error) *error = "engine services are not available";
+        return false;
+    }
+    if (!candidate.archive.empty())
+    {
+        if (!exports.fileSystem || !exports.fileSystem->MountGroupArchive(candidate.archive))
+        {
+            if (error) *error = "could not open " + candidate.archive.string();
+            return false;
+        }
+        exports.assets->LoadTables("TABLES.DAT");
+        exports.palette->LoadPaletteData("PALETTE.DAT");
+        if (!exports.art->LoadArchives("TILES000.ART"))
+        {
+            if (error) *error = "could not load TILES000.ART from " + candidate.archive.string();
+            return false;
+        }
+        return true;
+    }
+    if (const fs::path tables = FindFile(candidate.directory, "tables.dat"); !tables.empty())
+        exports.assets->LoadTables(tables);
+    if (const fs::path palette = FindFile(candidate.directory, "palette.dat"); !palette.empty())
+        exports.palette->LoadPaletteData(palette);
+    const fs::path art = FindFile(candidate.directory, "tiles000.art");
+    if (art.empty() || !exports.art->LoadArchives(art))
+    {
+        if (error) *error = "could not load TILES000.ART from " + candidate.directory.string();
+        return false;
+    }
+    return true;
 }
 
 static bool SaveScreenshot(const fs::path &path, int width, int height)
@@ -123,16 +180,6 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    // Asset loading is best effort; the editor works without art.
-    if (!dataDirectory.empty())
-    {
-        const BuildEngineExports &exports = engine.GetExports();
-        if (exports.assets && fs::exists(dataDirectory / "tables.dat")) exports.assets->LoadTables(dataDirectory / "tables.dat");
-        if (exports.palette && fs::exists(dataDirectory / "palette.dat")) exports.palette->LoadPaletteData(dataDirectory / "palette.dat");
-        if (exports.art && !exports.art->LoadArchives(dataDirectory / "tiles000.art"))
-            std::cerr << "BuildEditor: could not load tiles000.art from " << dataDirectory << '\n';
-    }
-
     if (SDL_Init(SDL_INIT_VIDEO) != 0)
     {
         std::cerr << "BuildEditor: SDL_Init failed: " << SDL_GetError() << '\n';
@@ -191,6 +238,41 @@ int main(int argc, char **argv)
                 const GLuint texture = static_cast<GLuint>(handle);
                 glDeleteTextures(1, &texture);
             });
+
+        // The chosen data folder is remembered between runs.
+        fs::path choiceFile;
+        if (char *preferences = SDL_GetPrefPath("BuildEngine", "BuildEditor"))
+        {
+            choiceFile = fs::u8path(preferences) / "data_dir.txt";
+            SDL_free(preferences);
+        }
+        ui.SetDataCallbacks(
+            [&argv]() { return EditorDataDiscovery::Scan(EditorDataDiscovery::DefaultRoots(argv[0])); },
+            [&engine, choiceFile](const EditorDataCandidate &candidate, std::string *error)
+            {
+                if (!LoadGameData(engine, candidate, error)) return false;
+                if (!choiceFile.empty()) EditorDataDiscovery::SaveChoice(choiceFile, candidate.directory);
+                return true;
+            });
+
+        bool dataLoaded = false;
+        const auto tryDirectory = [&](const fs::path &directory, bool report)
+        {
+            EditorDataCandidate candidate;
+            std::string error;
+            if (EditorDataDiscovery::Inspect(directory, candidate) && LoadGameData(engine, candidate, &error))
+                return true;
+            if (report) std::cerr << "BuildEditor: no usable data in " << directory << (error.empty() ? "" : ": " + error) << '\n';
+            return false;
+        };
+        if (!dataDirectory.empty()) dataLoaded = tryDirectory(dataDirectory, true);
+        else
+        {
+            fs::path saved;
+            if (!choiceFile.empty() && EditorDataDiscovery::LoadChoice(choiceFile, saved))
+                dataLoaded = tryDirectory(saved, false);
+            if (!dataLoaded) ui.PromptForData(EditorDataDiscovery::Scan(EditorDataDiscovery::DefaultRoots(argv[0])));
+        }
 
         if (!mapPath.empty())
         {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "EditorDataDiscovery.h"
 #include "EditorDocument.h"
 
 #include <imgui.h>
@@ -38,6 +39,15 @@ public:
     void SetStartDirectory(const std::filesystem::path &directory);
     void Post(const std::string &message);
 
+    // Game data selection. The scanner lists candidate folders and the loader
+    // applies one; both are supplied by the host so the UI stays free of file
+    // and engine plumbing.
+    using DataScanner = std::function<std::vector<EditorDataCandidate>()>;
+    using DataLoader = std::function<bool(const EditorDataCandidate &, std::string *)>;
+    void SetDataCallbacks(DataScanner scanner, DataLoader loader);
+    // Opens the lettered selection prompt (A, B, C...) for the given folders.
+    void PromptForData(std::vector<EditorDataCandidate> candidates);
+
     // Exposed so the host can show it in a title bar and tests can inspect it.
     Tool GetTool() const noexcept { return tool_; }
     void SetTool(Tool tool);
@@ -56,6 +66,7 @@ private:
     void DrawTileBrowser();
     void DrawMessages();
     void DrawDialogs();
+    void DrawDataPrompt();
     void HandleShortcuts();
 
     void DrawGridAndGeometry(ImDrawList *drawList, ImVec2 origin, ImVec2 size);
@@ -129,6 +140,12 @@ private:
     bool openDialogPopup_ = false;
     std::filesystem::path dialogDirectory_;
     std::string dialogName_;
+
+    DataScanner dataScanner_;
+    DataLoader dataLoader_;
+    std::vector<EditorDataCandidate> dataCandidates_;
+    bool openDataPopup_ = false;
+    bool clearTexturesNextFrame_ = false;
 
     std::vector<std::string> messages_;
     std::vector<std::string> problems_;

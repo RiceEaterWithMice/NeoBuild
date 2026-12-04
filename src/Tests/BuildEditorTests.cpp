@@ -9,6 +9,7 @@
 #include <cassert>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -378,6 +379,63 @@ static void TestUiSmoke()
     ImGui::DestroyContext();
 }
 
+static void WriteBytes(const fs::path &path, const std::string &bytes)
+{
+    std::ofstream out(path, std::ios::binary);
+    out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+}
+
+static std::string GroupWithEntry(const std::string &name)
+{
+    std::string data("KenSilverman", 12);
+    data.append({1, 0, 0, 0});
+    std::string record(12, '\0');
+    record.replace(0, name.size(), name);
+    data += record;
+    data.append({0, 0, 0, 0}); // entry size
+    return data;
+}
+
+static void TestDataDiscovery(const fs::path &temporary)
+{
+    const fs::path root = temporary / "build_editor_discovery";
+    std::error_code ec;
+    fs::remove_all(root, ec);
+    fs::create_directories(root / "loose", ec);
+    fs::create_directories(root / "nested" / "game", ec);
+    fs::create_directories(root / "empty", ec);
+    fs::create_directories(root / "wronggrp", ec);
+
+    WriteBytes(root / "loose" / "TILES000.ART", "x");
+    WriteBytes(root / "nested" / "game" / "Game.GRP", GroupWithEntry("tiles000.art"));
+    WriteBytes(root / "wronggrp" / "other.grp", GroupWithEntry("e1l1.map"));
+    WriteBytes(root / "empty" / "readme.txt", "x");
+
+    EditorDataCandidate candidate;
+    assert(EditorDataDiscovery::Inspect(root / "loose", candidate));
+    assert(candidate.archive.empty());
+    assert(EditorDataDiscovery::Inspect(root / "nested" / "game", candidate));
+    assert(candidate.archive.filename() == "Game.GRP");
+    assert(candidate.label == "Game.GRP");
+    assert(!EditorDataDiscovery::Inspect(root / "wronggrp", candidate));
+    assert(!EditorDataDiscovery::Inspect(root / "empty", candidate));
+    assert(!EditorDataDiscovery::Inspect(root / "missing", candidate));
+
+    // The same folder reached through two roots is reported once, and the
+    // depth limit keeps the nested game folder out of a depth-1 scan.
+    const auto found = EditorDataDiscovery::Scan({root, root / "loose", root / "does-not-exist"}, 2);
+    assert(found.size() == 2);
+    assert(EditorDataDiscovery::Scan({root}, 1).size() == 1);
+
+    const fs::path choice = root / "prefs" / "data_dir.txt";
+    fs::path loaded;
+    assert(!EditorDataDiscovery::LoadChoice(choice, loaded));
+    assert(EditorDataDiscovery::SaveChoice(choice, root / "loose"));
+    assert(EditorDataDiscovery::LoadChoice(choice, loaded));
+    assert(loaded == root / "loose");
+    fs::remove_all(root, ec);
+}
+
 int main()
 {
     const fs::path fixtures = fs::path(BUILD_TEST_FIXTURE_DIR);
@@ -392,6 +450,7 @@ int main()
     TestSaveLoad(temporary);
     TestFixtureMap(fixtures);
     TestUiSmoke();
+    TestDataDiscovery(temporary);
 
     std::cout << "BuildEditor tests passed\n";
     return 0;
