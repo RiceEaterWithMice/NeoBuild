@@ -22,9 +22,9 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .ccache/freebsd-amd64
-          key: ccache-freebsd-amd64-${{ github.sha }}
+          key: ccache-freebsd-amd64-v2-${{ github.sha }}
           restore-keys: |
-            ccache-freebsd-amd64-
+            ccache-freebsd-amd64-v2-
       - name: configure, build and test on FreeBSD
         uses: vmactions/freebsd-vm@v1
         with:
@@ -36,7 +36,7 @@ jobs:
           run: |
             export CCACHE_DIR="$PWD/.ccache/freebsd-amd64"
             export CCACHE_BASEDIR="$PWD"
-            export CCACHE_SLOPPINESS=pch_defines,time_macros
+            export CCACHE_SLOPPINESS=time_macros
             ccache --max-size=2G
             cmake -S src -B src/build/freebsd-amd64 -G Ninja \
               -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
@@ -57,9 +57,9 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .ccache/freebsd-arm64
-          key: ccache-freebsd-arm64-${{ github.sha }}
+          key: ccache-freebsd-arm64-v2-${{ github.sha }}
           restore-keys: |
-            ccache-freebsd-arm64-
+            ccache-freebsd-arm64-v2-
       - name: configure, build and test on FreeBSD ARM64
         uses: vmactions/freebsd-vm@v1
         with:
@@ -71,7 +71,7 @@ jobs:
           run: |
             export CCACHE_DIR="$PWD/.ccache/freebsd-arm64"
             export CCACHE_BASEDIR="$PWD"
-            export CCACHE_SLOPPINESS=pch_defines,time_macros
+            export CCACHE_SLOPPINESS=time_macros
             ccache --max-size=2G
             cmake -S src -B src/build/freebsd-arm64 -G Ninja \
               -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
