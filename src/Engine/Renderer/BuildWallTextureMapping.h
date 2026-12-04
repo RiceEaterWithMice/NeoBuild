@@ -43,10 +43,10 @@ public:
         const double anchor1 = alignOnBottom ? referenceBottom1 : referenceTop1;
         const double anchor2 = alignOnBottom ? referenceBottom2 : referenceTop2;
         const double direction = flipY ? -1.0 : 1.0;
-        coordinates.vTop1 = vPan + (top1 - anchor1) * vScale * direction;
-        coordinates.vTop2 = vPan + (top2 - anchor2) * vScale * direction;
-        coordinates.vBottom1 = vPan + (bottom1 - anchor1) * vScale * direction;
-        coordinates.vBottom2 = vPan + (bottom2 - anchor2) * vScale * direction;
+        coordinates.vTop1 = (vPan + (top1 - anchor1) * vScale) * direction;
+        coordinates.vTop2 = (vPan + (top2 - anchor2) * vScale) * direction;
+        coordinates.vBottom1 = (vPan + (bottom1 - anchor1) * vScale) * direction;
+        coordinates.vBottom2 = (vPan + (bottom2 - anchor2) * vScale) * direction;
         return coordinates;
     }
 };
