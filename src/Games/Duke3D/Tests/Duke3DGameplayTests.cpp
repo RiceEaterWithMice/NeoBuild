@@ -3256,6 +3256,7 @@ static void TestDuke3DSoundBankPlayback()
             fileSystem->WriteFile("TEST.WAV", MakeSoundTestWav()),
             "sound bank test writes temporary sound, alias and definition assets");
 
+    const std::uint32_t originalMaximumVoices = imports.audio->GetMaximumVoices();
     Duke3DSoundBank sounds;
     std::string error;
     const bool initialized = sounds.Initialize(imports, &error);

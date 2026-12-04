@@ -107,6 +107,11 @@ geometry visibility service. It is source-referenced behavior, not a claim that
 the output is already sample-identical to the original mixer.
 
 ### Voice management
+The bank temporarily sets the engine effects mixer to the original eight-voice
+DOS default when Duke3D starts. It remembers the engine's previous limit and
+restores it when the game module shuts down, so loading Duke3D does not leave a
+global audio setting behind for the next game module.
+
 
 The Duke3D sound bank tracks live mixer handles, their number/alias, source
 owner, metadata and positional state. It prunes handles stolen or completed by

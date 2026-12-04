@@ -39,6 +39,9 @@
 
 ## Duke3D sound effects and voice management — 2026-12-03
 
+- The sound bank scopes the original eight-effects-voice mixer budget to the Duke3D module lifetime and restores the engine's previous limit on shutdown. Regression checks cover both the applied value and restoration.
+- Sprite-owned positional voices now share a central per-frame pan update, matching the original `pan3dsound()` pass. A moving source updates its pan/distance; sources that leave valid world space or exceed the audible range are stopped. `StopNumberedFromOwner()` implements the `stopenvsound()` source-specific stop operation.
+
 - PR #43 is implementing the sound-definition and voice-management layer using the engine-owned PCM/VOC/WAV mixer and the existing FluidSynth MIDI backend. The parity audit remains **Partial** until original-game sound captures have been compared.
 - The sound bank joins `DEFS.CON` sound numbers to `USER.CON` sample paths and metadata, and tracks active sound handles, owners, pitch, priority, loop, player-voice, parental-lock and global-distance flags. Sound number 0–449 is the valid numbered sample range.
 - `MUSICANDSFX` no longer uses a fabricated proximity/radius loop or eight-second random timer. It now holds per-marker activation state and reproduces the original `T1` / `lotag` / `hitag` start/stop sequence when the associated sector is successfully activated by world tag interaction.
