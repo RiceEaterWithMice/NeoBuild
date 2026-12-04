@@ -811,8 +811,7 @@ subsystem into the engine:
   skip, finish and missing-resource failure.
 
 No local build or CTest was run for this increment. It still requires exact
-branch-head CI on the full supported platform matrix. No commercial
-LOGO.ANM is present, so real-file visual/palette/timing verification is
-outstanding. Color-cycle metadata is not applied during playback; that and
-any original ANM variants outside the validated 320x200 RunSkipDump profile
-remain open.
+branch-head CI on the full supported platform matrix. No commercial LOGO.ANM is present, so real-file visual/timing comparison
+remains outstanding. Palette-cycle compatibility is source-verified: the
+engine keeps the original fixed palette. Synthetic tests cover stored cycle
+metadata and verify the displayed palette does not change.

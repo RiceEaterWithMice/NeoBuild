@@ -232,11 +232,27 @@ static std::vector<std::uint8_t> MakeSyntheticAnmFixture()
     writeU32(64, static_cast<std::uint32_t>(records.size()));
     writeU16(68, 18);
 
+    // Palette-cycle data is retained, but original Duke3D leaves the palette fixed.
+    writeU16(128, 0x1234);
+    writeU16(130, 0x2345);
+    writeU16(132, 0x0003); // Active and reverse flags are preserved, not applied.
+    anm[134] = 10;
+    anm[135] = 12;
+
     // Palette entries are B,G,R,pad. The decoder exports six-bit RGB values.
     anm[256 + 4] = 120;
     anm[256 + 5] = 80;
     anm[256 + 6] = 40;
     anm[256 + 7] = 255;
+    anm[256 + 10 * 4] = 4;
+    anm[256 + 10 * 4 + 1] = 8;
+    anm[256 + 10 * 4 + 2] = 12;
+    anm[256 + 11 * 4] = 16;
+    anm[256 + 11 * 4 + 1] = 20;
+    anm[256 + 11 * 4 + 2] = 24;
+    anm[256 + 12 * 4] = 28;
+    anm[256 + 12 * 4 + 1] = 32;
+    anm[256 + 12 * 4 + 2] = 36;
 
     // Physical page order intentionally differs from logical frame order:
     // the first page contains records 2 and 3, while the second has 0 and 1.
@@ -288,6 +304,16 @@ static void TestAnmAnimation()
     assert(decoder.GetPalette()[3] == 10);
     assert(decoder.GetPalette()[4] == 20);
     assert(decoder.GetPalette()[5] == 30);
+    const auto &paletteCycles = decoder.GetPaletteCycles();
+    assert(paletteCycles.size() == BuildAnmAnimation::PaletteCycleCount);
+    assert(paletteCycles[0].firstWord == 0x1234);
+    assert(paletteCycles[0].rate == 0x2345);
+    assert(paletteCycles[0].flags == 0x0003);
+    assert(paletteCycles[0].low == 10 && paletteCycles[0].high == 12);
+    assert(paletteCycles[1].firstWord == 0 && paletteCycles[1].rate == 0 &&
+           paletteCycles[1].flags == 0 && paletteCycles[1].low == 0 &&
+           paletteCycles[1].high == 0);
+    const std::array<std::uint8_t, 768> fixedPalette = decoder.GetPalette();
 
     std::vector<std::uint8_t> pixels;
     assert(decoder.DecodeFrame(0, pixels, &error));
@@ -296,6 +322,7 @@ static void TestAnmAnimation()
                        [](std::uint8_t pixel) { return pixel == 1; }));
 
     assert(decoder.DecodeFrame(1, pixels, &error));
+    assert(decoder.GetPalette() == fixedPalette);
     assert(pixels[0] == 1 && pixels[1] == 2);
     // The first short skip moves one pixel, then the following short dump writes pixel 2.
     // The two long skips therefore place the long dump at index 16,389.
@@ -567,17 +594,21 @@ static void TestAnmPlayer(BuildEngine &engine, const std::filesystem::path &dire
     assert(player->IsPlaying());
     assert(player->GetCurrentFrame() == 0);
     assert(player->GetPlaybackFrameCount() == 3);
+    const std::array<std::uint8_t, 768> playerPalette = player->GetPalette();
+    assert(playerPalette[10 * 3] == 3 && playerPalette[12 * 3] == 9);
     assert(player->Render());
     assert(view->GetPendingOverlayCount() == 2);
     view->ClearOverlay();
 
     player->Update(1.0 / 18.0 + 0.001);
     assert(player->GetCurrentFrame() == 1);
+    assert(player->GetPalette() == playerPalette);
     assert(player->Render());
     assert(view->GetPendingOverlayCount() == 2);
     view->ClearOverlay();
 
     player->Update(0.25);
+    assert(player->GetPalette() == playerPalette);
     assert(player->GetState() == BuildAnmPlayer::State::Finished);
     assert(!player->Render());
 

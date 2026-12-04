@@ -24,7 +24,8 @@ menu, sound or startup policy into the host.
 The decoder accepts the LPF/ANIM profile used by the Duke3D logo path:
 
 - LPF signature and ANIM content type.
-- 320x200, 8-bit indexed pixels and a 256-entry BGR palette.
+- 320x200, 8-bit indexed pixels, a 256-entry BGR palette and sixteen 8-byte
+  palette-cycle metadata records.
 - RunSkipDump compression and one bitmap record per frame.
 - A little-endian large-page descriptor table. The first page begins after
   the declared table capacity; subsequent large pages are 64 KiB apart.
@@ -50,6 +51,16 @@ Zero-count short/long run values preserve the original 65,536-pixel sentinel
 semantics, and a zero-count long dump reads exactly 65,536 bytes. Synthetic
 tests split that long-dump record across two large pages. The final animation record is a loop delta, not a displayed
 frame, only when both hasLastDelta and lastDeltaValid are set.
+
+The 128-byte cycle block is decoded into sixteen metadata records
+(first word, rate, flags, low index and high index). It is not applied to the
+displayed palette. This is intentional Duke3D compatibility: original
+ANIMLIB skips this block, MENUES.C installs the 768-byte palette once before
+the frame loop, and does not update it while playing. Duke3D's animation
+documentation also describes the ANM palette as constant for every frame.
+Synthetic tests use active forward/reverse cycle flags and verify the
+metadata survives loading while the displayed palette remains byte-for-byte
+unchanged across playback.
 
 The player uses the header's declared frame rate. It does not invent a
 fallback rate for a malformed header. The player has explicit Stopped,
@@ -91,8 +102,9 @@ synthetic files only.
 
 The repository does not contain the commercial Duke3D LOGO.ANM file.
 Real-asset visual, palette and timing comparison remains outstanding.
-Palette-cycle metadata in the header is not animated. The implementation is
-restricted to the 320x200 256-colour RunSkipDump profile described above;
+Palette-cycle metadata is preserved and exposed for tools, but intentionally
+not animated to match original Duke3D. DeluxePaint-style color rotation would
+be a separate, non-parity playback option. The implementation is restricted to the 320x200 256-colour RunSkipDump profile described above;
 other ANM variants and external golden-file compatibility are not claimed.
 
 Build and CTest must pass on the exact PR head across the repository's
