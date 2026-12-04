@@ -297,10 +297,12 @@ static void TestAnmAnimation()
 
     assert(decoder.DecodeFrame(1, pixels, &error));
     assert(pixels[0] == 1 && pixels[1] == 2);
-    assert(std::all_of(pixels.begin() + 2, pixels.begin() + 16388,
+    // The first short skip moves one pixel, then the following short dump writes pixel 2.
+    // The two long skips therefore place the long dump at index 16,389.
+    assert(std::all_of(pixels.begin() + 2, pixels.begin() + 16389,
                        [](std::uint8_t pixel) { return pixel == 1; }));
-    assert(pixels[16388] == 3 && pixels[16389] == 4);
-    assert(pixels[16390] == 5 && pixels[16391] == 5);
+    assert(pixels[16389] == 3 && pixels[16390] == 4);
+    assert(pixels[16391] == 5 && pixels[16392] == 5);
 
     assert(decoder.DecodeFrame(2, pixels, &error));
     assert(pixels[0] == 1 && pixels[1] == 2); // Empty record holds the previous image.
