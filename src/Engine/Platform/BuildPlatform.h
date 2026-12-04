@@ -1,6 +1,6 @@
 /**
  * @file BuildPlatform.h
- * @brief Provides the window, input and operating-system services used by the host.
+ * @brief Defines the host window, input event, graphics context and file path services.
  */
 #pragma once
 
@@ -14,8 +14,9 @@
 #include <vector>
 
 /**
- * @brief Lists the values used for build platform architecture.
+ * @brief Identifies the processor architecture reported by the host platform.
  */
+
 enum class BuildPlatformArchitecture : std::uint8_t
 {
     Unknown,
@@ -26,8 +27,9 @@ enum class BuildPlatformArchitecture : std::uint8_t
 };
 
 /**
- * @brief Lists the values used for build platform operating system.
+ * @brief Identifies the operating system reported by the host platform.
  */
+
 enum class BuildPlatformOperatingSystem : std::uint8_t
 {
     Unknown,
@@ -42,8 +44,9 @@ enum class BuildPlatformOperatingSystem : std::uint8_t
 };
 
 /**
- * @brief Stores the build window options data used by this part of NeoBuild.
+ * @brief Stores the title, size and window mode used when the host creates its window.
  */
+
 struct BuildWindowOptions
 {
     std::string title = "BuildEngine";
@@ -56,154 +59,93 @@ struct BuildWindowOptions
 };
 
 /**
- * @brief Provides the window, input and operating-system services used by the host.
+ * @brief Owns the host window and graphics context and translates platform events into BuildInputEvent values.
  */
+
 class BUILD_ENGINE_API BuildPlatform : public BuildModule
 {
 public:
-    /**
-     * @brief Releases the resources owned by this object.
-     */
     ~BuildPlatform() override;
 
     /**
-     * @brief Sets up this object and connects it to the services it needs.
-     * @param imports The imports value used by this operation.
+     * @brief Starts the host platform services and prepares the event and window state.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool Initialize(const BuildEngineImports &imports) override;
     /**
-     * @brief Releases this object's resources and clears its active state.
+     * @brief Closes the window and graphics context and releases platform resources.
      */
+
     void Shutdown() noexcept override;
 
     /**
-     * @brief Creates a new window and returns it to the caller.
+     * @brief Creates the host window and graphics context using the supplied size and display options.
      * @param options Settings that control this operation.
      * @param error Receives a readable explanation if the operation fails.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool CreateWindow(const BuildWindowOptions &options, std::string *error = nullptr);
     /**
-     * @brief Handles destroy window for this object.
+     * @brief Closes the host window and releases its graphics context.
      */
+
     void DestroyWindow() noexcept;
     /**
-     * @brief Handles poll events for this object.
-     * @param events The events value used by this operation.
+     * @brief Reads pending host events and converts them to BuildInputEvent values.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool PollEvents(std::vector<BuildInputEvent> &events);
     /**
-     * @brief Handles present for this object.
+     * @brief Presents the completed frame to the host window.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool Present();
     /**
-     * @brief Handles make graphics context current for this object.
+     * @brief Makes this platform's graphics context current on the calling thread.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool MakeGraphicsContextCurrent();
     /**
-     * @brief Sets whether the game should capture the mouse.
-     * @param captured The captured value used by this operation.
+     * @brief Captures or releases the mouse for the active game or editor view.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool SetMouseCapture(bool captured);
 
-    /**
-     * @brief Checks whether this object has window.
-     * @return true when the condition is met; otherwise false.
-     */
     bool HasWindow() const noexcept;
-    /**
-     * @brief Checks whether headless is true.
-     * @return true when the condition is met; otherwise false.
-     */
     bool IsHeadless() const noexcept;
-    /**
-     * @brief Checks whether running is true.
-     * @return true when the condition is met; otherwise false.
-     */
     bool IsRunning() const noexcept;
-    /**
-     * @brief Handles request quit for this object.
-     */
     void RequestQuit() noexcept;
-    /**
-     * @brief Returns the current native window.
-     */
     void *GetNativeWindow() const noexcept;
-    /**
-     * @brief Returns the current graphics context.
-     */
     void *GetGraphicsContext() const noexcept;
-    /**
-     * @brief Returns the current window width.
-     * @return The window width value.
-     */
     std::uint32_t GetWindowWidth() const noexcept;
-    /**
-     * @brief Returns the current window height.
-     * @return The window height value.
-     */
     std::uint32_t GetWindowHeight() const noexcept;
 
     /**
-     * @brief Sets the game content directory to the value supplied by the caller.
+     * @brief Sets the folder used to resolve game data paths.
      * @param path File path used by this operation.
      */
+
     void SetGameContentDirectory(const std::filesystem::path &path);
-    /**
-     * @brief Returns the current game content directory.
-     * @return The game content directory value.
-     */
     std::filesystem::path GetGameContentDirectory() const;
-    /**
-     * @brief Returns the current base path.
-     * @return The base path value.
-     */
     std::filesystem::path GetBasePath() const;
     /**
-     * @brief Handles resolve path for this object.
+     * @brief Resolves a relative game data path against the configured content and base folders.
      * @param path File path used by this operation.
-     * @return The resolve path value.
      */
+
     std::filesystem::path ResolvePath(const std::filesystem::path &path) const;
-    /**
-     * @brief Handles now for this object.
-     * @return The now value.
-     */
     std::chrono::steady_clock::time_point Now() const noexcept;
-    /**
-     * @brief Handles supports windowing for this object.
-     * @return true when the operation succeeds; otherwise false.
-     */
     static bool SupportsWindowing() noexcept;
-    /**
-     * @brief Returns the current architecture.
-     * @return The architecture value.
-     */
     static BuildPlatformArchitecture GetArchitecture() noexcept;
-    /**
-     * @brief Returns the current operating system.
-     * @return The operating system value.
-     */
     static BuildPlatformOperatingSystem GetOperatingSystem() noexcept;
-    /**
-     * @brief Returns the current architecture name.
-     * @return Pointer to the requested object, or nullptr when unavailable.
-     */
     static const char *GetArchitectureName() noexcept;
-    /**
-     * @brief Returns the current operating system name.
-     * @return Pointer to the requested object, or nullptr when unavailable.
-     */
     static const char *GetOperatingSystemName() noexcept;
-    /**
-     * @brief Returns the current pointer width.
-     * @return The pointer width value.
-     */
     static std::uint32_t GetPointerWidth() noexcept;
 
 private:

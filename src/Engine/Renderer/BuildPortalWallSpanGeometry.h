@@ -1,6 +1,6 @@
 /**
  * @file BuildPortalWallSpanGeometry.h
- * @brief Builds the wall spans used when drawing portal openings.
+ * @brief Builds the visible wall spans left around a portal opening.
  */
 #pragma once
 
@@ -11,8 +11,9 @@
 #include <cstddef>
 
 /**
- * @brief Stores the build portal wall span data used by this part of NeoBuild.
+ * @brief Stores the projected wall span and open vertical range left after clipping a portal.
  */
+
 struct BuildPortalWallSpan
 {
     bool visible = false;
@@ -23,19 +24,16 @@ struct BuildPortalWallSpan
 };
 
 /**
- * @brief Builds the wall spans used when drawing portal openings.
+ * @brief Calculates the wall spans visible beside a portal opening from the camera position.
  */
+
 class BuildPortalWallSpanGeometry final
 {
 public:
     /**
-     * @brief Handles create for this object.
-     * @param current1 The current1 value used by this operation.
-     * @param current2 The current2 value used by this operation.
-     * @param neighbor1 The neighbor1 value used by this operation.
-     * @param neighbor2 The neighbor2 value used by this operation.
-     * @return The create value.
+     * @brief Calculates the wall spans that remain visible around a portal from the supplied wall and camera.
      */
+
     static BuildPortalWallSpan Create(
         double current1, double current2,
         double neighbor1, double neighbor2) noexcept
@@ -51,15 +49,11 @@ public:
     }
 
     /**
-     * @brief Checks whether camera on wall side is true.
+     * @brief Checks which side of the wall contains the camera.
      * @param wall Wall being checked or updated.
-     * @param endWall The end wall value used by this operation.
-     * @param cameraX The camera x value used by this operation.
-     * @param cameraY The camera y value used by this operation.
-     * @param wallIndex The wall index value used by this operation.
-     * @param pairedWallIndex The paired wall index value used by this operation.
      * @return true when the condition is met; otherwise false.
      */
+
     static bool IsCameraOnWallSide(
         const BuildWall &wall, const BuildWall &endWall,
         double cameraX, double cameraY,

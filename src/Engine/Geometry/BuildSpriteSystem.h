@@ -1,6 +1,6 @@
 /**
  * @file BuildSpriteSystem.h
- * @brief Manages map sprites and the rules used to move and query them.
+ * @brief Defines sprite creation, removal and lookup in the shared BUILD map.
  */
 #pragma once
 
@@ -13,62 +13,50 @@
 #include <cstdint>
 
 /**
- * @brief Manages map sprites and the rules used to move and query them.
+ * @brief Manages the sprites stored in BuildWorld and keeps their sector and status indexes in sync.
  */
+
 class BUILD_ENGINE_API BuildSpriteSystem : public BuildModule
 {
 public:
     /**
-     * @brief Handles create for this object.
+     * @brief Adds a sprite to BuildWorld and returns the new sprite index.
      * @param sprite Sprite being moved or checked.
-     * @return The create value.
      */
+
     std::int32_t Create(const BuildSprite &sprite);
     /**
-     * @brief Handles destroy for this object.
-     * @param index The index value used by this operation.
+     * @brief Removes a sprite and updates the world sprite indexes.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool Destroy(std::size_t index) noexcept;
     /**
-     * @brief Sets the sector to the value supplied by the caller.
-     * @param index The index value used by this operation.
+     * @brief Moves the sprite into the requested sector and updates the sector's sprite list.
      * @param sector Map sector used by this query.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool SetSector(std::size_t index, std::int16_t sector) noexcept;
     /**
-     * @brief Sets the status to the value supplied by the caller.
-     * @param index The index value used by this operation.
-     * @param status The status value used by this operation.
+     * @brief Changes the sprite status used to group it during game updates.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool SetStatus(std::size_t index, std::int16_t status) noexcept;
     /**
-     * @brief Sets the voxel asset to the value supplied by the caller.
-     * @param index The index value used by this operation.
-     * @param assetId The asset id value used by this operation.
-     * @param worldUnitsPerVoxel The world units per voxel value used by this operation.
+     * @brief Attaches a loaded voxel model to the sprite instead of its ART tile.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool SetVoxelAsset(std::size_t index, std::int32_t assetId,
                        double worldUnitsPerVoxel = 32.0) noexcept;
     /**
-     * @brief Clears voxel asset and removes its previous state.
-     * @param index The index value used by this operation.
+     * @brief Removes the voxel model reference from the sprite.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool ClearVoxelAsset(std::size_t index) noexcept;
-    /**
-     * @brief Handles get for this object.
-     * @param index The index value used by this operation.
-     * @return Pointer to the requested object, or nullptr when unavailable.
-     */
     BuildSprite *Get(std::size_t index) noexcept;
-    /**
-     * @brief Handles get for this object.
-     * @param index The index value used by this operation.
-     * @return Pointer to the requested object, or nullptr when unavailable.
-     */
     const BuildSprite *Get(std::size_t index) const noexcept;
 };
