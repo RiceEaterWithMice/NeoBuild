@@ -510,11 +510,11 @@ void EditorUi::DrawViewport()
         if (threeDMode_)
         {
             std::snprintf(status, sizeof status,
-                "3D  x %d  y %d  z %d  angle %d  sector %d  clip %.3f..%.1f  | WASD move, right-drag look, Q/E height",
+                "3D  x %d  y %d  z %d  angle %d  | free camera  | WASD fly, right-drag look, Q/E height",
                 static_cast<int>(std::lround(editorCamera3D_.position.x)),
                 static_cast<int>(std::lround(editorCamera3D_.position.y)),
                 static_cast<int>(std::lround(editorCamera3D_.position.z)),
-                editorCamera3D_.angle, editorCamera3D_.sector,
+                editorCamera3D_.angle,
                 editorCamera3D_.nearClipPlane, editorCamera3D_.farClipPlane);
             drawList->AddText(ImVec2(origin.x + 8.0f,
                 origin.y + size.y - ImGui::GetTextLineHeight() - 6.0f),
