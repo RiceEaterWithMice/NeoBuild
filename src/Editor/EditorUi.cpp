@@ -1165,8 +1165,10 @@ void EditorUi::DrawTileBrowser()
                                       imageSize.y + padding.y * 2.0f);
                 const ImVec2 itemPosition = ImGui::GetCursorScreenPos();
                 const bool clicked = ImGui::InvisibleButton("tile", itemSize);
-                const ImVec2 imageMin = itemPosition + padding;
-                const ImVec2 imageMax = imageMin + imageSize;
+                const ImVec2 imageMin(itemPosition.x + padding.x,
+                                       itemPosition.y + padding.y);
+                const ImVec2 imageMax(imageMin.x + imageSize.x,
+                                       imageMin.y + imageSize.y);
                 const std::uint64_t handle = ThumbnailFor(tile);
                 if (handle != 0)
                     ImGui::GetWindowDrawList()->AddImage(
