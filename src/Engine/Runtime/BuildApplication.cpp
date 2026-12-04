@@ -140,7 +140,7 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
         });
         console->RegisterCommand("version", "Show the engine version", [console](const BuildConsole::Arguments &)
         {
-            console->AddLog("NeoBuild BuildEngine - Engine API 3, Game SDK API 6");
+            console->AddLog("NeoBuild BuildEngine - Engine API 5, Game SDK API 7");
         });
         console->RegisterCommand("platform", "Show the target operating system and CPU architecture", [console](const BuildConsole::Arguments &)
         {

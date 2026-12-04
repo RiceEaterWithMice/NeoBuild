@@ -19,7 +19,7 @@
 #include "Gameplay/Duke3DSaveSystem.h"
 #include "Gameplay/Duke3DSaveSlots.h"
 #include <Systems/BuildDemoSystem.h>
-#include <Resources/BuildAnmAnimation.h>
+#include <Systems/BuildAnmPlayer.h>
 #include "Gameplay/Duke3DSoundBank.h"
 #include <SDK/BuildGame.h>
 
@@ -92,9 +92,6 @@ private:
     Duke3DMapEventSystem mapEvents_;
     Duke3DSaveSystem saveSystem_;
     BuildDemoSystem *dmo_ = nullptr;
-    BuildAnmAnimation logoAnimation_;
-    std::vector<std::uint8_t> logoFramePixels_;
-    double logoAnimationElapsed_ = 0.0;
     std::size_t logoAnimationFrame_ = 0;
     bool logoAnimationActive_ = false;
     bool logoAnimationPlayed_ = false;
