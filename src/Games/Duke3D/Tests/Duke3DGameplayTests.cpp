@@ -2295,6 +2295,14 @@ static void TestGameFlowAndMenu()
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
                 menu.GetScreen() == Duke3DMenuSystem::Screen::Loading,
             "the loading screen cannot be dismissed while a map transition is pending");
+
+    menu.OpenLoading("LOADING...", true);
+    difficultyView.drawnTiles.clear();
+    difficultyView.tileDraws.clear();
+    menu.Render(difficultyView, &menuRenderAssets, 640, 480, renderSettings);
+    Require(drewTile(3281) && drewTile(2951),
+            "the demo/save loading screen displays LOADSCREEN and LOADING text");
+
     menu.OpenMain(false);
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
                 menu.GetScreen() == Duke3DMenuSystem::Screen::Episode,

@@ -1107,7 +1107,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     }
 
     if (screen_ == Screen::Main)
-{
+    {
         // Keep the menu layout inside its original 320x200 canvas, but let the
         // tiled title background extend beyond that canvas to cover the window.
         const BuildTile *background = assets
