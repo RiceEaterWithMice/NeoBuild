@@ -3289,9 +3289,12 @@ static void TestDuke3DSoundBankPlayback()
     Require(sounds.PlayNumbered(4) == 0,
             "the voice option blocks definitions marked as player voice");
     sounds.SetVoicesEnabled(true);
-    const BuildVoiceHandle playerVoice = sounds.Play("player_pain");
-    Require(playerVoice > 0 && sounds.PlayNumbered(4) == 0,
-            "only one player voice definition can play at a time");
+    const BuildVoiceHandle playerVoice = sounds.PlayAt(
+        "player_pain", { 1024.0, 512.0, -1536.0 }, 0);
+    Require(playerVoice > 0 && sounds.PlayNumberedAt(4,
+                { 1536.0, 512.0, -1536.0 }, 0) == 0,
+            "positioned player voices share one active voice channel");
+    sounds.StopVoice(playerVoice);
 
     sounds.SetParentalLock(true);
     Require(sounds.PlayNumbered(5) == 0,

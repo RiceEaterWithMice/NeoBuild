@@ -71,9 +71,9 @@ Creative VOC assets are supported by the engine decoder.
 | ---: | --- |
 | `1` | Loop the sound. An active loop cannot be started again as a duplicate. |
 | `2` | Ambient-compatible sound. The Duke3D ambience setting can block it. |
-| `4` | Player voice. Respects the Duke Talk/voice setting and only one player-voice definition can be active at a time. A positioned call can still be spatial. |
+| `4` | Player voice. Both playback paths respect the Duke Talk/voice setting. Positional `xyzsound` calls share one active player-voice channel, as in Atomic 1.5. |
 | `8` | Parental-lock sound. It is blocked while Parental Lock is enabled. |
-| `16` | Global-distance behavior: distance attenuation is bypassed, but a positioned call retains its direction/panning. The same bit is used by the map-emitter path for sector-random ambient sounds. |
+| `16` | Global-distance behavior: after the normal positional range test, the final sound distance is set to zero while direction/panning is retained. For `MUSICANDSFX`, this also skips marker-radius scaling and selects sector-random playback. |
 | `128` | DukeTag/direct sound path. This plays without positional attenuation or directional panning. |
 
 Flags are tested as bits and may be combined. The values are kept separate from
@@ -111,10 +111,14 @@ owner, metadata and positional state. It prunes handles stolen or completed by
 the engine, updates the pan of active positional emitters, and can stop one
 managed voice without stopping unrelated sounds.
 
-Ordinary repeated sounds apply the original owner/replacement behavior.
-Map-driven ambient playback can overlap up to four instances of one numbered
-sound, while the engine-wide voice pool applies the actual priority-based
-voice stealing. Player-voice definitions share a single active voice channel.
+Positioned `xyzsound` calls accept at most four active instances of one sound
+number. Outside map emitters, a repeated call from the same owner stops its
+previous instance; when several instances exist, one is replaced before the new
+voice starts. Map-driven `MUSICANDSFX` playback skips that replacement rule but
+still uses the four-instance limit. Direct non-positional `sound()` calls use
+the engine-wide voice pool instead of the positional per-sound count. The
+player-voice bit mutes both paths when Duke Talk is disabled; positioned
+player-voice calls also share the original single active voice channel.
 
 ### Gameplay integration
 

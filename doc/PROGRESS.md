@@ -13,7 +13,10 @@
 - Added shared sound-bank voice management for positional aliases/numbered
   sounds, source ownership, loop and ambient handling, player voice gating,
   parental lock, 2D/global-distance flags, underwater pitch changes and dynamic
-  panning updates.
+  panning updates. Positional `xyzsound` calls use the Atomic four-instance
+  per-sound cap and owner replacement; direct `sound()` calls use the shared
+  mixer limit, and only positioned player-voice calls occupy the single voice
+  channel.
 - Routed actor pain/death, enemy projectile fire/impact, hitscan impacts,
   projectile explosions and `MUSICANDSFX` map emitters through positioned
   playback. Ambient range loops

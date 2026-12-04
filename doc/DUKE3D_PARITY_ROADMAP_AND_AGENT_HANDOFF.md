@@ -355,6 +355,9 @@ The initial `SOUNDS.C` / `SOUNDEFS.H` implementation is now on the
 - Actor pain/death, enemy projectile fire/impact, weapon impact/explosion and
   map ambience triggers now pass source positions; range-loop emitters update
   their pan as the listener moves.
+- The sound bank follows Atomic 1.5's split between positional `xyzsound`
+  behavior (four instances per sound number, owner replacement, positional
+  player-voice channel) and direct `sound()` playback (engine-wide mixer cap).
 - Remaining work: audit all CON/map/actor/menu sound events against the original,
   check exact sound-ID/edition coverage with shareware, registered and Atomic data,
   and compare real runtime attenuation and audio timing. The current tests use
