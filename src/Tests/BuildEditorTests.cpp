@@ -320,8 +320,8 @@ static void TestUiSmoke()
     assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
     BuildCamera cameraDefaults;
-    assert(std::fabs(cameraDefaults.nearClipPlane - 0.1) < 1.0e-9);
-    assert(std::fabs(cameraDefaults.farClipPlane - 65536.0) < 1.0e-9);
+    assert(std::fabs(cameraDefaults.nearClipPlane - 0.01) < 1.0e-9);
+    assert(std::fabs(cameraDefaults.farClipPlane - 10000.0) < 1.0e-9);
     cameraDefaults.nearClipPlane = 0.25;
     cameraDefaults.farClipPlane = 131072.0;
     assert(cameraDefaults.nearClipPlane < cameraDefaults.farClipPlane);
