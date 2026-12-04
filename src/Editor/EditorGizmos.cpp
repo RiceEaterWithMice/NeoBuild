@@ -1,6 +1,6 @@
 /**
  * @file EditorGizmos.cpp
- * @brief Draws the camera and object transform gizmos used by the map editor.
+ * @brief Applies camera and object transforms through the editor's view and sprite gizmos.
  */
 #include "EditorGizmos.h"
 
@@ -11,14 +11,10 @@
 #include <cmath>
 #include <cstddef>
 
-/**
- * @brief Groups the editor view gizmo math helpers used by this file.
- */
+
 namespace EditorViewGizmoMath
 {
-    /**
-     * @brief Stores or manages the vector3 data used by this part of the project.
-     */
+    
     struct Vector3
     {
         float x = 0.0f;
@@ -42,9 +38,7 @@ namespace EditorViewGizmoMath
         }
     };
 
-    /**
-     * @brief Stores or manages the vector4 data used by this part of the project.
-     */
+    
     struct Vector4
     {
         float x = 0.0f;
@@ -67,9 +61,7 @@ namespace EditorViewGizmoMath
         }
     };
 
-    /**
-     * @brief Stores or manages the quaternion data used by this part of the project.
-     */
+    
     struct Quaternion
     {
         float w = 1.0f;
@@ -82,9 +74,7 @@ namespace EditorViewGizmoMath
             : w(wValue), x(xValue), y(yValue), z(zValue) {}
     };
 
-    /**
-     * @brief Stores or manages the matrix4 data used by this part of the project.
-     */
+    
     struct Matrix4
     {
         float columns[4][4]{};
@@ -118,87 +108,50 @@ namespace EditorViewGizmoMath
 
     static constexpr float Pi = 3.14159265358979323846f;
 
-    /**
-     * @brief Handles add for this part of NeoBuild.
-     * @param a The a value used by this operation.
-     * @param b The b value used by this operation.
-     * @return The add value.
-     */
+    
     static Vector3 Add(const Vector3 &a, const Vector3 &b) noexcept
     {
         return { a.x + b.x, a.y + b.y, a.z + b.z };
     }
 
-    /**
-     * @brief Handles subtract for this part of NeoBuild.
-     * @param a The a value used by this operation.
-     * @param b The b value used by this operation.
-     * @return The subtract value.
-     */
+    
     static Vector3 Subtract(const Vector3 &a, const Vector3 &b) noexcept
     {
         return { a.x - b.x, a.y - b.y, a.z - b.z };
     }
 
-    /**
-     * @brief Handles multiply for this part of NeoBuild.
-     * @param v The v value used by this operation.
-     * @param scale The scale value used by this operation.
-     * @return The multiply value.
-     */
+    
     static Vector3 Multiply(const Vector3 &v, float scale) noexcept
     {
         return { v.x * scale, v.y * scale, v.z * scale };
     }
 
-    /**
-     * @brief Handles dot for this part of NeoBuild.
-     * @param a The a value used by this operation.
-     * @param b The b value used by this operation.
-     * @return The dot value.
-     */
+    
     static float Dot(const Vector3 &a, const Vector3 &b) noexcept
     {
         return a.x * b.x + a.y * b.y + a.z * b.z;
     }
 
-    /**
-     * @brief Handles length squared for this part of NeoBuild.
-     * @param v The v value used by this operation.
-     * @return The length squared value.
-     */
+    
     static float LengthSquared(const Vector3 &v) noexcept
     {
         return Dot(v, v);
     }
 
-    /**
-     * @brief Handles length for this part of NeoBuild.
-     * @param v The v value used by this operation.
-     * @return The length value.
-     */
+    
     static float Length(const Vector3 &v) noexcept
     {
         return std::sqrt(LengthSquared(v));
     }
 
-    /**
-     * @brief Handles normalize for this part of NeoBuild.
-     * @param v The v value used by this operation.
-     * @return The normalize value.
-     */
+    
     static Vector3 Normalize(const Vector3 &v) noexcept
     {
         const float length = Length(v);
         return length > 1.0e-8f ? Multiply(v, 1.0f / length) : Vector3{};
     }
 
-    /**
-     * @brief Handles cross for this part of NeoBuild.
-     * @param a The a value used by this operation.
-     * @param b The b value used by this operation.
-     * @return The cross value.
-     */
+    
     static Vector3 Cross(const Vector3 &a, const Vector3 &b) noexcept
     {
         return {
@@ -208,24 +161,13 @@ namespace EditorViewGizmoMath
         };
     }
 
-    /**
-     * @brief Handles mix for this part of NeoBuild.
-     * @param a The a value used by this operation.
-     * @param b The b value used by this operation.
-     * @param amount The amount value used by this operation.
-     * @return The mix value.
-     */
+    
     static Vector3 Mix(const Vector3 &a, const Vector3 &b, float amount) noexcept
     {
         return Add(Multiply(a, 1.0f - amount), Multiply(b, amount));
     }
 
-    /**
-     * @brief Handles multiply for this part of NeoBuild.
-     * @param a The a value used by this operation.
-     * @param b The b value used by this operation.
-     * @return The multiply value.
-     */
+    
     static Quaternion Multiply(const Quaternion &a, const Quaternion &b) noexcept
     {
         return {
@@ -236,22 +178,13 @@ namespace EditorViewGizmoMath
         };
     }
 
-    /**
-     * @brief Handles conjugate for this part of NeoBuild.
-     * @param q The q value used by this operation.
-     * @return The conjugate value.
-     */
+    
     static Quaternion Conjugate(const Quaternion &q) noexcept
     {
         return { q.w, -q.x, -q.y, -q.z };
     }
 
-    /**
-     * @brief Handles rotate for this part of NeoBuild.
-     * @param q The q value used by this operation.
-     * @param v The v value used by this operation.
-     * @return The rotate value.
-     */
+    
     static Vector3 Rotate(const Quaternion &q, const Vector3 &v) noexcept
     {
         const Quaternion point{ 0.0f, v.x, v.y, v.z };
@@ -259,13 +192,7 @@ namespace EditorViewGizmoMath
         return { result.x, result.y, result.z };
     }
 
-    /**
-     * @brief Handles from basis for this part of NeoBuild.
-     * @param right The right value used by this operation.
-     * @param up The up value used by this operation.
-     * @param back The back value used by this operation.
-     * @return The from basis value.
-     */
+    
     static Quaternion FromBasis(const Vector3 &right, const Vector3 &up,
                                 const Vector3 &back) noexcept
     {
@@ -288,11 +215,7 @@ namespace EditorViewGizmoMath
             result.x = (m21 - m12) / scale;
             result.y = (m02 - m20) / scale;
             result.z = (m10 - m01) / scale;
-        /**
-         * @brief Handles if for this part of NeoBuild.
-         * @param m22 The m22 value used by this operation.
-         * @return The if value.
-         */
+        
         } else if (m00 > m11 && m00 > m22)
         {
             const float scale = std::sqrt(1.0f + m00 - m11 - m22) * 2.0f;
@@ -300,11 +223,7 @@ namespace EditorViewGizmoMath
             result.x = 0.25f * scale;
             result.y = (m01 + m10) / scale;
             result.z = (m02 + m20) / scale;
-        /**
-         * @brief Handles if for this part of NeoBuild.
-         * @param m22 The m22 value used by this operation.
-         * @return The if value.
-         */
+        
         } else if (m11 > m22)
         {
             const float scale = std::sqrt(1.0f + m11 - m00 - m22) * 2.0f;
@@ -323,12 +242,7 @@ namespace EditorViewGizmoMath
         return result;
     }
 
-    /**
-     * @brief Handles look at for this part of NeoBuild.
-     * @param direction The direction value used by this operation.
-     * @param up The up value used by this operation.
-     * @return The look at value.
-     */
+    
     static Quaternion LookAt(const Vector3 &direction, const Vector3 &up) noexcept
     {
         const Vector3 forward = Normalize(direction);
@@ -339,20 +253,13 @@ namespace EditorViewGizmoMath
         return FromBasis(right, correctedUp, Multiply(forward, -1.0f));
     }
 
-    /**
-     * @brief Handles identity for this part of NeoBuild.
-     * @return The identity value.
-     */
+    
     static Matrix4 Identity() noexcept
     {
         return Matrix4(1.0f);
     }
 
-    /**
-     * @brief Handles from quaternion for this part of NeoBuild.
-     * @param q The q value used by this operation.
-     * @return The from quaternion value.
-     */
+    
     static Matrix4 FromQuaternion(const Quaternion &q) noexcept
     {
         const float xx = q.x * q.x;
@@ -364,11 +271,7 @@ namespace EditorViewGizmoMath
         const float wx = q.w * q.x;
         const float wy = q.w * q.y;
         const float wz = q.w * q.z;
-        /**
-         * @brief Handles result for this part of NeoBuild.
-         * @param f The f value used by this operation.
-         * @return The result value.
-         */
+        
         Matrix4 result(1.0f);
         result[0][0] = 1.0f - 2.0f * (yy + zz);
         result[0][1] = 2.0f * (xy + wz);
@@ -382,18 +285,10 @@ namespace EditorViewGizmoMath
         return result;
     }
 
-    /**
-     * @brief Handles transpose for this part of NeoBuild.
-     * @param matrix The matrix value used by this operation.
-     * @return The transpose value.
-     */
+    
     static Matrix4 Transpose(const Matrix4 &matrix) noexcept
     {
-        /**
-         * @brief Handles result for this part of NeoBuild.
-         * @param f The f value used by this operation.
-         * @return The result value.
-         */
+        
         Matrix4 result(0.0f);
         for (std::size_t column = 0; column < 4; ++column)
             for (std::size_t row = 0; row < 4; ++row)
@@ -401,19 +296,10 @@ namespace EditorViewGizmoMath
         return result;
     }
 
-    /**
-     * @brief Handles multiply for this part of NeoBuild.
-     * @param a The a value used by this operation.
-     * @param b The b value used by this operation.
-     * @return The multiply value.
-     */
+    
     static Matrix4 Multiply(const Matrix4 &a, const Matrix4 &b) noexcept
     {
-        /**
-         * @brief Handles result for this part of NeoBuild.
-         * @param f The f value used by this operation.
-         * @return The result value.
-         */
+        
         Matrix4 result(0.0f);
         for (std::size_t column = 0; column < 4; ++column)
             for (std::size_t row = 0; row < 4; ++row)
@@ -422,12 +308,7 @@ namespace EditorViewGizmoMath
         return result;
     }
 
-    /**
-     * @brief Handles multiply for this part of NeoBuild.
-     * @param matrix The matrix value used by this operation.
-     * @param v The v value used by this operation.
-     * @return The multiply value.
-     */
+    
     static Vector4 Multiply(const Matrix4 &matrix, const Vector4 &v) noexcept
     {
         const float values[4] = { v.x, v.y, v.z, v.w };
@@ -438,23 +319,13 @@ namespace EditorViewGizmoMath
         return { result[0], result[1], result[2], result[3] };
     }
 
-    /**
-     * @brief Handles matrix column for this part of NeoBuild.
-     * @param matrix The matrix value used by this operation.
-     * @param column The column value used by this operation.
-     * @return The matrix column value.
-     */
+    
     static Vector3 MatrixColumn(const Matrix4 &matrix, int column) noexcept
     {
         return { matrix[column][0], matrix[column][1], matrix[column][2] };
     }
 
-    /**
-     * @brief Sets the matrix column to the value supplied by the caller.
-     * @param matrix The matrix value used by this operation.
-     * @param column The column value used by this operation.
-     * @param v The v value used by this operation.
-     */
+    
     static void SetMatrixColumn(Matrix4 &matrix, int column, const Vector4 &v) noexcept
     {
         matrix[column][0] = v.x;
@@ -464,47 +335,25 @@ namespace EditorViewGizmoMath
     }
 }
 
-/**
- * @brief Groups the im view guizmo helpers used by this file.
- */
+
 namespace ImViewGuizmo
 {
-    /**
-     * @brief Groups the gizmo math helpers used by this file.
-     */
+    
     namespace GizmoMath
     {
-        /**
-         * @brief Handles make_vec3 for this part of NeoBuild.
-         * @param x The x value used by this operation.
-         * @param y The y value used by this operation.
-         * @param z The z value used by this operation.
-         * @return The make_vec3 value.
-         */
+        
         inline EditorViewGizmoMath::Vector3 make_vec3(float x, float y, float z)
         {
             return { x, y, z };
         }
 
-        /**
-         * @brief Handles make_vec4 for this part of NeoBuild.
-         * @param x The x value used by this operation.
-         * @param y The y value used by this operation.
-         * @param z The z value used by this operation.
-         * @param w The w value used by this operation.
-         * @return The make_vec4 value.
-         */
+        
         inline EditorViewGizmoMath::Vector4 make_vec4(float x, float y, float z, float w)
         {
             return { x, y, z, w };
         }
 
-        /**
-         * @brief Handles angle axis for this part of NeoBuild.
-         * @param angle The angle value used by this operation.
-         * @param axis The axis value used by this operation.
-         * @return The angle axis value.
-         */
+        
         inline EditorViewGizmoMath::Quaternion angleAxis(
             float angle, const EditorViewGizmoMath::Vector3 &axis)
         {
@@ -514,12 +363,7 @@ namespace ImViewGuizmo
             return { std::cos(half), normal.x * sine, normal.y * sine, normal.z * sine };
         }
 
-        /**
-         * @brief Handles quat look at for this part of NeoBuild.
-         * @param direction The direction value used by this operation.
-         * @param up The up value used by this operation.
-         * @return The quat look at value.
-         */
+        
         inline EditorViewGizmoMath::Quaternion quatLookAt(
             const EditorViewGizmoMath::Vector3 &direction,
             const EditorViewGizmoMath::Vector3 &up)
@@ -527,21 +371,13 @@ namespace ImViewGuizmo
             return EditorViewGizmoMath::LookAt(direction, up);
         }
 
-        /**
-         * @brief Handles mat4_identity for this part of NeoBuild.
-         * @return The mat4_identity value.
-         */
+        
         inline EditorViewGizmoMath::Matrix4 mat4_identity()
         {
             return EditorViewGizmoMath::Identity();
         }
 
-        /**
-         * @brief Handles cross for this part of NeoBuild.
-         * @param a The a value used by this operation.
-         * @param b The b value used by this operation.
-         * @return The cross value.
-         */
+        
         inline EditorViewGizmoMath::Vector3 cross(
             const EditorViewGizmoMath::Vector3 &a,
             const EditorViewGizmoMath::Vector3 &b)
@@ -549,68 +385,40 @@ namespace ImViewGuizmo
             return EditorViewGizmoMath::Cross(a, b);
         }
 
-        /**
-         * @brief Handles dot for this part of NeoBuild.
-         * @param a The a value used by this operation.
-         * @param b The b value used by this operation.
-         * @return The dot value.
-         */
+        
         inline float dot(const EditorViewGizmoMath::Vector3 &a,
                          const EditorViewGizmoMath::Vector3 &b)
         {
             return EditorViewGizmoMath::Dot(a, b);
         }
 
-        /**
-         * @brief Handles dot for this part of NeoBuild.
-         * @param a The a value used by this operation.
-         * @param b The b value used by this operation.
-         * @return The dot value.
-         */
+        
         inline float dot(const EditorViewGizmoMath::Quaternion &a,
                          const EditorViewGizmoMath::Quaternion &b)
         {
             return a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z;
         }
 
-        /**
-         * @brief Handles length for this part of NeoBuild.
-         * @param v The v value used by this operation.
-         * @return The length value.
-         */
+        
         inline float length(const EditorViewGizmoMath::Vector3 &v)
         {
             return EditorViewGizmoMath::Length(v);
         }
 
-        /**
-         * @brief Handles length2 for this part of NeoBuild.
-         * @param v The v value used by this operation.
-         * @return The length2 value.
-         */
+        
         inline float length2(const EditorViewGizmoMath::Vector3 &v)
         {
             return EditorViewGizmoMath::LengthSquared(v);
         }
 
-        /**
-         * @brief Handles normalize for this part of NeoBuild.
-         * @param v The v value used by this operation.
-         * @return The normalize value.
-         */
+        
         inline EditorViewGizmoMath::Vector3 normalize(
             const EditorViewGizmoMath::Vector3 &v)
         {
             return EditorViewGizmoMath::Normalize(v);
         }
 
-        /**
-         * @brief Handles mix for this part of NeoBuild.
-         * @param a The a value used by this operation.
-         * @param b The b value used by this operation.
-         * @param amount The amount value used by this operation.
-         * @return The mix value.
-         */
+        
         inline EditorViewGizmoMath::Vector3 mix(
             const EditorViewGizmoMath::Vector3 &a,
             const EditorViewGizmoMath::Vector3 &b, float amount)
@@ -618,12 +426,7 @@ namespace ImViewGuizmo
             return EditorViewGizmoMath::Mix(a, b, amount);
         }
 
-        /**
-         * @brief Handles add_vv for this part of NeoBuild.
-         * @param a The a value used by this operation.
-         * @param b The b value used by this operation.
-         * @return The add_vv value.
-         */
+        
         inline EditorViewGizmoMath::Vector3 add_vv(
             const EditorViewGizmoMath::Vector3 &a,
             const EditorViewGizmoMath::Vector3 &b)
@@ -631,12 +434,7 @@ namespace ImViewGuizmo
             return EditorViewGizmoMath::Add(a, b);
         }
 
-        /**
-         * @brief Handles subtract_vv for this part of NeoBuild.
-         * @param a The a value used by this operation.
-         * @param b The b value used by this operation.
-         * @return The subtract_vv value.
-         */
+        
         inline EditorViewGizmoMath::Vector3 subtract_vv(
             const EditorViewGizmoMath::Vector3 &a,
             const EditorViewGizmoMath::Vector3 &b)
@@ -644,70 +442,42 @@ namespace ImViewGuizmo
             return EditorViewGizmoMath::Subtract(a, b);
         }
 
-        /**
-         * @brief Handles multiply_vf for this part of NeoBuild.
-         * @param v The v value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @return The multiply_vf value.
-         */
+        
         inline EditorViewGizmoMath::Vector3 multiply_vf(
             const EditorViewGizmoMath::Vector3 &v, float scale)
         {
             return EditorViewGizmoMath::Multiply(v, scale);
         }
 
-        /**
-         * @brief Handles mat4_cast for this part of NeoBuild.
-         * @param q The q value used by this operation.
-         * @return The mat4_cast value.
-         */
+        
         inline EditorViewGizmoMath::Matrix4 mat4_cast(
             const EditorViewGizmoMath::Quaternion &q)
         {
             return EditorViewGizmoMath::FromQuaternion(q);
         }
 
-        /**
-         * @brief Handles transpose for this part of NeoBuild.
-         * @param matrix The matrix value used by this operation.
-         * @return The transpose value.
-         */
+        
         inline EditorViewGizmoMath::Matrix4 transpose(
             const EditorViewGizmoMath::Matrix4 &matrix)
         {
             return EditorViewGizmoMath::Transpose(matrix);
         }
 
-        /**
-         * @brief Handles get_matrix_col for this part of NeoBuild.
-         * @param matrix The matrix value used by this operation.
-         * @param column The column value used by this operation.
-         * @return The get_matrix_col value.
-         */
+        
         inline EditorViewGizmoMath::Vector3 get_matrix_col(
             const EditorViewGizmoMath::Matrix4 &matrix, int column)
         {
             return EditorViewGizmoMath::MatrixColumn(matrix, column);
         }
 
-        /**
-         * @brief Handles set_matrix_col for this part of NeoBuild.
-         * @param matrix The matrix value used by this operation.
-         * @param column The column value used by this operation.
-         * @param value Value to set or check.
-         */
+        
         inline void set_matrix_col(EditorViewGizmoMath::Matrix4 &matrix, int column,
                                    const EditorViewGizmoMath::Vector4 &value)
         {
             EditorViewGizmoMath::SetMatrixColumn(matrix, column, value);
         }
 
-        /**
-         * @brief Handles multiply_qq for this part of NeoBuild.
-         * @param a The a value used by this operation.
-         * @param b The b value used by this operation.
-         * @return The multiply_qq value.
-         */
+        
         inline EditorViewGizmoMath::Quaternion multiply_qq(
             const EditorViewGizmoMath::Quaternion &a,
             const EditorViewGizmoMath::Quaternion &b)
@@ -715,12 +485,7 @@ namespace ImViewGuizmo
             return EditorViewGizmoMath::Multiply(a, b);
         }
 
-        /**
-         * @brief Handles multiply_qv for this part of NeoBuild.
-         * @param q The q value used by this operation.
-         * @param v The v value used by this operation.
-         * @return The multiply_qv value.
-         */
+        
         inline EditorViewGizmoMath::Vector3 multiply_qv(
             const EditorViewGizmoMath::Quaternion &q,
             const EditorViewGizmoMath::Vector3 &v)
@@ -728,12 +493,7 @@ namespace ImViewGuizmo
             return EditorViewGizmoMath::Rotate(q, v);
         }
 
-        /**
-         * @brief Handles multiply_mm for this part of NeoBuild.
-         * @param a The a value used by this operation.
-         * @param b The b value used by this operation.
-         * @return The multiply_mm value.
-         */
+        
         inline EditorViewGizmoMath::Matrix4 multiply_mm(
             const EditorViewGizmoMath::Matrix4 &a,
             const EditorViewGizmoMath::Matrix4 &b)
@@ -741,12 +501,7 @@ namespace ImViewGuizmo
             return EditorViewGizmoMath::Multiply(a, b);
         }
 
-        /**
-         * @brief Handles multiply_mv4 for this part of NeoBuild.
-         * @param matrix The matrix value used by this operation.
-         * @param v The v value used by this operation.
-         * @return The multiply_mv4 value.
-         */
+        
         inline EditorViewGizmoMath::Vector4 multiply_mv4(
             const EditorViewGizmoMath::Matrix4 &matrix,
             const EditorViewGizmoMath::Vector4 &v)
@@ -763,9 +518,7 @@ namespace ImViewGuizmo
 #define IMVIEWGUIZMO_IMPLEMENTATION
 #include <ImViewGuizmo.h>
 
-/**
- * @brief Groups the editor gizmos helpers used by this file.
- */
+
 namespace EditorGizmos
 {
     using namespace EditorViewGizmoMath;
@@ -774,11 +527,7 @@ namespace EditorGizmos
     static constexpr double BuildToGLXY = 1.0 / 1024.0;
     static constexpr double BuildToGLZ = 1.0 / 16384.0;
 
-    /**
-     * @brief Handles to gl position for this part of NeoBuild.
-     * @param position The position value used by this operation.
-     * @return The to gl position value.
-     */
+    
     static Vector3 ToGLPosition(const BuildVector3 &position) noexcept
     {
         return {
@@ -788,11 +537,7 @@ namespace EditorGizmos
         };
     }
 
-    /**
-     * @brief Handles from gl position for this part of NeoBuild.
-     * @param position The position value used by this operation.
-     * @return The from gl position value.
-     */
+    
     static BuildVector3 FromGLPosition(const Vector3 &position) noexcept
     {
         return {
@@ -802,12 +547,7 @@ namespace EditorGizmos
         };
     }
 
-    /**
-     * @brief Handles camera rotation for this part of NeoBuild.
-     * @param camera Camera state to read or update.
-     * @param aspect The aspect value used by this operation.
-     * @return The camera rotation value.
-     */
+    
     static Quaternion CameraRotation(const BuildCamera &camera, double aspect) noexcept
     {
         const double yaw = static_cast<double>(camera.angle & 2047) *
@@ -833,13 +573,7 @@ namespace EditorGizmos
         return LookAt(forwardGL, upGL);
     }
 
-    /**
-     * @brief Applies camera rotation to the current object or world.
-     * @param camera Camera state to read or update.
-     * @param positionGL The position gl value used by this operation.
-     * @param rotation The rotation value used by this operation.
-     * @param aspect The aspect value used by this operation.
-     */
+    
     static void ApplyCameraRotation(BuildCamera &camera, const Vector3 &positionGL,
                                     const Quaternion &rotation, double aspect) noexcept
     {
@@ -858,13 +592,7 @@ namespace EditorGizmos
             (horizonOffset + 1.0) * 100.0)), 0, 200);
     }
 
-    /**
-     * @brief Handles make view projection for this part of NeoBuild.
-     * @param camera Camera state to read or update.
-     * @param aspect The aspect value used by this operation.
-     * @param view The view value used by this operation.
-     * @param projection The projection value used by this operation.
-     */
+    
     static void MakeViewProjection(const BuildCamera &camera, double aspect,
                                    float *view, float *projection)
     {
@@ -904,13 +632,7 @@ namespace EditorGizmos
             (farPlane - nearPlane));
     }
 
-    /**
-     * @brief Handles make sprite matrix for this part of NeoBuild.
-     * @param world Map and world data used by this operation.
-     * @param camera Camera state to read or update.
-     * @param sprite The sprite value used by this operation.
-     * @param matrix The matrix value used by this operation.
-     */
+    
     static void MakeSpriteMatrix(const BuildWorld &world, const BuildCamera &camera,
                                  const BuildSprite &sprite, float *matrix) noexcept
     {
@@ -921,11 +643,7 @@ namespace EditorGizmos
         if (alignment == 32 || sprite.voxelAsset >= 0)
             angle = -static_cast<double>(sprite.angle & 2047) *
                 (2.0 * BuildPi / 2048.0);
-        /**
-         * @brief Handles if for this part of NeoBuild.
-         * @param alignment The alignment value used by this operation.
-         * @return The if value.
-         */
+        
         else if (alignment == 16)
             angle = -static_cast<double>(sprite.angle & 2047) *
                 (2.0 * BuildPi / 2048.0) - BuildPi * 0.5;
@@ -964,12 +682,7 @@ namespace EditorGizmos
         matrix[15] = 1.0f;
     }
 
-    /**
-     * @brief Applies sprite matrix to the current object or world.
-     * @param world Map and world data used by this operation.
-     * @param sprite The sprite value used by this operation.
-     * @param matrix The matrix value used by this operation.
-     */
+    
     static void ApplySpriteMatrix(const BuildWorld &world, BuildSprite &sprite,
                                   const float *matrix) noexcept
     {
@@ -1049,46 +762,21 @@ bool EditorGizmos::DrawView(BuildCamera &camera, ImVec2 origin, ImVec2 size)
     const Vector3 originalPosition = cameraPosition;
     const Quaternion originalRotation = rotation;
 
-    /**
-     * @brief Handles rotate position for this part of NeoBuild.
-     * @param f The f value used by this operation.
-     * @param f The f value used by this operation.
-     * @return The rotate position value.
-     */
+    
     const ImVec2 rotatePosition(origin.x + size.x - 76.0f, origin.y + 76.0f);
-    /**
-     * @brief Handles dolly position for this part of NeoBuild.
-     * @param f The f value used by this operation.
-     * @param f The f value used by this operation.
-     * @return The dolly position value.
-     */
+    
     const ImVec2 dollyPosition(origin.x + size.x - 58.0f, origin.y + 154.0f);
-    /**
-     * @brief Handles pan position for this part of NeoBuild.
-     * @param f The f value used by this operation.
-     * @param f The f value used by this operation.
-     * @return The pan position value.
-     */
+    
     const ImVec2 panPosition(origin.x + size.x - 58.0f, origin.y + 212.0f);
     const bool rotated = ImViewGuizmo::Rotate(cameraPosition, rotation, pivot, rotatePosition);
     const bool dolly = ImViewGuizmo::Dolly(cameraPosition, rotation, dollyPosition);
     const bool panned = ImViewGuizmo::Pan(cameraPosition, rotation, panPosition);
     const bool changed = rotated || dolly || panned ||
-        /**
-         * @brief Handles length squared for this part of NeoBuild.
-         * @return The length squared value.
-         */
+        
         LengthSquared(Subtract(cameraPosition, originalPosition)) > 1.0e-10f ||
         std::fabs(ImViewGuizmo::GizmoMath::dot(rotation, originalRotation) - 1.0f) > 1.0e-7f;
     if (changed)
-        /**
-         * @brief Applies camera rotation to the current object or world.
-         * @param camera Camera state to read or update.
-         * @param cameraPosition The camera position value used by this operation.
-         * @param rotation The rotation value used by this operation.
-         * @param aspect The aspect value used by this operation.
-         * @return The apply camera rotation value.
-         */
+        
         ApplyCameraRotation(camera, cameraPosition, rotation, aspect);
     return changed;
 }
@@ -1103,23 +791,9 @@ bool EditorGizmos::DrawSprite(const BuildWorld &world, const BuildCamera &camera
     float projection[16]{};
     float model[16]{};
     const double aspect = static_cast<double>(size.x) / size.y;
-    /**
-     * @brief Handles make view projection for this part of NeoBuild.
-     * @param camera Camera state to read or update.
-     * @param aspect The aspect value used by this operation.
-     * @param view The view value used by this operation.
-     * @param projection The projection value used by this operation.
-     * @return The make view projection value.
-     */
+    
     MakeViewProjection(camera, aspect, view, projection);
-    /**
-     * @brief Handles make sprite matrix for this part of NeoBuild.
-     * @param world Map and world data used by this operation.
-     * @param camera Camera state to read or update.
-     * @param sprite The sprite value used by this operation.
-     * @param model The model value used by this operation.
-     * @return The make sprite matrix value.
-     */
+    
     MakeSpriteMatrix(world, camera, sprite, model);
 
     ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
@@ -1128,11 +802,7 @@ bool EditorGizmos::DrawSprite(const BuildWorld &world, const BuildCamera &camera
 
     ImGuizmo::OPERATION gizmoOperation = ImGuizmo::TRANSLATE;
     if (operation == Operation::Rotate) gizmoOperation = ImGuizmo::ROTATE_Y;
-    /**
-     * @brief Handles if for this part of NeoBuild.
-     * @param operation The operation value used by this operation.
-     * @return The if value.
-     */
+    
     else if (operation == Operation::Scale) gizmoOperation = ImGuizmo::SCALE;
     const ImGuizmo::MODE gizmoMode = operation == Operation::Translate
         ? ImGuizmo::WORLD : ImGuizmo::LOCAL;

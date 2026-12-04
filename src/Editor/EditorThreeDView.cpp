@@ -1,6 +1,6 @@
 /**
  * @file EditorThreeDView.cpp
- * @brief Draws the map editor's 3D view and handles its camera controls.
+ * @brief Builds and draws the editor's whole-map 3D view and handles camera movement and picking.
  */
 #include "EditorUi.h"
 #include "EditorGizmos.h"
@@ -14,9 +14,7 @@
 
 static constexpr double EditorThreeDPi = 3.14159265358979323846;
 
-/**
- * @brief Stores or manages the editor three d view utilities data used by this part of the project.
- */
+
 class EditorThreeDViewUtilities final
 {
 public:
@@ -40,10 +38,7 @@ void EditorUi::SetThreeDMode(bool enabled)
 {
     threeDMode_ = enabled;
     if (threeDMode_ && !threeDViewInitialized_)
-        /**
-         * @brief Handles initialize three d view for this part of NeoBuild.
-         * @return The initialize three d view value.
-         */
+        
         InitializeThreeDView();
 }
 
@@ -123,9 +118,7 @@ bool EditorUi::ProjectThreeDLine(double x1, double y1, double z1,
     const double cosinePitch = std::cos(pitch);
     const double sinePitch = std::sin(pitch);
 
-    /**
-     * @brief Stores or manages the camera point data used by this part of the project.
-     */
+    
     struct CameraPoint
     {
         double right = 0.0;
@@ -208,80 +201,39 @@ void EditorUi::DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size)
     const auto drawGridLine = [&](const BuildVector2 &start, const BuildVector2 &end, bool major)
     {
         const ImU32 color = major ? IM_COL32(105, 120, 140, 150) :
-            /**
-             * @brief Handles im_col32 for this part of NeoBuild.
-             * @return The im_col32 value.
-             */
+            
             IM_COL32(65, 78, 96, 90);
         const float thickness = major ? 1.4f : 1.0f;
         ImVec2 screenA;
         ImVec2 screenB;
         if (ProjectThreeDLine(start.x, start.y, threeDGridZ_,
             end.x, end.y, threeDGridZ_, origin, size, screenA, screenB))
-            /**
-             * @brief Handles add line for this part of NeoBuild.
-             * @param screenA The screen a value used by this operation.
-             * @param screenB The screen b value used by this operation.
-             * @param color The color value used by this operation.
-             * @param thickness The thickness value used by this operation.
-             * @return The add line value.
-             */
+            
             drawList->AddLine(screenA, screenB, color, thickness);
     };
 
     for (double x = left; x <= right; x += spacing)
     {
         const bool major = std::fabs(std::fmod(std::fabs(x), spacing * 8.0)) < 0.5;
-        /**
-         * @brief Handles draw grid line for this part of NeoBuild.
-         * @param major The major value used by this operation.
-         * @return The draw grid line value.
-         */
+        
         drawGridLine({ x, top }, { x, bottom }, major);
     }
     for (double y = top; y <= bottom; y += spacing)
     {
         const bool major = std::fabs(std::fmod(std::fabs(y), spacing * 8.0)) < 0.5;
-        /**
-         * @brief Handles draw grid line for this part of NeoBuild.
-         * @param major The major value used by this operation.
-         * @return The draw grid line value.
-         */
+        
         drawGridLine({ left, y }, { right, y }, major);
     }
 
-    /**
-     * @brief Handles center for this part of NeoBuild.
-     * @param f The f value used by this operation.
-     * @param f The f value used by this operation.
-     * @return The center value.
-     */
+    
     const ImVec2 center(origin.x + size.x * 0.5f, origin.y + size.y * 0.5f);
-    /**
-     * @brief Handles add line for this part of NeoBuild.
-     * @param f The f value used by this operation.
-     * @return The add line value.
-     */
+    
     drawList->AddLine(ImVec2(center.x - 7.0f, center.y),
-        /**
-         * @brief Handles im vec2 for this part of NeoBuild.
-         * @param f The f value used by this operation.
-         * @param y The y value used by this operation.
-         * @return The im vec2 value.
-         */
+        
         ImVec2(center.x + 7.0f, center.y), IM_COL32(255, 220, 90, 255), 1.5f);
-    /**
-     * @brief Handles add line for this part of NeoBuild.
-     * @param f The f value used by this operation.
-     * @return The add line value.
-     */
+    
     drawList->AddLine(ImVec2(center.x, center.y - 7.0f),
-        /**
-         * @brief Handles im vec2 for this part of NeoBuild.
-         * @param x The x value used by this operation.
-         * @param f The f value used by this operation.
-         * @return The im vec2 value.
-         */
+        
         ImVec2(center.x, center.y + 7.0f), IM_COL32(255, 220, 90, 255), 1.5f);
 }
 
@@ -319,19 +271,13 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
                     if (!gizmoEditStarted_)
                     {
                         sprite = original;
-                        /**
-                         * @brief Starts edit.
-                         * @return The begin edit value.
-                         */
+                        
                         doc_.BeginEdit();
                         gizmoEditStarted_ = true;
                     }
                     sprite = edited;
                     sprite.sector = static_cast<std::int16_t>(sector);
-                    /**
-                     * @brief Handles mark modified for this part of NeoBuild.
-                     * @return The mark modified value.
-                     */
+                    
                     doc_.MarkModified();
                 } else
                 {
@@ -390,10 +336,7 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
         return;
     if (tool_ == Tool::DrawSector)
     {
-        /**
-         * @brief Handles post for this part of NeoBuild.
-         * @return The post value.
-         */
+        
         Post("Sector drawing is available in 2D mode");
         return;
     }
@@ -428,17 +371,11 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
     {
         if (!hit.hit || hit.type != BuildRayHit::Type::Floor)
         {
-            /**
-             * @brief Handles post for this part of NeoBuild.
-             * @return The post value.
-             */
+            
             Post("Place sprites on a visible floor");
             return;
         }
-        /**
-         * @brief Starts edit.
-         * @return The begin edit value.
-         */
+        
         doc_.BeginEdit();
         const std::int32_t sprite = doc_.AddSprite(
             static_cast<std::int32_t>(std::lround(hit.position.x)),
@@ -447,20 +384,11 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
         if (sprite < 0) doc_.DiscardEdit();
         else
         {
-            /**
-             * @brief Handles world for this part of NeoBuild.
-             * @return The world value.
-             */
+            
             doc_.World().sprites[static_cast<std::size_t>(sprite)].position.z = hit.position.z;
-            /**
-             * @brief Handles mark modified for this part of NeoBuild.
-             * @return The mark modified value.
-             */
+            
             doc_.MarkModified();
-            /**
-             * @brief Handles post for this part of NeoBuild.
-             * @return The post value.
-             */
+            
             Post("Created sprite " + std::to_string(sprite));
         }
         return;
@@ -470,30 +398,17 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
         if (!hit.hit || hit.sector < 0 ||
             (hit.type != BuildRayHit::Type::Floor && hit.type != BuildRayHit::Type::Ceiling))
         {
-            /**
-             * @brief Handles post for this part of NeoBuild.
-             * @return The post value.
-             */
+            
             Post("Set the player start on a visible sector surface");
             return;
         }
-        /**
-         * @brief Starts edit.
-         * @return The begin edit value.
-         */
+        
         doc_.BeginEdit();
-        /**
-         * @brief Sets the player start to the value supplied by the caller.
-         * @param playerAngle_ The player angle_ value used by this operation.
-         * @return The set player start value.
-         */
+        
         doc_.SetPlayerStart(
             static_cast<std::int32_t>(std::lround(hit.position.x)),
             static_cast<std::int32_t>(std::lround(hit.position.y)), playerAngle_);
-        /**
-         * @brief Handles mark modified for this part of NeoBuild.
-         * @return The mark modified value.
-         */
+        
         doc_.MarkModified();
         return;
     }
@@ -502,17 +417,10 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
     if (!hit.hit) return;
     if (hit.sprite >= 0)
     {
-        /**
-         * @brief Handles insert for this part of NeoBuild.
-         * @param sprite The sprite value used by this operation.
-         * @return The insert value.
-         */
+        
         selection.sprites.insert(hit.sprite);
         selection.sector = hit.sector;
-    /**
-     * @brief Handles if for this part of NeoBuild.
-     * @return The if value.
-     */
+    
     } else if (hit.wall >= 0)
     {
         selection.wall = hit.wall;

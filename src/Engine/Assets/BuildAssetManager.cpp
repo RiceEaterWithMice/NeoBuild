@@ -1,6 +1,6 @@
 /**
  * @file BuildAssetManager.cpp
- * @brief Loads and tracks the game assets used by the shared engine.
+ * @brief Loads game tables and tile image data into the shared asset store.
  */
 #include "BuildAssetManager.h"
 #include "BuildPaletteManager.h"
@@ -13,9 +13,7 @@
 #include <cstring>
 #include <limits>
 
-/**
- * @brief Stores or manages the build tables reader data used by this part of the project.
- */
+
 class BuildTablesReader final
 {
 public:
@@ -75,20 +73,12 @@ bool BuildAssetManager::LoadTables(const std::filesystem::path &path)
                     std::min<std::size_t>(63, (value * (shade + 1)) / 16));
 
         if (imports_->palette)
-            /**
-             * @brief Sets the brightness to the value supplied by the caller.
-             * @param brightnessLevel The brightness level value used by this operation.
-             * @return The set brightness value.
-             */
+            
             imports_->palette->SetBrightness(world.brightnessLevel);
         return false;
     }
 
-    /**
-     * @brief Handles reader for this part of NeoBuild.
-     * @param data Data buffer used by this operation.
-     * @return The reader value.
-     */
+    
     BuildTablesReader reader(data);
     auto sineTable = world.sineTable;
     auto radarAngles = world.radarAngles;
@@ -99,20 +89,11 @@ bool BuildAssetManager::LoadTables(const std::filesystem::path &path)
     for (std::int16_t &value : sineTable)
         if (!reader.ReadInt16(value)) return false;
     if (!reader.ReadBytes(radarAngles.data(), radarAngles.size()) ||
-        /**
-         * @brief Handles read bytes for this part of NeoBuild.
-         * @return The read bytes value.
-         */
+        
         !reader.ReadBytes(textFont.data(), textFont.size()) ||
-        /**
-         * @brief Handles read bytes for this part of NeoBuild.
-         * @return The read bytes value.
-         */
+        
         !reader.ReadBytes(smallTextFont.data(), smallTextFont.size()) ||
-        /**
-         * @brief Handles read bytes for this part of NeoBuild.
-         * @return The read bytes value.
-         */
+        
         !reader.ReadBytes(brightnessTable.data(), brightnessTable.size()))
         return false;
 
@@ -122,11 +103,7 @@ bool BuildAssetManager::LoadTables(const std::filesystem::path &path)
     world.smallTextFont = smallTextFont;
     world.brightnessTable = brightnessTable;
     if (imports_->palette)
-        /**
-         * @brief Sets the brightness to the value supplied by the caller.
-         * @param brightnessLevel The brightness level value used by this operation.
-         * @return The set brightness value.
-         */
+        
         imports_->palette->SetBrightness(world.brightnessLevel);
     return true;
 }
@@ -154,21 +131,14 @@ bool BuildAssetManager::StoreTile(std::size_t tileIndex, BuildTile tile)
     }
 
     if (tileIndex >= imports_->world->tiles.size())
-        /**
-         * @brief Handles resize for this part of NeoBuild.
-         * @return The resize value.
-         */
+        
         imports_->world->tiles.resize(tileIndex + 1);
     imports_->world->tiles[tileIndex] = std::move(tile);
     ++imports_->world->resourceRevision;
     return true;
 }
 
-/**
- * @brief Returns the ART tile at the supplied index.
- * @param tileIndex Index of the ART tile.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
+
 const BuildTile *BuildAssetManager::GetTile(std::size_t tileIndex) const noexcept
 {
     if (!imports_ || !imports_->world || tileIndex >= imports_->world->tiles.size()) return nullptr;
@@ -189,10 +159,7 @@ bool BuildAssetManager::CopyTileRegion(std::size_t sourceTile, std::int32_t sour
     if (source.width == 0 || source.height == 0 || destination.width == 0 ||
         destination.height == 0 || source.pixels.size() !=
         static_cast<std::uint64_t>(source.width) * source.height ||
-        /**
-         * @brief Handles size for this part of NeoBuild.
-         * @return The size value.
-         */
+        
         destination.pixels.size() != static_cast<std::uint64_t>(destination.width) * destination.height)
         return false;
 
@@ -232,17 +199,11 @@ bool BuildAssetManager::RotateSquareTile(std::size_t tileIndex)
         return false;
     BuildTile &tile = imports_->world->tiles[tileIndex];
     if (tile.width == 0 || tile.width != tile.height ||
-        /**
-         * @brief Handles size for this part of NeoBuild.
-         * @return The size value.
-         */
+        
         tile.pixels.size() != static_cast<std::uint64_t>(tile.width) * tile.height)
         return false;
 
-    /**
-     * @brief Handles rotated for this part of NeoBuild.
-     * @return The rotated value.
-     */
+    
     std::vector<std::uint8_t> rotated(tile.pixels.size());
     for (std::uint32_t x = 0; x < tile.width; ++x)
         for (std::uint32_t y = 0; y < tile.height; ++y)
@@ -257,10 +218,7 @@ void BuildAssetManager::Clear() noexcept
 {
     if (imports_ && imports_->world)
     {
-        /**
-         * @brief Handles clear for this part of NeoBuild.
-         * @return The clear value.
-         */
+        
         imports_->world->tiles.clear();
         ++imports_->world->resourceRevision;
     }
