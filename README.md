@@ -45,7 +45,7 @@ The Duke3D code is an independently written implementation that uses the engine 
 Important current limitations include:
 
 - The `DUKE3D.SCRIPT` runtime is a NeoBuild-specific event language, not the original CON language or full `GAME.CON`/`USER.CON` execution environment.
-- Player physics is being completed in staged slices: horizontal momentum and normal vertical jump/fall are merged; collision and geometry are in progress. Weapons, special traversal, world interactions, actors, bosses, HUD and audio still contain approximations or missing behavior.
+- Player physics is being completed in staged slices: Parts 1A/1B are merged; Part 1C collision/geometry is in draft PR #34; Part 1D swimming, scuba, jetpack and crouch behavior is in stacked draft PR [#37](https://github.com/RiceEaterWithMice/NeoBuild/pull/37). Fall reactions, knockback, complete movement locks and the DMO simulation bridge remain follow-up work. Weapons, world interactions, actors, bosses, HUD and audio still contain approximations or missing behavior.
 - The OpenGL renderer has not been proven pixel-identical to the original BUILD renderer.
 - The engine-owned DMO service has removed the custom `.D3D` replay format, but the supplied shareware 1.0/1.1 `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` use an earlier format that is not yet supported by the current codec.
 - Original save-game and multiplayer compatibility are not established.
