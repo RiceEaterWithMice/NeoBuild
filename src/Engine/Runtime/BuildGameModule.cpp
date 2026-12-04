@@ -142,6 +142,7 @@ bool BuildGameModule::Load(const std::filesystem::path &path,
     gameImports_.network = imports.network;
     gameImports_.console = imports.console;
     gameImports_.demos = imports.demos;
+    gameImports_.animations = imports.animations;
 
     game_ = exports_->CreateGame();
     if (!game_)

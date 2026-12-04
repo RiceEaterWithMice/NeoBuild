@@ -27,6 +27,7 @@
 #include "../Systems/BuildConsole.h"
 #include "../Systems/BuildDebugOverlay.h"
 #include "../Systems/BuildDemoSystem.h"
+#include "../Systems/BuildAnmPlayer.h"
 
 #include <memory>
 #include <vector>
@@ -84,6 +85,7 @@ private:
     std::unique_ptr<BuildNetwork> network_;
     BuildDebugOverlay debugOverlay_;
     BuildDemoSystem demos_;
+    BuildAnmPlayer animations_;
 
     BuildEngineImports imports_;
     BuildEngineExports exports_;
