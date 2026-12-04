@@ -17,30 +17,37 @@ boundary or planning a commercial release.
 - First-person movement, looking, jumping and engine collision checks.
 - Crosshair, configured weapon view tiles, player information and automap.
 
-### Player physics parity work — Part 1A in progress
+### Player physics parity work — Parts 1A through 1D
 
-- The feature branch `parity/duke3d-player-physics-01-horizontal-momentum`
-  adds source-referenced horizontal momentum, a 30 Hz update clock,
-  run/walk thrust, fixed-point friction and drift after input release.
-- Grounded crouch and underwater friction changes are included. Native
-  lotag 2 is underwater; lotag 1 remains shallow water. Run/always-run uses
-  the original OR behavior.
-- Movement collision uses radius 164 for ClipMove and radius 128 for the final
-  PushMove. Shallow-water lotag 1 currently selects the short `4 << 8`
-  ClipMove floor clearance; normal/underwater sectors use `20 << 8`.
-  Sprite-bridge detection and the source's near-surface test remain open.
-- The Atomic v1.5 `RUNNINGSPEED 53200` setting is currently a reference
-  constant; edition-specific CON configuration is still needed.
-- Tests cover acceleration, diagonal input, coasting/friction, focus loss,
-  Run behavior, native water tags and 30/60 FPS consistency. CI discovered
-  and prompted correction of a legacy test that advanced only half a player
-  physics tic after teleport.
-- Later source changes added the shallow-water and PushMove parameters.
-  Exact-head CI for the latest branch head is pending; do not describe this
-  branch as validated or merged yet.
-- Vertical/jump/gravity, sprite bridges, step-up, slopes, water transitions,
-  ladders, knockback, shrink damping and DMO input remain incomplete. See
-  `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md`.
+- Part 1A horizontal momentum and Part 1B normal vertical jump/fall are merged
+  into `main`.
+- Part 1C collision/geometry is in draft PR #34 on
+  `parity/duke3d-player-physics-03-collision-geometry`.
+- Part 1D special traversal is implemented in stacked draft PR #37 on
+  `parity/duke3d-player-physics-04-special-traversal`. It is based on PR #34
+  and must not merge before its parent.
+- Native lotag 2 uses the Atomic water impulses, release damping, no-gravity
+  path and source floor/ceiling limits. Scuba supply drains only while the
+  player is in native underwater sectors. Air supply lasts 15×26 player tics
+  and drowning damage is applied once per eight tics after that supply is
+  exhausted; leaving water restores the timer.
+- Jetpack startup uses the 11-tic ramp and separate vertical controls.
+  Crouching moves the player position down by 11 BUILD units per normal tic;
+  collision radius and player sprite height remain unchanged.
+- The optional ladder profile is a NeoBuild `DUKE3D.TRAVERSAL` extension.
+  The reviewed Atomic v1.5 `PLAYER.C` does not contain equivalent ladder
+  movement. Do not present it as original-game behavior.
+- Player save state is format version 8. The reader still accepts version 7
+  saves, but neither version is compatible with the original Duke3D save
+  format.
+- Tests cover horizontal momentum, vertical movement, geometry, water/scuba,
+  drowning timing, jetpack startup/controls, crouch geometry and traversal
+  save/load state. The exact current PR heads still require fresh platform CI;
+  no local build/CTest was run for Part 1D.
+- Part 1E is the next separate increment: original fall-damage thresholds,
+  quick-kill, knockback from hostile floor sprites, movement locks, and
+  death/respawn validation. DMO's 26 Hz movement bridge remains a separate
+  follow-up.
 
 
 ### Milestone 0.3.0 – gameplay event scripts
@@ -61,7 +68,7 @@ boundary or planning a commercial release.
 
 - F5 writes a quick save and F9 loads it from `Saves/QUICK.SAV` below the game
   content directory.
-- Version 7 save files record the map identity, camera, player state, sector
+- Version 8 save files record the map identity, camera, player state, sector
   heights, moving wall positions, map sprites, actor state, pickup count,
   active sector and wall movement, hazard cooldowns, breakable object state,
   used switches, keycards, lives, score, episode statistics and script variables.
