@@ -396,6 +396,70 @@ void EditorUi::DrawViewport()
     ImGui::SetNextWindowSize(ImVec2(1100.0f, 720.0f), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Map view"))
     {
+        const ImU32 activeTop = IM_COL32(58, 132, 184, 255);
+        const ImU32 activeBottom = IM_COL32(31, 75, 112, 255);
+        const ImU32 idleTop = IM_COL32(72, 77, 87, 255);
+        const ImU32 idleBottom = IM_COL32(44, 48, 56, 255);
+        const ImU32 textColor = IM_COL32(245, 247, 250, 255);
+
+        ImGui::BeginGroup();
+        if (ImGui::ColoredButtonV1("2D", ImVec2(42.0f, 24.0f), textColor,
+            threeDMode_ ? idleTop : activeTop, threeDMode_ ? idleBottom : activeBottom))
+            SetThreeDMode(false);
+        ImGui::SameLine();
+        if (ImGui::ColoredButtonV1("3D", ImVec2(42.0f, 24.0f), textColor,
+            threeDMode_ ? activeTop : idleTop, threeDMode_ ? activeBottom : idleBottom))
+            SetThreeDMode(true);
+        ImGui::SameLine();
+
+        const struct { const char *label; Tool tool; } tools[] = {
+            {"Select", Tool::Select}, {"Sector", Tool::DrawSector},
+            {"Sprite", Tool::AddSprite}, {"Start", Tool::PlayerStart}
+        };
+        for (const auto &entry : tools)
+        {
+            const bool active = tool_ == entry.tool;
+            if (ImGui::ColoredButtonV1(entry.label, ImVec2(62.0f, 24.0f), textColor,
+                active ? activeTop : idleTop, active ? activeBottom : idleBottom))
+                SetTool(entry.tool);
+            ImGui::SameLine();
+        }
+
+        if (threeDMode_)
+        {
+            const char *modeLabels[] = { "Move##gizmo", "Rotate##gizmo", "Scale##gizmo" };
+            for (int mode = 0; mode < 3; ++mode)
+            {
+                const bool active = threeDGizmoOperation_ == mode;
+                if (ImGui::ColoredButtonV1(modeLabels[mode], ImVec2(64.0f, 24.0f),
+                    textColor, active ? activeTop : idleTop, active ? activeBottom : idleBottom))
+                    threeDGizmoOperation_ = mode;
+                ImGui::SameLine();
+            }
+
+            ImGui::SetNextItemWidth(88.0f);
+            ImGui::DragScalar("Near", ImGuiDataType_Double, &editorCamera3D_.nearClipPlane,
+                0.01f, nullptr, nullptr, "%.3f");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(104.0f);
+            ImGui::DragScalar("Far", ImGuiDataType_Double, &editorCamera3D_.farClipPlane,
+                16.0f, nullptr, nullptr, "%.1f");
+            editorCamera3D_.nearClipPlane =
+                std::clamp(editorCamera3D_.nearClipPlane, 0.001, 1000.0);
+            editorCamera3D_.farClipPlane = std::clamp(editorCamera3D_.farClipPlane,
+                editorCamera3D_.nearClipPlane + 1.0, 10000000.0);
+        } else
+        {
+            ImGui::Checkbox("Snap", &snap_);
+            ImGui::SameLine();
+        }
+
+        ImGui::SetNextItemWidth(90.0f);
+        ImGui::InputInt("Grid", &grid_, 0, 0);
+        grid_ = std::clamp(grid_, 1, 8192);
+        ImGui::EndGroup();
+        ImGui::Separator();
+
         const ImVec2 origin = ImGui::GetCursorScreenPos();
         ImVec2 size = ImGui::GetContentRegionAvail();
         size.x = std::max(size.x, 16.0f);
@@ -425,16 +489,14 @@ void EditorUi::DrawViewport()
             }
         }
 
-        ImGui::InvisibleButton("canvas", size,
-            ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight |
-            ImGuiButtonFlags_MouseButtonMiddle);
+        ImGui::Dummy(size);
         const bool hovered = ImGui::IsItemHovered();
         ImDrawList *drawList = ImGui::GetWindowDrawList();
         drawList->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), true);
         if (threeDMode_)
         {
-            HandleThreeDViewportInput(origin, size, hovered);
             DrawThreeDGrid(drawList, origin, size);
+            HandleThreeDViewportInput(origin, size, hovered);
         } else
         {
             HandleViewportInput(origin, size, hovered);
@@ -442,40 +504,16 @@ void EditorUi::DrawViewport()
         }
         drawList->PopClipRect();
 
-        ImGui::SetCursorScreenPos(ImVec2(origin.x + 8.0f, origin.y + 8.0f));
-        ImGui::BeginGroup();
-        if (ImGui::Button("2D")) SetThreeDMode(false);
-        ImGui::SameLine();
-        if (ImGui::Button("3D")) SetThreeDMode(true);
-        ImGui::SameLine();
-        const struct { const char *label; Tool tool; } tools[] = {
-            {"Select", Tool::Select}, {"Sector", Tool::DrawSector},
-            {"Sprite", Tool::AddSprite}, {"Start", Tool::PlayerStart}};
-        for (const auto &entry : tools)
-        {
-            const bool active = tool_ == entry.tool;
-            if (active) ImGui::PushStyleColor(ImGuiCol_Button,
-                ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-            if (ImGui::Button(entry.label)) SetTool(entry.tool);
-            if (active) ImGui::PopStyleColor();
-            ImGui::SameLine();
-        }
-        ImGui::Checkbox("Snap", &snap_);
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(90.0f);
-        ImGui::InputInt("Grid", &grid_, 0, 0);
-        grid_ = std::clamp(grid_, 1, 8192);
-        ImGui::EndGroup();
-
-        char status[224];
+        char status[280];
         if (threeDMode_)
         {
             std::snprintf(status, sizeof status,
-                "3D  x %d  y %d  z %d  angle %d  sector %d  | WASD move, right-drag look, Q/E height, click to edit",
+                "3D  x %d  y %d  z %d  angle %d  sector %d  clip %.3f..%.1f  | WASD move, right-drag look, Q/E height",
                 static_cast<int>(std::lround(editorCamera3D_.position.x)),
                 static_cast<int>(std::lround(editorCamera3D_.position.y)),
                 static_cast<int>(std::lround(editorCamera3D_.position.z)),
-                editorCamera3D_.angle, editorCamera3D_.sector);
+                editorCamera3D_.angle, editorCamera3D_.sector,
+                editorCamera3D_.nearClipPlane, editorCamera3D_.farClipPlane);
             drawList->AddText(ImVec2(origin.x + 8.0f,
                 origin.y + size.y - ImGui::GetTextLineHeight() - 6.0f),
                 Color(210, 215, 225), status);
@@ -546,8 +584,8 @@ void EditorUi::HandleViewportInput(ImVec2 origin, ImVec2 size, bool hovered)
         centerY_ = mapY - (mapY - centerY_) * zoom_ / newZoom;
         zoom_ = newZoom;
     }
-    if (ImGui::IsItemActive() && (ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0.0f) ||
-                                  (ImGui::IsMouseDragging(ImGuiMouseButton_Right, 0.0f) && tool_ != Tool::DrawSector)))
+    if (hovered && (ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0.0f) ||
+                    (ImGui::IsMouseDragging(ImGuiMouseButton_Right, 0.0f) && tool_ != Tool::DrawSector)))
     {
         centerX_ -= static_cast<double>(io.MouseDelta.x) / zoom_;
         centerY_ -= static_cast<double>(io.MouseDelta.y) / zoom_;

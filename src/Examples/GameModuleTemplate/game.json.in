@@ -2,7 +2,7 @@
     "id": "my-build-game",
     "name": "My BUILD Game",
     "version": "1.0.0",
-    "apiVersion": 7,
+    "apiVersion": 8,
     "module": "MyBuildGame@CMAKE_SHARED_LIBRARY_SUFFIX@",
     "contentDirectory": "Data"
 }

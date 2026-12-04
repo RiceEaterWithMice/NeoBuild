@@ -91,6 +91,8 @@ The published KVX format description specifies that the low six bits of each sla
 
 The public engine API is C++17 and uses fixed-width integer types for serialized map records. The game-facing SDK uses `BuildGameImports`, not the complete host `BuildEngineImports` table. The legacy `BUILD.H` global arrays and C function surface are intentionally not part of this project. C++ sources contain no anonymous namespace blocks and no `extern "C"` compatibility exports.
 
+The current shared engine import API is version 6 and the game-module SDK is version 8. The versions were advanced when `BuildCamera` gained near/far clip-plane settings, because the camera is stored inside the public world data shared with game modules. Modules must be rebuilt against the matching headers and manifests.
+
 The core target does not depend on OpenGL. `BUILD_ENGINE_ENABLE_OPENGL_RENDERER=ON` adds the optional OpenGL 3.3 core backend, which loads its entry points through the vendored glad loader (`BuildEngineGlad`) and links `OpenGL::GL` for headers; `OpenGL::GLU` is linked when available for multi-contour tessellation. Without GLU, nested holes are not supported by the fallback triangulator.
 
 
@@ -114,7 +116,7 @@ The ABI is intentionally a C++ ABI after the single C-linkage bootstrap symbol. 
 
 ### Editor
 
-`Editor/` holds `EditorDocument` (editing logic on `BuildWorld`), `EditorUi` (ImGui front end) and `EditorMain.cpp` (SDL2/OpenGL host). The editor links the shared `BuildEngineRuntime` library rather than compiling a private copy of engine services. It creates the OpenGL context before initializing the engine so the editor can use the same renderer and geometry services as the game host. The dockspace keeps the map view, tile browser and inspector independently dockable; a bottom Output panel groups Messages with a Console tab backed by the engine's `BuildConsole`. Game resources can be selected from the missing-resource prompt or passed with `--game <folder>`. The editor does not load a game module. Its 3D view reuses the runtime renderer and geometry ray casting for navigation and selection; map creation tools remain available in the 2D view.
+`Editor/` holds `EditorDocument` (editing logic on `BuildWorld`), `EditorUi` (ImGui front end) and `EditorMain.cpp` (SDL2/OpenGL host). The editor links the shared `BuildEngineRuntime` library rather than compiling a private copy of engine services. It creates the OpenGL context before initializing the engine so the editor can use the same renderer and geometry services as the game host. The dockspace keeps the map view, tile browser and inspector independently dockable; a bottom Output panel groups Messages with a Console tab backed by the engine's `BuildConsole`. Game resources can be selected from the missing-resource prompt or passed with `--game <folder>`. The editor does not load a game module. Its 3D view reuses the runtime renderer and geometry ray casting for navigation and selection. ImGuizmo manipulates a selected placed sprite, while ImViewGuizmo controls the view orientation; the renderer uses the camera's near/far clip range. Map creation tools remain available in the 2D view.
 
 ### KenBuild game module
 

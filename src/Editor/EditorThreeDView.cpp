@@ -1,9 +1,192 @@
 #include "EditorUi.h"
+#include "EditorGizmos.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <limits>
 
 static constexpr double EditorThreeDPi = 3.14159265358979323846;
+
+class EditorThreeDViewUtilities final
+{
+public:
+    static double DistanceSquaredToSegment(const BuildVector2 &point,
+                                            const BuildVector2 &start,
+                                            const BuildVector2 &end) noexcept
+    {
+        const double dx = end.x - start.x;
+        const double dy = end.y - start.y;
+        const double lengthSquared = dx * dx + dy * dy;
+        const double amount = lengthSquared > 1.0e-9
+            ? std::clamp(((point.x - start.x) * dx + (point.y - start.y) * dy) /
+                lengthSquared, 0.0, 1.0) : 0.0;
+        const double nearestX = start.x + dx * amount;
+        const double nearestY = start.y + dy * amount;
+        const double deltaX = point.x - nearestX;
+        const double deltaY = point.y - nearestY;
+        return deltaX * deltaX + deltaY * deltaY;
+    }
+
+    static bool FindInteriorPoint(const BuildWorld &world, BuildGeometry &geometry,
+                                  std::int32_t sectorIndex, BuildVector2 &result,
+                                  double &clearanceSquared)
+    {
+        if (sectorIndex < 0 || static_cast<std::size_t>(sectorIndex) >= world.sectors.size())
+            return false;
+        const BuildSector &sector = world.sectors[static_cast<std::size_t>(sectorIndex)];
+        const std::uint64_t end = static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount;
+        if (sector.wallCount < 3 || end > world.walls.size()) return false;
+
+        double minX = world.walls[sector.firstWall].x;
+        double maxX = minX;
+        double minY = world.walls[sector.firstWall].y;
+        double maxY = minY;
+        for (std::uint64_t index = sector.firstWall; index < end; ++index)
+        {
+            const BuildWall &wall = world.walls[static_cast<std::size_t>(index)];
+            minX = std::min(minX, static_cast<double>(wall.x));
+            maxX = std::max(maxX, static_cast<double>(wall.x));
+            minY = std::min(minY, static_cast<double>(wall.y));
+            maxY = std::max(maxY, static_cast<double>(wall.y));
+        }
+        if (maxX - minX < 1.0 || maxY - minY < 1.0) return false;
+
+        bool found = false;
+        clearanceSquared = -1.0;
+
+        BuildVector2 vertexAverage{};
+        for (std::uint64_t index = sector.firstWall; index < end; ++index)
+        {
+            const BuildWall &wall = world.walls[static_cast<std::size_t>(index)];
+            vertexAverage.x += wall.x;
+            vertexAverage.y += wall.y;
+        }
+        vertexAverage.x /= static_cast<double>(sector.wallCount);
+        vertexAverage.y /= static_cast<double>(sector.wallCount);
+        if (geometry.IsInsideSector(sectorIndex, vertexAverage))
+        {
+            result = vertexAverage;
+            found = true;
+            clearanceSquared = 0.0;
+        }
+
+        const BuildWall &firstWall = world.walls[sector.firstWall];
+        for (std::uint64_t index = sector.firstWall + 1; index + 1 < end; ++index)
+        {
+            const BuildWall &secondWall = world.walls[static_cast<std::size_t>(index)];
+            const BuildWall &thirdWall = world.walls[static_cast<std::size_t>(index + 1)];
+            const BuildVector2 triangleCenter{
+                (static_cast<double>(firstWall.x) + secondWall.x + thirdWall.x) / 3.0,
+                (static_cast<double>(firstWall.y) + secondWall.y + thirdWall.y) / 3.0
+            };
+            if (geometry.IsInsideSector(sectorIndex, triangleCenter) && !found)
+            {
+                result = triangleCenter;
+                found = true;
+                clearanceSquared = 0.0;
+            }
+        }
+
+        constexpr int SampleCount = 72;
+        for (int y = 1; y < SampleCount; ++y)
+        {
+            for (int x = 1; x < SampleCount; ++x)
+            {
+                const BuildVector2 candidate{
+                    minX + (maxX - minX) * static_cast<double>(x) / SampleCount,
+                    minY + (maxY - minY) * static_cast<double>(y) / SampleCount
+                };
+                if (!geometry.IsInsideSector(sectorIndex, candidate)) continue;
+
+                double nearestWallSquared = std::numeric_limits<double>::max();
+                for (std::uint64_t wallIndex = sector.firstWall; wallIndex < end; ++wallIndex)
+                {
+                    const BuildWall &wall = world.walls[static_cast<std::size_t>(wallIndex)];
+                    if (wall.point2 >= world.walls.size()) continue;
+                    const BuildWall &next = world.walls[wall.point2];
+                    nearestWallSquared = std::min(nearestWallSquared,
+                        DistanceSquaredToSegment(candidate,
+                            { static_cast<double>(wall.x), static_cast<double>(wall.y) },
+                            { static_cast<double>(next.x), static_cast<double>(next.y) }));
+                }
+                if (nearestWallSquared > clearanceSquared)
+                {
+                    clearanceSquared = nearestWallSquared;
+                    result = candidate;
+                    found = true;
+                }
+            }
+        }
+        return found;
+    }
+
+    static bool FindBestInteriorPoint(const BuildWorld &world, BuildGeometry &geometry,
+                                      std::int32_t &sector, BuildVector2 &position)
+    {
+        double bestClearanceSquared = -1.0;
+        bool found = false;
+        for (std::size_t index = 0; index < world.sectors.size(); ++index)
+        {
+            BuildVector2 candidate;
+            double clearanceSquared = 0.0;
+            if (!FindInteriorPoint(world, geometry, static_cast<std::int32_t>(index),
+                                   candidate, clearanceSquared))
+                continue;
+            if (!found || clearanceSquared > bestClearanceSquared)
+            {
+                found = true;
+                bestClearanceSquared = clearanceSquared;
+                sector = static_cast<std::int32_t>(index);
+                position = candidate;
+            }
+        }
+        return found;
+    }
+
+    static bool ClampCameraHeight(BuildGeometry &geometry, BuildCamera &camera) noexcept
+    {
+        const std::int32_t sector = geometry.FindSector(
+            { camera.position.x, camera.position.y }, camera.sector);
+        if (sector < 0) return false;
+        camera.sector = sector;
+        const double ceiling = geometry.GetCeilingZ(
+            sector, camera.position.x, camera.position.y);
+        const double floor = geometry.GetFloorZ(
+            sector, camera.position.x, camera.position.y);
+        constexpr double Clearance = 128.0;
+        if (floor - ceiling <= Clearance * 2.0)
+            camera.position.z = (ceiling + floor) * 0.5;
+        else
+            camera.position.z = std::clamp(camera.position.z,
+                ceiling + Clearance, floor - Clearance);
+        return true;
+    }
+
+    static bool ConstrainCameraMove(BuildGeometry &geometry, const BuildCamera &start,
+                                    BuildCamera &candidate) noexcept
+    {
+        const std::int32_t startSector = geometry.FindSector(
+            { start.position.x, start.position.y }, start.sector);
+        if (startSector < 0) return false;
+
+        const BuildVector2 delta{
+            candidate.position.x - start.position.x,
+            candidate.position.y - start.position.y
+        };
+        const BuildMoveResult moved = geometry.ClipMove(
+            start.position, startSector, delta, 64.0, 128.0, 128.0);
+        std::int32_t sector = moved.sector;
+        if (sector < 0)
+            sector = geometry.FindSector({ moved.position.x, moved.position.y }, startSector);
+        if (sector < 0) return false;
+
+        candidate.position.x = moved.position.x;
+        candidate.position.y = moved.position.y;
+        candidate.sector = sector;
+        return ClampCameraHeight(geometry, candidate);
+    }
+};
 
 void EditorUi::SetThreeDMode(bool enabled)
 {
@@ -22,43 +205,41 @@ void EditorUi::InitializeThreeDView()
     if (geometry && !world.sectors.empty())
     {
         editorCamera3D_.sector = geometry->FindSector(
-            {editorCamera3D_.position.x, editorCamera3D_.position.y},
+            { editorCamera3D_.position.x, editorCamera3D_.position.y },
             editorCamera3D_.sector);
-        if (editorCamera3D_.sector < 0 && !world.walls.empty())
+        if (editorCamera3D_.sector < 0)
         {
-            double minX = world.walls.front().x;
-            double maxX = minX;
-            double minY = world.walls.front().y;
-            double maxY = minY;
-            for (const BuildWall &wall : world.walls)
+            std::int32_t startSector = -1;
+            BuildVector2 startPosition;
+            if (EditorThreeDViewUtilities::FindBestInteriorPoint(
+                world, *geometry, startSector, startPosition))
             {
-                minX = std::min(minX, static_cast<double>(wall.x));
-                maxX = std::max(maxX, static_cast<double>(wall.x));
-                minY = std::min(minY, static_cast<double>(wall.y));
-                maxY = std::max(maxY, static_cast<double>(wall.y));
+                editorCamera3D_.position.x = startPosition.x;
+                editorCamera3D_.position.y = startPosition.y;
+                editorCamera3D_.sector = startSector;
             }
-            editorCamera3D_.position.x = (minX + maxX) * 0.5;
-            editorCamera3D_.position.y = (minY + maxY) * 0.5;
-            editorCamera3D_.sector = geometry->FindSector(
-                {editorCamera3D_.position.x, editorCamera3D_.position.y}, -1);
         }
-        if (editorCamera3D_.sector >= 0 &&
-            static_cast<std::size_t>(editorCamera3D_.sector) < world.sectors.size())
+
+        if (editorCamera3D_.sector >= 0)
         {
-            const double ceilingZ = geometry->GetCeilingZ(
+            const double ceiling = geometry->GetCeilingZ(
                 editorCamera3D_.sector,
                 editorCamera3D_.position.x, editorCamera3D_.position.y);
-            const double floorZ = geometry->GetFloorZ(
+            const double floor = geometry->GetFloorZ(
                 editorCamera3D_.sector,
                 editorCamera3D_.position.x, editorCamera3D_.position.y);
-            if (editorCamera3D_.position.z <= ceilingZ ||
-                editorCamera3D_.position.z >= floorZ)
-                editorCamera3D_.position.z = (ceilingZ + floorZ) * 0.5;
+            if (editorCamera3D_.position.z <= ceiling ||
+                editorCamera3D_.position.z >= floor)
+                editorCamera3D_.position.z = (ceiling + floor) * 0.5;
+            EditorThreeDViewUtilities::ClampCameraHeight(*geometry, editorCamera3D_);
         }
     }
 
     editorCamera3D_.horizon = 100;
     editorCamera3D_.fieldOfView = 90.0;
+    editorCamera3D_.nearClipPlane = std::clamp(editorCamera3D_.nearClipPlane, 0.001, 1000.0);
+    editorCamera3D_.farClipPlane = std::clamp(editorCamera3D_.farClipPlane,
+        editorCamera3D_.nearClipPlane + 1.0, 10000000.0);
     threeDViewInitialized_ = true;
 }
 
@@ -155,11 +336,73 @@ void EditorUi::DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size)
 
 void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovered)
 {
-    ImGuiIO &io = ImGui::GetIO();
-    if (!hovered) return;
+    if (size.x <= 0.0f || size.y <= 0.0f) return;
     BuildGeometry *geometry = doc_.Engine().GetExports().geometry;
     if (!geometry) return;
 
+    EditorGizmos::BeginFrame();
+
+    const BuildCamera previousCamera = editorCamera3D_;
+    const bool viewGizmoChanged = EditorGizmos::DrawView(editorCamera3D_, origin, size);
+    if (viewGizmoChanged)
+    {
+        BuildCamera candidate = editorCamera3D_;
+        if (EditorThreeDViewUtilities::ConstrainCameraMove(
+            *geometry, previousCamera, candidate))
+            editorCamera3D_ = candidate;
+        else
+        {
+            editorCamera3D_.position = previousCamera.position;
+            editorCamera3D_.sector = previousCamera.sector;
+        }
+    }
+
+    EditorSelection &selection = doc_.Selection();
+    if (selection.sprites.size() == 1)
+    {
+        const std::int32_t spriteIndex = *selection.sprites.begin();
+        if (spriteIndex >= 0 &&
+            static_cast<std::size_t>(spriteIndex) < doc_.World().sprites.size())
+        {
+            BuildSprite &sprite = doc_.World().sprites[static_cast<std::size_t>(spriteIndex)];
+            const BuildSprite original = sprite;
+            const EditorGizmos::Operation operation =
+                threeDGizmoOperation_ == 1 ? EditorGizmos::Operation::Rotate :
+                threeDGizmoOperation_ == 2 ? EditorGizmos::Operation::Scale :
+                EditorGizmos::Operation::Translate;
+            if (EditorGizmos::DrawSprite(doc_.World(), editorCamera3D_, sprite,
+                origin, size, operation))
+            {
+                const BuildSprite edited = sprite;
+                const std::int32_t sector = geometry->FindSector(
+                    { edited.position.x, edited.position.y }, original.sector);
+                if (sector >= 0)
+                {
+                    if (!gizmoEditStarted_)
+                    {
+                        sprite = original;
+                        doc_.BeginEdit();
+                        gizmoEditStarted_ = true;
+                    }
+                    sprite = edited;
+                    sprite.sector = static_cast<std::int16_t>(sector);
+                    doc_.MarkModified();
+                } else
+                {
+                    sprite = original;
+                }
+            }
+        }
+    }
+    if (gizmoEditStarted_ && !EditorGizmos::IsSpriteUsing())
+        gizmoEditStarted_ = false;
+
+    const bool gizmoCapturedMouse = EditorGizmos::IsViewUsing() ||
+        EditorGizmos::IsViewOver() || EditorGizmos::IsSpriteUsing() ||
+        EditorGizmos::IsSpriteOver();
+    if (gizmoCapturedMouse || !hovered) return;
+
+    ImGuiIO &io = ImGui::GetIO();
     if (ImGui::IsMouseDragging(ImGuiMouseButton_Right, 0.0f))
     {
         editorCamera3D_.angle =
@@ -173,25 +416,34 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
     {
         const double yaw = static_cast<double>(editorCamera3D_.angle & 2047) *
             (2.0 * EditorThreeDPi / 2048.0);
-        const double forward = (ImGui::IsKeyDown(ImGuiKey_W) ? 1.0 : 0.0) -
+        double forward = (ImGui::IsKeyDown(ImGuiKey_W) ? 1.0 : 0.0) -
             (ImGui::IsKeyDown(ImGuiKey_S) ? 1.0 : 0.0);
-        const double strafe = (ImGui::IsKeyDown(ImGuiKey_D) ? 1.0 : 0.0) -
+        double strafe = (ImGui::IsKeyDown(ImGuiKey_D) ? 1.0 : 0.0) -
             (ImGui::IsKeyDown(ImGuiKey_A) ? 1.0 : 0.0);
         const double vertical = (ImGui::IsKeyDown(ImGuiKey_E) ? -1.0 : 0.0) +
             (ImGui::IsKeyDown(ImGuiKey_Q) ? 1.0 : 0.0);
-        const double speed = 8192.0 * std::clamp(static_cast<double>(io.DeltaTime), 0.0, 0.1) *
-            (io.KeyShift ? 3.0 : 1.0);
-        editorCamera3D_.position.x += (std::cos(yaw) * forward - std::sin(yaw) * strafe) * speed;
-        editorCamera3D_.position.y += (std::sin(yaw) * forward + std::cos(yaw) * strafe) * speed;
-        editorCamera3D_.position.z += vertical * speed;
-        editorCamera3D_.sector = geometry->FindSector(
-            {editorCamera3D_.position.x, editorCamera3D_.position.y},
-            editorCamera3D_.sector);
+        const double horizontalLength = std::hypot(forward, strafe);
+        if (horizontalLength > 1.0)
+        {
+            forward /= horizontalLength;
+            strafe /= horizontalLength;
+        }
+
+        const double speed = 8192.0 * std::clamp(
+            static_cast<double>(io.DeltaTime), 0.0, 0.1) * (io.KeyShift ? 3.0 : 1.0);
+        BuildCamera candidate = editorCamera3D_;
+        candidate.position.x +=
+            (std::cos(yaw) * forward - std::sin(yaw) * strafe) * speed;
+        candidate.position.y +=
+            (std::sin(yaw) * forward + std::cos(yaw) * strafe) * speed;
+        candidate.position.z += vertical * speed;
+        if (EditorThreeDViewUtilities::ConstrainCameraMove(
+            *geometry, editorCamera3D_, candidate))
+            editorCamera3D_ = candidate;
     }
 
-    if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left) || size.x <= 0.0f || size.y <= 0.0f)
+    if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left))
         return;
-
     if (tool_ == Tool::DrawSector)
     {
         Post("Sector drawing is available in 2D mode");
@@ -213,27 +465,25 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
     const double sineYaw = std::sin(yaw);
     const double cosinePitch = std::cos(pitch);
     const double sinePitch = std::sin(pitch);
-    const BuildVector3 forward{cosineYaw * cosinePitch, sineYaw * cosinePitch, -sinePitch};
-    const BuildVector3 right{-sineYaw, cosineYaw, 0.0};
-    const BuildVector3 up{-cosineYaw * sinePitch, -sineYaw * sinePitch, -cosinePitch};
+    const BuildVector3 forward{ cosineYaw * cosinePitch, sineYaw * cosinePitch, -sinePitch };
+    const BuildVector3 right{ -sineYaw, cosineYaw, 0.0 };
+    const BuildVector3 up{ -cosineYaw * sinePitch, -sineYaw * sinePitch, -cosinePitch };
     const BuildVector3 direction{
         forward.x + right.x * ndcX * tanHorizontal + up.x * ndcY * tanVertical,
         forward.y + right.y * ndcX * tanHorizontal + up.y * ndcY * tanVertical,
         forward.z + up.z * ndcY * tanVertical
     };
     const std::int32_t startSector = geometry->FindSector(
-        {editorCamera3D_.position.x, editorCamera3D_.position.y},
+        { editorCamera3D_.position.x, editorCamera3D_.position.y },
         editorCamera3D_.sector);
     if (startSector < 0)
     {
-        Post("Move the 3D camera inside a sector before selecting geometry");
+        Post("No valid sector is under the 3D camera");
         return;
     }
 
     const BuildRayHit hit = geometry->HitScan(editorCamera3D_.position,
         startSector, direction, 1000000.0, true);
-    EditorSelection &selection = doc_.Selection();
-
     if (tool_ == Tool::AddSprite)
     {
         if (!hit.hit || hit.type != BuildRayHit::Type::Floor)
@@ -286,3 +536,4 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
         selection.sector = hit.sector;
     }
 }
+

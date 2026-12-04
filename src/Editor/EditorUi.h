@@ -149,6 +149,8 @@ private:
     bool threeDViewInitialized_ = false;
     BuildCamera editorCamera3D_{};
     std::array<float, 4> threeDViewportBounds_{ 0.0f, 0.0f, 0.0f, 0.0f };
+    int threeDGizmoOperation_ = 0;
+    bool gizmoEditStarted_ = false;
 
     BuildConsole *console_ = nullptr;
     std::array<char, 512> consoleInput_{};

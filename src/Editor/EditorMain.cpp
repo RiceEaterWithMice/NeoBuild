@@ -225,6 +225,15 @@ int main(int argc, char **argv)
         SDL_Quit();
         return 1;
     }
+    if (!engine.GetExports().renderer || !engine.GetExports().view)
+    {
+        std::cerr << "BuildEditor: shared OpenGL renderer services are unavailable\n";
+        engine.Shutdown();
+        SDL_GL_DeleteContext(context);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
     if (engine.GetExports().console &&
         !engine.GetExports().console->CaptureStandardStreams())
         engine.GetExports().console->AddLog("Warning: standard output could not be captured");
@@ -326,6 +335,7 @@ int main(int argc, char **argv)
 
         int frame = 0;
         bool running = true;
+        std::string lastThreeDStatus;
         std::string lastTitle;
         while (running)
         {
@@ -358,32 +368,64 @@ int main(int argc, char **argv)
             glDisable(GL_SCISSOR_TEST);
             glClearColor(0.08f, 0.08f, 0.09f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-            if (ui.IsThreeDMode() && engine.GetExports().view)
+            if (ui.IsThreeDMode())
             {
+                std::string renderStatus;
                 BuildViewSystem *view = engine.GetExports().view;
-                const std::array<float, 4> &bounds = ui.GetThreeDViewportBounds();
-                const ImGuiIO &io = ImGui::GetIO();
-                const double scaleX = io.DisplaySize.x > 0.0f
-                    ? static_cast<double>(drawableWidth) / io.DisplaySize.x : 1.0;
-                const double scaleY = io.DisplaySize.y > 0.0f
-                    ? static_cast<double>(drawableHeight) / io.DisplaySize.y : 1.0;
-                const int viewportX = std::clamp(static_cast<int>(std::lround(bounds[0] * scaleX)),
-                                                  0, drawableWidth);
-                const int viewportTop = std::clamp(static_cast<int>(std::lround(bounds[1] * scaleY)),
-                                                    0, drawableHeight);
-                const int viewportWidth = std::clamp(static_cast<int>(std::lround(bounds[2] * scaleX)),
-                                                      0, drawableWidth - viewportX);
-                const int viewportHeight = std::clamp(static_cast<int>(std::lround(bounds[3] * scaleY)),
-                                                       0, drawableHeight - viewportTop);
-                const int viewportY = drawableHeight - viewportTop - viewportHeight;
-                if (viewportWidth > 0 && viewportHeight > 0 &&
-                    view->SetViewport(static_cast<std::uint32_t>(viewportX),
-                                      static_cast<std::uint32_t>(viewportY),
-                                      static_cast<std::uint32_t>(viewportWidth),
-                                      static_cast<std::uint32_t>(viewportHeight)))
+                BuildConsole *console = engine.GetExports().console;
+                if (!view || !engine.GetExports().renderer)
+                    renderStatus = "The shared 3D renderer is unavailable";
+                else if (engine.GetWorld().sectors.empty() || engine.GetWorld().walls.empty())
+                    renderStatus = "No map geometry is loaded for the 3D viewport";
+                else
                 {
-                    view->SetRenderCamera(ui.GetThreeDCamera());
-                    view->RenderFrame();
+                    const std::array<float, 4> &bounds = ui.GetThreeDViewportBounds();
+                    const ImGuiIO &io = ImGui::GetIO();
+                    const double scaleX = io.DisplaySize.x > 0.0f
+                        ? static_cast<double>(drawableWidth) / io.DisplaySize.x : 1.0;
+                    const double scaleY = io.DisplaySize.y > 0.0f
+                        ? static_cast<double>(drawableHeight) / io.DisplaySize.y : 1.0;
+                    const int viewportX = std::clamp(
+                        static_cast<int>(std::lround(bounds[0] * scaleX)), 0, drawableWidth);
+                    const int viewportTop = std::clamp(
+                        static_cast<int>(std::lround(bounds[1] * scaleY)), 0, drawableHeight);
+                    const int viewportWidth = std::clamp(
+                        static_cast<int>(std::lround(bounds[2] * scaleX)),
+                        0, drawableWidth - viewportX);
+                    const int viewportHeight = std::clamp(
+                        static_cast<int>(std::lround(bounds[3] * scaleY)),
+                        0, drawableHeight - viewportTop);
+                    const int viewportY = drawableHeight - viewportTop - viewportHeight;
+                    if (viewportWidth <= 0 || viewportHeight <= 0)
+                        renderStatus = "The 3D map viewport has no drawable area";
+                    else if (!view->SetViewport(
+                        static_cast<std::uint32_t>(viewportX),
+                        static_cast<std::uint32_t>(viewportY),
+                        static_cast<std::uint32_t>(viewportWidth),
+                        static_cast<std::uint32_t>(viewportHeight)))
+                        renderStatus = "The engine rejected the 3D viewport size";
+                    else
+                    {
+                        view->SetRenderCamera(ui.GetThreeDCamera());
+                        if (!view->RenderFrame())
+                            renderStatus = "The shared engine renderer failed to draw the 3D world";
+                    }
+                }
+
+                if (!renderStatus.empty())
+                {
+                    if (renderStatus != lastThreeDStatus)
+                    {
+                        ui.Post(renderStatus);
+                        if (console)
+                            console->AddLog(BuildConsoleSeverity::Error, renderStatus);
+                    }
+                    lastThreeDStatus = renderStatus;
+                } else if (!lastThreeDStatus.empty())
+                {
+                    if (console)
+                        console->AddLog("The 3D viewport renderer recovered");
+                    lastThreeDStatus.clear();
                 }
             }
 

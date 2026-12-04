@@ -26,7 +26,7 @@ class BuildConsole;
 class BuildDemoSystem;
 class BuildAnmPlayer;
 
-inline constexpr std::uint32_t BuildGameApiVersion = 7;
+inline constexpr std::uint32_t BuildGameApiVersion = 8;
 
 // Restricted game-facing imports. Native platform handles, window creation and
 // the renderer backend are intentionally not exposed to game modules.

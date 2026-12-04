@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -319,6 +320,12 @@ static void TestUiSmoke()
     BuildEngine engine;
     assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
+    BuildCamera cameraDefaults;
+    assert(std::fabs(cameraDefaults.nearClipPlane - 0.01) < 1.0e-9);
+    assert(std::fabs(cameraDefaults.farClipPlane - 10000.0) < 1.0e-9);
+    cameraDefaults.nearClipPlane = 0.25;
+    cameraDefaults.farClipPlane = 131072.0;
+    assert(cameraDefaults.nearClipPlane < cameraDefaults.farClipPlane);
     EditorDocument doc(engine);
 
     IMGUI_CHECKVERSION();

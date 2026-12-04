@@ -342,8 +342,8 @@ bool BuildOpenGLRenderer::ConfigureCamera(const BuildCamera &camera, bool reflec
         : static_cast<double>(viewport_.width) / static_cast<double>(viewport_.height);
     const double horizontalFov = std::clamp(camera.fieldOfView, 30.0, 140.0);
     const double verticalFov = 2.0 * std::atan(std::tan(horizontalFov * BuildGLPi / 360.0) / aspect);
-    const double nearPlane = 0.01;
-    const double farPlane = 10000.0;
+    const double nearPlane = std::clamp(camera.nearClipPlane, 0.001, 1000.0);
+    const double farPlane = std::clamp(camera.farClipPlane, nearPlane + 1.0, 10000000.0);
     const double halfHeight = std::tan(verticalFov * 0.5) * nearPlane;
     const double halfWidth = halfHeight * aspect;
     const double horizon = static_cast<double>(std::clamp(camera.horizon, 0, 200)) / 200.0;

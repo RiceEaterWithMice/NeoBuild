@@ -15,15 +15,30 @@ else()
 endif()
 set_target_properties(BuildEditorImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+set(IMGUIZMO_DIR ${CMAKE_SOURCE_DIR}/ThirdParty/ImGuizmo)
+add_library(BuildEditorImGuizmo STATIC ${IMGUIZMO_DIR}/ImGuizmo.cpp)
+target_include_directories(BuildEditorImGuizmo PUBLIC ${IMGUIZMO_DIR})
+target_link_libraries(BuildEditorImGuizmo PUBLIC BuildEditorImGui)
+set_target_properties(BuildEditorImGuizmo PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(BuildEditorImGuizmo PRIVATE /W0)
+else()
+    target_compile_options(BuildEditorImGuizmo PRIVATE -w)
+endif()
+
+set(IMVIEWGUIZMO_DIR ${CMAKE_SOURCE_DIR}/ThirdParty/ImViewGuizmo)
+
 add_library(BuildEditorCore STATIC
     EditorDocument.cpp
     EditorUi.cpp
     EditorDataDiscovery.cpp
     EditorConsole.cpp
     EditorGameFolderPicker.cpp
-    EditorThreeDView.cpp)
-target_include_directories(BuildEditorCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(BuildEditorCore PUBLIC BuildEngineRuntime BuildEditorImGui)
+    EditorThreeDView.cpp
+    EditorGizmos.cpp)
+target_include_directories(BuildEditorCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
+    PRIVATE ${IMVIEWGUIZMO_DIR})
+target_link_libraries(BuildEditorCore PUBLIC BuildEngineRuntime BuildEditorImGui BuildEditorImGuizmo)
 
 set(BUILD_EDITOR_CAN_BUILD_EXE OFF)
 if(BUILD_ENGINE_SDL2_FOUND AND BUILD_ENGINE_BUILD_EDITOR AND BUILD_ENGINE_ENABLE_OPENGL_RENDERER)
