@@ -491,7 +491,7 @@ void BuildOpenGLRenderer::DrawWallSpan(
     double referenceBottom1, double referenceBottom2)
 {
     if ((bottom1 <= top1 && bottom2 <= top2) ||
-        (maskedPass && editorRendering_ && tileIndex >= BuildMaxTiles))
+        false)
         return;
 
     const bool textured = tileIndex < BuildMaxTiles &&
@@ -984,7 +984,8 @@ void BuildOpenGLRenderer::DrawSectorWalls(std::size_t sectorIndex)
 
         const BuildPortalWallSpan upperSpan = BuildPortalWallSpanGeometry::Create(
             ceiling1, ceiling2, neighborCeiling1, neighborCeiling2);
-        if ((tile < BuildMaxTiles || editorRendering_) && !skyCeilingPortal && upperSpan.visible)
+        if ((tile < BuildMaxTiles || editorRendering_) &&
+            (!skyCeilingPortal || editorRendering_) && upperSpan.visible)
         {
             DrawWallSpan(wall, tile, wall.palette, wall.shade, false, 1.0,
                          x1, y1, x2, y2,
@@ -995,7 +996,7 @@ void BuildOpenGLRenderer::DrawSectorWalls(std::size_t sectorIndex)
 
         const BuildPortalWallSpan lowerSpan = BuildPortalWallSpanGeometry::Create(
             floor1, floor2, neighborFloor1, neighborFloor2);
-        if (!skyFloorPortal && lowerSpan.visible)
+        if ((!skyFloorPortal || editorRendering_) && lowerSpan.visible)
         {
             BuildWall mappingWall = wall;
             std::size_t lowerTile = tile;
@@ -1141,7 +1142,8 @@ void BuildOpenGLRenderer::DrawMaskedWalls(const BuildWorld &world)
                 texture = pairedWall->overTexture;
                 palette = pairedWall->palette;
             }
-            if (!validTile(texture)) continue;
+            const bool hasValidTexture = validTile(texture);
+            if (!hasValidTexture && !editorRendering_) continue;
 
             BuildWall mappingWall = *textureWall;
             mappingWall.flags = static_cast<std::uint16_t>(mappingWall.flags |
@@ -1163,7 +1165,9 @@ void BuildOpenGLRenderer::DrawMaskedWalls(const BuildWorld &world)
 
             MaskedWallDraw draw;
             draw.textureWall = mappingWall;
-            draw.tile = BuildGLAnimatedTile(imports_, world, static_cast<std::size_t>(texture));
+            draw.tile = hasValidTexture
+                ? BuildGLAnimatedTile(imports_, world, static_cast<std::size_t>(texture))
+                : BuildMaxTiles;
             draw.palette = palette;
             draw.shade = static_cast<std::int8_t>(std::clamp(
                 static_cast<int>(sector.floorShade) + static_cast<int>(textureWall->shade), -128, 127));
@@ -1179,7 +1183,8 @@ void BuildOpenGLRenderer::DrawMaskedWalls(const BuildWorld &world)
             const double middleY = (y1 + y2) * 0.5 - activeCamera_.position.y;
             draw.distanceSquared = middleX * middleX + middleY * middleY;
             draw.alpha = (mappingWall.flags & 512u) != 0 ? 0.33 : 0.66;
-            if ((draw.bottom1 > draw.top1 || draw.bottom2 > draw.top2) && draw.tile < BuildMaxTiles)
+            if ((draw.bottom1 > draw.top1 || draw.bottom2 > draw.top2) &&
+                (draw.tile < BuildMaxTiles || editorRendering_))
                 drawList.push_back(std::move(draw));
         }
     }
