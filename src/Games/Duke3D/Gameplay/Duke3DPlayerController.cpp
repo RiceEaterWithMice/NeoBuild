@@ -13,7 +13,6 @@ namespace
 constexpr double FullTurn = 6.28318530717958647692;
 constexpr double AngleUnitsPerTurn = 2048.0;
 constexpr double PlayerEyeHeight = 38.0 * 256.0;
-constexpr double CrouchedEyeHeight = 24.0 * 256.0;
 constexpr double PlayerClipRadius = 164.0;
 constexpr double PlayerZRangeDistance = 163.0;
 constexpr double VerticalClearance = 4.0 * 256.0;
@@ -164,8 +163,7 @@ void Duke3DPlayerController::SetTraversalProfile(const Duke3DTraversalProfile &p
 {
     underwater_ = profile.underwater;
     onLadder_ = profile.onLadder;
-    traversalSpeedScale_ = std::clamp(profile.horizontalScale *
-        ((profile.underwater && state_.HasScubaActive()) ? 1.25 : 1.0), 0.1, 1.0);
+    traversalSpeedScale_ = std::clamp(profile.horizontalScale, 0.1, 1.0);
     gravityScale_ = std::clamp(profile.gravityScale, 0.0, 1.0);
     ladderClimbSpeed_ = std::clamp(profile.climbSpeed, 0.0, 10000.0);
 }
@@ -243,7 +241,7 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
     const double step = std::clamp(deltaSeconds, 0.0, 0.1);
     if (step <= 0.0) return;
 
-    state_.UpdateTimedEffects(step);
+    state_.UpdateTimedEffects(step, false);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
     UpdateLook(step);
 
@@ -332,20 +330,16 @@ void Duke3DPlayerController::ApplyDmoInput(const BuildDmoInput &input,
     if (camera.sector >= 0 &&
         static_cast<std::size_t>(camera.sector) < imports_->world->sectors.size())
     {
-        const bool crouched = (input.bits & (1u << 1)) != 0 &&
-            !state_.HasJetpackActive() && !underwater_ && !onLadder_;
-        const double clipRadius = crouched ? PlayerClipRadius * 0.75 : PlayerClipRadius;
-        const double clearance = crouched ? CrouchedEyeHeight : VerticalClearance;
         const BuildMoveResult moved = imports_->geometry->ClipMove(
             camera.position, camera.sector,
             { static_cast<double>(input.forward) * ticScale,
               static_cast<double>(input.sideways) * ticScale },
-            clipRadius, clearance, clearance, PlayerClipMask);
+            PlayerClipRadius, VerticalClearance, PlayerFloorClearance, PlayerClipMask);
         camera.position = moved.position;
         camera.sector = moved.sector;
         const BuildMoveResult pushed = imports_->geometry->PushMove(
-            camera.position, camera.sector, clipRadius, clearance, clearance,
-            PlayerClipMask);
+            camera.position, camera.sector, PlayerClipRadius,
+            VerticalClearance, VerticalClearance, PlayerClipMask);
         camera.position = pushed.position;
         camera.sector = pushed.sector;
     }
@@ -677,14 +671,25 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
 
     const BuildSector &sector =
         imports_->world->sectors[static_cast<std::size_t>(camera.sector)];
-    const bool crouched = (IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl)) &&
-        !state_.HasJetpackActive() && !underwater_ && !onLadder_;
-    const double eyeHeight = crouched ? CrouchedEyeHeight : PlayerEyeHeight;
-    const double specialClearance = crouched ? CrouchedEyeHeight : VerticalClearance;
     BuildVerticalRange range = imports_->geometry->GetZRange(
         camera.position, camera.sector, PlayerZRangeDistance, PlayerClipMask);
-    const double specialFloorLimit = range.floorZ - eyeHeight;
-    const double specialCeilingLimit = range.ceilingZ + specialClearance;
+    const bool nativeUnderwater = sector.lotag == 2;
+    const bool shallowWater = IsShallowWaterSurface(range, sector, camera);
+
+    if (nativeUnderwater)
+    {
+        const bool scubaWasActive = state_.HasScubaActive();
+        if (scubaWasActive)
+            state_.UpdateScubaTime(deltaSeconds);
+        if (state_.UpdateAirSupply(scubaWasActive))
+            Damage(1, Duke3DDamageType::Drowning);
+    } else
+    {
+        state_.ResetAirSupply();
+    }
+
+    const double specialFloorLimit = range.floorZ - PlayerEyeHeight;
+    const double specialCeilingLimit = range.ceilingZ + VerticalClearance;
 
     if (onLadder_ && ladderClimbSpeed_ > 0.0)
     {
@@ -707,32 +712,109 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
         return;
     }
 
-    if (state_.HasJetpackActive())
+    if (nativeUnderwater)
     {
-        verticalVelocity_ = 0;
         jumpingCounter_ = 0;
         fallingCounter_ = 0;
         hardLandingCounter_ = 0;
+        verticalSpeed_ = 0.0;
 
-        if (IsDown(BuildKey::Space)) verticalSpeed_ = -900.0;
-        else if (IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl))
-            verticalSpeed_ = 900.0;
-        else verticalSpeed_ *= 0.8;
-        jumpRequested_ = false;
-        camera.position.z += verticalSpeed_ * deltaSeconds;
-        if (camera.position.z >= specialFloorLimit)
+        if (IsDown(BuildKey::Space))
         {
-            camera.position.z = specialFloorLimit;
-            if (verticalSpeed_ > 0.0) verticalSpeed_ = 0.0;
-            grounded_ = true;
-        } else grounded_ = false;
-        if (camera.position.z < specialCeilingLimit)
+            if (verticalVelocity_ > 0) verticalVelocity_ = 0;
+            verticalVelocity_ -= 348;
+            if (verticalVelocity_ < -(256 * 6))
+                verticalVelocity_ = -(256 * 6);
+        } else if (IsDown(BuildKey::LeftControl) ||
+                   IsDown(BuildKey::RightControl))
         {
-            camera.position.z = specialCeilingLimit;
-            if (verticalSpeed_ < 0.0) verticalSpeed_ = 0.0;
+            if (verticalVelocity_ < 0) verticalVelocity_ = 0;
+            verticalVelocity_ += 348;
+            if (verticalVelocity_ > 256 * 6)
+                verticalVelocity_ = 256 * 6;
+        } else
+        {
+            if (verticalVelocity_ < 0)
+            {
+                verticalVelocity_ += 256;
+                if (verticalVelocity_ > 0) verticalVelocity_ = 0;
+            }
+            if (verticalVelocity_ > 0)
+            {
+                verticalVelocity_ -= 256;
+                if (verticalVelocity_ < 0) verticalVelocity_ = 0;
+            }
         }
+
+        if (verticalVelocity_ > 2048)
+            verticalVelocity_ = ShiftRightArithmetic(verticalVelocity_, 1);
+
+        const std::int64_t floorZ =
+            static_cast<std::int64_t>(std::llround(range.floorZ));
+        const std::int64_t ceilingZ =
+            static_cast<std::int64_t>(std::llround(range.ceilingZ));
+        const std::int64_t floorLimit = floorZ - (15 * 256);
+        const std::int64_t ceilingLimit = ceilingZ + (4 * 256);
+        std::int64_t playerZ =
+            static_cast<std::int64_t>(std::llround(camera.position.z));
+
+        playerZ += verticalVelocity_;
+        if (playerZ > floorLimit)
+            playerZ += ShiftRightArithmetic(floorLimit - playerZ, 1);
+        if (playerZ < ceilingLimit)
+        {
+            playerZ = ceilingLimit;
+            verticalVelocity_ = 0;
+        }
+
+        camera.position.z = static_cast<double>(playerZ);
+        jumpRequested_ = false;
         return;
     }
+
+    if (state_.HasJetpackActive())
+    {
+        jumpingCounter_ = 0;
+        fallingCounter_ = 0;
+        hardLandingCounter_ = 0;
+        verticalVelocity_ = 0;
+        grounded_ = false;
+
+        const std::uint8_t previousStartupTic = state_.GetJetpackStartupTic();
+        const std::uint8_t startupTic = state_.AdvanceJetpackStartupTic();
+        std::int64_t playerZ =
+            static_cast<std::int64_t>(std::llround(camera.position.z));
+        if (previousStartupTic < 11)
+            playerZ -= static_cast<std::int64_t>(startupTic) << 7;
+
+        const bool ascend = IsDown(BuildKey::Space);
+        const bool descend = IsDown(BuildKey::LeftControl) ||
+            IsDown(BuildKey::RightControl);
+        if (ascend) playerZ -= 2048;
+        if (descend) playerZ += 2048;
+
+        std::int32_t effectiveLotag = sector.lotag;
+        if (effectiveLotag == 1 && !shallowWater)
+            effectiveLotag = 0;
+        const std::int64_t floorClearance =
+            (effectiveLotag == 0 || effectiveLotag == 2) ? 32 * 256 : 16 * 256;
+        const std::int64_t floorZ =
+            static_cast<std::int64_t>(std::llround(range.floorZ));
+        const std::int64_t ceilingZ =
+            static_cast<std::int64_t>(std::llround(range.ceilingZ));
+        const std::int64_t floorLimit = floorZ - floorClearance;
+        const std::int64_t ceilingLimit = ceilingZ + (18 * 256);
+
+        if (playerZ > floorLimit)
+            playerZ += ShiftRightArithmetic(floorLimit - playerZ, 1);
+        if (playerZ < ceilingLimit)
+            playerZ = ceilingLimit;
+
+        camera.position.z = static_cast<double>(playerZ);
+        jumpRequested_ = false;
+        return;
+    }
+    state_.ResetJetpackStartupTic();
 
     if (underwater_)
     {
@@ -764,12 +846,9 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
 
     // Duke3D stores vertical velocity in BUILD Z units per player tic.
     // The original PLAYER.C adds gc + 80; gc is zero in the referenced release.
-    const bool shallowWater = IsShallowWaterSurface(range, sector, camera);
     const bool spriteBridge = IsOnSpriteBridge(range);
-    const std::int64_t floorOffset = crouched
-        ? static_cast<std::int64_t>(CrouchedEyeHeight)
-        : (shallowWater && !spriteBridge
-            ? PlayerShallowWaterGroundOffset : PlayerGroundOffset);
+    const std::int64_t floorOffset = shallowWater && !spriteBridge
+        ? PlayerShallowWaterGroundOffset : PlayerGroundOffset;
     const std::int64_t floorClearance =
         shallowWater || spriteBridge ? (4 * 256) : (20 * 256);
     const double currentSectorFloor = imports_->geometry->GetFloorZ(
@@ -843,6 +922,11 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
             }
         }
 
+        // PLAYER.C moves the player position down by 11 BUILD units while
+        // crouch is held. The player sprite still uses the normal PHEIGHT.
+        if (IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl))
+            playerZ += 2048 + 768;
+
         if (!jumpDown && jumpingToggle_)
             jumpingToggle_ = false;
         else if (jumpDown && !jumpingToggle_ && jumpingCounter_ == 0)
@@ -902,8 +986,6 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
     camera.position.z = static_cast<double>(playerZ);
     jumpRequested_ = false;
 }
-
-
 void Duke3DPlayerController::UpdatePlayerSprite() noexcept
 {
     if (!imports_ || !imports_->world || !imports_->sprites || playerSprite_ < 0)
@@ -914,9 +996,7 @@ void Duke3DPlayerController::UpdatePlayerSprite() noexcept
 
     const BuildCamera &camera = imports_->world->camera;
     player->position = camera.position;
-    player->position.z += ((IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl)) &&
-        !state_.HasJetpackActive() && !underwater_ && !onLadder_)
-        ? CrouchedEyeHeight : PlayerEyeHeight;
+    player->position.z += PlayerEyeHeight;
     player->sector = static_cast<std::int16_t>(camera.sector);
     player->angle = static_cast<std::int16_t>(camera.angle & 2047);
 }
