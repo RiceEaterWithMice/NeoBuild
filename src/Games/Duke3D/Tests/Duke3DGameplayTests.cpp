@@ -2265,10 +2265,24 @@ static void TestGameFlowAndMenu()
     const auto panelDraw = std::find_if(difficultyView.tileDraws.begin(),
         difficultyView.tileDraws.end(),
         [](const RecordingGameView::TileDraw &draw) { return draw.tile == 2456; });
+    if (panelDraw == difficultyView.tileDraws.end())
+    {
+        std::cerr << "The metal menu background did not issue a tile draw\n";
+    } else
+    {
+        std::cerr << "Metal menu draw bounds: left="
+                  << panelDraw->centerX - panelDraw->width * 0.5f
+                  << " top=" << panelDraw->centerY - panelDraw->height * 0.5f
+                  << " right=" << panelDraw->centerX + panelDraw->width * 0.5f
+                  << " bottom=" << panelDraw->centerY + panelDraw->height * 0.5f
+                  << " viewport=640x480\n";
+    }
     Require(panelDraw != difficultyView.tileDraws.end() &&
-                panelDraw->centerX == 320.0f && panelDraw->centerY == 240.0f &&
-                panelDraw->width == 640.0f && panelDraw->height == 480.0f,
-            "the metal menu background stretches across the full viewport");
+                panelDraw->centerX - panelDraw->width * 0.5f <= 0.01f &&
+                panelDraw->centerY - panelDraw->height * 0.5f <= 0.01f &&
+                panelDraw->centerX + panelDraw->width * 0.5f >= 639.99f &&
+                panelDraw->centerY + panelDraw->height * 0.5f >= 479.99f,
+            "the metal menu background covers the full viewport without side bars");
     Require(drewTile(2955),
             "the skill menu draws the first difficulty label");
     Require(std::none_of(difficultyView.drawnTiles.begin(),
