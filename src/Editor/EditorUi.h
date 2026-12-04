@@ -77,7 +77,9 @@ private:
     void DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size);
     void HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovered);
     void InitializeThreeDView();
-    bool ProjectThreeDPoint(double x, double y, double z, ImVec2 origin, ImVec2 size, ImVec2 &screen) const noexcept;
+    bool ProjectThreeDLine(double x1, double y1, double z1, double x2, double y2, double z2,
+                           ImVec2 origin, ImVec2 size, ImVec2 &screenA,
+                           ImVec2 &screenB) const noexcept;
     static int ConsoleInputCallback(ImGuiInputTextCallbackData *data);
     void BrowseConsoleHistory(int direction);
     void DrawDialogs();

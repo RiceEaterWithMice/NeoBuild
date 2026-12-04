@@ -349,12 +349,15 @@ static void TestUiSmoke()
         // Content so every inspector section has something to draw.
         doc.BeginEdit();
         assert(doc.AddSector(Square(0, 0, 1024, 1024, true), -8192, 8192, 0, 0, 0) == 0);
+        doc.SetPlayerStart(512, 512, 0);
+        assert(doc.World().camera.sector == 0);
         assert(doc.AddSprite(512, 512, 1) == 0);
         doc.World().sectors[0].floorFlags = static_cast<std::uint16_t>(
             doc.World().sectors[0].floorFlags | 2u);
         doc.World().sectors[0].floorSlope = 16;
         ui.SetThreeDMode(true);
         assert(ui.IsThreeDMode());
+        assert(ui.GetThreeDCamera().sector == 0);
         assert(engine.GetExports().console->ExecuteLine("map_check"));
         doc.Selection().sector = 0;
         doc.Selection().wall = 0;

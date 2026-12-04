@@ -788,6 +788,31 @@ bool ImGui::ButtonBehavior(const ImRect& bb, ImGuiID id, bool* out_hovered, bool
     return pressed;
 }
 
+static ImU32 GradientButtonColor(ImU32 color, float scale, float lift)
+{
+    ImVec4 value = ImGui::ColorConvertU32ToFloat4(color);
+    value.x = ImSaturate(value.x * scale + lift);
+    value.y = ImSaturate(value.y * scale + lift);
+    value.z = ImSaturate(value.z * scale + lift);
+    return ImGui::ColorConvertFloat4ToU32(value);
+}
+
+static void RenderGradientButtonFrame(ImDrawList *drawList, const ImRect &bounds,
+                                      ImU32 baseColor, float rounding,
+                                      float borderSize)
+{
+    const ImU32 topColor = GradientButtonColor(baseColor, 1.22f, 0.025f);
+    const ImU32 bottomColor = GradientButtonColor(baseColor, 0.76f, 0.0f);
+    const int firstVertex = drawList->VtxBuffer.Size;
+    drawList->AddRectFilled(bounds.Min, bounds.Max, topColor, rounding);
+    const int lastVertex = drawList->VtxBuffer.Size;
+    ImGui::ShadeVertsLinearColorGradientKeepAlpha(drawList, firstVertex, lastVertex,
+        bounds.Min, bounds.GetBL(), topColor, bottomColor);
+    if (borderSize > 0.0f)
+        drawList->AddRect(bounds.Min, bounds.Max, ImGui::GetColorU32(ImGuiCol_Border),
+            rounding, 0, borderSize);
+}
+
 bool ImGui::ButtonEx(const char* label, const ImVec2& size_arg, ImGuiButtonFlags flags)
 {
     ImGuiWindow* window = GetCurrentWindow();
@@ -816,7 +841,8 @@ bool ImGui::ButtonEx(const char* label, const ImVec2& size_arg, ImGuiButtonFlags
     // Render
     const ImU32 col = GetColorU32((held && hovered) ? ImGuiCol_ButtonActive : hovered ? ImGuiCol_ButtonHovered : ImGuiCol_Button);
     RenderNavCursor(bb, id);
-    RenderFrame(bb.Min, bb.Max, col, true, style.FrameRounding);
+    RenderGradientButtonFrame(window->DrawList, bb, col,
+        style.FrameRounding, style.FrameBorderSize);
 
     if (g.LogEnabled)
         LogSetNextTextDecoration("[", "]");
@@ -961,7 +987,8 @@ bool ImGui::ArrowButtonEx(const char* str_id, ImGuiDir dir, ImVec2 size, ImGuiBu
     const ImU32 bg_col = GetColorU32((held && hovered) ? ImGuiCol_ButtonActive : hovered ? ImGuiCol_ButtonHovered : ImGuiCol_Button);
     const ImU32 text_col = GetColorU32(ImGuiCol_Text);
     RenderNavCursor(bb, id);
-    RenderFrame(bb.Min, bb.Max, bg_col, true, g.Style.FrameRounding);
+    RenderGradientButtonFrame(window->DrawList, bb, bg_col,
+        g.Style.FrameRounding, g.Style.FrameBorderSize);
     RenderArrow(window->DrawList, bb.Min + ImVec2(ImMax(0.0f, (size.x - g.FontSize) * 0.5f), ImMax(0.0f, (size.y - g.FontSize) * 0.5f)), text_col, dir);
 
     IMGUI_TEST_ENGINE_ITEM_INFO(id, str_id, g.LastItemData.StatusFlags);
@@ -1273,7 +1300,8 @@ bool ImGui::ImageButtonEx(ImGuiID id, ImTextureRef tex_ref, const ImVec2& image_
     // Render
     const ImU32 col = GetColorU32((held && hovered) ? ImGuiCol_ButtonActive : hovered ? ImGuiCol_ButtonHovered : ImGuiCol_Button);
     RenderNavCursor(bb, id);
-    RenderFrame(bb.Min, bb.Max, col, true, g.Style.FrameRounding);
+    RenderGradientButtonFrame(window->DrawList, bb, col,
+        g.Style.FrameRounding, g.Style.FrameBorderSize);
     if (bg_col.w > 0.0f)
         window->DrawList->AddRectFilled(bb.Min + padding, bb.Max - padding, GetColorU32(bg_col));
     float image_rounding = ImMax(g.Style.FrameRounding - ImMax(padding.x, padding.y), g.Style.ImageRounding);
@@ -1372,7 +1400,8 @@ bool ImGui::Checkbox(const char* label, bool* v)
         RenderNavCursor(total_bb, id);
         ImU32 bg_col = GetColorU32((held && hovered) ? ImGuiCol_FrameBgActive : hovered ? ImGuiCol_FrameBgHovered : (mixed_value || checked) ? ImGuiCol_CheckboxSelectedBg : ImGuiCol_FrameBg);
         ImU32 check_col = GetColorU32(ImGuiCol_CheckMark);
-        RenderFrame(check_bb.Min, check_bb.Max, bg_col, true, style.FrameRounding);
+        RenderGradientButtonFrame(window->DrawList, check_bb, bg_col,
+            style.FrameRounding, style.FrameBorderSize);
         if (mixed_value)
         {
             // Undocumented tristate/mixed/indeterminate checkbox (#2644)
@@ -1476,7 +1505,17 @@ bool ImGui::RadioButton(const char* label, bool active)
 
     RenderNavCursor(total_bb, id);
     const int num_segment = window->DrawList->_CalcCircleAutoSegmentCount(radius);
-    window->DrawList->AddCircleFilled(center, radius, GetColorU32((held && hovered) ? ImGuiCol_FrameBgActive : hovered ? ImGuiCol_FrameBgHovered : ImGuiCol_FrameBg), num_segment);
+    const ImU32 radioColor = GetColorU32(
+        (held && hovered) ? ImGuiCol_FrameBgActive :
+        hovered ? ImGuiCol_FrameBgHovered : ImGuiCol_FrameBg);
+    const ImU32 radioTop = GradientButtonColor(radioColor, 1.22f, 0.025f);
+    const ImU32 radioBottom = GradientButtonColor(radioColor, 0.76f, 0.0f);
+    const int firstVertex = window->DrawList->VtxBuffer.Size;
+    window->DrawList->AddCircleFilled(center, radius, radioTop, num_segment);
+    const int lastVertex = window->DrawList->VtxBuffer.Size;
+    ShadeVertsLinearColorGradientKeepAlpha(window->DrawList, firstVertex, lastVertex,
+        center - ImVec2(radius, radius), center + ImVec2(radius, radius),
+        radioTop, radioBottom);
     if (active && (g.LastItemData.ItemFlags & ImGuiItemFlags_MixedValue) == 0)
     {
         const float pad = ImMax(1.0f, IM_TRUNC(square_sz / 6.0f));
@@ -7342,7 +7381,8 @@ bool ImGui::TreeNodeBehavior(ImGuiID id, ImGuiTreeNodeFlags flags, const char* l
         {
             // Framed type
             const ImU32 bg_col = GetColorU32((held && hovered) ? ImGuiCol_HeaderActive : hovered ? ImGuiCol_HeaderHovered : ImGuiCol_Header);
-            RenderFrame(frame_bb.Min, frame_bb.Max, bg_col, true, style.FrameRounding);
+            RenderGradientButtonFrame(window->DrawList, frame_bb, bg_col,
+                style.FrameRounding, style.FrameBorderSize);
             RenderNavCursor(frame_bb, id, nav_render_cursor_flags);
             if (span_all_columns && !span_all_columns_label)
                 TablePopBackgroundChannel();
@@ -7361,7 +7401,7 @@ bool ImGui::TreeNodeBehavior(ImGuiID id, ImGuiTreeNodeFlags flags, const char* l
             if (hovered || selected)
             {
                 const ImU32 bg_col = GetColorU32((held && hovered) ? ImGuiCol_HeaderActive : hovered ? ImGuiCol_HeaderHovered : ImGuiCol_Header);
-                RenderFrame(frame_bb.Min, frame_bb.Max, bg_col, false, 0.0f);
+                RenderGradientButtonFrame(window->DrawList, frame_bb, bg_col, 0.0f, 0.0f);
             }
             RenderNavCursor(frame_bb, id, nav_render_cursor_flags, 0.0f);
             if (span_all_columns && !span_all_columns_label)
@@ -7754,7 +7794,8 @@ bool ImGui::Selectable(const char* label, bool selected, ImGuiSelectableFlags fl
         {
             // Between 1.91.0 and 1.91.4 we made selected Selectable use an arbitrary lerp between _Header and _HeaderHovered. Removed that now. (#8106)
             ImU32 col = GetColorU32((held && highlighted) ? ImGuiCol_HeaderActive : highlighted ? ImGuiCol_HeaderHovered : ImGuiCol_Header);
-            RenderFrame(bb.Min, bb.Max, col, false, style.SelectableRounding);
+            RenderGradientButtonFrame(window->DrawList, bb, col,
+                style.SelectableRounding, 0.0f);
         }
         if (g.NavId == id)
         {
@@ -11278,7 +11319,14 @@ void ImGui::TabItemBackground(ImDrawList* draw_list, const ImRect& bb, ImGuiTabI
     const float rounding = ImMax(0.0f, ImMin((flags & ImGuiTabItemFlags_Button) ? g.Style.FrameRounding : g.Style.TabRounding, width * 0.5f - 1.0f));
     const float y1 = bb.Min.y + 1.0f; // Leave a bit of room in title bars.
     const float y2 = bb.Max.y - g.Style.TabBarBorderSize;
-    draw_list->AddRectFilled(ImVec2(bb.Min.x, y1), ImVec2(bb.Max.x, y2), col, rounding, ImDrawFlags_RoundTop);
+    const ImU32 topColor = GradientButtonColor(col, 1.16f, 0.02f);
+    const ImU32 bottomColor = GradientButtonColor(col, 0.80f, 0.0f);
+    const int vertexStart = draw_list->VtxBuffer.Size;
+    draw_list->AddRectFilled(ImVec2(bb.Min.x, y1), ImVec2(bb.Max.x, y2),
+        topColor, rounding, ImDrawFlags_RoundTop);
+    const int vertexEnd = draw_list->VtxBuffer.Size;
+    ImGui::ShadeVertsLinearColorGradientKeepAlpha(draw_list, vertexStart, vertexEnd,
+        ImVec2(bb.Min.x, y1), ImVec2(bb.Min.x, y2), topColor, bottomColor);
     if (g.Style.TabBorderSize > 0.0f)
     {
         draw_list->PathLineTo(ImVec2(bb.Min.x, y2));
