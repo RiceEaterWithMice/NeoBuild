@@ -1,3 +1,7 @@
+/**
+ * @file BuildDebugOverlay.cpp
+ * @brief Draws the developer overlay and displays engine performance information.
+ */
 #include "BuildDebugOverlay.h"
 
 #include "BuildConsole.h"
@@ -22,6 +26,11 @@ static constexpr const char *BuildImGuiGlslVersion = "#version 150";
 static constexpr const char *BuildImGuiGlslVersion = "#version 330 core";
 #endif
 
+/**
+ * @brief Handles build im gui key for this part of NeoBuild.
+ * @param key Key whose state should be checked.
+ * @return The build im gui key value.
+ */
 static ImGuiKey BuildImGuiKey(BuildKey key) noexcept
 {
     switch (key)
@@ -112,8 +121,16 @@ bool BuildDebugOverlay::Initialize(const BuildEngineImports &imports)
 
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     if (imports.platform && imports.platform->HasWindow() && imports.renderer &&
+        /**
+         * @brief Handles make graphics context current for this part of NeoBuild.
+         * @return The make graphics context current value.
+         */
         imports.platform->MakeGraphicsContextCurrent())
     {
+        /**
+         * @brief Handles imgui_checkversion for this part of NeoBuild.
+         * @return The imgui_checkversion value.
+         */
         IMGUI_CHECKVERSION();
         ImGui::CreateContext();
         ImGuiIO &io = ImGui::GetIO();
@@ -127,6 +144,10 @@ bool BuildDebugOverlay::Initialize(const BuildEngineImports &imports)
         {
             available_ = true;
             if (imports.console)
+                /**
+                 * @brief Handles add log for this part of NeoBuild.
+                 * @return The add log value.
+                 */
                 imports.console->AddLog("Dear ImGui developer overlay initialized");
         }
         else
@@ -143,6 +164,10 @@ void BuildDebugOverlay::Shutdown() noexcept
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     if (available_)
     {
+        /**
+         * @brief Handles im gui_impl open gl3_shutdown for this part of NeoBuild.
+         * @return The im gui_impl open gl3_shutdown value.
+         */
         ImGui_ImplOpenGL3_Shutdown();
         ImGui::DestroyContext();
     }
@@ -150,12 +175,29 @@ void BuildDebugOverlay::Shutdown() noexcept
     available_ = false;
     consoleOpen_ = false;
     consoleSlide_ = 0.0f;
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     logCache_.clear();
     logCacheValid_ = false;
+    /**
+     * @brief Handles fill for this part of NeoBuild.
+     * @param f The f value used by this operation.
+     * @return The fill value.
+     */
     fpsHistory_.fill(0.0f);
     fpsHistoryIndex_ = 0;
     fpsHistoryCount_ = 0;
+    /**
+     * @brief Handles fill for this part of NeoBuild.
+     * @return The fill value.
+     */
     commandBuffer_.fill('\0');
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     commandHistory_.clear();
     commandHistoryIndex_ = 0;
     BuildModule::Shutdown();
@@ -178,10 +220,38 @@ bool BuildDebugOverlay::ProcessEvent(const BuildInputEvent &event)
         if (key != ImGuiKey_None) io.AddKeyEvent(key, pressed);
 
         if (event.key == BuildKey::LeftControl || event.key == BuildKey::RightControl)
+            /**
+             * @brief Handles add key event for this part of NeoBuild.
+             * @param ImGuiMod_Ctrl The im gui mod_ctrl value used by this operation.
+             * @param pressed The pressed value used by this operation.
+             * @return The add key event value.
+             */
             io.AddKeyEvent(ImGuiMod_Ctrl, pressed);
+        /**
+         * @brief Handles if for this part of NeoBuild.
+         * @param key Key whose state should be checked.
+         * @return The if value.
+         */
         else if (event.key == BuildKey::LeftShift || event.key == BuildKey::RightShift)
+            /**
+             * @brief Handles add key event for this part of NeoBuild.
+             * @param ImGuiMod_Shift The im gui mod_shift value used by this operation.
+             * @param pressed The pressed value used by this operation.
+             * @return The add key event value.
+             */
             io.AddKeyEvent(ImGuiMod_Shift, pressed);
+        /**
+         * @brief Handles if for this part of NeoBuild.
+         * @param key Key whose state should be checked.
+         * @return The if value.
+         */
         else if (event.key == BuildKey::LeftAlt || event.key == BuildKey::RightAlt)
+            /**
+             * @brief Handles add key event for this part of NeoBuild.
+             * @param ImGuiMod_Alt The im gui mod_alt value used by this operation.
+             * @param pressed The pressed value used by this operation.
+             * @return The add key event value.
+             */
             io.AddKeyEvent(ImGuiMod_Alt, pressed);
 
         // Some keyboard layouts report the key as text rather than the Grave enum.
@@ -189,15 +259,34 @@ bool BuildDebugOverlay::ProcessEvent(const BuildInputEvent &event)
             event.keyCode == 96 || event.keyCode == 126;
         if (pressed && !event.repeat && graveKey)
         {
+            /**
+             * @brief Handles toggle console for this part of NeoBuild.
+             * @return The toggle console value.
+             */
             ToggleConsole();
             focusCommandInput_ = consoleOpen_;
             consumed = true;
         }
+        /**
+         * @brief Handles if for this part of NeoBuild.
+         * @param key Key whose state should be checked.
+         * @return The if value.
+         */
         else if (pressed && consoleOpen_ && event.key == BuildKey::Escape)
         {
+            /**
+             * @brief Sets the console open to the value supplied by the caller.
+             * @param false The false value used by this operation.
+             * @return The set console open value.
+             */
             SetConsoleOpen(false);
             consumed = true;
         }
+        /**
+         * @brief Handles if for this part of NeoBuild.
+         * @param consoleOpen_ The console open_ value used by this operation.
+         * @return The if value.
+         */
         else if (consoleOpen_)
         {
             consumed = true;
@@ -205,10 +294,19 @@ bool BuildDebugOverlay::ProcessEvent(const BuildInputEvent &event)
         break;
     }
     case BuildInputEventType::TextInput:
+        /**
+         * @brief Handles add input characters utf8 for this part of NeoBuild.
+         * @param text The text value used by this operation.
+         * @return The add input characters utf8 value.
+         */
         io.AddInputCharactersUTF8(event.text);
         consumed = consoleOpen_;
         break;
     case BuildInputEventType::MouseMoved:
+        /**
+         * @brief Handles add mouse pos event for this part of NeoBuild.
+         * @return The add mouse pos event value.
+         */
         io.AddMousePosEvent(static_cast<float>(event.mouseX), static_cast<float>(event.mouseY));
         consumed = consoleOpen_;
         break;
@@ -218,23 +316,57 @@ bool BuildDebugOverlay::ProcessEvent(const BuildInputEvent &event)
         const bool pressed = event.type == BuildInputEventType::MouseButtonDown;
         int button = -1;
         if (event.mouseButton == 1) button = 0;
+        /**
+         * @brief Handles if for this part of NeoBuild.
+         * @param mouseButton The mouse button value used by this operation.
+         * @return The if value.
+         */
         else if (event.mouseButton == 3) button = 1;
+        /**
+         * @brief Handles if for this part of NeoBuild.
+         * @param mouseButton The mouse button value used by this operation.
+         * @return The if value.
+         */
         else if (event.mouseButton == 2) button = 2;
+        /**
+         * @brief Handles if for this part of NeoBuild.
+         * @param mouseButton The mouse button value used by this operation.
+         * @return The if value.
+         */
         else if (event.mouseButton == 4) button = 3;
+        /**
+         * @brief Handles if for this part of NeoBuild.
+         * @param mouseButton The mouse button value used by this operation.
+         * @return The if value.
+         */
         else if (event.mouseButton == 5) button = 4;
         if (button >= 0) io.AddMouseButtonEvent(button, pressed);
         consumed = consoleOpen_;
         break;
     }
     case BuildInputEventType::MouseWheel:
+        /**
+         * @brief Handles add mouse wheel event for this part of NeoBuild.
+         * @return The add mouse wheel event value.
+         */
         io.AddMouseWheelEvent(static_cast<float>(event.wheelX), static_cast<float>(event.wheelY));
         consumed = consoleOpen_;
         break;
     case BuildInputEventType::FocusLost:
+        /**
+         * @brief Handles add focus event for this part of NeoBuild.
+         * @param false The false value used by this operation.
+         * @return The add focus event value.
+         */
         io.AddFocusEvent(false);
         consumed = consoleOpen_;
         break;
     case BuildInputEventType::FocusGained:
+        /**
+         * @brief Handles add focus event for this part of NeoBuild.
+         * @param true The true value used by this operation.
+         * @return The add focus event value.
+         */
         io.AddFocusEvent(true);
         consumed = consoleOpen_;
         break;
@@ -277,6 +409,10 @@ bool BuildDebugOverlay::RenderFrame()
     io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
     io.DeltaTime = static_cast<float>(frameDeltaSeconds_);
 
+    /**
+     * @brief Handles im gui_impl open gl3_new frame for this part of NeoBuild.
+     * @return The im gui_impl open gl3_new frame value.
+     */
     ImGui_ImplOpenGL3_NewFrame();
     ImGui::NewFrame();
 
@@ -284,6 +420,10 @@ bool BuildDebugOverlay::RenderFrame()
     if (consoleOpen_ || consoleSlide_ > 0.0f) DrawConsoleWindow();
 
     ImGui::Render();
+    /**
+     * @brief Handles im gui_impl open gl3_render draw data for this part of NeoBuild.
+     * @return The im gui_impl open gl3_render draw data value.
+     */
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 #else
     (void)this;
@@ -311,6 +451,12 @@ void BuildDebugOverlay::DrawPerformanceWindow()
                              static_cast<int>(fpsHistoryCount_),
                              static_cast<int>(fpsHistoryCount_ == fpsHistory_.size() ? fpsHistoryIndex_ : 0), nullptr,
                              0.0f, std::max(120.0f, currentFps_ * 1.25f),
+                             /**
+                              * @brief Handles im vec2 for this part of NeoBuild.
+                              * @param f The f value used by this operation.
+                              * @param f The f value used by this operation.
+                              * @return The im vec2 value.
+                              */
                              ImVec2(250.0f, 55.0f));
         }
     }
@@ -320,13 +466,59 @@ void BuildDebugOverlay::DrawPerformanceWindow()
 
 #if defined(BUILD_ENGINE_HAS_IMGUI)
 // Quake-style color escapes: ^0 to ^9 switch the color of the text that follows.
+/**
+ * @brief Handles build console color code for this part of NeoBuild.
+ * @param code The code value used by this operation.
+ * @param color The color value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool BuildConsoleColorCode(char code, ImVec4 &color)
 {
     static const ImVec4 colors[10] = {
+        /**
+         * @brief Handles im vec4 for this part of NeoBuild.
+         * @param f The f value used by this operation.
+         * @param f The f value used by this operation.
+         * @param f The f value used by this operation.
+         * @param f The f value used by this operation.
+         * @return The im vec4 value.
+         */
         ImVec4(0.45f, 0.45f, 0.45f, 1.0f), ImVec4(1.00f, 0.30f, 0.30f, 1.0f),
+        /**
+         * @brief Handles im vec4 for this part of NeoBuild.
+         * @param f The f value used by this operation.
+         * @param f The f value used by this operation.
+         * @param f The f value used by this operation.
+         * @param f The f value used by this operation.
+         * @return The im vec4 value.
+         */
         ImVec4(0.35f, 0.95f, 0.35f, 1.0f), ImVec4(1.00f, 0.90f, 0.30f, 1.0f),
+        /**
+         * @brief Handles im vec4 for this part of NeoBuild.
+         * @param f The f value used by this operation.
+         * @param f The f value used by this operation.
+         * @param f The f value used by this operation.
+         * @param f The f value used by this operation.
+         * @return The im vec4 value.
+         */
         ImVec4(0.40f, 0.55f, 1.00f, 1.0f), ImVec4(0.30f, 0.90f, 0.95f, 1.0f),
+        /**
+         * @brief Handles im vec4 for this part of NeoBuild.
+         * @param f The f value used by this operation.
+         * @param f The f value used by this operation.
+         * @param f The f value used by this operation.
+         * @param f The f value used by this operation.
+         * @return The im vec4 value.
+         */
         ImVec4(0.95f, 0.45f, 0.95f, 1.0f), ImVec4(0.92f, 0.92f, 0.92f, 1.0f),
+        /**
+         * @brief Handles im vec4 for this part of NeoBuild.
+         * @param f The f value used by this operation.
+         * @param f The f value used by this operation.
+         * @param f The f value used by this operation.
+         * @param f The f value used by this operation.
+         * @return The im vec4 value.
+         */
         ImVec4(1.00f, 0.60f, 0.20f, 1.0f), ImVec4(0.60f, 0.60f, 0.62f, 1.0f)
     };
     if (code < '0' || code > '9') return false;
@@ -334,17 +526,58 @@ static bool BuildConsoleColorCode(char code, ImVec4 &color)
     return true;
 }
 
+/**
+ * @brief Handles build console severity color for this part of NeoBuild.
+ * @param severity The severity value used by this operation.
+ * @return The build console severity color value.
+ */
 static ImVec4 BuildConsoleSeverityColor(BuildConsoleSeverity severity)
 {
     switch (severity)
     {
+    /**
+     * @brief Handles im vec4 for this part of NeoBuild.
+     * @param f The f value used by this operation.
+     * @param f The f value used by this operation.
+     * @param f The f value used by this operation.
+     * @param f The f value used by this operation.
+     * @return The im vec4 value.
+     */
     case BuildConsoleSeverity::Error: return ImVec4(1.00f, 0.38f, 0.38f, 1.0f);
+    /**
+     * @brief Handles im vec4 for this part of NeoBuild.
+     * @param f The f value used by this operation.
+     * @param f The f value used by this operation.
+     * @param f The f value used by this operation.
+     * @param f The f value used by this operation.
+     * @return The im vec4 value.
+     */
     case BuildConsoleSeverity::Warning: return ImVec4(1.00f, 0.85f, 0.35f, 1.0f);
+    /**
+     * @brief Handles im vec4 for this part of NeoBuild.
+     * @param f The f value used by this operation.
+     * @param f The f value used by this operation.
+     * @param f The f value used by this operation.
+     * @param f The f value used by this operation.
+     * @return The im vec4 value.
+     */
     case BuildConsoleSeverity::Command: return ImVec4(0.55f, 0.85f, 1.00f, 1.0f);
+    /**
+     * @brief Handles im vec4 for this part of NeoBuild.
+     * @param f The f value used by this operation.
+     * @param f The f value used by this operation.
+     * @param f The f value used by this operation.
+     * @param f The f value used by this operation.
+     * @return The im vec4 value.
+     */
     default: return ImVec4(0.86f, 0.86f, 0.88f, 1.0f);
     }
 }
 
+/**
+ * @brief Handles build console draw line for this part of NeoBuild.
+ * @param entry The entry value used by this operation.
+ */
 static void BuildConsoleDrawLine(const BuildConsoleEntry &entry)
 {
     ImVec4 color = BuildConsoleSeverityColor(entry.severity);
@@ -373,12 +606,21 @@ static void BuildConsoleDrawLine(const BuildConsoleEntry &entry)
         ImVec4 next;
         if (text[i] == '^' && i + 1 < text.size() && BuildConsoleColorCode(text[i + 1], next))
         {
+            /**
+             * @brief Handles flush for this part of NeoBuild.
+             * @param i The i value used by this operation.
+             * @return The flush value.
+             */
             flush(i);
             color = next;
             start = i + 2;
             ++i;
         }
     }
+    /**
+     * @brief Handles flush for this part of NeoBuild.
+     * @return The flush value.
+     */
     flush(text.size());
     if (first) ImGui::TextUnformatted("");
 }
@@ -413,13 +655,36 @@ void BuildDebugOverlay::DrawConsoleWindow()
         const ImVec2 origin = ImGui::GetWindowPos();
         ImDrawList *drawList = ImGui::GetWindowDrawList();
         // Red rule along the bottom edge, as in Quake.
+        /**
+         * @brief Handles add rect filled for this part of NeoBuild.
+         * @return The add rect filled value.
+         */
         drawList->AddRectFilled(ImVec2(origin.x, origin.y + panelHeight - 3.0f),
+                                /**
+                                 * @brief Handles im vec2 for this part of NeoBuild.
+                                 * @param width Width in pixels.
+                                 * @param panelHeight The panel height value used by this operation.
+                                 * @return The im vec2 value.
+                                 */
                                 ImVec2(origin.x + width, origin.y + panelHeight),
+                                /**
+                                 * @brief Handles im_col32 for this part of NeoBuild.
+                                 * @return The im_col32 value.
+                                 */
                                 IM_COL32(190, 40, 40, 255));
         const char *banner = "BuildEngine console - 'help' lists commands";
         const ImVec2 bannerSize = ImGui::CalcTextSize(banner);
+        /**
+         * @brief Handles add text for this part of NeoBuild.
+         * @param banner The banner value used by this operation.
+         * @return The add text value.
+         */
         drawList->AddText(ImVec2(origin.x + width - bannerSize.x - 10.0f,
                                  origin.y + panelHeight - bannerSize.y - 8.0f),
+                          /**
+                           * @brief Handles im_col32 for this part of NeoBuild.
+                           * @return The im_col32 value.
+                           */
                           IM_COL32(150, 150, 160, 255), banner);
 
         if (!logCacheValid_ || logCacheRevision_ != imports_->console->GetLogRevision())
@@ -440,10 +705,23 @@ void BuildDebugOverlay::DrawConsoleWindow()
                 ImGui::SetScrollY(ImGui::GetScrollY() + ImGui::GetWindowHeight() * 0.8f);
 
             ImGuiListClipper clipper;
+            /**
+             * @brief Handles begin for this part of NeoBuild.
+             * @return The begin value.
+             */
             clipper.Begin(static_cast<int>(logCache_.size()), ImGui::GetTextLineHeightWithSpacing());
             while (clipper.Step())
                 for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
+                    /**
+                     * @brief Handles build console draw line for this part of NeoBuild.
+                     * @param logCache_ The log cache_ value used by this operation.
+                     * @return The build console draw line value.
+                     */
                     BuildConsoleDrawLine(logCache_[static_cast<std::size_t>(i)]);
+            /**
+             * @brief Handles end for this part of NeoBuild.
+             * @return The end value.
+             */
             clipper.End();
 
             if (scrollConsoleToBottom_ || wasAtBottom)
@@ -465,6 +743,10 @@ void BuildDebugOverlay::DrawConsoleWindow()
         if (ImGui::InputText("##ConsoleInput", commandBuffer_.data(), commandBuffer_.size(),
                              inputFlags, InputCallback, this))
         {
+            /**
+             * @brief Handles execute input for this part of NeoBuild.
+             * @return The execute input value.
+             */
             ExecuteInput();
             ImGui::SetKeyboardFocusHere(-1);
         }
@@ -478,17 +760,35 @@ void BuildDebugOverlay::DrawConsoleWindow()
 void BuildDebugOverlay::ExecuteInput()
 {
     if (!imports_ || !imports_->console) return;
+    /**
+     * @brief Handles command for this part of NeoBuild.
+     * @return The command value.
+     */
     const std::string command(commandBuffer_.data());
     if (!command.empty())
     {
         if (commandHistory_.empty() || commandHistory_.back() != command)
         {
+            /**
+             * @brief Handles push_back for this part of NeoBuild.
+             * @param command Console command to register or run.
+             * @return The push_back value.
+             */
             commandHistory_.push_back(command);
             if (commandHistory_.size() > 64) commandHistory_.erase(commandHistory_.begin());
         }
         commandHistoryIndex_ = commandHistory_.size();
+        /**
+         * @brief Handles execute line for this part of NeoBuild.
+         * @param command Console command to register or run.
+         * @return The execute line value.
+         */
         imports_->console->ExecuteLine(command);
     }
+    /**
+     * @brief Handles fill for this part of NeoBuild.
+     * @return The fill value.
+     */
     commandBuffer_.fill('\0');
     scrollConsoleToBottom_ = true;
 }
@@ -497,12 +797,26 @@ void BuildDebugOverlay::CompleteInput()
 {
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     if (!imports_ || !imports_->console) return;
+    /**
+     * @brief Handles input for this part of NeoBuild.
+     * @return The input value.
+     */
     const std::string_view input(commandBuffer_.data());
     std::vector<BuildConsoleCommand> matches;
     for (const BuildConsoleCommand &command : imports_->console->GetCommands())
     {
         if (command.name.size() >= input.size() &&
+            /**
+             * @brief Handles compare for this part of NeoBuild.
+             * @param input Input event or data to process.
+             * @return The compare value.
+             */
             command.name.compare(0, input.size(), input) == 0)
+            /**
+             * @brief Handles push_back for this part of NeoBuild.
+             * @param command Console command to register or run.
+             * @return The push_back value.
+             */
             matches.push_back(command);
     }
 
@@ -516,10 +830,23 @@ void BuildDebugOverlay::CompleteInput()
             commandBuffer_[length + 1] = '\0';
         }
     }
+    /**
+     * @brief Handles if for this part of NeoBuild.
+     * @return The if value.
+     */
     else if (matches.size() > 1)
     {
+        /**
+         * @brief Handles add log for this part of NeoBuild.
+         * @return The add log value.
+         */
         imports_->console->AddLog("Commands matching '" + std::string(input) + "':");
         for (const BuildConsoleCommand &command : matches)
+            /**
+             * @brief Handles add log for this part of NeoBuild.
+             * @param description The description value used by this operation.
+             * @return The add log value.
+             */
             imports_->console->AddLog("  " + command.name + " - " + command.description);
         scrollConsoleToBottom_ = true;
     }
@@ -533,18 +860,34 @@ void BuildDebugOverlay::BrowseHistory(int direction)
     {
         if (commandHistoryIndex_ > 0) --commandHistoryIndex_;
     }
+    /**
+     * @brief Handles if for this part of NeoBuild.
+     * @return The if value.
+     */
     else if (commandHistoryIndex_ < commandHistory_.size())
     {
         ++commandHistoryIndex_;
     }
 
     if (commandHistoryIndex_ >= commandHistory_.size())
+        /**
+         * @brief Handles fill for this part of NeoBuild.
+         * @return The fill value.
+         */
         commandBuffer_.fill('\0');
     else
     {
+        /**
+         * @brief Handles fill for this part of NeoBuild.
+         * @return The fill value.
+         */
         commandBuffer_.fill('\0');
         const std::string &command = commandHistory_[commandHistoryIndex_];
         std::copy_n(command.data(), std::min(command.size(), commandBuffer_.size() - 1),
+                    /**
+                     * @brief Handles data for this part of NeoBuild.
+                     * @return The data value.
+                     */
                     commandBuffer_.data());
     }
 }
@@ -558,17 +901,57 @@ int BuildDebugOverlay::InputCallback(ImGuiInputTextCallbackData *data)
     if (data->EventFlag == ImGuiInputTextFlags_CallbackHistory)
     {
         if (data->EventKey == ImGuiKey_UpArrow)
+            /**
+             * @brief Handles browse history for this part of NeoBuild.
+             * @return The browse history value.
+             */
             overlay->BrowseHistory(-1);
+        /**
+         * @brief Handles if for this part of NeoBuild.
+         * @param EventKey The event key value used by this operation.
+         * @return The if value.
+         */
         else if (data->EventKey == ImGuiKey_DownArrow)
+            /**
+             * @brief Handles browse history for this part of NeoBuild.
+             * @return The browse history value.
+             */
             overlay->BrowseHistory(1);
 
+        /**
+         * @brief Handles delete chars for this part of NeoBuild.
+         * @param BufTextLen The buf text len value used by this operation.
+         * @return The delete chars value.
+         */
         data->DeleteChars(0, data->BufTextLen);
+        /**
+         * @brief Handles insert chars for this part of NeoBuild.
+         * @return The insert chars value.
+         */
         data->InsertChars(0, overlay->commandBuffer_.data());
     }
+    /**
+     * @brief Handles if for this part of NeoBuild.
+     * @param EventFlag The event flag value used by this operation.
+     * @return The if value.
+     */
     else if (data->EventFlag == ImGuiInputTextFlags_CallbackCompletion)
     {
+        /**
+         * @brief Handles complete input for this part of NeoBuild.
+         * @return The complete input value.
+         */
         overlay->CompleteInput();
+        /**
+         * @brief Handles delete chars for this part of NeoBuild.
+         * @param BufTextLen The buf text len value used by this operation.
+         * @return The delete chars value.
+         */
         data->DeleteChars(0, data->BufTextLen);
+        /**
+         * @brief Handles insert chars for this part of NeoBuild.
+         * @return The insert chars value.
+         */
         data->InsertChars(0, overlay->commandBuffer_.data());
         data->CursorPos = data->BufTextLen;
     }

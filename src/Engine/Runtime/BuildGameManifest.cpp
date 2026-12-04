@@ -1,3 +1,7 @@
+/**
+ * @file BuildGameManifest.cpp
+ * @brief Reads the manifest that tells the host which game module and data folder to load.
+ */
 #include "BuildGameManifest.h"
 
 #include <charconv>
@@ -6,6 +10,11 @@
 #include <limits>
 #include <string_view>
 
+/**
+ * @brief Handles skip json whitespace for this part of NeoBuild.
+ * @param source Source data used by this operation.
+ * @param position Position in world coordinates.
+ */
 static void SkipJsonWhitespace(std::string_view source, std::size_t &position)
 {
     while (position < source.size())
@@ -16,11 +25,28 @@ static void SkipJsonWhitespace(std::string_view source, std::size_t &position)
     }
 }
 
+/**
+ * @brief Handles parse json string for this part of NeoBuild.
+ * @param source Source data used by this operation.
+ * @param position Position in world coordinates.
+ * @param value Value to set or check.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool ParseJsonString(std::string_view source, std::size_t &position, std::string &value)
 {
+    /**
+     * @brief Handles skip json whitespace for this part of NeoBuild.
+     * @param source Source data used by this operation.
+     * @param position Position in world coordinates.
+     * @return The skip json whitespace value.
+     */
     SkipJsonWhitespace(source, position);
     if (position >= source.size() || source[position] != '"') return false;
     ++position;
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     value.clear();
 
     while (position < source.size())
@@ -30,6 +56,10 @@ static bool ParseJsonString(std::string_view source, std::size_t &position, std:
         if (current < 0x20u) return false;
         if (current != '\\')
         {
+            /**
+             * @brief Handles push_back for this part of NeoBuild.
+             * @return The push_back value.
+             */
             value.push_back(static_cast<char>(current));
             continue;
         }
@@ -37,13 +67,45 @@ static bool ParseJsonString(std::string_view source, std::size_t &position, std:
         const char escaped = source[position++];
         switch (escaped)
         {
+        /**
+         * @brief Handles push_back for this part of NeoBuild.
+         * @return The push_back value.
+         */
         case '"': value.push_back('"'); break;
+        /**
+         * @brief Handles push_back for this part of NeoBuild.
+         * @return The push_back value.
+         */
         case '\\': value.push_back('\\'); break;
+        /**
+         * @brief Handles push_back for this part of NeoBuild.
+         * @return The push_back value.
+         */
         case '/': value.push_back('/'); break;
+        /**
+         * @brief Handles push_back for this part of NeoBuild.
+         * @return The push_back value.
+         */
         case 'b': value.push_back('\b'); break;
+        /**
+         * @brief Handles push_back for this part of NeoBuild.
+         * @return The push_back value.
+         */
         case 'f': value.push_back('\f'); break;
+        /**
+         * @brief Handles push_back for this part of NeoBuild.
+         * @return The push_back value.
+         */
         case 'n': value.push_back('\n'); break;
+        /**
+         * @brief Handles push_back for this part of NeoBuild.
+         * @return The push_back value.
+         */
         case 'r': value.push_back('\r'); break;
+        /**
+         * @brief Handles push_back for this part of NeoBuild.
+         * @return The push_back value.
+         */
         case 't': value.push_back('\t'); break;
         case 'u':
         {
@@ -54,20 +116,56 @@ static bool ParseJsonString(std::string_view source, std::size_t &position, std:
                 const char hex = source[position++];
                 codepoint <<= 4u;
                 if (hex >= '0' && hex <= '9') codepoint |= static_cast<unsigned int>(hex - '0');
+                /**
+                 * @brief Handles if for this part of NeoBuild.
+                 * @return The if value.
+                 */
                 else if (hex >= 'a' && hex <= 'f') codepoint |= static_cast<unsigned int>(hex - 'a' + 10);
+                /**
+                 * @brief Handles if for this part of NeoBuild.
+                 * @return The if value.
+                 */
                 else if (hex >= 'A' && hex <= 'F') codepoint |= static_cast<unsigned int>(hex - 'A' + 10);
                 else return false;
             }
             if (codepoint <= 0x7fu)
+                /**
+                 * @brief Handles push_back for this part of NeoBuild.
+                 * @return The push_back value.
+                 */
                 value.push_back(static_cast<char>(codepoint));
+            /**
+             * @brief Handles if for this part of NeoBuild.
+             * @return The if value.
+             */
             else if (codepoint <= 0x7ffu)
             {
+                /**
+                 * @brief Handles push_back for this part of NeoBuild.
+                 * @return The push_back value.
+                 */
                 value.push_back(static_cast<char>(0xc0u | (codepoint >> 6u)));
+                /**
+                 * @brief Handles push_back for this part of NeoBuild.
+                 * @return The push_back value.
+                 */
                 value.push_back(static_cast<char>(0x80u | (codepoint & 0x3fu)));
             } else
             {
+                /**
+                 * @brief Handles push_back for this part of NeoBuild.
+                 * @return The push_back value.
+                 */
                 value.push_back(static_cast<char>(0xe0u | (codepoint >> 12u)));
+                /**
+                 * @brief Handles push_back for this part of NeoBuild.
+                 * @return The push_back value.
+                 */
                 value.push_back(static_cast<char>(0x80u | ((codepoint >> 6u) & 0x3fu)));
+                /**
+                 * @brief Handles push_back for this part of NeoBuild.
+                 * @return The push_back value.
+                 */
                 value.push_back(static_cast<char>(0x80u | (codepoint & 0x3fu)));
             }
             break;
@@ -79,11 +177,24 @@ static bool ParseJsonString(std::string_view source, std::size_t &position, std:
     return false;
 }
 
+/**
+ * @brief Finds json string using the supplied value.
+ * @param source Source data used by this operation.
+ * @param key Key whose state should be checked.
+ * @param value Value to set or check.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool FindJsonString(std::string_view source, std::string_view key, std::string &value)
 {
     std::size_t position = 0;
     while (position < source.size())
     {
+        /**
+         * @brief Handles skip json whitespace for this part of NeoBuild.
+         * @param source Source data used by this operation.
+         * @param position Position in world coordinates.
+         * @return The skip json whitespace value.
+         */
         SkipJsonWhitespace(source, position);
         if (position >= source.size()) break;
         if (source[position] != '"')
@@ -94,6 +205,12 @@ static bool FindJsonString(std::string_view source, std::string_view key, std::s
 
         std::string property;
         if (!ParseJsonString(source, position, property)) return false;
+        /**
+         * @brief Handles skip json whitespace for this part of NeoBuild.
+         * @param source Source data used by this operation.
+         * @param position Position in world coordinates.
+         * @return The skip json whitespace value.
+         */
         SkipJsonWhitespace(source, position);
         if (position >= source.size() || source[position] != ':') continue;
         ++position;
@@ -102,11 +219,24 @@ static bool FindJsonString(std::string_view source, std::string_view key, std::s
     return false;
 }
 
+/**
+ * @brief Finds json unsigned using the supplied value.
+ * @param source Source data used by this operation.
+ * @param key Key whose state should be checked.
+ * @param value Value to set or check.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool FindJsonUnsigned(std::string_view source, std::string_view key, std::uint32_t &value)
 {
     std::size_t position = 0;
     while (position < source.size())
     {
+        /**
+         * @brief Handles skip json whitespace for this part of NeoBuild.
+         * @param source Source data used by this operation.
+         * @param position Position in world coordinates.
+         * @return The skip json whitespace value.
+         */
         SkipJsonWhitespace(source, position);
         if (position >= source.size()) break;
         if (source[position] != '"')
@@ -117,9 +247,21 @@ static bool FindJsonUnsigned(std::string_view source, std::string_view key, std:
 
         std::string property;
         if (!ParseJsonString(source, position, property)) return false;
+        /**
+         * @brief Handles skip json whitespace for this part of NeoBuild.
+         * @param source Source data used by this operation.
+         * @param position Position in world coordinates.
+         * @return The skip json whitespace value.
+         */
         SkipJsonWhitespace(source, position);
         if (position >= source.size() || source[position] != ':') continue;
         ++position;
+        /**
+         * @brief Handles skip json whitespace for this part of NeoBuild.
+         * @param source Source data used by this operation.
+         * @param position Position in world coordinates.
+         * @return The skip json whitespace value.
+         */
         SkipJsonWhitespace(source, position);
         if (property != key) continue;
 
@@ -139,6 +281,12 @@ bool BuildGameManifest::Load(const std::filesystem::path &path,
                              BuildGameManifestData &manifest,
                              std::string *error) const
 {
+    /**
+     * @brief Handles file for this part of NeoBuild.
+     * @param path File path used by this operation.
+     * @param binary The binary value used by this operation.
+     * @return The file value.
+     */
     std::ifstream file(path, std::ios::binary);
     if (!file)
     {
@@ -146,6 +294,10 @@ bool BuildGameManifest::Load(const std::filesystem::path &path,
         return false;
     }
 
+    /**
+     * @brief Handles source for this part of NeoBuild.
+     * @return The source value.
+     */
     const std::string source((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     if (source.empty() || source.size() > 1024u * 1024u)
     {
@@ -156,7 +308,19 @@ bool BuildGameManifest::Load(const std::filesystem::path &path,
     BuildGameManifestData result;
     std::string apiVersionText;
     if (!FindJsonString(source, "id", result.id) || result.id.empty() ||
+        /**
+         * @brief Finds json string using the supplied value.
+         * @param source Source data used by this operation.
+         * @param name Name of the item to find.
+         * @return The find json string value.
+         */
         !FindJsonString(source, "name", result.name) || result.name.empty() ||
+        /**
+         * @brief Finds json string using the supplied value.
+         * @param source Source data used by this operation.
+         * @param apiVersionText The api version text value used by this operation.
+         * @return The find json string value.
+         */
         !FindJsonString(source, "module", apiVersionText) || apiVersionText.empty())
     {
         if (error) *error = "Game manifest must define non-empty id, name and module strings";
