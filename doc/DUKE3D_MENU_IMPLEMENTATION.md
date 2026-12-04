@@ -165,8 +165,8 @@ aspect-preserved 320x200 frame, so pillarboxing follows the animation palette.
 
 The format reader accepts the 320x200, 256-colour LPF/ANIM RunSkipDump profile.
 It validates the page table and record ranges, joins declared continuation
-fragments, keeps zero-length hold records, bounds every opcode to the 64,000
-pixel image, and skips the final loop delta only when both header flags mark it
+fragments, keeps zero-length hold records, bounds every opcode to the 65,536-byte ANIMLIB work buffer and returns the
+visible 64,000-pixel image, and skips the final loop delta only when both header flags mark it
 valid. The color-cycle table is currently retained as unused format metadata;
 palette cycling has not been implemented or verified. Only synthetic fixtures
 are present in the repository, so validation against a commercial LOGO.ANM

@@ -9,7 +9,7 @@ static constexpr std::size_t AnmCycleBlockSize = 128;
 static constexpr std::size_t AnmPaletteOffset = AnmHeaderSize + AnmCycleBlockSize;
 static constexpr std::size_t AnmPaletteEntrySize = 4;
 static constexpr std::size_t AnmPaletteBytes = 256 * AnmPaletteEntrySize;
-static constexpr std::size_t AnmDefaultPageOffset = 0x0500;
+static constexpr std::size_t AnmDefaultPageOffset = 0x0b00;
 static constexpr std::size_t AnmPageStride = 0x10000;
 static constexpr std::size_t AnmPageHeaderSize = 8;
 static constexpr std::size_t AnmDescriptorSize = 6;
@@ -86,9 +86,10 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
 
     if (maximumPages == 0 || maximumPages > AnmMaximumPages ||
         pageCount == 0 || pageCount > maximumPages ||
-        recordCount == 0 || recordCount > 65536u ||
+        recordCount == 0 || recordCount > 65535u ||
+        maximumPages != AnmMaximumPages ||
         maximumRecordsPerPage == 0 ||
-        maximumRecordsPerPage > AnmRecordCountMask ||
+        maximumRecordsPerPage > 256u ||
         descriptorOffset < AnmPaletteOffset + AnmPaletteBytes)
         return fail("ANM page table or record counts are outside supported limits");
 
@@ -104,7 +105,7 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
         return fail("ANM header does not provide a valid playback frame rate");
 
     const std::size_t descriptorBytes =
-        static_cast<std::size_t>(maximumPages) * AnmDescriptorSize;
+        AnmMaximumPages * AnmDescriptorSize;
     const std::size_t firstPageOffset =
         static_cast<std::size_t>(descriptorOffset) + descriptorBytes;
     if (firstPageOffset > source.size())
@@ -339,7 +340,7 @@ bool BuildAnmAnimation::DecodeRunSkipDump(
         {
             const std::size_t count = static_cast<std::size_t>(operation);
             if (count > source.size() - sourceOffset ||
-                count > PixelCount - destinationOffset)
+                count > destination.size() - destinationOffset)
                 return fail("ANM short-dump operation exceeds input or image bounds");
             std::copy_n(source.data() + sourceOffset, count,
                 destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset));
@@ -352,9 +353,11 @@ bool BuildAnmAnimation::DecodeRunSkipDump(
         {
             if (source.size() - sourceOffset < 2u)
                 return fail("ANM short-run operation is truncated");
-            const std::size_t count = source[sourceOffset++];
+            const std::uint8_t encodedCount = source[sourceOffset++];
+            const std::size_t count = encodedCount == 0
+                ? destination.size() : encodedCount;
             const std::uint8_t pixel = source[sourceOffset++];
-            if (count > PixelCount - destinationOffset)
+            if (count > destination.size() - destinationOffset)
                 return fail("ANM short-run operation exceeds image bounds");
             std::fill_n(destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset),
                         count, pixel);
@@ -366,7 +369,7 @@ bool BuildAnmAnimation::DecodeRunSkipDump(
         {
             const std::size_t count =
                 static_cast<std::size_t>(static_cast<std::uint8_t>(operation) & 0x7fu);
-            if (count > PixelCount - destinationOffset)
+            if (count > destination.size() - destinationOffset)
                 return fail("ANM short-skip operation exceeds image bounds");
             destinationOffset += count;
             continue;
@@ -386,7 +389,7 @@ bool BuildAnmAnimation::DecodeRunSkipDump(
         if (operationKind <= 1u)
         {
             const std::size_t skipCount = encodedOperation;
-            if (skipCount > PixelCount - destinationOffset)
+            if (skipCount > destination.size() - destinationOffset)
                 return fail("ANM long-skip operation exceeds image bounds");
             destinationOffset += skipCount;
             continue;
@@ -396,7 +399,7 @@ bool BuildAnmAnimation::DecodeRunSkipDump(
         {
             if (count == 0) return true;
             if (count > source.size() - sourceOffset ||
-                count > PixelCount - destinationOffset)
+                count > destination.size() - destinationOffset)
                 return fail("ANM long-dump operation exceeds input or image bounds");
             std::copy_n(source.data() + sourceOffset, count,
                 destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset));
@@ -408,11 +411,12 @@ bool BuildAnmAnimation::DecodeRunSkipDump(
         if (sourceOffset >= source.size())
             return fail("ANM long-run operation is missing its pixel value");
         const std::uint8_t pixel = source[sourceOffset++];
-        if (count > PixelCount - destinationOffset)
+        const std::size_t runCount = count == 0 ? destination.size() : count;
+        if (runCount > destination.size() - destinationOffset)
             return fail("ANM long-run operation exceeds image bounds");
         std::fill_n(destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset),
-                    count, pixel);
-        destinationOffset += count;
+                    runCount, pixel);
+        destinationOffset += runCount;
     }
 }
 

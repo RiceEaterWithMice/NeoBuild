@@ -28,7 +28,7 @@ The decoder accepts the LPF/ANIM profile used by the Duke3D logo path:
 - RunSkipDump compression and one bitmap record per frame.
 - A little-endian large-page descriptor table. The first page begins after
   the declared table capacity; subsequent large pages are 64 KiB apart.
-- At most 256 pages and 65,536 logical records, with a 64 MiB input limit.
+- Exactly 256 descriptor slots, at most 256 pages and 65,535 logical records, with a 64 MiB input limit.
 
 The per-page 8-byte header copy is not trusted. The descriptor table defines
 the page's logical first record, record count, and payload byte count. Pages
@@ -44,9 +44,9 @@ operations. Every input read and every image write is bounds checked. The
 destination is the actual 320x200 (64,000-pixel) image, not the larger
 64-KiB scratch-buffer allocation.
 
-A zero-length record holds the previous image. A long RunSkipDump operation
-with a zero count and kind 0 ends the current record; zero-count kind 2 also
-ends the record. The final animation record is a loop delta, not a displayed
+A zero-length record holds the previous image. A long RunSkipDump operation with an actual 16-bit zero word ends the record.
+Zero-count short/long run values preserve the original 65,536-pixel sentinel
+semantics. The final animation record is a loop delta, not a displayed
 frame, only when both hasLastDelta and lastDeltaValid are set.
 
 The player uses the header's declared frame rate. It does not invent a

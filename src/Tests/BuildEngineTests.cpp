@@ -187,7 +187,6 @@ static std::vector<std::uint8_t> MakeSyntheticAnmFixture()
         0x80, 0x01, 0x40,             // Long skip, kind one.
         0x80, 0x02, 0x80, 3, 4,       // Long dump.
         0x80, 0x02, 0xc0, 5,          // Long run.
-        0, 0, 9,                      // Zero-length short run.
         0x80, 0, 0
     };
     const std::vector<std::uint8_t> loopDelta = {
@@ -333,6 +332,59 @@ static void TestAnmAnimation()
     assert(!invalid.DecodeFrame(1, pixels, &error));
     assert(pixels.empty());
 
+
+    // In the original RunSkipDump format, a zero short/long run count means 65,536.
+    const auto makeSingleRunAnimation = [](const std::vector<std::uint8_t> &operations)
+    {
+        constexpr std::size_t TableOffset = 1280;
+        constexpr std::size_t FirstPageOffset = 0x0b00;
+        const std::vector<std::uint8_t> record = { 0x42, 0, 1, 0 };
+        std::vector<std::uint8_t> result(
+            FirstPageOffset + 8u + 2u + record.size() + operations.size(), 0);
+        const auto put16 = [&result](std::size_t offset, std::uint16_t value)
+        {
+            result[offset] = static_cast<std::uint8_t>(value & 0xffu);
+            result[offset + 1] = static_cast<std::uint8_t>(value >> 8);
+        };
+        const auto put32 = [&result](std::size_t offset, std::uint32_t value)
+        {
+            for (unsigned int shift = 0; shift < 32; shift += 8)
+                result[offset + shift / 8] = static_cast<std::uint8_t>((value >> shift) & 0xffu);
+        };
+        std::copy_n("LPF ", 4, result.begin());
+        put16(4, 256);
+        put16(6, 1);
+        put32(8, 1);
+        put16(12, 256);
+        put16(14, static_cast<std::uint16_t>(TableOffset));
+        std::copy_n("ANIM", 4, result.begin() + 16);
+        put16(20, 320);
+        put16(22, 200);
+        result[29] = 1;
+        result[31] = 1;
+        put32(64, 1);
+        put16(68, 18);
+        put16(TableOffset, 0);
+        put16(TableOffset + 2, 1);
+        put16(TableOffset + 4, static_cast<std::uint16_t>(record.size() + operations.size()));
+        put16(FirstPageOffset + 8, static_cast<std::uint16_t>(record.size() + operations.size()));
+        std::copy(record.begin(), record.end(), result.begin() + FirstPageOffset + 10);
+        std::copy(operations.begin(), operations.end(),
+            result.begin() + FirstPageOffset + 10 + static_cast<std::ptrdiff_t>(record.size()));
+        return result;
+    };
+
+    const std::vector<std::uint8_t> zeroShortRun = { 0, 0, 7, 0x80, 0, 0 };
+    const std::vector<std::uint8_t> zeroLongRun = { 0x80, 0, 0xc0, 7, 0x80, 0, 0 };
+    for (const std::vector<std::uint8_t> &run : { zeroShortRun, zeroLongRun })
+    {
+        BuildAnmAnimation runDecoder;
+        assert(runDecoder.Load(makeSingleRunAnimation(run), &error));
+        assert(runDecoder.DecodeFrame(0, pixels, &error));
+        assert(pixels.size() == BuildAnmAnimation::PixelCount);
+        assert(std::all_of(pixels.begin(), pixels.end(),
+                           [](std::uint8_t pixel) { return pixel == 7; }));
+    }
 
     std::vector<std::uint8_t> truncated(anm.begin(), anm.begin() + 100);
     BuildAnmAnimation invalid;
