@@ -15,6 +15,7 @@
 #include <unordered_set>
 #include <filesystem>
 #include <iterator>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -80,7 +81,7 @@ public:
 
     // These values are shared by USER.CON, DEFS.CON and MUSICANDSFX markers.
     static constexpr std::int32_t LoopFlag = 1;
-    static constexpr std::int32_t MapEmitterFlag = 2;
+    static constexpr std::int32_t ReservedFlag = 2;
     static constexpr std::int32_t PlayerVoiceFlag = 4;
     static constexpr std::int32_t ParentalLockFlag = 8;
     static constexpr std::int32_t GlobalFlag = 16;
@@ -132,6 +133,19 @@ public:
             activeVoices_.end());
         ambienceVoices_.erase(std::remove(ambienceVoices_.begin(),
             ambienceVoices_.end(), handle), ambienceVoices_.end());
+    }
+
+    bool StopNumbered(std::int32_t number) noexcept
+    {
+        if (!audio_ || number < 0) return false;
+        PruneVoices();
+        const auto latest = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
+            [number](const ActiveVoice &voice) { return voice.number == number; });
+        if (latest == activeVoices_.rend()) return false;
+
+        const BuildVoiceHandle handle = latest->handle;
+        StopVoice(handle);
+        return true;
     }
 
     const NumberedSound *FindNumberedSound(std::int32_t number) const noexcept

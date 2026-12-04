@@ -3227,12 +3227,16 @@ static void TestDuke3DSoundBankPlayback()
                 << "define DUKE_LAND_HURT 4\n"
                 << "define LOCKED_TEST 5\n"
                 << "define AMBIENT_TEST 6\n"
-                << "define LOOP_TEST 7\n";
+                << "define LOOP_TEST 7\n"
+                << "define AMBIENCE_START 8\n"
+                << "define AMBIENCE_END 9\n";
     userSounds << "definesound PISTOL_FIRE TEST.WAV -120 120 123 16 -64\n"
                << "definesound DUKE_LAND_HURT TEST.WAV -20 20 80 4 0\n"
                << "definesound LOCKED_TEST TEST.WAV 0 0 80 8 0\n"
                << "definesound AMBIENT_TEST TEST.WAV 0 0 80 2 0\n"
-               << "definesound LOOP_TEST TEST.WAV 0 0 80 1 0\n";
+               << "definesound LOOP_TEST TEST.WAV 0 0 80 1 0\n"
+               << "definesound AMBIENCE_START TEST.WAV 0 0 80 1 0\n"
+               << "definesound AMBIENCE_END TEST.WAV 0 0 80 0 0\n";
     for (int index = 0; index < 16; ++index)
     {
         definitions << "define TEST_SOUND_" << index << " " << (100 + index) << '\n';
@@ -3365,6 +3369,30 @@ static void TestDuke3DSoundBankPlayback()
     Require(loop > 0 && sounds.PlayNumberedAt(
                 7, { 1088.0, 512.0, -1536.0 }, 0, {}, false, 101) == 0,
             "positioned loop definitions do not start duplicate instances");
+    sounds.StopAllSounds();
+
+    BuildSprite musicAndSfx;
+    musicAndSfx.position = { 1024.0, 512.0, -1536.0 };
+    musicAndSfx.sector = 0;
+    musicAndSfx.texture = Duke3DMapEventSystem::AmbientMarkerTile;
+    musicAndSfx.lotag = 8;
+    musicAndSfx.hitag = 9;
+    engine->GetWorld().sprites.push_back(musicAndSfx);
+
+    Duke3DMapEventSystem mapEvents;
+    Require(mapEvents.Initialize(imports, &sounds) &&
+            mapEvents.GetEmitterCount() == 1,
+            "MUSICANDSFX marker is registered from its map sprite");
+    mapEvents.OnSectorActivated(0);
+    Require(imports.audio->GetActiveVoiceCount() == 1,
+            "first sector activation starts the lotag sound");
+    mapEvents.OnSectorActivated(0);
+    Require(imports.audio->GetActiveVoiceCount() == 1,
+            "second activation plays hitag and stops the looped lotag voice");
+    mapEvents.OnSectorActivated(0);
+    Require(imports.audio->GetActiveVoiceCount() == 1,
+            "third activation plays lotag and stops the previous hitag voice");
+    mapEvents.Shutdown();
     sounds.StopAllSounds();
 
     const std::vector<std::uint8_t> externalWav = MakeSoundTestWav();

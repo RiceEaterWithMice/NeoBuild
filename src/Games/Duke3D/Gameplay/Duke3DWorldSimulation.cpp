@@ -3,6 +3,7 @@
 #include "Duke3DDataFile.h"
 #include "Duke3DPlayerController.h"
 #include "Duke3DWorldInteraction.h"
+#include "Duke3DMapEventSystem.h"
 
 #include <Core/BuildWorld.h>
 #include <Geometry/BuildGeometry.h>
@@ -104,6 +105,7 @@ bool Duke3DWorldSimulation::Initialize(const BuildGameImports &imports,
 
 void Duke3DWorldSimulation::Shutdown() noexcept
 {
+    mapEvents_ = nullptr;
     imports_ = nullptr;
     player_ = nullptr;
     interactions_ = nullptr;
@@ -111,6 +113,12 @@ void Duke3DWorldSimulation::Shutdown() noexcept
     rules_.clear();
     wallMotions_.clear();
     hazardCooldowns_.clear();
+}
+
+void Duke3DWorldSimulation::SetMapEventSystem(
+    Duke3DMapEventSystem *mapEvents) noexcept
+{
+    mapEvents_ = mapEvents;
 }
 
 bool Duke3DWorldSimulation::RegisterWallMover(std::int16_t lotag,
@@ -210,6 +218,7 @@ bool Duke3DWorldSimulation::ActivateByTag(std::int16_t lotag, std::int16_t hitag
         if (rule.lotag != lotag || (hitag != -1 && rule.hitag != hitag)) continue;
         activated = ActivateRule(index) || activated;
     }
+    if (activated && mapEvents_) mapEvents_->OnTagActivated(lotag, hitag);
     return activated;
 }
 

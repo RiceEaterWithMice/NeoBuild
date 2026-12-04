@@ -860,6 +860,7 @@ bool Duke3DGame::StartGameplaySystems()
         ShutdownGameplaySystems();
         return false;
     }
+    worldSimulation_.SetMapEventSystem(&mapEvents_);
     player_.SetActorSystem(&actors_);
     actors_.SetDifficulty(difficulty_);
     observedKillCount_ = actors_.GetKillCount();

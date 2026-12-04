@@ -14,7 +14,6 @@ namespace
 constexpr double TickSeconds = 1.0 / 30.0;
 constexpr double Pi = 3.14159265358979323846;
 constexpr std::int32_t LoopFlag = Duke3DSoundBank::LoopFlag;
-constexpr std::int32_t SectorRandomFlag = Duke3DSoundBank::GlobalFlag;
 constexpr std::int32_t ReverbLow = 1000;
 constexpr std::int32_t ReverbHigh = 2000;
 constexpr std::int32_t MaximumSoundNumber = 999;
@@ -25,7 +24,6 @@ constexpr std::int32_t ShakeDurationTicks = 16;
 constexpr std::int32_t ExplosionSound = 9;
 constexpr std::int32_t WarAmbienceSound = 232;
 constexpr double FlashSeconds = 0.7;
-constexpr double RandomSoundBaseCooldown = 40.0;
 constexpr std::size_t MaximumFlashes = 24;
 
 double BuildAngleRadians(std::int32_t angle) noexcept
@@ -77,18 +75,15 @@ void Duke3DMapEventSystem::BuildEmitters()
         Emitter emitter;
         emitter.sprite = index;
         emitter.sound = sprite.lotag;
+        emitter.alternateSound = sprite.hitag;
         emitter.radius = std::max<std::int32_t>(sprite.hitag, 0);
         if (sprite.lotag >= ReverbLow && sprite.lotag < ReverbHigh)
         {
             emitter.mode = EmitterMode::Reverb;
-        } else if (sprite.lotag >= 0 && sprite.lotag <= MaximumSoundNumber && sounds_)
+        } else if (sprite.lotag >= 0 && sprite.lotag < ReverbLow)
         {
-            const Duke3DSoundBank::NumberedSound *sound = sounds_->FindNumberedSound(sprite.lotag);
-            if (!sound) continue;
-            emitter.rangeAmbient = (sound->flags & Duke3DSoundBank::MapEmitterFlag) != 0;
-            emitter.sectorRandom = (sound->flags & SectorRandomFlag) != 0;
-            if (!emitter.rangeAmbient && !emitter.sectorRandom) continue;
-            emitter.mode = EmitterMode::Sound;
+            // MUSICANDSFX uses lotag and hitag as a pair of sound numbers.
+            emitter.mode = EmitterMode::SoundMarker;
         } else
         {
             continue;
@@ -114,7 +109,7 @@ void Duke3DMapEventSystem::FixedUpdate(double deltaSeconds)
 {
     if (!imports_ || !imports_->world) return;
 
-    UpdateEmitters(deltaSeconds);
+    UpdateEmitters();
     UpdateFlashes(deltaSeconds);
 
     tickAccumulator_ = std::min(tickAccumulator_ + deltaSeconds, 0.25);
@@ -141,8 +136,108 @@ double Duke3DMapEventSystem::DistanceToPlayer(const BuildSprite &sprite) const n
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-void Duke3DMapEventSystem::UpdateEmitters(double deltaSeconds)
+void Duke3DMapEventSystem::OnSectorActivated(std::int32_t sectorIndex)
 {
+    if (!imports_ || !imports_->world || !sounds_ || sectorIndex < 0 ||
+        static_cast<std::size_t>(sectorIndex) >= imports_->world->sectors.size())
+        return;
+
+    BuildWorld &world = *imports_->world;
+    const BuildSector &sector = world.sectors[static_cast<std::size_t>(sectorIndex)];
+    for (Emitter &emitter : emitters_)
+    {
+        if (emitter.mode != EmitterMode::SoundMarker ||
+            emitter.sprite >= world.sprites.size())
+            continue;
+
+        const BuildSprite &sprite = world.sprites[emitter.sprite];
+        if (sprite.sector != sectorIndex) continue;
+
+        const Duke3DSoundBank::NumberedSound *definition =
+            sounds_->FindNumberedSound(emitter.sound);
+        const std::int32_t flags = definition ? definition->flags : 0;
+
+        if (!emitter.activated)
+        {
+            // The original callsound() skips the first sound when bit 16 is set.
+            if ((flags & Duke3DSoundBank::GlobalFlag) == 0 && emitter.sound > 0)
+            {
+                emitter.voice = sounds_->PlayNumberedAt(emitter.sound,
+                    sprite.position, sprite.sector, {}, true,
+                    static_cast<std::int32_t>(emitter.sprite), emitter.radius);
+            }
+
+            if (emitter.alternateSound > 0 &&
+                emitter.alternateSound < 450 &&
+                emitter.alternateSound != emitter.sound)
+                sounds_->StopNumbered(emitter.alternateSound);
+
+            // Sector lotag 22 uses the first half of callsound() on every activation.
+            if ((sector.lotag & 0xff) != 22) emitter.activated = true;
+            continue;
+        }
+
+        // The original only completes the second half when hitag is a sound ID.
+        if (emitter.alternateSound < 0 || emitter.alternateSound >= 450)
+            continue;
+
+        if (emitter.alternateSound > 0)
+        {
+            emitter.voice = sounds_->PlayNumberedAt(emitter.alternateSound,
+                sprite.position, sprite.sector, {}, true,
+                static_cast<std::int32_t>(emitter.sprite), emitter.radius);
+        }
+
+        if ((flags & Duke3DSoundBank::LoopFlag) != 0 ||
+            (emitter.alternateSound > 0 &&
+             emitter.alternateSound != emitter.sound))
+            sounds_->StopNumbered(emitter.sound);
+
+        emitter.activated = false;
+    }
+}
+
+void Duke3DMapEventSystem::OnTagActivated(std::int16_t lotag, std::int16_t hitag)
+{
+    if (!imports_ || !imports_->world || !imports_->geometry) return;
+
+    const BuildWorld &world = *imports_->world;
+    std::vector<std::int32_t> sectors;
+    const auto addSector = [&sectors, &world](std::int32_t sector)
+    {
+        if (sector < 0 || static_cast<std::size_t>(sector) >= world.sectors.size())
+            return;
+        if (std::find(sectors.begin(), sectors.end(), sector) == sectors.end())
+            sectors.push_back(sector);
+    };
+
+    for (std::size_t index = 0; index < world.sectors.size(); ++index)
+    {
+        const BuildSector &sector = world.sectors[index];
+        if (sector.lotag == lotag && (hitag == -1 || sector.hitag == hitag))
+            addSector(static_cast<std::int32_t>(index));
+    }
+
+    for (std::size_t index = 0; index < world.walls.size(); ++index)
+    {
+        const BuildWall &wall = world.walls[index];
+        if (wall.lotag != lotag || (hitag != -1 && wall.hitag != hitag)) continue;
+        addSector(imports_->geometry->FindSectorOfWall(static_cast<std::int32_t>(index)));
+    }
+
+    for (const BuildSprite &sprite : world.sprites)
+    {
+        if (sprite.lotag != lotag || (hitag != -1 && sprite.hitag != hitag)) continue;
+        addSector(sprite.sector);
+    }
+
+    for (const std::int32_t sector : sectors) OnSectorActivated(sector);
+}
+
+void Duke3DMapEventSystem::UpdateEmitters()
+{
+    if (!imports_ || !imports_->world) return;
+
     BuildWorld &world = *imports_->world;
     BuildAudio *audio = imports_->audio;
     bool insideReverb = false;
@@ -163,66 +258,22 @@ void Duke3DMapEventSystem::UpdateEmitters(double deltaSeconds)
             }
             continue;
         }
+
         if (!audio || !sounds_) continue;
         if (!sounds_->IsAmbienceEnabled() || !sounds_->IsSoundEnabled())
         {
             if (emitter.voice != 0) sounds_->StopVoice(emitter.voice);
             emitter.voice = 0;
-            emitter.inside = false;
             continue;
         }
 
-        const Duke3DSoundBank::NumberedSound *definition =
-            sounds_->FindNumberedSound(emitter.sound);
-        if (!definition) continue;
-
-        // Bit 2 marks sounds that MUSICANDSFX plays inside the marker radius.
-        // The sound's loop bit decides whether it loops or plays once on entry.
-        if (emitter.rangeAmbient)
+        if (emitter.voice == 0 || !audio->IsActive(emitter.voice))
         {
-            const bool near = distance < emitter.radius;
-            if (near && !emitter.inside)
-            {
-                BuildVoiceParams params;
-                params.loop = (definition->flags & LoopFlag) != 0;
-                emitter.voice = sounds_->PlayNumberedAt(emitter.sound,
-                    sprite.position, sprite.sector, params, true,
-                    static_cast<std::int32_t>(emitter.sprite), emitter.radius);
-                emitter.inside = emitter.voice != 0;
-            } else if (!near && emitter.inside)
-            {
-                if (emitter.voice != 0) sounds_->StopVoice(emitter.voice);
-                emitter.voice = 0;
-                emitter.inside = false;
-            }
-
-            if (near && emitter.voice != 0 && audio->IsActive(emitter.voice))
-                sounds_->UpdateVoicePosition(emitter.voice, sprite.position,
-                    sprite.sector, emitter.radius);
-            else if (near && emitter.inside &&
-                     (definition->flags & LoopFlag) != 0)
-            {
-                emitter.voice = 0;
-                emitter.inside = false;
-            }
+            emitter.voice = 0;
+            continue;
         }
-
-        // Bit 16 makes MUSICANDSFX play a random, centered sound in its sector.
-        if (emitter.sectorRandom)
-        {
-            emitter.cooldown = std::max(emitter.cooldown - deltaSeconds, 0.0);
-            const bool inSector = world.camera.sector == sprite.sector;
-            if (inSector && emitter.cooldown <= 0.0)
-            {
-                const std::int32_t variants = std::max<std::int32_t>(sprite.hitag, 0) + 1;
-                const std::int32_t number = emitter.sound +
-                    static_cast<std::int32_t>(NextRandom() % static_cast<std::uint32_t>(variants));
-                const double randomDelay = static_cast<double>(
-                    NextRandom() % static_cast<std::uint32_t>(26 * 40)) / 26.0;
-                emitter.cooldown = RandomSoundBaseCooldown + randomDelay;
-                sounds_->PlayNumbered(number, {}, true);
-            }
-        }
+        sounds_->UpdateVoicePosition(emitter.voice, sprite.position,
+            sprite.sector, emitter.radius);
     }
 
     if (audio && (insideReverb || reverbActive_))

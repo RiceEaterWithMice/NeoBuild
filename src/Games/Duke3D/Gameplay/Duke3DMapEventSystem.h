@@ -18,6 +18,8 @@ public:
     bool Initialize(const BuildGameImports &imports, Duke3DSoundBank *sounds);
     void Shutdown() noexcept;
     void FixedUpdate(double deltaSeconds);
+    void OnSectorActivated(std::int32_t sectorIndex);
+    void OnTagActivated(std::int16_t lotag, std::int16_t hitag);
 
     // Skips the crash sequence, used when a saved game is restored mid-level.
     void FinishVehicleSequences() noexcept;
@@ -33,19 +35,17 @@ public:
     static constexpr std::int16_t ExplosionTile = 1890;
 
 private:
-    enum class EmitterMode : std::uint8_t { Sound, Reverb };
+    enum class EmitterMode : std::uint8_t { SoundMarker, Reverb };
 
     struct Emitter
     {
         std::size_t sprite = 0;
-        EmitterMode mode = EmitterMode::Sound;
+        EmitterMode mode = EmitterMode::SoundMarker;
         std::int32_t sound = 0;
+        std::int32_t alternateSound = 0;
         std::int32_t radius = 0;
-        bool rangeAmbient = false;
-        bool sectorRandom = false;
         BuildVoiceHandle voice = 0;
-        double cooldown = 0.0;
-        bool inside = false;
+        bool activated = false;
     };
 
     struct Vehicle
@@ -64,13 +64,12 @@ private:
 
     void BuildEmitters();
     void BuildVehicles();
-    void UpdateEmitters(double deltaSeconds);
+    void UpdateEmitters();
     void UpdateVehicles();
     void UpdateFlashes(double deltaSeconds);
     void SpawnFlash(const BuildVector3 &position, std::int16_t sector);
     void Hide(std::size_t spriteIndex) noexcept;
     double DistanceToPlayer(const BuildSprite &sprite) const noexcept;
-    std::uint32_t NextRandom() noexcept;
 
     const BuildGameImports *imports_ = nullptr;
     Duke3DSoundBank *sounds_ = nullptr;
@@ -79,6 +78,5 @@ private:
     std::vector<Flash> flashes_;
     double tickAccumulator_ = 0.0;
     std::int32_t shakeTicks_ = 0;
-    std::uint32_t random_ = 0x2545F491u;
     bool reverbActive_ = false;
 };
