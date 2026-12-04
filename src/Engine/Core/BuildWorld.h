@@ -1,3 +1,7 @@
+/**
+ * @file BuildWorld.h
+ * @brief Stores map data and shared state used to draw and update the world.
+ */
 #pragma once
 
 #include "BuildExport.h"
@@ -9,10 +13,20 @@
 #include <string>
 #include <vector>
 
+/**
+ * @brief Stores map data and shared state used to draw and update the world.
+ */
 class BUILD_ENGINE_API BuildWorld final
 {
 public:
+    /**
+     * @brief Restores this object to its starting state.
+     */
     void Reset();
+    /**
+     * @brief Checks whether the current data can be used.
+     * @return true when the condition is met; otherwise false.
+     */
     bool IsValid() const noexcept;
 
     std::vector<BuildSector> sectors;

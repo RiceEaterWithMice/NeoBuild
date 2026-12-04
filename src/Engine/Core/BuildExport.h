@@ -1,3 +1,7 @@
+/**
+ * @file BuildExport.h
+ * @brief Handles build export for the shared engine.
+ */
 #pragma once
 
 #if defined(_WIN32)

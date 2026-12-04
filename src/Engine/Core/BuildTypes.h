@@ -1,3 +1,7 @@
+/**
+ * @file BuildTypes.h
+ * @brief Defines the map, camera, sprite and geometry types shared across the engine.
+ */
 #pragma once
 
 #include <array>
@@ -14,12 +18,18 @@ inline constexpr std::size_t BuildMaxSprites = 4096;
 inline constexpr std::size_t BuildMaxTiles = 6144;
 inline constexpr std::size_t BuildMaxSpritesOnScreen = 1024;
 
+/**
+ * @brief Stores the build vector2 data used by this part of NeoBuild.
+ */
 struct BuildVector2
 {
     double x = 0.0;
     double y = 0.0;
 };
 
+/**
+ * @brief Stores the build vector3 data used by this part of NeoBuild.
+ */
 struct BuildVector3
 {
     double x = 0.0;
@@ -27,6 +37,9 @@ struct BuildVector3
     double z = 0.0;
 };
 
+/**
+ * @brief Stores the build sector data used by this part of NeoBuild.
+ */
 struct BuildSector
 {
     std::uint32_t firstWall = 0;
@@ -54,6 +67,9 @@ struct BuildSector
     std::int16_t extra = -1;
 };
 
+/**
+ * @brief Stores the build wall data used by this part of NeoBuild.
+ */
 struct BuildWall
 {
     std::int32_t x = 0;
@@ -75,6 +91,9 @@ struct BuildWall
     std::int16_t extra = -1;
 };
 
+/**
+ * @brief Stores the build sprite data used by this part of NeoBuild.
+ */
 struct BuildSprite
 {
     BuildVector3 position;
@@ -101,6 +120,9 @@ struct BuildSprite
     double voxelScale = 32.0;
 };
 
+/**
+ * @brief Stores the build tile data used by this part of NeoBuild.
+ */
 struct BuildTile
 {
     std::uint32_t width = 0;
@@ -109,6 +131,9 @@ struct BuildTile
     std::vector<std::uint8_t> pixels;
 };
 
+/**
+ * @brief Stores the build camera data used by this part of NeoBuild.
+ */
 struct BuildCamera
 {
     BuildVector3 position;
@@ -121,6 +146,9 @@ struct BuildCamera
     double farClipPlane = 10000.0;
 };
 
+/**
+ * @brief Stores the build viewport data used by this part of NeoBuild.
+ */
 struct BuildViewport
 {
     std::uint32_t width = 640;
@@ -132,6 +160,9 @@ struct BuildViewport
 };
 
 
+/**
+ * @brief Lists the values used for build overlay type.
+ */
 enum class BuildOverlayType : std::uint8_t
 {
     Line,
@@ -140,6 +171,9 @@ enum class BuildOverlayType : std::uint8_t
     IndexedImage
 };
 
+/**
+ * @brief Stores the build overlay vertex data used by this part of NeoBuild.
+ */
 struct BuildOverlayVertex
 {
     float x = 0.0f;
@@ -148,6 +182,9 @@ struct BuildOverlayVertex
     float v = 0.0f;
 };
 
+/**
+ * @brief Stores the build overlay command data used by this part of NeoBuild.
+ */
 struct BuildOverlayCommand
 {
     BuildOverlayType type = BuildOverlayType::Line;
@@ -171,6 +208,9 @@ struct BuildOverlayCommand
     float clipHeight = 0.0f;
 };
 
+/**
+ * @brief Stores the build automap options data used by this part of NeoBuild.
+ */
 struct BuildAutomapOptions
 {
     float x = 0.0f;
@@ -189,6 +229,9 @@ struct BuildAutomapOptions
     bool respectVisibility = false;
 };
 
+/**
+ * @brief Stores the build art tile info data used by this part of NeoBuild.
+ */
 struct BuildArtTileInfo
 {
     std::uint16_t width = 0;
