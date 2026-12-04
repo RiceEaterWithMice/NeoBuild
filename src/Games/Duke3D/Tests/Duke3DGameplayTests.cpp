@@ -3135,9 +3135,243 @@ static void TestDuke3DSoundDefinitionMetadata()
             "sound flags retain their original bit values");
 }
 
+static void AppendSoundTestU32(std::vector<std::uint8_t> &data, std::uint32_t value)
+{
+    for (int shift = 0; shift < 32; shift += 8)
+        data.push_back(static_cast<std::uint8_t>((value >> shift) & 0xff));
+}
+
+static void AppendSoundTestU16(std::vector<std::uint8_t> &data, std::uint16_t value)
+{
+    data.push_back(static_cast<std::uint8_t>(value & 0xff));
+    data.push_back(static_cast<std::uint8_t>(value >> 8));
+}
+
+static void AppendSoundTestText(std::vector<std::uint8_t> &data, const std::string &value)
+{
+    data.insert(data.end(), value.begin(), value.end());
+}
+
+static std::vector<std::uint8_t> MakeSoundTestWav()
+{
+    std::vector<std::uint8_t> pcm(8000 * 2, 0);
+    for (std::size_t frame = 0; frame < 8000; ++frame)
+    {
+        const std::int16_t sample = static_cast<std::int16_t>((frame % 80) * 500 - 20000);
+        pcm[frame * 2] = static_cast<std::uint8_t>(sample & 0xff);
+        pcm[frame * 2 + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+
+    std::vector<std::uint8_t> wav;
+    AppendSoundTestText(wav, "RIFF");
+    AppendSoundTestU32(wav, static_cast<std::uint32_t>(36 + pcm.size()));
+    AppendSoundTestText(wav, "WAVEfmt ");
+    AppendSoundTestU32(wav, 16);
+    AppendSoundTestU16(wav, 1);
+    AppendSoundTestU16(wav, 1);
+    AppendSoundTestU32(wav, 8000);
+    AppendSoundTestU32(wav, 16000);
+    AppendSoundTestU16(wav, 2);
+    AppendSoundTestU16(wav, 16);
+    AppendSoundTestText(wav, "data");
+    AppendSoundTestU32(wav, static_cast<std::uint32_t>(pcm.size()));
+    wav.insert(wav.end(), pcm.begin(), pcm.end());
+    return wav;
+}
+
+static bool WriteSoundTestGroup(const std::filesystem::path &path,
+                                const std::string &definitions,
+                                const std::string &userSounds)
+{
+    struct Entry
+    {
+        std::string name;
+        std::vector<std::uint8_t> data;
+    };
+
+    const auto makeBytes = [](const std::string &value)
+    {
+        return std::vector<std::uint8_t>(value.begin(), value.end());
+    };
+    std::vector<Entry> entries = {
+        { "DEFS.CON", makeBytes(definitions) },
+        { "USER.CON", makeBytes(userSounds) },
+        { "TEST.WAV", MakeSoundTestWav() }
+    };
+
+    std::vector<std::uint8_t> group;
+    AppendSoundTestText(group, "KenSilverman");
+    AppendSoundTestU32(group, static_cast<std::uint32_t>(entries.size()));
+    for (const Entry &entry : entries)
+    {
+        std::array<std::uint8_t, 12> name{};
+        const std::size_t length = std::min(entry.name.size(), name.size());
+        std::copy_n(entry.name.begin(), length, name.begin());
+        group.insert(group.end(), name.begin(), name.end());
+        AppendSoundTestU32(group, static_cast<std::uint32_t>(entry.data.size()));
+    }
+    for (const Entry &entry : entries)
+        group.insert(group.end(), entry.data.begin(), entry.data.end());
+
+    std::ofstream output(path, std::ios::binary | std::ios::trunc);
+    if (!output) return false;
+    output.write(reinterpret_cast<const char *>(group.data()),
+        static_cast<std::streamsize>(group.size()));
+    return output.good();
+}
+
+static void TestDuke3DSoundBankPlayback()
+{
+    auto engine = std::make_unique<BuildEngine>();
+    Require(engine->ConfigureRenderer(nullptr), "sound bank test disables the renderer");
+    Require(engine->Initialize(), "engine initializes for sound bank tests");
+    BuildTestRoom(engine->GetWorld());
+    BuildGameImports imports = MakeGameImports(engine->GetImports());
+
+    BuildFileSystem *fileSystem = imports.fileSystem;
+    Require(fileSystem != nullptr, "sound bank receives the engine file system");
+    std::vector<std::uint8_t> previousManifest;
+    const bool hadManifest = fileSystem->ReadFile("DUKE3D.SOUNDS", previousManifest);
+
+    std::ostringstream manifest;
+    static constexpr const char *RequiredAliases[] = {
+        "enemy_death", "enemy_pain", "player_pain", "kick_fire", "pistol_fire",
+        "shotgun_fire", "chaingun_fire", "rpg_fire", "pipebomb_throw",
+        "bullet_impact", "explosion"
+    };
+    for (const char *alias : RequiredAliases)
+        manifest << alias << " TEST.WAV\n";
+    manifest << "custom_metadata TEST.WAV -50 50 150 0 24\n";
+    for (int index = 0; index < 16; ++index)
+        manifest << "extra_" << index << " TEST.WAV\n";
+
+    std::ostringstream definitions;
+    std::ostringstream userSounds;
+    definitions << "define PISTOL_FIRE 2\n"
+                << "define DUKE_LAND_HURT 4\n"
+                << "define LOCKED_TEST 5\n"
+                << "define AMBIENT_TEST 6\n"
+                << "define LOOP_TEST 7\n";
+    userSounds << "definesound PISTOL_FIRE TEST.WAV -120 120 123 16 -64\n"
+               << "definesound DUKE_LAND_HURT TEST.WAV -20 20 80 4 0\n"
+               << "definesound LOCKED_TEST TEST.WAV 0 0 80 8 0\n"
+               << "definesound AMBIENT_TEST TEST.WAV 0 0 80 2 0\n"
+               << "definesound LOOP_TEST TEST.WAV 0 0 80 1 0\n";
+    for (int index = 0; index < 16; ++index)
+    {
+        definitions << "define TEST_SOUND_" << index << " " << (100 + index) << '\n';
+        userSounds << "definesound TEST_SOUND_" << index
+                   << " TEST.WAV 0 0 10 0 0\n";
+    }
+    definitions << "define TEST_HIGH_PRIORITY 116\n";
+    userSounds << "definesound TEST_HIGH_PRIORITY TEST.WAV 0 0 255 0 0\n";
+
+    const auto manifestBytes = std::vector<std::uint8_t>(
+        manifest.str().begin(), manifest.str().end());
+    Require(fileSystem->WriteFile("DUKE3D.SOUNDS", manifestBytes),
+            "sound bank test writes its temporary alias manifest");
+
+    const auto suffix = std::chrono::steady_clock::now().time_since_epoch().count();
+    const std::filesystem::path groupPath = std::filesystem::temp_directory_path() /
+        ("neobuild_duke3d_sound_test_" + std::to_string(suffix) + ".grp");
+    Require(WriteSoundTestGroup(groupPath, definitions.str(), userSounds.str()),
+            "sound bank test creates a temporary GRP archive");
+    Require(fileSystem->MountGroupArchive(groupPath),
+            "sound bank test mounts its synthetic sound definitions");
+
+    Duke3DSoundBank sounds;
+    std::string error;
+    Require(sounds.Initialize(imports, &error),
+            "sound bank loads aliases and legacy definitions: " + error);
+
+    const Duke3DSoundBank::NumberedSound *pistol = sounds.FindNumberedSound(2);
+    const Duke3DSoundBank::NumberedSound *pistolAlias =
+        sounds.FindAliasDefinition("pistol_fire");
+    Require(pistol && pistolAlias && pistol->priority == 123 &&
+            pistol->pitchMin == -120 && pistol->pitchMax == 120 &&
+            pistol->flags == Duke3DSoundBank::GlobalFlag &&
+            pistol->volumeAdjustment == -64 &&
+            pistolAlias->number == 2 && pistolAlias->priority == 123,
+            "legacy numbered and alias definitions preserve pitch, priority, flags and distance offset");
+
+    const Duke3DSoundBank::NumberedSound *custom =
+        sounds.FindAliasDefinition("custom_metadata");
+    Require(custom && custom->pitchMin == -50 && custom->pitchMax == 50 &&
+            custom->priority == 150 && custom->volumeAdjustment == 24,
+            "explicit sound manifest metadata overrides legacy defaults");
+
+    const BuildVoiceHandle positional = sounds.PlayAt(
+        "pistol_fire", { 1024.0, 512.0, -1536.0 }, 0);
+    Require(positional > 0 && imports.audio->IsActive(positional),
+            "aliases can start a positioned voice through the shared mixer");
+    Require(sounds.UpdateVoicePosition(positional,
+        { 1536.0, 512.0, -1536.0 }, 0),
+        "active positional aliases update their pan and distance");
+    sounds.StopVoice(positional);
+    Require(!imports.audio->IsActive(positional),
+            "the sound bank stops and removes a managed voice");
+
+    sounds.SetVoicesEnabled(false);
+    Require(sounds.PlayNumbered(4) == 0,
+            "the voice option blocks definitions marked as player voice");
+    sounds.SetVoicesEnabled(true);
+    const BuildVoiceHandle playerVoice = sounds.Play("player_pain");
+    Require(playerVoice > 0 && sounds.PlayNumbered(4) == 0,
+            "only one player voice definition can play at a time");
+
+    sounds.SetParentalLock(true);
+    Require(sounds.PlayNumbered(5) == 0,
+            "parental lock blocks definitions carrying the parental-lock flag");
+    sounds.SetParentalLock(false);
+
+    sounds.SetAmbienceEnabled(false);
+    Require(sounds.PlayNumbered(6) == 0,
+            "the ambience option blocks ambient-compatible definitions");
+    sounds.SetAmbienceEnabled(true);
+
+    const BuildVoiceHandle loop = sounds.PlayNumbered(7);
+    Require(loop > 0 && sounds.PlayNumbered(7) == 0,
+            "loop definitions do not start duplicate instances");
+    sounds.StopAllSounds();
+
+    std::vector<BuildVoiceHandle> lowPriorityVoices;
+    lowPriorityVoices.reserve(32);
+    for (int number = 100; number < 116; ++number)
+    {
+        for (int instance = 0; instance < 2; ++instance)
+        {
+            const BuildVoiceHandle handle = sounds.PlayNumbered(number);
+            Require(handle > 0, "normal-priority sounds use available mixer voices");
+            lowPriorityVoices.push_back(handle);
+        }
+    }
+    Require(imports.audio->GetActiveVoiceCount() == 32,
+            "the test fills every mixer voice with low-priority sounds");
+    const BuildVoiceHandle highPriority = sounds.PlayNumbered(116);
+    Require(highPriority > 0 && imports.audio->IsActive(highPriority),
+            "a higher-priority sound can acquire a voice from a full mixer");
+    Require(std::any_of(lowPriorityVoices.begin(), lowPriorityVoices.end(),
+        [&imports](BuildVoiceHandle handle) { return !imports.audio->IsActive(handle); }),
+        "a high-priority sound replaces a lower-priority active voice");
+
+    sounds.Shutdown();
+    fileSystem->UnmountAll();
+    std::error_code filesystemError;
+    std::filesystem::remove(groupPath, filesystemError);
+    if (hadManifest)
+        Require(fileSystem->WriteFile("DUKE3D.SOUNDS", previousManifest),
+                "the original sound manifest is restored after the test");
+    else
+        Require(fileSystem->DeleteFile("DUKE3D.SOUNDS"),
+                "the temporary sound manifest is removed after the test");
+    engine->Shutdown();
+}
+
 int main()
 {
     TestDuke3DSoundDefinitionMetadata();
+    TestDuke3DSoundBankPlayback();
     TestMapEventVehicle();
     TestSpawnRules();
     TestPlayerState();
