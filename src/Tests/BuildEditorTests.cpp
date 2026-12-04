@@ -327,6 +327,7 @@ static void TestUiSmoke()
     ImGui_ImplNull_Init();
     {
         EditorUi ui(doc);
+        assert((ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_DockingEnable) != 0);
         ui.SetConsole(engine.GetExports().console);
         int uploads = 0;
         int releases = 0;
