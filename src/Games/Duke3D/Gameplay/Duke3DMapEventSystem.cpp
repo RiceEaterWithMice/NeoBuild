@@ -4,6 +4,7 @@
 
 #include <Audio/BuildAudio.h>
 #include <Core/BuildWorld.h>
+#include <Geometry/BuildGeometry.h>
 #include <Geometry/BuildSpriteSystem.h>
 
 #include <algorithm>
