@@ -28,6 +28,7 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <memory>
 #include <limits>
 
 static void Require(bool condition, const char *message)
@@ -3232,26 +3233,98 @@ static void TestDuke3DSoundBankPlayback()
                << "definesound LOOP_TEST TEST.WAV 0 0 80 1 0\n";
     for (int index = 0; index < 16; ++index)
     {
-        definitions << "define TEST_SOUND_" << index << " " << (100 + index) << '\\n';
+        definitions << "define TEST_SOUND_" << index << " " << (100 + index) << '\n';
         userSounds << "definesound TEST_SOUND_" << index
-                   << " TEST.WAV 0 0 10 0 0\\n";
+                   << " TEST.WAV 0 0 10 0 0\n";
     }
-    definitions << "define TEST_HIGH_PRIORITY 116\\n";
-    userSounds << "definesound TEST_HIGH_PRIORITY TEST.WAV 0 0 255 0 0\\n";
+    definitions << "define TEST_HIGH_PRIORITY 116\n";
+    userSounds << "definesound TEST_HIGH_PRIORITY TEST.WAV 0 0 255 0 0\n";
 
-    const std::string manifestText = manifest.str();
-    const std::string definitionsText = definitions.str();
-    const std::string userSoundsText = userSounds.str();
     const auto bytes = [](const std::string &value)
     {
         return std::vector<std::uint8_t>(value.begin(), value.end());
     };
-    Require(fileSystem->WriteFile("DUKE3D.SOUNDS", bytes(manifestText)) &&
-            fileSystem->WriteFile("DEFS.CON", bytes(definitionsText)) &&
-            fileSystem->WriteFile("USER.CON", bytes(userSoundsText)) &&
+    Require(fileSystem->WriteFile("DUKE3D.SOUNDS", bytes(manifest.str())) &&
+            fileSystem->WriteFile("DEFS.CON", bytes(definitions.str())) &&
+            fileSystem->WriteFile("USER.CON", bytes(userSounds.str())) &&
             fileSystem->WriteFile("TEST.WAV", MakeSoundTestWav()),
             "sound bank test writes temporary sound, alias and definition assets");
 
+    Duke3DSoundBank sounds;
+    std::string error;
+    const bool initialized = sounds.Initialize(imports, &error);
+    Require(initialized, error.empty() ?
+        "sound bank initializes from temporary assets" : error.c_str());
+
+    const Duke3DSoundBank::NumberedSound *pistol = sounds.FindNumberedSound(2);
+    const Duke3DSoundBank::NumberedSound *pistolAlias =
+        sounds.FindAliasDefinition("pistol_fire");
+    Require(pistol && pistolAlias && pistol->priority == 123 &&
+            pistol->pitchMin == -120 && pistol->pitchMax == 120 &&
+            pistol->flags == Duke3DSoundBank::GlobalFlag &&
+            pistol->volumeAdjustment == -64 &&
+            pistolAlias->number == 2 && pistolAlias->priority == 123,
+            "legacy numbered and alias definitions preserve pitch, priority, flags and distance offset");
+
+    const Duke3DSoundBank::NumberedSound *custom =
+        sounds.FindAliasDefinition("custom_metadata");
+    Require(custom && custom->pitchMin == -50 && custom->pitchMax == 50 &&
+            custom->priority == 150 && custom->volumeAdjustment == 24,
+            "explicit sound manifest metadata overrides legacy defaults");
+
+    const BuildVoiceHandle positional = sounds.PlayAt(
+        "pistol_fire", { 1024.0, 512.0, -1536.0 }, 0);
+    Require(positional > 0 && imports.audio->IsActive(positional),
+            "aliases can start a positioned voice through the shared mixer");
+    Require(sounds.UpdateVoicePosition(positional,
+        { 1536.0, 512.0, -1536.0 }, 0),
+        "active positional aliases update their pan and distance");
+    sounds.StopVoice(positional);
+    Require(!imports.audio->IsActive(positional),
+            "the sound bank stops and removes a managed voice");
+
+    sounds.SetVoicesEnabled(false);
+    Require(sounds.PlayNumbered(4) == 0,
+            "the voice option blocks definitions marked as player voice");
+    sounds.SetVoicesEnabled(true);
+    const BuildVoiceHandle playerVoice = sounds.Play("player_pain");
+    Require(playerVoice > 0 && sounds.PlayNumbered(4) == 0,
+            "only one player voice definition can play at a time");
+
+    sounds.SetParentalLock(true);
+    Require(sounds.PlayNumbered(5) == 0,
+            "parental lock blocks definitions carrying the parental-lock flag");
+    sounds.SetParentalLock(false);
+
+    sounds.SetAmbienceEnabled(false);
+    Require(sounds.PlayNumbered(6) == 0,
+            "the ambience option blocks ambient-compatible definitions");
+    sounds.SetAmbienceEnabled(true);
+
+    const BuildVoiceHandle loop = sounds.PlayNumbered(7);
+    Require(loop > 0 && sounds.PlayNumbered(7) == 0,
+            "loop definitions do not start duplicate instances");
+    sounds.StopAllSounds();
+
+    std::vector<BuildVoiceHandle> lowPriorityVoices;
+    lowPriorityVoices.reserve(32);
+    for (int number = 100; number < 116; ++number)
+    {
+        for (int instance = 0; instance < 2; ++instance)
+        {
+            const BuildVoiceHandle handle = sounds.PlayNumbered(number);
+            Require(handle > 0, "normal-priority sounds use available mixer voices");
+            lowPriorityVoices.push_back(handle);
+        }
+    }
+    Require(imports.audio->GetActiveVoiceCount() == 32,
+            "the test fills every mixer voice with low-priority sounds");
+    const BuildVoiceHandle highPriority = sounds.PlayNumbered(116);
+    Require(highPriority > 0 && imports.audio->IsActive(highPriority),
+            "a higher-priority sound can acquire a voice from a full mixer");
+    Require(std::any_of(lowPriorityVoices.begin(), lowPriorityVoices.end(),
+        [&imports](BuildVoiceHandle handle) { return !imports.audio->IsActive(handle); }),
+        "a high-priority sound replaces a lower-priority active voice");
 
     sounds.Shutdown();
     for (const FileBackup &backup : backups)
