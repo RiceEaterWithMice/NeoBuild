@@ -1,6 +1,6 @@
 /**
  * @file BuildPaletteManager.cpp
- * @brief Loads palette tables and prepares color data for rendering.
+ * @brief Loads base and lookup palettes, applies brightness and builds the active shade tables.
  */
 #include "BuildPaletteManager.h"
 
@@ -16,10 +16,7 @@ bool BuildPaletteManager::Initialize(const BuildEngineImports &imports)
 {
     if (!BuildModule::Initialize(imports)) return false;
     if (!imports.world->basePaletteValid)
-        /**
-         * @brief Handles initialize fallback for this part of NeoBuild.
-         * @return The initialize fallback value.
-         */
+
         InitializeFallback();
     return true;
 }
@@ -41,54 +38,31 @@ void BuildPaletteManager::InitializeFallback()
     constexpr std::uint16_t fallbackShadeCount = 32;
     world.paletteShadeCount = fallbackShadeCount;
     world.shadeLookupValid = false;
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     world.alternatePalettes.clear();
     world.brightnessLevel = 15;
-    /**
-     * @brief Handles resize for this part of NeoBuild.
-     * @param u The u value used by this operation.
-     * @return The resize value.
-     */
+
     world.shadeLookup.resize(static_cast<std::size_t>(fallbackShadeCount) * 256u);
     for (std::size_t shade = 0; shade < fallbackShadeCount; ++shade)
         for (std::size_t color = 0; color < 256; ++color)
             world.shadeLookup[shade * 256u + color] = static_cast<std::uint8_t>(color);
 
-    /**
-     * @brief Handles fill for this part of NeoBuild.
-     * @return The fill value.
-     */
+
     world.translucencyTable.fill(0);
     for (std::size_t shade = 0; shade < 16; ++shade)
         for (std::size_t value = 0; value < 64; ++value)
             world.brightnessTable[shade * 64u + value] = static_cast<std::uint8_t>(
                 std::min<std::size_t>(63, (value * (shade + 1u)) / 16u));
-    /**
-     * @brief Handles fill for this part of NeoBuild.
-     * @return The fill value.
-     */
+
     world.paletteLookup.fill({});
-    /**
-     * @brief Handles fill for this part of NeoBuild.
-     * @return The fill value.
-     */
+
     world.paletteLookupBase.fill({});
     world.paletteLookupBase[0] = world.basePalette;
     world.paletteLookup[0] = world.basePalette;
-    /**
-     * @brief Handles fill for this part of NeoBuild.
-     * @param false The false value used by this operation.
-     * @return The fill value.
-     */
+
     world.paletteLookupValid.fill(false);
     world.paletteLookupValid[0] = true;
-    /**
-     * @brief Handles rebuild active palettes for this part of NeoBuild.
-     * @return The rebuild active palettes value.
-     */
+
     RebuildActivePalettes();
 }
 
@@ -101,10 +75,7 @@ bool BuildPaletteManager::SetBasePalette(const std::array<std::uint8_t, 768> &pa
     world.basePaletteValid = true;
     world.paletteLookupBase[0] = palette;
     world.paletteLookupValid[0] = true;
-    /**
-     * @brief Handles rebuild active palettes for this part of NeoBuild.
-     * @return The rebuild active palettes value.
-     */
+
     RebuildActivePalettes();
     return true;
 }
@@ -124,10 +95,7 @@ bool BuildPaletteManager::LoadPaletteData(const std::filesystem::path &path)
     const std::size_t translucencyOffset = 770u + shadeBytes;
     constexpr std::size_t translucencyBytes = 256u * 256u;
     if (translucencyOffset > data.size() ||
-        /**
-         * @brief Handles size for this part of NeoBuild.
-         * @return The size value.
-         */
+
         translucencyBytes > data.size() - translucencyOffset)
         return false;
 
@@ -137,27 +105,15 @@ bool BuildPaletteManager::LoadPaletteData(const std::filesystem::path &path)
     if (std::any_of(basePalette.begin(), basePalette.end(),
                     [](std::uint8_t value) { return value > 63u; }))
         return false;
-    /**
-     * @brief Handles shade lookup for this part of NeoBuild.
-     * @return The shade lookup value.
-     */
+
     std::vector<std::uint8_t> shadeLookup(
-        /**
-         * @brief Handles begin for this part of NeoBuild.
-         * @return The begin value.
-         */
+
         data.begin() + 770,
-        /**
-         * @brief Handles begin for this part of NeoBuild.
-         * @return The begin value.
-         */
+
         data.begin() + static_cast<std::ptrdiff_t>(translucencyOffset));
     std::array<std::uint8_t, 65536> translucency{};
     std::copy_n(data.begin() + static_cast<std::ptrdiff_t>(translucencyOffset),
-                /**
-                 * @brief Handles size for this part of NeoBuild.
-                 * @return The size value.
-                 */
+
                 translucency.size(), translucency.begin());
 
     world.basePalette = basePalette;
@@ -167,28 +123,15 @@ bool BuildPaletteManager::LoadPaletteData(const std::filesystem::path &path)
     world.shadeLookup = std::move(shadeLookup);
     world.shadeLookupValid = true;
     world.translucencyTable = translucency;
-    /**
-     * @brief Handles fill for this part of NeoBuild.
-     * @return The fill value.
-     */
+
     world.paletteLookupBase.fill({});
-    /**
-     * @brief Handles fill for this part of NeoBuild.
-     * @param false The false value used by this operation.
-     * @return The fill value.
-     */
+
     world.paletteLookupValid.fill(false);
     world.paletteLookupBase[0] = basePalette;
     world.paletteLookupValid[0] = true;
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     world.alternatePalettes.clear();
-    /**
-     * @brief Handles rebuild active palettes for this part of NeoBuild.
-     * @return The rebuild active palettes value.
-     */
+
     RebuildActivePalettes();
     return true;
 }
@@ -237,29 +180,18 @@ bool BuildPaletteManager::LoadLookupPalettes(const std::filesystem::path &path)
     }
 
     std::vector<std::array<std::uint8_t, 768>> alternatePalettes;
-    /**
-     * @brief Handles reserve for this part of NeoBuild.
-     * @param u The u value used by this operation.
-     * @return The reserve value.
-     */
+
     alternatePalettes.reserve((data.size() - lookupBytes) / 768u);
     while (cursor < data.size())
     {
         std::array<std::uint8_t, 768> alternatePalette{};
         std::copy_n(data.begin() + static_cast<std::ptrdiff_t>(cursor),
-                    /**
-                     * @brief Handles size for this part of NeoBuild.
-                     * @return The size value.
-                     */
+
                     alternatePalette.size(), alternatePalette.begin());
         if (std::any_of(alternatePalette.begin(), alternatePalette.end(),
                         [](std::uint8_t value) { return value > 63u; }))
             return false;
-        /**
-         * @brief Handles push_back for this part of NeoBuild.
-         * @param alternatePalette The alternate palette value used by this operation.
-         * @return The push_back value.
-         */
+
         alternatePalettes.push_back(alternatePalette);
         cursor += alternatePalette.size();
     }
@@ -267,10 +199,7 @@ bool BuildPaletteManager::LoadLookupPalettes(const std::filesystem::path &path)
     world.paletteLookupBase = std::move(lookupPalettesBase);
     world.paletteLookupValid = lookupReady;
     world.alternatePalettes = std::move(alternatePalettes);
-    /**
-     * @brief Handles rebuild active palettes for this part of NeoBuild.
-     * @return The rebuild active palettes value.
-     */
+
     RebuildActivePalettes();
     return true;
 }
@@ -279,10 +208,7 @@ bool BuildPaletteManager::SetBrightness(std::uint8_t brightness)
     if (!imports_ || !imports_->world) return false;
     imports_->world->brightnessLevel = static_cast<std::uint8_t>(
         std::min<std::size_t>(brightness, 15));
-    /**
-     * @brief Handles rebuild active palettes for this part of NeoBuild.
-     * @return The rebuild active palettes value.
-     */
+
     RebuildActivePalettes();
     return true;
 }
@@ -334,11 +260,6 @@ std::size_t BuildPaletteManager::GetAlternatePaletteCount() const noexcept
     return imports_ && imports_->world ? imports_->world->alternatePalettes.size() : 0;
 }
 
-/**
- * @brief Returns the current alternate palette.
- * @param index Index of the item to read or update.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 const std::array<std::uint8_t, 768> *BuildPaletteManager::GetAlternatePalette(
     std::size_t index) const noexcept
 {
@@ -352,19 +273,11 @@ bool BuildPaletteManager::SetLookup(std::size_t index, const std::array<std::uin
     if (!imports_ || !imports_->world || index >= BuildMaxPalettes) return false;
     imports_->world->paletteLookupBase[index] = palette;
     imports_->world->paletteLookupValid[index] = true;
-    /**
-     * @brief Handles rebuild active palettes for this part of NeoBuild.
-     * @return The rebuild active palettes value.
-     */
+
     RebuildActivePalettes();
     return true;
 }
 
-/**
- * @brief Returns the current lookup.
- * @param index Index of the item to read or update.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 const std::array<std::uint8_t, 768> *BuildPaletteManager::GetLookup(std::size_t index) const noexcept
 {
     if (!imports_ || !imports_->world || index >= BuildMaxPalettes ||

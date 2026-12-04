@@ -1,6 +1,6 @@
 /**
  * @file BuildAudio.cpp
- * @brief Coordinates sound playback and music through the engine audio backend.
+ * @brief Mixes active sound voices and applies their volume, pitch, priority, panning and reverb settings.
  */
 #include "BuildAudio.h"
 
@@ -19,23 +19,11 @@ static constexpr float ReverbFeedback = 0.4f;
 static constexpr float ReverbMaximumWet = 0.6f;
 static constexpr std::int32_t DefaultReverbDelayMs = 30;
 
-/**
- * @brief Handles clamp i for this part of NeoBuild.
- * @param value The value value used by this operation.
- * @param low The low value used by this operation.
- * @param high The high value used by this operation.
- * @return The clamp i value.
- */
 static std::int32_t ClampI(std::int32_t value, std::int32_t low, std::int32_t high) noexcept
 {
     return value < low ? low : (value > high ? high : value);
 }
 
-/**
- * @brief Handles pitch cents to ratio for this part of NeoBuild.
- * @param cents The cents value used by this operation.
- * @return The pitch cents to ratio value.
- */
 static double PitchCentsToRatio(std::int32_t cents) noexcept
 {
     return std::clamp(std::pow(2.0, static_cast<double>(cents) / 1200.0),
@@ -44,16 +32,9 @@ static double PitchCentsToRatio(std::int32_t cents) noexcept
 
 BuildAudio::BuildAudio() = default;
 
-/**
- * @brief Handles ~build audio for this part of NeoBuild.
- * @return The ~build audio value.
- */
 BuildAudio::~BuildAudio()
 {
-    /**
-     * @brief Releases this object's resources and clears its active state.
-     * @return The shutdown value.
-     */
+
     Shutdown();
 }
 
@@ -78,34 +59,19 @@ bool BuildAudio::Initialize(const BuildEngineImports &imports)
     if (!BuildModule::Initialize(imports)) return false;
 
     mixRate_ = options_.mixRate;
-    /**
-     * @brief Sets up this object and connects it to the services it needs.
-     * @param mixRate_ The mix rate_ value used by this operation.
-     * @return The initialize value.
-     */
+
     music_.Initialize(mixRate_);
 
     {
-        /**
-         * @brief Handles lock for this part of NeoBuild.
-         * @param mutex_ The mutex_ value used by this operation.
-         * @return The lock value.
-         */
+
         std::lock_guard<std::mutex> lock(mutex_);
-        /**
-         * @brief Handles assign for this part of NeoBuild.
-         * @param f The f value used by this operation.
-         * @return The assign value.
-         */
+
         reverbBuffer_.assign(static_cast<std::size_t>(MaximumReverbDelayMs + 1) * mixRate_ / 1000 * 2 + 2, 0.0f);
         reverbPosition_ = 0;
     }
 
     deviceOpen_ = false;
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     deviceError_.clear();
     if (!backend_) backend_ = std::make_unique<BuildNullAudioBackend>();
 
@@ -121,13 +87,7 @@ bool BuildAudio::Initialize(const BuildEngineImports &imports)
         // A missing output device must not stop the engine from starting.
         deviceError_ = error;
         backend_ = std::make_unique<BuildNullAudioBackend>();
-        /**
-         * @brief Handles open for this part of NeoBuild.
-         * @param mixRate_ The mix rate_ value used by this operation.
-         * @param nullptr The nullptr value used by this operation.
-         * @param nullptr The nullptr value used by this operation.
-         * @return The open value.
-         */
+
         backend_->Open(mixRate_, nullptr, nullptr);
     }
     return true;
@@ -139,47 +99,25 @@ void BuildAudio::Shutdown() noexcept
     // Closing the backend first guarantees the device thread is no longer
     // inside Render() while the voices are destroyed.
     if (backend_) backend_->Close();
-    /**
-     * @brief Handles reset for this part of NeoBuild.
-     * @return The reset value.
-     */
+
     backend_.reset();
     deviceOpen_ = false;
 
     {
-        /**
-         * @brief Handles lock for this part of NeoBuild.
-         * @param mutex_ The mutex_ value used by this operation.
-         * @return The lock value.
-         */
+
         std::lock_guard<std::mutex> lock(mutex_);
-        /**
-         * @brief Handles clear for this part of NeoBuild.
-         * @return The clear value.
-         */
+
         voices_.clear();
-        /**
-         * @brief Handles clear for this part of NeoBuild.
-         * @return The clear value.
-         */
+
         sounds_.clear();
-        /**
-         * @brief Handles clear for this part of NeoBuild.
-         * @return The clear value.
-         */
+
         finished_.clear();
-        /**
-         * @brief Handles clear for this part of NeoBuild.
-         * @return The clear value.
-         */
+
         reverbBuffer_.clear();
         reverbPosition_ = 0;
     }
     finishedCallback_ = nullptr;
-    /**
-     * @brief Releases this object's resources and clears its active state.
-     * @return The shutdown value.
-     */
+
     music_.Shutdown();
     BuildModule::Shutdown();
 }
@@ -195,11 +133,7 @@ BuildSoundId BuildAudio::AddSound(BuildSound sound)
         return -1;
     auto shared = std::make_shared<const BuildSound>(std::move(sound));
 
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     for (std::size_t i = 0; i < sounds_.size(); ++i)
     {
@@ -209,10 +143,7 @@ BuildSoundId BuildAudio::AddSound(BuildSound sound)
             return static_cast<BuildSoundId>(i);
         }
     }
-    /**
-     * @brief Handles push_back for this part of NeoBuild.
-     * @return The push_back value.
-     */
+
     sounds_.push_back(std::move(shared));
     return static_cast<BuildSoundId>(sounds_.size() - 1);
 }
@@ -232,18 +163,10 @@ BuildSoundId BuildAudio::LoadSoundFile(const std::string &name, std::string *err
         return -1;
     }
     std::vector<std::uint8_t> data;
-    /**
-     * @brief Handles path for this part of NeoBuild.
-     * @param name Name of the item to find.
-     * @return The path value.
-     */
+
     const std::filesystem::path path(name);
     if (!imports_->fileSystem->ReadFile(path, data) &&
-        /**
-         * @brief Handles read group entry for this part of NeoBuild.
-         * @param data Data buffer used by this operation.
-         * @return The read group entry value.
-         */
+
         !imports_->fileSystem->ReadGroupEntry(path.filename().string(), data))
     {
         if (error) *error = "Unable to read sound file: " + name;
@@ -261,11 +184,7 @@ BuildSoundId BuildAudio::LoadRawSound(const std::uint8_t *data, std::size_t size
 
 bool BuildAudio::UnloadSound(BuildSoundId id)
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     if (id < 0 || static_cast<std::size_t>(id) >= sounds_.size() || !sounds_[static_cast<std::size_t>(id)])
         return false;
@@ -280,11 +199,7 @@ bool BuildAudio::UnloadSound(BuildSoundId id)
 
 std::shared_ptr<const BuildSound> BuildAudio::GetSound(BuildSoundId id) const
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     if (id < 0 || static_cast<std::size_t>(id) >= sounds_.size()) return nullptr;
     return sounds_[static_cast<std::size_t>(id)];
@@ -296,11 +211,6 @@ std::size_t BuildAudio::CountLiveVoicesLocked() const
         [](const Voice &voice) { return !voice.stopping; }));
 }
 
-/**
- * @brief Finds steal candidate locked using the supplied value.
- * @param priority Priority used when choosing which sound to play.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 BuildAudio::Voice *BuildAudio::FindStealCandidateLocked(std::int32_t priority)
 {
     Voice *lowest = nullptr;
@@ -312,11 +222,6 @@ BuildAudio::Voice *BuildAudio::FindStealCandidateLocked(std::int32_t priority)
     return (lowest && lowest->priority <= priority) ? lowest : nullptr;
 }
 
-/**
- * @brief Finds voice locked using the supplied value.
- * @param handle The handle value used by this operation.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 BuildAudio::Voice *BuildAudio::FindVoiceLocked(BuildVoiceHandle handle)
 {
     for (Voice &voice : voices_)
@@ -326,11 +231,6 @@ BuildAudio::Voice *BuildAudio::FindVoiceLocked(BuildVoiceHandle handle)
     return nullptr;
 }
 
-/**
- * @brief Finds voice locked using the supplied value.
- * @param handle The handle value used by this operation.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 const BuildAudio::Voice *BuildAudio::FindVoiceLocked(BuildVoiceHandle handle) const
 {
     for (const Voice &voice : voices_)
@@ -346,11 +246,7 @@ void BuildAudio::BeginStopLocked(Voice &voice)
     voice.stopping = true;
     voice.targetLeft = 0.0f;
     voice.targetRight = 0.0f;
-    /**
-     * @brief Handles push_back for this part of NeoBuild.
-     * @param userData The user data value used by this operation.
-     * @return The push_back value.
-     */
+
     finished_.push_back(voice.userData);
 }
 
@@ -412,32 +308,21 @@ BuildVoiceHandle BuildAudio::PlayLocked(BuildSoundId id, const BuildVoiceParams 
     voice.gainRight = voice.targetRight;
 
     const BuildVoiceHandle handle = voice.handle;
-    /**
-     * @brief Handles push_back for this part of NeoBuild.
-     * @return The push_back value.
-     */
+
     voices_.push_back(std::move(voice));
     return handle;
 }
 
 BuildVoiceHandle BuildAudio::Play(BuildSoundId id, const BuildVoiceParams &params)
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     return PlayLocked(id, params);
 }
 
 bool BuildAudio::Stop(BuildVoiceHandle handle)
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     Voice *voice = FindVoiceLocked(handle);
     if (!voice) return false;
@@ -447,55 +332,35 @@ bool BuildAudio::Stop(BuildVoiceHandle handle)
 
 void BuildAudio::StopAll()
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     for (Voice &voice : voices_) BeginStopLocked(voice);
 }
 
 bool BuildAudio::IsActive(BuildVoiceHandle handle) const
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     return FindVoiceLocked(handle) != nullptr;
 }
 
 std::uint32_t BuildAudio::GetActiveVoiceCount() const
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     return static_cast<std::uint32_t>(CountLiveVoicesLocked());
 }
 
 std::uint32_t BuildAudio::GetMaximumVoices() const
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     return options_.maxVoices;
 }
 
 void BuildAudio::SetMaximumVoices(std::uint32_t maximumVoices)
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     options_.maxVoices = maximumVoices;
 
@@ -515,11 +380,7 @@ void BuildAudio::SetMaximumVoices(std::uint32_t maximumVoices)
 
 bool BuildAudio::IsVoiceAvailable(std::int32_t priority) const
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     if (CountLiveVoicesLocked() < options_.maxVoices) return true;
     const Voice *lowest = nullptr;
@@ -533,32 +394,21 @@ bool BuildAudio::IsVoiceAvailable(std::int32_t priority) const
 
 bool BuildAudio::SetPan(BuildVoiceHandle handle, std::int32_t volume, std::int32_t left, std::int32_t right)
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     Voice *voice = FindVoiceLocked(handle);
     if (!voice) return false;
     voice->volume = ClampI(volume, 0, 255);
     voice->left = ClampI(left, 0, 255);
     voice->right = ClampI(right, 0, 255);
-    /**
-     * @brief Handles refresh gains locked for this part of NeoBuild.
-     * @return The refresh gains locked value.
-     */
+
     RefreshGainsLocked();
     return true;
 }
 
 bool BuildAudio::SetPitch(BuildVoiceHandle handle, std::int32_t cents)
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     Voice *voice = FindVoiceLocked(handle);
     if (!voice) return false;
@@ -569,11 +419,7 @@ bool BuildAudio::SetPitch(BuildVoiceHandle handle, std::int32_t cents)
 bool BuildAudio::SetFrequency(BuildVoiceHandle handle, std::uint32_t hertz)
 {
     if (hertz == 0) return false;
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     Voice *voice = FindVoiceLocked(handle);
     if (!voice) return false;
@@ -599,124 +445,74 @@ void BuildAudio::ComputePan3D(std::int32_t angle, std::int32_t distance,
 bool BuildAudio::Pan3D(BuildVoiceHandle handle, std::int32_t angle, std::int32_t distance)
 {
     std::int32_t volume = 0, left = 0, right = 0;
-    /**
-     * @brief Handles compute pan3 d for this part of NeoBuild.
-     * @param angle The angle value used by this operation.
-     * @param distance The distance value used by this operation.
-     * @param volume Playback volume.
-     * @param left The left value used by this operation.
-     * @param right The right value used by this operation.
-     * @return The compute pan3 d value.
-     */
+
     ComputePan3D(angle, distance, volume, left, right);
     return SetPan(handle, volume, left, right);
 }
 
 void BuildAudio::SetMasterVolume(std::int32_t volume)
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     masterVolume_ = ClampI(volume, 0, 255);
-    /**
-     * @brief Handles refresh gains locked for this part of NeoBuild.
-     * @return The refresh gains locked value.
-     */
+
     RefreshGainsLocked();
 }
 
 std::int32_t BuildAudio::GetMasterVolume() const
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     return masterVolume_;
 }
 
 void BuildAudio::SetReverseStereo(bool reverse)
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     reverseStereo_ = reverse;
-    /**
-     * @brief Handles refresh gains locked for this part of NeoBuild.
-     * @return The refresh gains locked value.
-     */
+
     RefreshGainsLocked();
 }
 
 bool BuildAudio::GetReverseStereo() const
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     return reverseStereo_;
 }
 
 void BuildAudio::SetReverb(std::int32_t amount)
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     reverbAmount_ = ClampI(amount, 0, 255);
 }
 
 std::int32_t BuildAudio::GetReverb() const
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     return reverbAmount_;
 }
 
 void BuildAudio::SetReverbDelay(std::int32_t milliseconds)
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     reverbDelayMs_ = ClampI(milliseconds, 0, static_cast<std::int32_t>(MaximumReverbDelayMs));
 }
 
 std::int32_t BuildAudio::GetReverbDelay() const
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     return reverbDelayMs_;
 }
 
 void BuildAudio::SetVoiceFinishedCallback(VoiceFinishedCallback callback)
 {
-    /**
-     * @brief Handles lock for this part of NeoBuild.
-     * @param mutex_ The mutex_ value used by this operation.
-     * @return The lock value.
-     */
+
     std::lock_guard<std::mutex> lock(mutex_);
     finishedCallback_ = std::move(callback);
 }
@@ -726,17 +522,9 @@ void BuildAudio::Update()
     std::vector<std::uint64_t> pending;
     VoiceFinishedCallback callback;
     {
-        /**
-         * @brief Handles lock for this part of NeoBuild.
-         * @param mutex_ The mutex_ value used by this operation.
-         * @return The lock value.
-         */
+
         std::lock_guard<std::mutex> lock(mutex_);
-        /**
-         * @brief Handles swap for this part of NeoBuild.
-         * @param finished_ The finished_ value used by this operation.
-         * @return The swap value.
-         */
+
         pending.swap(finished_);
         callback = finishedCallback_;
     }
@@ -779,10 +567,7 @@ void BuildAudio::RenderVoicesLocked(float *mix, std::uint32_t frames)
             if (voice.loop)
             {
                 if (next >= voice.loopEnd) next = voice.loopStart;
-            /**
-             * @brief Handles if for this part of NeoBuild.
-             * @return The if value.
-             */
+
             } else if (next >= frameCount)
             {
                 next = index;
@@ -826,20 +611,13 @@ void BuildAudio::RenderVoicesLocked(float *mix, std::uint32_t frames)
             voice.stopping = true;
             voice.targetLeft = voice.targetRight = 0.0f;
             voice.gainLeft = voice.gainRight = 0.0f;
-            /**
-             * @brief Handles push_back for this part of NeoBuild.
-             * @param userData The user data value used by this operation.
-             * @return The push_back value.
-             */
+
             finished_.push_back(voice.userData);
         }
     }
 
     // Stopping voices have faded for one full block and can be released.
-    /**
-     * @brief Handles erase for this part of NeoBuild.
-     * @return The erase value.
-     */
+
     voices_.erase(std::remove_if(voices_.begin(), voices_.end(),
         [](const Voice &voice) { return voice.stopping; }), voices_.end());
 }
@@ -875,36 +653,17 @@ void BuildAudio::Render(float *interleavedStereo, std::uint32_t frames)
     std::fill(interleavedStereo, interleavedStereo + static_cast<std::size_t>(frames) * 2, 0.0f);
 
     {
-        /**
-         * @brief Handles lock for this part of NeoBuild.
-         * @param mutex_ The mutex_ value used by this operation.
-         * @return The lock value.
-         */
+
         std::lock_guard<std::mutex> lock(mutex_);
         if (initialized_)
         {
-            /**
-             * @brief Handles render voices locked for this part of NeoBuild.
-             * @param interleavedStereo The interleaved stereo value used by this operation.
-             * @param frames The frames value used by this operation.
-             * @return The render voices locked value.
-             */
+
             RenderVoicesLocked(interleavedStereo, frames);
-            /**
-             * @brief Applies reverb locked to the current object or world.
-             * @param interleavedStereo The interleaved stereo value used by this operation.
-             * @param frames The frames value used by this operation.
-             * @return The apply reverb locked value.
-             */
+
             ApplyReverbLocked(interleavedStereo, frames);
         }
     }
-    /**
-     * @brief Handles render for this part of NeoBuild.
-     * @param interleavedStereo The interleaved stereo value used by this operation.
-     * @param frames The frames value used by this operation.
-     * @return The render value.
-     */
+
     music_.Render(interleavedStereo, frames);
 
     const std::size_t count = static_cast<std::size_t>(frames) * 2;
