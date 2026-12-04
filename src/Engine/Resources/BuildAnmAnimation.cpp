@@ -283,6 +283,9 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
             static_cast<std::uint8_t>(source[sourceOffset] >> 2);
     }
 
+    // Keep the 64 KiB work buffer off the BuildEngine object and allocate it
+    // only when an animation has passed validation.
+    imageBuffer_.assign(ImageBufferSize, 0u);
     frames_ = std::move(parsedFrames);
     palette_ = parsedPalette;
     paletteCycles_ = parsedPaletteCycles;
@@ -290,7 +293,7 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
     hasLastDelta_ = hasLastDelta != 0;
     lastDeltaValid_ = lastDeltaValid != 0;
     decodedFrame_ = -1;
-    imageBuffer_.fill(0);
+    std::fill(imageBuffer_.begin(), imageBuffer_.end(), 0u);
     if (error) error->clear();
     return true;
 }
@@ -300,7 +303,7 @@ void BuildAnmAnimation::Clear() noexcept
     frames_.clear();
     palette_.fill(0);
     paletteCycles_.fill({});
-    imageBuffer_.fill(0);
+    std::fill(imageBuffer_.begin(), imageBuffer_.end(), 0u);
     framesPerSecond_ = 0;
     hasLastDelta_ = false;
     lastDeltaValid_ = false;
@@ -346,7 +349,7 @@ BuildAnmAnimation::GetPaletteCycles() const noexcept
 
 bool BuildAnmAnimation::DecodeRunSkipDump(
     const std::vector<std::uint8_t> &source,
-    std::array<std::uint8_t, ImageBufferSize> &destination,
+    std::vector<std::uint8_t> &destination,
     std::string *error)
 {
     if (source.empty()) return true;
@@ -460,7 +463,7 @@ bool BuildAnmAnimation::DecodeFrame(std::size_t frameIndex,
 
     if (static_cast<std::int64_t>(frameIndex) <= decodedFrame_)
     {
-        imageBuffer_.fill(0);
+        std::fill(imageBuffer_.begin(), imageBuffer_.end(), 0u);
         decodedFrame_ = -1;
     }
 
@@ -470,7 +473,7 @@ bool BuildAnmAnimation::DecodeFrame(std::size_t frameIndex,
         if (!DecodeRunSkipDump(frames_[index].runSkipDump, imageBuffer_, error))
         {
             decodedFrame_ = -1;
-            imageBuffer_.fill(0);
+            std::fill(imageBuffer_.begin(), imageBuffer_.end(), 0u);
             return false;
         }
         decodedFrame_ = static_cast<std::int64_t>(index);

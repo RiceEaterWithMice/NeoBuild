@@ -10,7 +10,10 @@ The engine owns reusable ANM support in two layers:
   BuildFileSystem, owns the current decoded frame and playback clock, and
   submits indexed frames through BuildViewSystem.
 
-BuildEngine owns and initializes the player. It is available to the host
+BuildEngine owns and initializes the player. The decoder's 64-KiB work buffer
+is allocated on demand after a valid animation is loaded, rather than being
+embedded in every BuildEngine instance. The buffer is reused between loads.
+ It is available to the host
 through BuildEngineImports / BuildEngineExports and to game DLLs as
 BuildGameImports::animations. Game code chooses which animation to play
 and owns game-specific sound cues and transitions. BuildApplication

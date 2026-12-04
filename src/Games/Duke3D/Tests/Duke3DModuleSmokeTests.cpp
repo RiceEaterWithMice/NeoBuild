@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -258,11 +259,11 @@ bool WriteRequiredManifests(const std::filesystem::path &directory,
 
 bool WriteMapFixture(const std::filesystem::path &directory)
 {
-    BuildEngine engine;
-    if (!engine.ConfigureRenderer(nullptr) || !engine.Initialize()) return false;
+    auto engine = std::make_unique<BuildEngine>();
+    if (!engine->ConfigureRenderer(nullptr) || !engine->Initialize()) return false;
 
-    engine.GetExports().platform->SetGameContentDirectory(directory);
-    BuildWorld &world = engine.GetWorld();
+    engine->GetExports().platform->SetGameContentDirectory(directory);
+    BuildWorld &world = engine->GetWorld();
     BuildSector sector;
     sector.firstWall = 0;
     sector.wallCount = 4;
@@ -282,8 +283,8 @@ bool WriteMapFixture(const std::filesystem::path &directory)
     world.camera.horizon = 100;
     world.camera.sector = 0;
 
-    const bool saved = engine.GetExports().maps->Save("E1L1.MAP");
-    engine.Shutdown();
+    const bool saved = engine->GetExports().maps->Save("E1L1.MAP");
+    engine->Shutdown();
     return saved;
 }
 
@@ -383,9 +384,9 @@ int main(int argc, char **argv)
     options.maximumFrames = 4;
     options.fixedUpdateSeconds = 1.0 / 60.0;
 
-    BuildApplication application;
+    auto application = std::make_unique<BuildApplication>();
     std::string runError;
-    const bool succeeded = application.Run(options, &runError);
+    const bool succeeded = application->Run(options, &runError);
     std::filesystem::remove_all(contentPath, error);
     std::filesystem::remove(manifestPath, error);
 

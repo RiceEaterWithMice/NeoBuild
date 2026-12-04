@@ -61,7 +61,7 @@ private:
     std::vector<FrameRecord> frames_;
     std::array<std::uint8_t, 768> palette_{};
     std::array<BuildAnmPaletteCycle, PaletteCycleCount> paletteCycles_{};
-    std::array<std::uint8_t, ImageBufferSize> imageBuffer_{};
+    std::vector<std::uint8_t> imageBuffer_;
     std::uint16_t framesPerSecond_ = 0;
     bool hasLastDelta_ = false;
     bool lastDeltaValid_ = false;

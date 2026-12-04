@@ -8,8 +8,16 @@ Last updated: 2026-12-03
 - Failing exact-head run set for `64c8c25e37d1e4dae249a2d236b1077a051affa6` showed the same `TestAnmAnimation` assertion failure across Linux, macOS, Windows and FreeBSD.
 - The failing assertion incorrectly expected a synthetic final loop-delta record to restore every pixel to the first frame. The fixture's loop delta only skips pixel 0 and rewrites pixel 1; unchanged pixels modified by the previous delta must remain unchanged. The engine player correctly excludes this final record from displayed playback frames.
 - Corrected the test to assert the actual partial-delta result and documented the loop-delta coverage. No decoder or playback behavior was weakened or changed.
-- The corrective commit will trigger a fresh full platform matrix; use the exact new PR head's checks before merging.
+- The corrective commit fixed the incorrect loop-delta assertion. Its macOS matrix completed successfully; Windows then exposed a separate `duke3d_module_smoke` segmentation fault on all Windows architectures.
+- Source review points to excessive nested stack use in that test: both its fixture writer and application held large BuildEngine objects on the stack, while BuildWorld carries large fixed lookup tables and BuildAnmPlayer had added a 64-KiB inline work buffer. The fix below removes that extra inline storage and heap-allocates the fixture engine/application. This is a source-layout diagnosis; the new Windows matrix is the verification gate.
 
+
+
+## PR #41 Windows smoke-test stack footprint — 2026-12-03
+
+- Moved the ANM decoder's 64-KiB image work buffer out of the inline BuildAnmAnimation object. It is now allocated after successful input validation, reducing the permanent size of every BuildAnmPlayer and BuildEngine instance.
+- Changed the Duke3D module smoke fixture to heap-allocate the temporary BuildEngine and BuildApplication. The test no longer nests two large engine objects on the Windows test thread's stack.
+- This change preserves ANM decoding behavior and all existing bounds checks. The new full Windows/Linux/macOS/BSD CI matrix must verify the fix before PR #41 can be merged.
 
 ## Current Duke3D handoff — 2026-12-03
 
