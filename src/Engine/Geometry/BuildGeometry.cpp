@@ -1,3 +1,7 @@
+/**
+ * @file BuildGeometry.cpp
+ * @brief Builds map geometry and provides movement and collision queries.
+ */
 #include "BuildGeometry.h"
 #include "../Core/BuildWorld.h"
 
@@ -8,26 +12,59 @@
 static constexpr double BuildGeometryPi = 3.1415926535897932384626433832795;
 static constexpr double BuildGeometryEpsilon = 1.0e-9;
 
+/**
+ * @brief Handles build cross for this part of NeoBuild.
+ * @param a The a value used by this operation.
+ * @param b The b value used by this operation.
+ * @return The build cross value.
+ */
 static double BuildCross(const BuildVector2 &a, const BuildVector2 &b) noexcept
 {
     return a.x * b.y - a.y * b.x;
 }
 
+/**
+ * @brief Handles build subtract for this part of NeoBuild.
+ * @param a The a value used by this operation.
+ * @param b The b value used by this operation.
+ * @return The build subtract value.
+ */
 static BuildVector2 BuildSubtract(const BuildVector2 &a, const BuildVector2 &b) noexcept
 {
     return { a.x - b.x, a.y - b.y };
 }
 
+/**
+ * @brief Handles build dot for this part of NeoBuild.
+ * @param a The a value used by this operation.
+ * @param b The b value used by this operation.
+ * @return The build dot value.
+ */
 static double BuildDot(const BuildVector2 &a, const BuildVector2 &b) noexcept
 {
     return a.x * b.x + a.y * b.y;
 }
 
+/**
+ * @brief Handles build clamp for this part of NeoBuild.
+ * @param value Value to set or check.
+ * @param low The low value used by this operation.
+ * @param high The high value used by this operation.
+ * @return The build clamp value.
+ */
 static double BuildClamp(double value, double low, double high) noexcept
 {
     return std::max(low, std::min(value, high));
 }
 
+/**
+ * @brief Handles build point segment distance squared for this part of NeoBuild.
+ * @param point The point value used by this operation.
+ * @param a The a value used by this operation.
+ * @param b The b value used by this operation.
+ * @param outT The out t value used by this operation.
+ * @return The build point segment distance squared value.
+ */
 static double BuildPointSegmentDistanceSquared(const BuildVector2 &point,
                                                const BuildVector2 &a,
                                                const BuildVector2 &b,
@@ -36,6 +73,11 @@ static double BuildPointSegmentDistanceSquared(const BuildVector2 &point,
     const BuildVector2 segment = BuildSubtract(b, a);
     const double lengthSquared = BuildDot(segment, segment);
     const double t = lengthSquared > BuildGeometryEpsilon
+        /**
+         * @brief Handles build clamp for this part of NeoBuild.
+         * @param lengthSquared The length squared value used by this operation.
+         * @return The build clamp value.
+         */
         ? BuildClamp(BuildDot(BuildSubtract(point, a), segment) / lengthSquared, 0.0, 1.0)
         : 0.0;
     if (outT) *outT = t;
@@ -44,6 +86,16 @@ static double BuildPointSegmentDistanceSquared(const BuildVector2 &point,
     return BuildDot(difference, difference);
 }
 
+/**
+ * @brief Handles build ray segment for this part of NeoBuild.
+ * @param origin The origin value used by this operation.
+ * @param direction The direction value used by this operation.
+ * @param a The a value used by this operation.
+ * @param b The b value used by this operation.
+ * @param rayT The ray t value used by this operation.
+ * @param segmentT The segment t value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool BuildRaySegment(const BuildVector2 &origin, const BuildVector2 &direction,
                             const BuildVector2 &a, const BuildVector2 &b,
                             double &rayT, double &segmentT) noexcept
@@ -57,6 +109,12 @@ static bool BuildRaySegment(const BuildVector2 &origin, const BuildVector2 &dire
     return rayT > BuildGeometryEpsilon && segmentT >= -BuildGeometryEpsilon && segmentT <= 1.0 + BuildGeometryEpsilon;
 }
 
+/**
+ * @brief Handles build sector winding for this part of NeoBuild.
+ * @param world Map and world data used by this operation.
+ * @param sector Map sector used by this query.
+ * @return The build sector winding value.
+ */
 static double BuildSectorWinding(const BuildWorld &world, const BuildSector &sector) noexcept
 {
     const std::uint64_t end = static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount;
@@ -73,6 +131,14 @@ static double BuildSectorWinding(const BuildWorld &world, const BuildSector &sec
     return area < 0.0 ? -1.0 : 1.0;
 }
 
+/**
+ * @brief Handles build wall inward normal for this part of NeoBuild.
+ * @param world Map and world data used by this operation.
+ * @param sector Map sector used by this query.
+ * @param wall The wall value used by this operation.
+ * @param next The next value used by this operation.
+ * @return The build wall inward normal value.
+ */
 static BuildVector2 BuildWallInwardNormal(const BuildWorld &world, const BuildSector &sector,
                                           const BuildWall &wall, const BuildWall &next) noexcept
 {
@@ -85,6 +151,19 @@ static BuildVector2 BuildWallInwardNormal(const BuildWorld &world, const BuildSe
                              : BuildVector2{ dy / length, -dx / length };
 }
 
+/**
+ * @brief Handles build portal allows actor for this part of NeoBuild.
+ * @param imports Engine services supplied when the game module starts.
+ * @param currentSector The current sector value used by this operation.
+ * @param wall The wall value used by this operation.
+ * @param x The x value used by this operation.
+ * @param y The y value used by this operation.
+ * @param z The z value used by this operation.
+ * @param ceilingClearance The ceiling clearance value used by this operation.
+ * @param floorClearance The floor clearance value used by this operation.
+ * @param wallClipMask The wall clip mask value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool BuildPortalAllowsActor(const BuildEngineImports *imports, std::int32_t currentSector,
                                    const BuildWall &wall, double x, double y, double z,
                                    double ceilingClearance, double floorClearance,
@@ -96,13 +175,39 @@ static bool BuildPortalAllowsActor(const BuildEngineImports *imports, std::int32
         return false;
 
     const double ceiling = std::max(imports->geometry->GetCeilingZ(currentSector, x, y),
+                                    /**
+                                     * @brief Returns the current ceiling z.
+                                     * @param nextSector The next sector value used by this operation.
+                                     * @param x The x value used by this operation.
+                                     * @param y The y value used by this operation.
+                                     * @return The get ceiling z value.
+                                     */
                                     imports->geometry->GetCeilingZ(wall.nextSector, x, y));
     const double floor = std::min(imports->geometry->GetFloorZ(currentSector, x, y),
+                                  /**
+                                   * @brief Returns the current floor z.
+                                   * @param nextSector The next sector value used by this operation.
+                                   * @param x The x value used by this operation.
+                                   * @param y The y value used by this operation.
+                                   * @return The get floor z value.
+                                   */
                                   imports->geometry->GetFloorZ(wall.nextSector, x, y));
     return z >= ceiling + std::max(0.0, ceilingClearance) &&
            z <= floor - std::max(0.0, floorClearance);
 }
 
+/**
+ * @brief Handles build get surface plane for this part of NeoBuild.
+ * @param imports Engine services supplied when the game module starts.
+ * @param sectorIndex The sector index value used by this operation.
+ * @param ceiling The ceiling value used by this operation.
+ * @param originX The origin x value used by this operation.
+ * @param originY The origin y value used by this operation.
+ * @param originZ The origin z value used by this operation.
+ * @param slopeX The slope x value used by this operation.
+ * @param slopeY The slope y value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool BuildGetSurfacePlane(const BuildEngineImports *imports, std::int32_t sectorIndex,
                                  bool ceiling, double &originX, double &originY,
                                  double &originZ, double &slopeX, double &slopeY) noexcept
@@ -139,6 +244,16 @@ static bool BuildGetSurfacePlane(const BuildEngineImports *imports, std::int32_t
     return true;
 }
 
+/**
+ * @brief Handles build first circle contact for this part of NeoBuild.
+ * @param start The start value used by this operation.
+ * @param delta The delta value used by this operation.
+ * @param center The center value used by this operation.
+ * @param radius The radius value used by this operation.
+ * @param time The time value used by this operation.
+ * @param normal The normal value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool BuildFirstCircleContact(const BuildVector2 &start, const BuildVector2 &delta,
                                     const BuildVector2 &center, double radius,
                                     double &time, BuildVector2 &normal) noexcept
@@ -338,6 +453,10 @@ bool BuildCollision::CanSee(const BuildVector3 &from, std::int32_t fromSector,
         const BuildWall *crossedWall = nullptr;
 
         for (std::uint64_t wallIndex = sector.firstWall;
+             /**
+              * @brief Handles size for this part of NeoBuild.
+              * @return The size value.
+              */
              wallIndex < endWall && wallIndex < world.walls.size(); ++wallIndex)
         {
             const BuildWall &wall = world.walls[static_cast<std::size_t>(wallIndex)];
@@ -380,10 +499,34 @@ bool BuildCollision::CanSee(const BuildVector3 &from, std::int32_t fromSector,
         const double hitY = start.y + direction.y * nearestT;
         const double hitZ = from.z + (to.z - from.z) * nearestT;
         const double openingCeiling = std::max(
+            /**
+             * @brief Returns the current ceiling z.
+             * @param currentSector The current sector value used by this operation.
+             * @param hitX The hit x value used by this operation.
+             * @param hitY The hit y value used by this operation.
+             * @return The get ceiling z value.
+             */
             imports_->geometry->GetCeilingZ(currentSector, hitX, hitY),
+            /**
+             * @brief Returns the current ceiling z.
+             * @param hitY The hit y value used by this operation.
+             * @return The get ceiling z value.
+             */
             imports_->geometry->GetCeilingZ(crossedWall->nextSector, hitX, hitY));
         const double openingFloor = std::min(
+            /**
+             * @brief Returns the current floor z.
+             * @param currentSector The current sector value used by this operation.
+             * @param hitX The hit x value used by this operation.
+             * @param hitY The hit y value used by this operation.
+             * @return The get floor z value.
+             */
             imports_->geometry->GetFloorZ(currentSector, hitX, hitY),
+            /**
+             * @brief Returns the current floor z.
+             * @param hitY The hit y value used by this operation.
+             * @return The get floor z value.
+             */
             imports_->geometry->GetFloorZ(crossedWall->nextSector, hitX, hitY));
         if (hitZ <= openingCeiling || hitZ >= openingFloor)
             return false;
@@ -410,6 +553,11 @@ BuildRayHit BuildCollision::HitScan(const BuildVector3 &origin, std::int32_t sta
     double bestT = maximumDistance;
     std::int32_t currentSector = startSector;
     double traversalT = 0.0;
+    /**
+     * @brief Handles traversed sectors for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return true when the operation succeeds; otherwise false.
+     */
     std::vector<bool> traversedSectors(world.sectors.size(), false);
     for (std::size_t step = 0; step <= world.sectors.size(); ++step)
     {
@@ -442,10 +590,38 @@ BuildRayHit BuildCollision::HitScan(const BuildVector3 &origin, std::int32_t sta
             if (portal)
             {
                 const double openCeiling = std::max(
+                    /**
+                     * @brief Returns the current ceiling z.
+                     * @param currentSector The current sector value used by this operation.
+                     * @param hitX The hit x value used by this operation.
+                     * @param hitY The hit y value used by this operation.
+                     * @return The get ceiling z value.
+                     */
                     imports_->geometry->GetCeilingZ(currentSector, hitX, hitY),
+                    /**
+                     * @brief Returns the current ceiling z.
+                     * @param nextSector The next sector value used by this operation.
+                     * @param hitX The hit x value used by this operation.
+                     * @param hitY The hit y value used by this operation.
+                     * @return The get ceiling z value.
+                     */
                     imports_->geometry->GetCeilingZ(wall.nextSector, hitX, hitY));
                 const double openFloor = std::min(
+                    /**
+                     * @brief Returns the current floor z.
+                     * @param currentSector The current sector value used by this operation.
+                     * @param hitX The hit x value used by this operation.
+                     * @param hitY The hit y value used by this operation.
+                     * @return The get floor z value.
+                     */
                     imports_->geometry->GetFloorZ(currentSector, hitX, hitY),
+                    /**
+                     * @brief Returns the current floor z.
+                     * @param nextSector The next sector value used by this operation.
+                     * @param hitX The hit x value used by this operation.
+                     * @param hitY The hit y value used by this operation.
+                     * @return The get floor z value.
+                     */
                     imports_->geometry->GetFloorZ(wall.nextSector, hitX, hitY));
                 if (hitZ >= openCeiling && hitZ <= openFloor)
                 {
@@ -560,6 +736,11 @@ BuildRayHit BuildCollision::HitScan(const BuildVector3 &origin, std::int32_t sta
                 hitZ = origin.z + direction.z * rayT;
                 if (hitZ < spriteTop || hitZ > spriteTop + spriteHeight) continue;
             }
+            /**
+             * @brief Handles if for this part of NeoBuild.
+             * @param alignment The alignment value used by this operation.
+             * @return The if value.
+             */
             else if (alignment == 16u)
             {
                 if (xyDirectionLengthSquared <= BuildGeometryEpsilon) continue;
@@ -595,6 +776,11 @@ BuildRayHit BuildCollision::HitScan(const BuildVector3 &origin, std::int32_t sta
                 hitZ = origin.z + direction.z * rayT;
                 if (hitZ < spriteTop || hitZ > spriteTop + spriteHeight) continue;
             }
+            /**
+             * @brief Handles if for this part of NeoBuild.
+             * @param alignment The alignment value used by this operation.
+             * @return The if value.
+             */
             else if (alignment == 32u)
             {
                 if (std::abs(direction.z) <= BuildGeometryEpsilon) continue;
@@ -731,6 +917,10 @@ BuildMoveResult BuildCollision::ClipMoveStep(const BuildVector3 &position, std::
         const std::uint64_t endWall = static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount;
 
         for (std::uint64_t wallIndex = sector.firstWall;
+             /**
+              * @brief Handles size for this part of NeoBuild.
+              * @return The size value.
+              */
              wallIndex < endWall && wallIndex < world.walls.size(); ++wallIndex)
         {
             const BuildWall &wall = world.walls[static_cast<std::size_t>(wallIndex)];
@@ -782,6 +972,10 @@ BuildMoveResult BuildCollision::ClipMoveStep(const BuildVector3 &position, std::
                     collisionWall = static_cast<std::int32_t>(wallIndex);
                 }
             }
+            /**
+             * @brief Handles if for this part of NeoBuild.
+             * @return The if value.
+             */
             else if (startDistance >= actorRadius && endDistance < actorRadius)
             {
                 const double denominator = startDistance - endDistance;
@@ -917,6 +1111,10 @@ BuildMoveResult BuildCollision::PushMove(const BuildVector3 &position, std::int3
         const BuildSector &sector = world.sectors[static_cast<std::size_t>(result.sector)];
         const std::uint64_t endWall = static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount;
         for (std::uint64_t wallIndex = sector.firstWall;
+             /**
+              * @brief Handles size for this part of NeoBuild.
+              * @return The size value.
+              */
              wallIndex < endWall && wallIndex < world.walls.size(); ++wallIndex)
         {
             const BuildWall &wall = world.walls[static_cast<std::size_t>(wallIndex)];
@@ -1014,6 +1212,11 @@ BuildVerticalRange BuildCollision::GetZRange(const BuildVector3 &position, std::
     const std::uint32_t wallClipMask = clipType & 0xffffu;
     const std::uint32_t spriteClipMask = clipType >> 16;
 
+    /**
+     * @brief Handles visited for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return true when the operation succeeds; otherwise false.
+     */
     std::vector<bool> visited(world.sectors.size(), false);
     std::vector<std::int32_t> pending{ sectorIndex };
     visited[static_cast<std::size_t>(sectorIndex)] = true;
@@ -1024,6 +1227,10 @@ BuildVerticalRange BuildCollision::GetZRange(const BuildVector3 &position, std::
         const BuildSector &sector = world.sectors[static_cast<std::size_t>(currentIndex)];
         const std::uint64_t endWall = static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount;
         for (std::uint64_t wallIndex = sector.firstWall;
+             /**
+              * @brief Handles size for this part of NeoBuild.
+              * @return The size value.
+              */
              wallIndex < endWall && wallIndex < world.walls.size(); ++wallIndex)
         {
             const BuildWall &wall = world.walls[static_cast<std::size_t>(wallIndex)];
@@ -1049,6 +1256,11 @@ BuildVerticalRange BuildCollision::GetZRange(const BuildVector3 &position, std::
             if (!visited[static_cast<std::size_t>(nextIndex)])
             {
                 visited[static_cast<std::size_t>(nextIndex)] = true;
+                /**
+                 * @brief Handles push_back for this part of NeoBuild.
+                 * @param nextIndex The next index value used by this operation.
+                 * @return The push_back value.
+                 */
                 pending.push_back(nextIndex);
             }
 
@@ -1120,11 +1332,19 @@ std::int32_t BuildCollision::NextSectorNeighborZ(std::int32_t sectorIndex, doubl
 
     const BuildWorld &world = *imports_->world;
     double best = searchAbove ? std::numeric_limits<double>::max()
+                              /**
+                               * @brief Handles max for this part of NeoBuild.
+                               * @return The max value.
+                               */
                               : -std::numeric_limits<double>::max();
     std::int32_t bestSector = -1;
     const BuildSector &sector = world.sectors[static_cast<std::size_t>(sectorIndex)];
     const std::uint64_t endWall = static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount;
     for (std::uint64_t wallIndex = sector.firstWall;
+         /**
+          * @brief Handles size for this part of NeoBuild.
+          * @return The size value.
+          */
          wallIndex < endWall && wallIndex < world.walls.size(); ++wallIndex)
     {
         const std::int32_t nextSector = world.walls[static_cast<std::size_t>(wallIndex)].nextSector;
@@ -1183,6 +1403,10 @@ bool BuildGeometry::MoveWallPoint(std::int32_t wallIndex, std::int32_t x,
         return false;
 
     BuildWorld &world = *imports_->world;
+    /**
+     * @brief Handles visited for this part of NeoBuild.
+     * @return The visited value.
+     */
     std::vector<std::uint8_t> visited(world.walls.size(), 0);
     std::int32_t current = wallIndex;
     for (std::size_t count = 0; count < world.walls.size(); ++count)
@@ -1225,6 +1449,16 @@ std::int32_t BuildGeometry::FindSectorOfWall(std::int32_t wallIndex) const noexc
     return -1;
 }
 
+/**
+ * @brief Handles build align slope for this part of NeoBuild.
+ * @param imports Engine services supplied when the game module starts.
+ * @param sectorIndex The sector index value used by this operation.
+ * @param x The x value used by this operation.
+ * @param y The y value used by this operation.
+ * @param z The z value used by this operation.
+ * @param ceiling The ceiling value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool BuildAlignSlope(const BuildEngineImports *imports, std::int32_t sectorIndex,
                             std::int32_t x, std::int32_t y, std::int32_t z,
                             bool ceiling) noexcept
@@ -1278,6 +1512,17 @@ bool BuildGeometry::AlignFloorSlope(std::int32_t sectorIndex, std::int32_t x,
     return BuildAlignSlope(imports_, sectorIndex, x, y, z, false);
 }
 
+/**
+ * @brief Handles build clip inside box test for this part of NeoBuild.
+ * @param x The x value used by this operation.
+ * @param y The y value used by this operation.
+ * @param x1 The x1 value used by this operation.
+ * @param y1 The y1 value used by this operation.
+ * @param x2 The x2 value used by this operation.
+ * @param y2 The y2 value used by this operation.
+ * @param distance The distance value used by this operation.
+ * @return The build clip inside box test value.
+ */
 static int BuildClipInsideBoxTest(double x, double y, double x1, double y1,
                                   double x2, double y2, double distance) noexcept
 {
@@ -1377,6 +1622,11 @@ BuildNearTagResult BuildCollision::FindNearTag(const BuildVector3 &origin,
 {
     BuildNearTagResult tag;
     if (!imports_ || !imports_->world || !imports_->geometry || range <= 0.0 ||
+        /**
+         * @brief Handles isfinite for this part of NeoBuild.
+         * @param range The range value used by this operation.
+         * @return The isfinite value.
+         */
         !std::isfinite(range))
         return tag;
     const double radians = static_cast<double>(angle & 2047) *
@@ -1398,6 +1648,11 @@ BuildNearTagResult BuildCollision::FindNearTag(const BuildVector3 &origin,
         tag.hitag = wall.hitag;
         tag.found = wall.lotag != 0 || wall.hitag != 0;
     }
+    /**
+     * @brief Handles if for this part of NeoBuild.
+     * @param type Type of data or event being handled.
+     * @return The if value.
+     */
     else if ((hit.type == BuildRayHit::Type::Ceiling || hit.type == BuildRayHit::Type::Floor) &&
              hit.sector >= 0 && (searchMask & 0x01u) != 0 &&
              static_cast<std::size_t>(hit.sector) < world.sectors.size())
@@ -1408,6 +1663,10 @@ BuildNearTagResult BuildCollision::FindNearTag(const BuildVector3 &origin,
         tag.found = surface.lotag != 0 || surface.hitag != 0;
         tag.wall = -1;
     }
+    /**
+     * @brief Handles if for this part of NeoBuild.
+     * @return The if value.
+     */
     else if (hit.sprite >= 0 && (searchMask & 0x04u) != 0 &&
              static_cast<std::size_t>(hit.sprite) < world.sprites.size())
     {

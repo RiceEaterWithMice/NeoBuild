@@ -1,3 +1,7 @@
+/**
+ * @file BuildPortalVisibility.cpp
+ * @brief Finds the walls and sectors visible from the current camera.
+ */
 #include "BuildPortalVisibility.h"
 
 #include "BuildGeometry.h"
@@ -14,17 +18,36 @@ static constexpr double BuildPortalPi = 3.1415926535897932384626433832795;
 static constexpr double BuildPortalZScale = 1.0 / 16.0;
 static constexpr double BuildPortalNearDistance = 64.0;
 
+/**
+ * @brief Handles build portal lerp for this part of NeoBuild.
+ * @param first The first value used by this operation.
+ * @param second The second value used by this operation.
+ * @param amount Amount to apply.
+ * @return The build portal lerp value.
+ */
 static double BuildPortalLerp(double first, double second, double amount) noexcept
 {
     return first + (second - first) * amount;
 }
 
+/**
+ * @brief Handles build portal clamp screen top for this part of NeoBuild.
+ * @param value Value to set or check.
+ * @param height Height in pixels.
+ * @return The build portal clamp screen top value.
+ */
 static std::int32_t BuildPortalClampScreenTop(double value, std::uint32_t height) noexcept
 {
     return static_cast<std::int32_t>(std::clamp(
         std::floor(value), 0.0, static_cast<double>(height)));
 }
 
+/**
+ * @brief Handles build portal clamp screen bottom for this part of NeoBuild.
+ * @param value Value to set or check.
+ * @param height Height in pixels.
+ * @return The build portal clamp screen bottom value.
+ */
 static std::int32_t BuildPortalClampScreenBottom(double value, std::uint32_t height) noexcept
 {
     return static_cast<std::int32_t>(std::clamp(
@@ -44,7 +67,15 @@ bool BuildPortalVisibility::Initialize(const BuildEngineImports &imports)
 
 void BuildPortalVisibility::Shutdown() noexcept
 {
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     sectorStates_.clear();
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     scissorRectangles_.clear();
     scannedWidth_ = 0;
     scannedHeight_ = 0;
@@ -79,10 +110,20 @@ bool BuildPortalVisibility::AddInterval(BuildPortalColumn &column,
 
     if (first == last)
     {
+        /**
+         * @brief Handles insert for this part of NeoBuild.
+         * @param first The first value used by this operation.
+         * @return The insert value.
+         */
         intervals.insert(first, { mergedTop, mergedBottom });
     } else
     {
         *first = { mergedTop, mergedBottom };
+        /**
+         * @brief Handles erase for this part of NeoBuild.
+         * @param last The last value used by this operation.
+         * @return The erase value.
+         */
         intervals.erase(first + 1, last);
     }
     return true;
@@ -239,15 +280,36 @@ bool BuildPortalVisibility::ScanAll(const BuildViewport &viewport)
         0, 0, static_cast<std::int32_t>(viewport.width),
         static_cast<std::int32_t>(viewport.height)
     };
+    /**
+     * @brief Handles resize for this part of NeoBuild.
+     * @return The resize value.
+     */
     sectorStates_.resize(imports_->world->sectors.size());
+    /**
+     * @brief Handles resize for this part of NeoBuild.
+     * @return The resize value.
+     */
     scissorRectangles_.resize(imports_->world->sectors.size());
     for (std::size_t index = 0; index < sectorStates_.size(); ++index)
     {
         BuildPortalSectorState &state = sectorStates_[index];
         state.visible = true;
+        /**
+         * @brief Handles clear for this part of NeoBuild.
+         * @return The clear value.
+         */
         state.columns.clear();
         std::vector<BuildPortalScissor> &rectangles = scissorRectangles_[index];
+        /**
+         * @brief Handles clear for this part of NeoBuild.
+         * @return The clear value.
+         */
         rectangles.clear();
+        /**
+         * @brief Handles push_back for this part of NeoBuild.
+         * @param fullViewport The full viewport value used by this operation.
+         * @return The push_back value.
+         */
         rectangles.push_back(fullViewport);
     }
     return true;
@@ -262,16 +324,37 @@ bool BuildPortalVisibility::Scan(const BuildCamera &camera, const BuildViewport 
     const BuildWorld &world = *imports_->world;
     scannedWidth_ = viewport.width;
     scannedHeight_ = viewport.height;
+    /**
+     * @brief Handles resize for this part of NeoBuild.
+     * @return The resize value.
+     */
     sectorStates_.resize(world.sectors.size());
+    /**
+     * @brief Handles resize for this part of NeoBuild.
+     * @return The resize value.
+     */
     scissorRectangles_.resize(world.sectors.size());
     for (BuildPortalSectorState &state : sectorStates_)
     {
         state.visible = false;
+        /**
+         * @brief Handles resize for this part of NeoBuild.
+         * @param width Width in pixels.
+         * @return The resize value.
+         */
         state.columns.resize(viewport.width);
         for (BuildPortalColumn &column : state.columns)
+            /**
+             * @brief Handles clear for this part of NeoBuild.
+             * @return The clear value.
+             */
             column.intervals.clear();
     }
     for (auto &rectangles : scissorRectangles_)
+        /**
+         * @brief Handles clear for this part of NeoBuild.
+         * @return The clear value.
+         */
         rectangles.clear();
 
     std::int32_t startSector = camera.sector;
@@ -284,18 +367,42 @@ bool BuildPortalVisibility::Scan(const BuildCamera &camera, const BuildViewport 
         {
             state.visible = true;
             for (BuildPortalColumn &column : state.columns)
+                /**
+                 * @brief Handles push_back for this part of NeoBuild.
+                 * @param fullScreen The full screen value used by this operation.
+                 * @return The push_back value.
+                 */
                 column.intervals.push_back(fullScreen);
         }
+        /**
+         * @brief Handles build scissor rectangles for this part of NeoBuild.
+         * @return The build scissor rectangles value.
+         */
         BuildScissorRectangles();
         return true;
     }
 
     for (BuildPortalColumn &column : sectorStates_[static_cast<std::size_t>(startSector)].columns)
+        /**
+         * @brief Handles push_back for this part of NeoBuild.
+         * @param fullScreen The full screen value used by this operation.
+         * @return The push_back value.
+         */
         column.intervals.push_back(fullScreen);
     sectorStates_[static_cast<std::size_t>(startSector)].visible = true;
 
     std::deque<std::int32_t> queue;
+    /**
+     * @brief Handles queued for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return true when the operation succeeds; otherwise false.
+     */
     std::vector<bool> queued(world.sectors.size(), false);
+    /**
+     * @brief Handles push_back for this part of NeoBuild.
+     * @param startSector The start sector value used by this operation.
+     * @return The push_back value.
+     */
     queue.push_back(startSector);
     queued[static_cast<std::size_t>(startSector)] = true;
 
@@ -305,6 +412,10 @@ bool BuildPortalVisibility::Scan(const BuildCamera &camera, const BuildViewport 
     while (!queue.empty() && iterations++ < iterationLimit)
     {
         const std::int32_t sectorIndex = queue.front();
+        /**
+         * @brief Handles pop_front for this part of NeoBuild.
+         * @return The pop_front value.
+         */
         queue.pop_front();
         queued[static_cast<std::size_t>(sectorIndex)] = false;
         const BuildSector &sector = world.sectors[static_cast<std::size_t>(sectorIndex)];
@@ -354,10 +465,38 @@ bool BuildPortalVisibility::Scan(const BuildCamera &camera, const BuildViewport 
                     // Keep the portal clip conservative so fractional edge pixels
                     // are not discarded as the camera moves.
                     const std::int32_t top = BuildPortalClampScreenTop(std::max(
+                        /**
+                         * @brief Handles build portal lerp for this part of NeoBuild.
+                         * @param currentCeiling The current ceiling value used by this operation.
+                         * @param currentCeiling The current ceiling value used by this operation.
+                         * @param amount Amount to apply.
+                         * @return The build portal lerp value.
+                         */
                         BuildPortalLerp(currentCeiling[0], currentCeiling[1], amount),
+                        /**
+                         * @brief Handles build portal lerp for this part of NeoBuild.
+                         * @param nextCeiling The next ceiling value used by this operation.
+                         * @param nextCeiling The next ceiling value used by this operation.
+                         * @param amount Amount to apply.
+                         * @return The build portal lerp value.
+                         */
                         BuildPortalLerp(nextCeiling[0], nextCeiling[1], amount)), viewport.height);
                     const std::int32_t bottom = BuildPortalClampScreenBottom(std::min(
+                        /**
+                         * @brief Handles build portal lerp for this part of NeoBuild.
+                         * @param currentFloor The current floor value used by this operation.
+                         * @param currentFloor The current floor value used by this operation.
+                         * @param amount Amount to apply.
+                         * @return The build portal lerp value.
+                         */
                         BuildPortalLerp(currentFloor[0], currentFloor[1], amount),
+                        /**
+                         * @brief Handles build portal lerp for this part of NeoBuild.
+                         * @param nextFloor The next floor value used by this operation.
+                         * @param nextFloor The next floor value used by this operation.
+                         * @param amount Amount to apply.
+                         * @return The build portal lerp value.
+                         */
                         BuildPortalLerp(nextFloor[0], nextFloor[1], amount)), viewport.height);
                     if (bottom <= top) continue;
                     for (const BuildPortalInterval &parentInterval :
@@ -377,6 +516,11 @@ bool BuildPortalVisibility::Scan(const BuildCamera &camera, const BuildViewport 
                 child.visible = true;
                 if (!queued[static_cast<std::size_t>(wall.nextSector)])
                 {
+                    /**
+                     * @brief Handles push_back for this part of NeoBuild.
+                     * @param nextSector The next sector value used by this operation.
+                     * @return The push_back value.
+                     */
                     queue.push_back(wall.nextSector);
                     queued[static_cast<std::size_t>(wall.nextSector)] = true;
                 }
@@ -384,12 +528,19 @@ bool BuildPortalVisibility::Scan(const BuildCamera &camera, const BuildViewport 
         }
     }
 
+    /**
+     * @brief Handles build scissor rectangles for this part of NeoBuild.
+     * @return The build scissor rectangles value.
+     */
     BuildScissorRectangles();
     return true;
 }
 
 void BuildPortalVisibility::BuildScissorRectangles()
 {
+    /**
+     * @brief Stores or manages the active rectangle data used by this part of the project.
+     */
     struct ActiveRectangle
     {
         std::int32_t top = 0;
@@ -401,20 +552,44 @@ void BuildPortalVisibility::BuildScissorRectangles()
     std::vector<ActiveRectangle> active;
     std::vector<ActiveRectangle> next;
 
+    /**
+     * @brief Handles resize for this part of NeoBuild.
+     * @return The resize value.
+     */
     scissorRectangles_.resize(sectorStates_.size());
     for (std::size_t sector = 0; sector < sectorStates_.size(); ++sector)
     {
         const auto &columns = sectorStates_[sector].columns;
         auto &rectangles = scissorRectangles_[sector];
+        /**
+         * @brief Handles clear for this part of NeoBuild.
+         * @return The clear value.
+         */
         rectangles.clear();
+        /**
+         * @brief Handles clear for this part of NeoBuild.
+         * @return The clear value.
+         */
         active.clear();
+        /**
+         * @brief Handles clear for this part of NeoBuild.
+         * @return The clear value.
+         */
         next.clear();
 
         for (std::int32_t x = 0; x <= static_cast<std::int32_t>(scannedWidth_); ++x)
         {
             const auto &current = x < static_cast<std::int32_t>(scannedWidth_)
                 ? columns[static_cast<std::size_t>(x)].intervals : empty;
+            /**
+             * @brief Handles clear for this part of NeoBuild.
+             * @return The clear value.
+             */
             next.clear();
+            /**
+             * @brief Handles reserve for this part of NeoBuild.
+             * @return The reserve value.
+             */
             next.reserve(active.size() + current.size());
 
             std::size_t activeIndex = 0;
@@ -438,32 +613,69 @@ void BuildPortalVisibility::BuildScissorRectangles()
                     const std::int32_t width = x - finished.startX;
                     const std::int32_t height = finished.bottom - finished.top;
                     if (width > 0 && height > 0)
+                        /**
+                         * @brief Handles push_back for this part of NeoBuild.
+                         * @return The push_back value.
+                         */
                         rectangles.push_back({ finished.startX, finished.top, width, height });
+                /**
+                 * @brief Handles if for this part of NeoBuild.
+                 * @param takeCurrent The take current value used by this operation.
+                 * @return The if value.
+                 */
                 } else if (takeCurrent)
                 {
                     const BuildPortalInterval &interval = current[currentIndex++];
+                    /**
+                     * @brief Handles push_back for this part of NeoBuild.
+                     * @return The push_back value.
+                     */
                     next.push_back({ interval.top, interval.bottom, x });
                 } else
                 {
+                    /**
+                     * @brief Handles push_back for this part of NeoBuild.
+                     * @param active The active value used by this operation.
+                     * @return The push_back value.
+                     */
                     next.push_back(active[activeIndex++]);
                     ++currentIndex;
                 }
             }
+            /**
+             * @brief Handles swap for this part of NeoBuild.
+             * @param next The next value used by this operation.
+             * @return The swap value.
+             */
             active.swap(next);
         }
     }
 }
 
+/**
+ * @brief Returns the current sector states.
+ * @return The get sector states value.
+ */
 const std::vector<BuildPortalSectorState> &BuildPortalVisibility::GetSectorStates() const noexcept
 {
     return sectorStates_;
 }
 
+/**
+ * @brief Returns the current sector state.
+ * @param sector Map sector used by this query.
+ * @return Pointer to the requested object, or nullptr when unavailable.
+ */
 const BuildPortalSectorState *BuildPortalVisibility::GetSectorState(std::size_t sector) const noexcept
 {
     return sector < sectorStates_.size() ? &sectorStates_[sector] : nullptr;
 }
 
+/**
+ * @brief Returns the current scissor rectangles.
+ * @param sector Map sector used by this query.
+ * @return The get scissor rectangles value.
+ */
 const std::vector<BuildPortalScissor> &BuildPortalVisibility::GetScissorRectangles(
     std::size_t sector) const noexcept
 {

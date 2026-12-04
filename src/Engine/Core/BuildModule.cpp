@@ -1,3 +1,7 @@
+/**
+ * @file BuildModule.cpp
+ * @brief Provides the common startup and shutdown steps used by engine modules.
+ */
 #include "BuildModule.h"
 
 bool BuildModule::Initialize(const BuildEngineImports &imports)
