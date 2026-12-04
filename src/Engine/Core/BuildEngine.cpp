@@ -1,6 +1,6 @@
 /**
  * @file BuildEngine.cpp
- * @brief Coordinates startup and shutdown for the shared engine services.
+ * @brief Creates engine services in dependency order and shares their interfaces with the host and game modules.
  */
 #include "BuildEngine.h"
 #include "../Systems/BuildReliableUdpNetwork.h"
@@ -13,52 +13,27 @@ BuildEngine::BuildEngine(std::unique_ptr<BuildCompression> compression,
                          std::unique_ptr<BuildRenderer> renderer,
                          std::unique_ptr<BuildNetwork> network,
                          std::unique_ptr<BuildAudioBackend> audioBackend)
-    /**
-     * @brief Handles compression_ for this part of NeoBuild.
-     * @return The compression_ value.
-     */
+
     : compression_(compression ? std::move(compression) : std::make_unique<BuildLzwCompression>()),
 #if defined(BUILD_ENGINE_HAS_OPENGL_RENDERER)
-      /**
-       * @brief Handles renderer_ for this part of NeoBuild.
-       * @return The renderer_ value.
-       */
+
       renderer_(renderer ? std::move(renderer) : std::make_unique<BuildOpenGLRenderer>()),
 #else
-      /**
-       * @brief Handles renderer_ for this part of NeoBuild.
-       * @return The renderer_ value.
-       */
+
       renderer_(std::move(renderer)),
 #endif
-      /**
-       * @brief Handles network_ for this part of NeoBuild.
-       * @return The network_ value.
-       */
+
       network_(network ? std::move(network) : std::make_unique<BuildReliableUdpNetwork>())
 {
-    /**
-     * @brief Handles configure backend for this part of NeoBuild.
-     * @return The configure backend value.
-     */
+
     audio_.ConfigureBackend(std::move(audioBackend));
-    /**
-     * @brief Handles populate interfaces for this part of NeoBuild.
-     * @return The populate interfaces value.
-     */
+
     PopulateInterfaces();
 }
 
-/**
- * @brief Handles ~build engine for this part of NeoBuild.
- * @return The ~build engine value.
- */
 BuildEngine::~BuildEngine()
 {
-    /**
-     * @brief Releases this object's resources and clears its active state.
-     * @return The shutdown value.
-     */
+
     Shutdown();
 }
 
@@ -127,18 +102,11 @@ bool BuildEngine::InitializeModule(BuildModule &module)
 {
     if (!module.Initialize(imports_))
     {
-        /**
-         * @brief Releases this object's resources and clears its active state.
-         * @return The shutdown value.
-         */
+
         module.Shutdown();
         return false;
     }
-    /**
-     * @brief Handles push_back for this part of NeoBuild.
-     * @param module The module value used by this operation.
-     * @return The push_back value.
-     */
+
     initializedModules_.push_back(&module);
     return true;
 }
@@ -147,10 +115,7 @@ bool BuildEngine::ConfigureRenderer(std::unique_ptr<BuildRenderer> renderer)
 {
     if (IsInitialized()) return false;
     renderer_ = std::move(renderer);
-    /**
-     * @brief Handles populate interfaces for this part of NeoBuild.
-     * @return The populate interfaces value.
-     */
+
     PopulateInterfaces();
     return true;
 }
@@ -164,16 +129,10 @@ bool BuildEngine::ConfigureAudioBackend(std::unique_ptr<BuildAudioBackend> backe
 bool BuildEngine::Initialize()
 {
     if (IsInitialized()) return true;
-    /**
-     * @brief Handles populate interfaces for this part of NeoBuild.
-     * @return The populate interfaces value.
-     */
+
     PopulateInterfaces();
 
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     initializedModules_.clear();
     const bool success =
         InitializeModule(platform_) &&
@@ -189,63 +148,28 @@ bool BuildEngine::Initialize()
         InitializeModule(sprites_) &&
         InitializeModule(mirrors_) &&
         InitializeModule(voxels_) &&
-        /**
-         * @brief Handles initialize module for this part of NeoBuild.
-         * @param cache_ The cache_ value used by this operation.
-         * @return The initialize module value.
-         */
+
         InitializeModule(cache_) &&
-        /**
-         * @brief Handles initialize module for this part of NeoBuild.
-         * @param timer_ The timer_ value used by this operation.
-         * @return The initialize module value.
-         */
+
         InitializeModule(timer_) &&
-        /**
-         * @brief Handles initialize module for this part of NeoBuild.
-         * @param input_ The input_ value used by this operation.
-         * @return The initialize module value.
-         */
+
         InitializeModule(input_) &&
-        /**
-         * @brief Handles initialize module for this part of NeoBuild.
-         * @param console_ The console_ value used by this operation.
-         * @return The initialize module value.
-         */
+
         InitializeModule(console_) &&
-        /**
-         * @brief Handles initialize module for this part of NeoBuild.
-         * @param audio_ The audio_ value used by this operation.
-         * @return The initialize module value.
-         */
+
         InitializeModule(audio_) &&
         (!renderer_ || InitializeModule(*renderer_)) &&
-        /**
-         * @brief Handles initialize module for this part of NeoBuild.
-         * @param view_ The view_ value used by this operation.
-         * @return The initialize module value.
-         */
+
         InitializeModule(view_) &&
-        /**
-         * @brief Handles initialize module for this part of NeoBuild.
-         * @param animations_ The animations_ value used by this operation.
-         * @return The initialize module value.
-         */
+
         InitializeModule(animations_) &&
         (!network_ || InitializeModule(*network_)) &&
-        /**
-         * @brief Handles initialize module for this part of NeoBuild.
-         * @param debugOverlay_ The debug overlay_ value used by this operation.
-         * @return The initialize module value.
-         */
+
         InitializeModule(debugOverlay_);
 
     if (!success)
     {
-        /**
-         * @brief Releases this object's resources and clears its active state.
-         * @return The shutdown value.
-         */
+
         Shutdown();
         return false;
     }
@@ -256,35 +180,17 @@ void BuildEngine::Shutdown() noexcept
 {
     for (auto module = initializedModules_.rbegin(); module != initializedModules_.rend(); ++module)
         (*module)->Shutdown();
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     initializedModules_.clear();
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     cache_.Clear();
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     mirrors_.Clear();
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     voxels_.Clear();
-    /**
-     * @brief Restores this object to its starting state.
-     * @return The reset value.
-     */
+
     world_.Reset();
-    /**
-     * @brief Clears interfaces and removes its previous state.
-     * @return The clear interfaces value.
-     */
+
     ClearInterfaces();
 }
 
@@ -293,31 +199,16 @@ bool BuildEngine::IsInitialized() const noexcept
     return !initializedModules_.empty();
 }
 
-/**
- * @brief Returns the services made available to a game module.
- * @return The get imports value.
- */
 const BuildEngineImports &BuildEngine::GetImports() const noexcept
 {
     return imports_;
 }
 
-/**
- * @brief Returns the engine services available to the host application.
- * @return The get exports value.
- */
 const BuildEngineExports &BuildEngine::GetExports() const noexcept
 {
     return exports_;
 }
 
-/**
- * @brief Returns the world data managed by the engine.
- * @return The get world value.
- */
 BuildWorld &BuildEngine::GetWorld() noexcept { return world_; }
-/**
- * @brief Returns the world data managed by the engine.
- * @return The get world value.
- */
+
 const BuildWorld &BuildEngine::GetWorld() const noexcept { return world_; }

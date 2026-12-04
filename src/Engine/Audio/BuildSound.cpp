@@ -1,6 +1,6 @@
 /**
  * @file BuildSound.cpp
- * @brief Loads and plays sound effects with volume, priority and position.
+ * @brief Detects and decodes WAV, VOC and raw sample data into the PCM format used by BuildAudio.
  */
 #include "BuildSound.h"
 
@@ -8,21 +8,11 @@
 #include <cstring>
 #include <utility>
 
-/**
- * @brief Handles read u16 le for this part of NeoBuild.
- * @param p The p value used by this operation.
- * @return The read u16 le value.
- */
 static std::uint16_t ReadU16LE(const std::uint8_t *p) noexcept
 {
     return static_cast<std::uint16_t>(p[0] | (p[1] << 8));
 }
 
-/**
- * @brief Handles read u24 le for this part of NeoBuild.
- * @param p The p value used by this operation.
- * @return The read u24 le value.
- */
 static std::uint32_t ReadU24LE(const std::uint8_t *p) noexcept
 {
     return static_cast<std::uint32_t>(p[0]) |
@@ -30,11 +20,6 @@ static std::uint32_t ReadU24LE(const std::uint8_t *p) noexcept
            (static_cast<std::uint32_t>(p[2]) << 16);
 }
 
-/**
- * @brief Handles read u32 le for this part of NeoBuild.
- * @param p The p value used by this operation.
- * @return The read u32 le value.
- */
 static std::uint32_t ReadU32LE(const std::uint8_t *p) noexcept
 {
     return static_cast<std::uint32_t>(p[0]) |
@@ -43,12 +28,6 @@ static std::uint32_t ReadU32LE(const std::uint8_t *p) noexcept
            (static_cast<std::uint32_t>(p[3]) << 24);
 }
 
-/**
- * @brief Handles fail for this part of NeoBuild.
- * @param error Receives a readable explanation if the operation fails.
- * @param message The message value used by this operation.
- * @return true when the operation succeeds; otherwise false.
- */
 static bool Fail(std::string *error, const char *message)
 {
     if (error) *error = message;
@@ -58,21 +37,11 @@ static bool Fail(std::string *error, const char *message)
 static constexpr std::uint32_t MaximumSampleRate = 192000;
 static constexpr std::size_t MaximumSoundFrames = 1u << 28;
 
-/**
- * @brief Handles from unsigned8 for this part of NeoBuild.
- * @param value Value to set or check.
- * @return The from unsigned8 value.
- */
 static std::int16_t FromUnsigned8(std::uint8_t value) noexcept
 {
     return static_cast<std::int16_t>((static_cast<int>(value) - 128) * 256);
 }
 
-/**
- * @brief Handles read signed16 for this part of NeoBuild.
- * @param p The p value used by this operation.
- * @return The read signed16 value.
- */
 static std::int16_t ReadSigned16(const std::uint8_t *p) noexcept
 {
     return static_cast<std::int16_t>(ReadU16LE(p));
@@ -125,10 +94,7 @@ bool BuildSoundDecoder::DecodeWav(const std::uint8_t *data, std::size_t size,
             blockAlign = ReadU16LE(data + body + 12);
             bitsPerSample = ReadU16LE(data + body + 14);
             haveFormat = true;
-        /**
-         * @brief Handles if for this part of NeoBuild.
-         * @return The if value.
-         */
+
         } else if (std::memcmp(id, "data", 4) == 0 && !pcm)
         {
             pcm = data + body;
@@ -152,19 +118,12 @@ bool BuildSoundDecoder::DecodeWav(const std::uint8_t *data, std::size_t size,
     BuildSound sound;
     sound.channels = channels;
     sound.sampleRate = sampleRate;
-    /**
-     * @brief Handles resize for this part of NeoBuild.
-     * @param sampleCount The sample count value used by this operation.
-     * @return The resize value.
-     */
+
     sound.samples.resize(sampleCount);
     for (std::size_t i = 0; i < sampleCount; ++i)
     {
         sound.samples[i] = bitsPerSample == 8 ? FromUnsigned8(pcm[i])
-                                              /**
-                                               * @brief Handles read signed16 for this part of NeoBuild.
-                                               * @return The read signed16 value.
-                                               */
+
                                               : ReadSigned16(pcm + i * 2);
     }
     out = std::move(sound);
@@ -237,11 +196,7 @@ bool BuildSoundDecoder::DecodeVoc(const std::uint8_t *data, std::size_t size,
             if (!formatKnown || blockSize < 3) break;
             const std::size_t frames = static_cast<std::size_t>(ReadU16LE(block)) + 1u;
             if (sound.FrameCount() + frames > MaximumSoundFrames) { done = true; break; }
-            /**
-             * @brief Handles insert for this part of NeoBuild.
-             * @param channels The channels value used by this operation.
-             * @return The insert value.
-             */
+
             sound.samples.insert(sound.samples.end(), frames * sound.channels, 0);
             break;
         }
@@ -282,10 +237,7 @@ bool BuildSoundDecoder::DecodeVoc(const std::uint8_t *data, std::size_t size,
             sound.sampleRate = rate;
             sound.channels = channels;
             formatKnown = true;
-        /**
-         * @brief Handles if for this part of NeoBuild.
-         * @return The if value.
-         */
+
         } else if (rate != sound.sampleRate || channels != sound.channels)
         {
             // Mixed formats inside one file are not resampled; keep what was decoded.
@@ -297,20 +249,12 @@ bool BuildSoundDecoder::DecodeVoc(const std::uint8_t *data, std::size_t size,
         samples -= samples % channels;
         if (sound.samples.size() + samples > MaximumSoundFrames) break;
         const std::size_t first = sound.samples.size();
-        /**
-         * @brief Handles resize for this part of NeoBuild.
-         * @param samples The samples value used by this operation.
-         * @return The resize value.
-         */
+
         sound.samples.resize(first + samples);
         for (std::size_t i = 0; i < samples; ++i)
         {
             sound.samples[first + i] = sixteenBit ? ReadSigned16(pcm + i * 2)
-                                                  /**
-                                                   * @brief Handles from unsigned8 for this part of NeoBuild.
-                                                   * @param pcm The pcm value used by this operation.
-                                                   * @return The from unsigned8 value.
-                                                   */
+
                                                   : FromUnsigned8(pcm[i]);
         }
     }
@@ -325,29 +269,11 @@ bool BuildSoundDecoder::Decode(const std::uint8_t *data, std::size_t size,
 {
     switch (Detect(data, size))
     {
-    /**
-     * @brief Handles decode wav for this part of NeoBuild.
-     * @param data Data buffer used by this operation.
-     * @param size The size value used by this operation.
-     * @param out The out value used by this operation.
-     * @param error Receives a readable explanation if the operation fails.
-     * @return The decode wav value.
-     */
+
     case Format::Wav: return DecodeWav(data, size, out, error);
-    /**
-     * @brief Handles decode voc for this part of NeoBuild.
-     * @param data Data buffer used by this operation.
-     * @param size The size value used by this operation.
-     * @param out The out value used by this operation.
-     * @param error Receives a readable explanation if the operation fails.
-     * @return The decode voc value.
-     */
+
     case Format::Voc: return DecodeVoc(data, size, out, error);
-    /**
-     * @brief Handles fail for this part of NeoBuild.
-     * @param error Receives a readable explanation if the operation fails.
-     * @return The fail value.
-     */
+
     default: return Fail(error, "Unrecognized sound format");
     }
 }
@@ -359,11 +285,7 @@ bool BuildSoundDecoder::FromRaw8(const std::uint8_t *data, std::size_t size,
     BuildSound sound;
     sound.channels = 1;
     sound.sampleRate = sampleRate;
-    /**
-     * @brief Handles resize for this part of NeoBuild.
-     * @param size The size value used by this operation.
-     * @return The resize value.
-     */
+
     sound.samples.resize(size);
     for (std::size_t i = 0; i < size; ++i) sound.samples[i] = FromUnsigned8(data[i]);
     out = std::move(sound);

@@ -1,6 +1,6 @@
 /**
  * @file BuildModule.cpp
- * @brief Provides the common startup and shutdown steps used by engine modules.
+ * @brief Implements the common initialized state and service-import handling for engine modules.
  */
 #include "BuildModule.h"
 
