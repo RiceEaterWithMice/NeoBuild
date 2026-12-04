@@ -384,9 +384,15 @@ bool BuildOpenGLRenderer::BeginFrame(const BuildWorld &world, const BuildCamera 
     // filtering otherwise. Sky, mirrors and overlays override this locally.
     gl_->SetSampler(world.detailHigh ? BuildGLCore::Sampler::NearestRepeat
                                      : BuildGLCore::Sampler::LinearRepeat);
-    viewportOffsetX_ = 0;
-    viewportOffsetY_ = 0;
-    gl_->Viewport(0, 0, static_cast<GLsizei>(viewport_.width), static_cast<GLsizei>(viewport_.height));
+    viewportOffsetX_ = static_cast<std::int32_t>(viewport_.x);
+    viewportOffsetY_ = static_cast<std::int32_t>(viewport_.y);
+    gl_->Viewport(viewportOffsetX_, viewportOffsetY_,
+                  static_cast<GLsizei>(viewport_.width),
+                  static_cast<GLsizei>(viewport_.height));
+    gl_->Enable(GL_SCISSOR_TEST);
+    gl_->Scissor(viewportOffsetX_, viewportOffsetY_,
+                 static_cast<GLsizei>(viewport_.width),
+                 static_cast<GLsizei>(viewport_.height));
     gl_->ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     gl_->Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     gl_->Enable(GL_DEPTH_TEST);
@@ -1510,23 +1516,30 @@ bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera
     viewport_.width = renderWidth;
     viewport_.height = renderHeight;
     viewport_.aspect = static_cast<double>(renderWidth) / renderHeight;
-    viewportOffsetX_ = static_cast<std::int32_t>((fullViewport.width - renderWidth) / 2u);
-    viewportOffsetY_ = static_cast<std::int32_t>((fullViewport.height - renderHeight) / 2u);
+    viewportOffsetX_ = fullOffsetX +
+        static_cast<std::int32_t>((fullViewport.width - renderWidth) / 2u);
+    viewportOffsetY_ = fullOffsetY +
+        static_cast<std::int32_t>((fullViewport.height - renderHeight) / 2u);
     const auto restoreViewport = [this, &fullViewport, fullOffsetX, fullOffsetY]()
     {
         viewport_ = fullViewport;
         viewportOffsetX_ = fullOffsetX;
         viewportOffsetY_ = fullOffsetY;
-        gl_->Viewport(0, 0, static_cast<GLsizei>(viewport_.width),
-                   static_cast<GLsizei>(viewport_.height));
+        gl_->Viewport(viewportOffsetX_, viewportOffsetY_,
+                      static_cast<GLsizei>(viewport_.width),
+                      static_cast<GLsizei>(viewport_.height));
     };
 
     activeCamera_ = camera;
     reflectedView_ = reflected;
     activeMirrorWall_ = mirrorWall;
     gl_->Viewport(viewportOffsetX_, viewportOffsetY_,
-               static_cast<GLsizei>(viewport_.width),
-               static_cast<GLsizei>(viewport_.height));
+                  static_cast<GLsizei>(viewport_.width),
+                  static_cast<GLsizei>(viewport_.height));
+    gl_->Enable(GL_SCISSOR_TEST);
+    gl_->Scissor(fullOffsetX, fullOffsetY,
+                 static_cast<GLsizei>(fullViewport.width),
+                 static_cast<GLsizei>(fullViewport.height));
     gl_->Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     gl_->Enable(GL_DEPTH_TEST);
     gl_->DepthFunc(GL_LEQUAL);
@@ -1578,10 +1591,14 @@ bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera
         }
     }
 
-    gl_->Disable(GL_SCISSOR_TEST);
+    gl_->Enable(GL_SCISSOR_TEST);
+    gl_->Scissor(viewportOffsetX_, viewportOffsetY_,
+                 static_cast<GLsizei>(viewport_.width),
+                 static_cast<GLsizei>(viewport_.height));
     DrawMaskedWalls(world);
     DrawSpriteShadows(world);
     DrawSprites(world);
+    gl_->Disable(GL_SCISSOR_TEST);
     gl_->Disable(BGL_ALPHA_TEST);
     gl_->Disable(BGL_CLIP_PLANE0);
     reflectedView_ = false;
@@ -1803,7 +1820,8 @@ bool BuildOpenGLRenderer::RenderWorld(const BuildWorld &world)
             const auto texture = mirrorTextures_.find(surface.id);
             if (texture == mirrorTextures_.end() || texture->second.handle == 0) continue;
             gl_->BindTexture(GL_TEXTURE_2D, texture->second.handle);
-            gl_->CopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0,
+            gl_->CopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
+                                viewportOffsetX_, viewportOffsetY_,
                                 static_cast<GLsizei>(targetWidth),
                                 static_cast<GLsizei>(targetHeight));
             if (gl_->GetError() != GL_NO_ERROR) continue;
@@ -1851,10 +1869,11 @@ bool BuildOpenGLRenderer::RenderOverlays(
 {
     if (!frameActive_ || commands.empty()) return frameActive_;
 
-    viewportOffsetX_ = 0;
-    viewportOffsetY_ = 0;
-    gl_->Viewport(0, 0, static_cast<GLsizei>(viewport_.width),
-               static_cast<GLsizei>(viewport_.height));
+    viewportOffsetX_ = static_cast<std::int32_t>(viewport_.x);
+    viewportOffsetY_ = static_cast<std::int32_t>(viewport_.y);
+    gl_->Viewport(viewportOffsetX_, viewportOffsetY_,
+                  static_cast<GLsizei>(viewport_.width),
+                  static_cast<GLsizei>(viewport_.height));
     gl_->PushState();
     gl_->MatrixMode(BGL_PROJECTION);
     gl_->PushMatrix();
@@ -1882,7 +1901,10 @@ bool BuildOpenGLRenderer::RenderOverlays(
         }
         else
         {
-            gl_->Disable(GL_SCISSOR_TEST);
+            gl_->Enable(GL_SCISSOR_TEST);
+            gl_->Scissor(viewportOffsetX_, viewportOffsetY_,
+                         static_cast<GLsizei>(viewport_.width),
+                         static_cast<GLsizei>(viewport_.height));
         }
 
         if (command.type == BuildOverlayType::IndexedImage)
@@ -2053,15 +2075,18 @@ bool BuildOpenGLRenderer::ReadFrameRGBA(std::vector<std::uint8_t> &pixels)
         return false;
     pixels.resize(static_cast<std::size_t>(pixelCount) * 4u);
     gl_->PixelStorei(GL_PACK_ALIGNMENT, 1);
-    gl_->ReadPixels(0, 0, static_cast<GLsizei>(viewport_.width),
-                 static_cast<GLsizei>(viewport_.height), GL_RGBA, GL_UNSIGNED_BYTE,
-                 pixels.data());
+    gl_->ReadPixels(static_cast<GLint>(viewport_.x),
+                    static_cast<GLint>(viewport_.y),
+                    static_cast<GLsizei>(viewport_.width),
+                    static_cast<GLsizei>(viewport_.height), GL_RGBA, GL_UNSIGNED_BYTE,
+                    pixels.data());
     return gl_->GetError() == GL_NO_ERROR;
 }
 
 bool BuildOpenGLRenderer::EndFrame()
 {
     if (!frameActive_) return false;
+    gl_->Disable(GL_SCISSOR_TEST);
     gl_->Flush();
     frameActive_ = false;
     return gl_->GetError() == GL_NO_ERROR;
