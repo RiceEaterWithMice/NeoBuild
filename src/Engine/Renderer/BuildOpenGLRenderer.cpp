@@ -490,26 +490,36 @@ void BuildOpenGLRenderer::DrawWallSpan(
     double referenceTop1, double referenceTop2,
     double referenceBottom1, double referenceBottom2)
 {
-    if (tileIndex >= BuildMaxTiles ||
-        (bottom1 <= top1 && bottom2 <= top2) || !BindTile(tileIndex, paletteIndex, shade))
+    if (bottom1 <= top1 && bottom2 <= top2)
         return;
 
-    const BuildTile *tile = imports_ && imports_->assets
-        ? imports_->assets->GetTile(tileIndex) : nullptr;
-    if (!tile || tile->width == 0 || tile->height == 0) return;
+    const bool textured = tileIndex < BuildMaxTiles &&
+        BindTile(tileIndex, paletteIndex, shade);
+    if (!textured && !editorRendering_) return;
 
-    const double tileWidth = static_cast<double>(tile->width);
-    const double tileHeight = static_cast<double>(tile->height);
-    const BuildWallTextureCoordinates textureCoordinates = BuildWallTextureMapping::Map(
-        textureWall, top1, top2, bottom1, bottom2,
-        referenceTop1, referenceTop2, referenceBottom1, referenceBottom2,
-        tileWidth, tileHeight);
-    const double u0 = textureCoordinates.u0;
-    const double u1 = textureCoordinates.u1;
-    const double vTop1 = textureCoordinates.vTop1;
-    const double vTop2 = textureCoordinates.vTop2;
-    const double vBottom1 = textureCoordinates.vBottom1;
-    const double vBottom2 = textureCoordinates.vBottom2;
+    const BuildTile *tile = textured && imports_ && imports_->assets
+        ? imports_->assets->GetTile(tileIndex) : nullptr;
+    if (textured && (!tile || tile->width == 0 || tile->height == 0)) return;
+
+    double u0 = 0.0;
+    double u1 = 0.0;
+    double vTop1 = 0.0;
+    double vTop2 = 0.0;
+    double vBottom1 = 0.0;
+    double vBottom2 = 0.0;
+    if (textured)
+    {
+        const BuildWallTextureCoordinates coordinates = BuildWallTextureMapping::Map(
+            textureWall, top1, top2, bottom1, bottom2,
+            referenceTop1, referenceTop2, referenceBottom1, referenceBottom2,
+            static_cast<double>(tile->width), static_cast<double>(tile->height));
+        u0 = coordinates.u0;
+        u1 = coordinates.u1;
+        vTop1 = coordinates.vTop1;
+        vTop2 = coordinates.vTop2;
+        vBottom1 = coordinates.vBottom1;
+        vBottom2 = coordinates.vBottom2;
+    }
 
     const bool forcefield = maskedPass && (textureWall.flags & 32u) != 0;
     const bool translucent = maskedPass &&
@@ -518,8 +528,7 @@ void BuildOpenGLRenderer::DrawWallSpan(
     {
         gl_->Enable(BGL_ALPHA_TEST);
         gl_->AlphaFunc(GL_GREATER, 0.05f);
-    }
-    else
+    } else
     {
         gl_->Disable(BGL_ALPHA_TEST);
     }
@@ -529,26 +538,34 @@ void BuildOpenGLRenderer::DrawWallSpan(
         gl_->Enable(GL_BLEND);
         gl_->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         gl_->DepthMask(GL_FALSE);
-    }
-    else
+    } else
     {
         gl_->Disable(GL_BLEND);
         gl_->DepthMask(GL_TRUE);
     }
 
+    if (textured) gl_->Enable(GL_TEXTURE_2D);
+    else gl_->Disable(GL_TEXTURE_2D);
     const float brightness = BuildGLShadeMultiplier(imports_, shade);
+    const float fallbackBrightness = brightness * (maskedPass ? 0.42f : 0.62f);
     const float opacity = translucent ? static_cast<float>(std::clamp(alpha, 0.0, 1.0)) : 1.0f;
-    gl_->Color4f(brightness, brightness, brightness, opacity);
+    gl_->Color4f(textured ? brightness : fallbackBrightness,
+              textured ? brightness : fallbackBrightness,
+              textured ? brightness : fallbackBrightness, opacity);
 
     const BuildVector3 a = BuildGLToWorld({ x1, y1, top1 });
     const BuildVector3 b = BuildGLToWorld({ x2, y2, top2 });
     const BuildVector3 c = BuildGLToWorld({ x2, y2, bottom2 });
     const BuildVector3 d = BuildGLToWorld({ x1, y1, bottom1 });
     gl_->Begin(GL_QUADS);
-    gl_->TexCoord2d(u0, vTop1); gl_->Vertex3d(a.x, a.y, a.z);
-    gl_->TexCoord2d(u1, vTop2); gl_->Vertex3d(b.x, b.y, b.z);
-    gl_->TexCoord2d(u1, vBottom2); gl_->Vertex3d(c.x, c.y, c.z);
-    gl_->TexCoord2d(u0, vBottom1); gl_->Vertex3d(d.x, d.y, d.z);
+    if (textured) gl_->TexCoord2d(u0, vTop1);
+    gl_->Vertex3d(a.x, a.y, a.z);
+    if (textured) gl_->TexCoord2d(u1, vTop2);
+    gl_->Vertex3d(b.x, b.y, b.z);
+    if (textured) gl_->TexCoord2d(u1, vBottom2);
+    gl_->Vertex3d(c.x, c.y, c.z);
+    if (textured) gl_->TexCoord2d(u0, vBottom1);
+    gl_->Vertex3d(d.x, d.y, d.z);
     gl_->End();
 
     if (translucent)
@@ -744,7 +761,7 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
         return;
 
     const std::uint16_t surfaceFlags = ceiling ? sector.ceilingFlags : sector.floorFlags;
-    if ((surfaceFlags & 1u) != 0) return;
+    if ((surfaceFlags & 1u) != 0 && !editorRendering_) return;
 
     const std::vector<std::vector<BuildGLPoint2>> contours =
         BuildGLCollectSectorContours(world, sector);
@@ -765,7 +782,56 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
     if (textured) gl_->Enable(GL_TEXTURE_2D);
     else gl_->Disable(GL_TEXTURE_2D);
     const float brightness = BuildGLShade(shade);
-    gl_->Color4f(brightness, brightness, brightness, 1.0f);
+    if (textured || !editorRendering_)
+        gl_->Color4f(brightness, brightness, brightness, 1.0f);
+    else if (ceiling)
+        gl_->Color4f(0.46f * brightness, 0.50f * brightness, 0.57f * brightness, 1.0f);
+    else
+        gl_->Color4f(0.34f * brightness, 0.39f * brightness, 0.45f * brightness, 1.0f);
+
+    const auto drawEditorOutline = [&]()
+    {
+        if (!editorRendering_) return;
+        gl_->PushState();
+        gl_->Disable(GL_TEXTURE_2D);
+        gl_->Disable(BGL_ALPHA_TEST);
+        gl_->Disable(GL_BLEND);
+        gl_->DepthMask(GL_FALSE);
+        gl_->Color4f(0.10f, 0.12f, 0.15f, 1.0f);
+        gl_->Begin(GL_QUADS);
+        for (const auto &contour : contours)
+        {
+            for (std::size_t index = 0; index < contour.size(); ++index)
+            {
+                const BuildGLPoint2 &first = contour[index];
+                const BuildGLPoint2 &second = contour[(index + 1u) % contour.size()];
+                const double dx = second.x - first.x;
+                const double dy = second.y - first.y;
+                const double length = std::hypot(dx, dy);
+                if (length <= 1.0e-8) continue;
+                const double halfWidth = 20.0;
+                const double offsetX = -dy / length * halfWidth;
+                const double offsetY = dx / length * halfWidth;
+                const double firstZ = (ceiling
+                    ? imports_->geometry->GetCeilingZ(static_cast<std::int32_t>(sectorIndex), first.x, first.y)
+                    : imports_->geometry->GetFloorZ(static_cast<std::int32_t>(sectorIndex), first.x, first.y)) - 8.0;
+                const double secondZ = (ceiling
+                    ? imports_->geometry->GetCeilingZ(static_cast<std::int32_t>(sectorIndex), second.x, second.y)
+                    : imports_->geometry->GetFloorZ(static_cast<std::int32_t>(sectorIndex), second.x, second.y)) - 8.0;
+                const BuildVector3 a = BuildGLToWorld({ first.x + offsetX, first.y + offsetY, firstZ });
+                const BuildVector3 b = BuildGLToWorld({ second.x + offsetX, second.y + offsetY, secondZ });
+                const BuildVector3 c = BuildGLToWorld({ second.x - offsetX, second.y - offsetY, secondZ });
+                const BuildVector3 d = BuildGLToWorld({ first.x - offsetX, first.y - offsetY, firstZ });
+                gl_->Vertex3d(a.x, a.y, a.z);
+                gl_->Vertex3d(b.x, b.y, b.z);
+                gl_->Vertex3d(c.x, c.y, c.z);
+                gl_->Vertex3d(d.x, d.y, d.z);
+            }
+        }
+        gl_->End();
+        gl_->DepthMask(GL_TRUE);
+        gl_->PopState();
+    };
 
 #if defined(BUILD_ENGINE_HAS_GLU)
     if (contours.size() > 1)
@@ -812,6 +878,7 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
             }
             gluTessEndPolygon(tessellator);
             gluDeleteTess(tessellator);
+            drawEditorOutline();
             return;
         }
     }
@@ -849,6 +916,7 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
         }
     }
     gl_->End();
+    drawEditorOutline();
 }
 
 void BuildOpenGLRenderer::DrawSectorWalls(std::size_t sectorIndex)
@@ -879,13 +947,13 @@ void BuildOpenGLRenderer::DrawSectorWalls(std::size_t sectorIndex)
         const double floor2 = imports_->geometry->GetFloorZ(static_cast<std::int32_t>(sectorIndex), x2, y2);
         const std::size_t tile = wall.texture >= 0
             ? BuildGLAnimatedTile(imports_, world, static_cast<std::size_t>(wall.texture)) : BuildMaxTiles;
-        if (!mirrorWall && tile >= BuildMaxTiles) continue;
+        if (!mirrorWall && tile >= BuildMaxTiles && !editorRendering_) continue;
 
         const bool hasNeighbor = wall.nextSector >= 0 &&
             static_cast<std::size_t>(wall.nextSector) < world.sectors.size();
         if (!hasNeighbor)
         {
-            if (!mirrorWall && tile < BuildMaxTiles)
+            if (!mirrorWall && (tile < BuildMaxTiles || editorRendering_))
                 DrawWallSpan(wall, tile, wall.palette, wall.shade, false, 1.0,
                              x1, y1, x2, y2, ceiling1, ceiling2, floor1, floor2,
                              ceiling1, ceiling2, floor1, floor2);
@@ -915,7 +983,8 @@ void BuildOpenGLRenderer::DrawSectorWalls(std::size_t sectorIndex)
 
         const BuildPortalWallSpan upperSpan = BuildPortalWallSpanGeometry::Create(
             ceiling1, ceiling2, neighborCeiling1, neighborCeiling2);
-        if (tile < BuildMaxTiles && !skyCeilingPortal && upperSpan.visible)
+        if ((tile < BuildMaxTiles || editorRendering_) &&
+            (!skyCeilingPortal || editorRendering_) && upperSpan.visible)
         {
             DrawWallSpan(wall, tile, wall.palette, wall.shade, false, 1.0,
                          x1, y1, x2, y2,
@@ -926,7 +995,7 @@ void BuildOpenGLRenderer::DrawSectorWalls(std::size_t sectorIndex)
 
         const BuildPortalWallSpan lowerSpan = BuildPortalWallSpanGeometry::Create(
             floor1, floor2, neighborFloor1, neighborFloor2);
-        if (!skyFloorPortal && lowerSpan.visible)
+        if ((!skyFloorPortal || editorRendering_) && lowerSpan.visible)
         {
             BuildWall mappingWall = wall;
             std::size_t lowerTile = tile;
@@ -945,7 +1014,7 @@ void BuildOpenGLRenderer::DrawSectorWalls(std::size_t sectorIndex)
                 mappingWall.flags = static_cast<std::uint16_t>((wall.flags & 8u) |
                     (opposite.flags & (4u | 256u)));
             }
-            if (lowerTile < BuildMaxTiles)
+            if (lowerTile < BuildMaxTiles || editorRendering_)
             {
                 DrawWallSpan(mappingWall, lowerTile, lowerPalette, lowerShade, false, 1.0,
                              x1, y1, x2, y2,
@@ -1072,7 +1141,8 @@ void BuildOpenGLRenderer::DrawMaskedWalls(const BuildWorld &world)
                 texture = pairedWall->overTexture;
                 palette = pairedWall->palette;
             }
-            if (!validTile(texture)) continue;
+            const bool hasValidTexture = validTile(texture);
+            if (!hasValidTexture && !editorRendering_) continue;
 
             BuildWall mappingWall = *textureWall;
             mappingWall.flags = static_cast<std::uint16_t>(mappingWall.flags |
@@ -1094,7 +1164,9 @@ void BuildOpenGLRenderer::DrawMaskedWalls(const BuildWorld &world)
 
             MaskedWallDraw draw;
             draw.textureWall = mappingWall;
-            draw.tile = BuildGLAnimatedTile(imports_, world, static_cast<std::size_t>(texture));
+            draw.tile = hasValidTexture
+                ? BuildGLAnimatedTile(imports_, world, static_cast<std::size_t>(texture))
+                : BuildMaxTiles;
             draw.palette = palette;
             draw.shade = static_cast<std::int8_t>(std::clamp(
                 static_cast<int>(sector.floorShade) + static_cast<int>(textureWall->shade), -128, 127));
@@ -1110,7 +1182,8 @@ void BuildOpenGLRenderer::DrawMaskedWalls(const BuildWorld &world)
             const double middleY = (y1 + y2) * 0.5 - activeCamera_.position.y;
             draw.distanceSquared = middleX * middleX + middleY * middleY;
             draw.alpha = (mappingWall.flags & 512u) != 0 ? 0.33 : 0.66;
-            if ((draw.bottom1 > draw.top1 || draw.bottom2 > draw.top2) && draw.tile < BuildMaxTiles)
+            if ((draw.bottom1 > draw.top1 || draw.bottom2 > draw.top2) &&
+                (draw.tile < BuildMaxTiles || editorRendering_))
                 drawList.push_back(std::move(draw));
         }
     }
@@ -1577,7 +1650,7 @@ bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera
         restoreViewport();
         return false;
     }
-    DrawParallaxSky(world);
+    if (!allSectorsVisible) DrawParallaxSky(world);
 
     const auto &states = imports_->portalVisibility->GetSectorStates();
     for (std::size_t sectorIndex = 0; sectorIndex < world.sectors.size(); ++sectorIndex)
@@ -1873,8 +1946,12 @@ bool BuildOpenGLRenderer::RenderEditorWorld(const BuildWorld &world)
     if (!frameActive_ || !imports_ || !imports_->geometry || !imports_->portalVisibility)
         return false;
 
-    // Editor views draw every sector. This flag keeps mirror walls on their map textures.
-    return RenderScene(world, world.camera, true, -1, true);
+    // The editor shows map geometry even when a surface has no usable texture.
+    const bool previousEditorState = editorRendering_;
+    editorRendering_ = true;
+    const bool rendered = RenderScene(world, world.camera, true, -1, true);
+    editorRendering_ = previousEditorState;
+    return rendered;
 }
 
 bool BuildOpenGLRenderer::RenderOverlays(

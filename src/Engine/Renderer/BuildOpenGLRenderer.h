@@ -95,5 +95,6 @@ private:
     BuildCamera activeCamera_{};
     std::int32_t activeMirrorWall_ = -1;
     bool reflectedView_ = false;
+    bool editorRendering_ = false;
     bool frameActive_ = false;
 };

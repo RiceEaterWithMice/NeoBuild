@@ -40,6 +40,7 @@ void EditorUi::InitializeThreeDView()
 {
     if (threeDViewInitialized_) return;
     const BuildWorld &world = doc_.World();
+    BuildGeometry *geometry = doc_.Engine().GetExports().geometry;
     editorCamera3D_ = world.camera;
     editorCamera3D_.sector = -1;
     threeDGridZ_ = 0.0;
@@ -60,29 +61,52 @@ void EditorUi::InitializeThreeDView()
 
         double minimumCeiling = std::numeric_limits<double>::max();
         double maximumFloor = std::numeric_limits<double>::lowest();
-        for (const BuildSector &sector : world.sectors)
+        for (std::size_t sectorIndex = 0; sectorIndex < world.sectors.size(); ++sectorIndex)
         {
-            minimumCeiling = std::min(minimumCeiling, static_cast<double>(sector.ceilingZ));
-            maximumFloor = std::max(maximumFloor, static_cast<double>(sector.floorZ));
+            const BuildSector &sector = world.sectors[sectorIndex];
+            const std::uint64_t end = static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount;
+            if (end > world.walls.size()) continue;
+            for (std::uint64_t wallIndex = sector.firstWall; wallIndex < end; ++wallIndex)
+            {
+                const BuildWall &wall = world.walls[static_cast<std::size_t>(wallIndex)];
+                const double ceiling = geometry
+                    ? geometry->GetCeilingZ(static_cast<std::int32_t>(sectorIndex), wall.x, wall.y)
+                    : static_cast<double>(sector.ceilingZ);
+                const double floor = geometry
+                    ? geometry->GetFloorZ(static_cast<std::int32_t>(sectorIndex), wall.x, wall.y)
+                    : static_cast<double>(sector.floorZ);
+                minimumCeiling = std::min(minimumCeiling, ceiling);
+                maximumFloor = std::max(maximumFloor, floor);
+            }
+        }
+
+        if (minimumCeiling == std::numeric_limits<double>::max())
+        {
+            minimumCeiling = world.sectors.front().ceilingZ;
+            maximumFloor = world.sectors.front().floorZ;
         }
 
         const double centerX = (minimumX + maximumX) * 0.5;
         const double centerY = (minimumY + maximumY) * 0.5;
+        const double centerZ = (minimumCeiling + maximumFloor) * 0.5;
+        const double heightInMapUnits = std::max(0.0, maximumFloor - minimumCeiling) / 16.0;
         const double extent = std::max({ maximumX - minimumX, maximumY - minimumY,
-            maximumFloor - minimumCeiling, 4096.0 });
+            heightInMapUnits, 4096.0 });
+        const double distance = extent * 1.5;
+        const double yaw = EditorThreeDPi * 0.25;
+        constexpr double pitch = 25.0 * EditorThreeDPi / 180.0;
         editorCamera3D_.position = {
-            centerX - extent * 0.75,
-            centerY - extent * 0.75,
-            minimumCeiling - extent * 0.35
+            centerX - std::cos(yaw) * distance,
+            centerY - std::sin(yaw) * distance,
+            centerZ - distance * 16.0 * std::tan(pitch)
         };
-        const double directionX = centerX - editorCamera3D_.position.x;
-        const double directionY = centerY - editorCamera3D_.position.y;
-        const double angle = std::atan2(directionY, directionX);
         editorCamera3D_.angle = static_cast<std::int32_t>(std::lround(
-            angle * 2048.0 / (2.0 * EditorThreeDPi))) & 2047;
-        editorCamera3D_.horizon = 20;
-        editorCamera3D_.farClipPlane = std::clamp(extent * 8.0, 10000.0, 10000000.0);
+            yaw * 2048.0 / (2.0 * EditorThreeDPi))) & 2047;
+        editorCamera3D_.horizon = 100;
+        editorCamera3D_.farClipPlane = std::clamp(distance * 4.0 / 1024.0,
+            10000.0, 10000000.0);
         threeDGridZ_ = maximumFloor + 64.0;
+        threeDViewNeedsAspect_ = true;
     }
 
     editorCamera3D_.fieldOfView = 90.0;
@@ -226,6 +250,16 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
     if (size.x <= 0.0f || size.y <= 0.0f) return;
     BuildGeometry *geometry = doc_.Engine().GetExports().geometry;
     if (!geometry) return;
+
+    if (threeDViewNeedsAspect_)
+    {
+        const double aspect = static_cast<double>(size.x) / size.y;
+        const double tanVertical = std::tan(editorCamera3D_.fieldOfView * EditorThreeDPi / 360.0) / aspect;
+        const double pitch = -25.0 * EditorThreeDPi / 180.0;
+        editorCamera3D_.horizon = std::clamp(static_cast<std::int32_t>(std::lround(
+            100.0 * (1.0 + std::tan(pitch) / tanVertical))), 0, 200);
+        threeDViewNeedsAspect_ = false;
+    }
 
     EditorGizmos::BeginFrame();
 
