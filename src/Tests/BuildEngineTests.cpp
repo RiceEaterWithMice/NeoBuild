@@ -166,6 +166,7 @@ static std::vector<std::uint8_t> MakeSyntheticAnmFixture()
 {
     constexpr std::size_t DescriptorOffset = 1280;
     constexpr std::size_t PageOffset = 0x0b00;
+    constexpr std::size_t PageStride = 0x10000;
     const auto makeRecord = [](const std::vector<std::uint8_t> &runSkipDump)
     {
         std::vector<std::uint8_t> record = { 0x42, 0, 1, 0 };
@@ -200,9 +201,11 @@ static std::vector<std::uint8_t> MakeSyntheticAnmFixture()
         makeRecord(loopDelta)
     };
 
-    std::size_t recordBytes = 0;
-    for (const auto &record : records) recordBytes += record.size();
-    std::vector<std::uint8_t> anm(PageOffset + 8u + records.size() * 2u + recordBytes, 0);
+    const std::size_t firstPageBytes = records[2].size() + records[3].size();
+    const std::size_t secondPageBytes = records[0].size() + records[1].size();
+    const std::size_t secondPageOffset = PageOffset + PageStride;
+    std::vector<std::uint8_t> anm(
+        secondPageOffset + 8u + 4u + secondPageBytes, 0);
     const auto writeU16 = [&anm](std::size_t offset, std::uint16_t value)
     {
         anm[offset] = static_cast<std::uint8_t>(value & 0xffu);
@@ -216,7 +219,7 @@ static std::vector<std::uint8_t> MakeSyntheticAnmFixture()
 
     std::copy_n("LPF ", 4, anm.begin());
     writeU16(4, 256);
-    writeU16(6, 1);
+    writeU16(6, 2);
     writeU32(8, static_cast<std::uint32_t>(records.size()));
     writeU16(12, 256);
     writeU16(14, static_cast<std::uint16_t>(DescriptorOffset));
@@ -236,23 +239,36 @@ static std::vector<std::uint8_t> MakeSyntheticAnmFixture()
     anm[256 + 6] = 40;
     anm[256 + 7] = 255;
 
-    writeU16(DescriptorOffset, 0);
-    writeU16(DescriptorOffset + 2, static_cast<std::uint16_t>(records.size()));
-    writeU16(DescriptorOffset + 4, static_cast<std::uint16_t>(recordBytes));
+    // Physical page order intentionally differs from logical frame order:
+    // the first page contains records 2 and 3, while the second has 0 and 1.
+    writeU16(DescriptorOffset, 2);
+    writeU16(DescriptorOffset + 2, 2);
+    writeU16(DescriptorOffset + 4, static_cast<std::uint16_t>(firstPageBytes));
+    writeU16(DescriptorOffset + 6, 0);
+    writeU16(DescriptorOffset + 8, 2);
+    writeU16(DescriptorOffset + 10, static_cast<std::uint16_t>(secondPageBytes));
 
-    // The table values are authoritative; this copied page header is deliberately stale.
-    writeU16(PageOffset, 77);
-    writeU16(PageOffset + 2, 99);
-    writeU16(PageOffset + 4, 123);
-    std::size_t dataOffset = PageOffset + 8u + records.size() * 2u;
-    for (std::size_t index = 0; index < records.size(); ++index)
+    const auto writePage = [&](std::size_t pageOffset,
+                               std::size_t firstRecord,
+                               std::size_t recordCount)
     {
-        writeU16(PageOffset + 8u + index * 2u,
-                 static_cast<std::uint16_t>(records[index].size()));
-        std::copy(records[index].begin(), records[index].end(),
-                  anm.begin() + static_cast<std::ptrdiff_t>(dataOffset));
-        dataOffset += records[index].size();
-    }
+        // The copied page header must not override the authoritative table.
+        writeU16(pageOffset, 77);
+        writeU16(pageOffset + 2, 99);
+        writeU16(pageOffset + 4, 123);
+        std::size_t dataOffset = pageOffset + 8u + recordCount * 2u;
+        for (std::size_t index = 0; index < recordCount; ++index)
+        {
+            const auto &record = records[firstRecord + index];
+            writeU16(pageOffset + 8u + index * 2u,
+                     static_cast<std::uint16_t>(record.size()));
+            std::copy(record.begin(), record.end(),
+                      anm.begin() + static_cast<std::ptrdiff_t>(dataOffset));
+            dataOffset += record.size();
+        }
+    };
+    writePage(PageOffset, 2, 2);
+    writePage(secondPageOffset, 0, 2);
     return anm;
 }
 
@@ -297,6 +313,26 @@ static void TestAnmAnimation()
     assert(pixels[0] == 1 && pixels[1] == 2);
     assert(!decoder.DecodeFrame(4, pixels, &error));
     assert(pixels.empty());
+
+    // Both long skips must stay inside the 320x200 destination, even though
+    // the decoder keeps a 64 KiB scratch buffer for legacy file compatibility.
+    std::vector<std::uint8_t> overflowingRunSkip = anm;
+    const auto replaceWord = [&overflowingRunSkip](const std::array<std::uint8_t, 3> &pattern)
+    {
+        const auto found = std::search(
+            overflowingRunSkip.begin(), overflowingRunSkip.end(),
+            pattern.begin(), pattern.end());
+        assert(found != overflowingRunSkip.end());
+        found[1] = 0xff;
+        found[2] = 0x7f;
+    };
+    replaceWord({ 0x80, 0x02, 0x00 });
+    replaceWord({ 0x80, 0x01, 0x40 });
+    assert(invalid.Load(overflowingRunSkip, &error));
+    assert(invalid.DecodeFrame(0, pixels, &error));
+    assert(!invalid.DecodeFrame(1, pixels, &error));
+    assert(pixels.empty());
+
 
     std::vector<std::uint8_t> truncated(anm.begin(), anm.begin() + 100);
     BuildAnmAnimation invalid;
