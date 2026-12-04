@@ -1,0 +1,96 @@
+# ANM format decoding and engine playback
+
+## Ownership
+
+The engine owns reusable ANM support in two layers:
+
+- BuildAnmAnimation in src/Engine/Resources parses the LPF/ANIM container
+  and decodes RunSkipDump frame deltas into an 8-bit indexed image.
+- BuildAnmPlayer in src/Engine/Systems loads a named resource through
+  BuildFileSystem, owns the current decoded frame and playback clock, and
+  submits indexed frames through BuildViewSystem.
+
+BuildEngine owns and initializes the player. It is available to the host
+through BuildEngineImports / BuildEngineExports and to game DLLs as
+BuildGameImports::animations. Game code chooses which animation to play
+and owns game-specific sound cues and transitions. BuildApplication
+advances the player once per host frame and renders it after the game callback.
+
+This keeps ANM decoding and presentation in the engine without moving Duke3D
+menu, sound or startup policy into the host.
+
+## Supported file profile
+
+The decoder accepts the LPF/ANIM profile used by the Duke3D logo path:
+
+- LPF signature and ANIM content type.
+- 320x200, 8-bit indexed pixels and a 256-entry BGR palette.
+- RunSkipDump compression and one bitmap record per frame.
+- A little-endian large-page descriptor table. The first page begins after
+  the declared table capacity; subsequent large pages are 64 KiB apart.
+- At most 256 pages and 65,536 logical records, with a 64 MiB input limit.
+
+The per-page 8-byte header copy is not trusted. The descriptor table defines
+the page's logical first record, record count, and payload byte count. Pages
+can be stored out of logical frame order. The continuation flags identify a
+record split across adjacent pages; the engine joins those fragments before
+interpreting the record header.
+
+## Delta and playback rules
+
+Each non-empty frame record contains a four-byte record header followed by a
+RunSkipDump stream. The decoder handles short and long dump, run and skip
+operations. Every input read and every image write is bounds checked. The
+destination is the actual 320x200 (64,000-pixel) image, not the larger
+64-KiB scratch-buffer allocation.
+
+A zero-length record holds the previous image. A long RunSkipDump operation
+with a zero count and kind 0 ends the current record; zero-count kind 2 also
+ends the record. The final animation record is a loop delta, not a displayed
+frame, only when both hasLastDelta and lastDeltaValid are set.
+
+The player uses the header's declared frame rate. It does not invent a
+fallback rate for a malformed header. The player has explicit Stopped,
+Playing, Finished, Skipped and Failed states. A missing resource, invalid
+container, malformed frame or unavailable view reports failure to the caller.
+The indexed image is aspect-preserved and centered; palette index 0 is drawn
+behind it across the viewport so any pillarboxing uses the animation palette.
+
+## Game-module integration
+
+Duke3D uses imports.animations->PlayResource("LOGO.ANM") for registered
+and Atomic startup. Shareware continues to use its ART-card sequence. The
+game module plays the Duke-specific first-frame fly-by and frame-19 bomb
+sounds, forwards a key/mouse skip to the player and returns to its existing
+DREALMS/title sequence when playback finishes or fails.
+
+No animation bytes or frames are committed. Both engine and Duke3D tests
+construct their ANM and GRP fixtures from synthetic bytes at test time.
+
+## Test coverage
+
+TestAnmAnimation checks:
+
+- Valid header, descriptor bounds and palette conversion.
+- Deliberately stale per-page header copies.
+- Zero-length held frames and valid loop-delta handling.
+- Short/long RunSkipDump operations, including long skip/dump/run.
+- Backward frame seeking, truncated files and invalid page byte counts.
+- A record split across two physical pages and reassembled in logical order.
+
+TestAnmPlayer mounts a synthetic GRP containing LOGO.ANM, checks
+resource lookup, frame timing, indexed background/frame overlay submission,
+completion, skipping, missing-resource failure and stop/reset behavior.
+Duke3D registered/Atomic module smoke tests exercise the startup path with
+synthetic files only.
+
+## Known limits
+
+The repository does not contain the commercial Duke3D LOGO.ANM file.
+Real-asset visual, palette and timing comparison remains outstanding.
+Palette-cycle metadata in the header is not animated. The implementation is
+restricted to the 320x200 256-colour RunSkipDump profile described above;
+other ANM variants and external golden-file compatibility are not claimed.
+
+Build and CTest must pass on the exact PR head across the repository's
+supported CI platform matrix before this work is considered validated.

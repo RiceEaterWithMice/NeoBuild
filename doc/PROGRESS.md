@@ -780,3 +780,39 @@ Merged as PR #35 (squash) at `2908661cbe4943464a7a15f9626f37b7d2900a6b` after al
 ## Physics branch synchronization — 2026-12-03
 
 Part 1E has been synchronized with the updated Part 1D parent and the latest mainline changes. The merge preserves the Part 1E gameplay implementation and carries forward the editor game-data discovery, captured-output console, and Part 1C engine-test updates. This is a branch synchronization only: PR #34, PR #37 and PR #38 remain unmerged, and this new head still requires its own exact-head CI.
+
+
+## Engine-owned ANM decoder and playback — 2026-12-03
+
+Branch: feature/engine-owned-anm-playback
+
+The previous partial Duke3D path decoded LOGO.ANM and advanced/rendered
+frames inside Duke3DGame. This increment moves the reusable animation
+subsystem into the engine:
+
+- BuildAnmAnimation remains in Engine/Resources as the bounded LPF/ANIM
+  decoder. It uses descriptor-table page offsets (rather than unreliable
+  duplicated per-page headers), joins explicitly continued records, supports
+  zero-byte held frames and decodes short/long RunSkipDump operations within
+  the 64,000-pixel image.
+- The last record is excluded from normal playback only when both loop-delta
+  flags are set. The header frame rate is required and used directly.
+- BuildAnmPlayer is an engine-owned module. It loads loose or mounted-GRP
+  resources, owns frame decode state and time, fills the display with palette
+  index 0 and submits indexed frames through the view system.
+- BuildApplication advances the player once per host frame and presents it
+  after the game module. Duke3D only selects LOGO.ANM, handles skip input,
+  plays the game-specific fly-by/bomb cues, and advances to the title flow.
+- Engine API is now 5; Game SDK API is now 7. The five bundled game manifests,
+  including the KenBuild test manifest, are aligned to API 7.
+- Synthetic tests cover page metadata, non-ordered page mapping, continuation
+  records, held frames, loop deltas, short/long RunSkipDump operations,
+  malformed page lengths, resource loading from GRP, playback, rendering,
+  skip, finish and missing-resource failure.
+
+No local build or CTest was run for this increment. It still requires exact
+branch-head CI on the full supported platform matrix. No commercial
+LOGO.ANM is present, so real-file visual/palette/timing verification is
+outstanding. Color-cycle metadata is not applied during playback; that and
+any original ANM variants outside the validated 320x200 RunSkipDump profile
+remain open.
