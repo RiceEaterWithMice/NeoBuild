@@ -177,7 +177,7 @@ void Duke3DMapEventSystem::UpdateEmitters(double deltaSeconds)
                     static_cast<std::int32_t>(emitter.sprite), emitter.radius);
             } else if (!near && playing)
             {
-                audio->Stop(emitter.voice);
+                sounds_->StopVoice(emitter.voice);
                 emitter.voice = 0;
             }
             if (near && emitter.voice != 0)

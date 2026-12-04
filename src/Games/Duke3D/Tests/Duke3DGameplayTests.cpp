@@ -17,6 +17,7 @@
 #include "../Gameplay/Duke3DSaveSlots.h"
 #include "../Gameplay/Duke3DSpawnRules.h"
 #include "../Gameplay/Duke3DMapEventSystem.h"
+#include "../Gameplay/Duke3DSoundBank.h"
 #include <Systems/BuildDemoSystem.h>
 #include <Core/BuildEngine.h>
 
@@ -3100,8 +3101,42 @@ static void TestMapEventVehicle()
     events.Shutdown();
 }
 
+static void TestDuke3DSoundDefinitionMetadata()
+{
+    Duke3DSoundBank::NumberedSound definition;
+    bool hasMetadata = false;
+    std::string error;
+
+    std::istringstream valid("-120 240 200 29 -64");
+    Require(Duke3DSoundBank::ParseMetadataFields(valid, definition, hasMetadata, &error),
+            "sound definitions accept complete pitch, priority, flag and distance metadata");
+    Require(hasMetadata && definition.pitchMin == -120 && definition.pitchMax == 240 &&
+            definition.priority == 200 && definition.flags == 29 &&
+            definition.volumeAdjustment == -64,
+            "sound definition metadata keeps every original field");
+
+    std::istringstream absent;
+    Require(Duke3DSoundBank::ParseMetadataFields(absent, definition, hasMetadata, &error) &&
+            !hasMetadata,
+            "sound aliases can omit optional manifest metadata");
+
+    std::istringstream invalid("-120 240 256 1 0");
+    Require(!Duke3DSoundBank::ParseMetadataFields(invalid, definition, hasMetadata, &error) &&
+            !error.empty(),
+            "sound definitions reject priorities outside the original byte range");
+
+    Require(Duke3DSoundBank::LoopFlag == 1 &&
+            Duke3DSoundBank::AmbientFlag == 2 &&
+            Duke3DSoundBank::PlayerVoiceFlag == 4 &&
+            Duke3DSoundBank::ParentalLockFlag == 8 &&
+            Duke3DSoundBank::GlobalFlag == 16 &&
+            Duke3DSoundBank::DukeTagFlag == 128,
+            "sound flags retain their original bit values");
+}
+
 int main()
 {
+    TestDuke3DSoundDefinitionMetadata();
     TestMapEventVehicle();
     TestSpawnRules();
     TestPlayerState();

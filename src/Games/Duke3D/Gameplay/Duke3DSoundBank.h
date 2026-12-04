@@ -997,6 +997,7 @@ private:
             {
                 audio_->Stop(previous->handle);
                 activeVoices_.erase(previous);
+                --matchingVoices;
             }
         } else if (matchingVoices > 1)
         {
@@ -1024,6 +1025,7 @@ private:
             }
         }
 
+        const std::int32_t baseVolume = std::min(params.volume, DirectSoundVolume);
         params.priority = std::max(params.priority, definition.priority);
         params.pitchCents += PickPitch(definition);
         params.loop = params.loop || (definition.flags & LoopFlag) != 0;
@@ -1053,7 +1055,7 @@ private:
         if (position) active.position = *position;
         active.sector = sourceSector;
         active.attenuationRadius = attenuationRadius;
-        active.baseVolume = std::min(params.volume, DirectSoundVolume);
+        active.baseVolume = baseVolume;
         activeVoices_.push_back(std::move(active));
         if (ambience || (definition.flags & AmbientFlag) != 0)
             ambienceVoices_.push_back(handle);
