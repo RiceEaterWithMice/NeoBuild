@@ -640,7 +640,7 @@ bool EditorGizmos::DrawView(BuildCamera &camera, ImVec2 origin, ImVec2 size)
     const bool panned = ImViewGuizmo::Pan(cameraPosition, rotation, panPosition);
     const bool changed = rotated || dolly || panned ||
         LengthSquared(Subtract(cameraPosition, originalPosition)) > 1.0e-10f ||
-        std::fabs(dot(rotation, originalRotation) - 1.0f) > 1.0e-7f;
+        std::fabs(ImViewGuizmo::GizmoMath::dot(rotation, originalRotation) - 1.0f) > 1.0e-7f;
     if (changed)
         ApplyCameraRotation(camera, cameraPosition, rotation, aspect);
     return changed;
@@ -658,6 +658,7 @@ bool EditorGizmos::DrawSprite(const BuildCamera &camera, BuildSprite &sprite,
     MakeViewProjection(camera, aspect, view, projection);
     MakeSpriteMatrix(camera, sprite, model);
 
+    ImGuizmo::BeginFrame();
     ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
     ImGuizmo::SetRect(origin.x, origin.y, size.x, size.y);
     ImGuizmo::SetOrthographic(false);
@@ -667,7 +668,10 @@ bool EditorGizmos::DrawSprite(const BuildCamera &camera, BuildSprite &sprite,
     else if (operation == Operation::Scale) gizmoOperation = ImGuizmo::SCALE;
     const ImGuizmo::MODE gizmoMode = operation == Operation::Translate
         ? ImGuizmo::WORLD : ImGuizmo::LOCAL;
-    return ImGuizmo::Manipulate(view, projection, gizmoOperation, gizmoMode, model);
+    const bool changed = ImGuizmo::Manipulate(
+        view, projection, gizmoOperation, gizmoMode, model);
+    if (changed) ApplySpriteMatrix(sprite, model);
+    return changed;
 }
 
 bool EditorGizmos::IsViewUsing() noexcept
