@@ -1,6 +1,6 @@
 /**
  * @file BuildAnmAnimation.cpp
- * @brief Reads frame data stored in BUILD ANM animation files.
+ * @brief Parses ANM headers, palette cycles and frame records, then decodes the animation frame data.
  */
 #include "BuildAnmAnimation.h"
 
@@ -22,12 +22,6 @@ static constexpr std::uint16_t AnmContinueFromPrevious = 0x8000u;
 static constexpr std::uint16_t AnmContinueToNext = 0x4000u;
 static constexpr std::uint16_t AnmRecordCountMask = 0x3fffu;
 
-/**
- * @brief Sets the error to the value supplied by the caller.
- * @param error Receives a readable explanation if the operation fails.
- * @param message The message value used by this operation.
- * @return true when the operation succeeds; otherwise false.
- */
 static bool SetError(std::string *error, const char *message)
 {
     if (error) *error = message;
@@ -58,27 +52,18 @@ std::int8_t BuildAnmAnimation::ReadI8(std::uint8_t value) noexcept
 bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
                              std::string *error)
 {
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     Clear();
     const auto fail = [&](const char *message)
     {
-        /**
-         * @brief Handles clear for this part of NeoBuild.
-         * @return The clear value.
-         */
+
         Clear();
         return SetError(error, message);
     };
 
     constexpr std::size_t MaximumAnmFileSize = 64u * 1024u * 1024u;
     if (source.size() < AnmDefaultPageOffset ||
-        /**
-         * @brief Handles size for this part of NeoBuild.
-         * @return The size value.
-         */
+
         source.size() > MaximumAnmFileSize)
         return fail("ANM file is outside the supported 64 MiB size limit");
 
@@ -133,18 +118,9 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
     if (firstPageOffset > source.size())
         return fail("ANM page table extends beyond the source file");
 
-    /**
-     * @brief Handles parsed frames for this part of NeoBuild.
-     * @param recordCount The record count value used by this operation.
-     * @return The parsed frames value.
-     */
+
     std::vector<FrameRecord> parsedFrames(recordCount);
-    /**
-     * @brief Handles frame found for this part of NeoBuild.
-     * @param recordCount The record count value used by this operation.
-     * @param false The false value used by this operation.
-     * @return true when the operation succeeds; otherwise false.
-     */
+
     std::vector<bool> frameFound(recordCount, false);
     std::uint32_t previousBaseRecord = 0;
     std::uint16_t previousPageRecordCount = 0;
@@ -185,10 +161,7 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
         const std::uint64_t pageOffset64 = firstPageOffset +
             static_cast<std::uint64_t>(pageIndex) * AnmPageStride;
         if (pageOffset64 > source.size() ||
-            /**
-             * @brief Handles size for this part of NeoBuild.
-             * @return The size value.
-             */
+
             source.size() - static_cast<std::size_t>(pageOffset64) < AnmPageHeaderSize)
             return fail("ANM large page header is truncated");
         const std::size_t pageOffset = static_cast<std::size_t>(pageOffset64);
@@ -209,10 +182,7 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
 
         const std::size_t pageContentOffset = pageOffset + AnmPageHeaderSize;
         if (offsetsBytes > source.size() - pageContentOffset ||
-            /**
-             * @brief Handles size for this part of NeoBuild.
-             * @return The size value.
-             */
+
             pageBytes > source.size() - pageContentOffset - offsetsBytes)
             return fail("ANM large-page contents are truncated");
 
@@ -221,10 +191,7 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
         for (std::size_t recordIndex = 0; recordIndex < pageRecords; ++recordIndex)
         {
             const std::size_t recordLength = ReadU16(
-                /**
-                 * @brief Handles data for this part of NeoBuild.
-                 * @return The data value.
-                 */
+
                 source.data() + pageContentOffset + recordIndex * 2u);
             if (recordLength > static_cast<std::size_t>(pageBytes) - accumulatedRecordBytes)
                 return fail("ANM frame record length exceeds its page payload");
@@ -248,10 +215,7 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
 
             const std::size_t recordOffset = recordDataOffset + accumulatedRecordBytes;
             if (recordOffset > source.size() ||
-                /**
-                 * @brief Handles size for this part of NeoBuild.
-                 * @return The size value.
-                 */
+
                 recordLength > source.size() - recordOffset)
                 return fail("ANM frame record crosses the source file boundary");
 
@@ -260,20 +224,11 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
                 std::vector<std::uint8_t> &record = parsedFrames[frameIndex].runSkipDump;
                 if (recordLength > MaximumAnmFileSize - record.size())
                     return fail("ANM continued frame record exceeds the supported size limit");
-                /**
-                 * @brief Handles insert for this part of NeoBuild.
-                 * @return The insert value.
-                 */
+
                 record.insert(record.end(),
-                    /**
-                     * @brief Handles begin for this part of NeoBuild.
-                     * @return The begin value.
-                     */
+
                     source.begin() + static_cast<std::ptrdiff_t>(recordOffset),
-                    /**
-                     * @brief Handles begin for this part of NeoBuild.
-                     * @return The begin value.
-                     */
+
                     source.begin() + static_cast<std::ptrdiff_t>(recordOffset + recordLength));
             }
             accumulatedRecordBytes += recordLength;
@@ -311,15 +266,9 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
         }
         if (compressedOffset > record.size())
             return fail("ANM frame header exceeds its record");
-        /**
-         * @brief Handles erase for this part of NeoBuild.
-         * @return The erase value.
-         */
+
         record.erase(record.begin(),
-            /**
-             * @brief Handles begin for this part of NeoBuild.
-             * @return The begin value.
-             */
+
             record.begin() + static_cast<std::ptrdiff_t>(compressedOffset));
     }
 
@@ -354,12 +303,7 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
 
     // Keep the 64 KiB work buffer off the BuildEngine object and allocate it
     // only when an animation has passed validation.
-    /**
-     * @brief Handles assign for this part of NeoBuild.
-     * @param ImageBufferSize The image buffer size value used by this operation.
-     * @param u The u value used by this operation.
-     * @return The assign value.
-     */
+
     imageBuffer_.assign(ImageBufferSize, 0u);
     frames_ = std::move(parsedFrames);
     palette_ = parsedPalette;
@@ -375,20 +319,11 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
 
 void BuildAnmAnimation::Clear() noexcept
 {
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     frames_.clear();
-    /**
-     * @brief Handles fill for this part of NeoBuild.
-     * @return The fill value.
-     */
+
     palette_.fill(0);
-    /**
-     * @brief Handles fill for this part of NeoBuild.
-     * @return The fill value.
-     */
+
     paletteCycles_.fill({});
     std::fill(imageBuffer_.begin(), imageBuffer_.end(), 0u);
     framesPerSecond_ = 0;
@@ -423,10 +358,6 @@ bool BuildAnmAnimation::HasValidLoopDelta() const noexcept
     return hasLastDelta_ && lastDeltaValid_ && frames_.size() > 1u;
 }
 
-/**
- * @brief Returns the current palette.
- * @return The get palette value.
- */
 const std::array<std::uint8_t, 768> &BuildAnmAnimation::GetPalette() const noexcept
 {
     return palette_;
@@ -464,17 +395,11 @@ bool BuildAnmAnimation::DecodeRunSkipDump(
         {
             const std::size_t count = static_cast<std::size_t>(operation);
             if (count > source.size() - sourceOffset ||
-                /**
-                 * @brief Handles size for this part of NeoBuild.
-                 * @return The size value.
-                 */
+
                 count > destination.size() - destinationOffset)
                 return fail("ANM short-dump operation exceeds input or image bounds");
             std::copy_n(source.data() + sourceOffset, count,
-                /**
-                 * @brief Handles begin for this part of NeoBuild.
-                 * @return The begin value.
-                 */
+
                 destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset));
             sourceOffset += count;
             destinationOffset += count;
@@ -487,10 +412,7 @@ bool BuildAnmAnimation::DecodeRunSkipDump(
                 return fail("ANM short-run operation is truncated");
             const std::uint8_t encodedCount = source[sourceOffset++];
             const std::size_t count = encodedCount == 0
-                /**
-                 * @brief Handles size for this part of NeoBuild.
-                 * @return The size value.
-                 */
+
                 ? destination.size() : encodedCount;
             const std::uint8_t pixel = source[sourceOffset++];
             if (count > destination.size() - destinationOffset)
@@ -535,17 +457,11 @@ bool BuildAnmAnimation::DecodeRunSkipDump(
         {
             const std::size_t dumpCount = count == 0 ? destination.size() : count;
             if (dumpCount > source.size() - sourceOffset ||
-                /**
-                 * @brief Handles size for this part of NeoBuild.
-                 * @return The size value.
-                 */
+
                 dumpCount > destination.size() - destinationOffset)
                 return fail("ANM long-dump operation exceeds input or image bounds");
             std::copy_n(source.data() + sourceOffset, dumpCount,
-                /**
-                 * @brief Handles begin for this part of NeoBuild.
-                 * @return The begin value.
-                 */
+
                 destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset));
             sourceOffset += dumpCount;
             destinationOffset += dumpCount;
@@ -568,10 +484,7 @@ bool BuildAnmAnimation::DecodeFrame(std::size_t frameIndex,
                                     std::vector<std::uint8_t> &pixels,
                                     std::string *error)
 {
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     pixels.clear();
     if (!IsLoaded() || frameIndex >= frames_.size())
         return SetError(error, "ANM frame index is outside the loaded animation");
@@ -594,15 +507,9 @@ bool BuildAnmAnimation::DecodeFrame(std::size_t frameIndex,
         decodedFrame_ = static_cast<std::int64_t>(index);
     }
 
-    /**
-     * @brief Handles assign for this part of NeoBuild.
-     * @return The assign value.
-     */
+
     pixels.assign(imageBuffer_.begin(),
-                  /**
-                   * @brief Handles begin for this part of NeoBuild.
-                   * @return The begin value.
-                   */
+
                   imageBuffer_.begin() + static_cast<std::ptrdiff_t>(PixelCount));
     if (error) error->clear();
     return true;

@@ -1,6 +1,6 @@
 /**
  * @file BuildPlatform.cpp
- * @brief Provides the window, input and operating-system services used by the host.
+ * @brief Creates the SDL window and graphics context, handles host events and reports platform details.
  */
 #include "BuildPlatform.h"
 
@@ -10,11 +10,7 @@
 #endif
 
 #if defined(BUILD_ENGINE_HAS_SDL2)
-/**
- * @brief Handles translate sdl key for this part of NeoBuild.
- * @param scanCode The scan code value used by this operation.
- * @return The translate sdl key value.
- */
+
 static BuildKey TranslateSDLKey(SDL_Scancode scanCode) noexcept
 {
     switch (scanCode)
@@ -137,10 +133,6 @@ BuildPlatformOperatingSystem BuildPlatform::GetOperatingSystem() noexcept
 #endif
 }
 
-/**
- * @brief Returns the current architecture name.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 const char *BuildPlatform::GetArchitectureName() noexcept
 {
     switch (GetArchitecture())
@@ -153,10 +145,6 @@ const char *BuildPlatform::GetArchitectureName() noexcept
     }
 }
 
-/**
- * @brief Returns the current operating system name.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 const char *BuildPlatform::GetOperatingSystemName() noexcept
 {
     switch (GetOperatingSystem())
@@ -178,16 +166,9 @@ std::uint32_t BuildPlatform::GetPointerWidth() noexcept
     return static_cast<std::uint32_t>(sizeof(void *) * 8u);
 }
 
-/**
- * @brief Handles ~build platform for this part of NeoBuild.
- * @return The ~build platform value.
- */
 BuildPlatform::~BuildPlatform()
 {
-    /**
-     * @brief Handles destroy window for this part of NeoBuild.
-     * @return The destroy window value.
-     */
+
     DestroyWindow();
 }
 
@@ -203,20 +184,11 @@ bool BuildPlatform::Initialize(const BuildEngineImports &imports)
 
 void BuildPlatform::Shutdown() noexcept
 {
-    /**
-     * @brief Handles destroy window for this part of NeoBuild.
-     * @return The destroy window value.
-     */
+
     DestroyWindow();
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     basePath_.clear();
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     gameContentDirectory_.clear();
     BuildModule::Shutdown();
 }
@@ -253,52 +225,22 @@ bool BuildPlatform::CreateWindow(const BuildWindowOptions &options, std::string 
         ownsSdl_ = true;
     }
 
-    /**
-     * @brief Handles sdl_gl_set attribute for this part of NeoBuild.
-     * @param SDL_GL_DOUBLEBUFFER The sdl_gl_doublebuffer value used by this operation.
-     * @return The sdl_gl_set attribute value.
-     */
+
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    /**
-     * @brief Handles sdl_gl_set attribute for this part of NeoBuild.
-     * @param SDL_GL_DEPTH_SIZE The sdl_gl_depth_size value used by this operation.
-     * @return The sdl_gl_set attribute value.
-     */
+
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-    /**
-     * @brief Handles sdl_gl_set attribute for this part of NeoBuild.
-     * @param SDL_GL_STENCIL_SIZE The sdl_gl_stencil_size value used by this operation.
-     * @return The sdl_gl_set attribute value.
-     */
+
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
     // The renderer needs an OpenGL 3.3 core profile. macOS only provides core
     // contexts that are forward compatible.
-    /**
-     * @brief Handles sdl_gl_set attribute for this part of NeoBuild.
-     * @param SDL_GL_CONTEXT_PROFILE_MASK The sdl_gl_context_profile_mask value used by this operation.
-     * @param SDL_GL_CONTEXT_PROFILE_CORE The sdl_gl_context_profile_core value used by this operation.
-     * @return The sdl_gl_set attribute value.
-     */
+
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-    /**
-     * @brief Handles sdl_gl_set attribute for this part of NeoBuild.
-     * @param SDL_GL_CONTEXT_MAJOR_VERSION The sdl_gl_context_major_version value used by this operation.
-     * @return The sdl_gl_set attribute value.
-     */
+
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    /**
-     * @brief Handles sdl_gl_set attribute for this part of NeoBuild.
-     * @param SDL_GL_CONTEXT_MINOR_VERSION The sdl_gl_context_minor_version value used by this operation.
-     * @return The sdl_gl_set attribute value.
-     */
+
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
 #if defined(__APPLE__)
-    /**
-     * @brief Handles sdl_gl_set attribute for this part of NeoBuild.
-     * @param SDL_GL_CONTEXT_FLAGS The sdl_gl_context_flags value used by this operation.
-     * @param SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG The sdl_gl_context_forward_compatible_flag value used by this operation.
-     * @return The sdl_gl_set attribute value.
-     */
+
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
 #endif
 
@@ -307,19 +249,13 @@ bool BuildPlatform::CreateWindow(const BuildWindowOptions &options, std::string 
     if (options.highDpi) flags |= SDL_WINDOW_ALLOW_HIGHDPI;
 
     SDL_Window *window = SDL_CreateWindow(
-        /**
-         * @brief Handles c_str for this part of NeoBuild.
-         * @return The c_str value.
-         */
+
         options.title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         static_cast<int>(options.width), static_cast<int>(options.height), flags);
     if (!window)
     {
         if (error) *error = SDL_GetError();
-        /**
-         * @brief Handles destroy window for this part of NeoBuild.
-         * @return The destroy window value.
-         */
+
         DestroyWindow();
         return false;
     }
@@ -328,16 +264,9 @@ bool BuildPlatform::CreateWindow(const BuildWindowOptions &options, std::string 
     if (!context)
     {
         if (error) *error = SDL_GetError();
-        /**
-         * @brief Handles sdl_destroy window for this part of NeoBuild.
-         * @param window Native window used by the host application.
-         * @return The sdl_destroy window value.
-         */
+
         SDL_DestroyWindow(window);
-        /**
-         * @brief Handles destroy window for this part of NeoBuild.
-         * @return The destroy window value.
-         */
+
         DestroyWindow();
         return false;
     }
@@ -347,34 +276,19 @@ bool BuildPlatform::CreateWindow(const BuildWindowOptions &options, std::string 
     if (SDL_GL_MakeCurrent(window, context) != 0)
     {
         if (error) *error = SDL_GetError();
-        /**
-         * @brief Handles destroy window for this part of NeoBuild.
-         * @return The destroy window value.
-         */
+
         DestroyWindow();
         return false;
     }
-    /**
-     * @brief Handles sdl_gl_set swap interval for this part of NeoBuild.
-     * @return The sdl_gl_set swap interval value.
-     */
+
     SDL_GL_SetSwapInterval(options.verticalSync ? 1 : 0);
-    /**
-     * @brief Handles sdl_start text input for this part of NeoBuild.
-     * @return The sdl_start text input value.
-     */
+
     SDL_StartTextInput();
     hasFocus_ = true;
 
     int drawableWidth = 0;
     int drawableHeight = 0;
-    /**
-     * @brief Handles sdl_gl_get drawable size for this part of NeoBuild.
-     * @param window Native window used by the host application.
-     * @param drawableWidth The drawable width value used by this operation.
-     * @param drawableHeight The drawable height value used by this operation.
-     * @return The sdl_gl_get drawable size value.
-     */
+
     SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);
     windowWidth_ = static_cast<std::uint32_t>(drawableWidth > 0 ? drawableWidth : static_cast<int>(options.width));
     windowHeight_ = static_cast<std::uint32_t>(drawableHeight > 0 ? drawableHeight : static_cast<int>(options.height));
@@ -394,29 +308,19 @@ void BuildPlatform::DestroyWindow() noexcept
     if (window_ || graphicsContext_ || ownsSdl_) SDL_StopTextInput();
     if (graphicsContext_)
     {
-        /**
-         * @brief Handles sdl_gl_delete context for this part of NeoBuild.
-         * @return The sdl_gl_delete context value.
-         */
+
         SDL_GL_DeleteContext(static_cast<SDL_GLContext>(graphicsContext_));
         graphicsContext_ = nullptr;
     }
     if (window_)
     {
-        /**
-         * @brief Handles sdl_destroy window for this part of NeoBuild.
-         * @return The sdl_destroy window value.
-         */
+
         SDL_DestroyWindow(static_cast<SDL_Window *>(window_));
         window_ = nullptr;
     }
     if (ownsSdl_)
     {
-        /**
-         * @brief Handles sdl_quit sub system for this part of NeoBuild.
-         * @param SDL_INIT_TIMER The sdl_init_timer value used by this operation.
-         * @return The sdl_quit sub system value.
-         */
+
         SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_TIMER);
         ownsSdl_ = false;
     }
@@ -433,10 +337,7 @@ void BuildPlatform::DestroyWindow() noexcept
 
 bool BuildPlatform::PollEvents(std::vector<BuildInputEvent> &events)
 {
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     events.clear();
 #if defined(BUILD_ENGINE_HAS_SDL2)
     if (!headless_)
@@ -458,41 +359,21 @@ bool BuildPlatform::PollEvents(std::vector<BuildInputEvent> &events)
                     hasFocus_ = false;
                     if (mouseCaptured_)
                     {
-                        /**
-                         * @brief Handles sdl_set relative mouse mode for this part of NeoBuild.
-                         * @param SDL_FALSE The sdl_false value used by this operation.
-                         * @return The sdl_set relative mouse mode value.
-                         */
+
                         SDL_SetRelativeMouseMode(SDL_FALSE);
-                        /**
-                         * @brief Handles sdl_set window grab for this part of NeoBuild.
-                         * @param SDL_FALSE The sdl_false value used by this operation.
-                         * @return The sdl_set window grab value.
-                         */
+
                         SDL_SetWindowGrab(static_cast<SDL_Window *>(window_), SDL_FALSE);
-                        /**
-                         * @brief Handles sdl_show cursor for this part of NeoBuild.
-                         * @param SDL_ENABLE The sdl_enable value used by this operation.
-                         * @return The sdl_show cursor value.
-                         */
+
                         SDL_ShowCursor(SDL_ENABLE);
                         mouseCaptured_ = false;
                     }
                     event.type = BuildInputEventType::FocusLost;
-                /**
-                 * @brief Handles if for this part of NeoBuild.
-                 * @param event Input event received from the host.
-                 * @return The if value.
-                 */
+
                 } else if (nativeEvent.window.event == SDL_WINDOWEVENT_FOCUS_GAINED)
                 {
                     hasFocus_ = true;
                     event.type = BuildInputEventType::FocusGained;
-                /**
-                 * @brief Handles if for this part of NeoBuild.
-                 * @param event Input event received from the host.
-                 * @return The if value.
-                 */
+
                 } else if (nativeEvent.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
                     nativeEvent.window.event == SDL_WINDOWEVENT_RESIZED)
                 {
@@ -500,12 +381,7 @@ bool BuildPlatform::PollEvents(std::vector<BuildInputEvent> &events)
                     int drawableWidth = nativeEvent.window.data1;
                     int drawableHeight = nativeEvent.window.data2;
                     if (window_)
-                        /**
-                         * @brief Handles sdl_gl_get drawable size for this part of NeoBuild.
-                         * @param drawableWidth The drawable width value used by this operation.
-                         * @param drawableHeight The drawable height value used by this operation.
-                         * @return The sdl_gl_get drawable size value.
-                         */
+
                         SDL_GL_GetDrawableSize(static_cast<SDL_Window *>(window_),
                                                &drawableWidth, &drawableHeight);
                     event.width = drawableWidth;
@@ -592,18 +468,9 @@ bool BuildPlatform::SetMouseCapture(bool captured)
     if (SDL_SetRelativeMouseMode(captured ? SDL_TRUE : SDL_FALSE) != 0)
         return false;
 
-    /**
-     * @brief Handles sdl_set window grab for this part of NeoBuild.
-     * @param window Native window used by the host application.
-     * @param SDL_FALSE The sdl_false value used by this operation.
-     * @return The sdl_set window grab value.
-     */
+
     SDL_SetWindowGrab(window, captured ? SDL_TRUE : SDL_FALSE);
-    /**
-     * @brief Handles sdl_show cursor for this part of NeoBuild.
-     * @param SDL_ENABLE The sdl_enable value used by this operation.
-     * @return The sdl_show cursor value.
-     */
+
     SDL_ShowCursor(captured ? SDL_DISABLE : SDL_ENABLE);
     mouseCaptured_ = captured;
     return true;
@@ -617,13 +484,9 @@ bool BuildPlatform::HasWindow() const noexcept { return window_ != nullptr; }
 bool BuildPlatform::IsHeadless() const noexcept { return headless_; }
 bool BuildPlatform::IsRunning() const noexcept { return running_; }
 void BuildPlatform::RequestQuit() noexcept { running_ = false; }
-/**
- * @brief Returns the current native window.
- */
+
 void *BuildPlatform::GetNativeWindow() const noexcept { return window_; }
-/**
- * @brief Returns the current graphics context.
- */
+
 void *BuildPlatform::GetGraphicsContext() const noexcept { return graphicsContext_; }
 std::uint32_t BuildPlatform::GetWindowWidth() const noexcept { return windowWidth_; }
 std::uint32_t BuildPlatform::GetWindowHeight() const noexcept { return windowHeight_; }
