@@ -15,7 +15,6 @@
 #include <unordered_set>
 #include <filesystem>
 #include <iterator>
-#include <iterator>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -165,9 +164,9 @@ public:
     }
 
     // Reapply pan and distance for every sprite-owned xyzsound voice.
-    void UpdateOwnedVoices()
+    std::uint32_t UpdateOwnedVoices()
     {
-        if (!imports_ || !imports_->world || !audio_) return;
+        if (!imports_ || !imports_->world || !audio_) return 0;
         PruneVoices();
 
         struct SourceVoice
@@ -184,6 +183,7 @@ public:
                 sources.push_back({ voice.handle, voice.owner, voice.attenuationRadius });
         }
 
+        std::uint32_t updated = 0;
         for (const SourceVoice &source : sources)
         {
             if (source.owner >= static_cast<std::int32_t>(imports_->world->sprites.size()))
@@ -201,9 +201,11 @@ public:
                 continue;
             }
 
-            UpdateVoicePosition(source.handle, sprite.position, sprite.sector,
-                                source.attenuationRadius);
+            if (UpdateVoicePosition(source.handle, sprite.position, sprite.sector,
+                                    source.attenuationRadius))
+                ++updated;
         }
+        return updated;
     }
 
     const NumberedSound *FindNumberedSound(std::int32_t number) const noexcept

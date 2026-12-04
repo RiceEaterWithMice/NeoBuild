@@ -159,6 +159,8 @@ void Duke3DMapEventSystem::OnSectorActivated(std::int32_t sectorIndex)
         if (!emitter.activated)
         {
             // The original callsound() skips the first sound when bit 16 is set.
+            emitter.voice = 0;
+            emitter.activeSound = 0;
             if ((flags & Duke3DSoundBank::GlobalFlag) == 0 && emitter.sound > 0)
             {
                 emitter.voice = sounds_->PlayNumberedAt(emitter.sound,
@@ -279,7 +281,7 @@ void Duke3DMapEventSystem::UpdateEmitters()
             if (completedVoice && emitter.activeSound >= 0 &&
                 (sprite.sector >= 0 &&
                  static_cast<std::size_t>(sprite.sector) < world.sectors.size()) &&
-                (world.sectors[static_cast<std::size_t>(sprite.sector)].lotag & 0xff) < 3 &&
+                world.sectors[static_cast<std::size_t>(sprite.sector)].lotag < 3 &&
                 sprite.lotag < 999)
             {
                 const Duke3DSoundBank::NumberedSound *definition =
