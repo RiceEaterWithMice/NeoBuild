@@ -1,6 +1,6 @@
 /**
  * @file BuildLzwCompression.cpp
- * @brief Reads and writes the LZW data used by BUILD resource files.
+ * @brief Encodes and decodes the LZW blocks and records used by BUILD resource files.
  */
 #include "BuildLzwCompression.h"
 
@@ -12,33 +12,17 @@
 static constexpr std::size_t BuildLzwHeaderSize = 4;
 static constexpr std::size_t BuildLzwDictionaryCapacity = BuildLzwCompression::MaximumEncodedBlockSize;
 
-/**
- * @brief Handles build lzw read u16 for this part of NeoBuild.
- * @param data Data buffer used by this operation.
- * @return The build lzw read u16 value.
- */
 static std::uint16_t BuildLzwReadU16(const std::uint8_t *data) noexcept
 {
     return static_cast<std::uint16_t>(data[0]) |
         static_cast<std::uint16_t>(static_cast<std::uint16_t>(data[1]) << 8);
 }
 
-/**
- * @brief Handles build lzw append u16 for this part of NeoBuild.
- * @param data Data buffer used by this operation.
- * @param value Value to set or check.
- */
 static void BuildLzwAppendU16(std::vector<std::uint8_t> &data, std::uint16_t value)
 {
-    /**
-     * @brief Handles push_back for this part of NeoBuild.
-     * @return The push_back value.
-     */
+
     data.push_back(static_cast<std::uint8_t>(value & 0xffu));
-    /**
-     * @brief Handles push_back for this part of NeoBuild.
-     * @return The push_back value.
-     */
+
     data.push_back(static_cast<std::uint8_t>((value >> 8) & 0xffu));
 }
 
@@ -48,32 +32,15 @@ bool BuildLzwCompression::Compress(const std::vector<std::uint8_t> &source,
     if (source.size() > BlockSize || source.size() > std::numeric_limits<std::uint16_t>::max())
         return false;
 
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     destination.clear();
-    /**
-     * @brief Handles reserve for this part of NeoBuild.
-     * @return The reserve value.
-     */
+
     destination.reserve(BuildLzwHeaderSize + source.size());
-    /**
-     * @brief Handles build lzw append u16 for this part of NeoBuild.
-     * @param destination Destination for the data or object.
-     * @return The build lzw append u16 value.
-     */
+
     BuildLzwAppendU16(destination, static_cast<std::uint16_t>(source.size()));
-    /**
-     * @brief Handles build lzw append u16 for this part of NeoBuild.
-     * @param destination Destination for the data or object.
-     * @return The build lzw append u16 value.
-     */
+
     BuildLzwAppendU16(destination, 0);
-    /**
-     * @brief Handles insert for this part of NeoBuild.
-     * @return The insert value.
-     */
+
     destination.insert(destination.end(), source.begin(), source.end());
     return true;
 }
@@ -81,10 +48,7 @@ bool BuildLzwCompression::Compress(const std::vector<std::uint8_t> &source,
 bool BuildLzwCompression::Decompress(const std::vector<std::uint8_t> &source,
                                      std::vector<std::uint8_t> &destination)
 {
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     destination.clear();
     return DecodeBlock(source.data(), source.size(), destination);
 }
@@ -100,11 +64,7 @@ bool BuildLzwCompression::DecodeBlock(const std::uint8_t *source, std::size_t so
     if (uncompressedSize > BlockSize)
         return false;
 
-    /**
-     * @brief Handles assign for this part of NeoBuild.
-     * @param uncompressedSize The uncompressed size value used by this operation.
-     * @return The assign value.
-     */
+
     destination.assign(uncompressedSize, 0);
     if (stringCount == 0)
     {
@@ -160,10 +120,7 @@ bool BuildLzwCompression::DecodeBlock(const std::uint8_t *source, std::size_t so
         std::size_t walk = code;
         std::size_t safety = 0;
         while (walk >= 256u && walk < currentString &&
-               /**
-                * @brief Handles size for this part of NeoBuild.
-                * @return The size value.
-                */
+
                stackSize < reverseStack.size() && safety++ < BuildLzwDictionaryCapacity)
         {
             reverseStack[stackSize++] = static_cast<std::uint8_t>(firstCharacter[walk] & 0xff);
@@ -199,18 +156,12 @@ bool BuildLzwCompression::CompressRecords(const std::vector<std::uint8_t> &recor
                                           std::size_t recordCount,
                                           std::vector<std::uint8_t> &destination)
 {
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     destination.clear();
     if (recordSize == 0 || recordCount == 0)
         return records.empty();
     if (recordCount > std::numeric_limits<std::size_t>::max() / recordSize ||
-        /**
-         * @brief Handles size for this part of NeoBuild.
-         * @return The size value.
-         */
+
         records.size() != recordSize * recordCount)
         return false;
 
@@ -221,11 +172,7 @@ bool BuildLzwCompression::CompressRecords(const std::vector<std::uint8_t> &recor
         recordCount = totalSize;
     }
 
-    /**
-     * @brief Handles delta for this part of NeoBuild.
-     * @param totalSize The total size value used by this operation.
-     * @return The delta value.
-     */
+
     std::vector<std::uint8_t> delta(totalSize);
     std::copy_n(records.begin(), recordSize, delta.begin());
     for (std::size_t record = 1; record < recordCount; ++record)
@@ -244,40 +191,21 @@ bool BuildLzwCompression::CompressRecords(const std::vector<std::uint8_t> &recor
         const std::size_t blockRecords = std::min(recordsPerBlock, recordCount - firstRecord);
         const std::size_t firstByte = firstRecord * recordSize;
         const std::size_t blockSize = blockRecords * recordSize;
-        /**
-         * @brief Handles block for this part of NeoBuild.
-         * @return The block value.
-         */
+
         std::vector<std::uint8_t> block(
-            /**
-             * @brief Handles begin for this part of NeoBuild.
-             * @return The begin value.
-             */
+
             delta.begin() + static_cast<std::ptrdiff_t>(firstByte),
-            /**
-             * @brief Handles begin for this part of NeoBuild.
-             * @return The begin value.
-             */
+
             delta.begin() + static_cast<std::ptrdiff_t>(firstByte + blockSize));
         if (!Compress(block, encodedBlock) || encodedBlock.size() > std::numeric_limits<std::uint16_t>::max())
         {
-            /**
-             * @brief Handles clear for this part of NeoBuild.
-             * @return The clear value.
-             */
+
             destination.clear();
             return false;
         }
-        /**
-         * @brief Handles build lzw append u16 for this part of NeoBuild.
-         * @param destination Destination for the data or object.
-         * @return The build lzw append u16 value.
-         */
+
         BuildLzwAppendU16(destination, static_cast<std::uint16_t>(encodedBlock.size()));
-        /**
-         * @brief Handles insert for this part of NeoBuild.
-         * @return The insert value.
-         */
+
         destination.insert(destination.end(), encodedBlock.begin(), encodedBlock.end());
         firstRecord += blockRecords;
     }
@@ -289,10 +217,7 @@ bool BuildLzwCompression::DecompressRecords(const std::vector<std::uint8_t> &sou
                                             std::size_t recordCount,
                                             std::vector<std::uint8_t> &records) const
 {
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     records.clear();
     if (recordSize == 0 || recordCount == 0)
         return source.empty();
@@ -307,11 +232,7 @@ bool BuildLzwCompression::DecompressRecords(const std::vector<std::uint8_t> &sou
     }
 
     std::vector<std::uint8_t> delta;
-    /**
-     * @brief Handles reserve for this part of NeoBuild.
-     * @param totalSize The total size value used by this operation.
-     * @return The reserve value.
-     */
+
     delta.reserve(totalSize);
     std::size_t cursor = 0;
     while (delta.size() < totalSize)
@@ -320,10 +241,7 @@ bool BuildLzwCompression::DecompressRecords(const std::vector<std::uint8_t> &sou
         const std::size_t encodedSize = BuildLzwReadU16(source.data() + cursor);
         cursor += 2;
         if (encodedSize < BuildLzwHeaderSize || encodedSize > MaximumEncodedBlockSize ||
-            /**
-             * @brief Handles size for this part of NeoBuild.
-             * @return The size value.
-             */
+
             encodedSize > source.size() - cursor)
             return false;
 
@@ -331,25 +249,15 @@ bool BuildLzwCompression::DecompressRecords(const std::vector<std::uint8_t> &sou
         if (!DecodeBlock(source.data() + cursor, encodedSize, block)) return false;
         cursor += encodedSize;
         if (block.empty() || block.size() > totalSize - delta.size() ||
-            /**
-             * @brief Handles size for this part of NeoBuild.
-             * @return The size value.
-             */
+
             block.size() % recordSize != 0)
             return false;
-        /**
-         * @brief Handles insert for this part of NeoBuild.
-         * @return The insert value.
-         */
+
         delta.insert(delta.end(), block.begin(), block.end());
     }
     if (cursor != source.size()) return false;
 
-    /**
-     * @brief Handles resize for this part of NeoBuild.
-     * @param totalSize The total size value used by this operation.
-     * @return The resize value.
-     */
+
     records.resize(totalSize);
     std::copy_n(delta.begin(), recordSize, records.begin());
     for (std::size_t record = 1; record < recordCount; ++record)
