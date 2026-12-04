@@ -2904,9 +2904,8 @@ static void TestAtomicDmoFiles()
         std::filesystem::temp_directory_path() / "duke3d_old_version.DMO";
     Require(imports.fileSystem->WriteFile(incompatiblePath.string(), incompatible),
             "incompatible DMO fixture is written");
-    Require(!dmo->BeginPlayback(incompatiblePath.string(), &error) &&
-                error.find("version 0") != std::string::npos,
-            "Atomic DMO reader rejects version-zero demos instead of misreading their different header");
+    Require(!dmo->BeginPlayback(incompatiblePath.string(), &error) && !error.empty(),
+            "an Atomic file with its version byte cleared is not misread as a 1.0/1.1 demo");
 
     std::vector<std::uint8_t> truncated(bytes.begin(), bytes.begin() + 100);
     const std::filesystem::path truncatedPath =
@@ -2923,6 +2922,128 @@ static void TestAtomicDmoFiles()
     std::filesystem::remove(truncatedPath, removeError);
     std::filesystem::remove(sampledPath, removeError);
     std::filesystem::remove(sharewarePath, removeError);
+    engine.Shutdown();
+}
+
+// Input block produced with the 1.0/1.1 LZW layout: 180 records of ten bytes,
+// stored as byte deltas. The pseudo-random content grows the dictionary past
+// the 512 and 1024 entry marks so both code-width changes are exercised.
+static std::vector<std::uint8_t> LegacyDmoFixtureBody()
+{
+    static const char Hex[] =
+    "6906080702068f0c68fa976100a4097f00a08a37c11fa27e90da050220024385021c0400d0088040bc6afcb06dd4080b"
+    "1fb500c4f889a46041c9bf5103447ac8e782c0a27d22b3b4fbf2ef1e00508a220040e6c1843f2b00c0d87907a05f3e43"
+    "0384181069861e237d370288fc500f818040373732a9c021c0b1022287dcdb1360803e9119d83510c0484096723e0038"
+    "b040839f2d01a736080310661e9c7ffefe8934e0c01701058937ce53508f5f37981b0bf1ab35e095db8d89d0890090e7"
+    "80480203ea08c0d36fd92d04007ef49ba20f13bf1a49f001a830c1838075a531eb8b4440944800880e28d8b753a42b03"
+    "5efee500abb15f394b005641d638a4003f02c20c00636701c01f0dc7f855020084823a0094ea2510702fe54671f74205"
+    "e0a21d00040156fc334e561b3d93003b02f093d1468e2c20883f6ef0374e3d0c0890c900118493153008ac01c004fabc"
+    "f3416277c403053fe528a8112008c46100062902200f00ebf873843f22e5d14018019073d646c16493c33fe84c07000d"
+    "09d4f18f00045c43450500ec72c13fff94a04f0aacac038018fc7842c02ec68112cf3ffa6c4080486c4cd0cb01f80ca8"
+    "d116078c00801e376e440336b60070449b0048710020f994030003c11c554402f60860c43ff4fca00a002dc0f3c63f8b"
+    "f423521024e0e580991bf5b30f12fff0509f462ad82385012a5ca6912f0544f3cf13c69d904f3e0134e00f0fe64d044f"
+    "12fe80410031819803402709c483208c4fd003610ec619e0410e02a4918f4894c4934c3f3a18470606a40ca040aa00bc"
+    "914d3bfaac1300256cbc3a440455fcd342006c50120b003340108a00a3880a8010eb9822803f30064201320104c21f12"
+    "e30c03800dfcad53c20efd2c62dc35fac4508013046061870c82a2c3073fb4fc838a22ce0090053f740ca044a51b2963"
+    "c133fd40c1df2c04b83240377b8ed38e33fbb022d5460ddc438a0057e4ab4903501060cc009c1c1305007734b0423f25"
+    "fc43460eaf00d0c43a37f823caca1ab542c11b039801232c0af000002bfc81b14e2d024403e30d0e980200317b6a004f"
+    "19fc5c004030aaf001c0191750aa8d3f3f58410800466433ce006b8bd482001300200c9d1a6561003a0370611c10fa44"
+    "b38f03fcc140401905e8009c468b30800800e7e443411e7b00508c3e0e04b04101ec1c520800920440473f045c0e0021"
+    "1768e18f187bcad10e06fe9cb3671afb1460003fc5c303c131ff24b1e72ae6d000c032fe60320110003cb04001ff9884"
+    "463bc00010c9015bf8b3c3a623fd638d00d4f047883bade0070e8c130a0bf0020003909e3d503080397846238df0073e"
+    "f227940abc0100b95000270ad08900e0601d9100403212e0087ebc46240f08802a04103d91c42101f000003bbed5096e"
+    "8cc21f75289e0b14200a029ca1784848400af211097fac43114800801aecc1800178c30015b0032e04378f730ce00f45"
+    "02020910a18f53c02816eca047004c00a32be82319f1cb971a3690800250803fa26847085272001fe8030f0098470490"
+    "46067d80c775f348c727f6e10418398200659bc4d700c08202a00200af80910403100002c048050a781634f6b48004d4"
+    "020020f08704eee180bc78c30bfc38873fdc91001965e20223f8473060e48501d42000d2d8533de8c18c0104813f04b0"
+    "0753a0513c38f8c39176300e303e50817faca0009b58800600300573f020005ad04719ea11ac7a2c600a0108c7fd0030"
+    "027b100300d8d8d3160aa08b01ec624f6c880736fc21837c996002b818c00d7ca4111a142009fae0c73f2ae00a140000"
+    "05f89004007c118075482124ab30403902f00c696d6415fed02017c46987748cae1a8a0cc30810b38b7d026003e54842"
+    "3fe8513c62ec4352b9e8871faee0060070a2028930000f0a20885424f41e04b0813eccc11f8f21c1007113893de40102"
+    "7ec8c08100d0c700b24000c98984050d58435f8ac70675d08100bd2100027600801afcc31dfc40203ff0510c00680004"
+    "02a19f4806600f1cf2813f58d0071900c08792e6621e6410c037f63402080cb50b8a944401fc3388002d61ac8bc8c710"
+    "fe118b7e74a0166c0d0a390000896fad401f7d28401e8ab7b713e8e305e2fc47006665877aaa85001f10272f0c80ce4e"
+    "f0830b1b38c3a328909222008014e5c80400b6c08f25ec0316fc01c1039450805994741edcb8037199278273100014fc"
+    "59c33b1cd10f60f0c71d1130403f4491187c9000006b40872108208bc420801b0068c302aaf10fee88a40ff8a84200dc"
+    "619c3d200086c528529100";
+    std::vector<std::uint8_t> body;
+    const auto nibble = [](char c) -> std::uint8_t
+    { return static_cast<std::uint8_t>(c <= '9' ? c - '0' : c - 'a' + 10); };
+    for (std::size_t index = 0; index + 1 < sizeof(Hex) - 1; index += 2)
+        body.push_back(static_cast<std::uint8_t>((nibble(Hex[index]) << 4) | nibble(Hex[index + 1])));
+    return body;
+}
+
+static void TestLegacyDmoFiles()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
+    Require(engine.Initialize(), "engine initializes for legacy DMO test");
+    const BuildGameImports imports = MakeGameImports(engine.GetImports());
+    BuildDemoSystem *dmo = imports.demos;
+    Require(dmo != nullptr, "game imports expose the demo service for legacy DMO test");
+
+    const auto makeFile = [](std::uint32_t tics, std::vector<std::uint8_t> body)
+    {
+        std::vector<std::uint8_t> file = {
+            static_cast<std::uint8_t>(tics & 0xffu), static_cast<std::uint8_t>((tics >> 8) & 0xffu),
+            static_cast<std::uint8_t>((tics >> 16) & 0xffu), static_cast<std::uint8_t>((tics >> 24) & 0xffu),
+            0, 1, 2, 1, 0 };
+        file.insert(file.end(), body.begin(), body.end());
+        return file;
+    };
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / "duke3d_legacy.DMO";
+    std::string error;
+    Require(imports.fileSystem->WriteFile(path.string(), makeFile(180, LegacyDmoFixtureBody())),
+            "legacy DMO fixture is written");
+    Require(dmo->BeginPlayback(path.string(), &error), "1.0/1.1 DMO playback opens");
+    Require(dmo->GetHeader().version == BuildDemoSystem::LegacyVersion &&
+                dmo->GetHeader().volumeNumber == 0 && dmo->GetHeader().levelNumber == 1 &&
+                dmo->GetHeader().playerSkill == 2 && dmo->GetHeader().playerCount == 1 &&
+                dmo->GetStartingMap() == "E1L2.MAP" && dmo->GetFrameCount() == 180,
+            "legacy header supplies episode, level, skill and tic count");
+
+    BuildDmoInput input;
+    for (std::size_t index = 0; index < 180; ++index)
+    {
+        Require(dmo->ConsumeFrame(input), "legacy DMO supplies every recorded tic");
+        if (index == 0)
+            Require(input.angle == -113 && input.horizon == 6 && input.forward == -102 &&
+                        input.sideways == 793 && input.bits == 8328080u,
+                    "legacy DMO first record keeps its ten-byte field layout");
+        if (index == 7)
+            Require(input.angle == -104 && input.horizon == -12 && input.forward == 322 &&
+                        input.sideways == -898 && input.bits == 1149632u,
+                    "legacy DMO delta decoding reproduces a mid-stream record");
+        if (index == 179)
+            Require(input.angle == 69 && input.horizon == 4 && input.forward == 345 &&
+                        input.sideways == -384 && input.bits == 32u,
+                    "legacy DMO final record is intact");
+    }
+    Require(dmo->GetMode() == BuildDemoSystem::Mode::Idle, "legacy playback ends after its last tic");
+    dmo->Stop();
+
+    BuildDmoHeader legacyHeader;
+    legacyHeader.version = BuildDemoSystem::LegacyVersion;
+    Require(!dmo->BeginRecording(legacyHeader, &error),
+            "the 1.0/1.1 layout is playback only");
+
+    Require(imports.fileSystem->WriteFile(path.string(), makeFile(181, LegacyDmoFixtureBody())) &&
+                !dmo->BeginPlayback(path.string(), &error),
+            "legacy DMO with more tics than its blocks hold is rejected");
+    std::vector<std::uint8_t> shortBody = LegacyDmoFixtureBody();
+    shortBody.resize(shortBody.size() - 40);
+    Require(imports.fileSystem->WriteFile(path.string(), makeFile(180, shortBody)) &&
+                !dmo->BeginPlayback(path.string(), &error),
+            "truncated legacy DMO block is rejected");
+    std::vector<std::uint8_t> trailing = LegacyDmoFixtureBody();
+    trailing.push_back(0);
+    Require(imports.fileSystem->WriteFile(path.string(), makeFile(180, trailing)) &&
+                !dmo->BeginPlayback(path.string(), &error),
+            "legacy DMO with trailing bytes is rejected");
+
+    std::error_code removeError;
+    std::filesystem::remove(path, removeError);
     engine.Shutdown();
 }
 
@@ -3635,6 +3756,7 @@ int RunDuke3DGameplayTests()
     TestEnemyProjectiles();
     TestWeaponVisualDefinitions();
     TestAtomicDmoFiles();
+    TestLegacyDmoFiles();
     TestSaveSlots();
     TestSaveAndLoad();
     std::cout << "Duke3D gameplay tests passed\n";
