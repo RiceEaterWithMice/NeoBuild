@@ -254,6 +254,20 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
             record.begin() + static_cast<std::ptrdiff_t>(compressedOffset));
     }
 
+    // ANIMLIB skips this 128-byte block rather than applying its cycles.
+    // Preserve the records for inspection, but keep the displayed palette fixed.
+    std::array<BuildAnmPaletteCycle, PaletteCycleCount> parsedPaletteCycles{};
+    for (std::size_t index = 0; index < PaletteCycleCount; ++index)
+    {
+        const std::size_t cycleOffset = AnmHeaderSize + index * 8u;
+        BuildAnmPaletteCycle &cycle = parsedPaletteCycles[index];
+        cycle.firstWord = ReadU16(source.data() + cycleOffset);
+        cycle.rate = ReadU16(source.data() + cycleOffset + 2u);
+        cycle.flags = ReadU16(source.data() + cycleOffset + 4u);
+        cycle.low = source[cycleOffset + 6u];
+        cycle.high = source[cycleOffset + 7u];
+    }
+
     std::array<std::uint8_t, 768> parsedPalette{};
     for (std::size_t index = 0; index < 256; ++index)
     {
@@ -271,6 +285,7 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
 
     frames_ = std::move(parsedFrames);
     palette_ = parsedPalette;
+    paletteCycles_ = parsedPaletteCycles;
     framesPerSecond_ = framesPerSecond;
     hasLastDelta_ = hasLastDelta != 0;
     lastDeltaValid_ = lastDeltaValid != 0;
@@ -284,6 +299,7 @@ void BuildAnmAnimation::Clear() noexcept
 {
     frames_.clear();
     palette_.fill(0);
+    paletteCycles_.fill({});
     imageBuffer_.fill(0);
     framesPerSecond_ = 0;
     hasLastDelta_ = false;
@@ -320,6 +336,12 @@ bool BuildAnmAnimation::HasValidLoopDelta() const noexcept
 const std::array<std::uint8_t, 768> &BuildAnmAnimation::GetPalette() const noexcept
 {
     return palette_;
+}
+
+const std::array<BuildAnmPaletteCycle, BuildAnmAnimation::PaletteCycleCount> &
+BuildAnmAnimation::GetPaletteCycles() const noexcept
+{
+    return paletteCycles_;
 }
 
 bool BuildAnmAnimation::DecodeRunSkipDump(

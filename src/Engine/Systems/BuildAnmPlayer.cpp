@@ -216,6 +216,11 @@ std::uint16_t BuildAnmPlayer::GetFramesPerSecond() const noexcept
     return animation_.GetFramesPerSecond();
 }
 
+const std::array<std::uint8_t, 768> &BuildAnmPlayer::GetPalette() const noexcept
+{
+    return animation_.GetPalette();
+}
+
 const std::string &BuildAnmPlayer::GetError() const noexcept
 {
     return error_;

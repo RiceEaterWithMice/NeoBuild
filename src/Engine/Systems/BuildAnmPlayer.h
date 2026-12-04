@@ -38,6 +38,7 @@ public:
     std::size_t GetPlaybackFrameCount() const noexcept;
     std::size_t GetRecordCount() const noexcept;
     std::uint16_t GetFramesPerSecond() const noexcept;
+    const std::array<std::uint8_t, 768> &GetPalette() const noexcept;
     const std::string &GetError() const noexcept;
 
 private:
