@@ -30,6 +30,8 @@ static bool FlagBox(const char *label, std::uint16_t &flags, std::uint16_t bit)
 
 EditorUi::EditorUi(EditorDocument &document) : doc_(document)
 {
+    if (ImGui::GetCurrentContext())
+        ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     dialogDirectory_ = fs::current_path();
     UpdateTitle();
 }
@@ -217,7 +219,6 @@ void EditorUi::Draw()
         ClearTextures();
     }
 
-    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     const ImGuiViewport *main = ImGui::GetMainViewport();
     const ImGuiID dockspaceId = ImHashStr("BuildEditorDockSpace");
     if (ImGui::DockBuilderGetNode(dockspaceId) == nullptr)
