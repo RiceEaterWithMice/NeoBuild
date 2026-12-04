@@ -407,7 +407,9 @@ save/load test now verifies that the new traversal state survives save/load.
 - The demo-input bridge still has its separate 26 Hz step and needs a dedicated
   parity pass; this increment does not claim DMO simulation equivalence.
 - Exact Build collision and full moving-sector carry remain Part 1C limits.
-- No local build or CTest was run for this change. The PR's exact-head CI must
+- The first FreeBSD attempt reused a stale Clang PCH from the old shared ccache namespace. The BSD workflow now uses fresh `ccache-freebsd-*-v2-` namespaces and no longer enables `pch_defines` sloppiness. The cache configuration change needs a new exact-head CI run; the earlier FreeBSD failure is not considered resolved until that run completes.
+
+No local build or CTest was run for this change. The PR's exact-head CI must
   pass on the supported Windows, Linux, macOS and BSD configurations before
   merge. Results from the parent PR #34 do not validate this branch.
 
