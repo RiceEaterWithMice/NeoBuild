@@ -178,7 +178,7 @@ static std::vector<std::uint8_t> MakeSyntheticAnmFixture()
         0x80, 0xff, 0xff, 1,
         0x80, 0xff, 0xff, 1,
         0x80, 0xff, 0xff, 1,
-        0x80, 0x03, 0x3a, 1,
+        0x80, 0x03, 0xfa, 1,
         0x80, 0, 0
     };
     const std::vector<std::uint8_t> secondFrame = {
@@ -297,10 +297,10 @@ static void TestAnmAnimation()
 
     assert(decoder.DecodeFrame(1, pixels, &error));
     assert(pixels[0] == 1 && pixels[1] == 2);
-    assert(std::all_of(pixels.begin() + 2, pixels.begin() + 16389,
+    assert(std::all_of(pixels.begin() + 2, pixels.begin() + 16388,
                        [](std::uint8_t pixel) { return pixel == 1; }));
-    assert(pixels[16389] == 3 && pixels[16390] == 4);
-    assert(pixels[16391] == 5 && pixels[16392] == 5);
+    assert(pixels[16388] == 3 && pixels[16389] == 4);
+    assert(pixels[16390] == 5 && pixels[16391] == 5);
 
     assert(decoder.DecodeFrame(2, pixels, &error));
     assert(pixels[0] == 1 && pixels[1] == 2); // Empty record holds the previous image.
