@@ -1,6 +1,6 @@
 /**
  * @file BuildDemoSystem.cpp
- * @brief Records and plays back game input demos.
+ * @brief Records DMO input frames and reads them back to reproduce a recorded game session.
  */
 #include "BuildDemoSystem.h"
 
@@ -14,9 +14,6 @@
 #include <limits>
 #include <utility>
 
-/**
- * @brief Groups the anonymous helpers used by this file.
- */
 namespace
 {
 constexpr std::size_t PlayerNameBytes = 16u * 32u;
@@ -26,74 +23,33 @@ constexpr std::size_t SinglePlayerHeaderSize = HeaderSizeWithoutAimMode + 1u;
 constexpr std::uint16_t MaximumEncodedBlockSize =
     static_cast<std::uint16_t>(BuildLzwCompression::MaximumEncodedBlockSize);
 
-/**
- * @brief Handles write u8 for this part of NeoBuild.
- * @param bytes The bytes value used by this operation.
- * @param value Value to set or check.
- */
 void WriteU8(std::vector<std::uint8_t> &bytes, std::uint8_t value)
 {
-    /**
-     * @brief Handles push_back for this part of NeoBuild.
-     * @param value Value to set or check.
-     * @return The push_back value.
-     */
+
     bytes.push_back(value);
 }
 
-/**
- * @brief Handles write u16 for this part of NeoBuild.
- * @param bytes The bytes value used by this operation.
- * @param value Value to set or check.
- */
 void WriteU16(std::vector<std::uint8_t> &bytes, std::uint16_t value)
 {
-    /**
-     * @brief Handles write u8 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @return The write u8 value.
-     */
+
     WriteU8(bytes, static_cast<std::uint8_t>(value & 0xffu));
-    /**
-     * @brief Handles write u8 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @return The write u8 value.
-     */
+
     WriteU8(bytes, static_cast<std::uint8_t>((value >> 8) & 0xffu));
 }
 
-/**
- * @brief Handles write u32 for this part of NeoBuild.
- * @param bytes The bytes value used by this operation.
- * @param value Value to set or check.
- */
 void WriteU32(std::vector<std::uint8_t> &bytes, std::uint32_t value)
 {
     for (unsigned int shift = 0; shift < 32; shift += 8)
-        /**
-         * @brief Handles write u8 for this part of NeoBuild.
-         * @param bytes The bytes value used by this operation.
-         * @return The write u8 value.
-         */
+
         WriteU8(bytes, static_cast<std::uint8_t>((value >> shift) & 0xffu));
 }
 
-/**
- * @brief Handles read u16 for this part of NeoBuild.
- * @param bytes The bytes value used by this operation.
- * @return The read u16 value.
- */
 std::uint16_t ReadU16(const std::uint8_t *bytes) noexcept
 {
     return static_cast<std::uint16_t>(bytes[0]) |
         static_cast<std::uint16_t>(static_cast<std::uint16_t>(bytes[1]) << 8);
 }
 
-/**
- * @brief Handles read u32 for this part of NeoBuild.
- * @param bytes The bytes value used by this operation.
- * @return The read u32 value.
- */
 std::uint32_t ReadU32(const std::uint8_t *bytes) noexcept
 {
     return static_cast<std::uint32_t>(bytes[0]) |
@@ -102,11 +58,6 @@ std::uint32_t ReadU32(const std::uint8_t *bytes) noexcept
         (static_cast<std::uint32_t>(bytes[3]) << 24);
 }
 
-/**
- * @brief Handles read i8 for this part of NeoBuild.
- * @param value Value to set or check.
- * @return The read i8 value.
- */
 std::int8_t ReadI8(std::uint8_t value) noexcept
 {
     const int signedValue = value <= 127u ? static_cast<int>(value) :
@@ -114,11 +65,6 @@ std::int8_t ReadI8(std::uint8_t value) noexcept
     return static_cast<std::int8_t>(signedValue);
 }
 
-/**
- * @brief Handles read i16 for this part of NeoBuild.
- * @param value Value to set or check.
- * @return The read i16 value.
- */
 std::int16_t ReadI16(std::uint16_t value) noexcept
 {
     const int signedValue = value <= 32767u ? static_cast<int>(value) :
@@ -126,11 +72,6 @@ std::int16_t ReadI16(std::uint16_t value) noexcept
     return static_cast<std::int16_t>(signedValue);
 }
 
-/**
- * @brief Handles read i32 for this part of NeoBuild.
- * @param value Value to set or check.
- * @return The read i32 value.
- */
 std::int32_t ReadI32(std::uint32_t value) noexcept
 {
     const std::int64_t signedValue = value <= 0x7fffffffu
@@ -139,53 +80,27 @@ std::int32_t ReadI32(std::uint32_t value) noexcept
     return static_cast<std::int32_t>(signedValue);
 }
 
-/**
- * @brief Handles write fixed text for this part of NeoBuild.
- * @param bytes The bytes value used by this operation.
- * @param value Value to set or check.
- * @param capacity The capacity value used by this operation.
- */
 void WriteFixedText(std::vector<std::uint8_t> &bytes,
                     const std::string &value, std::size_t capacity)
 {
     for (std::size_t index = 0; index < capacity; ++index)
     {
         const char character = index < value.size() ? value[index] : '\0';
-        /**
-         * @brief Handles write u8 for this part of NeoBuild.
-         * @param bytes The bytes value used by this operation.
-         * @return The write u8 value.
-         */
+
         WriteU8(bytes, static_cast<std::uint8_t>(character));
     }
 }
 
-/**
- * @brief Handles read fixed text for this part of NeoBuild.
- * @param bytes The bytes value used by this operation.
- * @param size The size value used by this operation.
- * @param value Value to set or check.
- * @return true when the operation succeeds; otherwise false.
- */
 bool ReadFixedText(const std::uint8_t *bytes, std::size_t size, std::string &value)
 {
     const auto terminator = std::find(bytes, bytes + size, 0u);
     if (terminator == bytes + size) return false;
-    /**
-     * @brief Handles assign for this part of NeoBuild.
-     * @return The assign value.
-     */
+
     value.assign(reinterpret_cast<const char *>(bytes),
                  static_cast<std::size_t>(terminator - bytes));
     return true;
 }
 
-/**
- * @brief Checks whether safe name is true.
- * @param value Value to set or check.
- * @param maximumSize The maximum size value used by this operation.
- * @return true when the condition is met; otherwise false.
- */
 bool IsSafeName(const std::string &value, std::size_t maximumSize)
 {
     if (value.size() > maximumSize) return false;
@@ -203,144 +118,47 @@ bool IsSafeName(const std::string &value, std::size_t maximumSize)
     return true;
 }
 
-/**
- * @brief Handles write header for this part of NeoBuild.
- * @param header The header value used by this operation.
- * @param frameCount The frame count value used by this operation.
- * @param bytes The bytes value used by this operation.
- */
 void WriteHeader(const BuildDmoHeader &header, std::uint32_t frameCount,
                  std::vector<std::uint8_t> &bytes)
 {
-    /**
-     * @brief Handles reserve for this part of NeoBuild.
-     * @param SinglePlayerHeaderSize The single player header size value used by this operation.
-     * @return The reserve value.
-     */
+
     bytes.reserve(SinglePlayerHeaderSize);
-    /**
-     * @brief Handles write u32 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @param frameCount The frame count value used by this operation.
-     * @return The write u32 value.
-     */
+
     WriteU32(bytes, frameCount);
-    /**
-     * @brief Handles write u8 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @param version The version value used by this operation.
-     * @return The write u8 value.
-     */
+
     WriteU8(bytes, header.version);
-    /**
-     * @brief Handles write u8 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @param volumeNumber The volume number value used by this operation.
-     * @return The write u8 value.
-     */
+
     WriteU8(bytes, header.volumeNumber);
-    /**
-     * @brief Handles write u8 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @param levelNumber The level number value used by this operation.
-     * @return The write u8 value.
-     */
+
     WriteU8(bytes, header.levelNumber);
-    /**
-     * @brief Handles write u8 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @param playerSkill The player skill value used by this operation.
-     * @return The write u8 value.
-     */
+
     WriteU8(bytes, header.playerSkill);
-    /**
-     * @brief Handles write u8 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @param cooperative The cooperative value used by this operation.
-     * @return The write u8 value.
-     */
+
     WriteU8(bytes, header.cooperative);
-    /**
-     * @brief Handles write u8 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @param friendlyFire The friendly fire value used by this operation.
-     * @return The write u8 value.
-     */
+
     WriteU8(bytes, header.friendlyFire);
-    /**
-     * @brief Handles write u16 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @param playerCount The player count value used by this operation.
-     * @return The write u16 value.
-     */
+
     WriteU16(bytes, header.playerCount);
-    /**
-     * @brief Handles write u16 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @param monstersOff The monsters off value used by this operation.
-     * @return The write u16 value.
-     */
+
     WriteU16(bytes, header.monstersOff);
-    /**
-     * @brief Handles write u32 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @return The write u32 value.
-     */
+
     WriteU32(bytes, static_cast<std::uint32_t>(header.respawnMonsters));
-    /**
-     * @brief Handles write u32 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @return The write u32 value.
-     */
+
     WriteU32(bytes, static_cast<std::uint32_t>(header.respawnItems));
-    /**
-     * @brief Handles write u32 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @return The write u32 value.
-     */
+
     WriteU32(bytes, static_cast<std::uint32_t>(header.respawnInventory));
-    /**
-     * @brief Handles write u32 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @return The write u32 value.
-     */
+
     WriteU32(bytes, static_cast<std::uint32_t>(header.playerAi));
-    /**
-     * @brief Handles insert for this part of NeoBuild.
-     * @return The insert value.
-     */
+
     bytes.insert(bytes.end(), header.playerNames.begin(), header.playerNames.end());
-    /**
-     * @brief Handles write u32 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @return The write u32 value.
-     */
+
     WriteU32(bytes, static_cast<std::uint32_t>(header.autoRun));
-    /**
-     * @brief Handles write fixed text for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @param boardName The board name value used by this operation.
-     * @param BoardNameBytes The board name bytes value used by this operation.
-     * @return The write fixed text value.
-     */
+
     WriteFixedText(bytes, header.boardName, BoardNameBytes);
-    /**
-     * @brief Handles write u8 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @param aimMode The aim mode value used by this operation.
-     * @return The write u8 value.
-     */
+
     WriteU8(bytes, header.aimMode);
 }
 
-/**
- * @brief Handles read header for this part of NeoBuild.
- * @param bytes The bytes value used by this operation.
- * @param frameCount The frame count value used by this operation.
- * @param header The header value used by this operation.
- * @param error Receives a readable explanation if the operation fails.
- * @return true when the operation succeeds; otherwise false.
- */
 bool ReadHeader(const std::vector<std::uint8_t> &bytes, std::uint32_t &frameCount,
                 BuildDmoHeader &header, std::string *error)
 {
@@ -374,10 +192,7 @@ bool ReadHeader(const std::vector<std::uint8_t> &bytes, std::uint32_t &frameCoun
     header.respawnInventory = ReadI32(ReadU32(bytes.data() + 22));
     header.playerAi = ReadI32(ReadU32(bytes.data() + 26));
     std::copy_n(reinterpret_cast<const char *>(bytes.data() + 30),
-                /**
-                 * @brief Handles begin for this part of NeoBuild.
-                 * @return The begin value.
-                 */
+
                 PlayerNameBytes, header.playerNames.begin());
     header.autoRun = ReadI32(ReadU32(bytes.data() + 542));
     if (!ReadFixedText(bytes.data() + 546, BoardNameBytes, header.boardName))
@@ -396,22 +211,11 @@ bool ReadHeader(const std::vector<std::uint8_t> &bytes, std::uint32_t &frameCoun
     return true;
 }
 
-/**
- * @brief Handles extract encoded batch for this part of NeoBuild.
- * @param source Source data used by this operation.
- * @param cursor The cursor value used by this operation.
- * @param expectedOutputBytes The expected output bytes value used by this operation.
- * @param encoded The encoded value used by this operation.
- * @return true when the operation succeeds; otherwise false.
- */
 bool ExtractEncodedBatch(const std::vector<std::uint8_t> &source,
                          std::size_t &cursor, std::size_t expectedOutputBytes,
                          std::vector<std::uint8_t> &encoded)
 {
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     encoded.clear();
     std::size_t decodedBytes = 0;
     while (decodedBytes < expectedOutputBytes)
@@ -419,10 +223,7 @@ bool ExtractEncodedBatch(const std::vector<std::uint8_t> &source,
         if (cursor > source.size() || source.size() - cursor < 2) return false;
         const std::size_t encodedSize = ReadU16(source.data() + cursor);
         if (encodedSize < 4 || encodedSize > MaximumEncodedBlockSize ||
-            /**
-             * @brief Handles size for this part of NeoBuild.
-             * @return The size value.
-             */
+
             encodedSize > source.size() - cursor - 2)
             return false;
 
@@ -434,15 +235,9 @@ bool ExtractEncodedBatch(const std::vector<std::uint8_t> &source,
             decodedBlockSize > expectedOutputBytes - decodedBytes)
             return false;
 
-        /**
-         * @brief Handles insert for this part of NeoBuild.
-         * @return The insert value.
-         */
+
         encoded.insert(encoded.end(), source.begin() + static_cast<std::ptrdiff_t>(cursor),
-                       /**
-                        * @brief Handles begin for this part of NeoBuild.
-                        * @return The begin value.
-                        */
+
                        source.begin() + static_cast<std::ptrdiff_t>(cursor + encodedSize + 2));
         cursor += encodedSize + 2;
         decodedBytes += decodedBlockSize;
@@ -454,20 +249,14 @@ bool ExtractEncodedBatch(const std::vector<std::uint8_t> &source,
 bool BuildDemoSystem::Initialize(const BuildEngineImports &imports)
 {
     if (!BuildModule::Initialize(imports) || !imports.fileSystem) return false;
-    /**
-     * @brief Handles stop for this part of NeoBuild.
-     * @return The stop value.
-     */
+
     Stop();
     return true;
 }
 
 void BuildDemoSystem::Shutdown() noexcept
 {
-    /**
-     * @brief Handles stop for this part of NeoBuild.
-     * @return The stop value.
-     */
+
     Stop();
     BuildModule::Shutdown();
 }
@@ -511,10 +300,7 @@ bool BuildDemoSystem::MakeHeaderForMap(const std::string &mapName,
     {
         const std::string levelText = normalized.substr(3, normalized.size() - 7);
         if (levelText.empty() || levelText.size() > 2 ||
-            /**
-             * @brief Handles all_of for this part of NeoBuild.
-             * @return The all_of value.
-             */
+
             !std::all_of(levelText.begin(), levelText.end(), [](unsigned char character)
             {
                 return std::isdigit(character) != 0;
@@ -525,10 +311,7 @@ bool BuildDemoSystem::MakeHeaderForMap(const std::string &mapName,
         if (volume > 3 || level > 10) return false;
         header.volumeNumber = static_cast<std::uint8_t>(volume);
         header.levelNumber = static_cast<std::uint8_t>(level);
-        /**
-         * @brief Handles clear for this part of NeoBuild.
-         * @return The clear value.
-         */
+
         header.boardName.clear();
         return true;
     }
@@ -548,10 +331,7 @@ bool BuildDemoSystem::BeginRecording(const BuildDmoHeader &header,
     }
     if (!ValidateHeader(header, error)) return false;
     header_ = header;
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     frames_.clear();
     playbackPosition_ = 0;
     recordingTickTime_ = 0.0;
@@ -566,11 +346,7 @@ bool BuildDemoSystem::BeginRecording(const BuildDmoHeader &header,
 bool BuildDemoSystem::RecordFrame(const BuildDmoInput &input)
 {
     if (mode_ != Mode::Recording || frames_.size() >= MaximumFrames) return false;
-    /**
-     * @brief Handles push_back for this part of NeoBuild.
-     * @param input Input event or data to process.
-     * @return The push_back value.
-     */
+
     frames_.push_back(input);
     return true;
 }
@@ -578,42 +354,17 @@ bool BuildDemoSystem::RecordFrame(const BuildDmoInput &input)
 void BuildDemoSystem::WriteInput(const BuildDmoInput &input,
                                  std::vector<std::uint8_t> &bytes)
 {
-    /**
-     * @brief Handles write u8 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @return The write u8 value.
-     */
+
     WriteU8(bytes, static_cast<std::uint8_t>(input.angle));
-    /**
-     * @brief Handles write u8 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @return The write u8 value.
-     */
+
     WriteU8(bytes, static_cast<std::uint8_t>(input.horizon));
-    /**
-     * @brief Handles write u16 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @return The write u16 value.
-     */
+
     WriteU16(bytes, static_cast<std::uint16_t>(input.forward));
-    /**
-     * @brief Handles write u16 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @return The write u16 value.
-     */
+
     WriteU16(bytes, static_cast<std::uint16_t>(input.sideways));
-    /**
-     * @brief Handles write u16 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @return The write u16 value.
-     */
+
     WriteU16(bytes, 0);
-    /**
-     * @brief Handles write u32 for this part of NeoBuild.
-     * @param bytes The bytes value used by this operation.
-     * @param bits The bits value used by this operation.
-     * @return The write u32 value.
-     */
+
     WriteU32(bytes, input.bits);
 }
 
@@ -665,11 +416,7 @@ bool BuildDemoSystem::RecordTimeStep(double deltaSeconds,
                 static_cast<int>(std::numeric_limits<std::int16_t>::min()),
                 static_cast<int>(std::numeric_limits<std::int16_t>::max())));
             frame.bits = pendingBits_;
-            /**
-             * @brief Handles push_back for this part of NeoBuild.
-             * @param frame Animation frame to read or draw.
-             * @return The push_back value.
-             */
+
             frames_.push_back(frame);
             recordingTickTime_ = 0.0;
             pendingAngle_ = pendingHorizon_ = pendingForward_ = pendingSideways_ = 0.0;
@@ -684,11 +431,7 @@ bool BuildDemoSystem::AdvancePlaybackTime(double deltaSeconds,
                                          BuildDmoInput &input) noexcept
 {
     if (mode_ != Mode::Playback || playbackPosition_ >= frames_.size() ||
-        /**
-         * @brief Handles isfinite for this part of NeoBuild.
-         * @param deltaSeconds Elapsed time in seconds for this update.
-         * @return The isfinite value.
-         */
+
         !std::isfinite(deltaSeconds) || deltaSeconds < 0.0)
         return false;
 
@@ -712,10 +455,7 @@ bool BuildDemoSystem::AdvancePlaybackTime(double deltaSeconds,
 bool BuildDemoSystem::EndRecording(const std::string &path, std::string *error)
 {
     if (!imports_ || !imports_->fileSystem || mode_ != Mode::Recording ||
-        /**
-         * @brief Handles empty for this part of NeoBuild.
-         * @return The empty value.
-         */
+
         path.empty() || frames_.empty())
     {
         if (error) *error = "DMO recording is not active, empty or has an invalid path";
@@ -723,31 +463,17 @@ bool BuildDemoSystem::EndRecording(const std::string &path, std::string *error)
     }
 
     std::vector<std::uint8_t> bytes;
-    /**
-     * @brief Handles write header for this part of NeoBuild.
-     * @param header_ The header_ value used by this operation.
-     * @param bytes The bytes value used by this operation.
-     * @return The write header value.
-     */
+
     WriteHeader(header_, static_cast<std::uint32_t>(frames_.size()), bytes);
     BuildLzwCompression compression;
     for (std::size_t firstFrame = 0; firstFrame < frames_.size();)
     {
         const std::size_t batchCount = std::min(RecordsPerBatch, frames_.size() - firstFrame);
         std::vector<std::uint8_t> records;
-        /**
-         * @brief Handles reserve for this part of NeoBuild.
-         * @param RecordSize The record size value used by this operation.
-         * @return The reserve value.
-         */
+
         records.reserve(batchCount * RecordSize);
         for (std::size_t index = 0; index < batchCount; ++index)
-            /**
-             * @brief Handles write input for this part of NeoBuild.
-             * @param frames_ The frames_ value used by this operation.
-             * @param records The records value used by this operation.
-             * @return The write input value.
-             */
+
             WriteInput(frames_[firstFrame + index], records);
 
         std::vector<std::uint8_t> encoded;
@@ -761,31 +487,20 @@ bool BuildDemoSystem::EndRecording(const std::string &path, std::string *error)
             if (error) *error = "DMO file exceeds the 64 MiB limit";
             return false;
         }
-        /**
-         * @brief Handles insert for this part of NeoBuild.
-         * @return The insert value.
-         */
+
         bytes.insert(bytes.end(), encoded.begin(), encoded.end());
         firstFrame += batchCount;
     }
 
     if (bytes.size() > MaximumFileSize ||
-        /**
-         * @brief Handles write file for this part of NeoBuild.
-         * @param path File path used by this operation.
-         * @param bytes The bytes value used by this operation.
-         * @return The write file value.
-         */
+
         !imports_->fileSystem->WriteFile(path, bytes))
     {
         if (error) *error = "engine could not write the DMO file";
         return false;
     }
 
-    /**
-     * @brief Handles stop for this part of NeoBuild.
-     * @return The stop value.
-     */
+
     Stop();
     if (error) error->clear();
     return true;
@@ -801,10 +516,7 @@ bool BuildDemoSystem::BeginPlayback(const std::string &path, std::string *error)
 
     std::vector<std::uint8_t> bytes;
     if (!imports_->fileSystem->ReadFile(path, bytes) ||
-        /**
-         * @brief Handles size for this part of NeoBuild.
-         * @return The size value.
-         */
+
         bytes.size() < SinglePlayerHeaderSize || bytes.size() > MaximumFileSize)
     {
         if (error) *error = "DMO file could not be read or has an invalid size";
@@ -821,11 +533,7 @@ bool BuildDemoSystem::BeginPlayback(const std::string &path, std::string *error)
     }
 
     std::vector<BuildDmoInput> loadedFrames;
-    /**
-     * @brief Handles reserve for this part of NeoBuild.
-     * @param frameCount The frame count value used by this operation.
-     * @return The reserve value.
-     */
+
     loadedFrames.reserve(frameCount);
     BuildLzwCompression compression;
     std::size_t cursor = SinglePlayerHeaderSize;
@@ -842,10 +550,7 @@ bool BuildDemoSystem::BeginPlayback(const std::string &path, std::string *error)
 
         std::vector<std::uint8_t> records;
         if (!compression.DecompressRecords(encoded, RecordSize, batchCount, records) ||
-            /**
-             * @brief Handles size for this part of NeoBuild.
-             * @return The size value.
-             */
+
             records.size() != batchBytes)
         {
             if (error) *error = "DMO input block decompression failed";
@@ -860,11 +565,7 @@ bool BuildDemoSystem::BeginPlayback(const std::string &path, std::string *error)
                 if (error) *error = "DMO input record is truncated";
                 return false;
             }
-            /**
-             * @brief Handles push_back for this part of NeoBuild.
-             * @param input Input event or data to process.
-             * @return The push_back value.
-             */
+
             loadedFrames.push_back(input);
         }
         firstFrame += batchCount;
@@ -896,10 +597,7 @@ bool BuildDemoSystem::ConsumeFrame(BuildDmoInput &input) noexcept
 
 void BuildDemoSystem::Stop() noexcept
 {
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     frames_.clear();
     playbackPosition_ = 0;
     recordingTickTime_ = 0.0;
@@ -915,10 +613,6 @@ BuildDemoSystem::Mode BuildDemoSystem::GetMode() const noexcept
     return mode_;
 }
 
-/**
- * @brief Returns the current header.
- * @return The get header value.
- */
 const BuildDmoHeader &BuildDemoSystem::GetHeader() const noexcept
 {
     return header_;
