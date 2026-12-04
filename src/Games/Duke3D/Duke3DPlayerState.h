@@ -98,6 +98,7 @@ public:
         std::int32_t airTicksRemaining = StartingAirTicks;
         std::int32_t drowningDamageAccumulator = 0;
         std::uint8_t jetpackStartupTic = 0;
+        std::uint32_t fallDamageRandomSeed = 1;
     };
 
     Duke3DPlayerState() noexcept
@@ -214,6 +215,12 @@ public:
         return drowningDamageAccumulator_;
     }
     std::uint8_t GetJetpackStartupTic() const noexcept { return jetpackStartupTic_; }
+    std::uint32_t GetFallDamageRandomSeed() const noexcept { return fallDamageRandomSeed_; }
+    std::uint32_t NextFallDamageRandom() noexcept
+    {
+        fallDamageRandomSeed_ = fallDamageRandomSeed_ * 1664525u + 221297u;
+        return fallDamageRandomSeed_ >> 16;
+    }
     bool HasSteroidsActive() const noexcept { return steroidsRemaining_ > 0.0; }
     bool HasJetpackActive() const noexcept { return jetpackRemaining_ > 0.0; }
     bool HasScubaActive() const noexcept { return scubaRemaining_ > 0.0; }
@@ -394,6 +401,7 @@ public:
         data.airTicksRemaining = airTicksRemaining_;
         data.drowningDamageAccumulator = drowningDamageAccumulator_;
         data.jetpackStartupTic = jetpackStartupTic_;
+        data.fallDamageRandomSeed = fallDamageRandomSeed_;
         return data;
     }
 
@@ -433,6 +441,7 @@ public:
         airTicksRemaining_ = data.airTicksRemaining;
         drowningDamageAccumulator_ = data.drowningDamageAccumulator;
         jetpackStartupTic_ = data.jetpackStartupTic;
+        fallDamageRandomSeed_ = data.fallDamageRandomSeed;
         ownedWeapons_[static_cast<std::size_t>(Duke3DWeapon::Kick)] = true;
         return true;
     }
@@ -473,4 +482,5 @@ private:
     std::int32_t airTicksRemaining_ = StartingAirTicks;
     std::int32_t drowningDamageAccumulator_ = 0;
     std::uint8_t jetpackStartupTic_ = 0;
+    std::uint32_t fallDamageRandomSeed_ = 1;
 };
