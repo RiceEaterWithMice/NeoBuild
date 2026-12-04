@@ -1,3 +1,7 @@
+/**
+ * @file Duke3DTraversalSystem.cpp
+ * @brief Handles player movement through water, ladders and other special surfaces.
+ */
 #include "Duke3DTraversalSystem.h"
 
 #include "Duke3DDataFile.h"
@@ -8,6 +12,9 @@
 #include <cmath>
 #include <sstream>
 
+/**
+ * @brief Groups the anonymous helpers used by this file.
+ */
 namespace
 {
 constexpr std::size_t MaximumTraversalFileSize = 64u * 1024u;
@@ -26,7 +33,15 @@ bool Duke3DTraversalSystem::Initialize(const BuildGameImports &imports,
 
     imports_ = &imports;
     player_ = &player;
+    /**
+     * @brief Handles clear for this part of Duke3D.
+     * @return The clear value.
+     */
     waterRules_.clear();
+    /**
+     * @brief Handles clear for this part of Duke3D.
+     * @return The clear value.
+     */
     ladderRules_.clear();
     current_ = {};
 
@@ -43,8 +58,21 @@ bool Duke3DTraversalSystem::LoadFromText(const std::string &source, std::string 
         return false;
     }
 
+    /**
+     * @brief Handles clear for this part of Duke3D.
+     * @return The clear value.
+     */
     waterRules_.clear();
+    /**
+     * @brief Handles clear for this part of Duke3D.
+     * @return The clear value.
+     */
     ladderRules_.clear();
+    /**
+     * @brief Handles input for this part of Duke3D.
+     * @param source The source value used by this operation.
+     * @return The input value.
+     */
     std::istringstream input(source);
     std::string line;
     std::size_t lineNumber = 0;
@@ -53,6 +81,11 @@ bool Duke3DTraversalSystem::LoadFromText(const std::string &source, std::string 
         ++lineNumber;
         const std::size_t comment = line.find('#');
         if (comment != std::string::npos) line.erase(comment);
+        /**
+         * @brief Handles row for this part of Duke3D.
+         * @param line The line value used by this operation.
+         * @return The row value.
+         */
         std::istringstream row(line);
         std::string type;
         if (!(row >> type)) continue;
@@ -63,7 +96,15 @@ bool Duke3DTraversalSystem::LoadFromText(const std::string &source, std::string 
             hitag < -1 || hitag > INT16_MAX)
         {
             if (error) *error = "line " + std::to_string(lineNumber) + ": invalid sector tags";
+            /**
+             * @brief Handles clear for this part of Duke3D.
+             * @return The clear value.
+             */
             waterRules_.clear();
+            /**
+             * @brief Handles clear for this part of Duke3D.
+             * @return The clear value.
+             */
             ladderRules_.clear();
             return false;
         }
@@ -80,6 +121,11 @@ bool Duke3DTraversalSystem::LoadFromText(const std::string &source, std::string 
             }
             registered = RegisterWaterSector(static_cast<std::int16_t>(lotag),
                 static_cast<std::int16_t>(hitag), horizontalScale, gravityScale);
+        /**
+         * @brief Handles if for this part of Duke3D.
+         * @param type Damage or event type to apply.
+         * @return The if value.
+         */
         } else if (type == "ladder")
         {
             double climbSpeed = 0.0;
@@ -113,7 +159,15 @@ void Duke3DTraversalSystem::Shutdown() noexcept
 {
     imports_ = nullptr;
     player_ = nullptr;
+    /**
+     * @brief Handles clear for this part of Duke3D.
+     * @return The clear value.
+     */
     waterRules_.clear();
+    /**
+     * @brief Handles clear for this part of Duke3D.
+     * @return The clear value.
+     */
     ladderRules_.clear();
     current_ = {};
 }
@@ -125,11 +179,21 @@ void Duke3DTraversalSystem::FixedUpdate() noexcept
     const std::int32_t sectorIndex = imports_->world->camera.sector;
     if (sectorIndex < 0 || static_cast<std::size_t>(sectorIndex) >= imports_->world->sectors.size())
     {
+        /**
+         * @brief Sets the movement rules used for water, ladders and other special surfaces.
+         * @param current_ The current_ value used by this operation.
+         * @return The set traversal profile value.
+         */
         player_->SetTraversalProfile(current_);
         return;
     }
 
     current_ = Resolve(imports_->world->sectors[static_cast<std::size_t>(sectorIndex)]);
+    /**
+     * @brief Sets the movement rules used for water, ladders and other special surfaces.
+     * @param current_ The current_ value used by this operation.
+     * @return The set traversal profile value.
+     */
     player_->SetTraversalProfile(current_);
 }
 
@@ -138,8 +202,17 @@ bool Duke3DTraversalSystem::RegisterWaterSector(std::int16_t lotag, std::int16_t
                                                 double gravityScale)
 {
     if (lotag == 0 || !std::isfinite(horizontalScale) || horizontalScale <= 0.0 ||
+        /**
+         * @brief Handles isfinite for this part of Duke3D.
+         * @param gravityScale The gravity scale value used by this operation.
+         * @return The isfinite value.
+         */
         horizontalScale > 1.0 || !std::isfinite(gravityScale) ||
         gravityScale < 0.0 || gravityScale > 1.0 ||
+        /**
+         * @brief Handles size for this part of Duke3D.
+         * @return The size value.
+         */
         waterRules_.size() + ladderRules_.size() >= MaximumTraversalRules)
         return false;
 
@@ -149,6 +222,11 @@ bool Duke3DTraversalSystem::RegisterWaterSector(std::int16_t lotag, std::int16_t
     rule.profile.underwater = true;
     rule.profile.horizontalScale = horizontalScale;
     rule.profile.gravityScale = gravityScale;
+    /**
+     * @brief Handles push_back for this part of Duke3D.
+     * @param rule The rule value used by this operation.
+     * @return The push_back value.
+     */
     waterRules_.push_back(rule);
     return true;
 }
@@ -157,6 +235,10 @@ bool Duke3DTraversalSystem::RegisterLadderSector(std::int16_t lotag, std::int16_
                                                  double climbSpeed)
 {
     if (lotag == 0 || !std::isfinite(climbSpeed) || climbSpeed <= 0.0 ||
+        /**
+         * @brief Handles size for this part of Duke3D.
+         * @return The size value.
+         */
         climbSpeed > 10000.0 || waterRules_.size() + ladderRules_.size() >= MaximumTraversalRules)
         return false;
 
@@ -165,6 +247,11 @@ bool Duke3DTraversalSystem::RegisterLadderSector(std::int16_t lotag, std::int16_
     rule.hitag = hitag;
     rule.profile.onLadder = true;
     rule.profile.climbSpeed = climbSpeed;
+    /**
+     * @brief Handles push_back for this part of Duke3D.
+     * @param rule The rule value used by this operation.
+     * @return The push_back value.
+     */
     ladderRules_.push_back(rule);
     return true;
 }
@@ -193,6 +280,10 @@ Duke3DTraversalProfile Duke3DTraversalSystem::Resolve(const BuildSector &sector)
     return {};
 }
 
+/**
+ * @brief Returns the current current profile.
+ * @return The get current profile value.
+ */
 const Duke3DTraversalProfile &Duke3DTraversalSystem::GetCurrentProfile() const noexcept
 {
     return current_;

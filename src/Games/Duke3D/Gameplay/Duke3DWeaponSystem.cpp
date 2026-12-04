@@ -1,3 +1,7 @@
+/**
+ * @file Duke3DWeaponSystem.cpp
+ * @brief Selects weapons and handles firing, reloading and weapon effects.
+ */
 #include "Duke3DWeaponSystem.h"
 
 #include "Duke3DActorSystem.h"
@@ -18,6 +22,9 @@
 #include <sstream>
 #include <stdexcept>
 
+/**
+ * @brief Groups the anonymous helpers used by this file.
+ */
 namespace
 {
 constexpr double FullTurn = 6.28318530717958647692;
@@ -48,9 +55,27 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     actors_ = &actors;
     worldObjects_ = worldObjects;
     sounds_ = sounds;
+    /**
+     * @brief Handles clear for this part of Duke3D.
+     * @return The clear value.
+     */
     projectiles_.clear();
+    /**
+     * @brief Handles clear for this part of Duke3D.
+     * @return The clear value.
+     */
     impacts_.clear();
+    /**
+     * @brief Handles assign for this part of Duke3D.
+     * @param WeaponCount The weapon count value used by this operation.
+     * @return The assign value.
+     */
     visuals_.assign(WeaponCount, WeaponVisual{});
+    /**
+     * @brief Handles fill for this part of Duke3D.
+     * @param false The false value used by this operation.
+     * @return The fill value.
+     */
     visualOverrides_.fill(false);
 
     // Standard ART weapon frames are used unless a game data file overrides them.
@@ -95,6 +120,10 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
                 }
 
                 std::cerr << "Duke3D: disabling "
+                          /**
+                           * @brief Returns the current default fire sound.
+                           * @return The get default fire sound value.
+                           */
                           << GetDefaultFireSound(static_cast<Duke3DWeapon>(index))
                           << " weapon presentation; this ART frame is not present in this edition\n";
                 visual.idleTile = -1;
@@ -156,12 +185,20 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
 
 void Duke3DWeaponSystem::Shutdown() noexcept
 {
+    /**
+     * @brief Handles reset transient state for this part of Duke3D.
+     * @return The reset transient state value.
+     */
     ResetTransientState();
     imports_ = nullptr;
     player_ = nullptr;
     actors_ = nullptr;
     worldObjects_ = nullptr;
     sounds_ = nullptr;
+    /**
+     * @brief Handles clear for this part of Duke3D.
+     * @return The clear value.
+     */
     visuals_.clear();
     fireCooldown_ = 0.0;
     fireAnimationRemaining_ = 0.0;
@@ -182,15 +219,35 @@ void Duke3DWeaponSystem::HandleInput(const BuildInputEvent &event) noexcept
         holstered_ = false;
         fireHeld_ = true;
         fireRequested_ = true;
+    /**
+     * @brief Handles if for this part of Duke3D.
+     * @param type Damage or event type to apply.
+     * @return The if value.
+     */
     } else if (event.type == BuildInputEventType::MouseButtonUp &&
                event.mouseButton == PrimaryMouseButton)
     {
         fireHeld_ = false;
+    /**
+     * @brief Handles if for this part of Duke3D.
+     * @param type Damage or event type to apply.
+     * @return The if value.
+     */
     } else if (event.type == BuildInputEventType::KeyDown && !event.repeat)
     {
         Duke3DWeapon weapon;
         if (GetWeaponForKey(event.key, weapon))
+            /**
+             * @brief Handles request weapon for this part of Duke3D.
+             * @param weapon Weapon to use or update.
+             * @return The request weapon value.
+             */
             RequestWeapon(weapon);
+    /**
+     * @brief Handles if for this part of Duke3D.
+     * @param type Damage or event type to apply.
+     * @return The if value.
+     */
     } else if (event.type == BuildInputEventType::MouseWheel && event.wheelY != 0)
     {
         Duke3DPlayerState &state = player_->GetMutableState();
@@ -203,8 +260,17 @@ void Duke3DWeaponSystem::HandleInput(const BuildInputEvent &event) noexcept
             const Duke3DWeapon candidate = static_cast<Duke3DWeapon>(current);
             const std::size_t candidateIndex = static_cast<std::size_t>(candidate);
             if (IsWeaponSupported(candidate) && state.OwnsWeapon(candidate) &&
+                /**
+                 * @brief Handles size for this part of Duke3D.
+                 * @return The size value.
+                 */
                 candidateIndex < visuals_.size() && visuals_[candidateIndex].idleTile >= 0)
             {
+                /**
+                 * @brief Handles request weapon for this part of Duke3D.
+                 * @param candidate The candidate value used by this operation.
+                 * @return The request weapon value.
+                 */
                 RequestWeapon(candidate);
                 break;
             }
@@ -220,6 +286,11 @@ void Duke3DWeaponSystem::FixedUpdate(double deltaSeconds)
     fireCooldown_ = std::max(0.0, fireCooldown_ - step);
     fireAnimationRemaining_ = std::max(0.0, fireAnimationRemaining_ - step);
     switchRemaining_ = std::max(0.0, switchRemaining_ - step);
+    /**
+     * @brief Updates projectiles using the elapsed time.
+     * @param step The step value used by this operation.
+     * @return The update projectiles value.
+     */
     UpdateProjectiles(step);
 
     if (state_ == Duke3DWeaponState::Switching)
@@ -227,6 +298,10 @@ void Duke3DWeaponSystem::FixedUpdate(double deltaSeconds)
         if (switchRemaining_ <= 0.0)
         {
             if (pendingWeapon_ != Duke3DWeapon::Count)
+                /**
+                 * @brief Returns the current mutable state.
+                 * @return The get mutable state value.
+                 */
                 player_->GetMutableState().SelectWeapon(pendingWeapon_);
             pendingWeapon_ = Duke3DWeapon::Count;
             state_ = Duke3DWeaponState::Ready;
@@ -237,11 +312,20 @@ void Duke3DWeaponSystem::FixedUpdate(double deltaSeconds)
 
     if (state_ == Duke3DWeaponState::Firing && fireAnimationRemaining_ <= 0.0)
         state_ = fireCooldown_ > 0.0 ? Duke3DWeaponState::Cooldown : Duke3DWeaponState::Ready;
+    /**
+     * @brief Handles if for this part of Duke3D.
+     * @param state_ The state_ value used by this operation.
+     * @return The if value.
+     */
     else if (state_ == Duke3DWeaponState::Cooldown && fireCooldown_ <= 0.0)
         state_ = Duke3DWeaponState::Ready;
 
     if ((fireHeld_ || fireRequested_) && fireCooldown_ <= 0.0 &&
         state_ != Duke3DWeaponState::Switching)
+        /**
+         * @brief Handles fire current weapon for this part of Duke3D.
+         * @return The fire current weapon value.
+         */
         FireCurrentWeapon();
 
     fireRequested_ = false;
@@ -250,10 +334,28 @@ void Duke3DWeaponSystem::FixedUpdate(double deltaSeconds)
 void Duke3DWeaponSystem::ResetTransientState() noexcept
 {
     for (const Projectile &projectile : projectiles_)
+        /**
+         * @brief Handles hide projectile sprite for this part of Duke3D.
+         * @param spriteIndex The sprite index value used by this operation.
+         * @return The hide projectile sprite value.
+         */
         HideProjectileSprite(projectile.spriteIndex);
     for (const Projectile &impact : impacts_)
+        /**
+         * @brief Handles hide projectile sprite for this part of Duke3D.
+         * @param spriteIndex The sprite index value used by this operation.
+         * @return The hide projectile sprite value.
+         */
         HideProjectileSprite(impact.spriteIndex);
+    /**
+     * @brief Handles clear for this part of Duke3D.
+     * @return The clear value.
+     */
     projectiles_.clear();
+    /**
+     * @brief Handles clear for this part of Duke3D.
+     * @return The clear value.
+     */
     impacts_.clear();
     fireCooldown_ = 0.0;
     fireAnimationRemaining_ = 0.0;
@@ -274,8 +376,17 @@ void Duke3DWeaponSystem::ClearFireInput() noexcept
 void Duke3DWeaponSystem::SelectDmoWeapon(Duke3DWeapon weapon) noexcept
 {
     if (!player_ || !IsWeaponSupported(weapon) ||
+        /**
+         * @brief Returns the current game state.
+         * @return The get state value.
+         */
         !player_->GetState().OwnsWeapon(weapon))
         return;
+    /**
+     * @brief Handles request weapon for this part of Duke3D.
+     * @param weapon Weapon to use or update.
+     * @return The request weapon value.
+     */
     RequestWeapon(weapon);
 }
 
@@ -299,6 +410,11 @@ void Duke3DWeaponSystem::QuickKick()
 
     holstered_ = false;
     const bool fired = FireCurrentWeapon();
+    /**
+     * @brief Selects the requested weapon.
+     * @param previousWeapon The previous weapon value used by this operation.
+     * @return The select weapon value.
+     */
     playerState.SelectWeapon(previousWeapon);
     fireHeld_ = false;
     fireRequested_ = false;
@@ -359,6 +475,11 @@ bool Duke3DWeaponSystem::IsWeaponSupported(Duke3DWeapon weapon) noexcept
     return GetProfile(weapon).supported;
 }
 
+/**
+ * @brief Returns the current default fire sound.
+ * @param weapon Weapon to use or update.
+ * @return Pointer to the requested object, or nullptr when unavailable.
+ */
 const char *Duke3DWeaponSystem::GetDefaultFireSound(Duke3DWeapon weapon) noexcept
 {
     switch (weapon)
@@ -406,6 +527,11 @@ bool Duke3DWeaponSystem::LoadVisualDefinitions()
     if (!Duke3DReadTextFile(*imports_, "DUKE3D.WEAPONS", definitionText))
         return true;
 
+    /**
+     * @brief Handles input for this part of Duke3D.
+     * @param definitionText The definition text value used by this operation.
+     * @return The input value.
+     */
     std::istringstream input(definitionText);
     std::string line;
     std::size_t lineNumber = 0;
@@ -414,6 +540,11 @@ bool Duke3DWeaponSystem::LoadVisualDefinitions()
         ++lineNumber;
         const std::size_t comment = line.find('#');
         if (comment != std::string::npos) line.erase(comment);
+        /**
+         * @brief Handles row for this part of Duke3D.
+         * @param line The line value used by this operation.
+         * @return The row value.
+         */
         std::istringstream row(line);
         std::string weaponName;
         if (!(row >> weaponName)) continue;
@@ -432,6 +563,11 @@ bool Duke3DWeaponSystem::LoadVisualDefinitions()
             return tile >= -1 && tile <= INT16_MAX;
         };
         if (!validTile(visual.idleTile) || !validTile(visual.fireTile) ||
+            /**
+             * @brief Handles valid tile for this part of Duke3D.
+             * @param projectileTile The projectile tile value used by this operation.
+             * @return The valid tile value.
+             */
             !validTile(visual.projectileTile) || !validTile(visual.impactTile))
         {
             std::cerr << "Duke3D: ignored out-of-range weapon tile at line "
@@ -600,6 +736,10 @@ void Duke3DWeaponSystem::RequestWeapon(Duke3DWeapon weapon) noexcept
 {
     const std::size_t index = static_cast<std::size_t>(weapon);
     if (!player_ || index >= visuals_.size() || !IsWeaponSupported(weapon) ||
+        /**
+         * @brief Returns the current game state.
+         * @return The get state value.
+         */
         visuals_[index].idleTile < 0 || !player_->GetState().OwnsWeapon(weapon) ||
         weapon == player_->GetState().GetCurrentWeapon() ||
         state_ == Duke3DWeaponState::Switching)
@@ -660,7 +800,17 @@ bool Duke3DWeaponSystem::FireCurrentWeapon()
 
     const WeaponVisual *visual = &visuals_[visualIndex];
     const std::string soundName = visual && !visual->fireSound.empty()
+        /**
+         * @brief Returns the current default fire sound.
+         * @param weapon Weapon to use or update.
+         * @return The get default fire sound value.
+         */
         ? visual->fireSound : GetDefaultFireSound(weapon);
+    /**
+     * @brief Handles play sound for this part of Duke3D.
+     * @param soundName The sound name value used by this operation.
+     * @return The play sound value.
+     */
     PlaySound(soundName);
 
     if (profile.projectile)
@@ -669,10 +819,21 @@ bool Duke3DWeaponSystem::FireCurrentWeapon()
         {
             const std::int32_t spread = profile.projectileCount > 1
                 ? (index == 0 ? -18 : 18) : 0;
+            /**
+             * @brief Handles launch projectile for this part of Duke3D.
+             * @param profile The profile value used by this operation.
+             * @param spread The spread value used by this operation.
+             * @return The launch projectile value.
+             */
             LaunchProjectile(profile, spread, GetProjectileTile(weapon), GetImpactTile(weapon));
         }
     } else
     {
+        /**
+         * @brief Handles fire hitscan for this part of Duke3D.
+         * @param profile The profile value used by this operation.
+         * @return The fire hitscan value.
+         */
         FireHitscan(profile);
     }
     return true;
@@ -694,15 +855,40 @@ void Duke3DWeaponSystem::FireHitscan(const WeaponProfile &profile)
             camera.position, camera.sector, direction, profile.range, true,
             ProjectileClipMask);
         if (!hit.hit) continue;
+        /**
+         * @brief Handles play sound for this part of Duke3D.
+         * @param position Destination position in world coordinates.
+         * @param sector Index of the map sector for this position.
+         * @return The play sound value.
+         */
         PlaySound("bullet_impact", &hit.position, hit.sector);
         if (hit.type != BuildRayHit::Type::Sprite || hit.sprite < 0)
             continue;
 
         const std::size_t spriteIndex = static_cast<std::size_t>(hit.sprite);
         if (profile.effect != Duke3DActorEffect::None)
+            /**
+             * @brief Applies effect to the current object or world.
+             * @param spriteIndex The sprite index value used by this operation.
+             * @param effect The effect value used by this operation.
+             * @param effectDuration The effect duration value used by this operation.
+             * @return The apply effect value.
+             */
             actors_->ApplyEffect(spriteIndex, profile.effect, profile.effectDuration);
         if (profile.damage > 0 &&
+            /**
+             * @brief Applies damage to the current object or world.
+             * @param spriteIndex The sprite index value used by this operation.
+             * @param damage The damage value used by this operation.
+             * @return The apply damage value.
+             */
             !actors_->ApplyDamage(spriteIndex, profile.damage) && worldObjects_)
+            /**
+             * @brief Applies damage to the current object or world.
+             * @param spriteIndex The sprite index value used by this operation.
+             * @param damage The damage value used by this operation.
+             * @return The apply damage value.
+             */
             worldObjects_->ApplyDamage(spriteIndex, profile.damage);
     }
 }
@@ -743,6 +929,11 @@ void Duke3DWeaponSystem::LaunchProjectile(const WeaponProfile &profile,
     if (projectileTile >= 0)
         projectile.spriteIndex = AcquireProjectileSprite(projectileTile,
             projectile.position, projectile.sector);
+    /**
+     * @brief Handles push_back for this part of Duke3D.
+     * @param projectile The projectile value used by this operation.
+     * @return The push_back value.
+     */
     projectiles_.push_back(projectile);
 }
 
@@ -757,11 +948,30 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
         {
             const bool expired = projectile.fuse > 0.0 && projectile.age >= projectile.fuse;
             const bool triggered = projectile.age >= MineArmingTime &&
+                /**
+                 * @brief Handles has living actor within radius for this part of Duke3D.
+                 * @param position Destination position in world coordinates.
+                 * @param sector Index of the map sector for this position.
+                 * @param triggerRadius The trigger radius value used by this operation.
+                 * @return The has living actor within radius value.
+                 */
                 actors_->HasLivingActorWithinRadius(projectile.position,
                     projectile.sector, projectile.triggerRadius);
             if (expired || triggered)
             {
+                /**
+                 * @brief Handles explode for this part of Duke3D.
+                 * @param projectile The projectile value used by this operation.
+                 * @return The explode value.
+                 */
                 Explode(projectile);
+                /**
+                 * @brief Handles show impact for this part of Duke3D.
+                 * @param projectile The projectile value used by this operation.
+                 * @param position Destination position in world coordinates.
+                 * @param sector Index of the map sector for this position.
+                 * @return The show impact value.
+                 */
                 ShowImpact(projectile, projectile.position, projectile.sector);
                 projectile.active = false;
             }
@@ -770,7 +980,19 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
 
         if (projectile.fuse > 0.0 && projectile.age >= projectile.fuse)
         {
+            /**
+             * @brief Handles explode for this part of Duke3D.
+             * @param projectile The projectile value used by this operation.
+             * @return The explode value.
+             */
             Explode(projectile);
+            /**
+             * @brief Handles show impact for this part of Duke3D.
+             * @param projectile The projectile value used by this operation.
+             * @param position Destination position in world coordinates.
+             * @param sector Index of the map sector for this position.
+             * @return The show impact value.
+             */
             ShowImpact(projectile, projectile.position, projectile.sector);
             projectile.active = false;
             continue;
@@ -800,13 +1022,36 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
             projectile.position = hit.position;
             projectile.sector = hit.sector;
             if (projectile.explosionRadius > 0.0)
+                /**
+                 * @brief Handles explode for this part of Duke3D.
+                 * @param projectile The projectile value used by this operation.
+                 * @return The explode value.
+                 */
                 Explode(projectile);
+            /**
+             * @brief Handles if for this part of Duke3D.
+             * @param type Damage or event type to apply.
+             * @return The if value.
+             */
             else if (hit.type == BuildRayHit::Type::Sprite && hit.sprite >= 0)
             {
                 const std::size_t spriteIndex = static_cast<std::size_t>(hit.sprite);
                 if (!actors_->ApplyDamage(spriteIndex, projectile.damage) && worldObjects_)
+                    /**
+                     * @brief Applies damage to the current object or world.
+                     * @param spriteIndex The sprite index value used by this operation.
+                     * @param damage The damage value used by this operation.
+                     * @return The apply damage value.
+                     */
                     worldObjects_->ApplyDamage(spriteIndex, projectile.damage);
             }
+            /**
+             * @brief Handles show impact for this part of Duke3D.
+             * @param projectile The projectile value used by this operation.
+             * @param position Destination position in world coordinates.
+             * @param sector Index of the map sector for this position.
+             * @return The show impact value.
+             */
             ShowImpact(projectile, projectile.position, projectile.sector);
             projectile.active = false;
             continue;
@@ -820,6 +1065,11 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
         if (nextSector < 0)
         {
             if (projectile.explosionRadius > 0.0) Explode(projectile);
+            /**
+             * @brief Handles hide projectile sprite for this part of Duke3D.
+             * @param spriteIndex The sprite index value used by this operation.
+             * @return The hide projectile sprite value.
+             */
             HideProjectileSprite(projectile.spriteIndex);
             projectile.active = false;
         } else
@@ -838,6 +1088,10 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
         }
     }
 
+    /**
+     * @brief Handles erase for this part of Duke3D.
+     * @return The erase value.
+     */
     projectiles_.erase(std::remove_if(projectiles_.begin(), projectiles_.end(),
         [](const Projectile &projectile) { return !projectile.active; }), projectiles_.end());
 
@@ -846,18 +1100,41 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
         impact.age += deltaSeconds;
         if (impact.age >= ImpactDuration)
         {
+            /**
+             * @brief Handles hide projectile sprite for this part of Duke3D.
+             * @param spriteIndex The sprite index value used by this operation.
+             * @return The hide projectile sprite value.
+             */
             HideProjectileSprite(impact.spriteIndex);
             impact.spriteIndex = -1;
         }
     }
+    /**
+     * @brief Handles erase for this part of Duke3D.
+     * @return The erase value.
+     */
     impacts_.erase(std::remove_if(impacts_.begin(), impacts_.end(),
         [](const Projectile &impact) { return impact.spriteIndex < 0; }), impacts_.end());
 }
 
 void Duke3DWeaponSystem::Explode(const Projectile &projectile)
 {
+    /**
+     * @brief Applies radius damage to the current object or world.
+     * @param position Destination position in world coordinates.
+     * @param sector Index of the map sector for this position.
+     * @param explosionRadius The explosion radius value used by this operation.
+     * @param damage The damage value used by this operation.
+     * @return The apply radius damage value.
+     */
     actors_->ApplyRadiusDamage(projectile.position, projectile.sector,
         projectile.explosionRadius, projectile.damage);
+    /**
+     * @brief Handles play sound for this part of Duke3D.
+     * @param position Destination position in world coordinates.
+     * @param sector Index of the map sector for this position.
+     * @return The play sound value.
+     */
     PlaySound("explosion", &projectile.position, projectile.sector);
 }
 
@@ -915,6 +1192,11 @@ void Duke3DWeaponSystem::ShowImpact(Projectile &projectile,
     if (projectile.spriteIndex < 0 || projectile.impactTile < 0 || !imports_ ||
         !imports_->sprites)
     {
+        /**
+         * @brief Handles hide projectile sprite for this part of Duke3D.
+         * @param spriteIndex The sprite index value used by this operation.
+         * @return The hide projectile sprite value.
+         */
         HideProjectileSprite(projectile.spriteIndex);
         return;
     }
@@ -931,6 +1213,11 @@ void Duke3DWeaponSystem::ShowImpact(Projectile &projectile,
     sprite->texture = static_cast<std::int16_t>(projectile.impactTile);
     sprite->status = ImpactSpriteStatus;
     projectile.age = 0.0;
+    /**
+     * @brief Handles push_back for this part of Duke3D.
+     * @param projectile The projectile value used by this operation.
+     * @return The push_back value.
+     */
     impacts_.push_back(projectile);
     projectile.spriteIndex = -1;
 }
@@ -943,5 +1230,10 @@ void Duke3DWeaponSystem::PlaySound(const std::string &name,
     if (name.empty() || !sounds_->HasSound(name))
         throw std::runtime_error("Duke3D is missing required sound asset '" + name + "'");
     if (position) sounds_->PlayAt(name, *position, sector);
+    /**
+     * @brief Handles play for this part of Duke3D.
+     * @param name The name value used by this operation.
+     * @return The play value.
+     */
     else sounds_->Play(name);
 }

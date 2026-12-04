@@ -1,3 +1,7 @@
+/**
+ * @file Duke3DSettings.cpp
+ * @brief Loads and saves the settings used by Duke3D.
+ */
 #include "Duke3DSettings.h"
 
 #include "Duke3DDataFile.h"
@@ -8,8 +12,17 @@
 #include <sstream>
 #include <vector>
 
+/**
+ * @brief Groups the anonymous helpers used by this file.
+ */
 namespace
 {
+/**
+ * @brief Handles read boolean for this part of Duke3D.
+ * @param row The row value used by this operation.
+ * @param value Value to set or check.
+ * @return true when the operation succeeds; otherwise false.
+ */
 bool ReadBoolean(std::istringstream &row, bool &value)
 {
     int parsed = -1;
@@ -18,6 +31,14 @@ bool ReadBoolean(std::istringstream &row, bool &value)
     return true;
 }
 
+/**
+ * @brief Handles read integer for this part of Duke3D.
+ * @param row The row value used by this operation.
+ * @param minimum The minimum value used by this operation.
+ * @param maximum The maximum value used by this operation.
+ * @param value Value to set or check.
+ * @return true when the operation succeeds; otherwise false.
+ */
 bool ReadInteger(std::istringstream &row, int minimum, int maximum, int &value)
 {
     int parsed = 0;
@@ -43,6 +64,10 @@ bool Duke3DSettings::Save(const BuildGameImports &imports, std::string *error) c
     }
 
     const std::string text = ToText();
+    /**
+     * @brief Handles bytes for this part of Duke3D.
+     * @return The bytes value.
+     */
     const std::vector<std::uint8_t> bytes(text.begin(), text.end());
     if (!imports.fileSystem->WriteFile("DUKE3D.CFG", bytes))
     {
@@ -85,6 +110,11 @@ bool Duke3DSettings::LoadFromText(const std::string &source, std::string *error)
     }
 
     Duke3DSettings parsed;
+    /**
+     * @brief Handles input for this part of Duke3D.
+     * @param source The source value used by this operation.
+     * @return The input value.
+     */
     std::istringstream input(source);
     std::string line;
     std::size_t lineNumber = 0;
@@ -93,6 +123,11 @@ bool Duke3DSettings::LoadFromText(const std::string &source, std::string *error)
         ++lineNumber;
         const std::size_t comment = line.find('#');
         if (comment != std::string::npos) line.erase(comment);
+        /**
+         * @brief Handles row for this part of Duke3D.
+         * @param line The line value used by this operation.
+         * @return The row value.
+         */
         std::istringstream row(line);
         std::string key;
         if (!(row >> key)) continue;
@@ -109,6 +144,11 @@ bool Duke3DSettings::LoadFromText(const std::string &source, std::string *error)
                 return false;
             }
             parsed.mouseSensitivity = value;
+        /**
+         * @brief Handles if for this part of Duke3D.
+         * @param key Input key used by this operation.
+         * @return The if value.
+         */
         } else if (key == "parental_password")
         {
             std::string password;
@@ -123,6 +163,11 @@ bool Duke3DSettings::LoadFromText(const std::string &source, std::string *error)
                 return false;
             }
             parsed.parentalPassword = std::move(password);
+        /**
+         * @brief Handles if for this part of Duke3D.
+         * @param key Input key used by this operation.
+         * @return The if value.
+         */
         } else if (key == "invert_mouse" || key == "always_run" ||
                    key == "detail_high" || key == "shadows_enabled" ||
                    key == "sound_enabled" || key == "music_enabled" ||
@@ -136,15 +181,60 @@ bool Duke3DSettings::LoadFromText(const std::string &source, std::string *error)
                 return false;
             }
             if (key == "invert_mouse") parsed.invertMouse = boolean;
+            /**
+             * @brief Handles if for this part of Duke3D.
+             * @param key Input key used by this operation.
+             * @return The if value.
+             */
             else if (key == "always_run") parsed.alwaysRun = boolean;
+            /**
+             * @brief Handles if for this part of Duke3D.
+             * @param key Input key used by this operation.
+             * @return The if value.
+             */
             else if (key == "detail_high") parsed.detailHigh = boolean;
+            /**
+             * @brief Handles if for this part of Duke3D.
+             * @param key Input key used by this operation.
+             * @return The if value.
+             */
             else if (key == "shadows_enabled") parsed.shadowsEnabled = boolean;
+            /**
+             * @brief Handles if for this part of Duke3D.
+             * @param key Input key used by this operation.
+             * @return The if value.
+             */
             else if (key == "sound_enabled") parsed.soundEnabled = boolean;
+            /**
+             * @brief Handles if for this part of Duke3D.
+             * @param key Input key used by this operation.
+             * @return The if value.
+             */
             else if (key == "music_enabled") parsed.musicEnabled = boolean;
+            /**
+             * @brief Handles if for this part of Duke3D.
+             * @param key Input key used by this operation.
+             * @return The if value.
+             */
             else if (key == "duke_talk_enabled") parsed.dukeTalkEnabled = boolean;
+            /**
+             * @brief Handles if for this part of Duke3D.
+             * @param key Input key used by this operation.
+             * @return The if value.
+             */
             else if (key == "ambience_enabled") parsed.ambienceEnabled = boolean;
+            /**
+             * @brief Handles if for this part of Duke3D.
+             * @param key Input key used by this operation.
+             * @return The if value.
+             */
             else if (key == "reverse_stereo") parsed.reverseStereo = boolean;
             else parsed.parentalLock = boolean;
+        /**
+         * @brief Handles if for this part of Duke3D.
+         * @param key Input key used by this operation.
+         * @return The if value.
+         */
         } else if (key == "screen_tilting")
         {
             if (!ReadInteger(row, 0, 2, integer))
@@ -154,6 +244,11 @@ bool Duke3DSettings::LoadFromText(const std::string &source, std::string *error)
                 return false;
             }
             parsed.screenTilting = static_cast<std::uint8_t>(integer);
+        /**
+         * @brief Handles if for this part of Duke3D.
+         * @param key Input key used by this operation.
+         * @return The if value.
+         */
         } else if (key == "screen_size")
         {
             if (!ReadInteger(row, 0, 64, integer))
@@ -163,6 +258,11 @@ bool Duke3DSettings::LoadFromText(const std::string &source, std::string *error)
                 return false;
             }
             parsed.screenSize = static_cast<std::uint8_t>(integer);
+        /**
+         * @brief Handles if for this part of Duke3D.
+         * @param key Input key used by this operation.
+         * @return The if value.
+         */
         } else if (key == "brightness")
         {
             if (!ReadInteger(row, 0, 63, integer))
@@ -172,6 +272,11 @@ bool Duke3DSettings::LoadFromText(const std::string &source, std::string *error)
                 return false;
             }
             parsed.brightness = static_cast<std::uint8_t>(integer);
+        /**
+         * @brief Handles if for this part of Duke3D.
+         * @param key Input key used by this operation.
+         * @return The if value.
+         */
         } else if (key == "sound_volume" || key == "music_volume")
         {
             if (!ReadInteger(row, 0, 255, integer))

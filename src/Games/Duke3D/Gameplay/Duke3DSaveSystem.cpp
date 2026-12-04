@@ -1,3 +1,7 @@
+/**
+ * @file Duke3DSaveSystem.cpp
+ * @brief Saves and restores the current Duke3D game state.
+ */
 #include "Duke3DSaveSystem.h"
 
 #include "Duke3DActorSystem.h"
@@ -21,6 +25,9 @@
 #include <map>
 #include <vector>
 
+/**
+ * @brief Groups the anonymous helpers used by this file.
+ */
 namespace
 {
 constexpr std::uint32_t SaveVersion = 9;
@@ -29,6 +36,9 @@ constexpr std::uint32_t MaximumVariableCount = 64;
 constexpr std::uint32_t MaximumActorCount = 4096;
 constexpr std::uint32_t MaximumMotionCount = static_cast<std::uint32_t>(BuildMaxSectors * 2u);
 
+/**
+ * @brief Stores or manages the byte writer data used by this part of the project.
+ */
 class ByteWriter final
 {
 public:
@@ -70,6 +80,9 @@ private:
     std::vector<std::uint8_t> bytes_;
 };
 
+/**
+ * @brief Stores or manages the byte reader data used by this part of the project.
+ */
 class ByteReader final
 {
 public:
@@ -140,6 +153,12 @@ private:
     std::size_t position_ = 0;
 };
 
+/**
+ * @brief Handles hash bytes for this part of Duke3D.
+ * @param data Game data used by this operation.
+ * @param size The size value used by this operation.
+ * @return The hash bytes value.
+ */
 std::uint64_t HashBytes(const std::uint8_t *data, std::size_t size) noexcept
 {
     std::uint64_t hash = 14695981039346656037ull;
@@ -151,63 +170,282 @@ std::uint64_t HashBytes(const std::uint8_t *data, std::size_t size) noexcept
     return hash;
 }
 
+/**
+ * @brief Returns the current map layout hash.
+ * @param world Map and world data used by this operation.
+ * @return The get map layout hash value.
+ */
 std::uint64_t GetMapLayoutHash(const BuildWorld &world)
 {
     ByteWriter layout;
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param mapVersion The map version value used by this operation.
+     * @return The i32 value.
+     */
     layout.I32(world.mapVersion);
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @return The u32 value.
+     */
     layout.U32(static_cast<std::uint32_t>(world.sectors.size()));
     for (const BuildSector &sector : world.sectors)
     {
+        /**
+         * @brief Handles u32 for this part of Duke3D.
+         * @param firstWall The first wall value used by this operation.
+         * @return The u32 value.
+         */
         layout.U32(sector.firstWall);
+        /**
+         * @brief Handles u32 for this part of Duke3D.
+         * @param wallCount The wall count value used by this operation.
+         * @return The u32 value.
+         */
         layout.U32(sector.wallCount);
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param ceilingTexture The ceiling texture value used by this operation.
+         * @return The i32 value.
+         */
         layout.I32(sector.ceilingTexture);
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param floorTexture The floor texture value used by this operation.
+         * @return The i32 value.
+         */
         layout.I32(sector.floorTexture);
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param lotag The lotag value used by this operation.
+         * @return The i32 value.
+         */
         layout.I32(sector.lotag);
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param hitag The hitag value used by this operation.
+         * @return The i32 value.
+         */
         layout.I32(sector.hitag);
     }
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @return The u32 value.
+     */
     layout.U32(static_cast<std::uint32_t>(world.walls.size()));
     for (const BuildWall &wall : world.walls)
     {
+        /**
+         * @brief Handles u32 for this part of Duke3D.
+         * @param point2 The point2 value used by this operation.
+         * @return The u32 value.
+         */
         layout.U32(wall.point2);
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param nextWall The next wall value used by this operation.
+         * @return The i32 value.
+         */
         layout.I32(wall.nextWall);
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param nextSector The next sector value used by this operation.
+         * @return The i32 value.
+         */
         layout.I32(wall.nextSector);
+        /**
+         * @brief Handles u16 for this part of Duke3D.
+         * @param flags The flags value used by this operation.
+         * @return The u16 value.
+         */
         layout.U16(wall.flags);
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param texture The texture value used by this operation.
+         * @return The i32 value.
+         */
         layout.I32(wall.texture);
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param overTexture The over texture value used by this operation.
+         * @return The i32 value.
+         */
         layout.I32(wall.overTexture);
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param lotag The lotag value used by this operation.
+         * @return The i32 value.
+         */
         layout.I32(wall.lotag);
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param hitag The hitag value used by this operation.
+         * @return The i32 value.
+         */
         layout.I32(wall.hitag);
     }
     return HashBytes(layout.Bytes().data(), layout.Bytes().size());
 }
 
+/**
+ * @brief Handles write sprite for this part of Duke3D.
+ * @param writer The writer value used by this operation.
+ * @param sprite Sprite being moved or checked.
+ */
 void WriteSprite(ByteWriter &writer, const BuildSprite &sprite)
 {
+    /**
+     * @brief Handles double for this part of Duke3D.
+     * @param x The x value used by this operation.
+     * @return The double value.
+     */
     writer.Double(sprite.position.x);
+    /**
+     * @brief Handles double for this part of Duke3D.
+     * @param y The y value used by this operation.
+     * @return The double value.
+     */
     writer.Double(sprite.position.y);
+    /**
+     * @brief Handles double for this part of Duke3D.
+     * @param z The z value used by this operation.
+     * @return The double value.
+     */
     writer.Double(sprite.position.z);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param sector Index of the map sector for this position.
+     * @return The i32 value.
+     */
     writer.I32(sprite.sector);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param status The status value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(sprite.status);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param texture The texture value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(sprite.texture);
+    /**
+     * @brief Handles u16 for this part of Duke3D.
+     * @param flags The flags value used by this operation.
+     * @return The u16 value.
+     */
     writer.U16(sprite.flags);
+    /**
+     * @brief Handles u8 for this part of Duke3D.
+     * @param palette The palette value used by this operation.
+     * @return The u8 value.
+     */
     writer.U8(sprite.palette);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param shade The shade value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(sprite.shade);
+    /**
+     * @brief Handles u8 for this part of Duke3D.
+     * @param clipDistance The clip distance value used by this operation.
+     * @return The u8 value.
+     */
     writer.U8(sprite.clipDistance);
+    /**
+     * @brief Handles u8 for this part of Duke3D.
+     * @param xRepeat The x repeat value used by this operation.
+     * @return The u8 value.
+     */
     writer.U8(sprite.xRepeat);
+    /**
+     * @brief Handles u8 for this part of Duke3D.
+     * @param yRepeat The y repeat value used by this operation.
+     * @return The u8 value.
+     */
     writer.U8(sprite.yRepeat);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param xOffset The x offset value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(sprite.xOffset);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param yOffset The y offset value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(sprite.yOffset);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param angle Direction in Build's angle units.
+     * @return The i32 value.
+     */
     writer.I32(sprite.angle);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param owner The owner value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(sprite.owner);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param xVelocity The x velocity value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(sprite.xVelocity);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param yVelocity The y velocity value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(sprite.yVelocity);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param zVelocity The z velocity value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(sprite.zVelocity);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param lotag The lotag value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(sprite.lotag);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param hitag The hitag value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(sprite.hitag);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param extra The extra value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(sprite.extra);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param voxelAsset The voxel asset value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(sprite.voxelAsset);
+    /**
+     * @brief Handles double for this part of Duke3D.
+     * @param voxelScale The voxel scale value used by this operation.
+     * @return The double value.
+     */
     writer.Double(sprite.voxelScale);
 }
 
+/**
+ * @brief Handles read sprite for this part of Duke3D.
+ * @param reader The reader value used by this operation.
+ * @param sprite Sprite being moved or checked.
+ * @return true when the operation succeeds; otherwise false.
+ */
 bool ReadSprite(ByteReader &reader, BuildSprite &sprite)
 {
     std::int32_t sector = 0, status = 0, texture = 0, shade = 0;
@@ -216,14 +454,59 @@ bool ReadSprite(ByteReader &reader, BuildSprite &sprite)
     std::int32_t lotag = 0, hitag = 0, extra = 0, voxelAsset = 0;
     if (!reader.Double(sprite.position.x) || !reader.Double(sprite.position.y) ||
         !reader.Double(sprite.position.z) || !reader.I32(sector) ||
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param status The status value used by this operation.
+         * @return The i32 value.
+         */
         !reader.I32(status) || !reader.I32(texture) || !reader.U16(sprite.flags) ||
+        /**
+         * @brief Handles u8 for this part of Duke3D.
+         * @param palette The palette value used by this operation.
+         * @return The u8 value.
+         */
         !reader.U8(sprite.palette) || !reader.I32(shade) ||
+        /**
+         * @brief Handles u8 for this part of Duke3D.
+         * @param clipDistance The clip distance value used by this operation.
+         * @return The u8 value.
+         */
         !reader.U8(sprite.clipDistance) || !reader.U8(sprite.xRepeat) ||
+        /**
+         * @brief Handles u8 for this part of Duke3D.
+         * @param yRepeat The y repeat value used by this operation.
+         * @return The u8 value.
+         */
         !reader.U8(sprite.yRepeat) || !reader.I32(xOffset) ||
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param yOffset The y offset value used by this operation.
+         * @return The i32 value.
+         */
         !reader.I32(yOffset) || !reader.I32(angle) || !reader.I32(owner) ||
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param xVelocity The x velocity value used by this operation.
+         * @return The i32 value.
+         */
         !reader.I32(xVelocity) || !reader.I32(yVelocity) ||
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param zVelocity The z velocity value used by this operation.
+         * @return The i32 value.
+         */
         !reader.I32(zVelocity) || !reader.I32(lotag) || !reader.I32(hitag) ||
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param extra The extra value used by this operation.
+         * @return The i32 value.
+         */
         !reader.I32(extra) || !reader.I32(voxelAsset) ||
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param voxelScale The voxel scale value used by this operation.
+         * @return The double value.
+         */
         !reader.Double(sprite.voxelScale))
         return false;
 
@@ -234,6 +517,11 @@ bool ReadSprite(ByteReader &reader, BuildSprite &sprite)
         xVelocity < INT16_MIN || xVelocity > INT16_MAX || yVelocity < INT16_MIN || yVelocity > INT16_MAX ||
         zVelocity < INT16_MIN || zVelocity > INT16_MAX || lotag < INT16_MIN || lotag > INT16_MAX ||
         hitag < INT16_MIN || hitag > INT16_MAX || extra < INT16_MIN || extra > INT16_MAX ||
+        /**
+         * @brief Handles isfinite for this part of Duke3D.
+         * @param voxelScale The voxel scale value used by this operation.
+         * @return The isfinite value.
+         */
         !std::isfinite(sprite.voxelScale))
         return false;
 
@@ -255,6 +543,12 @@ bool ReadSprite(ByteReader &reader, BuildSprite &sprite)
     return true;
 }
 
+/**
+ * @brief Returns the current persistent sprite count.
+ * @param world Map and world data used by this operation.
+ * @param count The count value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 bool GetPersistentSpriteCount(const BuildWorld &world, std::uint32_t &count)
 {
     constexpr std::int16_t TransientSpriteExtra = INT16_MIN;
@@ -275,6 +569,12 @@ bool GetPersistentSpriteCount(const BuildWorld &world, std::uint32_t &count)
     return true;
 }
 
+/**
+ * @brief Handles fail for this part of Duke3D.
+ * @param error Receives a readable explanation if the operation fails.
+ * @param message Text to show to the player.
+ * @return true when the operation succeeds; otherwise false.
+ */
 bool Fail(std::string *error, const char *message)
 {
     if (error) *error = message;
@@ -292,17 +592,34 @@ bool Duke3DSaveSystem::GetMapName(const BuildGameImports &imports,
 
     std::vector<std::uint8_t> bytes;
     if (!imports.fileSystem->ReadFile(path, bytes) ||
+        /**
+         * @brief Handles size for this part of Duke3D.
+         * @return The size value.
+         */
         bytes.size() < 16 || bytes.size() > MaximumSaveSize)
         return Fail(error, "save file could not be read");
 
     std::uint64_t storedChecksum = 0;
     for (unsigned index = 0; index < 8; ++index)
         storedChecksum |= static_cast<std::uint64_t>(
+            /**
+             * @brief Handles size for this part of Duke3D.
+             * @return The size value.
+             */
             bytes[bytes.size() - 8 + index]) << (index * 8);
     if (storedChecksum != HashBytes(bytes.data(), bytes.size() - 8))
         return Fail(error, "save file check failed; the file may be damaged");
 
+    /**
+     * @brief Handles resize for this part of Duke3D.
+     * @return The resize value.
+     */
     bytes.resize(bytes.size() - 8);
+    /**
+     * @brief Handles reader for this part of Duke3D.
+     * @param bytes The bytes value used by this operation.
+     * @return The reader value.
+     */
     ByteReader reader(bytes);
     std::uint8_t signature[4]{};
     std::uint32_t version = 0;
@@ -310,6 +627,11 @@ bool Duke3DSaveSystem::GetMapName(const BuildGameImports &imports,
         if (!reader.U8(byte)) return Fail(error, "save file header is incomplete");
     if (signature[0] != 'D' || signature[1] != '3' ||
         signature[2] != 'S' || signature[3] != 'V' ||
+        /**
+         * @brief Handles u32 for this part of Duke3D.
+         * @param version The version value used by this operation.
+         * @return The u32 value.
+         */
         !reader.U32(version) || (version < 7 || version > SaveVersion))
         return Fail(error, "save file format is not supported");
 
@@ -317,7 +639,17 @@ bool Duke3DSaveSystem::GetMapName(const BuildGameImports &imports,
     std::uint32_t wallCount = 0;
     std::uint64_t layoutHash = 0;
     if (!reader.String(mapName, 64) || mapName.empty() ||
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param mapVersion The map version value used by this operation.
+         * @return The i32 value.
+         */
         !reader.I32(mapVersion) || !reader.U32(wallCount) ||
+        /**
+         * @brief Handles u64 for this part of Duke3D.
+         * @param layoutHash The layout hash value used by this operation.
+         * @return The u64 value.
+         */
         !reader.U64(layoutHash))
         return Fail(error, "save file map information is invalid");
 
@@ -352,133 +684,472 @@ bool Duke3DSaveSystem::Save(const BuildGameImports &imports,
         return Fail(error, "runtime sprites are not grouped after map sprites");
 
     ByteWriter writer;
+    /**
+     * @brief Handles u8 for this part of Duke3D.
+     * @return The u8 value.
+     */
     writer.U8('D'); writer.U8('3'); writer.U8('S'); writer.U8('V');
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @param SaveVersion The save version value used by this operation.
+     * @return The u32 value.
+     */
     writer.U32(SaveVersion);
     if (!writer.String(world.mapName)) return Fail(error, "map name is too long");
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param mapVersion The map version value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(world.mapVersion);
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @return The u32 value.
+     */
     writer.U32(static_cast<std::uint32_t>(world.walls.size()));
+    /**
+     * @brief Handles u64 for this part of Duke3D.
+     * @return The u64 value.
+     */
     writer.U64(GetMapLayoutHash(world));
 
+    /**
+     * @brief Handles double for this part of Duke3D.
+     * @param x The x value used by this operation.
+     * @return The double value.
+     */
     writer.Double(world.camera.position.x);
+    /**
+     * @brief Handles double for this part of Duke3D.
+     * @param y The y value used by this operation.
+     * @return The double value.
+     */
     writer.Double(world.camera.position.y);
+    /**
+     * @brief Handles double for this part of Duke3D.
+     * @param z The z value used by this operation.
+     * @return The double value.
+     */
     writer.Double(world.camera.position.z);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param angle Direction in Build's angle units.
+     * @return The i32 value.
+     */
     writer.I32(world.camera.angle);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param horizon The horizon value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(world.camera.horizon);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param sector Index of the map sector for this position.
+     * @return The i32 value.
+     */
     writer.I32(world.camera.sector);
+    /**
+     * @brief Handles double for this part of Duke3D.
+     * @param fieldOfView The field of view value used by this operation.
+     * @return The double value.
+     */
     writer.Double(world.camera.fieldOfView);
 
     const Duke3DPlayerState::SaveData playerData = player.CaptureSaveData();
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param health The health value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(playerData.health);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param armor The armor value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(playerData.armor);
+    /**
+     * @brief Handles u8 for this part of Duke3D.
+     * @return The u8 value.
+     */
     writer.U8(static_cast<std::uint8_t>(playerData.currentWeapon));
     for (std::int32_t ammo : playerData.ammunition) writer.I32(ammo);
     for (bool owned : playerData.ownedWeapons) writer.U8(owned ? 1 : 0);
     for (std::int32_t count : playerData.inventory) writer.I32(count);
     for (bool keycard : playerData.keycards) writer.U8(keycard ? 1 : 0);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param lives The lives value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(playerData.lives);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param score The score value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(playerData.score);
+    /**
+     * @brief Handles double for this part of Duke3D.
+     * @param steroidsRemaining The steroids remaining value used by this operation.
+     * @return The double value.
+     */
     writer.Double(playerData.steroidsRemaining);
+    /**
+     * @brief Handles double for this part of Duke3D.
+     * @param jetpackRemaining The jetpack remaining value used by this operation.
+     * @return The double value.
+     */
     writer.Double(playerData.jetpackRemaining);
+    /**
+     * @brief Handles double for this part of Duke3D.
+     * @param scubaRemaining The scuba remaining value used by this operation.
+     * @return The double value.
+     */
     writer.Double(playerData.scubaRemaining);
+    /**
+     * @brief Handles double for this part of Duke3D.
+     * @param nightVisionRemaining The night vision remaining value used by this operation.
+     * @return The double value.
+     */
     writer.Double(playerData.nightVisionRemaining);
+    /**
+     * @brief Handles double for this part of Duke3D.
+     * @param bootsRemaining The boots remaining value used by this operation.
+     * @return The double value.
+     */
     writer.Double(playerData.bootsRemaining);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param airTicksRemaining The air ticks remaining value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(playerData.airTicksRemaining);
+    /**
+     * @brief Handles i32 for this part of Duke3D.
+     * @param drowningDamageAccumulator The drowning damage accumulator value used by this operation.
+     * @return The i32 value.
+     */
     writer.I32(playerData.drowningDamageAccumulator);
+    /**
+     * @brief Handles u8 for this part of Duke3D.
+     * @param jetpackStartupTic The jetpack startup tic value used by this operation.
+     * @return The u8 value.
+     */
     writer.U8(playerData.jetpackStartupTic);
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @param fallDamageRandomSeed The fall damage random seed value used by this operation.
+     * @return The u32 value.
+     */
     writer.U32(playerData.fallDamageRandomSeed);
 
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @return The u32 value.
+     */
     writer.U32(static_cast<std::uint32_t>(world.sectors.size()));
     for (const BuildSector &sector : world.sectors)
     {
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param ceilingZ The ceiling z value used by this operation.
+         * @return The i32 value.
+         */
         writer.I32(sector.ceilingZ);
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param floorZ The floor z value used by this operation.
+         * @return The i32 value.
+         */
         writer.I32(sector.floorZ);
     }
 
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @return The u32 value.
+     */
     writer.U32(static_cast<std::uint32_t>(world.walls.size()));
     for (const BuildWall &wall : world.walls)
     {
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param x The x value used by this operation.
+         * @return The i32 value.
+         */
         writer.I32(wall.x);
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param y The y value used by this operation.
+         * @return The i32 value.
+         */
         writer.I32(wall.y);
     }
 
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @param persistentSpriteCount The persistent sprite count value used by this operation.
+     * @return The u32 value.
+     */
     writer.U32(persistentSpriteCount);
     for (std::size_t index = 0; index < persistentSpriteCount; ++index)
+        /**
+         * @brief Handles write sprite for this part of Duke3D.
+         * @param writer The writer value used by this operation.
+         * @param sprites The sprites value used by this operation.
+         * @return The write sprite value.
+         */
         WriteSprite(writer, world.sprites[index]);
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @return The u32 value.
+     */
     writer.U32(static_cast<std::uint32_t>(pickups.GetCollectedCount()));
 
     const std::vector<Duke3DActorSaveState> actorState = actors.CaptureSaveState();
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @return The u32 value.
+     */
     writer.U32(static_cast<std::uint32_t>(actorState.size()));
     for (const Duke3DActorSaveState &actor : actorState)
     {
+        /**
+         * @brief Handles u32 for this part of Duke3D.
+         * @return The u32 value.
+         */
         writer.U32(static_cast<std::uint32_t>(actor.spriteIndex));
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param health The health value used by this operation.
+         * @return The i32 value.
+         */
         writer.I32(actor.health);
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param attackCooldown The attack cooldown value used by this operation.
+         * @return The double value.
+         */
         writer.Double(actor.attackCooldown);
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param stateTimer The state timer value used by this operation.
+         * @return The double value.
+         */
         writer.Double(actor.stateTimer);
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param effectRemaining The effect remaining value used by this operation.
+         * @return The double value.
+         */
         writer.Double(actor.effectRemaining);
+        /**
+         * @brief Handles u8 for this part of Duke3D.
+         * @return The u8 value.
+         */
         writer.U8(static_cast<std::uint8_t>(actor.state));
+        /**
+         * @brief Handles u8 for this part of Duke3D.
+         * @return The u8 value.
+         */
         writer.U8(static_cast<std::uint8_t>(actor.effect));
+        /**
+         * @brief Handles u8 for this part of Duke3D.
+         * @return The u8 value.
+         */
         writer.U8(actor.alive ? 1 : 0);
     }
 
     const auto motionState = interactions.CaptureSaveState();
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @return The u32 value.
+     */
     writer.U32(static_cast<std::uint32_t>(motionState.size()));
     for (const auto &motion : motionState)
     {
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param sector Index of the map sector for this position.
+         * @return The i32 value.
+         */
         writer.I32(motion.sector);
+        /**
+         * @brief Handles u8 for this part of Duke3D.
+         * @return The u8 value.
+         */
         writer.U8(motion.ceiling ? 1 : 0);
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param closedPosition The closed position value used by this operation.
+         * @return The double value.
+         */
         writer.Double(motion.closedPosition);
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param openPosition The open position value used by this operation.
+         * @return The double value.
+         */
         writer.Double(motion.openPosition);
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param targetPosition The target position value used by this operation.
+         * @return The double value.
+         */
         writer.Double(motion.targetPosition);
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param speed The speed value used by this operation.
+         * @return The double value.
+         */
         writer.Double(motion.speed);
     }
 
     const Duke3DWorldSimulation::SaveState worldState = worldSimulation.CaptureSaveState();
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @return The u32 value.
+     */
     writer.U32(static_cast<std::uint32_t>(worldState.wallMotions.size()));
     for (const auto &motion : worldState.wallMotions)
     {
+        /**
+         * @brief Handles u32 for this part of Duke3D.
+         * @param ruleIndex The rule index value used by this operation.
+         * @return The u32 value.
+         */
         writer.U32(motion.ruleIndex);
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param progress The progress value used by this operation.
+         * @return The double value.
+         */
         writer.Double(motion.progress);
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param targetProgress The target progress value used by this operation.
+         * @return The double value.
+         */
         writer.Double(motion.targetProgress);
     }
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @return The u32 value.
+     */
     writer.U32(static_cast<std::uint32_t>(worldState.hazardCooldowns.size()));
     for (double cooldown : worldState.hazardCooldowns) writer.Double(cooldown);
 
     const Duke3DWorldObjectSystem::SaveState objectState = worldObjects.CaptureSaveState();
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @return The u32 value.
+     */
     writer.U32(static_cast<std::uint32_t>(objectState.breakables.size()));
     for (const Duke3DBreakableSaveState &breakable : objectState.breakables)
     {
+        /**
+         * @brief Handles u32 for this part of Duke3D.
+         * @param spriteIndex The sprite index value used by this operation.
+         * @return The u32 value.
+         */
         writer.U32(breakable.spriteIndex);
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param health The health value used by this operation.
+         * @return The i32 value.
+         */
         writer.I32(breakable.health);
+        /**
+         * @brief Handles u8 for this part of Duke3D.
+         * @return The u8 value.
+         */
         writer.U8(breakable.destroyed ? 1 : 0);
     }
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @return The u32 value.
+     */
     writer.U32(static_cast<std::uint32_t>(objectState.explosives.size()));
     for (const Duke3DExplosiveSaveState &explosive : objectState.explosives)
     {
+        /**
+         * @brief Handles u32 for this part of Duke3D.
+         * @param spriteIndex The sprite index value used by this operation.
+         * @return The u32 value.
+         */
         writer.U32(explosive.spriteIndex);
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param health The health value used by this operation.
+         * @return The i32 value.
+         */
         writer.I32(explosive.health);
+        /**
+         * @brief Handles u8 for this part of Duke3D.
+         * @return The u8 value.
+         */
         writer.U8(explosive.exploded ? 1 : 0);
     }
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @return The u32 value.
+     */
     writer.U32(static_cast<std::uint32_t>(objectState.usedSwitches.size()));
     for (bool used : objectState.usedSwitches) writer.U8(used ? 1 : 0);
 
     const Duke3DEpisodeSystem::SaveState episodeState = episode.CaptureSaveState();
     if (!writer.String(episodeState.mapName)) return Fail(error, "episode map name is too long");
+    /**
+     * @brief Handles double for this part of Duke3D.
+     * @param elapsedSeconds The elapsed seconds value used by this operation.
+     * @return The double value.
+     */
     writer.Double(episodeState.stats.elapsedSeconds);
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @param kills The kills value used by this operation.
+     * @return The u32 value.
+     */
     writer.U32(episodeState.stats.kills);
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @param pickups The pickups value used by this operation.
+     * @return The u32 value.
+     */
     writer.U32(episodeState.stats.pickups);
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @param secrets The secrets value used by this operation.
+     * @return The u32 value.
+     */
     writer.U32(episodeState.stats.secrets);
 
     const auto &variables = scripts.GetVariables();
     if (variables.size() > MaximumVariableCount)
         return Fail(error, "too many script variables to save");
+    /**
+     * @brief Handles u32 for this part of Duke3D.
+     * @return The u32 value.
+     */
     writer.U32(static_cast<std::uint32_t>(variables.size()));
     for (const auto &variable : variables)
     {
         if (!writer.String(variable.first)) return Fail(error, "script variable name is too long");
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param second The second value used by this operation.
+         * @return The i32 value.
+         */
         writer.I32(variable.second);
     }
 
     const std::uint64_t checksum = HashBytes(writer.Bytes().data(), writer.Bytes().size());
+    /**
+     * @brief Handles u64 for this part of Duke3D.
+     * @param checksum The checksum value used by this operation.
+     * @return The u64 value.
+     */
     writer.U64(checksum);
     std::vector<std::uint8_t> bytes = writer.Take();
     if (bytes.size() > MaximumSaveSize)
@@ -517,13 +1188,27 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
     if (storedChecksum != actualChecksum)
         return Fail(error, "save file check failed; the file may be damaged");
 
+    /**
+     * @brief Handles resize for this part of Duke3D.
+     * @return The resize value.
+     */
     bytes.resize(bytes.size() - 8);
+    /**
+     * @brief Handles reader for this part of Duke3D.
+     * @param bytes The bytes value used by this operation.
+     * @return The reader value.
+     */
     ByteReader reader(bytes);
     std::uint8_t signature[4]{};
     std::uint32_t version = 0;
     for (std::uint8_t &byte : signature)
         if (!reader.U8(byte)) return Fail(error, "save file header is incomplete");
     if (signature[0] != 'D' || signature[1] != '3' || signature[2] != 'S' || signature[3] != 'V' ||
+        /**
+         * @brief Handles u32 for this part of Duke3D.
+         * @param version The version value used by this operation.
+         * @return The u32 value.
+         */
         !reader.U32(version) || (version < 7 || version > SaveVersion))
         return Fail(error, "save file format is not supported");
 
@@ -532,15 +1217,40 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
     std::uint32_t wallCount = 0;
     std::uint64_t mapLayoutHash = 0;
     if (!reader.String(mapName) || mapName != imports.world->mapName ||
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param mapVersion The map version value used by this operation.
+         * @return The i32 value.
+         */
         !reader.I32(mapVersion) || mapVersion != imports.world->mapVersion ||
+        /**
+         * @brief Handles u32 for this part of Duke3D.
+         * @param wallCount The wall count value used by this operation.
+         * @return The u32 value.
+         */
         !reader.U32(wallCount) || wallCount != imports.world->walls.size() ||
         !reader.U64(mapLayoutHash) || mapLayoutHash != GetMapLayoutHash(*imports.world))
         return Fail(error, "save file belongs to a different map layout");
 
     BuildCamera camera;
     if (!reader.Double(camera.position.x) || !reader.Double(camera.position.y) ||
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param z The z value used by this operation.
+         * @return The double value.
+         */
         !reader.Double(camera.position.z) || !reader.I32(camera.angle) ||
+        /**
+         * @brief Handles i32 for this part of Duke3D.
+         * @param horizon The horizon value used by this operation.
+         * @return The i32 value.
+         */
         !reader.I32(camera.horizon) || !reader.I32(camera.sector) ||
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param fieldOfView The field of view value used by this operation.
+         * @return The double value.
+         */
         !reader.Double(camera.fieldOfView))
         return Fail(error, "camera data is invalid");
     if (camera.sector < 0 || static_cast<std::size_t>(camera.sector) >= imports.world->sectors.size() ||
@@ -573,14 +1283,44 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
     if (!reader.I32(playerData.lives) || !reader.I32(playerData.score))
         return Fail(error, "player progress data is incomplete");
     if (!reader.Double(playerData.steroidsRemaining) ||
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param jetpackRemaining The jetpack remaining value used by this operation.
+         * @return The double value.
+         */
         !reader.Double(playerData.jetpackRemaining) ||
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param scubaRemaining The scuba remaining value used by this operation.
+         * @return The double value.
+         */
         !reader.Double(playerData.scubaRemaining) ||
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param nightVisionRemaining The night vision remaining value used by this operation.
+         * @return The double value.
+         */
         !reader.Double(playerData.nightVisionRemaining) ||
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param bootsRemaining The boots remaining value used by this operation.
+         * @return The double value.
+         */
         !reader.Double(playerData.bootsRemaining))
         return Fail(error, "inventory effect timers are incomplete");
     if (version >= 8 &&
         (!reader.I32(playerData.airTicksRemaining) ||
+         /**
+          * @brief Handles i32 for this part of Duke3D.
+          * @param drowningDamageAccumulator The drowning damage accumulator value used by this operation.
+          * @return The i32 value.
+          */
          !reader.I32(playerData.drowningDamageAccumulator) ||
+         /**
+          * @brief Handles u8 for this part of Duke3D.
+          * @param jetpackStartupTic The jetpack startup tic value used by this operation.
+          * @return The u8 value.
+          */
          !reader.U8(playerData.jetpackStartupTic)))
         return Fail(error, "player traversal state is incomplete");
     if (version >= 9 && !reader.U32(playerData.fallDamageRandomSeed))
@@ -592,6 +1332,11 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
     std::uint32_t sectorCount = 0;
     if (!reader.U32(sectorCount) || sectorCount != imports.world->sectors.size())
         return Fail(error, "save file does not match the current map sectors");
+    /**
+     * @brief Handles sector state for this part of Duke3D.
+     * @param sectorCount The sector count value used by this operation.
+     * @return The sector state value.
+     */
     std::vector<std::array<std::int32_t, 2>> sectorState(sectorCount);
     for (auto &surface : sectorState)
         if (!reader.I32(surface[0]) || !reader.I32(surface[1]) || surface[0] >= surface[1])
@@ -600,6 +1345,11 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
     std::uint32_t savedWallCount = 0;
     if (!reader.U32(savedWallCount) || savedWallCount != imports.world->walls.size())
         return Fail(error, "save file does not match the current map walls");
+    /**
+     * @brief Handles wall state for this part of Duke3D.
+     * @param savedWallCount The saved wall count value used by this operation.
+     * @return The wall state value.
+     */
     std::vector<std::array<std::int32_t, 2>> wallState(savedWallCount);
     for (auto &point : wallState)
         if (!reader.I32(point[0]) || !reader.I32(point[1]))
@@ -608,9 +1358,19 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
     std::uint32_t spriteCount = 0;
     std::uint32_t currentPersistentSpriteCount = 0;
     if (!GetPersistentSpriteCount(*imports.world, currentPersistentSpriteCount) ||
+        /**
+         * @brief Handles u32 for this part of Duke3D.
+         * @param spriteCount The sprite count value used by this operation.
+         * @return The u32 value.
+         */
         !reader.U32(spriteCount) || spriteCount != currentPersistentSpriteCount ||
         spriteCount > BuildMaxSprites)
         return Fail(error, "save file does not match the current map sprites");
+    /**
+     * @brief Handles sprite state for this part of Duke3D.
+     * @param spriteCount The sprite count value used by this operation.
+     * @return The sprite state value.
+     */
     std::vector<BuildSprite> spriteState(spriteCount);
     for (BuildSprite &sprite : spriteState)
     {
@@ -627,6 +1387,11 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
     if (!reader.U32(actorCount) || actorCount > MaximumActorCount ||
         actorCount != actors.CaptureSaveState().size())
         return Fail(error, "save file actor list does not match the current map");
+    /**
+     * @brief Handles actor state for this part of Duke3D.
+     * @param actorCount The actor count value used by this operation.
+     * @return The actor state value.
+     */
     std::vector<Duke3DActorSaveState> actorState(actorCount);
     for (Duke3DActorSaveState &actor : actorState)
     {
@@ -642,8 +1407,23 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
             (alive != 0 && actor.health == 0) || (alive == 0 && actor.health != 0) ||
             state > static_cast<std::uint8_t>(Duke3DActorState::Dead) ||
             effect > static_cast<std::uint8_t>(Duke3DActorEffect::Expanded) ||
+            /**
+             * @brief Handles isfinite for this part of Duke3D.
+             * @param attackCooldown The attack cooldown value used by this operation.
+             * @return The isfinite value.
+             */
             !std::isfinite(actor.attackCooldown) || actor.attackCooldown < 0.0 ||
+            /**
+             * @brief Handles isfinite for this part of Duke3D.
+             * @param stateTimer The state timer value used by this operation.
+             * @return The isfinite value.
+             */
             !std::isfinite(actor.stateTimer) || actor.stateTimer < 0.0 ||
+            /**
+             * @brief Handles isfinite for this part of Duke3D.
+             * @param effectRemaining The effect remaining value used by this operation.
+             * @return The isfinite value.
+             */
             !std::isfinite(actor.effectRemaining) || actor.effectRemaining < 0.0 ||
             (alive != 0 && state == static_cast<std::uint8_t>(Duke3DActorState::Dead)) ||
             (alive == 0 && state != static_cast<std::uint8_t>(Duke3DActorState::Dead)) ||
@@ -665,12 +1445,27 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
     std::uint32_t motionCount = 0;
     if (!reader.U32(motionCount) || motionCount > MaximumMotionCount || motionCount > sectorCount)
         return Fail(error, "sector motion list is invalid");
+    /**
+     * @brief Handles motion state for this part of Duke3D.
+     * @param motionCount The motion count value used by this operation.
+     * @return The motion state value.
+     */
     std::vector<Duke3DWorldInteraction::MotionSaveState> motionState(motionCount);
     for (auto &motion : motionState)
     {
         std::uint8_t ceiling = 0;
         if (!reader.I32(motion.sector) || !reader.U8(ceiling) || ceiling > 1 ||
+            /**
+             * @brief Handles double for this part of Duke3D.
+             * @param closedPosition The closed position value used by this operation.
+             * @return The double value.
+             */
             !reader.Double(motion.closedPosition) || !reader.Double(motion.openPosition) ||
+            /**
+             * @brief Handles double for this part of Duke3D.
+             * @param targetPosition The target position value used by this operation.
+             * @return The double value.
+             */
             !reader.Double(motion.targetPosition) || !reader.Double(motion.speed) ||
             motion.sector < 0 || static_cast<std::size_t>(motion.sector) >= sectorCount ||
             motion.speed <= 0.0)
@@ -682,10 +1477,20 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
     std::uint32_t wallMotionCount = 0;
     if (!reader.U32(wallMotionCount) || wallMotionCount > 256u)
         return Fail(error, "moving wall state list is invalid");
+    /**
+     * @brief Handles resize for this part of Duke3D.
+     * @param wallMotionCount The wall motion count value used by this operation.
+     * @return The resize value.
+     */
     worldState.wallMotions.resize(wallMotionCount);
     for (auto &motion : worldState.wallMotions)
     {
         if (!reader.U32(motion.ruleIndex) || !reader.Double(motion.progress) ||
+            /**
+             * @brief Handles double for this part of Duke3D.
+             * @param targetProgress The target progress value used by this operation.
+             * @return The double value.
+             */
             !reader.Double(motion.targetProgress) || motion.progress < 0.0 ||
             motion.progress > 1.0 || (motion.targetProgress != 0.0 && motion.targetProgress != 1.0))
             return Fail(error, "moving wall state data is invalid");
@@ -693,6 +1498,11 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
     std::uint32_t hazardCount = 0;
     if (!reader.U32(hazardCount) || hazardCount > 4096u)
         return Fail(error, "environment hazard state list is invalid");
+    /**
+     * @brief Handles resize for this part of Duke3D.
+     * @param hazardCount The hazard count value used by this operation.
+     * @return The resize value.
+     */
     worldState.hazardCooldowns.resize(hazardCount);
     for (double &cooldown : worldState.hazardCooldowns)
         if (!reader.Double(cooldown) || cooldown < 0.0 || cooldown > 60.0)
@@ -702,11 +1512,21 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
     std::uint32_t breakableCount = 0;
     if (!reader.U32(breakableCount) || breakableCount > BuildMaxSprites)
         return Fail(error, "breakable object list is invalid");
+    /**
+     * @brief Handles resize for this part of Duke3D.
+     * @param breakableCount The breakable count value used by this operation.
+     * @return The resize value.
+     */
     objectState.breakables.resize(breakableCount);
     for (auto &breakable : objectState.breakables)
     {
         std::uint8_t destroyed = 0;
         if (!reader.U32(breakable.spriteIndex) || !reader.I32(breakable.health) ||
+            /**
+             * @brief Handles u8 for this part of Duke3D.
+             * @param destroyed The destroyed value used by this operation.
+             * @return The u8 value.
+             */
             !reader.U8(destroyed) || destroyed > 1)
             return Fail(error, "breakable object data is incomplete");
         breakable.destroyed = destroyed != 0;
@@ -714,11 +1534,21 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
     std::uint32_t explosiveCount = 0;
     if (!reader.U32(explosiveCount) || explosiveCount > BuildMaxSprites)
         return Fail(error, "explosive object list is invalid");
+    /**
+     * @brief Handles resize for this part of Duke3D.
+     * @param explosiveCount The explosive count value used by this operation.
+     * @return The resize value.
+     */
     objectState.explosives.resize(explosiveCount);
     for (auto &explosive : objectState.explosives)
     {
         std::uint8_t exploded = 0;
         if (!reader.U32(explosive.spriteIndex) || !reader.I32(explosive.health) ||
+            /**
+             * @brief Handles u8 for this part of Duke3D.
+             * @param exploded The exploded value used by this operation.
+             * @return The u8 value.
+             */
             !reader.U8(exploded) || exploded > 1)
             return Fail(error, "explosive object data is incomplete");
         explosive.exploded = exploded != 0;
@@ -726,6 +1556,11 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
     std::uint32_t switchCount = 0;
     if (!reader.U32(switchCount) || switchCount > 4096u)
         return Fail(error, "switch state list is invalid");
+    /**
+     * @brief Handles resize for this part of Duke3D.
+     * @param switchCount The switch count value used by this operation.
+     * @return The resize value.
+     */
     objectState.usedSwitches.resize(switchCount);
     for (std::size_t index = 0; index < objectState.usedSwitches.size(); ++index)
     {
@@ -736,9 +1571,29 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
 
     Duke3DEpisodeSystem::SaveState episodeState;
     if (!reader.String(episodeState.mapName, 64) ||
+        /**
+         * @brief Handles double for this part of Duke3D.
+         * @param elapsedSeconds The elapsed seconds value used by this operation.
+         * @return The double value.
+         */
         !reader.Double(episodeState.stats.elapsedSeconds) ||
+        /**
+         * @brief Handles u32 for this part of Duke3D.
+         * @param kills The kills value used by this operation.
+         * @return The u32 value.
+         */
         !reader.U32(episodeState.stats.kills) ||
+        /**
+         * @brief Handles u32 for this part of Duke3D.
+         * @param pickups The pickups value used by this operation.
+         * @return The u32 value.
+         */
         !reader.U32(episodeState.stats.pickups) ||
+        /**
+         * @brief Handles u32 for this part of Duke3D.
+         * @param secrets The secrets value used by this operation.
+         * @return The u32 value.
+         */
         !reader.U32(episodeState.stats.secrets))
         return Fail(error, "episode progress data is incomplete");
 
@@ -751,6 +1606,12 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
         std::string name;
         std::int32_t value = 0;
         if (!reader.String(name, 32) || name.empty() || !reader.I32(value) ||
+            /**
+             * @brief Handles emplace for this part of Duke3D.
+             * @param name The name value used by this operation.
+             * @param value Value to set or check.
+             * @return The emplace value.
+             */
             !variables.emplace(name, value).second)
             return Fail(error, "script variable data is invalid");
         for (unsigned char character : name)
@@ -766,6 +1627,11 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
         return Fail(error, "episode progress does not match the current map");
 
     // All data has been checked. Apply it only after the full file is accepted.
+    /**
+     * @brief Handles restore save data for this part of Duke3D.
+     * @param playerData The player data value used by this operation.
+     * @return The restore save data value.
+     */
     player.RestoreSaveData(playerData);
     imports.world->camera = camera;
     for (std::size_t index = 0; index < sectorState.size(); ++index)
@@ -779,14 +1645,39 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
         imports.world->walls[index].y = wallState[index][1];
     }
     imports.world->sprites = std::move(spriteState);
+    /**
+     * @brief Handles restore collected count for this part of Duke3D.
+     * @param collectedPickupCount The collected pickup count value used by this operation.
+     * @return The restore collected count value.
+     */
     pickups.RestoreCollectedCount(collectedPickupCount);
+    /**
+     * @brief Handles restore save state for this part of Duke3D.
+     * @param actorState The actor state value used by this operation.
+     * @return The restore save state value.
+     */
     actors.RestoreSaveState(actorState);
+    /**
+     * @brief Handles restore save state for this part of Duke3D.
+     * @param motionState The motion state value used by this operation.
+     * @return The restore save state value.
+     */
     interactions.RestoreSaveState(motionState);
     if (!worldSimulation.RestoreSaveState(worldState))
         return Fail(error, "world simulation state does not match this map configuration");
     if (!worldObjects.RestoreSaveState(objectState))
         return Fail(error, "world object state does not match this map configuration");
+    /**
+     * @brief Handles restore variables for this part of Duke3D.
+     * @param variables The variables value used by this operation.
+     * @return The restore variables value.
+     */
     scripts.RestoreVariables(variables);
+    /**
+     * @brief Handles restore save state for this part of Duke3D.
+     * @param episodeState The episode state value used by this operation.
+     * @return The restore save state value.
+     */
     episode.RestoreSaveState(episodeState);
     if (imports.view) imports.view->SetCamera(imports.world->camera);
     if (error) error->clear();
