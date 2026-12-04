@@ -1,6 +1,6 @@
 # Duke3D sound effects and voice management
 
-> This file describes implementation details and tests. The current engine-level versus Duke3D game-level parity assessment is in [PARITY_STATUS.md](PARITY_STATUS.md). PR #43's sound-bank work is merged; the remaining game-level gaps are listed there.
+> This file describes implementation details and tests. Shared mixer status is in [ENGINE_PARITY.md](ENGINE_PARITY.md); Duke3D sound-trigger parity is in [GAME_MODULE_PARITY.md](GAME_MODULE_PARITY.md). PR #43's sound-bank work is merged.
 
 ## Current design
 
@@ -200,6 +200,5 @@ matched captures from the original executable.
 - Compare MIDI track selection, timing and timbre with the intended original
   music setup and an appropriately licensed General MIDI SoundFont.
 
-Source consultation is documented in
-[`DUKE3D_PARITY_AUDIT.md`](DUKE3D_PARITY_AUDIT.md). Original Duke3D source,
+Source consultation boundaries are documented in GAME_MODULE_PARITY.md and LICENSING.md. Original Duke3D source,
 CON scripts and commercial game assets are not copied into this implementation.

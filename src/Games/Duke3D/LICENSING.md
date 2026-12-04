@@ -87,8 +87,7 @@ or provide rights to redistribute proprietary game data. BUILD source in the
 archive points to a separate `BUILDLIC.TXT` which must be found and reviewed
 before adapting any Ken-authored code.
 
-See [`doc/DUKE3D_PARITY_AUDIT.md`](../../../doc/DUKE3D_PARITY_AUDIT.md)
-for the feature-by-feature matrix and remaining work.
+See [GAME_MODULE_PARITY.md](../../../doc/GAME_MODULE_PARITY.md) for the game-module status and remaining work.
 
 This file records the source checks made for this module. It is not a license
 grant or legal advice.

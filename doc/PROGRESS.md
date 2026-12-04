@@ -4,12 +4,12 @@ Last updated: 2026-12-04
 
 ## Current status and next task
 
-The authoritative engine-level and game-level parity assessment is [PARITY_STATUS.md](PARITY_STATUS.md). This file records the chronological implementation history; older entries below are snapshots and may contain superseded branch, PR or CI information.
+The current parity sources of truth are [ENGINE_PARITY.md](ENGINE_PARITY.md) and [GAME_MODULE_PARITY.md](GAME_MODULE_PARITY.md). This file is a chronological engineering log only; refresh GitHub for live branches, PRs and CI.
 
-- PR #43, Duke3D sound definitions and positional playback, was merged on 2026-12-04. Merge commit: ed4022a6c41267f3655c99bb44c82b9dd7dfc1f4.
-- PR #43 added the engine voice-limit API and Duke3D's scoped eight-voice default, plus sound-definition metadata, managed voice ownership, positional events and MUSICANDSFX activation. The subsystem remains Partial because complete original sound-trigger coverage and edition-matched audio comparisons are not finished.
-- The next implementation target remains the early Duke3D 1.0/1.1 shareware DMO reader in the engine-owned BuildDemoSystem. The supplied legacy DMO header is nine bytes; offset 4 is the episode index, not a version byte.
-- Keep engine work and game-module work separate. A shared engine capability does not automatically mean the corresponding game behavior is compatible.
+- PR #43 sound-bank work merged on 2026-12-04. Merge commit: ed4022a6c41267f3655c99bb44c82b9dd7dfc1f4.
+- Duke3D player physics Parts 1A–1E are merged. The remaining physics differences are summarized in GAME_MODULE_PARITY.md.
+- The engine-owned DMO service supports newer single-player streams; the next format task is the early shareware 1.0/1.1 DMO reader. The supplied legacy header is nine bytes; byte 4 is the episode index and the old input record is ten bytes.
+- Keep engine services in the engine and game behavior in the relevant module. Passing CI does not establish parity.
 
 ## PR #42 video showcase CI syntax regression — 2026-12-03
 
@@ -50,7 +50,7 @@ Last updated: 2026-12-03
 
 ## Historical handoff — superseded 2026-12-04
 
-The current engine/game parity scorecards and implementation priorities are maintained in [PARITY_STATUS.md](PARITY_STATUS.md). The detailed Duke3D task sequence and immediate DMO task remain in [DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md](DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md). Entries below this heading preserve earlier investigations and are chronological history, not a live status ledger.
+The two current scorecards are [ENGINE_PARITY.md](ENGINE_PARITY.md) for shared runtime work and [GAME_MODULE_PARITY.md](GAME_MODULE_PARITY.md) for game modules. The next Duke3D game task is listed in GAME_MODULE_PARITY.md. Entries below this heading preserve earlier investigations and are chronological history, not a live status ledger.
 
 ## Duke3D edition-aware parity follow-up — 2026-12-02
 
@@ -63,8 +63,8 @@ shareware mode. Synthetic smoke coverage includes both explicit registered
 and shareware configurations, and gameplay tests cover both menu paths.
 
 At the time of this 2026-12-02 entry, the screenshot and source checklist was
-recorded in DUKE3D_PARITY_AUDIT.md. On 2026-12-04 its competing status matrix
-was consolidated into [PARITY_STATUS.md](PARITY_STATUS.md). The current
+recorded in GAME_MODULE_PARITY.md. On 2026-12-04 its competing status matrix
+was consolidated into ENGINE_PARITY.md and GAME_MODULE_PARITY.md. The current
 engine/game scorecards live only in that consolidated document. The original
 source-reference and licensing boundary remain documented in
 src/Games/Duke3D/LICENSING.md. No 1:1 parity claim is made.
@@ -405,7 +405,7 @@ PR [#11 — Fix Duke3D weapon audio across game editions](https://github.com/Ric
 
 The branch must remain unmerged. The next task is to expose the underlying E1L1 initialization error, reproduce it, fix the actual cause without weakening the real-data integration test, and rerun all four Windows jobs on the new head.
 
-See [DUKE3D_SESSION_HANDOFF_2026-12-02.md](DUKE3D_SESSION_HANDOFF_2026-12-02.md) for source findings, PR file list, exact behavior and next actions.
+See [GAME_MODULE_PARITY.md](GAME_MODULE_PARITY.md) for source findings, PR file list, exact behavior and next actions.
 
 ## User-requested PR merge guideline — 2026-12-02
 
@@ -520,7 +520,7 @@ The user requested the remaining source-level parity gaps be addressed in a new 
 - Branch: fix/duke3d-source-parity-followup
 - Starting head: 04f778e3c11f8eeb7359a95ae6929c67cee12db5 (PR #22 menu parity head at branch creation)
 - Checkpoint head before docs: 5c89dea2d9be30b43c41c15d7f62b49e5bc03fd3
-- Primary checkpoint: doc/DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md
+- Primary checkpoint: doc/GAME_MODULE_PARITY.md
 
 Pushed changes so far:
 - Reverted five game manifest templates from API version 5 to 4 to match the observed SDK/loader contract. This remains subject to checking full API-v5 support.
@@ -536,7 +536,7 @@ CI evidence from PR #22:
 Important defects/unverified work recorded in the checkpoint:
 - Duke3DSettings::ToText() currently has an incorrectly escaped newline literal after the password field; fix before relying on settings persistence.
 - Password setup/change/unlock transitions need to match the original MENUES.C semantics and have dedicated tests; do not permit unverified password replacement.
-- The current module replay system still writes custom D3RP/.D3D, not native .DMO. Older DUKE3D_DEMO_PARITY_2026-12-02.md documentation claims a native engine DMO service, but no BuildDemoSystem exists in the inspected branch tree or search result. Treat those claims as stale until actual code is found.
+- Historical note from 2026-12-02: the branch inspected then wrote custom D3RP/.D3D and had no BuildDemoSystem. That finding was superseded by PR #23, which added the engine-owned DMO service and removed .D3D. The current limitations are summarized in ENGINE_PARITY.md and GAME_MODULE_PARITY.md.
 - Supplied sample DMO files have version byte 0 at offset 4; original v1.5 Atomic uses version 116, so establish which demo version the samples represent before using them as Atomic v1.5 fixtures.
 - Original ANMLIB source was inspected, but no LOGO.ANM decoder has been implemented.
 - Renderer detail/shadow/viewport/roll behavior remains approximate, not pixel-identical.
@@ -567,9 +567,9 @@ first-time setup, invalid/empty and wrong passwords, correct unlock, re-lock,
 password replacement and settings persistence. Wall-picture censoring and
 restoration are isolated in `Duke3DParentalLockSystem` with direct tests.
 
-Updated documentation: `DUKE3D_DEMO_PARITY_2026-12-02.md`,
-`DUKE3D_OPTIONS_PARITY_2026-12-02.md`, `DUKE3D_MENU_PARITY_2026-12-02.md`,
-`DUKE3D_MENU_IMPLEMENTATION.md` and `DUKE3D_PARITY_AUDIT.md`. The source
+Updated documentation: the engine/game status matrices and the relevant subsystem notes,
+`GAME_MODULE_PARITY.md`, `GAME_MODULE_PARITY.md`,
+`GAME_MODULE_PARITY.md` and `GAME_MODULE_PARITY.md`. The source
 checkpoint section in that handoff lists the implementation commit sequence
 and outstanding validation.
 
@@ -588,7 +588,7 @@ drawing for LOGO.ANM, and API 6 adds `BuildDemoSystem *demos` to
 `BuildGameImports`. A final audit found all five bundled game manifest
 templates still declaring API 5, which would cause the strict loader to reject
 those modules. Duke3D, KenBuild, KenBuild fixture, SampleGame and the example
-template are now API 6. The `src/ENGINE_GUIDE.md` ABI section and sample manifest
+template are now API 6. The `ENGINE_PARITY.md and ENGINE_ARCHITECTURE.md` ABI section and sample manifest
 were corrected. Rebuild all bundled modules and run the module smoke tests on
 the exact latest PR head before treating this compatibility correction as
 validated.
@@ -739,7 +739,7 @@ This was the historical handoff before Part 1B merged. Part 1C is now active
 on `parity/duke3d-player-physics-03-collision-geometry`; see the current entry
 below. Do not move to Part 1D before Part 1C is reviewed and validated.
 
-See `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` and the parity roadmap for the
+See `doc/GAME_MODULE_PARITY.md` and the parity roadmap for the
 source review, remaining gaps and per-part acceptance criteria.
 
 
