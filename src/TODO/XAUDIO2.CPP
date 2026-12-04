@@ -1,3 +1,7 @@
+/**
+ * @file XAUDIO2.CPP
+ * @brief Handles xaudio2 for the shared engine.
+ */
 // XAudio2.cpp
 //
 
@@ -47,6 +51,9 @@ typedef struct
     unsigned long Emu;
 } fx_blaster_config;
 
+/**
+ * @brief Lists the values used for fx_errors.
+ */
 enum FX_ERRORS
 {
     FX_Warning = -2,
@@ -60,6 +67,9 @@ enum FX_ERRORS
     FX_DPMI_Error
 };
 
+/**
+ * @brief Lists the values used for fx_blaster_types.
+ */
 enum fx_BLASTER_Types
 {
     fx_SB = 1,
@@ -81,6 +91,9 @@ typedef struct
 #define MUSIC_LoopSong ( 1 == 1 )
 #define MUSIC_PlayOnce ( !MUSIC_LoopSong )
 
+/**
+ * @brief Lists the values used for music_errors.
+ */
 enum MUSIC_ERRORS
 {
     MUSIC_Warning = -2,
@@ -132,6 +145,13 @@ static char g_musicTempPath[MAX_PATH] = { 0 };
 // Helpers
 // -----------------------------------------------------------------------------
 
+/**
+ * @brief Handles clampf for this part of the project.
+ * @param v The v value used by this operation.
+ * @param a The a value used by this operation.
+ * @param b The b value used by this operation.
+ * @return The clampf value.
+ */
 static float clampf(float v, float a, float b)
 {
     if (v < a) return a;
@@ -139,6 +159,13 @@ static float clampf(float v, float a, float b)
     return v;
 }
 
+/**
+ * @brief Handles clampi for this part of the project.
+ * @param v The v value used by this operation.
+ * @param a The a value used by this operation.
+ * @param b The b value used by this operation.
+ * @return The clampi value.
+ */
 static int clampi(int v, int a, int b)
 {
     if (v < a) return a;
@@ -146,26 +173,51 @@ static int clampi(int v, int a, int b)
     return v;
 }
 
+/**
+ * @brief Handles read_u32le for this part of the project.
+ * @param p The p value used by this operation.
+ * @return The read_u32le value.
+ */
 static uint32_t read_u32le(const unsigned char* p)
 {
     return ((uint32_t)p[0]) | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
+/**
+ * @brief Handles read_u16le for this part of the project.
+ * @param p The p value used by this operation.
+ * @return The read_u16le value.
+ */
 static uint16_t read_u16le(const unsigned char* p)
 {
     return (uint16_t)(((uint16_t)p[0]) | ((uint16_t)p[1] << 8));
 }
 
+/**
+ * @brief Handles read_u24le for this part of the project.
+ * @param p The p value used by this operation.
+ * @return The read_u24le value.
+ */
 static uint32_t read_u24le(const unsigned char* p)
 {
     return ((uint32_t)p[0]) | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16);
 }
 
+/**
+ * @brief Handles read_u16be for this part of the project.
+ * @param p The p value used by this operation.
+ * @return The read_u16be value.
+ */
 static uint16_t read_u16be(const unsigned char* p)
 {
     return (uint16_t)(((uint16_t)p[0] << 8) | (uint16_t)p[1]);
 }
 
+/**
+ * @brief Handles read_u32be for this part of the project.
+ * @param p The p value used by this operation.
+ * @return The read_u32be value.
+ */
 static uint32_t read_u32be(const unsigned char* p)
 {
     return ((uint32_t)p[0] << 24) |
@@ -174,16 +226,33 @@ static uint32_t read_u32be(const unsigned char* p)
         ((uint32_t)p[3]);
 }
 
+/**
+ * @brief Handles volume_to_float for this part of the project.
+ * @param v The v value used by this operation.
+ * @return The volume_to_float value.
+ */
 static float volume_to_float(int v)
 {
     return clampf((float)clampi(v, 0, 255) / 255.0f, 0.0f, 1.0f);
 }
 
+/**
+ * @brief Handles pitch_to_ratio for this part of the project.
+ * @param pitchoffset The pitchoffset value used by this operation.
+ * @return The pitch_to_ratio value.
+ */
 static float pitch_to_ratio(int pitchoffset)
 {
     return (float)pow(2.0, (double)pitchoffset / 1200.0);
 }
 
+/**
+ * @brief Handles make_pcm_format for this part of the project.
+ * @param fmt The fmt value used by this operation.
+ * @param channels The channels value used by this operation.
+ * @param bits The bits value used by this operation.
+ * @param rate The rate value used by this operation.
+ */
 static void make_pcm_format(WAVEFORMATEX* fmt, int channels, int bits, int rate)
 {
     memset(fmt, 0, sizeof(*fmt));
@@ -196,6 +265,11 @@ static void make_pcm_format(WAVEFORMATEX* fmt, int channels, int bits, int rate)
     fmt->cbSize = 0;
 }
 
+/**
+ * @brief Handles is_probably_riff_wav for this part of the project.
+ * @param ptr The ptr value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool is_probably_riff_wav(const char* ptr)
 {
     if (!ptr) return false;
@@ -203,12 +277,23 @@ static bool is_probably_riff_wav(const char* ptr)
     return memcmp(p, "RIFF", 4) == 0 && memcmp(p + 8, "WAVE", 4) == 0;
 }
 
+/**
+ * @brief Handles is_probably_voc for this part of the project.
+ * @param ptr The ptr value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool is_probably_voc(const char* ptr)
 {
     if (!ptr) return false;
     return memcmp(ptr, "Creative Voice File", 19) == 0;
 }
 
+/**
+ * @brief Handles music_get midi length safe for this part of the project.
+ * @param song The song value used by this operation.
+ * @param outLen The out len value used by this operation.
+ * @return The music_get midi length safe value.
+ */
 static int MUSIC_GetMidiLengthSafe(unsigned char* song, DWORD* outLen)
 {
     if (!song || !outLen)
@@ -259,12 +344,20 @@ static int MUSIC_GetMidiLengthSafe(unsigned char* song, DWORD* outLen)
         *outLen = midiLen;
         return 1;
     }
+    /**
+     * @brief Handles __except for this part of the project.
+     * @param EXCEPTION_EXECUTE_HANDLER The exception_execute_handler value used by this operation.
+     * @return The __except value.
+     */
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
         return 0;
     }
 }
 
+/**
+ * @brief Stores or manages the parsed sound data used by this part of the project.
+ */
 struct ParsedSound
 {
     WAVEFORMATEX fmt;
@@ -282,6 +375,12 @@ struct ParsedSound
     }
 };
 
+/**
+ * @brief Handles parse_wav for this part of the project.
+ * @param ptr The ptr value used by this operation.
+ * @param out The out value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool parse_wav(const char* ptr, ParsedSound& out)
 {
     if (!ptr || !is_probably_riff_wav(ptr)) return false;
@@ -294,6 +393,11 @@ static bool parse_wav(const char* ptr, ParsedSound& out)
     bool gotFmt = false;
     bool gotData = false;
     WAVEFORMATEX fmt;
+    /**
+     * @brief Handles memset for this part of the project.
+     * @param fmt The fmt value used by this operation.
+     * @return The memset value.
+     */
     memset(&fmt, 0, sizeof(fmt));
     const unsigned char* dataPtr = NULL;
     uint32_t dataSize = 0;
@@ -320,6 +424,11 @@ static bool parse_wav(const char* ptr, ParsedSound& out)
                 gotFmt = true;
             }
         }
+        /**
+         * @brief Handles if for this part of the project.
+         * @param id The id value used by this operation.
+         * @return The if value.
+         */
         else if (id == mmioFOURCC('d', 'a', 't', 'a'))
         {
             dataPtr = chunk;
@@ -337,10 +446,22 @@ static bool parse_wav(const char* ptr, ParsedSound& out)
     if (fmt.nBlockAlign == 0) return false;
 
     out.fmt = fmt;
+    /**
+     * @brief Handles assign for this part of the project.
+     * @param dataPtr The data ptr value used by this operation.
+     * @param dataSize The data size value used by this operation.
+     * @return The assign value.
+     */
     out.data.assign(dataPtr, dataPtr + dataSize);
     return true;
 }
 
+/**
+ * @brief Handles parse_voc for this part of the project.
+ * @param ptr The ptr value used by this operation.
+ * @param out The out value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool parse_voc(const char* ptr, ParsedSound& out)
 {
     if (!ptr || !is_probably_voc(ptr)) return false;
@@ -374,13 +495,34 @@ static bool parse_voc(const char* ptr, ParsedSound& out)
                     rate = 1000000 / (256 - timeConstant);
                     bits = 8;
                     channels = 1;
+                    /**
+                     * @brief Handles insert for this part of the project.
+                     * @param blockSize The block size value used by this operation.
+                     * @return The insert value.
+                     */
                     pcm.insert(pcm.end(), p + 2, p + blockSize);
                 }
             }
+            /**
+             * @brief Handles if for this part of the project.
+             * @param blockType The block type value used by this operation.
+             * @return The if value.
+             */
             else if (blockType == 2)
             {
+                /**
+                 * @brief Handles insert for this part of the project.
+                 * @param p The p value used by this operation.
+                 * @param blockSize The block size value used by this operation.
+                 * @return The insert value.
+                 */
                 pcm.insert(pcm.end(), p, p + blockSize);
             }
+            /**
+             * @brief Handles if for this part of the project.
+             * @param blockType The block type value used by this operation.
+             * @return The if value.
+             */
             else if (blockType == 8)
             {
                 if (blockSize >= 4)
@@ -396,6 +538,11 @@ static bool parse_voc(const char* ptr, ParsedSound& out)
                     }
                 }
             }
+            /**
+             * @brief Handles if for this part of the project.
+             * @param blockType The block type value used by this operation.
+             * @return The if value.
+             */
             else if (blockType == 9)
             {
                 if (blockSize >= 12)
@@ -406,6 +553,11 @@ static bool parse_voc(const char* ptr, ParsedSound& out)
                     uint16_t format = read_u16le(p + 6);
                     if (format == 0 && (bits == 8 || bits == 16) && (channels == 1 || channels == 2))
                     {
+                        /**
+                         * @brief Handles insert for this part of the project.
+                         * @param blockSize The block size value used by this operation.
+                         * @return The insert value.
+                         */
                         pcm.insert(pcm.end(), p + 12, p + blockSize);
                     }
                 }
@@ -417,11 +569,27 @@ static bool parse_voc(const char* ptr, ParsedSound& out)
 
 
     if (pcm.empty()) return false;
+    /**
+     * @brief Handles make_pcm_format for this part of the project.
+     * @param fmt The fmt value used by this operation.
+     * @param channels The channels value used by this operation.
+     * @param bits The bits value used by this operation.
+     * @param rate The rate value used by this operation.
+     * @return The make_pcm_format value.
+     */
     make_pcm_format(&out.fmt, channels, bits, rate);
+    /**
+     * @brief Handles swap for this part of the project.
+     * @param pcm The pcm value used by this operation.
+     * @return The swap value.
+     */
     out.data.swap(pcm);
     return true;
 }
 
+/**
+ * @brief Stores or manages the duke voice callback data used by this part of the project.
+ */
 class DukeVoiceCallback : public IXAudio2VoiceCallback
 {
 public:
@@ -441,6 +609,9 @@ public:
     STDMETHOD_(void, OnVoiceError)(void*, HRESULT) {}
 };
 
+/**
+ * @brief Stores or manages the fx voice data used by this part of the project.
+ */
 struct FxVoice
 {
     int handle;
@@ -478,6 +649,11 @@ struct FxVoice
 
 static std::vector<FxVoice*> g_voices;
 
+/**
+ * @brief Handles find_voice_locked for this part of the project.
+ * @param handle The handle value used by this operation.
+ * @return Pointer to the requested object, or nullptr when unavailable.
+ */
 static FxVoice* find_voice_locked(int handle)
 {
     for (size_t i = 0; i < g_voices.size(); ++i)
@@ -488,19 +664,41 @@ static FxVoice* find_voice_locked(int handle)
     return NULL;
 }
 
+/**
+ * @brief Handles destroy_voice for this part of the project.
+ * @param v The v value used by this operation.
+ * @param callCallback The call callback value used by this operation.
+ */
 static void destroy_voice(FxVoice* v, int callCallback)
 {
     if (!v) return;
 
     if (v->voice)
     {
+        /**
+         * @brief Stops the current action and clears its active state.
+         * @return The stop value.
+         */
         v->voice->Stop(0);
+        /**
+         * @brief Handles flush source buffers for this part of the project.
+         * @return The flush source buffers value.
+         */
         v->voice->FlushSourceBuffers();
+        /**
+         * @brief Handles destroy voice for this part of the project.
+         * @return The destroy voice value.
+         */
         v->voice->DestroyVoice();
         v->voice = NULL;
     }
 
     if (callCallback && g_fxCallback)
+        /**
+         * @brief Handles g_fx callback for this part of the project.
+         * @param callbackval The callbackval value used by this operation.
+         * @return The g_fx callback value.
+         */
         g_fxCallback(v->callbackval);
 
     if (v->callback)
@@ -512,6 +710,9 @@ static void destroy_voice(FxVoice* v, int callCallback)
     delete v;
 }
 
+/**
+ * @brief Handles cleanup_finished_locked for this part of the project.
+ */
 static void cleanup_finished_locked()
 {
     for (size_t i = 0; i < g_voices.size(); )
@@ -520,10 +721,19 @@ static void cleanup_finished_locked()
         if (v && v->finished)
         {
             if (g_fxCallback)
+                /**
+                 * @brief Handles g_fx callback for this part of the project.
+                 * @param callbackval The callbackval value used by this operation.
+                 * @return The g_fx callback value.
+                 */
                 g_fxCallback(v->callbackval);
 
             if (v->voice)
             {
+                /**
+                 * @brief Handles destroy voice for this part of the project.
+                 * @return The destroy voice value.
+                 */
                 v->voice->DestroyVoice();
                 v->voice = NULL;
             }
@@ -532,6 +742,11 @@ static void cleanup_finished_locked()
                 delete v->callback;
 
             delete v;
+            /**
+             * @brief Handles erase for this part of the project.
+             * @param i The i value used by this operation.
+             * @return The erase value.
+             */
             g_voices.erase(g_voices.begin() + i);
         }
         else
@@ -543,12 +758,21 @@ static void cleanup_finished_locked()
 
 void DukeVoiceCallback::OnStreamEnd()
 {
+    /**
+     * @brief Handles lock for this part of the project.
+     * @param g_fxMutex The g_fx mutex value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(g_fxMutex);
     FxVoice* v = find_voice_locked(handle);
     if (v)
         v->finished = 1;
 }
 
+/**
+ * @brief Handles apply_voice_matrix_locked for this part of the project.
+ * @param v The v value used by this operation.
+ */
 static void apply_voice_matrix_locked(FxVoice* v)
 {
     if (!v || !v->voice || !g_masterVoice) return;
@@ -571,8 +795,19 @@ static void apply_voice_matrix_locked(FxVoice* v)
     if (v->fmt.nChannels == 1)
     {
         float matrix[2] = { left, right };
+        /**
+         * @brief Sets the output matrix to the value supplied by the caller.
+         * @param g_masterVoice The g_master voice value used by this operation.
+         * @param matrix The matrix value used by this operation.
+         * @return The set output matrix value.
+         */
         v->voice->SetOutputMatrix(g_masterVoice, 1, 2, matrix);
     }
+    /**
+     * @brief Handles if for this part of the project.
+     * @param nChannels The n channels value used by this operation.
+     * @return The if value.
+     */
     else if (v->fmt.nChannels == 2)
     {
         float matrix[4] =
@@ -580,12 +815,27 @@ static void apply_voice_matrix_locked(FxVoice* v)
             left, 0.0f,
             0.0f, right
         };
+        /**
+         * @brief Sets the output matrix to the value supplied by the caller.
+         * @param g_masterVoice The g_master voice value used by this operation.
+         * @param matrix The matrix value used by this operation.
+         * @return The set output matrix value.
+         */
         v->voice->SetOutputMatrix(g_masterVoice, 2, 2, matrix);
     }
 }
 
+/**
+ * @brief Handles steal_or_check_voice_locked for this part of the project.
+ * @param priority The priority value used by this operation.
+ * @return The steal_or_check_voice_locked value.
+ */
 static int steal_or_check_voice_locked(int priority)
 {
+    /**
+     * @brief Handles cleanup_finished_locked for this part of the project.
+     * @return The cleanup_finished_locked value.
+     */
     cleanup_finished_locked();
 
     if ((int)g_voices.size() < g_fxMaxVoices)
@@ -606,7 +856,17 @@ static int steal_or_check_voice_locked(int priority)
         {
             if (g_voices[i]->handle == oldHandle)
             {
+                /**
+                 * @brief Handles destroy_voice for this part of the project.
+                 * @param g_voices The g_voices value used by this operation.
+                 * @return The destroy_voice value.
+                 */
                 destroy_voice(g_voices[i], 1);
+                /**
+                 * @brief Handles erase for this part of the project.
+                 * @param i The i value used by this operation.
+                 * @return The erase value.
+                 */
                 g_voices.erase(g_voices.begin() + i);
                 break;
             }
@@ -617,11 +877,27 @@ static int steal_or_check_voice_locked(int priority)
     return 0;
 }
 
+/**
+ * @brief Handles submit_sound for this part of the project.
+ * @param snd The snd value used by this operation.
+ * @param pitchoffset The pitchoffset value used by this operation.
+ * @param vol The vol value used by this operation.
+ * @param left The left value used by this operation.
+ * @param right The right value used by this operation.
+ * @param priority The priority value used by this operation.
+ * @param callbackval The callbackval value used by this operation.
+ * @return The submit_sound value.
+ */
 static int submit_sound(const ParsedSound& snd, int pitchoffset, int vol, int left, int right, int priority, unsigned long callbackval)
 {
     if (!g_fxInitialized || !g_xaudio)
         return FX_Error;
 
+    /**
+     * @brief Handles lock for this part of the project.
+     * @param g_fxMutex The g_fx mutex value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(g_fxMutex);
 
     if (!steal_or_check_voice_locked(priority))
@@ -652,6 +928,11 @@ static int submit_sound(const ParsedSound& snd, int pitchoffset, int vol, int le
     }
 
     XAUDIO2_BUFFER buf;
+    /**
+     * @brief Handles memset for this part of the project.
+     * @param buf The buf value used by this operation.
+     * @return The memset value.
+     */
     memset(&buf, 0, sizeof(buf));
     buf.AudioBytes = (UINT32)v->data.size();
     buf.pAudioData = v->data.data();
@@ -671,6 +952,10 @@ static int submit_sound(const ParsedSound& snd, int pitchoffset, int vol, int le
     hr = v->voice->SubmitSourceBuffer(&buf);
     if (FAILED(hr))
     {
+        /**
+         * @brief Handles destroy voice for this part of the project.
+         * @return The destroy voice value.
+         */
         v->voice->DestroyVoice();
         delete v->callback;
         delete v;
@@ -680,13 +965,27 @@ static int submit_sound(const ParsedSound& snd, int pitchoffset, int vol, int le
 
     float ratio = pitch_to_ratio(pitchoffset);
     ratio = clampf(ratio, XAUDIO2_MIN_FREQ_RATIO, XAUDIO2_MAX_FREQ_RATIO);
+    /**
+     * @brief Sets the frequency ratio to the value supplied by the caller.
+     * @param ratio The ratio value used by this operation.
+     * @return The set frequency ratio value.
+     */
     v->voice->SetFrequencyRatio(ratio);
 
+    /**
+     * @brief Handles apply_voice_matrix_locked for this part of the project.
+     * @param v The v value used by this operation.
+     * @return The apply_voice_matrix_locked value.
+     */
     apply_voice_matrix_locked(v);
 
     hr = v->voice->Start(0);
     if (FAILED(hr))
     {
+        /**
+         * @brief Handles destroy voice for this part of the project.
+         * @return The destroy voice value.
+         */
         v->voice->DestroyVoice();
         delete v->callback;
         delete v;
@@ -695,10 +994,23 @@ static int submit_sound(const ParsedSound& snd, int pitchoffset, int vol, int le
     }
 
     v->active = 1;
+    /**
+     * @brief Handles push_back for this part of the project.
+     * @param v The v value used by this operation.
+     * @return The push_back value.
+     */
     g_voices.push_back(v);
     return v->handle;
 }
 
+/**
+ * @brief Handles pan_from_3d for this part of the project.
+ * @param angle Direction in Build's angle units.
+ * @param distance The distance value used by this operation.
+ * @param vol The vol value used by this operation.
+ * @param left The left value used by this operation.
+ * @param right The right value used by this operation.
+ */
 static void pan_from_3d(int angle, int distance, int* vol, int* left, int* right)
 {
     distance = clampi(distance, 0, 255);
@@ -727,48 +1039,120 @@ static void pan_from_3d(int angle, int distance, int* vol, int* left, int* right
 // or FX_SoundActive(). Call FX_Update() once per frame if you want, but the
 // thread started by FX_Init() also calls it automatically.
 
+/**
+ * @brief Handles fx_update for this part of the project.
+ */
 void FX_Update(void)
 {
     if (!g_fxInitialized)
         return;
 
+    /**
+     * @brief Handles lock for this part of the project.
+     * @param g_fxMutex The g_fx mutex value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(g_fxMutex);
+    /**
+     * @brief Handles cleanup_finished_locked for this part of the project.
+     * @return The cleanup_finished_locked value.
+     */
     cleanup_finished_locked();
 }
 
+/**
+ * @brief Handles fx_sound thread proc for this part of the project.
+ * @param LPVOID The lpvoid value used by this operation.
+ * @return The fx_sound thread proc value.
+ */
 static DWORD WINAPI FX_SoundThreadProc(LPVOID)
 {
+    /**
+     * @brief Handles co initialize ex for this part of the project.
+     * @param NULL The null value used by this operation.
+     * @param COINIT_MULTITHREADED The coinit_multithreaded value used by this operation.
+     * @return The co initialize ex value.
+     */
     CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_fxThreadRunning The g_fx thread running value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_fxThreadRunning, 1);
 
     while (InterlockedCompareExchange(&g_fxThreadQuit, 0, 0) == 0)
     {
+        /**
+         * @brief Handles fx_update for this part of the project.
+         * @return The fx_update value.
+         */
         FX_Update();
+        /**
+         * @brief Handles sleep for this part of the project.
+         * @return The sleep value.
+         */
         Sleep(10);
     }
 
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_fxThreadRunning The g_fx thread running value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_fxThreadRunning, 0);
+    /**
+     * @brief Handles co uninitialize for this part of the project.
+     * @return The co uninitialize value.
+     */
     CoUninitialize();
     return 0;
 }
 
+/**
+ * @brief Handles fx_start sound thread for this part of the project.
+ */
 static void FX_StartSoundThread(void)
 {
     if (g_fxThread)
         return;
 
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_fxThreadQuit The g_fx thread quit value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_fxThreadQuit, 0);
     g_fxThread = CreateThread(NULL, 0, FX_SoundThreadProc, NULL, 0, NULL);
 }
 
+/**
+ * @brief Handles fx_stop sound thread for this part of the project.
+ */
 static void FX_StopSoundThread(void)
 {
     HANDLE h = g_fxThread;
     if (!h)
         return;
 
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_fxThreadQuit The g_fx thread quit value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_fxThreadQuit, 1);
+    /**
+     * @brief Handles wait for single object for this part of the project.
+     * @param h The h value used by this operation.
+     * @param INFINITE The infinite value used by this operation.
+     * @return The wait for single object value.
+     */
     WaitForSingleObject(h, INFINITE);
+    /**
+     * @brief Handles close handle for this part of the project.
+     * @param h The h value used by this operation.
+     * @return The close handle value.
+     */
     CloseHandle(h);
     g_fxThread = NULL;
 }
@@ -777,23 +1161,74 @@ static void FX_StopSoundThread(void)
 // FX API
 // -----------------------------------------------------------------------------
 
+/**
+ * @brief Handles fx_error string for this part of the project.
+ * @param ErrorNumber The error number value used by this operation.
+ * @return Pointer to the requested object, or nullptr when unavailable.
+ */
 char* FX_ErrorString(int ErrorNumber)
 {
     switch (ErrorNumber)
     {
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case FX_Warning: return (char*)"FX warning";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case FX_Error: return (char*)"FX error";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case FX_Ok: return (char*)"FX ok";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case FX_ASSVersion: return (char*)"FX ASS version mismatch";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case FX_BlasterError: return (char*)"FX Sound Blaster config error";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case FX_SoundCardError: return (char*)"FX sound card error";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case FX_InvalidCard: return (char*)"FX invalid card";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case FX_MultiVocError: return (char*)"FX MultiVoc/XAudio2 error";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case FX_DPMI_Error: return (char*)"FX DPMI error";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     default: return (char*)"FX unknown error";
     }
 }
 
+/**
+ * @brief Handles fx_setup card for this part of the project.
+ * @param SoundCard The sound card value used by this operation.
+ * @param device The device value used by this operation.
+ * @return The fx_setup card value.
+ */
 int FX_SetupCard(int SoundCard, fx_device* device)
 {
     (void)SoundCard;
@@ -806,6 +1241,11 @@ int FX_SetupCard(int SoundCard, fx_device* device)
     return FX_Ok;
 }
 
+/**
+ * @brief Handles fx_get blaster settings for this part of the project.
+ * @param blaster The blaster value used by this operation.
+ * @return The fx_get blaster settings value.
+ */
 int FX_GetBlasterSettings(fx_blaster_config* blaster)
 {
     if (blaster)
@@ -821,6 +1261,14 @@ int FX_GetBlasterSettings(fx_blaster_config* blaster)
     return FX_Ok;
 }
 
+/**
+ * @brief Handles fx_setup sound blaster for this part of the project.
+ * @param blaster The blaster value used by this operation.
+ * @param MaxVoices The max voices value used by this operation.
+ * @param MaxSampleBits The max sample bits value used by this operation.
+ * @param MaxChannels The max channels value used by this operation.
+ * @return The fx_setup sound blaster value.
+ */
 int FX_SetupSoundBlaster(fx_blaster_config blaster, int* MaxVoices, int* MaxSampleBits, int* MaxChannels)
 {
     (void)blaster;
@@ -830,6 +1278,15 @@ int FX_SetupSoundBlaster(fx_blaster_config blaster, int* MaxVoices, int* MaxSamp
     return FX_Ok;
 }
 
+/**
+ * @brief Handles fx_init for this part of the project.
+ * @param SoundCard The sound card value used by this operation.
+ * @param numvoices The numvoices value used by this operation.
+ * @param numchannels The numchannels value used by this operation.
+ * @param samplebits The samplebits value used by this operation.
+ * @param mixrate The mixrate value used by this operation.
+ * @return The fx_init value.
+ */
 int FX_Init(int SoundCard, int numvoices, int numchannels, int samplebits, unsigned mixrate)
 {
     (void)SoundCard;
@@ -852,6 +1309,10 @@ int FX_Init(int SoundCard, int numvoices, int numchannels, int samplebits, unsig
     hr = g_xaudio->CreateMasteringVoice(&g_masterVoice, 2, mixrate ? mixrate : XAUDIO2_DEFAULT_SAMPLERATE);
     if (FAILED(hr))
     {
+        /**
+         * @brief Handles release for this part of the project.
+         * @return The release value.
+         */
         g_xaudio->Release();
         g_xaudio = NULL;
         g_fxError = FX_SoundCardError;
@@ -861,8 +1322,16 @@ int FX_Init(int SoundCard, int numvoices, int numchannels, int samplebits, unsig
     hr = g_xaudio->StartEngine();
     if (FAILED(hr))
     {
+        /**
+         * @brief Handles destroy voice for this part of the project.
+         * @return The destroy voice value.
+         */
         g_masterVoice->DestroyVoice();
         g_masterVoice = NULL;
+        /**
+         * @brief Handles release for this part of the project.
+         * @return The release value.
+         */
         g_xaudio->Release();
         g_xaudio = NULL;
         g_fxError = FX_SoundCardError;
@@ -874,30 +1343,68 @@ int FX_Init(int SoundCard, int numvoices, int numchannels, int samplebits, unsig
     g_fxInitialized = 1;
     g_fxError = FX_Ok;
 
+    /**
+     * @brief Handles fx_start sound thread for this part of the project.
+     * @return The fx_start sound thread value.
+     */
     FX_StartSoundThread();
 
     return FX_Ok;
 }
 
+/**
+ * @brief Handles fx_shutdown for this part of the project.
+ * @return The fx_shutdown value.
+ */
 int FX_Shutdown(void)
 {
+    /**
+     * @brief Handles fx_stop sound thread for this part of the project.
+     * @return The fx_stop sound thread value.
+     */
     FX_StopSoundThread();
 
+    /**
+     * @brief Handles lock for this part of the project.
+     * @param g_fxMutex The g_fx mutex value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(g_fxMutex);
 
     for (size_t i = 0; i < g_voices.size(); ++i)
+        /**
+         * @brief Handles destroy_voice for this part of the project.
+         * @param g_voices The g_voices value used by this operation.
+         * @return The destroy_voice value.
+         */
         destroy_voice(g_voices[i], 0);
+    /**
+     * @brief Handles clear for this part of the project.
+     * @return The clear value.
+     */
     g_voices.clear();
 
     if (g_masterVoice)
     {
+        /**
+         * @brief Handles destroy voice for this part of the project.
+         * @return The destroy voice value.
+         */
         g_masterVoice->DestroyVoice();
         g_masterVoice = NULL;
     }
 
     if (g_xaudio)
     {
+        /**
+         * @brief Handles stop engine for this part of the project.
+         * @return The stop engine value.
+         */
         g_xaudio->StopEngine();
+        /**
+         * @brief Handles release for this part of the project.
+         * @return The release value.
+         */
         g_xaudio->Release();
         g_xaudio = NULL;
     }
@@ -912,95 +1419,220 @@ int FX_SetCallBack(void (*function)(unsigned long))
     return FX_Ok;
 }
 
+/**
+ * @brief Handles fx_set volume for this part of the project.
+ * @param volume The volume value used by this operation.
+ */
 void FX_SetVolume(int volume)
 {
+    /**
+     * @brief Handles lock for this part of the project.
+     * @param g_fxMutex The g_fx mutex value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(g_fxMutex);
     g_fxVolume = clampi(volume, 0, 255);
     for (size_t i = 0; i < g_voices.size(); ++i)
+        /**
+         * @brief Handles apply_voice_matrix_locked for this part of the project.
+         * @param g_voices The g_voices value used by this operation.
+         * @return The apply_voice_matrix_locked value.
+         */
         apply_voice_matrix_locked(g_voices[i]);
 }
 
+/**
+ * @brief Handles fx_get volume for this part of the project.
+ * @return The fx_get volume value.
+ */
 int FX_GetVolume(void)
 {
     return g_fxVolume;
 }
 
+/**
+ * @brief Handles fx_set reverse stereo for this part of the project.
+ * @param setting The setting value used by this operation.
+ */
 void FX_SetReverseStereo(int setting)
 {
+    /**
+     * @brief Handles lock for this part of the project.
+     * @param g_fxMutex The g_fx mutex value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(g_fxMutex);
     g_fxReverseStereo = setting ? 1 : 0;
     for (size_t i = 0; i < g_voices.size(); ++i)
+        /**
+         * @brief Handles apply_voice_matrix_locked for this part of the project.
+         * @param g_voices The g_voices value used by this operation.
+         * @return The apply_voice_matrix_locked value.
+         */
         apply_voice_matrix_locked(g_voices[i]);
 }
 
+/**
+ * @brief Handles fx_get reverse stereo for this part of the project.
+ * @return The fx_get reverse stereo value.
+ */
 int FX_GetReverseStereo(void)
 {
     return g_fxReverseStereo;
 }
 
+/**
+ * @brief Handles fx_set reverb for this part of the project.
+ * @param reverb The reverb value used by this operation.
+ */
 void FX_SetReverb(int reverb)
 {
     g_fxReverb = reverb;
 }
 
+/**
+ * @brief Handles fx_set fast reverb for this part of the project.
+ * @param reverb The reverb value used by this operation.
+ */
 void FX_SetFastReverb(int reverb)
 {
     g_fxReverb = reverb;
 }
 
+/**
+ * @brief Handles fx_get max reverb delay for this part of the project.
+ * @return The fx_get max reverb delay value.
+ */
 int FX_GetMaxReverbDelay(void)
 {
     return 255;
 }
 
+/**
+ * @brief Handles fx_get reverb delay for this part of the project.
+ * @return The fx_get reverb delay value.
+ */
 int FX_GetReverbDelay(void)
 {
     return g_fxReverbDelay;
 }
 
+/**
+ * @brief Handles fx_set reverb delay for this part of the project.
+ * @param delay The delay value used by this operation.
+ */
 void FX_SetReverbDelay(int delay)
 {
     g_fxReverbDelay = clampi(delay, 0, 255);
 }
 
+/**
+ * @brief Handles fx_voice available for this part of the project.
+ * @param priority The priority value used by this operation.
+ * @return The fx_voice available value.
+ */
 int FX_VoiceAvailable(int priority)
 {
+    /**
+     * @brief Handles lock for this part of the project.
+     * @param g_fxMutex The g_fx mutex value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(g_fxMutex);
     return steal_or_check_voice_locked(priority);
 }
 
+/**
+ * @brief Handles fx_set pan for this part of the project.
+ * @param handle The handle value used by this operation.
+ * @param vol The vol value used by this operation.
+ * @param left The left value used by this operation.
+ * @param right The right value used by this operation.
+ * @return The fx_set pan value.
+ */
 int FX_SetPan(int handle, int vol, int left, int right)
 {
+    /**
+     * @brief Handles lock for this part of the project.
+     * @param g_fxMutex The g_fx mutex value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(g_fxMutex);
     FxVoice* v = find_voice_locked(handle);
     if (!v) return FX_Error;
     v->vol = clampi(vol, 0, 255);
     v->left = clampi(left, 0, 255);
     v->right = clampi(right, 0, 255);
+    /**
+     * @brief Handles apply_voice_matrix_locked for this part of the project.
+     * @param v The v value used by this operation.
+     * @return The apply_voice_matrix_locked value.
+     */
     apply_voice_matrix_locked(v);
     return FX_Ok;
 }
 
+/**
+ * @brief Handles fx_set pitch for this part of the project.
+ * @param handle The handle value used by this operation.
+ * @param pitchoffset The pitchoffset value used by this operation.
+ * @return The fx_set pitch value.
+ */
 int FX_SetPitch(int handle, int pitchoffset)
 {
+    /**
+     * @brief Handles lock for this part of the project.
+     * @param g_fxMutex The g_fx mutex value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(g_fxMutex);
     FxVoice* v = find_voice_locked(handle);
     if (!v || !v->voice) return FX_Error;
     v->pitchoffset = pitchoffset;
+    /**
+     * @brief Sets the frequency ratio to the value supplied by the caller.
+     * @return The set frequency ratio value.
+     */
     v->voice->SetFrequencyRatio(clampf(pitch_to_ratio(pitchoffset), XAUDIO2_MIN_FREQ_RATIO, XAUDIO2_MAX_FREQ_RATIO));
     return FX_Ok;
 }
 
+/**
+ * @brief Handles fx_set frequency for this part of the project.
+ * @param handle The handle value used by this operation.
+ * @param frequency The frequency value used by this operation.
+ * @return The fx_set frequency value.
+ */
 int FX_SetFrequency(int handle, int frequency)
 {
+    /**
+     * @brief Handles lock for this part of the project.
+     * @param g_fxMutex The g_fx mutex value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(g_fxMutex);
     FxVoice* v = find_voice_locked(handle);
     if (!v || !v->voice || frequency <= 0) return FX_Error;
     float ratio = (float)frequency / v->baseFrequency;
+    /**
+     * @brief Sets the frequency ratio to the value supplied by the caller.
+     * @return The set frequency ratio value.
+     */
     v->voice->SetFrequencyRatio(clampf(ratio, XAUDIO2_MIN_FREQ_RATIO, XAUDIO2_MAX_FREQ_RATIO));
     return FX_Ok;
 }
 
+/**
+ * @brief Handles fx_play wav for this part of the project.
+ * @param ptr The ptr value used by this operation.
+ * @param pitchoffset The pitchoffset value used by this operation.
+ * @param vol The vol value used by this operation.
+ * @param left The left value used by this operation.
+ * @param right The right value used by this operation.
+ * @param priority The priority value used by this operation.
+ * @param callbackval The callbackval value used by this operation.
+ * @return The fx_play wav value.
+ */
 int FX_PlayWAV(char* ptr, int pitchoffset, int vol, int left, int right, int priority, unsigned long callbackval)
 {
     ParsedSound snd;
@@ -1008,6 +1640,19 @@ int FX_PlayWAV(char* ptr, int pitchoffset, int vol, int left, int right, int pri
     return submit_sound(snd, pitchoffset, vol, left, right, priority, callbackval);
 }
 
+/**
+ * @brief Handles fx_play looped wav for this part of the project.
+ * @param ptr The ptr value used by this operation.
+ * @param loopstart The loopstart value used by this operation.
+ * @param loopend The loopend value used by this operation.
+ * @param pitchoffset The pitchoffset value used by this operation.
+ * @param vol The vol value used by this operation.
+ * @param left The left value used by this operation.
+ * @param right The right value used by this operation.
+ * @param priority The priority value used by this operation.
+ * @param callbackval The callbackval value used by this operation.
+ * @return The fx_play looped wav value.
+ */
 int FX_PlayLoopedWAV(char* ptr, long loopstart, long loopend, int pitchoffset, int vol, int left, int right, int priority, unsigned long callbackval)
 {
     ParsedSound snd;
@@ -1022,6 +1667,17 @@ int FX_PlayLoopedWAV(char* ptr, long loopstart, long loopend, int pitchoffset, i
     return submit_sound(snd, pitchoffset, vol, left, right, priority, callbackval);
 }
 
+/**
+ * @brief Handles fx_play voc for this part of the project.
+ * @param ptr The ptr value used by this operation.
+ * @param pitchoffset The pitchoffset value used by this operation.
+ * @param vol The vol value used by this operation.
+ * @param left The left value used by this operation.
+ * @param right The right value used by this operation.
+ * @param priority The priority value used by this operation.
+ * @param callbackval The callbackval value used by this operation.
+ * @return The fx_play voc value.
+ */
 int FX_PlayVOC(char* ptr, int pitchoffset, int vol, int left, int right, int priority, unsigned long callbackval)
 {
     ParsedSound snd;
@@ -1029,6 +1685,19 @@ int FX_PlayVOC(char* ptr, int pitchoffset, int vol, int left, int right, int pri
     return submit_sound(snd, pitchoffset, vol, left, right, priority, callbackval);
 }
 
+/**
+ * @brief Handles fx_play looped voc for this part of the project.
+ * @param ptr The ptr value used by this operation.
+ * @param loopstart The loopstart value used by this operation.
+ * @param loopend The loopend value used by this operation.
+ * @param pitchoffset The pitchoffset value used by this operation.
+ * @param vol The vol value used by this operation.
+ * @param left The left value used by this operation.
+ * @param right The right value used by this operation.
+ * @param priority The priority value used by this operation.
+ * @param callbackval The callbackval value used by this operation.
+ * @return The fx_play looped voc value.
+ */
 int FX_PlayLoopedVOC(char* ptr, long loopstart, long loopend, int pitchoffset, int vol, int left, int right, int priority, unsigned long callbackval)
 {
     ParsedSound snd;
@@ -1043,37 +1712,125 @@ int FX_PlayLoopedVOC(char* ptr, long loopstart, long loopend, int pitchoffset, i
     return submit_sound(snd, pitchoffset, vol, left, right, priority, callbackval);
 }
 
+/**
+ * @brief Handles fx_play voc3 d for this part of the project.
+ * @param ptr The ptr value used by this operation.
+ * @param pitchoffset The pitchoffset value used by this operation.
+ * @param angle Direction in Build's angle units.
+ * @param distance The distance value used by this operation.
+ * @param priority The priority value used by this operation.
+ * @param callbackval The callbackval value used by this operation.
+ * @return The fx_play voc3 d value.
+ */
 int FX_PlayVOC3D(char* ptr, int pitchoffset, int angle, int distance, int priority, unsigned long callbackval)
 {
     int vol, left, right;
+    /**
+     * @brief Handles pan_from_3d for this part of the project.
+     * @param angle Direction in Build's angle units.
+     * @param distance The distance value used by this operation.
+     * @param vol The vol value used by this operation.
+     * @param left The left value used by this operation.
+     * @param right The right value used by this operation.
+     * @return The pan_from_3d value.
+     */
     pan_from_3d(angle, distance, &vol, &left, &right);
     return FX_PlayVOC(ptr, pitchoffset, vol, left, right, priority, callbackval);
 }
 
+/**
+ * @brief Handles fx_play wav3 d for this part of the project.
+ * @param ptr The ptr value used by this operation.
+ * @param pitchoffset The pitchoffset value used by this operation.
+ * @param angle Direction in Build's angle units.
+ * @param distance The distance value used by this operation.
+ * @param priority The priority value used by this operation.
+ * @param callbackval The callbackval value used by this operation.
+ * @return The fx_play wav3 d value.
+ */
 int FX_PlayWAV3D(char* ptr, int pitchoffset, int angle, int distance, int priority, unsigned long callbackval)
 {
     int vol, left, right;
+    /**
+     * @brief Handles pan_from_3d for this part of the project.
+     * @param angle Direction in Build's angle units.
+     * @param distance The distance value used by this operation.
+     * @param vol The vol value used by this operation.
+     * @param left The left value used by this operation.
+     * @param right The right value used by this operation.
+     * @return The pan_from_3d value.
+     */
     pan_from_3d(angle, distance, &vol, &left, &right);
     return FX_PlayWAV(ptr, pitchoffset, vol, left, right, priority, callbackval);
 }
 
+/**
+ * @brief Handles fx_play raw for this part of the project.
+ * @param ptr The ptr value used by this operation.
+ * @param length The length value used by this operation.
+ * @param rate The rate value used by this operation.
+ * @param pitchoffset The pitchoffset value used by this operation.
+ * @param vol The vol value used by this operation.
+ * @param left The left value used by this operation.
+ * @param right The right value used by this operation.
+ * @param priority The priority value used by this operation.
+ * @param callbackval The callbackval value used by this operation.
+ * @return The fx_play raw value.
+ */
 int FX_PlayRaw(char* ptr, unsigned long length, unsigned rate, int pitchoffset, int vol, int left, int right, int priority, unsigned long callbackval)
 {
     if (!ptr || length == 0) return FX_Error;
 
     ParsedSound snd;
+    /**
+     * @brief Handles make_pcm_format for this part of the project.
+     * @param fmt The fmt value used by this operation.
+     * @return The make_pcm_format value.
+     */
     make_pcm_format(&snd.fmt, 1, 8, rate ? rate : 11025);
+    /**
+     * @brief Handles assign for this part of the project.
+     * @param ptr The ptr value used by this operation.
+     * @param length The length value used by this operation.
+     * @return The assign value.
+     */
     snd.data.assign((unsigned char*)ptr, (unsigned char*)ptr + length);
 
     return submit_sound(snd, pitchoffset, vol, left, right, priority, callbackval);
 }
 
+/**
+ * @brief Handles fx_play looped raw for this part of the project.
+ * @param ptr The ptr value used by this operation.
+ * @param length The length value used by this operation.
+ * @param loopstart The loopstart value used by this operation.
+ * @param loopend The loopend value used by this operation.
+ * @param rate The rate value used by this operation.
+ * @param pitchoffset The pitchoffset value used by this operation.
+ * @param vol The vol value used by this operation.
+ * @param left The left value used by this operation.
+ * @param right The right value used by this operation.
+ * @param priority The priority value used by this operation.
+ * @param callbackval The callbackval value used by this operation.
+ * @return The fx_play looped raw value.
+ */
 int FX_PlayLoopedRaw(char* ptr, unsigned long length, char* loopstart, char* loopend, unsigned rate, int pitchoffset, int vol, int left, int right, int priority, unsigned long callbackval)
 {
     if (!ptr || length == 0) return FX_Error;
 
     ParsedSound snd;
+    /**
+     * @brief Handles make_pcm_format for this part of the project.
+     * @param fmt The fmt value used by this operation.
+     * @return The make_pcm_format value.
+     */
     make_pcm_format(&snd.fmt, 1, 8, rate ? rate : 11025);
+    /**
+     * @brief Handles assign for this part of the project.
+     * @param ptr The ptr value used by this operation.
+     * @param length The length value used by this operation.
+     * @return The assign value.
+     */
     snd.data.assign((unsigned char*)ptr, (unsigned char*)ptr + length);
     snd.loop = true;
 
@@ -1093,37 +1850,100 @@ int FX_PlayLoopedRaw(char* ptr, unsigned long length, char* loopstart, char* loo
     return submit_sound(snd, pitchoffset, vol, left, right, priority, callbackval);
 }
 
+/**
+ * @brief Handles fx_pan3 d for this part of the project.
+ * @param handle The handle value used by this operation.
+ * @param angle Direction in Build's angle units.
+ * @param distance The distance value used by this operation.
+ * @return The fx_pan3 d value.
+ */
 int FX_Pan3D(int handle, int angle, int distance)
 {
     int vol, left, right;
+    /**
+     * @brief Handles pan_from_3d for this part of the project.
+     * @param angle Direction in Build's angle units.
+     * @param distance The distance value used by this operation.
+     * @param vol The vol value used by this operation.
+     * @param left The left value used by this operation.
+     * @param right The right value used by this operation.
+     * @return The pan_from_3d value.
+     */
     pan_from_3d(angle, distance, &vol, &left, &right);
     return FX_SetPan(handle, vol, left, right);
 }
 
+/**
+ * @brief Handles fx_sound active for this part of the project.
+ * @param handle The handle value used by this operation.
+ * @return The fx_sound active value.
+ */
 int FX_SoundActive(int handle)
 {
+    /**
+     * @brief Handles lock for this part of the project.
+     * @param g_fxMutex The g_fx mutex value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(g_fxMutex);
+    /**
+     * @brief Handles cleanup_finished_locked for this part of the project.
+     * @return The cleanup_finished_locked value.
+     */
     cleanup_finished_locked();
     FxVoice* v = find_voice_locked(handle);
     return v ? 1 : 0;
 }
 
+/**
+ * @brief Handles fx_sounds playing for this part of the project.
+ * @return The fx_sounds playing value.
+ */
 int FX_SoundsPlaying(void)
 {
+    /**
+     * @brief Handles lock for this part of the project.
+     * @param g_fxMutex The g_fx mutex value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(g_fxMutex);
+    /**
+     * @brief Handles cleanup_finished_locked for this part of the project.
+     * @return The cleanup_finished_locked value.
+     */
     cleanup_finished_locked();
     return (int)g_voices.size();
 }
 
+/**
+ * @brief Handles fx_stop sound for this part of the project.
+ * @param handle The handle value used by this operation.
+ * @return The fx_stop sound value.
+ */
 int FX_StopSound(int handle)
 {
+    /**
+     * @brief Handles lock for this part of the project.
+     * @param g_fxMutex The g_fx mutex value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(g_fxMutex);
 
     for (size_t i = 0; i < g_voices.size(); ++i)
     {
         if (g_voices[i]->handle == handle)
         {
+            /**
+             * @brief Handles destroy_voice for this part of the project.
+             * @param g_voices The g_voices value used by this operation.
+             * @return The destroy_voice value.
+             */
             destroy_voice(g_voices[i], 1);
+            /**
+             * @brief Handles erase for this part of the project.
+             * @param i The i value used by this operation.
+             * @return The erase value.
+             */
             g_voices.erase(g_voices.begin() + i);
             return FX_Ok;
         }
@@ -1132,13 +1952,31 @@ int FX_StopSound(int handle)
     return FX_Error;
 }
 
+/**
+ * @brief Handles fx_stop all sounds for this part of the project.
+ * @return The fx_stop all sounds value.
+ */
 int FX_StopAllSounds(void)
 {
+    /**
+     * @brief Handles lock for this part of the project.
+     * @param g_fxMutex The g_fx mutex value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(g_fxMutex);
 
     for (size_t i = 0; i < g_voices.size(); ++i)
+        /**
+         * @brief Handles destroy_voice for this part of the project.
+         * @param g_voices The g_voices value used by this operation.
+         * @return The destroy_voice value.
+         */
         destroy_voice(g_voices[i], 1);
 
+    /**
+     * @brief Handles clear for this part of the project.
+     * @return The clear value.
+     */
     g_voices.clear();
     return FX_Ok;
 }
@@ -1149,6 +1987,12 @@ int FX_StartDemandFeedPlayback(void (*function)(char** ptr, unsigned long* lengt
 
     char* ptr = NULL;
     unsigned long length = 0;
+    /**
+     * @brief Handles function for this part of the project.
+     * @param ptr The ptr value used by this operation.
+     * @param length The length value used by this operation.
+     * @return The function value.
+     */
     function(&ptr, &length);
 
     if (!ptr || length == 0)
@@ -1164,6 +2008,9 @@ int FX_StartRecording(int MixRate, void (*function)(char* ptr, int length))
     return FX_Warning;
 }
 
+/**
+ * @brief Handles fx_stop record for this part of the project.
+ */
 void FX_StopRecord(void)
 {
 }
@@ -1172,6 +2019,9 @@ void FX_StopRecord(void)
 // MUSIC API - WinMM midiOut sequencer, no MCI
 // -----------------------------------------------------------------------------
 
+/**
+ * @brief Stores or manages the midi event data used by this part of the project.
+ */
 struct MidiEvent
 {
     DWORD tick;
@@ -1203,11 +2053,21 @@ static WORD g_midiDivision = 0;
 static DWORD g_musicPositionTicks = 0;
 static DWORD g_musicPositionMs = 0;
 
+/**
+ * @brief Handles midi_read_u16be for this part of the project.
+ * @param p The p value used by this operation.
+ * @return The midi_read_u16be value.
+ */
 static uint16_t midi_read_u16be(const unsigned char* p)
 {
     return (uint16_t)(((uint16_t)p[0] << 8) | (uint16_t)p[1]);
 }
 
+/**
+ * @brief Handles midi_read_u32be for this part of the project.
+ * @param p The p value used by this operation.
+ * @return The midi_read_u32be value.
+ */
 static uint32_t midi_read_u32be(const unsigned char* p)
 {
     return ((uint32_t)p[0] << 24) |
@@ -1216,15 +2076,30 @@ static uint32_t midi_read_u32be(const unsigned char* p)
         ((uint32_t)p[3]);
 }
 
+/**
+ * @brief Handles music_init lock for this part of the project.
+ */
 static void MUSIC_InitLock(void)
 {
     if (!g_musicCSInit)
     {
+        /**
+         * @brief Handles initialize critical section for this part of the project.
+         * @param g_musicCS The g_music cs value used by this operation.
+         * @return The initialize critical section value.
+         */
         InitializeCriticalSection(&g_musicCS);
         g_musicCSInit = 1;
     }
 }
 
+/**
+ * @brief Handles music_read var len for this part of the project.
+ * @param p The p value used by this operation.
+ * @param end The end value used by this operation.
+ * @param out The out value used by this operation.
+ * @return The music_read var len value.
+ */
 static int MUSIC_ReadVarLen(const unsigned char*& p, const unsigned char* end, DWORD* out)
 {
     DWORD value = 0;
@@ -1247,6 +2122,11 @@ static int MUSIC_ReadVarLen(const unsigned char*& p, const unsigned char* end, D
     return 0;
 }
 
+/**
+ * @brief Handles music_midi event data len for this part of the project.
+ * @param status The status value used by this operation.
+ * @return The music_midi event data len value.
+ */
 static int MUSIC_MidiEventDataLen(unsigned char status)
 {
     switch (status & 0xf0)
@@ -1267,12 +2147,25 @@ static int MUSIC_MidiEventDataLen(unsigned char status)
     }
 }
 
+/**
+ * @brief Handles music_send short for this part of the project.
+ * @param msg The msg value used by this operation.
+ */
 static void MUSIC_SendShort(DWORD msg)
 {
     if (g_midiOut)
+        /**
+         * @brief Handles midi out short msg for this part of the project.
+         * @param g_midiOut The g_midi out value used by this operation.
+         * @param msg The msg value used by this operation.
+         * @return The midi out short msg value.
+         */
         midiOutShortMsg(g_midiOut, msg);
 }
 
+/**
+ * @brief Handles music_all notes off for this part of the project.
+ */
 static void MUSIC_AllNotesOff(void)
 {
     if (!g_midiOut)
@@ -1280,14 +2173,34 @@ static void MUSIC_AllNotesOff(void)
 
     for (int ch = 0; ch < 16; ch++)
     {
+        /**
+         * @brief Handles music_send short for this part of the project.
+         * @return The music_send short value.
+         */
         MUSIC_SendShort((DWORD)(0xb0 | ch) | ((DWORD)123 << 8)); // All notes off
+        /**
+         * @brief Handles music_send short for this part of the project.
+         * @return The music_send short value.
+         */
         MUSIC_SendShort((DWORD)(0xb0 | ch) | ((DWORD)120 << 8)); // All sound off
+        /**
+         * @brief Handles music_send short for this part of the project.
+         * @return The music_send short value.
+         */
         MUSIC_SendShort((DWORD)(0xb0 | ch) | ((DWORD)64 << 8));  // Sustain pedal off
     }
 
+    /**
+     * @brief Handles midi out reset for this part of the project.
+     * @param g_midiOut The g_midi out value used by this operation.
+     * @return The midi out reset value.
+     */
     midiOutReset(g_midiOut);
 }
 
+/**
+ * @brief Handles music_apply volume for this part of the project.
+ */
 static void MUSIC_ApplyVolume(void)
 {
     int vol7 = (g_musicVolume * 127) / 255;
@@ -1296,16 +2209,33 @@ static void MUSIC_ApplyVolume(void)
     if (g_midiOut)
     {
         DWORD winVol = (DWORD)((g_musicVolume * 0xffff) / 255);
+        /**
+         * @brief Handles midi out set volume for this part of the project.
+         * @param g_midiOut The g_midi out value used by this operation.
+         * @return The midi out set volume value.
+         */
         midiOutSetVolume((HMIDIOUT)g_midiOut, winVol | (winVol << 16));
 
         for (int ch = 0; ch < 16; ch++)
         {
             DWORD msg = (DWORD)(0xb0 | ch) | ((DWORD)7 << 8) | ((DWORD)vol7 << 16);
+            /**
+             * @brief Handles music_send short for this part of the project.
+             * @param msg The msg value used by this operation.
+             * @return The music_send short value.
+             */
             MUSIC_SendShort(msg);
         }
     }
 }
 
+/**
+ * @brief Handles music_parse track for this part of the project.
+ * @param track The track value used by this operation.
+ * @param trackLen The track len value used by this operation.
+ * @param events The events value used by this operation.
+ * @return The music_parse track value.
+ */
 static int MUSIC_ParseTrack(const unsigned char* track, DWORD trackLen, std::vector<MidiEvent>& events)
 {
     const unsigned char* p = track;
@@ -1369,11 +2299,21 @@ static int MUSIC_ParseTrack(const unsigned char* track, DWORD trackLen, std::vec
                     ev.tick = tick;
                     ev.isTempo = 1;
                     ev.tempo = ((DWORD)p[0] << 16) | ((DWORD)p[1] << 8) | (DWORD)p[2];
+                    /**
+                     * @brief Handles push_back for this part of the project.
+                     * @param ev The ev value used by this operation.
+                     * @return The push_back value.
+                     */
                     events.push_back(ev);
                 }
 
                 p += metaLen;
             }
+            /**
+             * @brief Handles if for this part of the project.
+             * @param status The status value used by this operation.
+             * @return The if value.
+             */
             else if (status == 0xf0 || status == 0xf7)
             {
                 DWORD sysexLen = 0;
@@ -1407,10 +2347,20 @@ static int MUSIC_ParseTrack(const unsigned char* track, DWORD trackLen, std::vec
                 ev.isTempo = 0;
                 ev.tempo = 0;
                 ev.msg = (DWORD)status | ((DWORD)d1 << 8) | ((DWORD)d2 << 16);
+                /**
+                 * @brief Handles push_back for this part of the project.
+                 * @param ev The ev value used by this operation.
+                 * @return The push_back value.
+                 */
                 events.push_back(ev);
             }
         }
     }
+    /**
+     * @brief Handles __except for this part of the project.
+     * @param EXCEPTION_EXECUTE_HANDLER The exception_execute_handler value used by this operation.
+     * @return The __except value.
+     */
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
         return 0;
@@ -1419,11 +2369,22 @@ static int MUSIC_ParseTrack(const unsigned char* track, DWORD trackLen, std::vec
     return 1;
 }
 
+/**
+ * @brief Handles music_parse midi for this part of the project.
+ * @param song The song value used by this operation.
+ * @param events The events value used by this operation.
+ * @param outDivision The out division value used by this operation.
+ * @return The music_parse midi value.
+ */
 static int MUSIC_ParseMidi(unsigned char* song, std::vector<MidiEvent>& events, WORD* outDivision)
 {
     if (!song || !outDivision)
         return 0;
 
+    /**
+     * @brief Handles clear for this part of the project.
+     * @return The clear value.
+     */
     events.clear();
     *outDivision = 0;
 
@@ -1499,6 +2460,11 @@ static int MUSIC_ParseMidi(unsigned char* song, std::vector<MidiEvent>& events, 
 
 }
 
+/**
+ * @brief Handles music_wait ms for this part of the project.
+ * @param ms The ms value used by this operation.
+ * @return The music_wait ms value.
+ */
 static int MUSIC_WaitMs(double ms)
 {
     DWORD last = timeGetTime();
@@ -1511,11 +2477,19 @@ static int MUSIC_WaitMs(double ms)
 
         if (InterlockedCompareExchange(&g_musicPausedFlag, 0, 0))
         {
+            /**
+             * @brief Handles sleep for this part of the project.
+             * @return The sleep value.
+             */
             Sleep(1);
             last = timeGetTime();
             continue;
         }
 
+        /**
+         * @brief Handles sleep for this part of the project.
+         * @return The sleep value.
+         */
         Sleep(1);
 
         DWORD now = timeGetTime();
@@ -1526,16 +2500,43 @@ static int MUSIC_WaitMs(double ms)
     return 1;
 }
 
+/**
+ * @brief Handles music_thread proc for this part of the project.
+ * @param LPVOID The lpvoid value used by this operation.
+ * @return The music_thread proc value.
+ */
 static DWORD WINAPI MUSIC_ThreadProc(LPVOID)
 {
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicThreadRunning The g_music thread running value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicThreadRunning, 1);
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicPlayingFlag The g_music playing flag value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicPlayingFlag, 1);
 
+    /**
+     * @brief Handles time begin period for this part of the project.
+     * @return The time begin period value.
+     */
     timeBeginPeriod(1);
 
     for (;;)
     {
+        /**
+         * @brief Handles music_all notes off for this part of the project.
+         * @return The music_all notes off value.
+         */
         MUSIC_AllNotesOff();
+        /**
+         * @brief Handles music_apply volume for this part of the project.
+         * @return The music_apply volume value.
+         */
         MUSIC_ApplyVolume();
 
         DWORD lastTick = 0;
@@ -1545,8 +2546,18 @@ static DWORD WINAPI MUSIC_ThreadProc(LPVOID)
 
         size_t count = 0;
 
+        /**
+         * @brief Handles enter critical section for this part of the project.
+         * @param g_musicCS The g_music cs value used by this operation.
+         * @return The enter critical section value.
+         */
         EnterCriticalSection(&g_musicCS);
         count = g_midiEvents.size();
+        /**
+         * @brief Handles leave critical section for this part of the project.
+         * @param g_musicCS The g_music cs value used by this operation.
+         * @return The leave critical section value.
+         */
         LeaveCriticalSection(&g_musicCS);
 
         for (size_t i = 0; i < count; i++)
@@ -1556,13 +2567,28 @@ static DWORD WINAPI MUSIC_ThreadProc(LPVOID)
 
             MidiEvent ev;
 
+            /**
+             * @brief Handles enter critical section for this part of the project.
+             * @param g_musicCS The g_music cs value used by this operation.
+             * @return The enter critical section value.
+             */
             EnterCriticalSection(&g_musicCS);
             if (i >= g_midiEvents.size())
             {
+                /**
+                 * @brief Handles leave critical section for this part of the project.
+                 * @param g_musicCS The g_music cs value used by this operation.
+                 * @return The leave critical section value.
+                 */
                 LeaveCriticalSection(&g_musicCS);
                 break;
             }
             ev = g_midiEvents[i];
+            /**
+             * @brief Handles leave critical section for this part of the project.
+             * @param g_musicCS The g_music cs value used by this operation.
+             * @return The leave critical section value.
+             */
             LeaveCriticalSection(&g_musicCS);
 
             DWORD deltaTicks = ev.tick - lastTick;
@@ -1588,10 +2614,19 @@ static DWORD WINAPI MUSIC_ThreadProc(LPVOID)
             }
             else
             {
+                /**
+                 * @brief Handles music_send short for this part of the project.
+                 * @param msg The msg value used by this operation.
+                 * @return The music_send short value.
+                 */
                 MUSIC_SendShort(ev.msg);
             }
         }
 
+        /**
+         * @brief Handles music_all notes off for this part of the project.
+         * @return The music_all notes off value.
+         */
         MUSIC_AllNotesOff();
 
         if (InterlockedCompareExchange(&g_musicThreadQuit, 0, 0))
@@ -1601,11 +2636,29 @@ static DWORD WINAPI MUSIC_ThreadProc(LPVOID)
             break;
     }
 
+    /**
+     * @brief Handles music_all notes off for this part of the project.
+     * @return The music_all notes off value.
+     */
     MUSIC_AllNotesOff();
 
+    /**
+     * @brief Handles time end period for this part of the project.
+     * @return The time end period value.
+     */
     timeEndPeriod(1);
 
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicPlayingFlag The g_music playing flag value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicPlayingFlag, 0);
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicThreadRunning The g_music thread running value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicThreadRunning, 0);
 
     g_musicPlaying = 0;
@@ -1614,66 +2667,193 @@ static DWORD WINAPI MUSIC_ThreadProc(LPVOID)
     return 0;
 }
 
+/**
+ * @brief Handles music_stop thread for this part of the project.
+ */
 static void MUSIC_StopThread(void)
 {
     HANDLE h = g_musicThread;
 
     if (h)
     {
+        /**
+         * @brief Handles interlocked exchange for this part of the project.
+         * @param g_musicThreadQuit The g_music thread quit value used by this operation.
+         * @return The interlocked exchange value.
+         */
         InterlockedExchange(&g_musicThreadQuit, 1);
+        /**
+         * @brief Handles wait for single object for this part of the project.
+         * @param h The h value used by this operation.
+         * @param INFINITE The infinite value used by this operation.
+         * @return The wait for single object value.
+         */
         WaitForSingleObject(h, INFINITE);
+        /**
+         * @brief Handles close handle for this part of the project.
+         * @param h The h value used by this operation.
+         * @return The close handle value.
+         */
         CloseHandle(h);
         g_musicThread = NULL;
     }
 
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicThreadQuit The g_music thread quit value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicThreadQuit, 0);
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicThreadRunning The g_music thread running value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicThreadRunning, 0);
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicPlayingFlag The g_music playing flag value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicPlayingFlag, 0);
 }
 
+/**
+ * @brief Handles music_close midi for this part of the project.
+ */
 static void MUSIC_CloseMidi(void)
 {
+    /**
+     * @brief Handles music_stop thread for this part of the project.
+     * @return The music_stop thread value.
+     */
     MUSIC_StopThread();
 
     if (g_midiOut)
     {
+        /**
+         * @brief Handles music_all notes off for this part of the project.
+         * @return The music_all notes off value.
+         */
         MUSIC_AllNotesOff();
+        /**
+         * @brief Handles midi out close for this part of the project.
+         * @param g_midiOut The g_midi out value used by this operation.
+         * @return The midi out close value.
+         */
         midiOutClose(g_midiOut);
         g_midiOut = NULL;
     }
 
     g_musicPlaying = 0;
     g_musicPaused = 0;
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicPausedFlag The g_music paused flag value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicPausedFlag, 0);
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicPlayingFlag The g_music playing flag value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicPlayingFlag, 0);
 }
 
+/**
+ * @brief Handles music_error string for this part of the project.
+ * @param ErrorNumber The error number value used by this operation.
+ * @return Pointer to the requested object, or nullptr when unavailable.
+ */
 char* MUSIC_ErrorString(int ErrorNumber)
 {
     switch (ErrorNumber)
     {
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case MUSIC_Warning: return (char*)"MUSIC warning";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case MUSIC_Error: return (char*)"MUSIC error";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case MUSIC_Ok: return (char*)"MUSIC ok";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case MUSIC_ASSVersion: return (char*)"MUSIC ASS version mismatch";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case MUSIC_SoundCardError: return (char*)"MUSIC sound card error";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case MUSIC_MPU401Error: return (char*)"MUSIC MPU401 error";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case MUSIC_InvalidCard: return (char*)"MUSIC invalid card";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case MUSIC_MidiError: return (char*)"MUSIC midi error";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case MUSIC_TaskManError: return (char*)"MUSIC task manager error";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case MUSIC_FMNotDetected: return (char*)"MUSIC FM not detected";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     case MUSIC_DPMI_Error: return (char*)"MUSIC DPMI error";
+    /**
+     * @brief Handles return for this part of the project.
+     * @return The return value.
+     */
     default: return (char*)"MUSIC unknown error";
     }
 }
 
+/**
+ * @brief Handles music_init for this part of the project.
+ * @param SoundCard The sound card value used by this operation.
+ * @param Address The address value used by this operation.
+ * @return The music_init value.
+ */
 int MUSIC_Init(int SoundCard, int Address)
 {
     (void)SoundCard;
     (void)Address;
 
+    /**
+     * @brief Handles music_init lock for this part of the project.
+     * @return The music_init lock value.
+     */
     MUSIC_InitLock();
 
+    /**
+     * @brief Handles music_close midi for this part of the project.
+     * @return The music_close midi value.
+     */
     MUSIC_CloseMidi();
 
     MMRESULT mm = midiOutOpen(&g_midiOut, MIDI_MAPPER, 0, 0, CALLBACK_NULL);
@@ -1684,35 +2864,78 @@ int MUSIC_Init(int SoundCard, int Address)
         return MUSIC_Error;
     }
 
+    /**
+     * @brief Handles music_apply volume for this part of the project.
+     * @return The music_apply volume value.
+     */
     MUSIC_ApplyVolume();
 
     MUSIC_ErrorCode = MUSIC_Ok;
     return MUSIC_Ok;
 }
 
+/**
+ * @brief Handles music_shutdown for this part of the project.
+ * @return The music_shutdown value.
+ */
 int MUSIC_Shutdown(void)
 {
+    /**
+     * @brief Handles music_close midi for this part of the project.
+     * @return The music_close midi value.
+     */
     MUSIC_CloseMidi();
 
+    /**
+     * @brief Handles enter critical section for this part of the project.
+     * @param g_musicCS The g_music cs value used by this operation.
+     * @return The enter critical section value.
+     */
     EnterCriticalSection(&g_musicCS);
+    /**
+     * @brief Handles clear for this part of the project.
+     * @return The clear value.
+     */
     g_midiEvents.clear();
+    /**
+     * @brief Handles leave critical section for this part of the project.
+     * @param g_musicCS The g_music cs value used by this operation.
+     * @return The leave critical section value.
+     */
     LeaveCriticalSection(&g_musicCS);
 
     MUSIC_ErrorCode = MUSIC_Ok;
     return MUSIC_Ok;
 }
 
+/**
+ * @brief Handles music_set max fm midi channel for this part of the project.
+ * @param channel The channel value used by this operation.
+ */
 void MUSIC_SetMaxFMMidiChannel(int channel)
 {
     (void)channel;
 }
 
+/**
+ * @brief Handles music_set volume for this part of the project.
+ * @param volume The volume value used by this operation.
+ */
 void MUSIC_SetVolume(int volume)
 {
     g_musicVolume = clampi(volume, 0, 255);
+    /**
+     * @brief Handles music_apply volume for this part of the project.
+     * @return The music_apply volume value.
+     */
     MUSIC_ApplyVolume();
 }
 
+/**
+ * @brief Handles music_set midi channel volume for this part of the project.
+ * @param channel The channel value used by this operation.
+ * @param volume The volume value used by this operation.
+ */
 void MUSIC_SetMidiChannelVolume(int channel, int volume)
 {
     if (!g_midiOut)
@@ -1722,55 +2945,127 @@ void MUSIC_SetMidiChannelVolume(int channel, int volume)
     volume = clampi(volume, 0, 127);
 
     DWORD msg = (DWORD)(0xb0 | channel) | ((DWORD)7 << 8) | ((DWORD)volume << 16);
+    /**
+     * @brief Handles music_send short for this part of the project.
+     * @param msg The msg value used by this operation.
+     * @return The music_send short value.
+     */
     MUSIC_SendShort(msg);
 }
 
+/**
+ * @brief Handles music_reset midi channel volumes for this part of the project.
+ */
 void MUSIC_ResetMidiChannelVolumes(void)
 {
+    /**
+     * @brief Handles music_apply volume for this part of the project.
+     * @return The music_apply volume value.
+     */
     MUSIC_ApplyVolume();
 }
 
+/**
+ * @brief Handles music_get volume for this part of the project.
+ * @return The music_get volume value.
+ */
 int MUSIC_GetVolume(void)
 {
     return g_musicVolume;
 }
 
+/**
+ * @brief Handles music_set loop flag for this part of the project.
+ * @param loopflag The loopflag value used by this operation.
+ */
 void MUSIC_SetLoopFlag(int loopflag)
 {
     g_musicLoop = loopflag ? 1 : 0;
 }
 
+/**
+ * @brief Handles music_song playing for this part of the project.
+ * @return The music_song playing value.
+ */
 int MUSIC_SongPlaying(void)
 {
     return InterlockedCompareExchange(&g_musicPlayingFlag, 0, 0) ? 1 : 0;
 }
 
+/**
+ * @brief Handles music_continue for this part of the project.
+ */
 void MUSIC_Continue(void)
 {
     g_musicPaused = 0;
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicPausedFlag The g_music paused flag value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicPausedFlag, 0);
 }
 
+/**
+ * @brief Handles music_pause for this part of the project.
+ */
 void MUSIC_Pause(void)
 {
     g_musicPaused = 1;
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicPausedFlag The g_music paused flag value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicPausedFlag, 1);
+    /**
+     * @brief Handles music_all notes off for this part of the project.
+     * @return The music_all notes off value.
+     */
     MUSIC_AllNotesOff();
 }
 
+/**
+ * @brief Handles music_stop song for this part of the project.
+ * @return The music_stop song value.
+ */
 int MUSIC_StopSong(void)
 {
+    /**
+     * @brief Handles music_stop thread for this part of the project.
+     * @return The music_stop thread value.
+     */
     MUSIC_StopThread();
+    /**
+     * @brief Handles music_all notes off for this part of the project.
+     * @return The music_all notes off value.
+     */
     MUSIC_AllNotesOff();
 
     g_musicPlaying = 0;
     g_musicPaused = 0;
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicPausedFlag The g_music paused flag value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicPausedFlag, 0);
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicPlayingFlag The g_music playing flag value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicPlayingFlag, 0);
 
     return MUSIC_Ok;
 }
 
+/**
+ * @brief Handles music_play song for this part of the project.
+ * @param song The song value used by this operation.
+ * @param loopflag The loopflag value used by this operation.
+ * @return The music_play song value.
+ */
 int MUSIC_PlaySong(unsigned char* song, int loopflag)
 {
     if (!song)
@@ -1779,6 +3074,10 @@ int MUSIC_PlaySong(unsigned char* song, int loopflag)
         return MUSIC_Error;
     }
 
+    /**
+     * @brief Handles music_init lock for this part of the project.
+     * @return The music_init lock value.
+     */
     MUSIC_InitLock();
 
     if (!g_midiOut)
@@ -1792,7 +3091,15 @@ int MUSIC_PlaySong(unsigned char* song, int loopflag)
         }
     }
 
+    /**
+     * @brief Handles music_stop thread for this part of the project.
+     * @return The music_stop thread value.
+     */
     MUSIC_StopThread();
+    /**
+     * @brief Handles music_all notes off for this part of the project.
+     * @return The music_all notes off value.
+     */
     MUSIC_AllNotesOff();
 
     std::vector<MidiEvent> parsedEvents;
@@ -1804,9 +3111,24 @@ int MUSIC_PlaySong(unsigned char* song, int loopflag)
         return MUSIC_Error;
     }
 
+    /**
+     * @brief Handles enter critical section for this part of the project.
+     * @param g_musicCS The g_music cs value used by this operation.
+     * @return The enter critical section value.
+     */
     EnterCriticalSection(&g_musicCS);
+    /**
+     * @brief Handles swap for this part of the project.
+     * @param parsedEvents The parsed events value used by this operation.
+     * @return The swap value.
+     */
     g_midiEvents.swap(parsedEvents);
     g_midiDivision = division;
+    /**
+     * @brief Handles leave critical section for this part of the project.
+     * @param g_musicCS The g_music cs value used by this operation.
+     * @return The leave critical section value.
+     */
     LeaveCriticalSection(&g_musicCS);
 
     g_musicLoop = loopflag ? 1 : 0;
@@ -1815,16 +3137,40 @@ int MUSIC_PlaySong(unsigned char* song, int loopflag)
     g_musicPositionTicks = 0;
     g_musicPositionMs = 0;
 
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicThreadQuit The g_music thread quit value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicThreadQuit, 0);
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicPausedFlag The g_music paused flag value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicPausedFlag, 0);
+    /**
+     * @brief Handles interlocked exchange for this part of the project.
+     * @param g_musicPlayingFlag The g_music playing flag value used by this operation.
+     * @return The interlocked exchange value.
+     */
     InterlockedExchange(&g_musicPlayingFlag, 1);
 
+    /**
+     * @brief Handles music_apply volume for this part of the project.
+     * @return The music_apply volume value.
+     */
     MUSIC_ApplyVolume();
 
     g_musicThread = CreateThread(NULL, 0, MUSIC_ThreadProc, NULL, 0, NULL);
     if (!g_musicThread)
     {
         g_musicPlaying = 0;
+        /**
+         * @brief Handles interlocked exchange for this part of the project.
+         * @param g_musicPlayingFlag The g_music playing flag value used by this operation.
+         * @return The interlocked exchange value.
+         */
         InterlockedExchange(&g_musicPlayingFlag, 0);
         MUSIC_ErrorCode = MUSIC_TaskManError;
         return MUSIC_Error;
@@ -1834,16 +3180,28 @@ int MUSIC_PlaySong(unsigned char* song, int loopflag)
     return MUSIC_Ok;
 }
 
+/**
+ * @brief Handles music_set context for this part of the project.
+ * @param context The context value used by this operation.
+ */
 void MUSIC_SetContext(int context)
 {
     g_musicContext = context;
 }
 
+/**
+ * @brief Handles music_get context for this part of the project.
+ * @return The music_get context value.
+ */
 int MUSIC_GetContext(void)
 {
     return g_musicContext;
 }
 
+/**
+ * @brief Handles music_set song tick for this part of the project.
+ * @param PositionInTicks The position in ticks value used by this operation.
+ */
 void MUSIC_SetSongTick(unsigned long PositionInTicks)
 {
     // Simple seek: restart and fast-forwarding would require storing the original song pointer.
@@ -1851,6 +3209,10 @@ void MUSIC_SetSongTick(unsigned long PositionInTicks)
     (void)PositionInTicks;
 }
 
+/**
+ * @brief Handles music_set song time for this part of the project.
+ * @param milliseconds The milliseconds value used by this operation.
+ */
 void MUSIC_SetSongTime(unsigned long milliseconds)
 {
     // Simple seek: restart and fast-forwarding would require storing the original song pointer.
@@ -1858,6 +3220,12 @@ void MUSIC_SetSongTime(unsigned long milliseconds)
     (void)milliseconds;
 }
 
+/**
+ * @brief Handles music_set song position for this part of the project.
+ * @param measure The measure value used by this operation.
+ * @param beat The beat value used by this operation.
+ * @param tick The tick value used by this operation.
+ */
 void MUSIC_SetSongPosition(int measure, int beat, int tick)
 {
     (void)measure;
@@ -1865,6 +3233,10 @@ void MUSIC_SetSongPosition(int measure, int beat, int tick)
     (void)tick;
 }
 
+/**
+ * @brief Handles music_get song position for this part of the project.
+ * @param pos The pos value used by this operation.
+ */
 void MUSIC_GetSongPosition(songposition* pos)
 {
     if (!pos) return;
@@ -1878,6 +3250,10 @@ void MUSIC_GetSongPosition(songposition* pos)
     pos->tick = 0;
 }
 
+/**
+ * @brief Handles music_get song length for this part of the project.
+ * @param pos The pos value used by this operation.
+ */
 void MUSIC_GetSongLength(songposition* pos)
 {
     if (!pos) return;
@@ -1886,9 +3262,19 @@ void MUSIC_GetSongLength(songposition* pos)
 
     DWORD totalTicks = 0;
 
+    /**
+     * @brief Handles enter critical section for this part of the project.
+     * @param g_musicCS The g_music cs value used by this operation.
+     * @return The enter critical section value.
+     */
     EnterCriticalSection(&g_musicCS);
     if (!g_midiEvents.empty())
         totalTicks = g_midiEvents.back().tick;
+    /**
+     * @brief Handles leave critical section for this part of the project.
+     * @param g_musicCS The g_music cs value used by this operation.
+     * @return The leave critical section value.
+     */
     LeaveCriticalSection(&g_musicCS);
 
     pos->tickposition = totalTicks;
@@ -1900,18 +3286,36 @@ void MUSIC_GetSongLength(songposition* pos)
     }
 }
 
+/**
+ * @brief Handles music_fade volume for this part of the project.
+ * @param tovolume The tovolume value used by this operation.
+ * @param milliseconds The milliseconds value used by this operation.
+ * @return The music_fade volume value.
+ */
 int MUSIC_FadeVolume(int tovolume, int milliseconds)
 {
     (void)milliseconds;
+    /**
+     * @brief Handles music_set volume for this part of the project.
+     * @param tovolume The tovolume value used by this operation.
+     * @return The music_set volume value.
+     */
     MUSIC_SetVolume(tovolume);
     return MUSIC_Ok;
 }
 
+/**
+ * @brief Handles music_fade active for this part of the project.
+ * @return The music_fade active value.
+ */
 int MUSIC_FadeActive(void)
 {
     return 0;
 }
 
+/**
+ * @brief Handles music_stop fade for this part of the project.
+ */
 void MUSIC_StopFade(void)
 {
 }
@@ -1922,6 +3326,10 @@ void MUSIC_RerouteMidiChannel(int channel, int (*function)(int event, int c1, in
     (void)function;
 }
 
+/**
+ * @brief Handles music_register timbre bank for this part of the project.
+ * @param timbres The timbres value used by this operation.
+ */
 void MUSIC_RegisterTimbreBank(unsigned char* timbres)
 {
     (void)timbres;

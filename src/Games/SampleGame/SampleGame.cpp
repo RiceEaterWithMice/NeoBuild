@@ -1,9 +1,16 @@
+/**
+ * @file SampleGame.cpp
+ * @brief Shows how a small game module uses the BuildGame SDK.
+ */
 #include <SDK/BuildGameSDK.h>
 
 #include <iostream>
 #include <cmath>
 #include <memory>
 
+/**
+ * @brief Stores or manages the sample build game data used by this part of the project.
+ */
 class SampleBuildGame final : public BuildGame
 {
 public:
@@ -107,11 +114,19 @@ private:
     bool turnRight_ = false;
 };
 
+/**
+ * @brief Creates the sample game object for the module loader.
+ * @return Pointer to the requested object, or nullptr when unavailable.
+ */
 static BuildGame *CreateSampleGame()
 {
     return new SampleBuildGame();
 }
 
+/**
+ * @brief Releases the sample game object created by the module loader.
+ * @param game The game value used by this operation.
+ */
 static void DestroySampleGame(BuildGame *game)
 {
     delete game;

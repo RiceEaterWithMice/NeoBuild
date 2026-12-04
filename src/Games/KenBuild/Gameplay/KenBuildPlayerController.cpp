@@ -1,3 +1,7 @@
+/**
+ * @file KenBuildPlayerController.cpp
+ * @brief Handles player input and movement in KenBuild.
+ */
 #include "KenBuildPlayerController.h"
 
 #include <Core/BuildWorld.h>
@@ -22,6 +26,10 @@ bool KenBuildPlayerController::Initialize(const BuildGameImports &imports,
                                           std::int32_t playerSprite)
 {
     if (!imports.world || !imports.geometry || !imports.sprites || !imports.input ||
+        /**
+         * @brief Handles get for this part of the project.
+         * @return The get value.
+         */
         playerSprite < 0 || !imports.sprites->Get(static_cast<std::size_t>(playerSprite)))
         return false;
 
@@ -69,12 +77,21 @@ bool KenBuildPlayerController::IsFlying() const noexcept
 void KenBuildPlayerController::FixedUpdate(double deltaSeconds)
 {
     if (!imports_ || !imports_->world || !imports_->geometry || !imports_->input ||
+        /**
+         * @brief Handles isfinite for this part of the project.
+         * @param deltaSeconds Elapsed time in seconds for this update.
+         * @return The isfinite value.
+         */
         !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
         return;
 
     tickAccumulator_ = std::min(tickAccumulator_ + deltaSeconds, 0.25);
     while (tickAccumulator_ >= KenBuildTickSeconds)
     {
+        /**
+         * @brief Handles run ken build tick for this part of the project.
+         * @return The run ken build tick value.
+         */
         RunKenBuildTick();
         tickAccumulator_ -= KenBuildTickSeconds;
         ++imports_->world->tickNumber;
@@ -85,9 +102,25 @@ void KenBuildPlayerController::RunKenBuildTick()
 {
     previousCamera_ = imports_->world->camera;
     hasPreviousCamera_ = true;
+    /**
+     * @brief Updates input velocity using the elapsed time.
+     * @return The update input velocity value.
+     */
     UpdateInputVelocity();
+    /**
+     * @brief Updates movement using the elapsed time.
+     * @return The update movement value.
+     */
     UpdateMovement();
+    /**
+     * @brief Updates vertical position using the elapsed time.
+     * @return The update vertical position value.
+     */
     UpdateVerticalPosition();
+    /**
+     * @brief Handles synchronize player sprite for this part of the project.
+     * @return The synchronize player sprite value.
+     */
     SynchronizePlayerSprite();
 }
 
@@ -232,6 +265,10 @@ void KenBuildPlayerController::UpdateVerticalPosition()
         }
         verticalVelocity_ -= verticalVelocity_ / 4.0;
         if (verticalVelocity_ > 0.0) verticalVelocity_ = std::max(0.0, verticalVelocity_ - 1.0);
+        /**
+         * @brief Handles if for this part of the project.
+         * @return The if value.
+         */
         else if (verticalVelocity_ < 0.0) verticalVelocity_ = std::min(0.0, verticalVelocity_ + 1.0);
         camera.position.z += verticalVelocity_;
     } else
