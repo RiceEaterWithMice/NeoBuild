@@ -117,8 +117,8 @@ struct BuildCamera
     std::int32_t sector = -1;
     double fieldOfView = 90.0;
     double rollDegrees = 0.0;
-    double nearClipPlane = 0.1;
-    double farClipPlane = 65536.0;
+    double nearClipPlane = 0.01;
+    double farClipPlane = 10000.0;
 };
 
 struct BuildViewport
