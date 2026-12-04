@@ -1,9 +1,16 @@
+/**
+ * @file KenBuildTiles.h
+ * @brief Lists the tile numbers used by the KenBuild module.
+ */
 #pragma once
 
 #include <cstdint>
 
 // KenBuild's authored ART tile identities, taken from the game's names.h.
 // These are game content identifiers, not engine-reserved tile values.
+/**
+ * @brief Stores the ken build tiles data used by this part of NeoBuild.
+ */
 struct KenBuildTiles final
 {
     static constexpr std::uint16_t Switch1On = 15;
@@ -36,12 +43,18 @@ struct KenBuildTiles final
     static constexpr std::uint16_t FloorMirror = 166;
 };
 
+/**
+ * @brief Stores the ken build player status data used by this part of NeoBuild.
+ */
 struct KenBuildPlayerStatus final
 {
     static constexpr std::int16_t Player = 8;
     static constexpr std::int16_t ActiveMonster = 10;
 };
 
+/**
+ * @brief Stores the ken build sector tags data used by this part of NeoBuild.
+ */
 struct KenBuildSectorTags final
 {
     static constexpr std::int16_t Slime = 4;
@@ -52,6 +65,9 @@ struct KenBuildSectorTags final
     static constexpr std::int16_t RepeatableTrigger = 2;
 };
 
+/**
+ * @brief Stores the ken build wall tags data used by this part of NeoBuild.
+ */
 struct KenBuildWallTags final
 {
     static constexpr std::int16_t Switch = 2;
