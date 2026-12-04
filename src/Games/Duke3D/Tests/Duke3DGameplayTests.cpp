@@ -3360,9 +3360,11 @@ static void TestDuke3DSoundBankPlayback()
             "direct sound() playback does not consume a positional ambient slot");
 
     sounds.StopAllSounds();
-    const BuildVoiceHandle loop = sounds.PlayNumbered(7);
-    Require(loop > 0 && sounds.PlayNumbered(7) == 0,
-            "loop definitions do not start duplicate instances");
+    const BuildVoiceHandle loop = sounds.PlayNumberedAt(
+        7, { 1024.0, 512.0, -1536.0 }, 0, {}, false, 100);
+    Require(loop > 0 && sounds.PlayNumberedAt(
+                7, { 1088.0, 512.0, -1536.0 }, 0, {}, false, 101) == 0,
+            "positioned loop definitions do not start duplicate instances");
     sounds.StopAllSounds();
 
     const std::vector<std::uint8_t> externalWav = MakeSoundTestWav();
