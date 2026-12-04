@@ -91,6 +91,7 @@ TestAnmAnimation checks:
   65,536-byte run/dump sentinels.
 - Backward frame seeking, truncated files and invalid page byte counts.
 - A record split across two physical pages and reassembled in logical order.
+- The final loop-delta record is applied to the previous decoded image; the fixture checks the exact pixels it rewrites rather than assuming a partial delta reconstructs the whole first frame. The playback frame count excludes this record.
 
 TestAnmPlayer mounts a synthetic GRP containing LOGO.ANM, checks
 resource lookup, frame timing, indexed background/frame overlay submission,

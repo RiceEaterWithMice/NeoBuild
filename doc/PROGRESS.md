@@ -2,6 +2,15 @@
 
 Last updated: 2026-12-03
 
+## PR #41 CI regression triage — 2026-12-03
+
+- PR: https://github.com/RiceEaterWithMice/NeoBuild/pull/41
+- Failing exact-head run set for `64c8c25e37d1e4dae249a2d236b1077a051affa6` showed the same `TestAnmAnimation` assertion failure across Linux, macOS, Windows and FreeBSD.
+- The failing assertion incorrectly expected a synthetic final loop-delta record to restore every pixel to the first frame. The fixture's loop delta only skips pixel 0 and rewrites pixel 1; unchanged pixels modified by the previous delta must remain unchanged. The engine player correctly excludes this final record from displayed playback frames.
+- Corrected the test to assert the actual partial-delta result and documented the loop-delta coverage. No decoder or playback behavior was weakened or changed.
+- The corrective commit will trigger a fresh full platform matrix; use the exact new PR head's checks before merging.
+
+
 ## Current Duke3D handoff — 2026-12-03
 
 **Start with [DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md](DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md).** It is the authoritative priority order and contains a ready-to-execute task card for the next coding agent. The older sections below preserve chronological implementation history; branch, PR and CI statements inside those historical entries may have been superseded.

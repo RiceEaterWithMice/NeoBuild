@@ -335,8 +335,13 @@ static void TestAnmAnimation()
     assert(pixels[0] == 1 && pixels[1] == 2); // Empty record holds the previous image.
 
     assert(decoder.DecodeFrame(3, pixels, &error));
-    assert(std::all_of(pixels.begin(), pixels.end(),
+    // This fixture's final record is a partial loop delta: it rewrites pixel 1.
+    // Other changed pixels remain as they were in the preceding displayed frame.
+    assert(pixels[0] == 1 && pixels[1] == 1);
+    assert(std::all_of(pixels.begin() + 2, pixels.begin() + 16389,
                        [](std::uint8_t pixel) { return pixel == 1; }));
+    assert(pixels[16389] == 3 && pixels[16390] == 4);
+    assert(pixels[16391] == 5 && pixels[16392] == 5);
 
     // Seeking backwards resets the image before applying the requested delta chain.
     assert(decoder.DecodeFrame(1, pixels, &error));
