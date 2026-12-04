@@ -615,11 +615,16 @@ namespace EditorGizmos
     }
 }
 
+void EditorGizmos::BeginFrame()
+{
+    ImViewGuizmo::BeginFrame();
+    ImGuizmo::BeginFrame();
+}
+
 bool EditorGizmos::DrawView(BuildCamera &camera, ImVec2 origin, ImVec2 size)
 {
     if (size.x <= 0.0f || size.y <= 0.0f) return false;
     const double aspect = static_cast<double>(size.x) / size.y;
-    ImViewGuizmo::BeginFrame();
     ImViewGuizmo::Style &style = ImViewGuizmo::GetStyle();
     style.scale = 0.48f;
     style.animateSnap = true;
@@ -658,7 +663,6 @@ bool EditorGizmos::DrawSprite(const BuildCamera &camera, BuildSprite &sprite,
     MakeViewProjection(camera, aspect, view, projection);
     MakeSpriteMatrix(camera, sprite, model);
 
-    ImGuizmo::BeginFrame();
     ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
     ImGuizmo::SetRect(origin.x, origin.y, size.x, size.y);
     ImGuizmo::SetOrthographic(false);
