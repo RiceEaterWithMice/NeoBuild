@@ -1,3 +1,7 @@
+/**
+ * @file BuildEngineTests.cpp
+ * @brief Tests the shared engine services and their startup and shutdown paths.
+ */
 #include <Core/BuildEngine.h>
 #include <Assets/BuildArtManager.h>
 #include <Assets/BuildMapManager.h>
@@ -34,12 +38,18 @@
 #include <thread>
 #include <chrono>
 
+/**
+ * @brief Runs the append u16 test and checks its expected result.
+ */
 static void AppendU16(std::vector<std::uint8_t> &data, std::uint16_t value)
 {
     data.push_back(static_cast<std::uint8_t>(value & 0xffu));
     data.push_back(static_cast<std::uint8_t>((value >> 8) & 0xffu));
 }
 
+/**
+ * @brief Runs the append u32 test and checks its expected result.
+ */
 static void AppendU32(std::vector<std::uint8_t> &data, std::uint32_t value)
 {
     data.push_back(static_cast<std::uint8_t>(value & 0xffu));
@@ -48,6 +58,9 @@ static void AppendU32(std::vector<std::uint8_t> &data, std::uint32_t value)
     data.push_back(static_cast<std::uint8_t>((value >> 24) & 0xffu));
 }
 
+/**
+ * @brief Runs the test engine ownership and geometry test and checks its expected result.
+ */
 static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
 {
     const BuildEngineImports &imports = engine.GetImports();
@@ -129,6 +142,9 @@ static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
 }
 
 
+/**
+ * @brief Runs the test group archives test and checks its expected result.
+ */
 static void TestGroupArchives(BuildEngine &engine, const std::filesystem::path &directory)
 {
     std::filesystem::create_directories(directory);
@@ -292,6 +308,9 @@ static std::vector<std::uint8_t> MakeSyntheticAnmFixture()
     return anm;
 }
 
+/**
+ * @brief Runs the test anm animation test and checks its expected result.
+ */
 static void TestAnmAnimation()
 {
     const std::vector<std::uint8_t> anm = MakeSyntheticAnmFixture();
@@ -568,6 +587,9 @@ static void TestAnmAnimation()
                        [](std::uint8_t pixel) { return pixel == 1; }));
 }
 
+/**
+ * @brief Runs the test anm player test and checks its expected result.
+ */
 static void TestAnmPlayer(BuildEngine &engine, const std::filesystem::path &directory)
 {
     const std::vector<std::uint8_t> anm = MakeSyntheticAnmFixture();
@@ -635,6 +657,9 @@ static void TestAnmPlayer(BuildEngine &engine, const std::filesystem::path &dire
     assert(player->GetState() == BuildAnmPlayer::State::Stopped);
 }
 
+/**
+ * @brief Runs the test lzw blocks and record streams test and checks its expected result.
+ */
 static void TestLzwBlocksAndRecordStreams()
 {
     BuildLzwCompression compression;
@@ -708,6 +733,9 @@ static std::vector<std::uint8_t> MakeMinimalKvx(bool corruptFinalOffset = false)
     return file;
 }
 
+/**
+ * @brief Runs the test voxel assets test and checks its expected result.
+ */
 static void TestVoxelAssets(BuildEngine &engine)
 {
     const std::vector<std::uint8_t> data = MakeMinimalKvx();
@@ -806,6 +834,9 @@ static void TestVoxelAssets(BuildEngine &engine)
     assert(voxels->GetAsset(assetId) == nullptr);
 }
 
+/**
+ * @brief Runs the test art archive test and checks its expected result.
+ */
 static void TestArtArchive(BuildEngine &engine, const std::filesystem::path &directory)
 {
     std::vector<std::uint8_t> art;
@@ -880,6 +911,9 @@ static void TestArtArchive(BuildEngine &engine, const std::filesystem::path &dir
     assert(engine.GetExports().art->GetAnimatedTile(4, 3) == 5);
 }
 
+/**
+ * @brief Runs the test map round trip and preserved assets test and checks its expected result.
+ */
 static void TestMapRoundTripAndPreservedAssets(BuildEngine &engine,
                                                 const std::filesystem::path &directory)
 {
@@ -991,6 +1025,9 @@ static void TestMapRoundTripAndPreservedAssets(BuildEngine &engine,
 
 
 
+/**
+ * @brief Runs the test palette files test and checks its expected result.
+ */
 static void TestPaletteFiles(BuildEngine &engine, const std::filesystem::path &directory)
 {
     std::vector<std::uint8_t> paletteData(768, 0);
@@ -1098,6 +1135,9 @@ static void TestPaletteFiles(BuildEngine &engine, const std::filesystem::path &d
     assert(engine.GetWorld().palette[21u * 3u] == 10);
 }
 
+/**
+ * @brief Runs the test surface texture mapping test and checks its expected result.
+ */
 static void TestSurfaceTextureMapping()
 {
     BuildWorld world;
@@ -1158,6 +1198,9 @@ static void TestSurfaceTextureMapping()
     assert(std::abs(alignedSwappedSlope.v - (100.0 / 1024.0)) < 1.0e-9);
 }
 
+/**
+ * @brief Runs the test wall texture mapping test and checks its expected result.
+ */
 static void TestWallTextureMapping()
 {
     BuildWall wall;
@@ -1196,6 +1239,9 @@ static void TestWallTextureMapping()
     assert(std::abs(flippedY.vBottom1 + 1.25) < 1.0e-9);
 }
 
+/**
+ * @brief Runs the test portal wall span geometry test and checks its expected result.
+ */
 static void TestPortalWallSpanGeometry()
 {
     const BuildPortalWallSpan upperFromParent = BuildPortalWallSpanGeometry::Create(
@@ -1249,6 +1295,9 @@ static void TestPortalWallSpanGeometry()
         opposite, oppositeEnd, 10.0, 5.0, 7, 1));
 }
 
+/**
+ * @brief Runs the test portal visibility and collision test and checks its expected result.
+ */
 static void TestPortalVisibilityAndCollision(BuildEngine &engine)
 {
     BuildWorld &world = engine.GetWorld();
@@ -1442,6 +1491,9 @@ static void TestPortalVisibilityAndCollision(BuildEngine &engine)
     }
 }
 
+/**
+ * @brief Runs the test timer scheduler test and checks its expected result.
+ */
 static void TestTimerScheduler(BuildEngine &engine)
 {
     BuildTimer *timer = engine.GetExports().timer;
@@ -1470,6 +1522,9 @@ static void TestTimerScheduler(BuildEngine &engine)
     assert(timer->GetScheduledCount() == 0);
 }
 
+/**
+ * @brief Runs the test overlay and tile operations test and checks its expected result.
+ */
 static void TestOverlayAndTileOperations(BuildEngine &engine)
 {
     BuildWorld &world = engine.GetWorld();
@@ -1582,6 +1637,9 @@ private:
     std::size_t lastOverlayCount_ = 0;
 };
 
+/**
+ * @brief Runs the test view renderer integration test and checks its expected result.
+ */
 static void TestViewRendererIntegration(const std::filesystem::path &directory)
 {
     auto renderer = std::make_unique<TestRenderer>();
@@ -1609,6 +1667,9 @@ static void TestViewRendererIntegration(const std::filesystem::path &directory)
     engine.Shutdown();
 }
 
+/**
+ * @brief Runs the test geometry utilities test and checks its expected result.
+ */
 static void TestGeometryUtilities()
 {
     BuildEngine engine;
@@ -1675,6 +1736,9 @@ static void TestGeometryUtilities()
 }
 
 
+/**
+ * @brief Runs the test input system test and checks its expected result.
+ */
 static void TestInputSystem(BuildEngine &engine)
 {
     BuildInputSystem *input = engine.GetExports().input;
@@ -1704,6 +1768,9 @@ static void TestInputSystem(BuildEngine &engine)
     assert(!input->IsKeyDown(17));
 }
 
+/**
+ * @brief Runs the test console test and checks its expected result.
+ */
 static void TestConsole(BuildEngine &engine)
 {
     BuildConsole *console = engine.GetExports().console;
@@ -1786,6 +1853,9 @@ static void TestConsole(BuildEngine &engine)
     console->ClearLog();
 }
 
+/**
+ * @brief Runs the test game manifest test and checks its expected result.
+ */
 static void TestGameManifest(const std::filesystem::path &directory)
 {
     std::filesystem::create_directories(directory);
@@ -1832,6 +1902,9 @@ static void TestGameManifest(const std::filesystem::path &directory)
     assert(!loader.Load(invalidPath, parsed, &error));
 }
 
+/**
+ * @brief Runs the test reliable udp network test and checks its expected result.
+ */
 static void TestReliableUdpNetwork()
 {
     auto networkAOwner = std::make_unique<BuildReliableUdpNetwork>();
@@ -1914,6 +1987,9 @@ static void TestReliableUdpNetwork()
     engineB.Shutdown();
 }
 
+/**
+ * @brief Runs the test case insensitive lookup test and checks its expected result.
+ */
 static void TestCaseInsensitiveLookup(BuildEngine &engine, const std::filesystem::path &directory)
 {
     const std::filesystem::path root = directory / "case_lookup";
@@ -1940,6 +2016,9 @@ static void TestCaseInsensitiveLookup(BuildEngine &engine, const std::filesystem
     std::filesystem::remove_all(root, error);
 }
 
+/**
+ * @brief Runs the test long step stays inside room test and checks its expected result.
+ */
 static void TestLongStepStaysInsideRoom(BuildEngine &engine)
 {
     BuildWorld &world = engine.GetWorld();
@@ -1967,6 +2046,9 @@ static void TestLongStepStaysInsideRoom(BuildEngine &engine)
     assert(far.collided);
 }
 
+/**
+ * @brief Runs the run build engine tests test and checks its expected result.
+ */
 int RunBuildEngineTests()
 {
     TestSurfaceTextureMapping();

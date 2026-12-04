@@ -1,3 +1,7 @@
+/**
+ * @file KenBuildGameplayTests.cpp
+ * @brief Tests the main KenBuild player and interaction rules.
+ */
 #include "Core/BuildEngine.h"
 #include "Games/KenBuild/Gameplay/KenBuildInteractionSystem.h"
 #include "Games/KenBuild/Gameplay/KenBuildPlayerController.h"
@@ -17,6 +21,9 @@
 #include <string>
 #include <vector>
 
+/**
+ * @brief Runs the make game imports test and checks its expected result.
+ */
 static BuildGameImports MakeGameImports(const BuildEngineImports &engine)
 {
     BuildGameImports imports;
@@ -42,6 +49,9 @@ static BuildGameImports MakeGameImports(const BuildEngineImports &engine)
     return imports;
 }
 
+/**
+ * @brief Runs the test pickups and respawn test and checks its expected result.
+ */
 static void TestPickupsAndRespawn()
 {
     BuildEngine engine;
@@ -130,6 +140,9 @@ static void TestPickupsAndRespawn()
     engine.Shutdown();
 }
 
+/**
+ * @brief Runs the test door tag test and checks its expected result.
+ */
 static void TestDoorTag(std::int16_t tag,
                         std::int32_t closedCeiling,
                         std::int32_t closedFloor,
@@ -206,11 +219,17 @@ static void TestDoorTag(std::int16_t tag,
 }
 
 
+/**
+ * @brief Runs the append i32 test and checks its expected result.
+ */
 static void AppendI32(std::vector<std::uint8_t> &data, std::int32_t value)
 {
     for (int i = 0; i < 4; ++i) data.push_back(static_cast<std::uint8_t>((static_cast<std::uint32_t>(value) >> (8 * i)) & 0xFFu));
 }
 
+/**
+ * @brief Runs the append name test and checks its expected result.
+ */
 static void AppendName(std::vector<std::uint8_t> &data, const std::string &name)
 {
     for (std::size_t i = 0; i < 16; ++i) data.push_back(i < name.size() ? static_cast<std::uint8_t>(name[i]) : static_cast<std::uint8_t>(' '));
@@ -234,6 +253,9 @@ static std::vector<std::uint8_t> MakeBank(const std::vector<std::pair<std::strin
     return data;
 }
 
+/**
+ * @brief Runs the test sound bank test and checks its expected result.
+ */
 static void TestSoundBank()
 {
     const std::vector<std::uint8_t> bank = MakeBank({{"Blank", {}}, {"getstuff.wav", {128, 200, 60, 128}}, {"SWITCH.WAV", {1, 2, 3}}});
@@ -264,6 +286,9 @@ static void TestSoundBank()
     assert(!KenBuildSound::ParseBank(nullptr, 0, waves));
 }
 
+/**
+ * @brief Runs the test sound playback test and checks its expected result.
+ */
 static void TestSoundPlayback()
 {
     namespace fs = std::filesystem;
@@ -320,6 +345,9 @@ static void TestSoundPlayback()
     fs::remove_all(directory);
 }
 
+/**
+ * @brief Runs the test pickup sound test and checks its expected result.
+ */
 static void TestPickupSound()
 {
     namespace fs = std::filesystem;
@@ -448,6 +476,9 @@ struct MovementRoom
     }
 };
 
+/**
+ * @brief Runs the test idle does not turn test and checks its expected result.
+ */
 static void TestIdleDoesNotTurn()
 {
     MovementRoom room;
@@ -469,6 +500,9 @@ static void TestIdleDoesNotTurn()
     assert(room.imports.world->camera.angle == settled);
 }
 
+/**
+ * @brief Runs the test walls contain running test and checks its expected result.
+ */
 static void TestWallsContainRunning()
 {
     MovementRoom room;
@@ -489,6 +523,9 @@ static void TestWallsContainRunning()
     }
 }
 
+/**
+ * @brief Runs the test interpolated camera test and checks its expected result.
+ */
 static void TestInterpolatedCamera()
 {
     MovementRoom room;
@@ -521,6 +558,9 @@ static void TestInterpolatedCamera()
     assert(room.player.GetInterpolatedCamera(0.0).position.x == room.imports.world->camera.position.x);
 }
 
+/**
+ * @brief Runs the run ken build gameplay tests test and checks its expected result.
+ */
 int RunKenBuildGameplayTests()
 {
     TestPickupsAndRespawn();

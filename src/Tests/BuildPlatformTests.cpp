@@ -1,8 +1,15 @@
+/**
+ * @file BuildPlatformTests.cpp
+ * @brief Tests platform services and their reported capabilities.
+ */
 #include <Platform/BuildPlatform.h>
 
 #include <cstdint>
 #include <iostream>
 
+/**
+ * @brief Runs the run build platform tests test and checks its expected result.
+ */
 int RunBuildPlatformTests()
 {
     const BuildPlatformArchitecture architecture = BuildPlatform::GetArchitecture();

@@ -1,21 +1,52 @@
+/**
+ * @file NeoBuildTests.cpp
+ * @brief Runs the general NeoBuild regression tests.
+ */
 #include <iostream>
 #include <string_view>
 
+/**
+ * @brief Runs the run build engine tests test and checks its expected result.
+ */
 int RunBuildEngineTests();
+/**
+ * @brief Runs the run build audio tests test and checks its expected result.
+ */
 int RunBuildAudioTests();
+/**
+ * @brief Runs the run build editor tests test and checks its expected result.
+ */
 int RunBuildEditorTests();
+/**
+ * @brief Runs the run build platform tests test and checks its expected result.
+ */
 int RunBuildPlatformTests();
 
 #if defined(NEOBUILD_TESTS_HAS_KENBUILD)
+/**
+ * @brief Runs the run ken build gameplay tests test and checks its expected result.
+ */
 int RunKenBuildGameplayTests();
 #endif
 
 #if defined(NEOBUILD_TESTS_HAS_DUKE3D)
+/**
+ * @brief Runs the run duke3 d gameplay tests test and checks its expected result.
+ */
 int RunDuke3DGameplayTests();
+/**
+ * @brief Runs the run duke3 d module smoke tests test and checks its expected result.
+ */
 int RunDuke3DModuleSmokeTests(int argc, char **argv);
+/**
+ * @brief Runs the run duke3 d shareware smoke tests test and checks its expected result.
+ */
 int RunDuke3DSharewareSmokeTests(int argc, char **argv);
 #endif
 
+/**
+ * @brief Runs the main test and checks its expected result.
+ */
 int main(int argc, char **argv)
 {
     if (argc < 2)
