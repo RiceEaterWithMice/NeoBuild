@@ -66,7 +66,7 @@ public:
                             bool invertMouse, std::uint8_t screenTilting = 1) noexcept;
     /**
      * @brief Sets the movement rules used for water, ladders and other special surfaces.
-     * @param profile The profile value used by this operation.
+     * @param profile Movement rules for water, ladders and other special surfaces.
      */
     void SetTraversalProfile(const Duke3DTraversalProfile &profile) noexcept;
     /**
