@@ -302,6 +302,7 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
 std::uint32_t Duke3DPlayerController::GetDmoActionBits(bool firing) const noexcept
 {
     std::uint32_t bits = 0;
+    if (state_.GetHealth() <= 0) return bits;
     if (IsDown(BuildKey::Space)) bits |= 1u << 0;
     if (IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl)) bits |= 1u << 1;
     if (firing) bits |= 1u << 2;
@@ -343,6 +344,11 @@ void Duke3DPlayerController::ApplyDmoInput(const BuildDmoInput &input,
 {
     if (!imports_ || !imports_->world || !imports_->geometry || !imports_->view)
         return;
+    if (state_.GetHealth() <= 0)
+    {
+        ClearInputState();
+        return;
+    }
 
     const double step = std::clamp(deltaSeconds, 0.0, 0.1);
     if (step <= 0.0) return;
@@ -1075,9 +1081,9 @@ void Duke3DPlayerController::ApplyHostileFloorSpriteKnockback(
         static_cast<std::int32_t>(enemy.position.x - camera.position.x),
         static_cast<std::int32_t>(enemy.position.y - camera.position.y)) & 2047;
     const std::int64_t pushX =
-        imports_->world->sineTable[static_cast<std::size_t>((angle + 512) & 2047)] << 4;
+        imports_->world->sineTable[static_cast<std::size_t>((angle + 512) & 2047)] * 16;
     const std::int64_t pushY =
-        imports_->world->sineTable[static_cast<std::size_t>(angle & 2047)] << 4;
+        imports_->world->sineTable[static_cast<std::size_t>(angle & 2047)] * 16;
 
     // The original pushes the player away from a large enemy directly below.
     horizontalVelocityX_ -= pushX;
