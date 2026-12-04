@@ -111,11 +111,19 @@ static void AppendU32(std::ofstream &stream, std::uint32_t value)
 
 bool BuildViewSystem::SetViewport(std::uint32_t width, std::uint32_t height)
 {
+    return SetViewport(0, 0, width, height);
+}
+
+bool BuildViewSystem::SetViewport(std::uint32_t x, std::uint32_t y,
+                                  std::uint32_t width, std::uint32_t height)
+{
     if (!imports_ || !imports_->world || width == 0 || height == 0) return false;
     BuildViewport viewport;
     viewport.width = width;
     viewport.height = height;
     viewport.aspect = static_cast<double>(width) / static_cast<double>(height);
+    viewport.x = x;
+    viewport.y = y;
     imports_->world->viewport = viewport;
     return !imports_->renderer || imports_->renderer->Resize(viewport);
 }
