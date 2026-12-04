@@ -1,3 +1,7 @@
+/**
+ * @file KenBuildInteractionSystem.cpp
+ * @brief Handles the objects and switches the KenBuild player can use.
+ */
 #include "KenBuildInteractionSystem.h"
 
 #include "KenBuildPlayerController.h"
@@ -33,6 +37,10 @@ bool KenBuildInteractionSystem::Initialize(const BuildGameImports &imports,
     fountainClock_ = 0;
     previousSector_ = imports.world->camera.sector;
     tickAccumulator_ = 0.0;
+    /**
+     * @brief Handles clear for this part of the game.
+     * @return The clear value.
+     */
     doors_.clear();
     return true;
 }
@@ -45,6 +53,11 @@ void KenBuildInteractionSystem::Shutdown() noexcept
         BuildWall &wall = imports_->world->walls[static_cast<std::size_t>(fountainWall_)];
         if (wall.overTexture == KenBuildTiles::UseWaterFountain)
             wall.overTexture = static_cast<std::int16_t>(KenBuildTiles::WaterFountain);
+        /**
+         * @brief Handles if for this part of the game.
+         * @param texture The texture value used by this operation.
+         * @return The if value.
+         */
         else if (wall.texture == KenBuildTiles::UseWaterFountain)
             wall.texture = static_cast<std::int16_t>(KenBuildTiles::WaterFountain);
     }
@@ -56,6 +69,10 @@ void KenBuildInteractionSystem::Shutdown() noexcept
     fountainClock_ = 0;
     previousSector_ = -1;
     tickAccumulator_ = 0.0;
+    /**
+     * @brief Handles clear for this part of the game.
+     * @return The clear value.
+     */
     doors_.clear();
 }
 
@@ -69,12 +86,21 @@ void KenBuildInteractionSystem::HandleInput(const BuildInputEvent &event) noexce
 void KenBuildInteractionSystem::FixedUpdate(double deltaSeconds)
 {
     if (!imports_ || !imports_->world || !imports_->input || !player_ ||
+        /**
+         * @brief Handles isfinite for this part of the game.
+         * @param deltaSeconds Elapsed time in seconds for this update.
+         * @return The isfinite value.
+         */
         !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
         return;
 
     tickAccumulator_ = std::min(tickAccumulator_ + deltaSeconds, 0.25);
     while (tickAccumulator_ >= KenBuildTickSeconds)
     {
+        /**
+         * @brief Handles run ken build tick for this part of the game.
+         * @return The run ken build tick value.
+         */
         RunKenBuildTick();
         tickAccumulator_ -= KenBuildTickSeconds;
     }
@@ -92,6 +118,11 @@ void KenBuildInteractionSystem::RunKenBuildTick()
              sector.lotag == KenBuildSectorTags::RepeatableTrigger) && sector.hitag != 0)
         {
             const std::int16_t hitag = sector.hitag;
+            /**
+             * @brief Handles activate sector hitag for this part of the game.
+             * @param hitag The hitag value used by this operation.
+             * @return The activate sector hitag value.
+             */
             ActivateSectorHitag(hitag);
             if (sector.lotag == KenBuildSectorTags::OneShotTrigger)
             {
@@ -102,15 +133,35 @@ void KenBuildInteractionSystem::RunKenBuildTick()
         previousSector_ = currentSector;
     }
 
+    /**
+     * @brief Updates water fountain using the elapsed time.
+     * @return The update water fountain value.
+     */
     UpdateWaterFountain();
     if (usePressed_)
     {
+        /**
+         * @brief Handles use target for this part of the game.
+         * @return The use target value.
+         */
         UseTarget();
         usePressed_ = false;
     }
 
+    /**
+     * @brief Updates pickups using the elapsed time.
+     * @return The update pickups value.
+     */
     UpdatePickups();
+    /**
+     * @brief Updates respawning pickups using the elapsed time.
+     * @return The update respawning pickups value.
+     */
     UpdateRespawningPickups();
+    /**
+     * @brief Updates door animations using the elapsed time.
+     * @return The update door animations value.
+     */
     UpdateDoorAnimations();
 }
 
@@ -143,6 +194,11 @@ void KenBuildInteractionSystem::UpdateWaterFountain()
             BuildWall &previous = world.walls[static_cast<std::size_t>(fountainWall_)];
             if (previous.overTexture == KenBuildTiles::UseWaterFountain)
                 previous.overTexture = static_cast<std::int16_t>(KenBuildTiles::WaterFountain);
+            /**
+             * @brief Handles if for this part of the game.
+             * @param texture The texture value used by this operation.
+             * @return The if value.
+             */
             else if (previous.texture == KenBuildTiles::UseWaterFountain)
                 previous.texture = static_cast<std::int16_t>(KenBuildTiles::WaterFountain);
         }
@@ -154,6 +210,11 @@ void KenBuildInteractionSystem::UpdateWaterFountain()
     BuildWall &wall = world.walls[static_cast<std::size_t>(fountainWall_)];
     if (wall.overTexture == KenBuildTiles::WaterFountain)
         wall.overTexture = static_cast<std::int16_t>(KenBuildTiles::UseWaterFountain);
+    /**
+     * @brief Handles if for this part of the game.
+     * @param texture The texture value used by this operation.
+     * @return The if value.
+     */
     else if (wall.texture == KenBuildTiles::WaterFountain)
         wall.texture = static_cast<std::int16_t>(KenBuildTiles::UseWaterFountain);
 
@@ -161,6 +222,10 @@ void KenBuildInteractionSystem::UpdateWaterFountain()
     while (fountainClock_ < 0)
     {
         fountainClock_ += 120;
+        /**
+         * @brief Handles heal for this part of the game.
+         * @return The heal value.
+         */
         player_->Heal(2);
     }
 }
@@ -186,6 +251,15 @@ void KenBuildInteractionSystem::SayAtSector(const char *name, std::int32_t frequ
         y += world.walls[sector.firstWall + i].y;
     }
     if (count == 0) return;
+    /**
+     * @brief Handles play for this part of the game.
+     * @param name The name value used by this operation.
+     * @param frequency The frequency value used by this operation.
+     * @param volume The volume value used by this operation.
+     * @param count The count value used by this operation.
+     * @param count The count value used by this operation.
+     * @return The play value.
+     */
     sound_->Play(name, frequency, volume, x / count, y / count);
 }
 
@@ -213,6 +287,14 @@ void KenBuildInteractionSystem::SayPickup(const BuildSprite &sprite)
         default:
             break;
     }
+    /**
+     * @brief Handles play for this part of the game.
+     * @param frequency The frequency value used by this operation.
+     * @param volume The volume value used by this operation.
+     * @param x The x value used by this operation.
+     * @param y The y value used by this operation.
+     * @return The play value.
+     */
     sound_->Play("getstuff.wav", frequency, volume, sprite.position.x, sprite.position.y);
 }
 
@@ -230,9 +312,20 @@ void KenBuildInteractionSystem::UseTarget()
         BuildWall &wall = world.walls[static_cast<std::size_t>(target.wall)];
         if (wall.lotag == KenBuildWallTags::Switch)
         {
+            /**
+             * @brief Handles activate sector hitag for this part of the game.
+             * @param hitag The hitag value used by this operation.
+             * @return The activate sector hitag value.
+             */
             ActivateSectorHitag(wall.hitag);
             if (sound_) SayAt("switch.wav", 4096 + sound_->Jitter(255) - 128, 256, wall.x, wall.y);
             bool oneShot = false;
+            /**
+             * @brief Handles toggle switch texture for this part of the game.
+             * @param overTexture The over texture value used by this operation.
+             * @param oneShot The one shot value used by this operation.
+             * @return The toggle switch texture value.
+             */
             ToggleSwitchTexture(wall.overTexture, oneShot);
             if (oneShot)
             {
@@ -257,9 +350,20 @@ void KenBuildInteractionSystem::UseTarget()
         }
         if (sprite.lotag == 4)
         {
+            /**
+             * @brief Handles activate sector hitag for this part of the game.
+             * @param hitag The hitag value used by this operation.
+             * @return The activate sector hitag value.
+             */
             ActivateSectorHitag(sprite.hitag);
             if (sound_) SayAt("switch.wav", 4096 + sound_->Jitter(255) - 128, 256, sprite.position.x, sprite.position.y);
             bool oneShot = false;
+            /**
+             * @brief Handles toggle switch texture for this part of the game.
+             * @param texture The texture value used by this operation.
+             * @param oneShot The one shot value used by this operation.
+             * @return The toggle switch texture value.
+             */
             ToggleSwitchTexture(sprite.texture, oneShot);
             if (oneShot)
             {
@@ -276,6 +380,10 @@ void KenBuildInteractionSystem::UseTarget()
     {
         BuildSector &sector = world.sectors[static_cast<std::size_t>(target.sector)];
         if (sector.hitag == 0)
+            /**
+             * @brief Handles operate sector for this part of the game.
+             * @return The operate sector value.
+             */
             OperateSector(static_cast<std::size_t>(target.sector));
     }
 }
@@ -286,19 +394,44 @@ void KenBuildInteractionSystem::ToggleSwitchTexture(std::int16_t &texture, bool 
     {
         texture = static_cast<std::int16_t>(KenBuildTiles::GiftBox);
         oneShot = true;
+    /**
+     * @brief Handles if for this part of the game.
+     * @param texture The texture value used by this operation.
+     * @return The if value.
+     */
     } else if (texture == KenBuildTiles::GiftBox)
     {
         texture = static_cast<std::int16_t>(KenBuildTiles::Switch1On);
         oneShot = true;
+    /**
+     * @brief Handles if for this part of the game.
+     * @param texture The texture value used by this operation.
+     * @return The if value.
+     */
     } else if (texture == KenBuildTiles::Switch2On)
     {
         texture = static_cast<std::int16_t>(KenBuildTiles::Switch2Off);
+    /**
+     * @brief Handles if for this part of the game.
+     * @param texture The texture value used by this operation.
+     * @return The if value.
+     */
     } else if (texture == KenBuildTiles::Switch2Off)
     {
         texture = static_cast<std::int16_t>(KenBuildTiles::Switch2On);
+    /**
+     * @brief Handles if for this part of the game.
+     * @param texture The texture value used by this operation.
+     * @return The if value.
+     */
     } else if (texture == KenBuildTiles::Switch3Off)
     {
         texture = static_cast<std::int16_t>(KenBuildTiles::Switch3On);
+    /**
+     * @brief Handles if for this part of the game.
+     * @param texture The texture value used by this operation.
+     * @return The if value.
+     */
     } else if (texture == KenBuildTiles::Switch3On)
     {
         texture = static_cast<std::int16_t>(KenBuildTiles::Switch3Off);
@@ -312,6 +445,11 @@ void KenBuildInteractionSystem::ActivateSectorHitag(std::int16_t hitag)
     for (std::size_t index = 0; index < world.sectors.size(); ++index)
     {
         if (world.sectors[index].hitag == hitag)
+            /**
+             * @brief Handles operate sector for this part of the game.
+             * @param index Index of the requested item.
+             * @return The operate sector value.
+             */
             OperateSector(index);
     }
 }
@@ -359,6 +497,11 @@ void KenBuildInteractionSystem::OperateSector(std::size_t sectorIndex)
                     static_cast<std::int32_t>(sectorIndex), sector.floorZ, false, false);
                 if (neighbor < 0) return;
                 door.openCeiling = static_cast<double>(world.sectors[static_cast<std::size_t>(neighbor)].ceilingZ);
+            /**
+             * @brief Handles if for this part of the game.
+             * @param tag The tag value used by this operation.
+             * @return The if value.
+             */
             } else if (tag == KenBuildSectorTags::Door)
             {
                 door.closedCeiling = door.closedFloor;
@@ -373,6 +516,11 @@ void KenBuildInteractionSystem::OperateSector(std::size_t sectorIndex)
                     static_cast<std::int32_t>(sectorIndex), sector.ceilingZ, true, true);
                 if (neighbor < 0) return;
                 door.openFloor = static_cast<double>(world.sectors[static_cast<std::size_t>(neighbor)].floorZ);
+            /**
+             * @brief Handles if for this part of the game.
+             * @param tag The tag value used by this operation.
+             * @return The if value.
+             */
             } else if (tag == KenBuildSectorTags::FloorDoor)
             {
                 door.closedFloor = door.closedCeiling;
@@ -423,6 +571,11 @@ void KenBuildInteractionSystem::UpdatePickups()
     const std::int32_t currentSector = world.camera.sector;
     if (currentSector < 0 || static_cast<std::size_t>(currentSector) >= world.sectors.size()) return;
 
+    /**
+     * @brief Handles sectors to check for this part of the game.
+     * @param false The false value used by this operation.
+     * @return true when the operation succeeds; otherwise false.
+     */
     std::vector<bool> sectorsToCheck(world.sectors.size(), false);
     sectorsToCheck[static_cast<std::size_t>(currentSector)] = true;
     const BuildSector &sector = world.sectors[static_cast<std::size_t>(currentSector)];
@@ -479,18 +632,35 @@ void KenBuildInteractionSystem::UpdatePickups()
                 respawnTicks = 90 * repeatSum;
                 break;
             case KenBuildTiles::Cannon:
+                /**
+                 * @brief Handles add bombs for this part of the game.
+                 * @return The add bombs value.
+                 */
                 player_->AddBombs(repeatSum >> 1);
                 respawnTicks = 60 * repeatSum;
                 break;
             case KenBuildTiles::Launcher:
+                /**
+                 * @brief Handles add missiles for this part of the game.
+                 * @return The add missiles value.
+                 */
                 player_->AddMissiles(repeatSum >> 1);
                 respawnTicks = 90 * repeatSum;
                 break;
             case KenBuildTiles::GrabCannon:
+                /**
+                 * @brief Handles add grabbers for this part of the game.
+                 * @return The add grabbers value.
+                 */
                 player_->AddGrabbers(repeatSum >> 1);
                 respawnTicks = 120 * repeatSum;
                 break;
             case KenBuildTiles::Airplane:
+                /**
+                 * @brief Handles add flight time for this part of the game.
+                 * @param repeatSum The repeat sum value used by this operation.
+                 * @return The add flight time value.
+                 */
                 player_->AddFlightTime(60 * repeatSum);
                 respawnTicks = 120 * repeatSum;
                 break;
@@ -499,6 +669,11 @@ void KenBuildInteractionSystem::UpdatePickups()
         }
 
         if (healthAmount > 0) player_->Heal(healthAmount);
+        /**
+         * @brief Handles say pickup for this part of the game.
+         * @param sprite Sprite being moved or checked.
+         * @return The say pickup value.
+         */
         SayPickup(sprite);
         if (sprite.status == KenBuildSpriteNoRespawn)
         {

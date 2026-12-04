@@ -1,3 +1,7 @@
+/**
+ * @file Duke3DWorldSimulation.cpp
+ * @brief Updates the parts of the map that change while the game is running.
+ */
 #include "Duke3DWorldSimulation.h"
 
 #include "Duke3DDataFile.h"
@@ -27,13 +31,30 @@ bool Duke3DWorldSimulation::Initialize(const BuildGameImports &imports,
     player_ = &player;
     interactions_ = &interactions;
     sounds_ = sounds;
+    /**
+     * @brief Handles clear for this part of the game.
+     * @return The clear value.
+     */
     rules_.clear();
+    /**
+     * @brief Handles clear for this part of the game.
+     * @return The clear value.
+     */
     wallMotions_.clear();
+    /**
+     * @brief Handles clear for this part of the game.
+     * @return The clear value.
+     */
     hazardCooldowns_.clear();
 
     std::string text;
     if (!Duke3DReadTextFile(imports, "DUKE3D.WORLD", text)) return true;
 
+    /**
+     * @brief Handles input for this part of the game.
+     * @param text The text value used by this operation.
+     * @return The input value.
+     */
     std::istringstream input(text);
     std::string line;
     std::size_t lineNumber = 0;
@@ -42,6 +63,11 @@ bool Duke3DWorldSimulation::Initialize(const BuildGameImports &imports,
         ++lineNumber;
         const std::size_t comment = line.find('#');
         if (comment != std::string::npos) line.erase(comment);
+        /**
+         * @brief Handles row for this part of the game.
+         * @param line The line value used by this operation.
+         * @return The row value.
+         */
         std::istringstream row(line);
         std::string type;
         Rule rule;
@@ -75,6 +101,11 @@ bool Duke3DWorldSimulation::Initialize(const BuildGameImports &imports,
             valid = valid && std::isfinite(rule.moveX) && std::isfinite(rule.moveY) &&
                 std::isfinite(rule.speed) && rule.speed > 0.0 &&
                 (std::abs(rule.moveX) + std::abs(rule.moveY) > 0.0);
+        /**
+         * @brief Handles if for this part of the game.
+         * @param type Damage or event type to apply.
+         * @return The if value.
+         */
         } else if (type == "transport")
         {
             rule.type = RuleType::Transporter;
@@ -84,6 +115,11 @@ bool Duke3DWorldSimulation::Initialize(const BuildGameImports &imports,
                 static_cast<std::size_t>(rule.destinationSector) < imports.world->sectors.size() &&
                 std::isfinite(rule.destination.x) && std::isfinite(rule.destination.y) &&
                 std::isfinite(rule.destination.z);
+        /**
+         * @brief Handles if for this part of the game.
+         * @param type Damage or event type to apply.
+         * @return The if value.
+         */
         } else if (type == "hazard")
         {
             rule.type = RuleType::Hazard;
@@ -97,7 +133,16 @@ bool Duke3DWorldSimulation::Initialize(const BuildGameImports &imports,
             std::cerr << "Duke3D: ignored invalid world rule at line " << lineNumber << '\n';
             continue;
         }
+        /**
+         * @brief Handles push_back for this part of the game.
+         * @param rule The rule value used by this operation.
+         * @return The push_back value.
+         */
         rules_.push_back(rule);
+        /**
+         * @brief Handles push_back for this part of the game.
+         * @return The push_back value.
+         */
         hazardCooldowns_.push_back(0.0);
     }
     return true;
@@ -110,8 +155,20 @@ void Duke3DWorldSimulation::Shutdown() noexcept
     player_ = nullptr;
     interactions_ = nullptr;
     sounds_ = nullptr;
+    /**
+     * @brief Handles clear for this part of the game.
+     * @return The clear value.
+     */
     rules_.clear();
+    /**
+     * @brief Handles clear for this part of the game.
+     * @return The clear value.
+     */
     wallMotions_.clear();
+    /**
+     * @brief Handles clear for this part of the game.
+     * @return The clear value.
+     */
     hazardCooldowns_.clear();
 }
 
@@ -129,7 +186,17 @@ bool Duke3DWorldSimulation::RegisterWallMover(std::int16_t lotag,
 {
     if (!imports_ || !imports_->world || !imports_->geometry || lotag == 0 ||
         wallIndex < 0 || static_cast<std::size_t>(wallIndex) >= imports_->world->walls.size() ||
+        /**
+         * @brief Handles isfinite for this part of the game.
+         * @param moveX The move x value used by this operation.
+         * @return The isfinite value.
+         */
         !std::isfinite(moveX) || !std::isfinite(moveY) ||
+        /**
+         * @brief Handles isfinite for this part of the game.
+         * @param speed The speed value used by this operation.
+         * @return The isfinite value.
+         */
         !std::isfinite(speed) || speed <= 0.0 ||
         std::abs(moveX) + std::abs(moveY) <= 0.0)
         return false;
@@ -150,7 +217,16 @@ bool Duke3DWorldSimulation::RegisterWallMover(std::int16_t lotag,
     rule.moveX = moveX;
     rule.moveY = moveY;
     rule.speed = speed;
+    /**
+     * @brief Handles push_back for this part of the game.
+     * @param rule The rule value used by this operation.
+     * @return The push_back value.
+     */
     rules_.push_back(rule);
+    /**
+     * @brief Handles push_back for this part of the game.
+     * @return The push_back value.
+     */
     hazardCooldowns_.push_back(0.0);
     return true;
 }
@@ -163,7 +239,17 @@ bool Duke3DWorldSimulation::RegisterTransporter(std::int16_t lotag,
 {
     if (!imports_ || !imports_->world || !imports_->geometry || lotag == 0 ||
         destinationSector < 0 || static_cast<std::size_t>(destinationSector) >= imports_->world->sectors.size() ||
+        /**
+         * @brief Handles isfinite for this part of the game.
+         * @param x The x value used by this operation.
+         * @return The isfinite value.
+         */
         !std::isfinite(destination.x) || !std::isfinite(destination.y) ||
+        /**
+         * @brief Handles isfinite for this part of the game.
+         * @param z The z value used by this operation.
+         * @return The isfinite value.
+         */
         !std::isfinite(destination.z))
         return false;
 
@@ -174,7 +260,16 @@ bool Duke3DWorldSimulation::RegisterTransporter(std::int16_t lotag,
     rule.destination = destination;
     rule.destinationSector = destinationSector;
     rule.angle = angle & 2047;
+    /**
+     * @brief Handles push_back for this part of the game.
+     * @param rule The rule value used by this operation.
+     * @return The push_back value.
+     */
     rules_.push_back(rule);
+    /**
+     * @brief Handles push_back for this part of the game.
+     * @return The push_back value.
+     */
     hazardCooldowns_.push_back(0.0);
     return true;
 }
@@ -194,7 +289,16 @@ bool Duke3DWorldSimulation::RegisterHazard(std::int16_t lotag,
     rule.hitag = hitag;
     rule.damage = damage;
     rule.interval = interval;
+    /**
+     * @brief Handles push_back for this part of the game.
+     * @param rule The rule value used by this operation.
+     * @return The push_back value.
+     */
     rules_.push_back(rule);
+    /**
+     * @brief Handles push_back for this part of the game.
+     * @return The push_back value.
+     */
     hazardCooldowns_.push_back(0.0);
     return true;
 }
@@ -235,6 +339,10 @@ bool Duke3DWorldSimulation::ActivateRule(std::size_t ruleIndex)
         [ruleIndex](const WallMotion &motion) { return motion.ruleIndex == ruleIndex; });
     if (found == wallMotions_.end())
     {
+        /**
+         * @brief Handles push_back for this part of the game.
+         * @return The push_back value.
+         */
         wallMotions_.push_back({ static_cast<std::uint32_t>(ruleIndex), 0.0, 1.0 });
     } else
     {
@@ -246,6 +354,11 @@ bool Duke3DWorldSimulation::ActivateRule(std::size_t ruleIndex)
 void Duke3DWorldSimulation::FixedUpdate(double deltaSeconds)
 {
     if (!imports_ || !imports_->world || !imports_->geometry || !player_ ||
+        /**
+         * @brief Handles isfinite for this part of the game.
+         * @param deltaSeconds Elapsed time in seconds for this update.
+         * @return The isfinite value.
+         */
         !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
         return;
     const double step = std::clamp(deltaSeconds, 0.0, 0.1);
@@ -260,6 +373,12 @@ void Duke3DWorldSimulation::FixedUpdate(double deltaSeconds)
         motion.progress += std::clamp(difference, -amount, amount);
         if (std::abs(motion.targetProgress - motion.progress) < 0.0001)
             motion.progress = motion.targetProgress;
+        /**
+         * @brief Sets the wall progress to the value supplied by the caller.
+         * @param rule The rule value used by this operation.
+         * @param progress The progress value used by this operation.
+         * @return The set wall progress value.
+         */
         SetWallProgress(rule, motion.progress);
     }
 
@@ -276,6 +395,12 @@ void Duke3DWorldSimulation::FixedUpdate(double deltaSeconds)
         hazardCooldowns_[index] = std::max(0.0, hazardCooldowns_[index] - step);
         if (hazardCooldowns_[index] <= 0.0)
         {
+            /**
+             * @brief Handles damage for this part of the game.
+             * @param damage The damage value used by this operation.
+             * @param Fire The fire value used by this operation.
+             * @return The damage value.
+             */
             player_->Damage(rule.damage, Duke3DDamageType::Fire);
             if (sounds_) sounds_->Play("player_pain");
             hazardCooldowns_[index] = rule.interval;
@@ -295,10 +420,30 @@ bool Duke3DWorldSimulation::SetWallProgress(const Rule &rule, double progress) n
             static_cast<double>(INT32_MIN), static_cast<double>(INT32_MAX)));
     };
     const bool first = imports_->geometry->MoveWallPoint(rule.wallIndex,
+        /**
+         * @brief Handles clamp int for this part of the game.
+         * @param offsetX The offset x value used by this operation.
+         * @return The clamp int value.
+         */
         clampInt(static_cast<double>(rule.startX) + offsetX),
+        /**
+         * @brief Handles clamp int for this part of the game.
+         * @param offsetY The offset y value used by this operation.
+         * @return The clamp int value.
+         */
         clampInt(static_cast<double>(rule.startY) + offsetY));
     const bool second = imports_->geometry->MoveWallPoint(rule.endWallIndex,
+        /**
+         * @brief Handles clamp int for this part of the game.
+         * @param offsetX The offset x value used by this operation.
+         * @return The clamp int value.
+         */
         clampInt(static_cast<double>(rule.endX) + offsetX),
+        /**
+         * @brief Handles clamp int for this part of the game.
+         * @param offsetY The offset y value used by this operation.
+         * @return The clamp int value.
+         */
         clampInt(static_cast<double>(rule.endY) + offsetY));
     return first && second;
 }
@@ -314,8 +459,16 @@ std::size_t Duke3DWorldSimulation::GetActiveWallMoverCount() const noexcept
 Duke3DWorldSimulation::SaveState Duke3DWorldSimulation::CaptureSaveState() const
 {
     SaveState state;
+    /**
+     * @brief Handles reserve for this part of the game.
+     * @return The reserve value.
+     */
     state.wallMotions.reserve(wallMotions_.size());
     for (const WallMotion &motion : wallMotions_)
+        /**
+         * @brief Handles push_back for this part of the game.
+         * @return The push_back value.
+         */
         state.wallMotions.push_back({ motion.ruleIndex, motion.progress, motion.targetProgress });
     state.hazardCooldowns = hazardCooldowns_;
     return state;
@@ -330,6 +483,10 @@ Duke3DWorldSimulation::CaptureWallMotionState() const
 bool Duke3DWorldSimulation::ValidateSaveState(const SaveState &state) const noexcept
 {
     if (state.wallMotions.size() > rules_.size() ||
+        /**
+         * @brief Handles size for this part of the game.
+         * @return The size value.
+         */
         state.hazardCooldowns.size() != rules_.size())
         return false;
     for (double cooldown : state.hazardCooldowns)
@@ -339,7 +496,17 @@ bool Duke3DWorldSimulation::ValidateSaveState(const SaveState &state) const noex
     {
         if (motion.ruleIndex >= rules_.size() ||
             rules_[motion.ruleIndex].type != RuleType::WallMover ||
+            /**
+             * @brief Handles isfinite for this part of the game.
+             * @param progress The progress value used by this operation.
+             * @return The isfinite value.
+             */
             !std::isfinite(motion.progress) || motion.progress < 0.0 || motion.progress > 1.0 ||
+            /**
+             * @brief Handles isfinite for this part of the game.
+             * @param targetProgress The target progress value used by this operation.
+             * @return The isfinite value.
+             */
             !std::isfinite(motion.targetProgress) ||
             (motion.targetProgress != 0.0 && motion.targetProgress != 1.0))
             return false;
@@ -351,11 +518,23 @@ bool Duke3DWorldSimulation::RestoreSaveState(const SaveState &state) noexcept
 {
     if (!ValidateSaveState(state)) return false;
 
+    /**
+     * @brief Handles clear for this part of the game.
+     * @return The clear value.
+     */
     wallMotions_.clear();
+    /**
+     * @brief Handles reserve for this part of the game.
+     * @return The reserve value.
+     */
     wallMotions_.reserve(state.wallMotions.size());
     for (const WallMotionSaveState &saved : state.wallMotions)
     {
         if (!SetWallProgress(rules_[saved.ruleIndex], saved.progress)) return false;
+        /**
+         * @brief Handles push_back for this part of the game.
+         * @return The push_back value.
+         */
         wallMotions_.push_back({ saved.ruleIndex, saved.progress, saved.targetProgress });
     }
     hazardCooldowns_ = state.hazardCooldowns;
