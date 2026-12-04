@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Stretch title-screen metal panels, How to Order/Help/Credits pages and the
+  original LOADSCREEN tile to the full window. New-game, map-transition and
+  save-load paths now present the original ENTERING/LOADING screen before
+  beginning synchronous map work.
+- Apply BUILD sector surface texture swap, flip, smoosh and first-wall relative
+  alignment flags to floor/ceiling UVs. Keep portal clipping intersections
+  fractional when evaluating sloped ceiling and floor heights.
+
 - Fixed episode selection opening the incorrect How to Order artwork instead
   of the four-choice skill selection screen. The skill menu now renders its
   menu panel, heading, difficulty labels and selection cursor.

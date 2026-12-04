@@ -19,6 +19,7 @@ public:
         Closed,
         Main,
         Pause,
+        Loading,
         Episode,
         Difficulty,
         LoadGame,
@@ -96,6 +97,7 @@ public:
     void SetEpisodes(std::vector<std::pair<std::string, std::string>> episodes);
     void OpenMain(bool hasGame) noexcept;
     void OpenPause() noexcept;
+    void OpenLoading(std::string title, bool showGenericText = false);
     void StartIntro() noexcept;
     void SetParentalLockState(bool locked, bool passwordConfigured) noexcept;
     const std::string &GetPasswordInput() const noexcept;
@@ -143,6 +145,8 @@ private:
     bool introActive_ = false;
     bool hasGame_ = false;
     bool sharewareEdition_ = true;
+    std::string loadingTitle_;
+    bool loadingShowGenericText_ = false;
     bool parentalLocked_ = false;
     bool parentalPasswordConfigured_ = false;
     std::string passwordInput_;

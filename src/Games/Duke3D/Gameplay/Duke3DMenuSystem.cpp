@@ -19,6 +19,7 @@ namespace
 // The Plutonium Pak sprite and logo animation are optional full-game assets.
 constexpr std::uint32_t MainMenuBackgroundTile = 1141;
 constexpr std::uint32_t MenuScreenTile = 2456;
+constexpr std::uint32_t LoadingScreenTile = 3281;
 constexpr std::uint32_t MenuBarTile = 2457;
 constexpr std::uint32_t OrderingFirstTile = 3270;
 constexpr std::uint8_t OrderingPageCount = 4;
@@ -206,6 +207,27 @@ void DrawDukeMiniText(BuildGameView &view, BuildAssetManager *assets,
     }
 }
 
+void DrawFullScreenMenuTile(BuildGameView &view, BuildAssetManager *assets,
+                               std::uint32_t tileIndex,
+                               std::uint32_t width, std::uint32_t height)
+{
+    if (width == 0 || height == 0) return;
+    if (!assets)
+        throw std::runtime_error("Duke3D menu requires the asset manager");
+    const BuildTile *tile = assets->GetTile(tileIndex);
+    if (!tile || tile->width == 0 || tile->height == 0 ||
+        static_cast<std::uint64_t>(tile->width) * tile->height != tile->pixels.size())
+        throw std::runtime_error("Duke3D menu is missing required ART tile " +
+                                 std::to_string(tileIndex));
+
+    const float scaleX = static_cast<float>(width) / MenuWidth;
+    const float scaleY = static_cast<float>(height) / MenuHeight;
+    view.DrawRotatedTile(tileIndex, 0, 0,
+        static_cast<float>(width) * 0.5f, static_cast<float>(height) * 0.5f,
+        static_cast<float>(tile->width) * scaleX,
+        static_cast<float>(tile->height) * scaleY, 0.0f);
+}
+
 void DrawMenuCursor(BuildGameView &view, BuildAssetManager *assets,
                     float rowY, float scale, float offsetX, float offsetY,
                     double animationTimeSeconds)
@@ -261,14 +283,27 @@ void Duke3DMenuSystem::SetEpisodes(
 void Duke3DMenuSystem::OpenMain(bool hasGame) noexcept
 {
     hasGame_ = hasGame;
+    loadingTitle_.clear();
+    loadingShowGenericText_ = false;
     screen_ = Screen::Main;
     parentScreen_ = Screen::Main;
     selection_ = 0;
     orderPage_ = 0;
 }
 
+void Duke3DMenuSystem::OpenLoading(std::string title, bool showGenericText)
+{
+    introActive_ = false;
+    loadingTitle_ = std::move(title);
+    loadingShowGenericText_ = showGenericText;
+    screen_ = Screen::Loading;
+    selection_ = 0;
+}
+
 void Duke3DMenuSystem::OpenPause() noexcept
 {
+    loadingTitle_.clear();
+    loadingShowGenericText_ = false;
     hasGame_ = true;
     screen_ = Screen::Pause;
     parentScreen_ = Screen::Pause;
@@ -354,6 +389,8 @@ void Duke3DMenuSystem::Close() noexcept
 {
     introActive_ = false;
     passwordInput_.clear();
+    loadingTitle_.clear();
+    loadingShowGenericText_ = false;
     screen_ = Screen::Closed;
     selection_ = 0;
     pendingEvents_ = NoEvent;
@@ -397,6 +434,7 @@ std::size_t Duke3DMenuSystem::GetItemCount() const noexcept
     {
     case Screen::Main: return 6;
     case Screen::Pause: return 7;
+    case Screen::Loading:
     case Screen::HowToOrder: return 0;
     case Screen::Episode: return std::max<std::size_t>(1, episodes_.size());
     case Screen::Difficulty: return 4;
@@ -431,7 +469,7 @@ void Duke3DMenuSystem::MoveSelection(int direction) noexcept
 
 void Duke3DMenuSystem::GoBack() noexcept
 {
-    if (screen_ == Screen::Pause)
+    if (screen_ == Screen::Pause || screen_ == Screen::Loading)
         return;
 
     if (screen_ == Screen::Main)
@@ -639,6 +677,7 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
         return Action::ToggleParentalLock;
     case Screen::ParentalPassword:
         return Action::SubmitParentalPassword;
+    case Screen::Loading:
     case Screen::HowToOrder:
         return Action::None;
     case Screen::Help:
@@ -662,6 +701,7 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
     const BuildInputEvent &event) noexcept
 {
     if (!IsOpen()) return Action::None;
+    if (screen_ == Screen::Loading) return Action::None;
 
     if (introActive_)
     {
@@ -906,6 +946,7 @@ std::string Duke3DMenuSystem::GetItemLabel(
     case Screen::ConfirmQuit:
         return index < quitItems.size() ? quitItems[index] : std::string{};
     case Screen::Help: return "BACK";
+    case Screen::Loading:
     case Screen::HowToOrder: return {};
     case Screen::Credits:
         return "BACK";
@@ -1011,7 +1052,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     if (screen_ == Screen::ParentalPassword)
     {
         if (!hasGame_)
-            DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
+            DrawFullScreenMenuTile(view, assets, MenuScreenTile, width, height);
         DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale);
         DrawDukeBigText(view, assets, centerX, y(43.0f), "ADULT MODE", scale);
         const std::string prompt = parentalLocked_ && parentalPasswordConfigured_
@@ -1031,7 +1072,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     {
         const std::uint32_t tile = OrderingFirstTile + orderPage_;
         if (HasMenuTile(assets, tile))
-            DrawMenuTile(view, assets, tile, centerX, y(100.0f), scale);
+            DrawFullScreenMenuTile(view, assets, tile, width, height);
         return;
     }
 
@@ -1040,7 +1081,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
         const std::uint32_t tile = orderPage_ == 0
             ? HelpStoryTile : HelpControlsTile;
         if (HasMenuTile(assets, tile))
-            DrawMenuTile(view, assets, tile, centerX, y(100.0f), scale);
+            DrawFullScreenMenuTile(view, assets, tile, width, height);
         return;
     }
 
@@ -1048,12 +1089,25 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     {
         const std::uint32_t tile = CreditsFirstTile + orderPage_;
         if (HasMenuTile(assets, tile))
-            DrawMenuTile(view, assets, tile, centerX, y(100.0f), scale);
+            DrawFullScreenMenuTile(view, assets, tile, width, height);
+        return;
+    }
+
+    if (screen_ == Screen::Loading)
+    {
+        DrawFullScreenMenuTile(view, assets, LoadingScreenTile, width, height);
+        if (loadingShowGenericText_)
+            DrawDukeBigText(view, assets, centerX, y(105.0f), "LOADING...", scale);
+        else
+        {
+            DrawDukeBigText(view, assets, centerX, y(90.0f), "ENTERING", scale);
+            DrawDukeBigText(view, assets, centerX, y(116.0f), loadingTitle_, scale);
+        }
         return;
     }
 
     if (screen_ == Screen::Main)
-    {
+{
         // Keep the menu layout inside its original 320x200 canvas, but let the
         // tiled title background extend beyond that canvas to cover the window.
         const BuildTile *background = assets
@@ -1082,7 +1136,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
                 }
             }
         } else if (HasMenuTile(assets, MenuScreenTile))
-            DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
+            DrawFullScreenMenuTile(view, assets, MenuScreenTile, width, height);
 
         DrawMenuTile(view, assets, DukeLogoTile, centerX, y(28.0f), scale);
         if (HasMenuTile(assets, PlutoMenuTile))
@@ -1108,7 +1162,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     {
         // At the title screen there is no live game view behind the menus.
         // Use the original metal panel as a readable backdrop in that case.
-        DrawMenuTile(view, assets, MenuScreenTile, centerX, y(100.0f), scale);
+        DrawFullScreenMenuTile(view, assets, MenuScreenTile, width, height);
         DrawMenuTile(view, assets, MenuBarTile, centerX,
                      y(screen_ == Screen::Options ? 10.0f : 19.0f), scale);
     } else
@@ -1126,6 +1180,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
         break;
     case Screen::Episode: heading = "SELECT AN EPISODE"; break;
     case Screen::Difficulty: heading = "SELECT SKILL"; break;
+    case Screen::Loading: return;
     case Screen::LoadGame: heading = "LOAD GAME"; break;
     case Screen::SaveGame: heading = "SAVE GAME"; break;
     case Screen::Options: heading = "OPTIONS"; break;

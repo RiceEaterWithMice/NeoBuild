@@ -59,16 +59,28 @@ public:
         return true;
     }
 
+    struct TileDraw
+    {
+        std::uint32_t tile = 0;
+        float centerX = 0.0f;
+        float centerY = 0.0f;
+        float width = 0.0f;
+        float height = 0.0f;
+    };
+
     bool DrawRotatedTile(std::uint32_t tile, std::uint8_t, std::int8_t,
-                         float, float, float, float, float, bool, bool, bool) override
+                         float centerX, float centerY, float width, float height,
+                         float, bool, bool, bool) override
     {
         drawnTiles.push_back(tile);
+        tileDraws.push_back({ tile, centerX, centerY, width, height });
         return true;
     }
 
     bool DrawAutomap(const BuildAutomapOptions &) override { return true; }
 
     std::vector<std::uint32_t> drawnTiles;
+    std::vector<TileDraw> tileDraws;
 
 private:
     BuildCamera camera_;
@@ -2221,16 +2233,19 @@ static void TestGameFlowAndMenu()
     Require(menuRenderAssets.Initialize(menuRenderImports),
             "the skill-menu rendering fixture initializes its assets");
     menuRenderWorld.tiles.resize(3300);
-    const auto addMenuTestTile = [&menuRenderWorld](std::size_t index)
+    const auto addMenuTestTile = [&menuRenderWorld](std::size_t index,
+                                                        std::uint32_t width = 1,
+                                                        std::uint32_t height = 1)
     {
         BuildTile tile;
-        tile.width = 1;
-        tile.height = 1;
-        tile.pixels.push_back(0);
+        tile.width = width;
+        tile.height = height;
+        tile.pixels.resize(static_cast<std::size_t>(width) * height);
         menuRenderWorld.tiles[index] = std::move(tile);
     };
-    addMenuTestTile(2456);
+    addMenuTestTile(2456, 320, 200);
     addMenuTestTile(2457);
+    addMenuTestTile(3281, 320, 200);
     for (std::size_t index = 2929; index <= 3022; ++index)
         addMenuTestTile(index);
     for (std::size_t index = 3270; index < 3274; ++index)
@@ -2247,6 +2262,13 @@ static void TestGameFlowAndMenu()
     };
     Require(drewTile(2456) && drewTile(2457),
             "the skill menu draws its metal panel and heading bar");
+    const auto panelDraw = std::find_if(difficultyView.tileDraws.begin(),
+        difficultyView.tileDraws.end(),
+        [](const RecordingGameView::TileDraw &draw) { return draw.tile == 2456; });
+    Require(panelDraw != difficultyView.tileDraws.end() &&
+                panelDraw->centerX == 320.0f && panelDraw->centerY == 240.0f &&
+                panelDraw->width == 640.0f && panelDraw->height == 480.0f,
+            "the metal menu background stretches across the full viewport");
     Require(drewTile(2955),
             "the skill menu draws the first difficulty label");
     Require(std::none_of(difficultyView.drawnTiles.begin(),
@@ -2256,6 +2278,30 @@ static void TestGameFlowAndMenu()
                              return tile >= 3270 && tile < 3274;
                          }),
             "the skill menu does not draw How to Order artwork");
+
+    menu.OpenLoading("L.A. MELTDOWN");
+    difficultyView.drawnTiles.clear();
+    difficultyView.tileDraws.clear();
+    menu.Render(difficultyView, &menuRenderAssets, 640, 480, renderSettings);
+    const auto loadingDraw = std::find_if(difficultyView.tileDraws.begin(),
+        difficultyView.tileDraws.end(),
+        [](const RecordingGameView::TileDraw &draw) { return draw.tile == 3281; });
+    Require(loadingDraw != difficultyView.tileDraws.end() &&
+                loadingDraw->centerX == 320.0f && loadingDraw->centerY == 240.0f &&
+                loadingDraw->width == 640.0f && loadingDraw->height == 480.0f,
+            "the loading screen uses the full-screen LOADSCREEN art");
+    Require(drewTile(2944),
+            "the loading screen displays the ENTERING label with the original font");
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::Loading,
+            "the loading screen cannot be dismissed while a map transition is pending");
+    menu.OpenMain(false);
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::Episode,
+            "the main menu can be reopened after dismissing the loading screen");
+    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::Difficulty,
+            "episode selection is still available after the loading screen is dismissed");
     menu.HandleInput(down);
     menu.ConsumeEvents();
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::StartNewGame &&
