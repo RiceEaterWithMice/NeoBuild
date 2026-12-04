@@ -1,6 +1,6 @@
 /**
  * @file BuildExport.h
- * @brief Handles build export for the shared engine.
+ * @brief Defines the platform-specific import and export settings for BuildEngine symbols.
  */
 #pragma once
 

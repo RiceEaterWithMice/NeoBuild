@@ -1,6 +1,6 @@
 /**
  * @file BuildEngineAPI.h
- * @brief Handles build engine api for the shared engine.
+ * @brief Lists the engine service pointers shared between the host and loaded game modules.
  */
 #pragma once
 
@@ -37,8 +37,9 @@ inline constexpr std::uint32_t BuildEngineApiVersion = 6;
 // Imports are dependencies made available to a module during initialization.
 // They are object pointers, not dispatch tables or C function pointers.
 /**
- * @brief Lists the engine services a game module can use.
+ * @brief Lists the engine service pointers that a loaded game module can use.
  */
+
 struct BuildEngineImports
 {
     std::uint32_t version = BuildEngineApiVersion;
@@ -73,8 +74,9 @@ struct BuildEngineImports
 // Exports are the engine-owned objects a host application may retain while the
 // BuildEngine instance is alive. The pointers are invalidated by Shutdown().
 /**
- * @brief Lists the engine services the host can use.
+ * @brief Lists the engine service pointers that the host can access while BuildEngine is running.
  */
+
 struct BuildEngineExports
 {
     std::uint32_t version = BuildEngineApiVersion;

@@ -1,6 +1,6 @@
 /**
  * @file BuildEngine.h
- * @brief Coordinates startup and shutdown for the shared engine services.
+ * @brief Defines startup, shutdown and service configuration for the shared BuildEngine runtime.
  */
 #pragma once
 
@@ -37,100 +37,61 @@
 #include <vector>
 
 /**
- * @brief Coordinates the shared services used by the host and game modules.
+ * @brief Owns the shared engine services and starts and stops them in dependency order.
  */
+
 class BUILD_ENGINE_API BuildEngine final
 {
 public:
-    /**
-     * @brief Creates this object and sets up its initial state.
-     * @param compression Compression service used to read game resources.
-     * @param renderer Renderer that draws the game world.
-     * @param network Network service used by the engine.
-     * @param audioBackend Audio backend used for playback.
-     */
     BuildEngine(std::unique_ptr<BuildCompression> compression = {},
                 std::unique_ptr<BuildRenderer> renderer = {},
                 std::unique_ptr<BuildNetwork> network = {},
                 std::unique_ptr<BuildAudioBackend> audioBackend = {});
-    /**
-     * @brief Releases the resources owned by this object.
-     */
     ~BuildEngine();
 
-    /**
-     * @brief Disables copying because the engine owns shared service objects.
-     */
     BuildEngine(const BuildEngine &) = delete;
     BuildEngine &operator=(const BuildEngine &) = delete;
-    /**
-     * @brief Disables moving because other systems may hold pointers to its services.
-     */
     BuildEngine(BuildEngine &&) = delete;
     BuildEngine &operator=(BuildEngine &&) = delete;
 
     /**
-     * @brief Sets the renderer used to draw the world.
-     * @param renderer The renderer value used by this operation.
+     * @brief Sets the renderer backend that BuildEngine will use to draw the world.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool ConfigureRenderer(std::unique_ptr<BuildRenderer> renderer);
     /**
-     * @brief Sets the audio backend used for sound and music.
-     * @param backend The backend value used by this operation.
+     * @brief Sets the audio output backend that BuildAudio will use for playback.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool ConfigureAudioBackend(std::unique_ptr<BuildAudioBackend> backend);
     /**
-     * @brief Sets up this object and connects it to the services it needs.
+     * @brief Starts the engine services in dependency order and fills the host and game service interfaces.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool Initialize();
     /**
-     * @brief Releases this object's resources and clears its active state.
+     * @brief Stops initialized engine services in reverse order and clears the exported service pointers.
      */
+
     void Shutdown() noexcept;
-    /**
-     * @brief Checks whether initialized is true.
-     * @return true when the condition is met; otherwise false.
-     */
     bool IsInitialized() const noexcept;
 
-    /**
-     * @brief Returns the services made available to a game module.
-     * @return Reference to the current imports.
-     */
     const BuildEngineImports &GetImports() const noexcept;
-    /**
-     * @brief Returns the engine services available to the host application.
-     * @return Reference to the current exports.
-     */
     const BuildEngineExports &GetExports() const noexcept;
-    /**
-     * @brief Returns the world data managed by the engine.
-     * @return Reference to the current world.
-     */
     BuildWorld &GetWorld() noexcept;
-    /**
-     * @brief Returns the world data managed by the engine.
-     * @return Reference to the current world.
-     */
     const BuildWorld &GetWorld() const noexcept;
 
 private:
     /**
-     * @brief Handles initialize module for this object.
-     * @param module The module value used by this operation.
+     * @brief Initializes an engine module with the current imports and tracks it for shutdown.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool InitializeModule(BuildModule &module);
-    /**
-     * @brief Handles populate interfaces for this object.
-     */
     void PopulateInterfaces() noexcept;
-    /**
-     * @brief Clears interfaces and removes its previous state.
-     */
     void ClearInterfaces() noexcept;
 
     BuildWorld world_;

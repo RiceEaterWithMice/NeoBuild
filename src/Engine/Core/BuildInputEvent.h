@@ -1,6 +1,6 @@
 /**
  * @file BuildInputEvent.h
- * @brief Defines the input events passed from the host to a game module.
+ * @brief Defines the logical key codes and input events passed from the host to game modules.
  */
 #pragma once
 
@@ -9,8 +9,9 @@
 // Input keys are expressed in engine-independent names. Platform backends
 // translate native key/scancode values before events reach a game module.
 /**
- * @brief Lists the values used for build key.
+ * @brief Maps host keyboard input to the logical key names used by game code.
  */
+
 enum class BuildKey : std::uint8_t
 {
     Unknown,
@@ -31,8 +32,9 @@ enum class BuildKey : std::uint8_t
 };
 
 /**
- * @brief Lists the values used for build input event type.
+ * @brief Identifies the kind of keyboard, mouse or window event sent to a game module.
  */
+
 enum class BuildInputEventType : std::uint8_t
 {
     None,
@@ -50,8 +52,9 @@ enum class BuildInputEventType : std::uint8_t
 };
 
 /**
- * @brief Defines the input events passed from the host to a game module.
+ * @brief Stores one translated host input event and the key, button or pointer data it carries.
  */
+
 struct BuildInputEvent
 {
     BuildInputEventType type = BuildInputEventType::None;
