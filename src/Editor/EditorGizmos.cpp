@@ -705,7 +705,7 @@ bool EditorGizmos::DrawSprite(const BuildWorld &world, const BuildCamera &camera
     ImGuizmo::SetOrthographic(false);
 
     ImGuizmo::OPERATION gizmoOperation = ImGuizmo::TRANSLATE;
-    if (operation == Operation::Rotate) gizmoOperation = ImGuizmo::ROTATE;
+    if (operation == Operation::Rotate) gizmoOperation = ImGuizmo::ROTATE_Y;
     else if (operation == Operation::Scale) gizmoOperation = ImGuizmo::SCALE;
     const ImGuizmo::MODE gizmoMode = operation == Operation::Translate
         ? ImGuizmo::WORLD : ImGuizmo::LOCAL;
