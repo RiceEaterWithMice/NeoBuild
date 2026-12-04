@@ -91,6 +91,8 @@ The published KVX format description specifies that the low six bits of each sla
 
 The public engine API is C++17 and uses fixed-width integer types for serialized map records. The game-facing SDK uses `BuildGameImports`, not the complete host `BuildEngineImports` table. The legacy `BUILD.H` global arrays and C function surface are intentionally not part of this project. C++ sources contain no anonymous namespace blocks and no `extern "C"` compatibility exports.
 
+The current shared engine import API is version 6 and the game-module SDK is version 8. The versions were advanced when `BuildCamera` gained near/far clip-plane settings, because the camera is stored inside the public world data shared with game modules. Modules must be rebuilt against the matching headers and manifests.
+
 The core target does not depend on OpenGL. `BUILD_ENGINE_ENABLE_OPENGL_RENDERER=ON` adds the optional OpenGL 3.3 core backend, which loads its entry points through the vendored glad loader (`BuildEngineGlad`) and links `OpenGL::GL` for headers; `OpenGL::GLU` is linked when available for multi-contour tessellation. Without GLU, nested holes are not supported by the fallback triangulator.
 
 
