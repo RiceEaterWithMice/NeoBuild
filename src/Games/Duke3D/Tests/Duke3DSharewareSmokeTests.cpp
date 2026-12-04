@@ -209,6 +209,10 @@ int main(int argc, char **argv)
         frame.quitRequested = &quitRequested;
         game->FixedUpdate(frame.fixedDeltaSeconds);
         game->Update(frame.deltaSeconds);
+        game->Render(frame); // Present the loading screen before the map is loaded.
+
+        game->FixedUpdate(frame.fixedDeltaSeconds);
+        game->Update(frame.deltaSeconds);
         game->Render(frame);
 
         const BuildWorld &world = engine.GetWorld();
