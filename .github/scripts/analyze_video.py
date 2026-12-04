@@ -159,7 +159,7 @@ def create_visual_showcase(path, output, duration, interval, limit, title):
     frame_dir.mkdir(parents=True, exist_ok=True)
     effective_interval = max(interval, duration / limit)
     command(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(path), "-map", "0:v:0",
-             "-vf", f"fps=1/{effective_interval:.6f}", "-frames:v", str(limit), "-vsync", "0",
+             "-vf", f"fps=1/{effective_interval:.6f},scale='min(480,iw)':-2", "-frames:v", str(limit), "-vsync", "0",
              str(frame_dir / "showcase_%04d.png")])
     frames = sorted(frame_dir.glob("showcase_*.png"))
     if not frames:
@@ -172,7 +172,7 @@ def create_visual_showcase(path, output, duration, interval, limit, title):
         title_font = ImageFont.load_default()
         label_font = ImageFont.load_default()
 
-    columns, tile_width, tile_height, header_height = 4, 360, 250, 76
+    columns, tile_width, tile_height, header_height = 6, 240, 170, 76
     rows = math.ceil(len(frames) / columns)
     storyboard = Image.new("RGB", (columns * tile_width, header_height + rows * tile_height), "#202020")
     draw = ImageDraw.Draw(storyboard)
@@ -186,9 +186,9 @@ def create_visual_showcase(path, output, duration, interval, limit, title):
         timestamp = index * effective_interval
         draw.text((x + 10, y + 8), f"{timestamp:07.3f}s", fill="white", font=label_font)
         with Image.open(frame_path) as image:
-            thumbnail = ImageOps.contain(image.convert("RGB"), (tile_width - 20, tile_height - 48))
+            thumbnail = ImageOps.contain(image.convert("RGB"), (tile_width - 16, tile_height - 38))
         storyboard.paste(thumbnail, (x + (tile_width - thumbnail.width) // 2,
-                                     y + 34 + (tile_height - 42 - thumbnail.height) // 2))
+                                     y + 28 + (tile_height - 30 - thumbnail.height) // 2))
 
     storyboard_path = output / "sequence_storyboard.jpg"
     storyboard.save(storyboard_path, quality=94, optimize=True)
@@ -197,16 +197,17 @@ def create_visual_showcase(path, output, duration, interval, limit, title):
     title_path.write_text(title, encoding="utf-8")
     escaped_title_path = str(title_path).replace("\\", "\\\\").replace("'", "\\'").replace(":", "\\:")
     draw_filter = (
-        "scale='min(960,iw)':-2,"
+        "scale='min(960,iw)':-2,pad=iw:ih+54:0:0:black,"
         "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
         f"textfile='{escaped_title_path}':reload=0:fontcolor=white:fontsize=22:"
-        "x=20:y=h-th-18:box=1:boxcolor=black@0.65:boxborderw=12"
+        "x=20:y=h-th-12"
     )
     preview_path = output / "sequence_preview.mp4"
     command(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(path),
              "-map", "0:v:0", "-map", "0:a:0?", "-vf", draw_filter,
              "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
              "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-y", str(preview_path)])
+    title_path.unlink(missing_ok=True)
     return preview_path, storyboard_path, len(frames), effective_interval
 
 
