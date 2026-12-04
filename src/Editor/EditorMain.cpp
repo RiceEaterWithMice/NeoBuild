@@ -14,6 +14,7 @@
 #include <cctype>
 #include <charconv>
 #include <cstdint>
+#include <cmath>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -29,9 +30,9 @@ static void PrintUsage(const char *executable)
         << "BuildEditor - Build map editor\n\n"
         << "Usage: " << executable << " [options] [map]\n\n"
         << "Options:\n"
-        << "  --data <dir>        Folder with tiles000.art (or a GRP), palette.dat, tables.dat.\n"
-        << "                      Without it the editor reuses the last choice or offers\n"
-        << "                      the folders it finds (set BUILD_DATA_DIR to add one).\n"
+        << "  --game <dir>        Game folder with tiles000.art or a GRP archive.\n"
+        << "                      Without it the editor reuses the last choice or lets you browse.\n"
+        << "                      Set BUILD_GAME_DIR to add a search folder.\n"
         << "  --width <pixels>    Window width (default 1440)\n"
         << "  --height <pixels>   Window height (default 900)\n"
         << "  --frames <count>    Exit after a fixed number of frames\n"
@@ -122,7 +123,7 @@ int main(int argc, char **argv)
     int width = 1440;
     int height = 900;
     int maximumFrames = 0;
-    fs::path dataDirectory;
+    fs::path gameDirectory;
     fs::path mapPath;
     fs::path screenshotPath;
 
@@ -142,11 +143,11 @@ int main(int argc, char **argv)
         {
             PrintUsage(argv[0]);
             return 0;
-        } else if (argument == "--data")
+        } else if (argument == "--game")
         {
             const char *v = value();
             if (!v) return 2;
-            dataDirectory = fs::u8path(v);
+            gameDirectory = fs::u8path(v);
         } else if (argument == "--width" || argument == "--height" || argument == "--frames")
         {
             const char *v = value();
@@ -171,14 +172,6 @@ int main(int argc, char **argv)
     }
 
     BuildEngine engine;
-    // The editor draws through its own ImGui context, and the engine renderer
-    // needs a GL context that does not exist until after engine initialization.
-    engine.ConfigureRenderer(nullptr);
-    if (!engine.Initialize())
-    {
-        std::cerr << "BuildEditor: engine initialization failed\n";
-        return 1;
-    }
 
     if (SDL_Init(SDL_INIT_VIDEO) != 0)
     {
@@ -188,8 +181,13 @@ int main(int argc, char **argv)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+#if defined(__APPLE__)
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
+#endif
 
     SDL_Window *window = SDL_CreateWindow("Build Editor", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height,
                                           SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
@@ -207,12 +205,43 @@ int main(int argc, char **argv)
         SDL_Quit();
         return 1;
     }
-    SDL_GL_MakeCurrent(window, context);
+    if (SDL_GL_MakeCurrent(window, context) != 0)
+    {
+        std::cerr << "BuildEditor: could not make the OpenGL context current: " << SDL_GetError() << '\n';
+        SDL_GL_DeleteContext(context);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
     SDL_GL_SetSwapInterval(1);
+
+    // The shared runtime initializes its OpenGL renderer from the current host context.
+    if (!engine.Initialize())
+    {
+        std::cerr << "BuildEditor: shared engine runtime initialization failed\n";
+        engine.Shutdown();
+        SDL_GL_DeleteContext(context);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+    if (engine.GetExports().console &&
+        !engine.GetExports().console->CaptureStandardStreams())
+        engine.GetExports().console->AddLog("Warning: standard output could not be captured");
+
+    fs::path preferenceDirectory;
+    std::string imguiIniPath;
+    if (char *preferences = SDL_GetPrefPath("BuildEngine", "BuildEditor"))
+    {
+        preferenceDirectory = fs::u8path(preferences);
+        imguiIniPath = (preferenceDirectory / "editor.ini").string();
+        SDL_free(preferences);
+    }
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
-    ImGui::GetIO().IniFilename = nullptr;
+    ImGui::GetIO().IniFilename = imguiIniPath.empty() ? nullptr : imguiIniPath.c_str();
+    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     ImGui::StyleColorsDark();
     ImGui_ImplSDL2_InitForOpenGL(window, context);
     ImGui_ImplOpenGL3_Init("#version 130");
@@ -221,6 +250,7 @@ int main(int argc, char **argv)
     {
         EditorDocument document(engine);
         EditorUi ui(document);
+        ui.SetConsole(engine.GetExports().console);
         ui.SetTextureCallbacks(
             [](const std::uint8_t *rgba, int w, int h) -> std::uint64_t
             {
@@ -239,13 +269,9 @@ int main(int argc, char **argv)
                 glDeleteTextures(1, &texture);
             });
 
-        // The chosen data folder is remembered between runs.
-        fs::path choiceFile;
-        if (char *preferences = SDL_GetPrefPath("BuildEngine", "BuildEditor"))
-        {
-            choiceFile = fs::u8path(preferences) / "data_dir.txt";
-            SDL_free(preferences);
-        }
+        // The chosen game folder is remembered between runs.
+        const fs::path choiceFile = preferenceDirectory.empty()
+            ? fs::path() : preferenceDirectory / "game_dir.txt";
         ui.SetDataCallbacks(
             [&argv]() { return EditorDataDiscovery::Scan(EditorDataDiscovery::DefaultRoots(argv[0])); },
             [&engine, choiceFile](const EditorDataCandidate &candidate, std::string *error)
@@ -255,24 +281,33 @@ int main(int argc, char **argv)
                 return true;
             });
 
-        bool dataLoaded = false;
+        bool gameLoaded = false;
         const auto tryDirectory = [&](const fs::path &directory, bool report)
         {
             EditorDataCandidate candidate;
             std::string error;
-            if (EditorDataDiscovery::Inspect(directory, candidate) && LoadGameData(engine, candidate, &error))
+            if (EditorDataDiscovery::Inspect(directory, candidate) &&
+                LoadGameData(engine, candidate, &error))
+            {
+                if (!choiceFile.empty())
+                    EditorDataDiscovery::SaveChoice(choiceFile, candidate.directory);
                 return true;
-            if (report) std::cerr << "BuildEditor: no usable data in " << directory << (error.empty() ? "" : ": " + error) << '\n';
+            }
+            if (report)
+                std::cerr << "BuildEditor: no usable game in " << directory
+                          << (error.empty() ? "" : ": " + error) << '\n';
             return false;
         };
-        if (!dataDirectory.empty()) dataLoaded = tryDirectory(dataDirectory, true);
+        if (!gameDirectory.empty())
+            gameLoaded = tryDirectory(gameDirectory, true);
         else
         {
             fs::path saved;
             if (!choiceFile.empty() && EditorDataDiscovery::LoadChoice(choiceFile, saved))
-                dataLoaded = tryDirectory(saved, false);
-            if (!dataLoaded) ui.PromptForData(EditorDataDiscovery::Scan(EditorDataDiscovery::DefaultRoots(argv[0])));
+                gameLoaded = tryDirectory(saved, false);
         }
+        if (!gameLoaded)
+            ui.PromptForData(EditorDataDiscovery::Scan(EditorDataDiscovery::DefaultRoots(argv[0])));
 
         if (!mapPath.empty())
         {
@@ -287,7 +322,7 @@ int main(int argc, char **argv)
             const fs::path parent = fs::absolute(mapPath, ec).parent_path();
             if (!ec) ui.SetStartDirectory(parent);
         }
-        else if (!dataDirectory.empty()) ui.SetStartDirectory(dataDirectory);
+        else if (!gameDirectory.empty()) ui.SetStartDirectory(gameDirectory);
 
         int frame = 0;
         bool running = true;
@@ -309,7 +344,6 @@ int main(int argc, char **argv)
             ImGui_ImplSDL2_NewFrame();
             ImGui::NewFrame();
             ui.Draw();
-            ImGui::Render();
 
             if (ui.GetTitle() != lastTitle)
             {
@@ -321,8 +355,39 @@ int main(int argc, char **argv)
             int drawableHeight = 0;
             SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);
             glViewport(0, 0, drawableWidth, drawableHeight);
+            glDisable(GL_SCISSOR_TEST);
             glClearColor(0.08f, 0.08f, 0.09f, 1.0f);
-            glClear(GL_COLOR_BUFFER_BIT);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            if (ui.IsThreeDMode() && engine.GetExports().view)
+            {
+                BuildViewSystem *view = engine.GetExports().view;
+                const std::array<float, 4> &bounds = ui.GetThreeDViewportBounds();
+                const ImGuiIO &io = ImGui::GetIO();
+                const double scaleX = io.DisplaySize.x > 0.0f
+                    ? static_cast<double>(drawableWidth) / io.DisplaySize.x : 1.0;
+                const double scaleY = io.DisplaySize.y > 0.0f
+                    ? static_cast<double>(drawableHeight) / io.DisplaySize.y : 1.0;
+                const int viewportX = std::clamp(static_cast<int>(std::lround(bounds[0] * scaleX)),
+                                                  0, drawableWidth);
+                const int viewportTop = std::clamp(static_cast<int>(std::lround(bounds[1] * scaleY)),
+                                                    0, drawableHeight);
+                const int viewportWidth = std::clamp(static_cast<int>(std::lround(bounds[2] * scaleX)),
+                                                      0, drawableWidth - viewportX);
+                const int viewportHeight = std::clamp(static_cast<int>(std::lround(bounds[3] * scaleY)),
+                                                       0, drawableHeight - viewportTop);
+                const int viewportY = drawableHeight - viewportTop - viewportHeight;
+                if (viewportWidth > 0 && viewportHeight > 0 &&
+                    view->SetViewport(static_cast<std::uint32_t>(viewportX),
+                                      static_cast<std::uint32_t>(viewportY),
+                                      static_cast<std::uint32_t>(viewportWidth),
+                                      static_cast<std::uint32_t>(viewportHeight)))
+                {
+                    view->SetRenderCamera(ui.GetThreeDCamera());
+                    view->RenderFrame();
+                }
+            }
+
+            ImGui::Render();
             ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
             ++frame;
@@ -343,6 +408,7 @@ int main(int argc, char **argv)
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplSDL2_Shutdown();
     ImGui::DestroyContext();
+    engine.Shutdown();
     SDL_GL_DeleteContext(context);
     SDL_DestroyWindow(window);
     SDL_Quit();

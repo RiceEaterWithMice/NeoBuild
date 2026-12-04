@@ -15,12 +15,18 @@ else()
 endif()
 set_target_properties(BuildEditorImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-add_library(BuildEditorCore STATIC EditorDocument.cpp EditorUi.cpp EditorDataDiscovery.cpp)
+add_library(BuildEditorCore STATIC
+    EditorDocument.cpp
+    EditorUi.cpp
+    EditorDataDiscovery.cpp
+    EditorConsole.cpp
+    EditorGameFolderPicker.cpp
+    EditorThreeDView.cpp)
 target_include_directories(BuildEditorCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(BuildEditorCore PUBLIC BuildEngineRuntime BuildEditorImGui)
 
 set(BUILD_EDITOR_CAN_BUILD_EXE OFF)
-if(BUILD_ENGINE_SDL2_FOUND AND BUILD_ENGINE_BUILD_EDITOR)
+if(BUILD_ENGINE_SDL2_FOUND AND BUILD_ENGINE_BUILD_EDITOR AND BUILD_ENGINE_ENABLE_OPENGL_RENDERER)
     find_package(OpenGL QUIET)
     if(TARGET OpenGL::GL)
         set(BUILD_EDITOR_CAN_BUILD_EXE ON)
@@ -48,5 +54,5 @@ if(BUILD_EDITOR_CAN_BUILD_EXE)
         PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/W0,-w>")
     set_target_properties(BuildEditor PROPERTIES INSTALL_RPATH "${BUILD_ENGINE_RELATIVE_RPATH}")
 elseif(BUILD_ENGINE_BUILD_EDITOR)
-    message(STATUS "SDL2 or OpenGL not found; BuildEditor executable skipped (BuildEditorCore still builds)")
+    message(STATUS "SDL2 or the OpenGL renderer is unavailable; BuildEditor executable skipped (BuildEditorCore still builds)")
 endif()

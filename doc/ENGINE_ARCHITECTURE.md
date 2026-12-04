@@ -52,7 +52,7 @@ BuildEngine
 - `BuildMirrorSystem`: mirror wall registrations, reflectivity, resolution scale, enabled state and sidedness.
 - `BuildVoxelSystem`: KVX decoded mip/slab data, embedded voxel palettes and generated surface meshes. It prevents removal of assets still referenced by live sprites; `Clear()` resets sprite attachments before releasing assets.
 - `BuildOpenGLRenderer`: GL texture objects, per-mirror reflection textures, active mirror-pass state and draw passes. The host owns the GL context, window and buffer swap.
-- `BuildViewSystem`: camera/viewport orchestration and queued overlay commands; screenshot encoding uses renderer readback.
+- `BuildViewSystem`: camera/viewport orchestration and queued overlay commands. A viewport carries its framebuffer origin and size, so embedded tools such as the editor can render into a docked panel without drawing over neighbouring UI. Screenshot encoding uses renderer readback.
 - `BuildCache`, `BuildTimer`, `BuildReliableUdpNetwork`: their own cache entries, scheduled events, socket/peer/reliability state.
 
 `BuildWorld::resourceRevision` advances when tile/palette resources change. The GL renderer invalidates its cached tile textures on the next frame while the host context is current. Mirror textures are allocated per active registered surface and released when the surface is removed or the mirror list becomes empty on the next render.
@@ -114,7 +114,7 @@ The ABI is intentionally a C++ ABI after the single C-linkage bootstrap symbol. 
 
 ### Editor
 
-`Editor/` holds `EditorDocument` (all editing logic on `BuildWorld`, no UI), `EditorUi` (ImGui calls only, so it runs under `imgui_impl_null` in tests) and `EditorMain.cpp` (SDL2/OpenGL host). The editor links `BuildEngineRuntime` and loads/saves through `BuildMapManager`; it does not use the game SDK or a game module.
+`Editor/` holds `EditorDocument` (editing logic on `BuildWorld`), `EditorUi` (ImGui front end) and `EditorMain.cpp` (SDL2/OpenGL host). The editor links the shared `BuildEngineRuntime` library rather than compiling a private copy of engine services. It creates the OpenGL context before initializing the engine so the editor can use the same renderer and geometry services as the game host. The dockspace keeps the map view, tile browser and inspector independently dockable; a bottom Output panel groups Messages with a Console tab backed by the engine's `BuildConsole`. Game resources can be selected from the missing-resource prompt or passed with `--game <folder>`. The editor does not load a game module. Its 3D view reuses the runtime renderer and geometry ray casting for navigation and selection; map creation tools remain available in the 2D view.
 
 ### KenBuild game module
 

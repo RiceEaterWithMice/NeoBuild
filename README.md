@@ -101,6 +101,20 @@ CMake presets place outputs under `src/build/<preset>/`:
 - Editor executable: `src/build/<preset>/bin/BuildEditor.exe` on Windows, when the editor/windowed dependencies are enabled.
 - Game modules and manifests: `src/build/<preset>/Games/<GameName>/`.
 
+### Build Editor
+
+The editor uses the same shared `BuildEngineRuntime` library as the game host. Its 3D viewport reuses the engine renderer and geometry services.
+
+Run it with an optional game-resource folder and map:
+
+```bat
+src\build\win64-debug\bin\BuildEditor.exe --game "D:\Games\Duke3D" "D:\Maps\E1L1.MAP"
+```
+
+When no valid game folder is found, the editor offers detected folders and a browser for selecting one manually. The chosen folder is remembered between runs. `--game` replaces the old `--data` option; `BUILD_GAME_DIR` adds a folder to the discovery search.
+
+The map view, Tiles and Inspector can be docked or tabbed. Messages and the engine-backed Console share the bottom Output panel. The shared renderer is clipped to the Map view panel, including when that panel is moved or resized. In 3D mode, use WASD to move, right-drag to look, and Q/E to change height. Select map parts with the mouse; use the Inspector to edit their properties. Add Sprite and Player Start tools also work in 3D. Sector drawing remains a 2D operation.
+
 ### Run Duke3D
 
 After building the Duke3D module and placing data you are legally entitled to use in its configured data directory:
