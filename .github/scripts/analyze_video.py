@@ -308,7 +308,8 @@ def main():
         parser.error("Output directory must stay inside the repository.")
     try:
         for video in args.video:
-            analyze(video, output, args.interval, args.scene_threshold, args.max_frames,\n                    args.showcase_interval, args.max_showcase_frames, args.showcase_title)
+            analyze(video, output, args.interval, args.scene_threshold, args.max_frames,
+                    args.showcase_interval, args.max_showcase_frames, args.showcase_title)
     except (RuntimeError, OSError, ValueError, json.JSONDecodeError) as error:
         print(f"Video analysis failed: {error}", file=sys.stderr)
         return 1
