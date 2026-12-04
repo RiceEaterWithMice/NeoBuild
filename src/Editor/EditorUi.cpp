@@ -202,6 +202,11 @@ bool EditorUi::Commit(bool changed)
 void EditorUi::Draw()
 {
     uploadsThisFrame_ = 0;
+    if (clearTexturesNextFrame_)
+    {
+        clearTexturesNextFrame_ = false;
+        ClearTextures();
+    }
     HandleShortcuts();
     DrawMenuBar();
     DrawViewport();
@@ -268,6 +273,9 @@ void EditorUi::DrawMenuBar()
             dialogName_ = doc_.GetPath().empty() ? std::string("newmap.map") : doc_.GetPath().filename().string();
             openDialogPopup_ = true;
         }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Game data folder...", nullptr, false, static_cast<bool>(dataScanner_)))
+            PromptForData(dataScanner_());
         ImGui::Separator();
         if (ImGui::MenuItem("Quit")) RequestQuit();
         ImGui::EndMenu();
@@ -985,7 +993,7 @@ void EditorUi::DrawTileBrowser()
 
         if (valid.empty())
         {
-            ImGui::TextWrapped("No tiles are loaded. Start the editor with --data <directory> pointing at a folder with tiles000.art.");
+            ImGui::TextWrapped("No tiles are loaded. Use File > Game data folder..., or start the editor with --data <directory> pointing at a folder with tiles000.art or a GRP.");
         } else
         {
             ImGui::Text("%zu tiles, current %d", valid.size(), currentTile_);
@@ -1065,8 +1073,74 @@ void EditorUi::DrawMessages()
     }
 }
 
+void EditorUi::SetDataCallbacks(DataScanner scanner, DataLoader loader)
+{
+    dataScanner_ = std::move(scanner);
+    dataLoader_ = std::move(loader);
+}
+
+void EditorUi::PromptForData(std::vector<EditorDataCandidate> candidates)
+{
+    // One key per candidate, A through Z.
+    constexpr std::size_t MaxCandidates = 26;
+    if (candidates.size() > MaxCandidates) candidates.resize(MaxCandidates);
+    dataCandidates_ = std::move(candidates);
+    openDataPopup_ = true;
+}
+
+void EditorUi::DrawDataPrompt()
+{
+    if (openDataPopup_)
+    {
+        ImGui::OpenPopup("Select game data");
+        openDataPopup_ = false;
+    }
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    bool open = true;
+    if (!ImGui::BeginPopupModal("Select game data", &open, ImGuiWindowFlags_AlwaysAutoResize)) return;
+
+    if (dataCandidates_.empty())
+    {
+        ImGui::TextUnformatted("No game data was found.");
+        ImGui::TextUnformatted("Start the editor with --data <folder>, or set BUILD_DATA_DIR.");
+    } else
+    {
+        ImGui::TextUnformatted("Choose the folder with TILES000.ART (press the letter or click):");
+        ImGui::Separator();
+    }
+
+    int chosen = -1;
+    for (std::size_t i = 0; i < dataCandidates_.size(); ++i)
+    {
+        const char letter = static_cast<char>('A' + i);
+        const EditorDataCandidate &candidate = dataCandidates_[i];
+        const std::string line = std::string(1, letter) + "   " + candidate.directory.string() + "   (" + candidate.label + ")";
+        if (ImGui::Selectable(line.c_str(), false)) chosen = static_cast<int>(i);
+        if (ImGui::IsKeyPressed(static_cast<ImGuiKey>(ImGuiKey_A + static_cast<int>(i)), false)) chosen = static_cast<int>(i);
+    }
+
+    ImGui::Separator();
+    if (ImGui::Button("Skip") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ImGui::CloseCurrentPopup();
+
+    if (chosen >= 0)
+    {
+        const EditorDataCandidate candidate = dataCandidates_[static_cast<std::size_t>(chosen)];
+        std::string error;
+        if (dataLoader_ && dataLoader_(candidate, &error))
+        {
+            Post("Game data: " + candidate.directory.string() + " (" + candidate.label + ")");
+            SetStartDirectory(candidate.directory);
+            // Thumbnails already queued for this frame still use the old textures.
+            clearTexturesNextFrame_ = true;
+        } else Post(error.empty() ? std::string("Could not load game data") : error);
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
 void EditorUi::DrawDialogs()
 {
+    DrawDataPrompt();
     if (openUnsavedPopup_)
     {
         ImGui::OpenPopup("Unsaved changes");

@@ -15,7 +15,7 @@ else()
 endif()
 set_target_properties(BuildEditorImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-add_library(BuildEditorCore STATIC EditorDocument.cpp EditorUi.cpp)
+add_library(BuildEditorCore STATIC EditorDocument.cpp EditorUi.cpp EditorDataDiscovery.cpp)
 target_include_directories(BuildEditorCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(BuildEditorCore PUBLIC BuildEngineRuntime BuildEditorImGui)
 

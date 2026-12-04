@@ -232,8 +232,9 @@ API versions: `BuildEngineApiVersion` remains 2. `BuildGameApiVersion` is 6. Ver
 
 `BuildEditor` is a cross-platform Dear ImGui editor for BUILD v7 maps (SDL2 + OpenGL 3, GLSL 130). Build with `-DBUILD_ENGINE_BUILD_EDITOR=ON` (default) and SDL2/OpenGL available; `BuildEditorCore` (document + UI) has no platform dependency and is what the tests use.
 
-    BuildEditor [--data <dir with tiles000.art, palette.dat, tables.dat>] [map.map]
+    BuildEditor [--data <dir with tiles000.art or a GRP, palette.dat, tables.dat>] [map.map]
 
+- Game data: with no `--data`, the editor reuses the folder chosen last time (stored in the SDL preference folder as `data_dir.txt`) or scans the working directory, the executable's folders, `BUILD_DATA_DIR` and common Steam/GOG install folders for loose `TILES000.ART` or a GRP that contains it. It lists what it finds as A, B, C... and loads the one you pick; `File > Game data folder...` reopens the prompt.
 - Tools: select/move (vertices, sprites; double-click a wall to split it), draw sector, add sprite, player start. Keys: `1`-`4` tools, `G` grid, `[`/`]` grid size, `F` fit map, `Del` delete, `Ctrl+Z`/`Ctrl+Y`, `Ctrl+S`/`Ctrl+O`/`Ctrl+N`.
 - Sectors are drawn as one loop; winding is normalized, self-crossing and zero-area outlines are rejected, and coincident walls are joined into portals. Moving a vertex moves every vertex at that point.
 - Inspector for sector/wall/sprite fields and flag bits, tile browser with thumbnails, snapshot undo/redo (200 steps), `Check map` structural validation.
