@@ -15,10 +15,10 @@ constexpr double AngleUnitsPerTurn = 2048.0;
 constexpr double PlayerEyeHeight = 38.0 * 256.0;
 constexpr double CrouchedEyeHeight = 24.0 * 256.0;
 constexpr double PlayerClipRadius = 164.0;
+constexpr double PlayerZRangeDistance = 163.0;
 constexpr double VerticalClearance = 4.0 * 256.0;
 constexpr double PlayerFloorClearance = 20.0 * 256.0;
 constexpr double ShallowWaterFloorClearance = 4.0 * 256.0;
-constexpr double PlayerPushMoveRadius = 128.0;
 constexpr double Gravity = 4200.0;
 constexpr std::int64_t PlayerGroundOffset = 40 * 256;
 constexpr std::int64_t PlayerShallowWaterGroundOffset = 34 * 256;
@@ -250,8 +250,9 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
     movementTicAccumulator_ += step;
     while (movementTicAccumulator_ + 1.0e-9 >= PlayerPhysicsTicSeconds)
     {
-        UpdateHorizontalMovement(PlayerPhysicsTicSeconds);
+        // Duke3D resolves floor/ceiling contact before applying horizontal thrust.
         UpdateVerticalMovement(PlayerPhysicsTicSeconds);
+        UpdateHorizontalMovement(PlayerPhysicsTicSeconds);
         movementTicAccumulator_ -= PlayerPhysicsTicSeconds;
     }
     UpdatePlayerSprite();
@@ -514,6 +515,46 @@ void Duke3DPlayerController::UpdateLook(double deltaSeconds)
     mouseDeltaY_ = 0;
 }
 
+bool Duke3DPlayerController::IsOnSpriteBridge(
+    const BuildVerticalRange &range) const noexcept
+{
+    if (!imports_ || !imports_->world || range.floorHit < 0 ||
+        (range.floorHit & 0xc000) != 0xc000)
+        return false;
+
+    const std::int32_t spriteIndex = range.floorHit - 49152;
+    if (spriteIndex < 0 ||
+        static_cast<std::size_t>(spriteIndex) >= imports_->world->sprites.size())
+        return false;
+
+    const BuildSprite &sprite =
+        imports_->world->sprites[static_cast<std::size_t>(spriteIndex)];
+    return (sprite.flags & 33u) == 33u;
+}
+
+bool Duke3DPlayerController::IsShallowWaterSurface(
+    const BuildVerticalRange &range, const BuildSector &sector,
+    const BuildCamera &camera) const noexcept
+{
+    if (!imports_ || !imports_->geometry || sector.lotag != 1 ||
+        IsOnSpriteBridge(range) || range.floorHit < 0)
+        return false;
+
+    // The original only turns lotag 1 into a normal sector when the floor
+    // hit is a sector and the player is too far from the true floor.
+    const std::int32_t floorHitType = range.floorHit & 0xc000;
+    if (floorHitType == 0xc000)
+        return true;
+
+    if (floorHitType != 0x4000)
+        return false;
+
+    const double trueFloor = imports_->geometry->GetFloorZ(
+        camera.sector, camera.position.x, camera.position.y);
+    const double floorDistance = std::abs(camera.position.z - trueFloor);
+    return floorDistance <= PlayerEyeHeight + 16.0 * 256.0;
+}
+
 void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
 {
     BuildCamera &camera = imports_->world->camera;
@@ -596,13 +637,18 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
 
     if (horizontalVelocityX_ == 0 && horizontalVelocityY_ == 0)
         return;
+    if (camera.sector < 0 ||
+        static_cast<std::size_t>(camera.sector) >= imports_->world->sectors.size())
+        return;
 
-    // Duke3D keeps the player slightly closer to the floor in shallow-water
-    // sectors. Underwater sectors (lotag 2) use the normal floor clearance.
-    const bool shallowWater = camera.sector >= 0 &&
-        static_cast<std::size_t>(camera.sector) < imports_->world->sectors.size() &&
-        imports_->world->sectors[static_cast<std::size_t>(camera.sector)].lotag == 1;
-    const double floorClearance = shallowWater
+    // The original uses short floor clearance over shallow water and sprite bridges.
+    const BuildVerticalRange range = imports_->geometry->GetZRange(
+        camera.position, camera.sector, PlayerZRangeDistance, PlayerClipMask);
+    const BuildSector &sector =
+        imports_->world->sectors[static_cast<std::size_t>(camera.sector)];
+    const bool shallowWater = IsShallowWaterSurface(range, sector, camera);
+    const bool spriteBridge = IsOnSpriteBridge(range);
+    const double floorClearance = shallowWater || spriteBridge
         ? ShallowWaterFloorClearance : PlayerFloorClearance;
     const BuildVector2 movement{
         static_cast<double>(horizontalVelocityX_) / PlayerVelocityPositionScale,
@@ -614,10 +660,10 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
     camera.position = moved.position;
     camera.sector = moved.sector;
 
-    // The original Build player uses a smaller radius for its final push-out.
+    // The normal player path uses the same radius and short clearances here.
     const BuildMoveResult pushed = imports_->geometry->PushMove(
-        camera.position, camera.sector, PlayerPushMoveRadius,
-        VerticalClearance, PlayerFloorClearance, PlayerClipMask);
+        camera.position, camera.sector, PlayerClipRadius,
+        VerticalClearance, ShallowWaterFloorClearance, PlayerClipMask);
     camera.position = pushed.position;
     camera.sector = pushed.sector;
 }
@@ -635,9 +681,8 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
         !state_.HasJetpackActive() && !underwater_ && !onLadder_;
     const double eyeHeight = crouched ? CrouchedEyeHeight : PlayerEyeHeight;
     const double specialClearance = crouched ? CrouchedEyeHeight : VerticalClearance;
-    const BuildVerticalRange range = imports_->geometry->GetZRange(
-        camera.position, camera.sector,
-        crouched ? PlayerClipRadius * 0.75 : PlayerClipRadius, PlayerClipMask);
+    BuildVerticalRange range = imports_->geometry->GetZRange(
+        camera.position, camera.sector, PlayerZRangeDistance, PlayerClipMask);
     const double specialFloorLimit = range.floorZ - eyeHeight;
     const double specialCeilingLimit = range.ceilingZ + specialClearance;
 
@@ -719,16 +764,34 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
 
     // Duke3D stores vertical velocity in BUILD Z units per player tic.
     // The original PLAYER.C adds gc + 80; gc is zero in the referenced release.
-    const std::int64_t floorZ = static_cast<std::int64_t>(std::llround(range.floorZ));
-    const std::int64_t ceilingZ = static_cast<std::int64_t>(std::llround(range.ceilingZ));
+    const bool shallowWater = IsShallowWaterSurface(range, sector, camera);
+    const bool spriteBridge = IsOnSpriteBridge(range);
     const std::int64_t floorOffset = crouched
         ? static_cast<std::int64_t>(CrouchedEyeHeight)
-        : (sector.lotag == 1 ? PlayerShallowWaterGroundOffset : PlayerGroundOffset);
+        : (shallowWater && !spriteBridge
+            ? PlayerShallowWaterGroundOffset : PlayerGroundOffset);
+    const std::int64_t floorClearance =
+        shallowWater || spriteBridge ? (4 * 256) : (20 * 256);
+    const double currentSectorFloor = imports_->geometry->GetFloorZ(
+        camera.sector, camera.position.x, camera.position.y);
+    const bool floorHitIsNeighborSector = range.floorHit >= 16384 &&
+        range.floorHit < 32768 && range.floorHit != camera.sector + 16384;
+    const std::int64_t maximumStepUp =
+        std::max<std::int64_t>(0, floorOffset - floorClearance);
+    if (floorHitIsNeighborSector &&
+        range.floorZ < currentSectorFloor - static_cast<double>(maximumStepUp))
+    {
+        // Do not let a nearby high portal pull the player onto a step they cannot enter.
+        range.floorZ = currentSectorFloor;
+        range.floorHit = camera.sector + 16384;
+    }
+
+    const std::int64_t floorZ = static_cast<std::int64_t>(std::llround(range.floorZ));
+    const std::int64_t ceilingZ = static_cast<std::int64_t>(std::llround(range.ceilingZ));
     const std::int64_t floorLimit = floorZ - floorOffset;
     const std::int64_t ceilingLimit = ceilingZ + static_cast<std::int64_t>(VerticalClearance);
     std::int64_t playerZ = static_cast<std::int64_t>(std::llround(camera.position.z));
     const bool jumpDown = IsDown(BuildKey::Space) || jumpRequested_;
-    const bool shallowWater = sector.lotag == 1;
 
     if (playerZ < floorLimit)
     {

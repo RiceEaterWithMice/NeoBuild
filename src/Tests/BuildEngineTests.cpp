@@ -837,6 +837,14 @@ static void TestPortalVisibilityAndCollision(BuildEngine &engine)
     spriteHit = geometry->HitScan({ 7, 3, -50 }, 0, { 0, 0, 1 }, 200, true);
     assert(spriteHit.hit && spriteHit.type == BuildRayHit::Type::Sprite);
     assert(std::abs(spriteHit.position.z + 16.0) < 0.01);
+    // Floor-aligned sprites are support surfaces, not round horizontal walls.
+    const BuildMoveResult acrossFloorSprite = geometry->ClipMove(
+        { 5, 5, -16 }, 0, { 4, 0 }, 1, 1, 1, 0x00010001u);
+    assert(!acrossFloorSprite.collided);
+    assert(std::abs(acrossFloorSprite.position.x - 9.0) < 0.01);
+    const BuildMoveResult outOfFloorSprite = geometry->PushMove(
+        { 7, 3, -16 }, 0, 1, 1, 1, 0x00010001u);
+    assert(!outOfFloorSprite.collided);
     world.sprites.clear();
 
     world.sectors = {
