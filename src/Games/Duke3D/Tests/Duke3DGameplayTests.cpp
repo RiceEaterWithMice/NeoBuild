@@ -3295,6 +3295,25 @@ static void TestDuke3DSoundBankPlayback()
             "stopping managed positional voices leaves direct sound() voices active");
     sounds.StopVoice(directVoice);
 
+    const BuildVoiceHandle oldestVoice = sounds.PlayAt(
+        "pistol_fire", { 1024.0, 512.0, -1536.0 }, 0, {}, 70);
+    const BuildVoiceHandle middleVoice = sounds.PlayAt(
+        "pistol_fire", { 1088.0, 512.0, -1536.0 }, 0, {}, 71);
+    const BuildVoiceHandle newestVoice = sounds.PlayAt(
+        "pistol_fire", { 1152.0, 512.0, -1536.0 }, 0, {}, 72);
+    const BuildVoiceHandle replacementVoice = sounds.PlayAt(
+        "pistol_fire", { 1216.0, 512.0, -1536.0 }, 0, {}, 73);
+    Require(oldestVoice > 0 && middleVoice > 0 && newestVoice > 0 &&
+            replacementVoice > 0 &&
+            imports.audio->IsActive(oldestVoice) &&
+            imports.audio->IsActive(middleVoice) &&
+            !imports.audio->IsActive(newestVoice) &&
+            imports.audio->IsActive(replacementVoice),
+            "a fifth positional call with other owners replaces the most recent prior voice");
+    sounds.StopVoice(oldestVoice);
+    sounds.StopVoice(middleVoice);
+    sounds.StopVoice(replacementVoice);
+
     sounds.SetVoicesEnabled(false);
     Require(sounds.PlayNumbered(4) == 0,
             "the voice option blocks definitions marked as player voice");
@@ -3340,6 +3359,21 @@ static void TestDuke3DSoundBankPlayback()
     Require(loop > 0 && sounds.PlayNumbered(7) == 0,
             "loop definitions do not start duplicate instances");
     sounds.StopAllSounds();
+
+    const std::vector<std::uint8_t> externalWav = MakeSoundTestWav();
+    const BuildSoundId externalSound = imports.audio->LoadSound(
+        externalWav.data(), externalWav.size(), &error);
+    Require(externalSound >= 0, "an unrelated engine-owned sound can be loaded");
+    const BuildVoiceHandle externalVoice = imports.audio->Play(externalSound);
+    const BuildVoiceHandle managedVoice = sounds.PlayNumbered(7);
+    Require(externalVoice > 0 && managedVoice > 0,
+            "managed and unrelated engine voices can play at the same time");
+    sounds.StopAllSounds();
+    Require(imports.audio->IsActive(externalVoice) &&
+            !imports.audio->IsActive(managedVoice),
+            "Duke3D stop-all stops only voices owned by the sound bank");
+    imports.audio->Stop(externalVoice);
+    imports.audio->UnloadSound(externalSound);
 
     std::vector<BuildVoiceHandle> lowPriorityVoices;
     lowPriorityVoices.reserve(32);

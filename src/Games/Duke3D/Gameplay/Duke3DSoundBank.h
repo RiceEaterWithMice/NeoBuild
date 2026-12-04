@@ -14,6 +14,7 @@
 #include <random>
 #include <unordered_set>
 #include <filesystem>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -389,7 +390,11 @@ public:
 
     void StopAllSounds() noexcept
     {
-        if (audio_) audio_->StopAll();
+        if (audio_)
+        {
+            for (const ActiveVoice &voice : activeVoices_)
+                audio_->Stop(voice.handle);
+        }
         activeVoices_.clear();
         ambienceVoices_.clear();
     }
@@ -1001,25 +1006,25 @@ private:
         {
             auto stopOneMatchingVoice = [this, &matching, &matchingPositionalVoices]()
             {
-                const auto previous = std::find_if(activeVoices_.begin(), activeVoices_.end(),
+                const auto previous = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
                     [&matching](const ActiveVoice &voice)
                     {
                         return voice.positional && matching(voice);
                     });
-                if (previous == activeVoices_.end()) return;
+                if (previous == activeVoices_.rend()) return;
                 audio_->Stop(previous->handle);
-                activeVoices_.erase(previous);
+                activeVoices_.erase(std::next(previous).base());
                 --matchingPositionalVoices;
             };
-            const auto previous = std::find_if(activeVoices_.begin(), activeVoices_.end(),
+            const auto previous = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
                 [&matching, owner](const ActiveVoice &voice)
                 {
                     return voice.positional && matching(voice) && voice.owner == owner;
                 });
-            if (previous != activeVoices_.end())
+            if (previous != activeVoices_.rend())
             {
                 audio_->Stop(previous->handle);
-                activeVoices_.erase(previous);
+                activeVoices_.erase(std::next(previous).base());
                 --matchingPositionalVoices;
                 --matchingVoices;
             } else if (matchingPositionalVoices > 1)
