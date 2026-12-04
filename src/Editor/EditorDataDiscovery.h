@@ -1,3 +1,7 @@
+/**
+ * @file EditorDataDiscovery.h
+ * @brief Handles editor data discovery as part of the map editor.
+ */
 #pragma once
 
 #include <cstddef>
@@ -7,6 +11,9 @@
 
 // A folder the editor can load game data from: either loose TILES000.ART,
 // PALETTE.DAT and TABLES.DAT files, or a GRP archive that contains them.
+/**
+ * @brief Stores the editor data candidate data used by this part of NeoBuild.
+ */
 struct EditorDataCandidate
 {
     std::filesystem::path directory;

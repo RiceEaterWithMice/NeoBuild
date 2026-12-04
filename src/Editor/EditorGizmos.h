@@ -1,3 +1,7 @@
+/**
+ * @file EditorGizmos.h
+ * @brief Provides the gizmos used to move objects and control the editor camera.
+ */
 #pragma once
 
 #include "../Engine/Core/BuildTypes.h"
@@ -7,6 +11,9 @@
 
 namespace EditorGizmos
 {
+    /**
+     * @brief Lists the values used for operation.
+     */
     enum class Operation
     {
         Translate,
