@@ -234,7 +234,7 @@ public:
 
         std::sort(intersections.begin(), intersections.end());
         intersections.erase(std::unique(intersections.begin(), intersections.end(),
-            [](double left, double right) { return std::fabs(left - right) <= Epsilon; }),
+            [=](double left, double right) { return std::fabs(left - right) <= Epsilon; }),
             intersections.end());
 
         for (std::size_t index = 1; index < intersections.size(); ++index)
