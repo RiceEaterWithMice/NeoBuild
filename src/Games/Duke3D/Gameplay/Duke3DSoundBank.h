@@ -531,11 +531,6 @@ private:
             std::string command;
             std::string name;
             NumberedSound definition;
-            long pitchLow = 0;
-            long pitchHigh = 0;
-            long priority = 0;
-            long flags = 0;
-            long volumeAdjustment = 0;
             if (!(row >> command >> name >> definition.path) ||
                 UpperCopy(command) != "DEFINESOUND" ||
                 !IsSafeAssetPath(definition.path))
@@ -986,6 +981,14 @@ private:
             if (matching(voice)) ++matchingVoices;
 
         if ((definition.flags & LoopFlag) != 0 && matchingVoices != 0) return 0;
+        auto stopOneMatchingVoice = [this, &matching, &matchingVoices]()
+        {
+            const auto previous = std::find_if(activeVoices_.begin(), activeVoices_.end(), matching);
+            if (previous == activeVoices_.end()) return;
+            audio_->Stop(previous->handle);
+            activeVoices_.erase(previous);
+            --matchingVoices;
+        };
         if (owner >= 0)
         {
             const auto previous = std::find_if(activeVoices_.begin(), activeVoices_.end(),
@@ -998,19 +1001,18 @@ private:
                 audio_->Stop(previous->handle);
                 activeVoices_.erase(previous);
                 --matchingVoices;
+            } else if (matchingVoices > 1)
+            {
+                stopOneMatchingVoice();
             }
         } else if (matchingVoices > 1)
         {
-            const auto previous = std::find_if(activeVoices_.begin(), activeVoices_.end(), matching);
-            if (previous != activeVoices_.end())
-            {
-                audio_->Stop(previous->handle);
-                activeVoices_.erase(previous);
-                --matchingVoices;
-            }
+            stopOneMatchingVoice();
         }
         if (matchingVoices >= static_cast<std::size_t>(MaximumSoundInstances)) return 0;
 
+        params.priority = std::max(params.priority, definition.priority);
+        params.pitchCents += PickPitch(definition);
         if (positional && imports_ && imports_->world)
         {
             const BuildCamera &camera = imports_->world->camera;
@@ -1026,8 +1028,6 @@ private:
         }
 
         const std::int32_t baseVolume = std::min(params.volume, DirectSoundVolume);
-        params.priority = std::max(params.priority, definition.priority);
-        params.pitchCents += PickPitch(definition);
         params.loop = params.loop || (definition.flags & LoopFlag) != 0;
         if (positional)
         {

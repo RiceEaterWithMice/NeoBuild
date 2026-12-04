@@ -27,6 +27,7 @@
 #include <map>
 #include <iostream>
 #include <fstream>
+#include <sstream>
 #include <limits>
 
 static void Require(bool condition, const char *message)
