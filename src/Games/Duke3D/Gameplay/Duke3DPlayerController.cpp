@@ -1,6 +1,6 @@
 /**
  * @file Duke3DPlayerController.cpp
- * @brief Handles player input, movement, damage and inventory actions.
+ * @brief Converts game input into Duke3D player view, movement, jumping, falling, collision and damage.
  */
 #include "Duke3DPlayerController.h"
 #include "Duke3DActorSystem.h"
@@ -13,9 +13,6 @@
 #include <algorithm>
 #include <cmath>
 
-/**
- * @brief Groups the anonymous helpers used by this file.
- */
 namespace
 {
 constexpr double FullTurn = 6.28318530717958647692;
@@ -50,12 +47,6 @@ constexpr std::int64_t PlayerMinimumVelocity = 2048;
 constexpr double PlayerVelocityPositionScale = 16384.0;
 }
 
-/**
- * @brief Handles shift right arithmetic for this part of Duke3D.
- * @param value Value to set or check.
- * @param shift The shift value used by this operation.
- * @return The shift right arithmetic value.
- */
 static std::int64_t ShiftRightArithmetic(std::int64_t value, unsigned int shift) noexcept
 {
     const std::int64_t divisor = std::int64_t{ 1 } << shift;
@@ -63,12 +54,6 @@ static std::int64_t ShiftRightArithmetic(std::int64_t value, unsigned int shift)
     return -(((-value) + divisor - 1) / divisor);
 }
 
-/**
- * @brief Applies player friction to the current object or world.
- * @param velocity The velocity value used by this operation.
- * @param friction The friction value used by this operation.
- * @return The apply player friction value.
- */
 static std::int64_t ApplyPlayerFriction(std::int64_t velocity,
                                         std::int64_t friction) noexcept
 {
@@ -82,11 +67,7 @@ bool Duke3DPlayerController::Initialize(const BuildGameImports &imports)
         return false;
 
     imports_ = &imports;
-    /**
-     * @brief Handles fill for this part of Duke3D.
-     * @param false The false value used by this operation.
-     * @return The fill value.
-     */
+
     keysDown_.fill(false);
     verticalSpeed_ = 0.0;
     verticalVelocity_ = 0;
@@ -140,20 +121,13 @@ bool Duke3DPlayerController::Initialize(const BuildGameImports &imports)
 void Duke3DPlayerController::Shutdown() noexcept
 {
     if (imports_ && playerSprite_ >= 0 && imports_->sprites)
-        /**
-         * @brief Handles destroy for this part of Duke3D.
-         * @return The destroy value.
-         */
+
         imports_->sprites->Destroy(static_cast<std::size_t>(playerSprite_));
 
     imports_ = nullptr;
     actors_ = nullptr;
     playerSprite_ = -1;
-    /**
-     * @brief Handles fill for this part of Duke3D.
-     * @param false The false value used by this operation.
-     * @return The fill value.
-     */
+
     keysDown_.fill(false);
     mouseDeltaX_ = 0;
     mouseDeltaY_ = 0;
@@ -211,11 +185,7 @@ void Duke3DPlayerController::SetActorSystem(const Duke3DActorSystem *actors) noe
 
 void Duke3DPlayerController::ClearInputState() noexcept
 {
-    /**
-     * @brief Handles fill for this part of Duke3D.
-     * @param false The false value used by this operation.
-     * @return The fill value.
-     */
+
     keysDown_.fill(false);
     mouseDeltaX_ = 0;
     mouseDeltaY_ = 0;
@@ -234,11 +204,7 @@ bool Duke3DPlayerController::Respawn() noexcept
         if (player) player->flags = static_cast<std::uint16_t>(player->flags & ~0x8000u);
     }
 
-    /**
-     * @brief Handles fill for this part of Duke3D.
-     * @param false The false value used by this operation.
-     * @return The fill value.
-     */
+
     keysDown_.fill(false);
     mouseDeltaX_ = 0;
     mouseDeltaY_ = 0;
@@ -256,10 +222,7 @@ bool Duke3DPlayerController::Respawn() noexcept
     damageFlashRemaining_ = 0.0;
     lastDamageType_ = Duke3DDamageType::Generic;
     selectedInventoryItem_ = Duke3DInventoryItem::Medkit;
-    /**
-     * @brief Handles prepare respawn for this part of Duke3D.
-     * @return The prepare respawn value.
-     */
+
     state_.PrepareRespawn();
     return true;
 }
@@ -269,19 +232,13 @@ void Duke3DPlayerController::HandleInput(const BuildInputEvent &event) noexcept
     if (!imports_) return;
     if (event.type == BuildInputEventType::FocusLost)
     {
-        /**
-         * @brief Clears the keys and buttons currently held by the player.
-         * @return The clear input state value.
-         */
+
         ClearInputState();
         return;
     }
     if (state_.GetHealth() <= 0)
     {
-        /**
-         * @brief Clears the keys and buttons currently held by the player.
-         * @return The clear input state value.
-         */
+
         ClearInputState();
         return;
     }
@@ -297,34 +254,16 @@ void Duke3DPlayerController::HandleInput(const BuildInputEvent &event) noexcept
         {
             if (event.key == BuildKey::Space)
                 jumpRequested_ = true;
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param key Input key used by this operation.
-             * @return The if value.
-             */
+
             else if (event.key == BuildKey::B)
-                /**
-                 * @brief Handles cycle inventory item for this part of Duke3D.
-                 * @return The cycle inventory item value.
-                 */
+
                 CycleInventoryItem();
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param key Input key used by this operation.
-             * @return The if value.
-             */
+
             else if (event.key == BuildKey::V)
-                /**
-                 * @brief Handles use selected inventory item for this part of Duke3D.
-                 * @return The use selected inventory item value.
-                 */
+
                 UseSelectedInventoryItem();
         }
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param type Damage or event type to apply.
-     * @return The if value.
-     */
+
     } else if (event.type == BuildInputEventType::MouseMoved)
     {
         mouseDeltaX_ += event.deltaX;
@@ -341,10 +280,7 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
 
     if (state_.GetHealth() <= 0)
     {
-        /**
-         * @brief Clears the keys and buttons currently held by the player.
-         * @return The clear input state value.
-         */
+
         ClearInputState();
         horizontalVelocityX_ = 0;
         horizontalVelocityY_ = 0;
@@ -352,44 +288,24 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
         verticalSpeed_ = 0.0;
         movementTicAccumulator_ = 0.0;
         hardLandingCounter_ = 0;
-        /**
-         * @brief Updates player sprite using the elapsed time.
-         * @return The update player sprite value.
-         */
+
         UpdatePlayerSprite();
-        /**
-         * @brief Sets the camera to the value supplied by the caller.
-         * @param camera Camera state to read or update.
-         * @return The set camera value.
-         */
+
         imports_->view->SetCamera(imports_->world->camera);
         return;
     }
 
-    /**
-     * @brief Updates timed effects using the elapsed time.
-     * @param step The step value used by this operation.
-     * @param false The false value used by this operation.
-     * @return The update timed effects value.
-     */
+
     state_.UpdateTimedEffects(step, false);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
-    /**
-     * @brief Updates look using the elapsed time.
-     * @param step The step value used by this operation.
-     * @return The update look value.
-     */
+
     UpdateLook(step);
 
     movementTicAccumulator_ += step;
     while (movementTicAccumulator_ + 1.0e-9 >= PlayerPhysicsTicSeconds)
     {
         // Duke3D resolves floor/ceiling contact before applying horizontal thrust.
-        /**
-         * @brief Updates vertical movement using the elapsed time.
-         * @param PlayerPhysicsTicSeconds The player physics tic seconds value used by this operation.
-         * @return The update vertical movement value.
-         */
+
         UpdateVerticalMovement(PlayerPhysicsTicSeconds);
         if (state_.GetHealth() <= 0)
         {
@@ -398,25 +314,14 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
             movementTicAccumulator_ = 0.0;
             break;
         }
-        /**
-         * @brief Updates horizontal movement using the elapsed time.
-         * @param PlayerPhysicsTicSeconds The player physics tic seconds value used by this operation.
-         * @return The update horizontal movement value.
-         */
+
         UpdateHorizontalMovement(PlayerPhysicsTicSeconds);
         movementTicAccumulator_ -= PlayerPhysicsTicSeconds;
     }
-    /**
-     * @brief Updates player sprite using the elapsed time.
-     * @return The update player sprite value.
-     */
+
     UpdatePlayerSprite();
 
-    /**
-     * @brief Sets the camera to the value supplied by the caller.
-     * @param camera Camera state to read or update.
-     * @return The set camera value.
-     */
+
     imports_->view->SetCamera(imports_->world->camera);
 }
 
@@ -467,10 +372,7 @@ void Duke3DPlayerController::ApplyDmoInput(const BuildDmoInput &input,
         return;
     if (state_.GetHealth() <= 0)
     {
-        /**
-         * @brief Clears the keys and buttons currently held by the player.
-         * @return The clear input state value.
-         */
+
         ClearInputState();
         return;
     }
@@ -516,45 +418,22 @@ void Duke3DPlayerController::ApplyDmoInput(const BuildDmoInput &input,
         camera.sector = pushed.sector;
     }
 
-    /**
-     * @brief Updates timed effects using the elapsed time.
-     * @param step The step value used by this operation.
-     * @return The update timed effects value.
-     */
+
     state_.UpdateTimedEffects(step);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
-    /**
-     * @brief Updates vertical movement using the elapsed time.
-     * @param step The step value used by this operation.
-     * @return The update vertical movement value.
-     */
+
     UpdateVerticalMovement(step);
-    /**
-     * @brief Updates player sprite using the elapsed time.
-     * @return The update player sprite value.
-     */
+
     UpdatePlayerSprite();
-    /**
-     * @brief Sets the camera to the value supplied by the caller.
-     * @param camera Camera state to read or update.
-     * @return The set camera value.
-     */
+
     imports_->view->SetCamera(camera);
 }
 
-/**
- * @brief Returns the current game state.
- * @return The get state value.
- */
 const Duke3DPlayerState &Duke3DPlayerController::GetState() const noexcept
 {
     return state_;
 }
 
-/**
- * @brief Returns the current mutable state.
- * @return The get mutable state value.
- */
 Duke3DPlayerState &Duke3DPlayerController::GetMutableState() noexcept
 {
     return state_;
@@ -593,12 +472,7 @@ void Duke3DPlayerController::Damage(std::int32_t amount, Duke3DDamageType type) 
     }
     if (type == Duke3DDamageType::Fire && state_.HasProtectiveBootsActive())
         armorRatio = 0.35;
-    /**
-     * @brief Applies the requested damage and records its type.
-     * @param amount Amount of damage or health to apply.
-     * @param armorRatio The armor ratio value used by this operation.
-     * @return The damage value.
-     */
+
     state_.Damage(amount, armorRatio);
     lastDamageType_ = type;
     damageFlashRemaining_ = 0.35;
@@ -627,11 +501,7 @@ std::uint8_t Duke3DPlayerController::GetDamageFlashColor() const noexcept
 
 void Duke3DPlayerController::Heal(std::int32_t amount) noexcept
 {
-    /**
-     * @brief Handles add health for this part of Duke3D.
-     * @param amount Amount of damage or health to apply.
-     * @return The add health value.
-     */
+
     state_.AddHealth(amount);
 }
 
@@ -641,17 +511,9 @@ bool Duke3DPlayerController::TeleportTo(const BuildVector3 &position,
 {
     if (!imports_ || !imports_->world || !imports_->geometry || !imports_->view ||
         sector < 0 || static_cast<std::size_t>(sector) >= imports_->world->sectors.size() ||
-        /**
-         * @brief Handles isfinite for this part of Duke3D.
-         * @param x The x value used by this operation.
-         * @return The isfinite value.
-         */
+
         !std::isfinite(position.x) || !std::isfinite(position.y) ||
-        /**
-         * @brief Handles isfinite for this part of Duke3D.
-         * @param z The z value used by this operation.
-         * @return The isfinite value.
-         */
+
         !std::isfinite(position.z))
         return false;
 
@@ -674,16 +536,9 @@ bool Duke3DPlayerController::TeleportTo(const BuildVector3 &position,
     fallingCounter_ = 0;
     hardLandingCounter_ = 0;
     grounded_ = false;
-    /**
-     * @brief Updates player sprite using the elapsed time.
-     * @return The update player sprite value.
-     */
+
     UpdatePlayerSprite();
-    /**
-     * @brief Sets the camera to the value supplied by the caller.
-     * @param camera Camera state to read or update.
-     * @return The set camera value.
-     */
+
     imports_->view->SetCamera(camera);
     return true;
 }
@@ -709,10 +564,7 @@ bool Duke3DPlayerController::UseSelectedInventoryItem() noexcept
 {
     const bool used = state_.UseInventoryItem(selectedInventoryItem_);
     if (used && !state_.HasInventoryItem(selectedInventoryItem_))
-        /**
-         * @brief Handles cycle inventory item for this part of Duke3D.
-         * @return The cycle inventory item value.
-         */
+
         CycleInventoryItem();
     return used;
 }
@@ -769,11 +621,7 @@ bool Duke3DPlayerController::IsShallowWaterSurface(
     const BuildCamera &camera) const noexcept
 {
     if (!imports_ || !imports_->geometry || sector.lotag != 1 ||
-        /**
-         * @brief Checks whether on sprite bridge is true.
-         * @param range The range value used by this operation.
-         * @return The is on sprite bridge value.
-         */
+
         IsOnSpriteBridge(range) || range.floorHit < 0)
         return false;
 
@@ -851,10 +699,7 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
         static_cast<std::int64_t>(sideways) * cosine, 9);
 
     const std::int64_t steroidScale =
-        /**
-         * @brief Handles has steroids active for this part of Duke3D.
-         * @return The has steroids active value.
-         */
+
         state_.HasSteroidsActive() && !state_.HasJetpackActive() ? 2 : 1;
     const double movementScale = traversalSpeedScale_ *
         static_cast<double>(steroidScale);
@@ -865,19 +710,11 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
 
     std::int64_t friction = PlayerBaseFriction;
     const bool crouchPressed = IsDown(BuildKey::LeftControl) ||
-        /**
-         * @brief Checks whether down is true.
-         * @param RightControl The right control value used by this operation.
-         * @return The is down value.
-         */
+
         IsDown(BuildKey::RightControl);
     if (grounded_ && crouchPressed)
         friction -= PlayerCrouchFriction;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param underwater_ The underwater_ value used by this operation.
-     * @return The if value.
-     */
+
     else if (underwater_)
         friction -= PlayerWaterFriction;
 
@@ -939,12 +776,7 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
         imports_->world->sectors[static_cast<std::size_t>(camera.sector)];
     BuildVerticalRange range = imports_->geometry->GetZRange(
         camera.position, camera.sector, PlayerZRangeDistance, PlayerClipMask);
-    /**
-     * @brief Applies hostile floor sprite knockback to the current object or world.
-     * @param range The range value used by this operation.
-     * @param camera Camera state to read or update.
-     * @return The apply hostile floor sprite knockback value.
-     */
+
     ApplyHostileFloorSpriteKnockback(range, camera);
     const bool nativeUnderwater = sector.lotag == 2;
     const bool shallowWater = IsShallowWaterSurface(range, sector, camera);
@@ -953,25 +785,14 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
     {
         const bool scubaWasActive = state_.HasScubaActive();
         if (scubaWasActive)
-            /**
-             * @brief Updates scuba time using the elapsed time.
-             * @param deltaSeconds Elapsed time in seconds for this update.
-             * @return The update scuba time value.
-             */
+
             state_.UpdateScubaTime(deltaSeconds);
         if (state_.UpdateAirSupply(scubaWasActive))
-            /**
-             * @brief Applies the requested damage and records its type.
-             * @param Drowning The drowning value used by this operation.
-             * @return The damage value.
-             */
+
             Damage(1, Duke3DDamageType::Drowning);
     } else
     {
-        /**
-         * @brief Handles reset air supply for this part of Duke3D.
-         * @return The reset air supply value.
-         */
+
         state_.ResetAirSupply();
     }
 
@@ -991,16 +812,9 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
             verticalVelocity_ -= 348;
             if (verticalVelocity_ < -(256 * 6))
                 verticalVelocity_ = -(256 * 6);
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @return The if value.
-         */
+
         } else if (IsDown(BuildKey::LeftControl) ||
-                   /**
-                    * @brief Checks whether down is true.
-                    * @param RightControl The right control value used by this operation.
-                    * @return The is down value.
-                    */
+
                    IsDown(BuildKey::RightControl))
         {
             if (verticalVelocity_ < 0) verticalVelocity_ = 0;
@@ -1055,18 +869,10 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
         hardLandingCounter_ = 0;
 
         const bool climbUp = IsDown(BuildKey::W) || IsDown(BuildKey::Up) ||
-            /**
-             * @brief Checks whether down is true.
-             * @param Space The space value used by this operation.
-             * @return The is down value.
-             */
+
             IsDown(BuildKey::Space);
         const bool climbDown = IsDown(BuildKey::S) || IsDown(BuildKey::Down) ||
-            /**
-             * @brief Checks whether down is true.
-             * @param LeftControl The left control value used by this operation.
-             * @return The is down value.
-             */
+
             IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl);
         verticalSpeed_ = climbUp == climbDown ? 0.0 :
             (climbUp ? -ladderClimbSpeed_ : ladderClimbSpeed_);
@@ -1095,11 +901,7 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
 
         const bool ascend = IsDown(BuildKey::Space);
         const bool descend = IsDown(BuildKey::LeftControl) ||
-            /**
-             * @brief Checks whether down is true.
-             * @param RightControl The right control value used by this operation.
-             * @return The is down value.
-             */
+
             IsDown(BuildKey::RightControl);
         if (ascend) playerZ -= 2048;
         if (descend) playerZ += 2048;
@@ -1125,10 +927,7 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
         jumpRequested_ = false;
         return;
     }
-    /**
-     * @brief Handles reset jetpack startup tic for this part of Duke3D.
-     * @return The reset jetpack startup tic value.
-     */
+
     state_.ResetJetpackStartupTic();
 
     if (underwater_)
@@ -1139,10 +938,7 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
         hardLandingCounter_ = 0;
 
         if (IsDown(BuildKey::Space)) verticalSpeed_ = -520.0;
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @return The if value.
-         */
+
         else if (IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl))
             verticalSpeed_ = 520.0;
         else verticalSpeed_ *= std::max(0.0, 1.0 - 3.0 * deltaSeconds);
@@ -1211,12 +1007,7 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
 
             if (playerZ + verticalVelocity_ >= floorLimit && !shallowWater)
             {
-                /**
-                 * @brief Applies fall impact to the current object or world.
-                 * @param floorLimit The floor limit value used by this operation.
-                 * @param playerZ The player z value used by this operation.
-                 * @return The apply fall impact value.
-                 */
+
                 ApplyFallImpact(floorLimit, playerZ);
                 if (state_.GetHealth() <= 0)
                 {
@@ -1245,11 +1036,7 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
             verticalVelocity_ -= 768;
             if (verticalVelocity_ < 0)
                 verticalVelocity_ = 0;
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @param jumpingCounter_ The jumping counter_ value used by this operation.
-         * @return The if value.
-         */
+
         } else if (jumpingCounter_ == 0)
         {
             // The original moves the camera toward the water surface while
@@ -1265,11 +1052,7 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
 
         if (!jumpDown && jumpingToggle_)
             jumpingToggle_ = false;
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @param jumpingCounter_ The jumping counter_ value used by this operation.
-         * @return The if value.
-         */
+
         else if (jumpDown && !jumpingToggle_ && jumpingCounter_ == 0)
         {
             if (floorZ - ceilingZ > PlayerMinimumJumpClearance)
@@ -1340,15 +1123,9 @@ void Duke3DPlayerController::ApplyHostileFloorSpriteKnockback(
     const std::int32_t spriteIndex = range.floorHit - 49152;
     if (spriteIndex < 0 ||
         static_cast<std::size_t>(spriteIndex) >= imports_->world->sprites.size() ||
-        /**
-         * @brief Checks whether actor is true.
-         * @return The is actor value.
-         */
+
         !actors_->IsActor(static_cast<std::size_t>(spriteIndex)) ||
-        /**
-         * @brief Returns the current health.
-         * @return The get health value.
-         */
+
         actors_->GetHealth(static_cast<std::size_t>(spriteIndex)) <= 0)
         return;
 
@@ -1379,16 +1156,9 @@ void Duke3DPlayerController::ApplyFallImpact(std::int64_t floorLimit,
 
     if (fallingCounter_ > 62)
     {
-        /**
-         * @brief Applies the requested damage and records its type.
-         * @param Fall The fall value used by this operation.
-         * @return The damage value.
-         */
+
         Damage(state_.GetHealth(), Duke3DDamageType::Fall);
-        /**
-         * @brief Handles hide player sprite for this part of Duke3D.
-         * @return The hide player sprite value.
-         */
+
         HidePlayerSprite();
         verticalVelocity_ = 0;
         horizontalVelocityX_ = 0;
@@ -1398,12 +1168,7 @@ void Duke3DPlayerController::ApplyFallImpact(std::int64_t floorLimit,
 
     const std::int32_t randomReduction =
         static_cast<std::int32_t>(state_.NextFallDamageRandom() & 3u);
-    /**
-     * @brief Applies the requested damage and records its type.
-     * @param randomReduction The random reduction value used by this operation.
-     * @param Fall The fall value used by this operation.
-     * @return The damage value.
-     */
+
     Damage(fallingCounter_ - randomReduction, Duke3DDamageType::Fall);
 }
 

@@ -1,6 +1,6 @@
 /**
  * @file Duke3DMenuSystem.cpp
- * @brief Draws the Duke3D menus and handles menu navigation.
+ * @brief Handles Duke3D menu navigation and draws the title, episode, options, pause and loading screens.
  */
 #include "Duke3DMenuSystem.h"
 
@@ -17,9 +17,6 @@
 #include <string>
 #include <utility>
 
-/**
- * @brief Groups the anonymous helpers used by this file.
- */
 namespace
 {
 // These IDs are the original Duke3D menu, title-card and font tiles in the ART banks.
@@ -64,12 +61,6 @@ constexpr double IntroDuration = RealmsIntroDuration + TitleIntroDuration;
 constexpr float FullTitleScale = 0.9375f;
 constexpr double Pi = 3.14159265358979323846;
 
-/**
- * @brief Handles has menu tile for this part of Duke3D.
- * @param assets The assets value used by this operation.
- * @param tileIndex The tile index value used by this operation.
- * @return true when the condition is met; otherwise false.
- */
 bool HasMenuTile(BuildAssetManager *assets, std::uint32_t tileIndex)
 {
     if (!assets) return false;
@@ -78,18 +69,6 @@ bool HasMenuTile(BuildAssetManager *assets, std::uint32_t tileIndex)
         static_cast<std::uint64_t>(tile->width) * tile->height == tile->pixels.size();
 }
 
-/**
- * @brief Draws menu tile using the supplied position and size.
- * @param view The view value used by this operation.
- * @param assets The assets value used by this operation.
- * @param tileIndex The tile index value used by this operation.
- * @param centerX The center x value used by this operation.
- * @param centerY The center y value used by this operation.
- * @param scale The scale value used by this operation.
- * @param angleRadians The angle radians value used by this operation.
- * @param shade The shade value used by this operation.
- * @param palette Palette index used to draw the image.
- */
 void DrawMenuTile(BuildGameView &view, BuildAssetManager *assets,
                   std::uint32_t tileIndex, float centerX, float centerY,
                   float scale, float angleRadians = 0.0f, std::int8_t shade = 0,
@@ -106,27 +85,11 @@ void DrawMenuTile(BuildGameView &view, BuildAssetManager *assets,
     const float width = static_cast<float>(tile->width) * scale;
     const float height = static_cast<float>(tile->height) * scale;
     if (width <= 0.0f || height <= 0.0f) return;
-    /**
-     * @brief Draws rotated tile using the supplied position and size.
-     * @param tileIndex The tile index value used by this operation.
-     * @param palette Palette index used to draw the image.
-     * @param shade The shade value used by this operation.
-     * @param centerX The center x value used by this operation.
-     * @param centerY The center y value used by this operation.
-     * @param width Width in pixels.
-     * @param height Height in pixels.
-     * @param angleRadians The angle radians value used by this operation.
-     * @return The draw rotated tile value.
-     */
+
     view.DrawRotatedTile(tileIndex, palette, shade, centerX, centerY,
                          width, height, angleRadians);
 }
 
-/**
- * @brief Handles big glyph for character for this part of Duke3D.
- * @param character The character value used by this operation.
- * @return The big glyph for character value.
- */
 std::uint32_t BigGlyphForCharacter(char character) noexcept
 {
     const unsigned char value = static_cast<unsigned char>(character);
@@ -150,13 +113,6 @@ std::uint32_t BigGlyphForCharacter(char character) noexcept
     }
 }
 
-/**
- * @brief Handles measure big text for this part of Duke3D.
- * @param assets The assets value used by this operation.
- * @param text The text value used by this operation.
- * @param scale The scale value used by this operation.
- * @return The measure big text value.
- */
 float MeasureBigText(BuildAssetManager *assets, const std::string &text, float scale)
 {
     float width = 0.0f;
@@ -170,11 +126,7 @@ float MeasureBigText(BuildAssetManager *assets, const std::string &text, float s
 
         const std::uint32_t tileIndex = BigGlyphForCharacter(character);
         const BuildTile *tile = tileIndex != 0 && assets
-            /**
-             * @brief Returns the current tile.
-             * @param tileIndex The tile index value used by this operation.
-             * @return The get tile value.
-             */
+
             ? assets->GetTile(tileIndex) : nullptr;
         if (tile && tile->width > 0 && tile->height > 0)
             width += static_cast<float>(tile->width - 1);
@@ -184,18 +136,6 @@ float MeasureBigText(BuildAssetManager *assets, const std::string &text, float s
     return width * scale;
 }
 
-/**
- * @brief Draws duke big text using the supplied position and size.
- * @param view The view value used by this operation.
- * @param assets The assets value used by this operation.
- * @param anchorX The anchor x value used by this operation.
- * @param baselineY The baseline y value used by this operation.
- * @param text The text value used by this operation.
- * @param scale The scale value used by this operation.
- * @param centered The centered value used by this operation.
- * @param palette Palette index used to draw the image.
- * @param shade The shade value used by this operation.
- */
 void DrawDukeBigText(BuildGameView &view, BuildAssetManager *assets,
                      float anchorX, float baselineY, const std::string &text,
                      float scale, bool centered = true,
@@ -227,18 +167,7 @@ void DrawDukeBigText(BuildGameView &view, BuildAssetManager *assets,
 
         const float glyphWidth = static_cast<float>(tile->width) * scale;
         const float glyphHeight = static_cast<float>(tile->height) * scale;
-        /**
-         * @brief Draws rotated tile using the supplied position and size.
-         * @param tileIndex The tile index value used by this operation.
-         * @param palette Palette index used to draw the image.
-         * @param shade The shade value used by this operation.
-         * @param f The f value used by this operation.
-         * @param f The f value used by this operation.
-         * @param glyphWidth The glyph width value used by this operation.
-         * @param glyphHeight The glyph height value used by this operation.
-         * @param f The f value used by this operation.
-         * @return The draw rotated tile value.
-         */
+
         view.DrawRotatedTile(tileIndex, palette, shade,
             x + glyphWidth * 0.5f, topY + glyphHeight * 0.5f,
             glyphWidth, glyphHeight, 0.0f);
@@ -246,18 +175,6 @@ void DrawDukeBigText(BuildGameView &view, BuildAssetManager *assets,
     }
 }
 
-/**
- * @brief Draws duke mini text using the supplied position and size.
- * @param view The view value used by this operation.
- * @param assets The assets value used by this operation.
- * @param x The x value used by this operation.
- * @param y The y value used by this operation.
- * @param text The text value used by this operation.
- * @param scale The scale value used by this operation.
- * @param centered The centered value used by this operation.
- * @param palette Palette index used to draw the image.
- * @param shade The shade value used by this operation.
- */
 void DrawDukeMiniText(BuildGameView &view, BuildAssetManager *assets,
                       float x, float y, const std::string &text,
                       float scale = 1.0f, bool centered = false,
@@ -290,18 +207,7 @@ void DrawDukeMiniText(BuildGameView &view, BuildAssetManager *assets,
         {
             const float width = static_cast<float>(tile->width) * scale;
             const float height = static_cast<float>(tile->height) * scale;
-            /**
-             * @brief Draws rotated tile using the supplied position and size.
-             * @param tileIndex The tile index value used by this operation.
-             * @param palette Palette index used to draw the image.
-             * @param shade The shade value used by this operation.
-             * @param f The f value used by this operation.
-             * @param f The f value used by this operation.
-             * @param width Width in pixels.
-             * @param height Height in pixels.
-             * @param f The f value used by this operation.
-             * @return The draw rotated tile value.
-             */
+
             view.DrawRotatedTile(tileIndex, palette, shade,
                 x + width * 0.5f, y + height * 0.5f, width, height, 0.0f);
         }
@@ -309,14 +215,6 @@ void DrawDukeMiniText(BuildGameView &view, BuildAssetManager *assets,
     }
 }
 
-/**
- * @brief Draws full screen menu tile using the supplied position and size.
- * @param view The view value used by this operation.
- * @param assets The assets value used by this operation.
- * @param tileIndex The tile index value used by this operation.
- * @param width Width in pixels.
- * @param height Height in pixels.
- */
 void DrawFullScreenMenuTile(BuildGameView &view, BuildAssetManager *assets,
                                std::uint32_t tileIndex,
                                std::uint32_t width, std::uint32_t height)
@@ -330,29 +228,12 @@ void DrawFullScreenMenuTile(BuildGameView &view, BuildAssetManager *assets,
         throw std::runtime_error("Duke3D menu is missing required ART tile " +
                                  std::to_string(tileIndex));
 
-    /**
-     * @brief Draws rotated tile using the supplied position and size.
-     * @param tileIndex The tile index value used by this operation.
-     * @param f The f value used by this operation.
-     * @param f The f value used by this operation.
-     * @param f The f value used by this operation.
-     * @return The draw rotated tile value.
-     */
+
     view.DrawRotatedTile(tileIndex, 0, 0,
         static_cast<float>(width) * 0.5f, static_cast<float>(height) * 0.5f,
         static_cast<float>(width), static_cast<float>(height), 0.0f);
 }
 
-/**
- * @brief Draws menu cursor using the supplied position and size.
- * @param view The view value used by this operation.
- * @param assets The assets value used by this operation.
- * @param rowY The row y value used by this operation.
- * @param scale The scale value used by this operation.
- * @param offsetX The offset x value used by this operation.
- * @param offsetY The offset y value used by this operation.
- * @param animationTimeSeconds The animation time seconds value used by this operation.
- */
 void DrawMenuCursor(BuildGameView &view, BuildAssetManager *assets,
                     float rowY, float scale, float offsetX, float offsetY,
                     double animationTimeSeconds)
@@ -365,83 +246,31 @@ void DrawMenuCursor(BuildGameView &view, BuildAssetManager *assets,
         MenuCursorFrameCount - 1u - ((MenuCursorFrameCount - 1u + frameOffset) %
                                      MenuCursorFrameCount);
     if (HasMenuTile(assets, frame))
-        /**
-         * @brief Draws menu tile using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param frame The frame value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @return The draw menu tile value.
-         */
+
         DrawMenuTile(view, assets, frame, offsetX + 50.0f * scale,
                      offsetY + (rowY - 4.0f) * scale, scale);
     if (HasMenuTile(assets, reverseFrame))
-        /**
-         * @brief Draws menu tile using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param reverseFrame The reverse frame value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @return The draw menu tile value.
-         */
+
         DrawMenuTile(view, assets, reverseFrame, offsetX + 270.0f * scale,
                      offsetY + (rowY - 4.0f) * scale, scale);
 }
 
-/**
- * @brief Draws menu slider using the supplied position and size.
- * @param view The view value used by this operation.
- * @param assets The assets value used by this operation.
- * @param x The x value used by this operation.
- * @param y The y value used by this operation.
- * @param scale The scale value used by this operation.
- * @param value Value to set or check.
- * @param minimum The minimum value used by this operation.
- * @param maximum The maximum value used by this operation.
- */
 void DrawMenuSlider(BuildGameView &view, BuildAssetManager *assets,
                     float x, float y, float scale, double value,
                     double minimum, double maximum)
 {
     if (!HasMenuTile(assets, SliderBarTile) ||
-        /**
-         * @brief Handles has menu tile for this part of Duke3D.
-         * @param assets The assets value used by this operation.
-         * @param SliderKnobTile The slider knob tile value used by this operation.
-         * @return The has menu tile value.
-         */
+
         !HasMenuTile(assets, SliderKnobTile) || maximum <= minimum)
         return;
 
     const double normalized = std::clamp((value - minimum) / (maximum - minimum),
                                          0.0, 1.0);
     const float sliderOffset = static_cast<float>(std::lround(normalized * 63.0));
-    /**
-     * @brief Draws menu tile using the supplied position and size.
-     * @param view The view value used by this operation.
-     * @param assets The assets value used by this operation.
-     * @param SliderBarTile The slider bar tile value used by this operation.
-     * @param scale The scale value used by this operation.
-     * @param scale The scale value used by this operation.
-     * @param scale The scale value used by this operation.
-     * @return The draw menu tile value.
-     */
+
     DrawMenuTile(view, assets, SliderBarTile, x + 22.0f * scale,
                  y - 5.0f * scale, scale);
-    /**
-     * @brief Draws menu tile using the supplied position and size.
-     * @param view The view value used by this operation.
-     * @param assets The assets value used by this operation.
-     * @param SliderKnobTile The slider knob tile value used by this operation.
-     * @param scale The scale value used by this operation.
-     * @param scale The scale value used by this operation.
-     * @param scale The scale value used by this operation.
-     * @return The draw menu tile value.
-     */
+
     DrawMenuTile(view, assets, SliderKnobTile, x + (sliderOffset + 1.0f) * scale,
                  y - 1.0f * scale, scale);
 }
@@ -458,10 +287,7 @@ void Duke3DMenuSystem::SetEpisodes(
 {
     episodes_ = std::move(episodes);
     if (episodes_.empty())
-        /**
-         * @brief Handles push_back for this part of Duke3D.
-         * @return The push_back value.
-         */
+
         episodes_.push_back({ "Episode 1", "E1L1.MAP" });
     selectedEpisode_ = std::min(selectedEpisode_, episodes_.size() - 1);
 }
@@ -469,10 +295,7 @@ void Duke3DMenuSystem::SetEpisodes(
 void Duke3DMenuSystem::OpenMain(bool hasGame) noexcept
 {
     hasGame_ = hasGame;
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     loadingTitle_.clear();
     loadingShowGenericText_ = false;
     screen_ = Screen::Main;
@@ -492,10 +315,7 @@ void Duke3DMenuSystem::OpenLoading(std::string title, bool showGenericText)
 
 void Duke3DMenuSystem::OpenPause() noexcept
 {
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     loadingTitle_.clear();
     loadingShowGenericText_ = false;
     hasGame_ = true;
@@ -517,10 +337,6 @@ void Duke3DMenuSystem::SetParentalLockState(bool locked, bool passwordConfigured
     parentalPasswordConfigured_ = passwordConfigured;
 }
 
-/**
- * @brief Returns the current password input.
- * @return The get password input value.
- */
 const std::string &Duke3DMenuSystem::GetPasswordInput() const noexcept
 {
     return passwordInput_;
@@ -529,10 +345,7 @@ const std::string &Duke3DMenuSystem::GetPasswordInput() const noexcept
 void Duke3DMenuSystem::FinishPasswordEntry() noexcept
 {
     if (screen_ != Screen::ParentalPassword) return;
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     passwordInput_.clear();
     screen_ = Screen::ParentalLock;
     selection_ = 0;
@@ -590,15 +403,9 @@ bool Duke3DMenuSystem::IsIntroActive() const noexcept
 void Duke3DMenuSystem::Close() noexcept
 {
     introActive_ = false;
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     passwordInput_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     loadingTitle_.clear();
     loadingShowGenericText_ = false;
     screen_ = Screen::Closed;
@@ -689,56 +496,33 @@ void Duke3DMenuSystem::GoBack() noexcept
     {
         screen_ = Screen::Episode;
         selection_ = selectedEpisode_;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param screen_ The screen_ value used by this operation.
-     * @return The if value.
-     */
+
     } else if (screen_ == Screen::Episode)
     {
         screen_ = hasGame_ ? Screen::Pause : Screen::Main;
         selection_ = 0;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param screen_ The screen_ value used by this operation.
-     * @return The if value.
-     */
+
     } else if (screen_ == Screen::ParentalPassword)
     {
-        /**
-         * @brief Handles clear for this part of Duke3D.
-         * @return The clear value.
-         */
+
         passwordInput_.clear();
         screen_ = Screen::ParentalLock;
         selection_ = 0;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param screen_ The screen_ value used by this operation.
-     * @return The if value.
-     */
+
     } else if (screen_ == Screen::Sounds || screen_ == Screen::ParentalLock)
     {
         screen_ = parentScreen_;
         selection_ = 0;
         if (screen_ == Screen::Options)
             parentScreen_ = optionsParentScreen_;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param screen_ The screen_ value used by this operation.
-     * @return The if value.
-     */
+
     } else if (screen_ == Screen::Options || screen_ == Screen::Help ||
                screen_ == Screen::Credits || screen_ == Screen::HowToOrder ||
                screen_ == Screen::LoadGame || screen_ == Screen::SaveGame)
     {
         screen_ = parentScreen_;
         selection_ = 0;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param screen_ The screen_ value used by this operation.
-     * @return The if value.
-     */
+
     } else if (screen_ == Screen::ConfirmQuit)
     {
         screen_ = parentScreen_;
@@ -903,20 +687,14 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
     case Screen::ParentalLock:
         if (selection_ == 0 && parentalLocked_ && parentalPasswordConfigured_)
         {
-            /**
-             * @brief Handles clear for this part of Duke3D.
-             * @return The clear value.
-             */
+
             passwordInput_.clear();
             screen_ = Screen::ParentalPassword;
             return Action::None;
         }
         if (selection_ == 1)
         {
-            /**
-             * @brief Handles clear for this part of Duke3D.
-             * @return The clear value.
-             */
+
             passwordInput_.clear();
             screen_ = Screen::ParentalPassword;
             return Action::None;
@@ -928,17 +706,11 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
     case Screen::HowToOrder:
         return Action::None;
     case Screen::Help:
-        /**
-         * @brief Handles go back for this part of Duke3D.
-         * @return The go back value.
-         */
+
         GoBack();
         return Action::None;
     case Screen::Credits:
-        /**
-         * @brief Handles go back for this part of Duke3D.
-         * @return The go back value.
-         */
+
         GoBack();
         return Action::None;
     case Screen::ConfirmQuit:
@@ -978,16 +750,9 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
                 const unsigned char value = static_cast<unsigned char>(character);
                 if (character == '\0') break;
                 if (value >= 33u && value <= 126u && value != '#' &&
-                    /**
-                     * @brief Handles size for this part of Duke3D.
-                     * @return The size value.
-                     */
+
                     passwordInput_.size() < 19)
-                    /**
-                     * @brief Handles push_back for this part of Duke3D.
-                     * @param character The character value used by this operation.
-                     * @return The push_back value.
-                     */
+
                     passwordInput_.push_back(character);
             }
             return Action::None;
@@ -997,25 +762,14 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
         if (event.key == BuildKey::Escape)
         {
             pendingEvents_ |= MenuBackSound;
-            /**
-             * @brief Handles go back for this part of Duke3D.
-             * @return The go back value.
-             */
+
             GoBack();
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @param key The key value used by this operation.
-         * @return The if value.
-         */
+
         } else if (event.key == BuildKey::Backspace)
         {
             if (!passwordInput_.empty()) passwordInput_.pop_back();
             pendingEvents_ |= MenuMoveSound;
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @param key The key value used by this operation.
-         * @return The if value.
-         */
+
         } else if (event.key == BuildKey::Enter || event.key == BuildKey::KeypadEnter)
         {
             pendingEvents_ |= MenuConfirmSound;
@@ -1038,37 +792,21 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
             if (selection_ == 3)
                 sliderAction = event.key == BuildKey::Left ? Action::ScreenSizeDown :
                     (event.key == BuildKey::Right ? Action::ScreenSizeUp : Action::None);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param selection_ The selection_ value used by this operation.
-             * @return The if value.
-             */
+
             else if (selection_ == 4)
                 sliderAction = event.key == BuildKey::Left ? Action::BrightnessDown :
                     (event.key == BuildKey::Right ? Action::BrightnessUp : Action::None);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param selection_ The selection_ value used by this operation.
-             * @return The if value.
-             */
+
             else if (selection_ == 5)
                 sliderAction = event.key == BuildKey::Left ? Action::SensitivityDown :
                     (event.key == BuildKey::Right ? Action::SensitivityUp : Action::None);
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @param screen_ The screen_ value used by this operation.
-         * @return The if value.
-         */
+
         } else if (screen_ == Screen::Sounds)
         {
             if (selection_ == 2)
                 sliderAction = event.key == BuildKey::Left ? Action::SoundVolumeDown :
                     (event.key == BuildKey::Right ? Action::SoundVolumeUp : Action::None);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param selection_ The selection_ value used by this operation.
-             * @return The if value.
-             */
+
             else if (selection_ == 3)
                 sliderAction = event.key == BuildKey::Left ? Action::MusicVolumeDown :
                     (event.key == BuildKey::Right ? Action::MusicVolumeUp : Action::None);
@@ -1090,10 +828,7 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
         {
             if (event.key == BuildKey::Escape)
             {
-                /**
-                 * @brief Handles go back for this part of Duke3D.
-                 * @return The go back value.
-                 */
+
                 GoBack();
                 pendingEvents_ |= MenuBackSound;
                 return Action::None;
@@ -1112,11 +847,7 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
                 pendingEvents_ |= MenuMoveSound;
                 return Action::None;
             }
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @param mouseButton The mouse button value used by this operation.
-         * @return The if value.
-         */
+
         } else if (event.mouseButton == 1)
         {
             orderPage_ = static_cast<std::uint8_t>((orderPage_ + 1u) % pageCount);
@@ -1132,20 +863,14 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
         {
             pendingEvents_ |= MenuBackSound;
             if (screen_ == Screen::Pause) return Action::Resume;
-            /**
-             * @brief Handles go back for this part of Duke3D.
-             * @return The go back value.
-             */
+
             GoBack();
             return Action::None;
         }
         if (event.key == BuildKey::Up)
         {
             const std::size_t previousSelection = selection_;
-            /**
-             * @brief Handles move selection for this part of Duke3D.
-             * @return The move selection value.
-             */
+
             MoveSelection(-1);
             if (selection_ != previousSelection)
                 pendingEvents_ |= MenuMoveSound;
@@ -1154,10 +879,7 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
         if (event.key == BuildKey::Down)
         {
             const std::size_t previousSelection = selection_;
-            /**
-             * @brief Handles move selection for this part of Duke3D.
-             * @return The move selection value.
-             */
+
             MoveSelection(1);
             if (selection_ != previousSelection)
                 pendingEvents_ |= MenuMoveSound;
@@ -1191,10 +913,7 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
         if (event.key != BuildKey::Enter && event.key != BuildKey::KeypadEnter &&
             event.key != BuildKey::Space)
             return Action::None;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @return The if value.
-     */
+
     } else if (event.mouseButton != 1)
         return Action::None;
 
@@ -1299,25 +1018,11 @@ void Duke3DMenuSystem::RenderIntro(BuildGameView &view, BuildAssetManager *asset
         const double fadeDuration = 0.45;
         if (introElapsedSeconds_ < fadeDuration)
             shade = (1.0 - introElapsedSeconds_ / fadeDuration) * 127.0;
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @param fadeDuration The fade duration value used by this operation.
-         * @return The if value.
-         */
+
         else if (introElapsedSeconds_ > RealmsIntroDuration - fadeDuration)
             shade = ((introElapsedSeconds_ - (RealmsIntroDuration - fadeDuration)) /
                      fadeDuration) * 127.0;
-        /**
-         * @brief Draws menu tile using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param RealmsIntroTile The realms intro tile value used by this operation.
-         * @param centerX The center x value used by this operation.
-         * @param centerY The center y value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @param f The f value used by this operation.
-         * @return The draw menu tile value.
-         */
+
         DrawMenuTile(view, assets, RealmsIntroTile, centerX, centerY, scale,
                      0.0f, static_cast<std::int8_t>(std::clamp(
                          static_cast<int>(std::lround(shade)), 0, 127)));
@@ -1330,18 +1035,7 @@ void Duke3DMenuSystem::RenderIntro(BuildGameView &view, BuildAssetManager *asset
         static_cast<int>(std::lround(
             titleTime < fadeDuration ? (1.0 - titleTime / fadeDuration) * 127.0 : 0.0)),
         0, 127));
-    /**
-     * @brief Draws menu tile using the supplied position and size.
-     * @param view The view value used by this operation.
-     * @param assets The assets value used by this operation.
-     * @param BetaIntroTile The beta intro tile value used by this operation.
-     * @param centerX The center x value used by this operation.
-     * @param centerY The center y value used by this operation.
-     * @param scale The scale value used by this operation.
-     * @param f The f value used by this operation.
-     * @param titleShade The title shade value used by this operation.
-     * @return The draw menu tile value.
-     */
+
     DrawMenuTile(view, assets, BetaIntroTile, centerX, centerY, scale,
                  0.0f, titleShade);
 
@@ -1351,18 +1045,7 @@ void Duke3DMenuSystem::RenderIntro(BuildGameView &view, BuildAssetManager *asset
             (titleTime - 1.0) / 0.5, 0.0, 1.0));
         const float titleScale = FullTitleScale * progress;
         if (titleScale > 0.0f)
-            /**
-             * @brief Draws menu tile using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param DukeTitleTile The duke title tile value used by this operation.
-             * @param scale The scale value used by this operation.
-             * @param scale The scale value used by this operation.
-             * @param titleScale The title scale value used by this operation.
-             * @param f The f value used by this operation.
-             * @param titleShade The title shade value used by this operation.
-             * @return The draw menu tile value.
-             */
+
             DrawMenuTile(view, assets, DukeTitleTile,
                 offsetX + 160.0f * scale, offsetY + 104.0f * scale,
                 scale * titleScale, 0.0f, titleShade);
@@ -1374,18 +1057,7 @@ void Duke3DMenuSystem::RenderIntro(BuildGameView &view, BuildAssetManager *asset
             (titleTime - (220.0 / 120.0)) / 0.25, 0.0, 1.0));
         const float titleScale = FullTitleScale * progress;
         if (titleScale > 0.0f)
-            /**
-             * @brief Draws menu tile using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param ThreeDeeTitleTile The three dee title tile value used by this operation.
-             * @param scale The scale value used by this operation.
-             * @param scale The scale value used by this operation.
-             * @param titleScale The title scale value used by this operation.
-             * @param f The f value used by this operation.
-             * @param titleShade The title shade value used by this operation.
-             * @return The draw menu tile value.
-             */
+
             DrawMenuTile(view, assets, ThreeDeeTitleTile,
                 offsetX + 160.0f * scale, offsetY + 129.0f * scale,
                 scale * titleScale, 0.0f, titleShade);
@@ -1397,18 +1069,7 @@ void Duke3DMenuSystem::RenderIntro(BuildGameView &view, BuildAssetManager *asset
             (titleTime - (280.0 / 120.0)) / (115.0 / 120.0), 0.0, 1.0);
         const float titleScale = static_cast<float>(
             8.125 - (8.125 - FullTitleScale) * animationProgress);
-        /**
-         * @brief Draws menu tile using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param PlutoTitleTile The pluto title tile value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @param titleScale The title scale value used by this operation.
-         * @param f The f value used by this operation.
-         * @param titleShade The title shade value used by this operation.
-         * @return The draw menu tile value.
-         */
+
         DrawMenuTile(view, assets, PlutoTitleTile,
             offsetX + 160.0f * scale, offsetY + 151.0f * scale,
             scale * titleScale, 0.0f, titleShade);
@@ -1424,14 +1085,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
 
     if (introActive_)
     {
-        /**
-         * @brief Handles render intro for this part of Duke3D.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param width Width in pixels.
-         * @param height Height in pixels.
-         * @return The render intro value.
-         */
+
         RenderIntro(view, assets, width, height);
         return;
     }
@@ -1447,79 +1101,24 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     if (screen_ == Screen::ParentalPassword)
     {
         if (!hasGame_)
-            /**
-             * @brief Draws full screen menu tile using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param MenuScreenTile The menu screen tile value used by this operation.
-             * @param width Width in pixels.
-             * @param height Height in pixels.
-             * @return The draw full screen menu tile value.
-             */
+
             DrawFullScreenMenuTile(view, assets, MenuScreenTile, width, height);
-        /**
-         * @brief Draws menu tile using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param MenuBarTile The menu bar tile value used by this operation.
-         * @param centerX The center x value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @return The draw menu tile value.
-         */
+
         DrawMenuTile(view, assets, MenuBarTile, centerX, y(19.0f), scale);
-        /**
-         * @brief Draws duke big text using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param centerX The center x value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @return The draw duke big text value.
-         */
+
         DrawDukeBigText(view, assets, centerX, y(43.0f), "ADULT MODE", scale);
         const std::string prompt = parentalLocked_ && parentalPasswordConfigured_
             ? "ENTER PASSWORD" : "SET PASSWORD";
-        /**
-         * @brief Draws duke mini text using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param centerX The center x value used by this operation.
-         * @param prompt The prompt value used by this operation.
-         * @param f The f value used by this operation.
-         * @param true The true value used by this operation.
-         * @return The draw duke mini text value.
-         */
+
         DrawDukeMiniText(view, assets, centerX, y(78.0f), prompt, scale * 1.8f, true);
-        /**
-         * @brief Draws duke mini text using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param centerX The center x value used by this operation.
-         * @param f The f value used by this operation.
-         * @param true The true value used by this operation.
-         * @return The draw duke mini text value.
-         */
+
         DrawDukeMiniText(view, assets, centerX, y(108.0f),
                          std::string(passwordInput_.size(), '*'), scale * 2.0f, true);
-        /**
-         * @brief Draws duke mini text using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param centerX The center x value used by this operation.
-         * @param f The f value used by this operation.
-         * @param true The true value used by this operation.
-         * @return The draw duke mini text value.
-         */
+
         DrawDukeMiniText(view, assets, centerX, y(150.0f),
                          "ENTER TO ACCEPT  ESC TO CANCEL", scale * 1.05f, true);
         if (!message.empty())
-            /**
-             * @brief Draws duke mini text using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param message Text to show to the player.
-             * @param f The f value used by this operation.
-             * @return The draw duke mini text value.
-             */
+
             DrawDukeMiniText(view, assets, x(12.0f), y(184.0f),
                              message, scale * 1.1f);
         return;
@@ -1529,15 +1128,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     {
         const std::uint32_t tile = OrderingFirstTile + orderPage_;
         if (HasMenuTile(assets, tile))
-            /**
-             * @brief Draws full screen menu tile using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param tile ART tile index to draw or inspect.
-             * @param width Width in pixels.
-             * @param height Height in pixels.
-             * @return The draw full screen menu tile value.
-             */
+
             DrawFullScreenMenuTile(view, assets, tile, width, height);
         return;
     }
@@ -1547,15 +1138,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
         const std::uint32_t tile = orderPage_ == 0
             ? HelpStoryTile : HelpControlsTile;
         if (HasMenuTile(assets, tile))
-            /**
-             * @brief Draws full screen menu tile using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param tile ART tile index to draw or inspect.
-             * @param width Width in pixels.
-             * @param height Height in pixels.
-             * @return The draw full screen menu tile value.
-             */
+
             DrawFullScreenMenuTile(view, assets, tile, width, height);
         return;
     }
@@ -1564,15 +1147,7 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     {
         const std::uint32_t tile = CreditsFirstTile + orderPage_;
         if (HasMenuTile(assets, tile))
-            /**
-             * @brief Draws full screen menu tile using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param tile ART tile index to draw or inspect.
-             * @param width Width in pixels.
-             * @param height Height in pixels.
-             * @return The draw full screen menu tile value.
-             */
+
             DrawFullScreenMenuTile(view, assets, tile, width, height);
         return;
     }
@@ -1580,74 +1155,24 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     if (screen_ == Screen::Loading)
     {
         if (HasMenuTile(assets, LoadingScreenTile))
-            /**
-             * @brief Draws full screen menu tile using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param LoadingScreenTile The loading screen tile value used by this operation.
-             * @param width Width in pixels.
-             * @param height Height in pixels.
-             * @return The draw full screen menu tile value.
-             */
+
             DrawFullScreenMenuTile(view, assets, LoadingScreenTile, width, height);
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @param sharewareEdition_ The shareware edition_ value used by this operation.
-         * @return The if value.
-         */
+
         else if (sharewareEdition_)
-            /**
-             * @brief Draws full screen menu tile using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param MenuScreenTile The menu screen tile value used by this operation.
-             * @param width Width in pixels.
-             * @param height Height in pixels.
-             * @return The draw full screen menu tile value.
-             */
+
             DrawFullScreenMenuTile(view, assets, MenuScreenTile, width, height);
         else
-            /**
-             * @brief Draws full screen menu tile using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param LoadingScreenTile The loading screen tile value used by this operation.
-             * @param width Width in pixels.
-             * @param height Height in pixels.
-             * @return The draw full screen menu tile value.
-             */
+
             DrawFullScreenMenuTile(view, assets, LoadingScreenTile, width, height);
 
         if (loadingShowGenericText_)
-            /**
-             * @brief Draws duke big text using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param centerX The center x value used by this operation.
-             * @param scale The scale value used by this operation.
-             * @return The draw duke big text value.
-             */
+
             DrawDukeBigText(view, assets, centerX, y(105.0f), "LOADING...", scale);
         else
         {
-            /**
-             * @brief Draws duke big text using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param centerX The center x value used by this operation.
-             * @param scale The scale value used by this operation.
-             * @return The draw duke big text value.
-             */
+
             DrawDukeBigText(view, assets, centerX, y(90.0f), "ENTERING", scale);
-            /**
-             * @brief Draws duke big text using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param centerX The center x value used by this operation.
-             * @param loadingTitle_ The loading title_ value used by this operation.
-             * @param scale The scale value used by this operation.
-             * @return The draw duke big text value.
-             */
+
             DrawDukeBigText(view, assets, centerX, y(116.0f), loadingTitle_, scale);
         }
         return;
@@ -1658,18 +1183,11 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
         // Keep the menu layout inside its original 320x200 canvas, but let the
         // tiled title background extend beyond that canvas to cover the window.
         const BuildTile *background = assets
-            /**
-             * @brief Returns the current tile.
-             * @param MainMenuBackgroundTile The main menu background tile value used by this operation.
-             * @return The get tile value.
-             */
+
             ? assets->GetTile(MainMenuBackgroundTile) : nullptr;
         if (background && background->width > 0 && background->height > 0 &&
             static_cast<std::uint64_t>(background->width) * background->height ==
-                /**
-                 * @brief Handles size for this part of Duke3D.
-                 * @return The size value.
-                 */
+
                 background->pixels.size())
         {
             const float backgroundScale = std::max(
@@ -1685,156 +1203,60 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
             {
                 for (float tileX = 0.0f; tileX < MenuWidth; tileX += tileWidth)
                 {
-                    /**
-                     * @brief Draws rotated tile using the supplied position and size.
-                     * @param MainMenuBackgroundTile The main menu background tile value used by this operation.
-                     * @param backgroundScale The background scale value used by this operation.
-                     * @param backgroundScale The background scale value used by this operation.
-                     * @param backgroundScale The background scale value used by this operation.
-                     * @param backgroundScale The background scale value used by this operation.
-                     * @param f The f value used by this operation.
-                     * @return The draw rotated tile value.
-                     */
+
                     view.DrawRotatedTile(MainMenuBackgroundTile, 0, 8,
                         backgroundLeft + (tileX + tileWidth * 0.5f) * backgroundScale,
                         backgroundTop + (tileY + tileHeight * 0.5f) * backgroundScale,
                         tileWidth * backgroundScale, tileHeight * backgroundScale, 0.0f);
                 }
             }
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @return The if value.
-         */
+
         } else if (HasMenuTile(assets, MenuScreenTile))
-            /**
-             * @brief Draws full screen menu tile using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param MenuScreenTile The menu screen tile value used by this operation.
-             * @param width Width in pixels.
-             * @param height Height in pixels.
-             * @return The draw full screen menu tile value.
-             */
+
             DrawFullScreenMenuTile(view, assets, MenuScreenTile, width, height);
 
-        /**
-         * @brief Draws menu tile using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param DukeLogoTile The duke logo tile value used by this operation.
-         * @param centerX The center x value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @return The draw menu tile value.
-         */
+
         DrawMenuTile(view, assets, DukeLogoTile, centerX, y(28.0f), scale);
         if (HasMenuTile(assets, PlutoMenuTile))
         {
             const std::int8_t shade = static_cast<std::int8_t>(std::lround(
                 std::sin(animationTimeSeconds_ * 2.0 * Pi * 0.9375) * 8.0));
-            /**
-             * @brief Draws menu tile using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param PlutoMenuTile The pluto menu tile value used by this operation.
-             * @param scale The scale value used by this operation.
-             * @param f The f value used by this operation.
-             * @param shade The shade value used by this operation.
-             * @return The draw menu tile value.
-             */
+
             DrawMenuTile(view, assets, PlutoMenuTile, x(260.0f), y(36.0f),
                          scale, 0.0f, shade);
         }
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param screen_ The screen_ value used by this operation.
-     * @return The if value.
-     */
+
     } else if (screen_ == Screen::Pause)
     {
         // MENUES.C draws the in-game pause menu over the live game view.
-        /**
-         * @brief Draws menu tile using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param DukeLogoTile The duke logo tile value used by this operation.
-         * @param centerX The center x value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @return The draw menu tile value.
-         */
+
         DrawMenuTile(view, assets, DukeLogoTile, centerX, y(32.0f), scale);
         if (HasMenuTile(assets, PlutoMenuTile))
         {
             const std::int8_t shade = static_cast<std::int8_t>(std::lround(
                 std::sin(animationTimeSeconds_ * 2.0 * Pi * 0.9375) * 8.0));
-            /**
-             * @brief Draws menu tile using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param PlutoMenuTile The pluto menu tile value used by this operation.
-             * @param scale The scale value used by this operation.
-             * @param f The f value used by this operation.
-             * @param shade The shade value used by this operation.
-             * @return The draw menu tile value.
-             */
+
             DrawMenuTile(view, assets, PlutoMenuTile, x(260.0f), y(36.0f),
                          scale, 0.0f, shade);
         }
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param screen_ The screen_ value used by this operation.
-     * @return The if value.
-     */
+
     } else if (screen_ == Screen::LoadGame || screen_ == Screen::SaveGame ||
                !hasGame_)
     {
         // At the title screen there is no live game view behind the menus.
         // Use the original metal panel as a readable backdrop in that case.
-        /**
-         * @brief Draws full screen menu tile using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param MenuScreenTile The menu screen tile value used by this operation.
-         * @param width Width in pixels.
-         * @param height Height in pixels.
-         * @return The draw full screen menu tile value.
-         */
+
         DrawFullScreenMenuTile(view, assets, MenuScreenTile, width, height);
-        /**
-         * @brief Draws menu tile using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param MenuBarTile The menu bar tile value used by this operation.
-         * @param centerX The center x value used by this operation.
-         * @param screen_ The screen_ value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @return The draw menu tile value.
-         */
+
         DrawMenuTile(view, assets, MenuBarTile, centerX,
-                     /**
-                      * @brief Handles y for this part of Duke3D.
-                      * @param screen_ The screen_ value used by this operation.
-                      * @return The y value.
-                      */
+
                      y(screen_ == Screen::Options ? 10.0f : 19.0f), scale);
     } else
     {
         // During gameplay these pages are transparent overlays on the live view.
-        /**
-         * @brief Draws menu tile using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param MenuBarTile The menu bar tile value used by this operation.
-         * @param centerX The center x value used by this operation.
-         * @param screen_ The screen_ value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @return The draw menu tile value.
-         */
+
         DrawMenuTile(view, assets, MenuBarTile, centerX,
-                     /**
-                      * @brief Handles y for this part of Duke3D.
-                      * @param screen_ The screen_ value used by this operation.
-                      * @return The y value.
-                      */
+
                      y(screen_ == Screen::Options ? 10.0f : 19.0f), scale);
     }
 
@@ -1861,22 +1283,9 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     case Screen::Closed: return;
     }
     if (!heading.empty())
-        /**
-         * @brief Draws duke big text using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param centerX The center x value used by this operation.
-         * @param screen_ The screen_ value used by this operation.
-         * @param heading The heading value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @return The draw duke big text value.
-         */
+
         DrawDukeBigText(view, assets, centerX,
-                        /**
-                         * @brief Handles y for this part of Duke3D.
-                         * @param screen_ The screen_ value used by this operation.
-                         * @return The y value.
-                         */
+
                         y(screen_ == Screen::Options ? 15.0f : 24.0f), heading, scale);
 
     const std::size_t count = GetItemCount();
@@ -1886,47 +1295,27 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     {
         firstY = 67.0f;
         spacing = 16.0f;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param screen_ The screen_ value used by this operation.
-     * @return The if value.
-     */
+
     } else if (screen_ == Screen::Episode)
     {
         firstY = 60.0f;
         spacing = 20.0f;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param screen_ The screen_ value used by this operation.
-     * @return The if value.
-     */
+
     } else if (screen_ == Screen::Difficulty)
     {
         firstY = 70.0f;
         spacing = 19.0f;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param screen_ The screen_ value used by this operation.
-     * @return The if value.
-     */
+
     } else if (screen_ == Screen::Options)
     {
         firstY = 31.0f;
         spacing = 15.0f;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param screen_ The screen_ value used by this operation.
-     * @return The if value.
-     */
+
     } else if (screen_ == Screen::Sounds)
     {
         firstY = 50.0f;
         spacing = 16.0f;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param screen_ The screen_ value used by this operation.
-     * @return The if value.
-     */
+
     } else if (screen_ == Screen::ParentalLock)
     {
         firstY = 72.0f;
@@ -1940,364 +1329,123 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
         if (screen_ == Screen::Options)
         {
             const float textY = y(positionY + 12.0f);
-            /**
-             * @brief Draws duke big text using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param textY The text y value used by this operation.
-             * @param label The label value used by this operation.
-             * @param scale The scale value used by this operation.
-             * @param false The false value used by this operation.
-             * @return The draw duke big text value.
-             */
+
             DrawDukeBigText(view, assets, x(40.0f), textY, label, scale, false);
             if (index == 0)
-                /**
-                 * @brief Draws duke mini text using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param f The f value used by this operation.
-                 * @param true The true value used by this operation.
-                 * @return The draw duke mini text value.
-                 */
+
                 DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
                     settings.detailHigh ? "HIGH" : "LOW", scale * 1.5f, true);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param index Index of the requested item.
-             * @return The if value.
-             */
+
             else if (index == 1)
-                /**
-                 * @brief Draws duke mini text using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param f The f value used by this operation.
-                 * @param true The true value used by this operation.
-                 * @return The draw duke mini text value.
-                 */
+
                 DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
                     settings.shadowsEnabled ? "ON" : "OFF", scale * 1.5f, true);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param index Index of the requested item.
-             * @return The if value.
-             */
+
             else if (index == 2)
-                /**
-                 * @brief Draws duke mini text using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param screenTilting The screen tilting value used by this operation.
-                 * @param f The f value used by this operation.
-                 * @param true The true value used by this operation.
-                 * @return The draw duke mini text value.
-                 */
+
                 DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
                     settings.screenTilting == 0 ? "OFF" :
                     (settings.screenTilting == 1 ? "ON" : "FULL"),
                     scale * 1.5f, true);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param index Index of the requested item.
-             * @return The if value.
-             */
+
             else if (index == 3)
-                /**
-                 * @brief Draws menu slider using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param scale The scale value used by this operation.
-                 * @param screenSize The screen size value used by this operation.
-                 * @return The draw menu slider value.
-                 */
+
                 DrawMenuSlider(view, assets, x(247.0f), y(positionY + 4.0f),
                                scale, settings.screenSize, 0.0, 64.0);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param index Index of the requested item.
-             * @return The if value.
-             */
+
             else if (index == 4)
-                /**
-                 * @brief Draws menu slider using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param scale The scale value used by this operation.
-                 * @param brightness The brightness value used by this operation.
-                 * @return The draw menu slider value.
-                 */
+
                 DrawMenuSlider(view, assets, x(247.0f), y(positionY + 4.0f),
                                scale, settings.brightness, 0.0, 63.0);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param index Index of the requested item.
-             * @return The if value.
-             */
+
             else if (index == 5)
-                /**
-                 * @brief Draws menu slider using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param scale The scale value used by this operation.
-                 * @param mouseSensitivity The mouse sensitivity value used by this operation.
-                 * @return The draw menu slider value.
-                 */
+
                 DrawMenuSlider(view, assets, x(247.0f), y(positionY + 4.0f),
                                scale, settings.mouseSensitivity, 0.1, 10.0);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param index Index of the requested item.
-             * @return The if value.
-             */
+
             else if (index == 6)
-                /**
-                 * @brief Draws duke mini text using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param f The f value used by this operation.
-                 * @param true The true value used by this operation.
-                 * @return The draw duke mini text value.
-                 */
+
                 DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
                     settings.invertMouse ? "ON" : "OFF", scale * 1.5f, true);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param index Index of the requested item.
-             * @return The if value.
-             */
+
             else if (index == 8)
-                /**
-                 * @brief Draws duke mini text using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param f The f value used by this operation.
-                 * @param true The true value used by this operation.
-                 * @return The draw duke mini text value.
-                 */
+
                 DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
                     settings.parentalLock ? "ON" : "OFF", scale * 1.5f, true);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param index Index of the requested item.
-             * @return The if value.
-             */
+
             else if (index == 9)
-                /**
-                 * @brief Draws duke mini text using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param f The f value used by this operation.
-                 * @param true The true value used by this operation.
-                 * @return The draw duke mini text value.
-                 */
+
                 DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
                     settings.recordingDemo ? "ON" : "OFF", scale * 1.5f, true);
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @param screen_ The screen_ value used by this operation.
-         * @return The if value.
-         */
+
         } else if (screen_ == Screen::Sounds)
         {
             const float textY = y(positionY + 12.0f);
-            /**
-             * @brief Draws duke big text using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param textY The text y value used by this operation.
-             * @param label The label value used by this operation.
-             * @param scale The scale value used by this operation.
-             * @param false The false value used by this operation.
-             * @return The draw duke big text value.
-             */
+
             DrawDukeBigText(view, assets, x(40.0f), textY, label, scale, false);
             if (index == 0)
-                /**
-                 * @brief Draws duke mini text using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param f The f value used by this operation.
-                 * @param true The true value used by this operation.
-                 * @return The draw duke mini text value.
-                 */
+
                 DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
                     settings.soundEnabled ? "ON" : "OFF", scale * 1.5f, true);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param index Index of the requested item.
-             * @return The if value.
-             */
+
             else if (index == 1)
-                /**
-                 * @brief Draws duke mini text using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param f The f value used by this operation.
-                 * @param true The true value used by this operation.
-                 * @return The draw duke mini text value.
-                 */
+
                 DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
                     settings.musicEnabled ? "ON" : "OFF", scale * 1.5f, true);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param index Index of the requested item.
-             * @return The if value.
-             */
+
             else if (index == 2)
-                /**
-                 * @brief Draws menu slider using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param scale The scale value used by this operation.
-                 * @param soundVolume The sound volume value used by this operation.
-                 * @return The draw menu slider value.
-                 */
+
                 DrawMenuSlider(view, assets, x(247.0f), y(positionY + 4.0f),
                                scale, settings.soundVolume, 0.0, 255.0);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param index Index of the requested item.
-             * @return The if value.
-             */
+
             else if (index == 3)
-                /**
-                 * @brief Draws menu slider using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param scale The scale value used by this operation.
-                 * @param musicVolume The music volume value used by this operation.
-                 * @return The draw menu slider value.
-                 */
+
                 DrawMenuSlider(view, assets, x(247.0f), y(positionY + 4.0f),
                                scale, settings.musicVolume, 0.0, 255.0);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param index Index of the requested item.
-             * @return The if value.
-             */
+
             else if (index == 4)
-                /**
-                 * @brief Draws duke mini text using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param f The f value used by this operation.
-                 * @param true The true value used by this operation.
-                 * @return The draw duke mini text value.
-                 */
+
                 DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
                     settings.dukeTalkEnabled ? "ON" : "OFF", scale * 1.5f, true);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param index Index of the requested item.
-             * @return The if value.
-             */
+
             else if (index == 5)
-                /**
-                 * @brief Draws duke mini text using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param f The f value used by this operation.
-                 * @param true The true value used by this operation.
-                 * @return The draw duke mini text value.
-                 */
+
                 DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
                     settings.ambienceEnabled ? "ON" : "OFF", scale * 1.5f, true);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @param index Index of the requested item.
-             * @return The if value.
-             */
+
             else if (index == 6)
-                /**
-                 * @brief Draws duke mini text using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param f The f value used by this operation.
-                 * @param true The true value used by this operation.
-                 * @return The draw duke mini text value.
-                 */
+
                 DrawDukeMiniText(view, assets, x(282.0f), y(positionY),
                     settings.reverseStereo ? "ON" : "OFF", scale * 1.5f, true);
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @param screen_ The screen_ value used by this operation.
-         * @return The if value.
-         */
+
         } else if (screen_ == Screen::ParentalLock)
         {
-            /**
-             * @brief Draws duke big text using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param centerX The center x value used by this operation.
-             * @param label The label value used by this operation.
-             * @param scale The scale value used by this operation.
-             * @return The draw duke big text value.
-             */
+
             DrawDukeBigText(view, assets, centerX, y(positionY), label, scale);
             if (index == 0)
-                /**
-                 * @brief Draws duke mini text using the supplied position and size.
-                 * @param view The view value used by this operation.
-                 * @param assets The assets value used by this operation.
-                 * @param f The f value used by this operation.
-                 * @param true The true value used by this operation.
-                 * @return The draw duke mini text value.
-                 */
+
                 DrawDukeMiniText(view, assets, x(270.0f), y(positionY),
                     settings.parentalLock ? "ON" : "OFF", scale * 1.55f, true);
         } else
-            /**
-             * @brief Draws duke big text using the supplied position and size.
-             * @param view The view value used by this operation.
-             * @param assets The assets value used by this operation.
-             * @param centerX The center x value used by this operation.
-             * @param label The label value used by this operation.
-             * @param scale The scale value used by this operation.
-             * @return The draw duke big text value.
-             */
+
             DrawDukeBigText(view, assets, centerX, y(positionY), label, scale);
     }
 
     if (count > 0)
     {
         const float positionY = firstY + static_cast<float>(selection_) * spacing;
-        /**
-         * @brief Draws menu cursor using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param positionY The position y value used by this operation.
-         * @param scale The scale value used by this operation.
-         * @param offsetX The offset x value used by this operation.
-         * @param offsetY The offset y value used by this operation.
-         * @param animationTimeSeconds_ The animation time seconds_ value used by this operation.
-         * @return The draw menu cursor value.
-         */
+
         DrawMenuCursor(view, assets, positionY, scale, offsetX, offsetY,
                        animationTimeSeconds_);
     }
 
     if (screen_ == Screen::ConfirmQuit)
-        /**
-         * @brief Draws duke mini text using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param f The f value used by this operation.
-         * @return The draw duke mini text value.
-         */
+
         DrawDukeMiniText(view, assets, x(82.0f), y(150.0f),
                          "ENTER TO CONFIRM", scale * 1.55f);
 
     if (!message.empty())
-        /**
-         * @brief Draws duke mini text using the supplied position and size.
-         * @param view The view value used by this operation.
-         * @param assets The assets value used by this operation.
-         * @param message Text to show to the player.
-         * @param f The f value used by this operation.
-         * @return The draw duke mini text value.
-         */
+
         DrawDukeMiniText(view, assets, x(12.0f), y(184.0f),
                          message, scale * 1.25f);
 }

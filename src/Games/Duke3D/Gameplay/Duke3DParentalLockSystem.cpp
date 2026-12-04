@@ -1,6 +1,6 @@
 /**
  * @file Duke3DParentalLockSystem.cpp
- * @brief Checks the parental lock setting before restricted content is shown.
+ * @brief Applies the parental-lock restrictions to map content before the player can use it.
  */
 #include "Duke3DParentalLockSystem.h"
 
@@ -18,10 +18,7 @@ void Duke3DParentalLockSystem::Apply(BuildWorld &world, bool locked) noexcept
     if (locked)
     {
         if (originalWallTextures_.size() != walls.size())
-            /**
-             * @brief Handles assign for this part of Duke3D.
-             * @return The assign value.
-             */
+
             originalWallTextures_.assign(walls.size(), -1);
         for (std::size_t index = 0; index < walls.size(); ++index)
         {
@@ -43,18 +40,12 @@ void Duke3DParentalLockSystem::Apply(BuildWorld &world, bool locked) noexcept
         if (originalWallTextures_[index] >= 0)
             walls[index].texture = originalWallTextures_[index];
     }
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     originalWallTextures_.clear();
 }
 
 void Duke3DParentalLockSystem::Reset() noexcept
 {
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     originalWallTextures_.clear();
 }
