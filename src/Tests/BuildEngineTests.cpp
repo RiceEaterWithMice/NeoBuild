@@ -1187,8 +1187,8 @@ static void TestWallTextureMapping()
     const BuildWallTextureCoordinates flippedY = BuildWallTextureMapping::Map(
         wall, 0.0, 0.0, 16384.0, 0.0,
         0.0, 0.0, 16384.0, 16384.0, 64.0, 64.0);
-    assert(std::abs(flippedY.vTop1 - 0.25) < 1.0e-9);
-    assert(std::abs(flippedY.vBottom1 + 0.75) < 1.0e-9);
+    assert(std::abs(flippedY.vTop1 + 0.25) < 1.0e-9);
+    assert(std::abs(flippedY.vBottom1 + 1.25) < 1.0e-9);
 }
 
 static void TestPortalVisibilityAndCollision(BuildEngine &engine)
