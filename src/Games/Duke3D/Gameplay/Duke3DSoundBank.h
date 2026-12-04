@@ -864,6 +864,7 @@ private:
         NumberedSound definition;
         bool ambience = false;
         bool positional = false;
+        bool playerVoiceChannel = false;
         BuildVector3 position{};
         std::int32_t sector = -1;
         double attenuationRadius = 0.0;
@@ -906,35 +907,39 @@ private:
         const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
         double rawDistance = distance;
 
-        if ((definition.flags & GlobalFlag) == 0)
+        if (ambience && attenuationRadius > 0.0 &&
+            (definition.flags & GlobalFlag) == 0 &&
+            sourceSector >= 0 &&
+            static_cast<std::size_t>(sourceSector) < imports_->world->sectors.size() &&
+            (imports_->world->sectors[static_cast<std::size_t>(sourceSector)].lotag & 0xff) < 9)
         {
-            if (attenuationRadius > 0.0)
-                rawDistance = distance * 16384.0 / (attenuationRadius + 1.0);
-
-            if (!ambience && imports_->geometry && camera.sector >= 0 &&
-                sourceSector >= 0 &&
-                static_cast<std::size_t>(camera.sector) < imports_->world->sectors.size() &&
-                static_cast<std::size_t>(sourceSector) < imports_->world->sectors.size())
-            {
-                BuildVector3 listenerEye = camera.position;
-                BuildVector3 sourceEye = position;
-                listenerEye.z -= 24.0 * 256.0;
-                sourceEye.z -= 24.0 * 256.0;
-                if (!imports_->geometry->CanSee(listenerEye, camera.sector, sourceEye, sourceSector))
-                    rawDistance += rawDistance / 32.0;
-            }
-
-            rawDistance += definition.volumeAdjustment;
-        } else
-        {
-            rawDistance = 0.0;
+            rawDistance = distance * 16384.0 / (attenuationRadius + 1.0);
         }
 
-        const bool explosion = number == 9 || number == 14 || number == 17 || alias == "explosion";
-        if (explosion) rawDistance = std::min(rawDistance, 6144.0);
-        else if (rawDistance > 31444.0) return false;
+        rawDistance += definition.volumeAdjustment;
+        rawDistance = std::max(rawDistance, 0.0);
 
+        if (rawDistance > 0.0 && !ambience && imports_->geometry &&
+            camera.sector >= 0 && sourceSector >= 0 &&
+            static_cast<std::size_t>(camera.sector) < imports_->world->sectors.size() &&
+            static_cast<std::size_t>(sourceSector) < imports_->world->sectors.size())
+        {
+            BuildVector3 listenerEye = camera.position;
+            BuildVector3 sourceEye = position;
+            listenerEye.z -= 24.0 * 256.0;
+            sourceEye.z -= 24.0 * 256.0;
+            if (!imports_->geometry->CanSee(listenerEye, camera.sector, sourceEye, sourceSector))
+                rawDistance += rawDistance / 32.0;
+        }
+
+        const bool explosion = number == 9 || number == 14 || number == 17 ||
+            alias == "explosion";
+        if (explosion) rawDistance = std::min(rawDistance, 6144.0);
+        else if (rawDistance > 31444.0 && !ambience) return false;
+
+        if ((definition.flags & GlobalFlag) != 0) rawDistance = 0.0;
         rawDistance = std::max(rawDistance, 105.0 * 64.0);
+
         const std::int32_t distanceUnits = static_cast<std::int32_t>(
             std::clamp(rawDistance / 64.0, 0.0, 255.0));
         const double bearing = std::atan2(dy, dx) * (2048.0 / 6.28318530717958647692);
@@ -963,14 +968,15 @@ private:
         if ((definition.flags & ParentalLockFlag) != 0 && parentalLock_) return 0;
 
         PruneVoices();
-        if ((definition.flags & PlayerVoiceFlag) != 0)
+        const bool positionedCall = position != nullptr;
+        const bool positional = positionedCall &&
+            (definition.flags & DukeTagFlag) == 0;
+        if (positional && (definition.flags & PlayerVoiceFlag) != 0)
         {
             for (const ActiveVoice &voice : activeVoices_)
-                if ((voice.definition.flags & PlayerVoiceFlag) != 0) return 0;
+                if (voice.playerVoiceChannel) return 0;
         }
 
-        const bool positional = position &&
-            (definition.flags & DukeTagFlag) == 0;
         std::size_t matchingVoices = 0;
         const auto matching = [number, &alias](const ActiveVoice &voice)
         {
@@ -980,8 +986,13 @@ private:
         for (const ActiveVoice &voice : activeVoices_)
             if (matching(voice)) ++matchingVoices;
 
-        if ((definition.flags & LoopFlag) != 0 && matchingVoices != 0) return 0;
-        if (!ambience)
+        // xyzsound limits each sound number to four active instances. The
+        // non-positional sound() path relies on the engine-wide mixer limit.
+        if (positionedCall &&
+            matchingVoices >= static_cast<std::size_t>(MaximumSoundInstances))
+            return 0;
+
+        if (positional && !ambience)
         {
             auto stopOneMatchingVoice = [this, &matching, &matchingVoices]()
             {
@@ -1012,7 +1023,8 @@ private:
                 stopOneMatchingVoice();
             }
         }
-        if (matchingVoices >= static_cast<std::size_t>(MaximumSoundInstances)) return 0;
+
+        if ((definition.flags & LoopFlag) != 0 && matchingVoices != 0) return 0;
 
         params.priority = std::max(params.priority, definition.priority);
         params.pitchCents += PickPitch(definition);
@@ -1055,6 +1067,8 @@ private:
         active.definition = definition;
         active.ambience = ambience;
         active.positional = positional;
+        active.playerVoiceChannel = positional &&
+            (definition.flags & PlayerVoiceFlag) != 0;
         if (position) active.position = *position;
         active.sector = sourceSector;
         active.attenuationRadius = attenuationRadius;
