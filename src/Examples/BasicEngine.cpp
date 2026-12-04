@@ -1,7 +1,14 @@
+/**
+ * @file BasicEngine.cpp
+ * @brief Shows how to start and use the shared engine without a game module.
+ */
 #include <Core/BuildEngine.h>
 
 #include <iostream>
 
+/**
+ * @brief Starts the program and passes control to the selected application.
+ */
 int main()
 {
     BuildEngine engine;
@@ -12,6 +19,10 @@ int main()
     }
 
     const BuildEngineExports &api = engine.GetExports();
+    /**
+     * @brief Handles emplace_back for this part of NeoBuild.
+     * @return The emplace_back value.
+     */
     api.world->sectors.emplace_back();
 
     BuildSprite sprite;
@@ -24,7 +35,15 @@ int main()
     }
 
     std::cout << "BuildEngine initialized with "
+              /**
+               * @brief Handles size for this part of NeoBuild.
+               * @return The size value.
+               */
               << api.world->sectors.size() << " sector(s) and "
+              /**
+               * @brief Handles size for this part of NeoBuild.
+               * @return The size value.
+               */
               << api.world->sprites.size() << " sprite(s)\n";
     return 0;
 }

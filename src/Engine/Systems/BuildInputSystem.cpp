@@ -1,5 +1,14 @@
+/**
+ * @file BuildInputSystem.cpp
+ * @brief Tracks input from the host and makes it available to game modules.
+ */
 #include "BuildInputSystem.h"
 
+/**
+ * @brief Handles build input key index for this part of NeoBuild.
+ * @param key Key whose state should be checked.
+ * @return The build input key index value.
+ */
 static std::size_t BuildInputKeyIndex(BuildKey key) noexcept
 {
     return static_cast<std::size_t>(key);
@@ -35,8 +44,23 @@ void BuildInputSystem::ProcessEvent(const BuildInputEvent &event) noexcept
     }
     case BuildInputEventType::FocusLost:
         // The matching key-up events go to the other window, so held keys would stay down.
+        /**
+         * @brief Handles fill for this part of NeoBuild.
+         * @param false The false value used by this operation.
+         * @return The fill value.
+         */
         keysDown_.fill(false);
+        /**
+         * @brief Handles fill for this part of NeoBuild.
+         * @param false The false value used by this operation.
+         * @return The fill value.
+         */
         scanCodesDown_.fill(false);
+        /**
+         * @brief Handles fill for this part of NeoBuild.
+         * @param false The false value used by this operation.
+         * @return The fill value.
+         */
         mouseButtonsDown_.fill(false);
         break;
     case BuildInputEventType::MouseMoved:
@@ -59,9 +83,29 @@ void BuildInputSystem::ProcessEvent(const BuildInputEvent &event) noexcept
 
 void BuildInputSystem::ResetFrameState() noexcept
 {
+    /**
+     * @brief Handles fill for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return The fill value.
+     */
     scanCodesPressed_.fill(false);
+    /**
+     * @brief Handles fill for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return The fill value.
+     */
     scanCodesReleased_.fill(false);
+    /**
+     * @brief Handles fill for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return The fill value.
+     */
     keysPressed_.fill(false);
+    /**
+     * @brief Handles fill for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return The fill value.
+     */
     keysReleased_.fill(false);
     mouseDeltaX_ = 0;
     mouseDeltaY_ = 0;
@@ -69,12 +113,47 @@ void BuildInputSystem::ResetFrameState() noexcept
 
 void BuildInputSystem::ClearState() noexcept
 {
+    /**
+     * @brief Handles fill for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return The fill value.
+     */
     scanCodesDown_.fill(false);
+    /**
+     * @brief Handles fill for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return The fill value.
+     */
     scanCodesPressed_.fill(false);
+    /**
+     * @brief Handles fill for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return The fill value.
+     */
     scanCodesReleased_.fill(false);
+    /**
+     * @brief Handles fill for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return The fill value.
+     */
     keysDown_.fill(false);
+    /**
+     * @brief Handles fill for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return The fill value.
+     */
     keysPressed_.fill(false);
+    /**
+     * @brief Handles fill for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return The fill value.
+     */
     keysReleased_.fill(false);
+    /**
+     * @brief Handles fill for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return The fill value.
+     */
     mouseButtonsDown_.fill(false);
     mouseDeltaX_ = 0;
     mouseDeltaY_ = 0;

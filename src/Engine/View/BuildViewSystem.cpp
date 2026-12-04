@@ -1,3 +1,7 @@
+/**
+ * @file BuildViewSystem.cpp
+ * @brief Manages the camera, viewport and drawing requests passed to the renderer.
+ */
 #include "BuildViewSystem.h"
 
 #include "../Core/BuildWorld.h"
@@ -15,6 +19,9 @@
 #include <string>
 #include <vector>
 
+/**
+ * @brief Stores or manages the build view utilities data used by this part of the project.
+ */
 class BuildViewUtilities final
 {
 public:
@@ -143,9 +150,18 @@ void BuildViewSystem::SetRenderCamera(const BuildCamera &camera)
 void BuildViewSystem::SetMouseCapture(bool captured)
 {
     if (imports_ && imports_->platform)
+        /**
+         * @brief Sets the mouse capture to the value supplied by the caller.
+         * @param captured The captured value used by this operation.
+         * @return The set mouse capture value.
+         */
         imports_->platform->SetMouseCapture(captured);
 }
 
+/**
+ * @brief Returns the current camera.
+ * @return The get camera value.
+ */
 const BuildCamera &BuildViewSystem::GetCamera() const noexcept
 {
     return imports_ && imports_->world ? imports_->world->camera : camera_;
@@ -167,6 +183,9 @@ bool BuildViewSystem::RenderFrameInternal(bool editorView)
     BuildWorld &world = *imports_->world;
 
     // The renderer reads world.camera, so swap the override in for the frame and restore after.
+    /**
+     * @brief Stores or manages the camera override data used by this part of the project.
+     */
     struct CameraOverride
     {
         BuildCamera &target;
@@ -187,7 +206,17 @@ bool BuildViewSystem::RenderFrameInternal(bool editorView)
     {
         BuildEditorRenderer *editorRenderer = dynamic_cast<BuildEditorRenderer *>(imports_->renderer);
         rendered = editorRenderer
+            /**
+             * @brief Handles render editor world for this part of NeoBuild.
+             * @param world Map and world data used by this operation.
+             * @return The render editor world value.
+             */
             ? editorRenderer->RenderEditorWorld(world)
+            /**
+             * @brief Handles render world for this part of NeoBuild.
+             * @param world Map and world data used by this operation.
+             * @return The render world value.
+             */
             : imports_->renderer->RenderWorld(world);
     } else
     {
@@ -196,6 +225,10 @@ bool BuildViewSystem::RenderFrameInternal(bool editorView)
     const bool overlays = rendered && imports_->renderer->RenderOverlays(world, overlayCommands_);
     const bool debugOverlay = overlays && (!imports_->debugOverlay || imports_->debugOverlay->RenderFrame());
     const bool ended = imports_->renderer->EndFrame();
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     overlayCommands_.clear();
     if (!rendered || !overlays || !debugOverlay || !ended) return false;
     ++world.frameNumber;
@@ -208,6 +241,11 @@ bool BuildViewSystem::DrawLine(float x1, float y1, float x2, float y2,
                                std::uint8_t paletteColor, float lineWidth)
 {
     if (!std::isfinite(x1) || !std::isfinite(y1) || !std::isfinite(x2) ||
+        /**
+         * @brief Handles isfinite for this part of NeoBuild.
+         * @param y2 The y2 value used by this operation.
+         * @return The isfinite value.
+         */
         !std::isfinite(y2) || !std::isfinite(lineWidth) || lineWidth <= 0.0f)
         return false;
     BuildOverlayCommand command;
@@ -215,6 +253,10 @@ bool BuildViewSystem::DrawLine(float x1, float y1, float x2, float y2,
     command.vertices[0] = { x1, y1, 0.0f, 0.0f };
     command.vertices[1] = { x2, y2, lineWidth, 0.0f };
     command.palette = paletteColor;
+    /**
+     * @brief Handles push_back for this part of NeoBuild.
+     * @return The push_back value.
+     */
     overlayCommands_.push_back(std::move(command));
     return true;
 }
@@ -227,9 +269,17 @@ bool BuildViewSystem::DrawText(float x, float y, std::string_view text,
     command.type = BuildOverlayType::Text;
     command.vertices[0].x = x;
     command.vertices[0].y = y;
+    /**
+     * @brief Handles assign for this part of NeoBuild.
+     * @return The assign value.
+     */
     command.text.assign(text.begin(), text.end());
     command.palette = paletteColor;
     command.smallFont = smallFont;
+    /**
+     * @brief Handles push_back for this part of NeoBuild.
+     * @return The push_back value.
+     */
     overlayCommands_.push_back(std::move(command));
     return true;
 }
@@ -240,6 +290,11 @@ bool BuildViewSystem::DrawRotatedTile(std::uint32_t tile, std::uint8_t palette,
                                       bool flipX, bool flipY, bool translucent)
 {
     if (tile >= BuildMaxTiles || !std::isfinite(centerX) || !std::isfinite(centerY) ||
+        /**
+         * @brief Handles isfinite for this part of NeoBuild.
+         * @param width Width in pixels.
+         * @return The isfinite value.
+         */
         !std::isfinite(width) || !std::isfinite(height) || !std::isfinite(angleRadians) ||
         width <= 0.0f || height <= 0.0f)
         return false;
@@ -278,6 +333,10 @@ bool BuildViewSystem::DrawRotatedTile(std::uint32_t tile, std::uint8_t palette,
             static_cast<float>(uv[index].y)
         };
     }
+    /**
+     * @brief Handles push_back for this part of NeoBuild.
+     * @return The push_back value.
+     */
     overlayCommands_.push_back(std::move(command));
     return true;
 }
@@ -293,7 +352,17 @@ bool BuildViewSystem::DrawIndexedImage(const std::uint8_t *pixels,
     if (!pixels || !rgbPalette || width == 0 || height == 0 ||
         static_cast<std::uint64_t>(width) * height != pixelCount ||
         pixelCount > 320u * 240u ||
+        /**
+         * @brief Handles isfinite for this part of NeoBuild.
+         * @param centerX The center x value used by this operation.
+         * @return The isfinite value.
+         */
         !std::isfinite(centerX) || !std::isfinite(centerY) ||
+        /**
+         * @brief Handles isfinite for this part of NeoBuild.
+         * @param drawWidth The draw width value used by this operation.
+         * @return The isfinite value.
+         */
         !std::isfinite(drawWidth) || !std::isfinite(drawHeight) ||
         drawWidth <= 0.0f || drawHeight <= 0.0f)
         return false;
@@ -302,6 +371,12 @@ bool BuildViewSystem::DrawIndexedImage(const std::uint8_t *pixels,
     command.type = BuildOverlayType::IndexedImage;
     command.imageWidth = width;
     command.imageHeight = height;
+    /**
+     * @brief Handles assign for this part of NeoBuild.
+     * @param pixels The pixels value used by this operation.
+     * @param pixelCount The pixel count value used by this operation.
+     * @return The assign value.
+     */
     command.imagePixels.assign(pixels, pixels + pixelCount);
     std::copy_n(rgbPalette, command.imagePalette.size(), command.imagePalette.begin());
 
@@ -315,6 +390,10 @@ bool BuildViewSystem::DrawIndexedImage(const std::uint8_t *pixels,
         { right, bottom, 1.0f, 1.0f },
         { left, bottom, 0.0f, 1.0f }
     }};
+    /**
+     * @brief Handles push_back for this part of NeoBuild.
+     * @return The push_back value.
+     */
     overlayCommands_.push_back(std::move(command));
     return true;
 }
@@ -325,6 +404,18 @@ bool BuildViewSystem::AddClippedLine(float x1, float y1, float x2, float y2,
     const float right = clip.x + clip.width - 1.0f;
     const float bottom = clip.y + clip.height - 1.0f;
     if (clip.width <= 0.0f || clip.height <= 0.0f ||
+        /**
+         * @brief Handles clip line for this part of NeoBuild.
+         * @param x1 The x1 value used by this operation.
+         * @param y1 The y1 value used by this operation.
+         * @param x2 The x2 value used by this operation.
+         * @param y2 The y2 value used by this operation.
+         * @param x The x value used by this operation.
+         * @param y The y value used by this operation.
+         * @param right The right value used by this operation.
+         * @param bottom The bottom value used by this operation.
+         * @return The clip line value.
+         */
         !BuildViewUtilities::ClipLine(x1, y1, x2, y2, clip.x, clip.y, right, bottom))
         return false;
     return DrawLine(x1, y1, x2, y2, color);
@@ -334,6 +425,11 @@ bool BuildViewSystem::DrawAutomap(const BuildAutomapOptions &options)
 {
     if (!imports_ || !imports_->world || options.width <= 0.0f || options.height <= 0.0f ||
         options.scale <= 0.0 || !std::isfinite(options.scale) ||
+        /**
+         * @brief Handles isfinite for this part of NeoBuild.
+         * @param centerX The center x value used by this operation.
+         * @return The isfinite value.
+         */
         !std::isfinite(options.centerX) || !std::isfinite(options.centerY))
         return false;
 
@@ -454,6 +550,10 @@ bool BuildViewSystem::DrawAutomap(const BuildAutomapOptions &options)
 
 void BuildViewSystem::ClearOverlay() noexcept
 {
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     overlayCommands_.clear();
 }
 
@@ -472,13 +572,31 @@ bool BuildViewSystem::CaptureScreenshot(const std::filesystem::path &path)
     const std::uint64_t pixelCount = static_cast<std::uint64_t>(viewport.width) * viewport.height;
     if (viewport.width == 0 || viewport.height == 0 || pixelCount >
         (std::numeric_limits<std::uint32_t>::max() - 54u) / 4u ||
+        /**
+         * @brief Handles size for this part of NeoBuild.
+         * @return The size value.
+         */
         rgba.size() != pixelCount * 4u)
         return false;
 
+    /**
+     * @brief Handles file for this part of NeoBuild.
+     * @param path File path used by this operation.
+     * @param trunc The trunc value used by this operation.
+     * @return The file value.
+     */
     std::ofstream file(path, std::ios::binary | std::ios::trunc);
     if (!file) return false;
     const std::uint32_t imageSize = static_cast<std::uint32_t>(pixelCount * 4u);
+    /**
+     * @brief Handles put for this part of NeoBuild.
+     * @return The put value.
+     */
     file.put('B');
+    /**
+     * @brief Handles put for this part of NeoBuild.
+     * @return The put value.
+     */
     file.put('M');
     BuildViewUtilities::AppendU32(file, imageSize + 54u);
     BuildViewUtilities::AppendU16(file, 0);
@@ -498,9 +616,25 @@ bool BuildViewSystem::CaptureScreenshot(const std::filesystem::path &path)
 
     for (std::size_t pixel = 0; pixel < rgba.size(); pixel += 4u)
     {
+        /**
+         * @brief Handles put for this part of NeoBuild.
+         * @return The put value.
+         */
         file.put(static_cast<char>(rgba[pixel + 2u]));
+        /**
+         * @brief Handles put for this part of NeoBuild.
+         * @return The put value.
+         */
         file.put(static_cast<char>(rgba[pixel + 1u]));
+        /**
+         * @brief Handles put for this part of NeoBuild.
+         * @return The put value.
+         */
         file.put(static_cast<char>(rgba[pixel]));
+        /**
+         * @brief Handles put for this part of NeoBuild.
+         * @return The put value.
+         */
         file.put(static_cast<char>(rgba[pixel + 3u]));
     }
     return file.good();

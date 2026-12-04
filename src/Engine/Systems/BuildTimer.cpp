@@ -1,3 +1,7 @@
+/**
+ * @file BuildTimer.cpp
+ * @brief Tracks frame time and the fixed simulation steps used by the engine.
+ */
 #include "BuildTimer.h"
 
 #include <algorithm>
@@ -6,12 +10,20 @@
 bool BuildTimer::Initialize(const BuildEngineImports &imports)
 {
     if (!BuildModule::Initialize(imports)) return false;
+    /**
+     * @brief Restores this object to its starting state.
+     * @return The reset value.
+     */
     Reset();
     return true;
 }
 
 void BuildTimer::Reset() noexcept
 {
+    /**
+     * @brief Handles cancel all for this part of NeoBuild.
+     * @return The cancel all value.
+     */
     CancelAll();
     start_ = Clock::now();
     previous_ = start_;
@@ -58,6 +70,12 @@ BuildTimer::TimerId BuildTimer::ScheduleAt(Clock::time_point due, Callback callb
     event.repeat = std::max(repeat, std::chrono::milliseconds::zero());
     event.callback = std::move(callback);
     auto inserted = events_.emplace(EventKey{ event.due, event.id }, std::move(event));
+    /**
+     * @brief Handles emplace for this part of NeoBuild.
+     * @param id The id value used by this operation.
+     * @param first The first value used by this operation.
+     * @return The emplace value.
+     */
     eventLookup_.emplace(id, inserted.first);
     return id;
 }
@@ -66,14 +84,32 @@ bool BuildTimer::Cancel(TimerId id) noexcept
 {
     const auto found = eventLookup_.find(id);
     if (found == eventLookup_.end()) return false;
+    /**
+     * @brief Handles erase for this part of NeoBuild.
+     * @param second The second value used by this operation.
+     * @return The erase value.
+     */
     events_.erase(found->second);
+    /**
+     * @brief Handles erase for this part of NeoBuild.
+     * @param found The found value used by this operation.
+     * @return The erase value.
+     */
     eventLookup_.erase(found);
     return true;
 }
 
 void BuildTimer::CancelAll() noexcept
 {
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     events_.clear();
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     eventLookup_.clear();
 }
 
@@ -87,7 +123,17 @@ std::size_t BuildTimer::Pump(std::size_t maximumCallbacks)
         if (current->first.first > now) break;
 
         Event event = std::move(current->second);
+        /**
+         * @brief Handles erase for this part of NeoBuild.
+         * @param id The id value used by this operation.
+         * @return The erase value.
+         */
         eventLookup_.erase(event.id);
+        /**
+         * @brief Handles erase for this part of NeoBuild.
+         * @param current The current value used by this operation.
+         * @return The erase value.
+         */
         events_.erase(current);
 
         if (event.repeat > std::chrono::milliseconds::zero())
@@ -98,6 +144,11 @@ std::size_t BuildTimer::Pump(std::size_t maximumCallbacks)
             eventLookup_[event.id] = inserted.first;
         }
 
+        /**
+         * @brief Handles callback for this part of NeoBuild.
+         * @param id The id value used by this operation.
+         * @return The callback value.
+         */
         event.callback(event.id);
         ++executed;
     }

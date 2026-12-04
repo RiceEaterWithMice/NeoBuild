@@ -1,3 +1,7 @@
+/**
+ * @file BuildReliableUdpNetwork.cpp
+ * @brief Sends and receives reliable messages over UDP.
+ */
 #include "BuildReliableUdpNetwork.h"
 
 #include <algorithm>
@@ -30,6 +34,9 @@
 #include <unistd.h>
 #endif
 
+/**
+ * @brief Stores or manages the build reliable udp network data used by this part of the project.
+ */
 class BuildReliableUdpNetwork::State
 {
 public:
@@ -45,6 +52,9 @@ public:
 
     using Clock = std::chrono::steady_clock;
 
+    /**
+     * @brief Stores or manages the address data used by this part of the project.
+     */
     struct Address
     {
         sockaddr_storage storage{};
@@ -52,6 +62,9 @@ public:
         bool valid = false;
     };
 
+    /**
+     * @brief Stores or manages the outgoing packet data used by this part of the project.
+     */
     struct OutgoingPacket
     {
         std::uint8_t sequence = 0;
@@ -59,6 +72,9 @@ public:
         bool transmitted = false;
     };
 
+    /**
+     * @brief Stores or manages the peer state data used by this part of the project.
+     */
     struct PeerState
     {
         Address address;
@@ -493,12 +509,24 @@ public:
 };
 
 BuildReliableUdpNetwork::BuildReliableUdpNetwork()
+    /**
+     * @brief Handles state_ for this part of NeoBuild.
+     * @return The state_ value.
+     */
     : state_(std::make_unique<State>())
 {
 }
 
+/**
+ * @brief Handles ~build reliable udp network for this part of NeoBuild.
+ * @return The ~build reliable udp network value.
+ */
 BuildReliableUdpNetwork::~BuildReliableUdpNetwork()
 {
+    /**
+     * @brief Releases this object's resources and clears its active state.
+     * @return The shutdown value.
+     */
     Shutdown();
 }
 
@@ -509,6 +537,10 @@ bool BuildReliableUdpNetwork::Initialize(const BuildEngineImports &imports)
 
 void BuildReliableUdpNetwork::Shutdown() noexcept
 {
+    /**
+     * @brief Handles close for this part of NeoBuild.
+     * @return The close value.
+     */
     Close();
     BuildModule::Shutdown();
 }
@@ -521,7 +553,15 @@ bool BuildReliableUdpNetwork::Open(std::uint16_t localPort)
 void BuildReliableUdpNetwork::Close() noexcept
 {
     if (!state_) return;
+    /**
+     * @brief Handles close socket for this part of NeoBuild.
+     * @return The close socket value.
+     */
     state_->CloseSocket();
+    /**
+     * @brief Handles reset reliability for this part of NeoBuild.
+     * @return The reset reliability value.
+     */
     state_->ResetReliability();
     for (State::PeerState &peer : state_->peers)
         peer.address = {};
@@ -532,6 +572,10 @@ bool BuildReliableUdpNetwork::Send(std::uint32_t peerIndex,
 {
     if (!state_ || peerIndex >= state_->peers.size() || peerIndex == state_->localPlayer ||
         state_->socket == State::InvalidSocket || payload.empty() ||
+        /**
+         * @brief Handles size for this part of NeoBuild.
+         * @return The size value.
+         */
         payload.size() > MaximumPayloadSize)
         return false;
 
@@ -543,7 +587,17 @@ bool BuildReliableUdpNetwork::Send(std::uint32_t peerIndex,
     State::OutgoingPacket packet;
     packet.sequence = peer.nextOutgoingSequence++;
     packet.payload = payload;
+    /**
+     * @brief Handles push_back for this part of NeoBuild.
+     * @return The push_back value.
+     */
     peer.outgoing.push_back(std::move(packet));
+    /**
+     * @brief Handles transmit batch for this part of NeoBuild.
+     * @param peerIndex The peer index value used by this operation.
+     * @param false The false value used by this operation.
+     * @return The transmit batch value.
+     */
     state_->TransmitBatch(peerIndex, false);
     return true;
 }
@@ -551,9 +605,17 @@ bool BuildReliableUdpNetwork::Send(std::uint32_t peerIndex,
 bool BuildReliableUdpNetwork::Receive(BuildNetworkPacket &packet)
 {
     if (!state_ || state_->socket == State::InvalidSocket) return false;
+    /**
+     * @brief Handles poll for this part of NeoBuild.
+     * @return The poll value.
+     */
     state_->Poll();
     if (state_->incoming.empty()) return false;
     packet = std::move(state_->incoming.front());
+    /**
+     * @brief Handles pop_front for this part of NeoBuild.
+     * @return The pop_front value.
+     */
     state_->incoming.pop_front();
     return true;
 }
@@ -570,6 +632,10 @@ void BuildReliableUdpNetwork::ConfigureSession(std::uint32_t playerCount,
     if (!state_) return;
     state_->playerCount = std::clamp(playerCount, 1u, MaximumPlayers);
     state_->localPlayer = localPlayer < state_->playerCount ? localPlayer : 0u;
+    /**
+     * @brief Handles reset reliability for this part of NeoBuild.
+     * @return The reset reliability value.
+     */
     state_->ResetReliability();
     for (auto &peer : state_->peers) peer.address = {};
 }
