@@ -1004,9 +1004,15 @@ bool Duke3DGame::CompletePendingMenuOperation()
                 menu_.OpenPause();
             else
                 menu_.OpenMain(false);
-        } else if (completeRespawn)
+        } else
         {
-            player_.GetMutableState().SetLives(0);
+            if (completeRespawn)
+                player_.GetMutableState().SetLives(0);
+            menuMessage_ = "Could not load " + target;
+            if (sessionStarted_)
+                menu_.OpenPause();
+            else
+                menu_.OpenMain(false);
         }
         return true;
     }

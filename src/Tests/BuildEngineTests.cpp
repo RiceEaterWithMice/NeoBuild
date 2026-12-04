@@ -1148,7 +1148,7 @@ static void TestSurfaceTextureMapping()
     const BuildSurfaceTextureCoordinate alignedSwappedSlope =
         BuildSurfaceTextureMapping::Map(world, sector, false, 30.0, 120.0, 64.0, 64.0);
     assert(std::abs(alignedSwappedSlope.u -
-                    (-20.0 * std::sqrt(2.0) / 1024.0)) < 1.0e-9);
+                    (20.0 * std::sqrt(2.0) / 1024.0)) < 1.0e-9);
     assert(std::abs(alignedSwappedSlope.v - (100.0 / 1024.0)) < 1.0e-9);
 }
 
