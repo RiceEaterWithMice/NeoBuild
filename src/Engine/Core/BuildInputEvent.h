@@ -4,6 +4,7 @@
 
 // Input keys are expressed in engine-independent names. Platform backends
 // translate native key/scancode values before events reach a game module.
+/*! build key - the build key values used by NeoBuild code. */
 enum class BuildKey : std::uint8_t
 {
     Unknown,
@@ -23,6 +24,7 @@ enum class BuildKey : std::uint8_t
     Count
 };
 
+/*! build input event type - the build input event type values used by NeoBuild code. */
 enum class BuildInputEventType : std::uint8_t
 {
     None,
@@ -58,3 +60,4 @@ struct BuildInputEvent
     bool repeat = false;
     char text[32]{};
 };
+

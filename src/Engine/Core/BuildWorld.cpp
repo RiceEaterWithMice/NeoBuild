@@ -1,5 +1,7 @@
 #include "BuildWorld.h"
 
+/*! Resets .
+ */
 void BuildWorld::Reset()
 {
     sectors.clear();
@@ -47,6 +49,8 @@ void BuildWorld::Reset()
     tickNumber = 0;
 }
 
+/*! Reports whether valid.
+ */
 bool BuildWorld::IsValid() const noexcept
 {
     for (const BuildSector &sector : sectors)
@@ -63,3 +67,4 @@ bool BuildWorld::IsValid() const noexcept
 
     return true;
 }
+

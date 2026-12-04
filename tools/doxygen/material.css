@@ -1,0 +1,154 @@
+/* ==========================================================================
+   NeoBuild Doxygen theme - Material Design look with light/dark support.
+
+   Doxygen 1.9.7+ already ships HTML_COLORSTYLE_DRARK, which flips its own
+   palette when the OS prefers dark mode. This stylesheet layers a Material
+   Design 3 style on top: Roboto type, elevated white/grey surfaces in light
+   mode, the classic dark-grey surface scheme in dark mode, and Material's
+   blue/purple accents. Colors follow the MD spec tokens (Surface, On-Surface,
+   Primary) rather than raw hex soup, so tweaking the theme means editing the
+   variables below only.
+   ========================================================================== */
+
+:root {
+    /* Material light scheme */
+    --md-surface: #ffffff;
+    --md-surface-variant: #f2f2f2;
+    --md-on-surface: #1c1b1f;
+    --md-on-surface-muted: #49454f;
+    --md-primary: #6750a4;
+    --md-primary-hover: #7f67be;
+    --md-outline: #cac4d0;
+    --md-code-bg: #f7f5fa;
+    --md-elev-1: 0 1px 2px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.06);
+    --md-elev-2: 0 2px 4px rgba(0, 0, 0, 0.10), 0 4px 6px rgba(0, 0, 0, 0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        /* Material dark scheme */
+        --md-surface: #1e1e1e;
+        --md-surface-variant: #2b2b2b;
+        --md-on-surface: #e6e1e5;
+        --md-on-surface-muted: #938f99;
+        --md-primary: #d0bcff;
+        --md-primary-hover: #e6dbff;
+        --md-outline: #49454f;
+        --md-code-bg: #262626;
+        --md-elev-1: 0 1px 2px rgba(0, 0, 0, 0.40);
+        --md-elev-2: 0 2px 6px rgba(0, 0, 0, 0.50);
+    }
+}
+
+body, text {
+    font-family: "Roboto", "Segoe UI", "Helvetica Neue", Arial, sans-serif !important;
+    background: var(--md-surface) !important;
+    color: var(--md-on-surface) !important;
+}
+
+/* Page frame: drop Doxygen's gradients for flat Material surfaces. */
+#top,
+#nav-tree,
+.ui-tabs .ui-tabs-nav,
+#main-nav,
+#titlearea,
+footer {
+    background: var(--md-surface-variant) !important;
+    border-color: var(--md-outline) !important;
+    background-image: none !important;
+}
+
+#titlearea {
+    box-shadow: var(--md-elev-1);
+    padding: 8px 0;
+}
+
+#projectname, #projectbrief {
+    color: var(--md-on-surface) !important;
+    font-weight: 500;
+}
+
+/* Links and nav items act like Material text buttons. */
+a, a.el, a.code {
+    color: var(--md-primary) !important;
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+a:hover, a.el:hover, a.code:hover {
+    color: var(--md-primary-hover) !important;
+    text-decoration: underline;
+}
+
+.memitem, .memproto, .memdoc,
+.contents, .directory, dl.note, .fragment, pre.fragment, code, kbd {
+    background: var(--md-surface) !important;
+    border-color: var(--md-outline) !important;
+    color: var(--md-on-surface) !important;
+}
+
+.memitem {
+    border-radius: 12px !important;
+    box-shadow: var(--md-elev-1) !important;
+    overflow: hidden;
+    margin-bottom: 16px !important;
+}
+
+.memproto {
+    background: var(--md-surface-variant) !important;
+    border-bottom: 1px solid var(--md-outline) !important;
+    border-radius: 0 !important;
+}
+
+.memdoc {
+    padding: 8px 16px !important;
+}
+
+.fragment, pre.fragment, code, kbd, .params .paramname {
+    background: var(--md-code-bg) !important;
+    border-radius: 8px;
+    font-family: "Roboto Mono", "Consolas", "Menlo", monospace !important;
+}
+
+table.memberdecls, .mdescLeft, .mdescRight, .params, .paramlist,
+.fieldtable, .inheritance, #nav-path {
+    background: transparent !important;
+    color: var(--md-on-surface) !important;
+}
+
+table.memberdecls td, .fieldtable th {
+    background-image: none !important;
+}
+
+/* Sidebar / treeview states as Material list items. */
+#nav-tree .selected,
+#nav-tree .item:hover,
+.sm-dox a:hover, .sm-dox a:focus, .sm-dox a.highlighted {
+    background: var(--md-primary) !important;
+    color: var(--md-surface) !important;
+    background-image: none !important;
+    border-radius: 8px;
+}
+
+#nav-tree .label a, .sm-dox a {
+    color: inherit !important;
+}
+
+/* Section headers read like Material subtitles. */
+h1, h2, h2.groupheader, dl.callee, .groupheader, .contents h1 {
+    color: var(--md-on-surface) !important;
+    border-bottom: 1px solid var(--md-outline) !important;
+    font-weight: 500 !important;
+}
+
+/* Badges (deprecated/static/etc.) become small Material chips. */
+span.mlabels-inline, .badge, #nav-path, .arrow {
+    color: var(--md-on-surface-muted) !important;
+}
+
+hr, .divider {
+    border-color: var(--md-outline) !important;
+}
+
+table.doxtable th, table.fieldtable th, table.memberdecls .mdescLeft {
+    color: var(--md-on-surface-muted) !important;
+}

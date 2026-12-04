@@ -132,6 +132,7 @@ struct BuildViewport
 };
 
 
+/*! build overlay type - the build overlay type values used by NeoBuild code. */
 enum class BuildOverlayType : std::uint8_t
 {
     Line,
@@ -198,3 +199,4 @@ struct BuildArtTileInfo
     std::uint16_t archive = 0;
     bool valid = false;
 };
+

@@ -88,6 +88,26 @@ if(BUILD_ENGINE_ENABLE_SDL2)
 	endif()
 endif()
 
+# Doxygen documentation target: cmake --build <dir> --target docs
+option(BUILD_ENGINE_BUILD_DOCS "Build the Doxygen API documentation target" ON)
+if(BUILD_ENGINE_BUILD_DOCS)
+        find_package(Doxygen QUIET OPTIONAL_COMPONENTS mdoxfmt)
+        if(DOXYGEN_FOUND)
+                set(BUILD_ENGINE_DOXYFILE_IN "${CMAKE_CURRENT_SOURCE_DIR}/../tools/doxygen/Doxyfile.in")
+                set(BUILD_ENGINE_DOXYFILE "${CMAKE_CURRENT_BINARY_DIR}/Doxyfile")
+                configure_file("${BUILD_ENGINE_DOXYFILE_IN}" "${BUILD_ENGINE_DOXYFILE}" @ONLY)
+
+                add_custom_target(docs
+                        COMMAND ${DOXYGEN_EXECUTABLE} "${BUILD_ENGINE_DOXYFILE}"
+                        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+                        COMMENT "Generating NeoBuild API documentation with Doxygen"
+                        VERBATIM)
+                message(STATUS "Doxygen found: 'docs' target will write HTML to <build>/docs/html")
+        else()
+                message(STATUS "Doxygen not found: the 'docs' target is unavailable")
+        endif()
+endif()
+
 add_subdirectory(Engine)
 
 if(BUILD_ENGINE_BUILD_SAMPLE_GAME)

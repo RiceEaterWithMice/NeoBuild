@@ -26,6 +26,8 @@ BuildEngine::~BuildEngine()
     Shutdown();
 }
 
+/*! Populate interfaces.
+ */
 void BuildEngine::PopulateInterfaces() noexcept
 {
     imports_.engine = this;
@@ -81,12 +83,18 @@ void BuildEngine::PopulateInterfaces() noexcept
     exports_.audio = &audio_;
 }
 
+/*! Clears interfaces.
+ */
 void BuildEngine::ClearInterfaces() noexcept
 {
     imports_ = {};
     exports_ = {};
 }
 
+/*! Sets up module.
+ *  \param module module.
+ *  \return True on success, false if something went wrong.
+ */
 bool BuildEngine::InitializeModule(BuildModule &module)
 {
     if (!module.Initialize(imports_))
@@ -98,6 +106,10 @@ bool BuildEngine::InitializeModule(BuildModule &module)
     return true;
 }
 
+/*! Configure renderer.
+ *  \param renderer renderer.
+ *  \return True when it applies, false when it does not.
+ */
 bool BuildEngine::ConfigureRenderer(std::unique_ptr<BuildRenderer> renderer)
 {
     if (IsInitialized()) return false;
@@ -106,12 +118,19 @@ bool BuildEngine::ConfigureRenderer(std::unique_ptr<BuildRenderer> renderer)
     return true;
 }
 
+/*! Configure audio backend.
+ *  \param backend backend.
+ *  \return True when it applies, false when it does not.
+ */
 bool BuildEngine::ConfigureAudioBackend(std::unique_ptr<BuildAudioBackend> backend)
 {
     if (IsInitialized()) return false;
     return audio_.ConfigureBackend(std::move(backend));
 }
 
+/*! Sets up .
+ *  \return True on success, false if something went wrong.
+ */
 bool BuildEngine::Initialize()
 {
     if (IsInitialized()) return true;
@@ -151,6 +170,8 @@ bool BuildEngine::Initialize()
     return true;
 }
 
+/*! Shuts down .
+ */
 void BuildEngine::Shutdown() noexcept
 {
     for (auto module = initializedModules_.rbegin(); module != initializedModules_.rend(); ++module)
@@ -163,16 +184,24 @@ void BuildEngine::Shutdown() noexcept
     ClearInterfaces();
 }
 
+/*! Reports whether initialized.
+ */
 bool BuildEngine::IsInitialized() const noexcept
 {
     return !initializedModules_.empty();
 }
 
+/*! Returns imports.
+ *  \return The engine imports this call hands back.
+ */
 const BuildEngineImports &BuildEngine::GetImports() const noexcept
 {
     return imports_;
 }
 
+/*! Returns exports.
+ *  \return The engine exports this call hands back.
+ */
 const BuildEngineExports &BuildEngine::GetExports() const noexcept
 {
     return exports_;
@@ -180,3 +209,4 @@ const BuildEngineExports &BuildEngine::GetExports() const noexcept
 
 BuildWorld &BuildEngine::GetWorld() noexcept { return world_; }
 const BuildWorld &BuildEngine::GetWorld() const noexcept { return world_; }
+

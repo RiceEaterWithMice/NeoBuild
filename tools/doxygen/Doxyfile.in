@@ -1,0 +1,52 @@
+# Doxyfile for the NeoBuild engine.
+# CMake fills in @PROJECT_SOURCE_DIR@, @PROJECT_VERSION@ and
+# @CMAKE_CURRENT_BINARY_DIR@ at configure time, so generate the docs with
+#   cmake --build <dir> --target docs
+# instead of running doxygen on this file directly.
+
+PROJECT_NAME           = "NeoBuild"
+PROJECT_NUMBER         = @PROJECT_VERSION@
+PROJECT_BRIEF          = "A cross-platform C++17 BUILD-engine runtime with loadable game modules"
+OUTPUT_DIRECTORY       = @CMAKE_CURRENT_BINARY_DIR@/docs
+CREATE_SUBDIRS         = NO
+RECURSIVE              = YES
+INPUT                  = @PROJECT_SOURCE_DIR@/Engine \
+                         @PROJECT_SOURCE_DIR@/Editor \
+                         @PROJECT_SOURCE_DIR@/Games \
+                         @PROJECT_SOURCE_DIR@/Examples \
+                         @PROJECT_SOURCE_DIR@/doc_main.md
+EXCLUDE_PATTERNS       = */ThirdParty/* \
+                         */Tests/* \
+                         *Tests.cpp \
+                         *PCH.h
+FILE_PATTERNS          = *.h *.cpp *.md
+EXTENSION_MAPPING      = md=Markdown
+USE_MDFILE_AS_MAINPAGE = doc_main.md
+
+# Only document what we actually wrote comments for.
+EXTRACT_ALL            = NO
+EXTRACT_STATIC         = YES
+JAVADOC_AUTOBRIEF      = YES
+
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+HTML_EXTRA_STYLESHEET  = @PROJECT_SOURCE_DIR@/tools/doxygen/material.css
+SEARCHENGINE           = YES
+SERVER_BASED_SEARCH    = NO
+GENERATE_TREEVIEW      = YES
+DISABLE_INDEX          = NO
+
+GENERATE_LATEX         = NO
+GENERATE_XML           = NO
+
+# Strip the DLL export macros so signatures read cleanly.
+PREDEFINED             = BUILD_ENGINE_API= \
+                         BUILD_GAME_API= \
+                         BUILD_EDITOR_API=
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_NO_PARAMDOC       = NO

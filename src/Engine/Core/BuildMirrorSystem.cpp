@@ -7,6 +7,10 @@
 #include <cmath>
 #include <limits>
 
+/*! Adds surface.
+ *  \param doubleSided double sided.
+ *  \return True when it applies, false when it does not.
+ */
 bool BuildMirrorSystem::AddSurface(std::int32_t wallIndex, std::uint64_t &surfaceId,
                                    float reflectivity, float resolutionScale,
                                    bool doubleSided)
@@ -42,6 +46,10 @@ bool BuildMirrorSystem::AddSurface(std::int32_t wallIndex, std::uint64_t &surfac
     return true;
 }
 
+/*! Removes surface.
+ *  \param surfaceId surface id.
+ *  \return True when it applies, false when it does not.
+ */
 bool BuildMirrorSystem::RemoveSurface(std::uint64_t surfaceId) noexcept
 {
     const auto found = std::find_if(surfaces_.begin(), surfaces_.end(),
@@ -51,6 +59,10 @@ bool BuildMirrorSystem::RemoveSurface(std::uint64_t surfaceId) noexcept
     return true;
 }
 
+/*! Sets enabled.
+ *  \param enabled enabled.
+ *  \return True when it applies, false when it does not.
+ */
 bool BuildMirrorSystem::SetEnabled(std::uint64_t surfaceId, bool enabled) noexcept
 {
     const auto found = std::find_if(surfaces_.begin(), surfaces_.end(),
@@ -60,6 +72,10 @@ bool BuildMirrorSystem::SetEnabled(std::uint64_t surfaceId, bool enabled) noexce
     return true;
 }
 
+/*! Sets reflectivity.
+ *  \param reflectivity reflectivity.
+ *  \return True when it applies, false when it does not.
+ */
 bool BuildMirrorSystem::SetReflectivity(std::uint64_t surfaceId, float reflectivity) noexcept
 {
     if (!std::isfinite(reflectivity)) return false;
@@ -70,6 +86,10 @@ bool BuildMirrorSystem::SetReflectivity(std::uint64_t surfaceId, float reflectiv
     return true;
 }
 
+/*! Sets resolution scale.
+ *  \param resolutionScale resolution scale.
+ *  \return True when it applies, false when it does not.
+ */
 bool BuildMirrorSystem::SetResolutionScale(std::uint64_t surfaceId, float resolutionScale) noexcept
 {
     if (!std::isfinite(resolutionScale)) return false;
@@ -80,16 +100,25 @@ bool BuildMirrorSystem::SetResolutionScale(std::uint64_t surfaceId, float resolu
     return true;
 }
 
+/*! Clears .
+ */
 void BuildMirrorSystem::Clear() noexcept
 {
     surfaces_.clear();
 }
 
+/*! Returns surfaces.
+ *  \return The mirror surface this call hands back.
+ */
 const std::vector<BuildMirrorSurface> &BuildMirrorSystem::GetSurfaces() const noexcept
 {
     return surfaces_;
 }
 
+/*! Finds surface.
+ *  \param surfaceId surface id.
+ *  \return The mirror surface this call hands back.
+ */
 const BuildMirrorSurface *BuildMirrorSystem::FindSurface(std::uint64_t surfaceId) const noexcept
 {
     const auto found = std::find_if(surfaces_.begin(), surfaces_.end(),
@@ -97,6 +126,9 @@ const BuildMirrorSurface *BuildMirrorSystem::FindSurface(std::uint64_t surfaceId
     return found == surfaces_.end() ? nullptr : &*found;
 }
 
+/*! Reports whether mirror wall.
+ *  \param wallIndex wall index.
+ */
 bool BuildMirrorSystem::IsMirrorWall(std::int32_t wallIndex) const noexcept
 {
     return std::any_of(surfaces_.begin(), surfaces_.end(),
@@ -105,3 +137,4 @@ bool BuildMirrorSystem::IsMirrorWall(std::int32_t wallIndex) const noexcept
             return surface.enabled && surface.wall == wallIndex;
         });
 }
+
