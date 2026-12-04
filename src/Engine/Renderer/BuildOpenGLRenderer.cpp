@@ -1,5 +1,6 @@
 #include "BuildOpenGLRenderer.h"
 #include "BuildSurfaceTextureMapping.h"
+#include "BuildWallTextureMapping.h"
 
 #include "../Assets/BuildAssetManager.h"
 #include "../Assets/BuildArtManager.h"
@@ -490,42 +491,18 @@ void BuildOpenGLRenderer::DrawWallSpan(
         ? imports_->assets->GetTile(tileIndex) : nullptr;
     if (!tile || tile->width == 0 || tile->height == 0) return;
 
-    if (textureWall.xRepeat == 0 || textureWall.yRepeat == 0) return;
-    const double xRepeat = static_cast<double>(textureWall.xRepeat);
-    const double yRepeat = static_cast<double>(textureWall.yRepeat);
     const double tileWidth = static_cast<double>(tile->width);
     const double tileHeight = static_cast<double>(tile->height);
-    const double wallLength = std::hypot(x2 - x1, y2 - y1);
-    double u0 = static_cast<double>(textureWall.xPan) / 256.0;
-    double u1 = u0 + wallLength * xRepeat / (8.0 * tileWidth);
-    const double vPan = static_cast<double>(textureWall.yPan) / 256.0;
-    const double vScale = 1.0 / (4.0 * yRepeat * tileHeight);
-
-    double vTop1 = 0.0;
-    double vTop2 = 0.0;
-    double vBottom1 = 0.0;
-    double vBottom2 = 0.0;
-    if ((textureWall.flags & 4u) != 0)
-    {
-        vTop1 = vPan - (referenceBottom1 - top1) * vScale;
-        vTop2 = vPan - (referenceBottom2 - top2) * vScale;
-        vBottom1 = vPan - (referenceBottom1 - bottom1) * vScale;
-        vBottom2 = vPan - (referenceBottom2 - bottom2) * vScale;
-    }
-    else
-    {
-        vTop1 = vPan + (top1 - referenceTop1) * vScale;
-        vTop2 = vPan + (top2 - referenceTop2) * vScale;
-        vBottom1 = vPan + (bottom1 - referenceTop1) * vScale;
-        vBottom2 = vPan + (bottom2 - referenceTop2) * vScale;
-    }
-
-    if ((textureWall.flags & 8u) != 0) std::swap(u0, u1);
-    if ((textureWall.flags & 256u) != 0)
-    {
-        std::swap(vTop1, vBottom1);
-        std::swap(vTop2, vBottom2);
-    }
+    const BuildWallTextureCoordinates textureCoordinates = BuildWallTextureMapping::Map(
+        textureWall, top1, top2, bottom1, bottom2,
+        referenceTop1, referenceTop2, referenceBottom1, referenceBottom2,
+        tileWidth, tileHeight);
+    const double u0 = textureCoordinates.u0;
+    const double u1 = textureCoordinates.u1;
+    const double vTop1 = textureCoordinates.vTop1;
+    const double vTop2 = textureCoordinates.vTop2;
+    const double vBottom1 = textureCoordinates.vBottom1;
+    const double vBottom2 = textureCoordinates.vBottom2;
 
     const bool forcefield = maskedPass && (textureWall.flags & 32u) != 0;
     const bool translucent = maskedPass &&
@@ -927,7 +904,7 @@ void BuildOpenGLRenderer::DrawSectorWalls(std::size_t sectorIndex)
                          std::min(ceiling2, neighborCeiling2),
                          std::max(ceiling1, neighborCeiling1),
                          std::max(ceiling2, neighborCeiling2),
-                         ceiling1, ceiling2, floor1, floor2);
+                         neighborCeiling1, neighborCeiling2, ceiling1, ceiling2);
         }
 
         if (!skyFloorPortal && (neighborFloor1 < floor1 || neighborFloor2 < floor2))
@@ -957,7 +934,7 @@ void BuildOpenGLRenderer::DrawSectorWalls(std::size_t sectorIndex)
                              std::min(floor2, neighborFloor2),
                              std::max(floor1, neighborFloor1),
                              std::max(floor2, neighborFloor2),
-                             ceiling1, ceiling2, floor1, floor2);
+                             neighborFloor1, neighborFloor2, ceiling1, ceiling2);
             }
         }
     }
@@ -1110,8 +1087,8 @@ void BuildOpenGLRenderer::DrawMaskedWalls(const BuildWorld &world)
             draw.top2 = std::max(ceiling2, neighborCeiling2);
             draw.bottom1 = std::min(floor1, neighborFloor1);
             draw.bottom2 = std::min(floor2, neighborFloor2);
-            draw.referenceTop1 = ceiling1; draw.referenceTop2 = ceiling2;
-            draw.referenceBottom1 = floor1; draw.referenceBottom2 = floor2;
+            draw.referenceTop1 = draw.top1; draw.referenceTop2 = draw.top2;
+            draw.referenceBottom1 = draw.bottom1; draw.referenceBottom2 = draw.bottom2;
             const double middleX = (x1 + x2) * 0.5 - activeCamera_.position.x;
             const double middleY = (y1 + y2) * 0.5 - activeCamera_.position.y;
             draw.distanceSquared = middleX * middleX + middleY * middleY;
