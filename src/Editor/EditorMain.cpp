@@ -14,6 +14,7 @@
 #include <cctype>
 #include <charconv>
 #include <cstdint>
+#include <cmath>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -353,21 +354,37 @@ int main(int argc, char **argv)
             int drawableWidth = 0;
             int drawableHeight = 0;
             SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);
+            glViewport(0, 0, drawableWidth, drawableHeight);
+            glDisable(GL_SCISSOR_TEST);
+            glClearColor(0.08f, 0.08f, 0.09f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
             if (ui.IsThreeDMode() && engine.GetExports().view)
             {
                 BuildViewSystem *view = engine.GetExports().view;
-                if (view->SetViewport(
-                        static_cast<std::uint32_t>(std::max(drawableWidth, 1)),
-                        static_cast<std::uint32_t>(std::max(drawableHeight, 1))))
+                const std::array<float, 4> &bounds = ui.GetThreeDViewportBounds();
+                const ImGuiIO &io = ImGui::GetIO();
+                const double scaleX = io.DisplaySize.x > 0.0f
+                    ? static_cast<double>(drawableWidth) / io.DisplaySize.x : 1.0;
+                const double scaleY = io.DisplaySize.y > 0.0f
+                    ? static_cast<double>(drawableHeight) / io.DisplaySize.y : 1.0;
+                const int viewportX = std::clamp(static_cast<int>(std::lround(bounds[0] * scaleX)),
+                                                  0, drawableWidth);
+                const int viewportTop = std::clamp(static_cast<int>(std::lround(bounds[1] * scaleY)),
+                                                    0, drawableHeight);
+                const int viewportWidth = std::clamp(static_cast<int>(std::lround(bounds[2] * scaleX)),
+                                                      0, drawableWidth - viewportX);
+                const int viewportHeight = std::clamp(static_cast<int>(std::lround(bounds[3] * scaleY)),
+                                                       0, drawableHeight - viewportTop);
+                const int viewportY = drawableHeight - viewportTop - viewportHeight;
+                if (viewportWidth > 0 && viewportHeight > 0 &&
+                    view->SetViewport(static_cast<std::uint32_t>(viewportX),
+                                      static_cast<std::uint32_t>(viewportY),
+                                      static_cast<std::uint32_t>(viewportWidth),
+                                      static_cast<std::uint32_t>(viewportHeight)))
                 {
                     view->SetRenderCamera(ui.GetThreeDCamera());
                     view->RenderFrame();
                 }
-            } else
-            {
-                glViewport(0, 0, drawableWidth, drawableHeight);
-                glClearColor(0.08f, 0.08f, 0.09f, 1.0f);
-                glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
             }
 
             ImGui::Render();
