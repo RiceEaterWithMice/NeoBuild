@@ -118,7 +118,7 @@ std::vector<fs::path> EditorDataDiscovery::DefaultRoots(const fs::path &executab
 {
     std::vector<fs::path> roots;
     std::error_code ec;
-    if (const char *configured = std::getenv("BUILD_DATA_DIR"); configured && *configured)
+    if (const char *configured = std::getenv("BUILD_GAME_DIR"); configured && *configured)
         roots.push_back(fs::u8path(configured));
     roots.push_back(fs::current_path(ec));
     const fs::path exeDirectory = fs::absolute(executable, ec).parent_path();

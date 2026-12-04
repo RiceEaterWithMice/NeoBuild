@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -326,6 +327,7 @@ static void TestUiSmoke()
     ImGui_ImplNull_Init();
     {
         EditorUi ui(doc);
+        ui.SetConsole(engine.GetExports().console);
         int uploads = 0;
         int releases = 0;
         ui.SetTextureCallbacks(
@@ -340,6 +342,10 @@ static void TestUiSmoke()
         doc.BeginEdit();
         assert(doc.AddSector(Square(0, 0, 1024, 1024, true), -8192, 8192, 0, 0, 0) == 0);
         assert(doc.AddSprite(512, 512, 1) == 0);
+        ui.SetThreeDMode(true);
+        assert(ui.IsThreeDMode());
+        assert(engine.GetExports().console->ExecuteLine("map_check"));
+        ui.SetThreeDMode(false);
         doc.Selection().sector = 0;
         doc.Selection().wall = 0;
         doc.Selection().sprites.insert(0);
@@ -427,7 +433,21 @@ static void TestDataDiscovery(const fs::path &temporary)
     assert(found.size() == 2);
     assert(EditorDataDiscovery::Scan({root}, 1).size() == 1);
 
-    const fs::path choice = root / "prefs" / "data_dir.txt";
+#if defined(_WIN32)
+    _putenv_s("BUILD_GAME_DIR", root.string().c_str());
+#else
+    setenv("BUILD_GAME_DIR", root.string().c_str(), 1);
+#endif
+    const std::vector<fs::path> defaultRoots = EditorDataDiscovery::DefaultRoots(root / "BuildEditor");
+    assert(!defaultRoots.empty());
+    assert(defaultRoots.front() == root);
+#if defined(_WIN32)
+    _putenv_s("BUILD_GAME_DIR", "");
+#else
+    unsetenv("BUILD_GAME_DIR");
+#endif
+
+    const fs::path choice = root / "prefs" / "game_dir.txt";
     fs::path loaded;
     assert(!EditorDataDiscovery::LoadChoice(choice, loaded));
     assert(EditorDataDiscovery::SaveChoice(choice, root / "loose"));

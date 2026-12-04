@@ -43,6 +43,9 @@ public:
     void MarkModified() noexcept { dirty_ = true; }
     const std::filesystem::path &GetPath() const noexcept { return path_; }
 
+    BuildEngine &Engine() noexcept { return engine_; }
+    const BuildEngine &Engine() const noexcept { return engine_; }
+
     BuildWorld &World() noexcept { return *world_; }
     const BuildWorld &World() const noexcept { return *world_; }
     EditorSelection &Selection() noexcept { return selection_; }

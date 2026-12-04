@@ -3,8 +3,10 @@
 #include "EditorDataDiscovery.h"
 #include "EditorDocument.h"
 
+#include <Systems/BuildConsole.h>
 #include <imgui.h>
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -38,6 +40,10 @@ public:
     void RequestQuit();
     void SetStartDirectory(const std::filesystem::path &directory);
     void Post(const std::string &message);
+    void SetConsole(BuildConsole *console);
+    void SetThreeDMode(bool enabled);
+    bool IsThreeDMode() const noexcept { return threeDMode_; }
+    const BuildCamera &GetThreeDCamera() const noexcept { return editorCamera3D_; }
 
     // Game data selection. The scanner lists candidate folders and the loader
     // applies one; both are supplied by the host so the UI stays free of file
@@ -65,6 +71,14 @@ private:
     void DrawInspector();
     void DrawTileBrowser();
     void DrawMessages();
+    void DrawConsole();
+    void DrawGameFolderPicker();
+    void DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size);
+    void HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovered);
+    void InitializeThreeDView();
+    bool ProjectThreeDPoint(double x, double y, double z, ImVec2 origin, ImVec2 size, ImVec2 &screen) const noexcept;
+    static int ConsoleInputCallback(ImGuiInputTextCallbackData *data);
+    void BrowseConsoleHistory(int direction);
     void DrawDialogs();
     void DrawDataPrompt();
     void HandleShortcuts();
@@ -110,7 +124,7 @@ private:
     bool showSprites_ = true;
     bool showTiles_ = true;
     bool showInspector_ = true;
-    bool showMessages_ = true;
+    bool showOutput_ = true;
 
     std::vector<EditorPoint> draft_;
     bool fitRequested_ = false;
@@ -130,6 +144,20 @@ private:
     int tilePage_ = 0;
     int playerAngle_ = 0;
 
+    bool threeDMode_ = false;
+    bool threeDViewInitialized_ = false;
+    BuildCamera editorCamera3D_{};
+
+    BuildConsole *console_ = nullptr;
+    std::array<char, 512> consoleInput_{};
+    std::vector<std::string> consoleHistory_;
+    std::size_t consoleHistoryIndex_ = 0;
+    std::vector<BuildConsoleEntry> consoleLogCache_;
+    std::uint64_t consoleLogRevision_ = 0;
+    std::vector<std::string> registeredConsoleCommands_;
+    bool consoleScrollToBottom_ = true;
+    bool focusConsoleInput_ = false;
+
     std::uint32_t lastEditedItem_ = 0;
 
     Pending pending_ = Pending::None;
@@ -145,6 +173,7 @@ private:
     DataLoader dataLoader_;
     std::vector<EditorDataCandidate> dataCandidates_;
     bool openDataPopup_ = false;
+    bool openGameFolderPopup_ = false;
     bool clearTexturesNextFrame_ = false;
 
     std::vector<std::string> messages_;

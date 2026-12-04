@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-// A folder the editor can load tile data from: either loose TILES000.ART,
+// A folder the editor can load game data from: either loose TILES000.ART,
 // PALETTE.DAT and TABLES.DAT files, or a GRP archive that contains them.
 struct EditorDataCandidate
 {
@@ -28,7 +28,7 @@ std::vector<EditorDataCandidate> Scan(const std::vector<std::filesystem::path> &
                                       std::size_t maxDepth = 2);
 
 // Folders worth scanning on this machine: the working directory, the folders
-// next to the executable, BUILD_DATA_DIR and well-known game install paths.
+// next to the executable, BUILD_GAME_DIR and well-known game install paths.
 std::vector<std::filesystem::path> DefaultRoots(const std::filesystem::path &executable);
 
 // A previously chosen folder is stored as one line of UTF-8 text.
