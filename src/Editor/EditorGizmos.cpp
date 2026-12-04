@@ -14,6 +14,12 @@ namespace EditorViewGizmoMath
         float x = 0.0f;
         float y = 0.0f;
         float z = 0.0f;
+
+        constexpr Vector3() = default;
+        constexpr Vector3(float xValue, float yValue, float zValue)
+            : x(xValue), y(yValue), z(zValue) {}
+        explicit Vector3(const float *values)
+            : x(values[0]), y(values[1]), z(values[2]) {}
     };
 
     struct Vector4
@@ -22,6 +28,10 @@ namespace EditorViewGizmoMath
         float y = 0.0f;
         float z = 0.0f;
         float w = 0.0f;
+
+        constexpr Vector4() = default;
+        constexpr Vector4(float xValue, float yValue, float zValue, float wValue)
+            : x(xValue), y(yValue), z(zValue), w(wValue) {}
     };
 
     struct Quaternion
@@ -30,6 +40,10 @@ namespace EditorViewGizmoMath
         float x = 0.0f;
         float y = 0.0f;
         float z = 0.0f;
+
+        constexpr Quaternion() = default;
+        constexpr Quaternion(float wValue, float xValue, float yValue, float zValue)
+            : w(wValue), x(xValue), y(yValue), z(zValue) {}
     };
 
     struct Matrix4
