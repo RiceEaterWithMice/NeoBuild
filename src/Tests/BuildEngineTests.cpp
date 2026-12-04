@@ -9,6 +9,7 @@
 #include <Geometry/BuildPortalVisibility.h>
 #include <Renderer/BuildSurfaceTextureMapping.h>
 #include <Renderer/BuildWallTextureMapping.h>
+#include <Renderer/BuildPortalWallSpanGeometry.h>
 #include <Systems/BuildReliableUdpNetwork.h>
 #include <Systems/BuildTimer.h>
 #include <View/BuildViewSystem.h>
@@ -1191,6 +1192,59 @@ static void TestWallTextureMapping()
     assert(std::abs(flippedY.vBottom1 + 1.25) < 1.0e-9);
 }
 
+static void TestPortalWallSpanGeometry()
+{
+    const BuildPortalWallSpan upperFromParent = BuildPortalWallSpanGeometry::Create(
+        -4096.0, -4096.0, -2048.0, -2048.0);
+    const BuildPortalWallSpan upperFromChild = BuildPortalWallSpanGeometry::Create(
+        -2048.0, -2048.0, -4096.0, -4096.0);
+    assert(upperFromParent.visible && upperFromChild.visible);
+    assert(std::abs(upperFromParent.top1 - upperFromChild.top1) < 1.0e-9);
+    assert(std::abs(upperFromParent.bottom1 - upperFromChild.bottom1) < 1.0e-9);
+    assert(std::abs(upperFromParent.top1 + 4096.0) < 1.0e-9);
+    assert(std::abs(upperFromParent.bottom1 + 2048.0) < 1.0e-9);
+
+    const BuildPortalWallSpan lowerFromParent = BuildPortalWallSpanGeometry::Create(
+        4096.0, 4096.0, 2048.0, 2048.0);
+    const BuildPortalWallSpan lowerFromChild = BuildPortalWallSpanGeometry::Create(
+        2048.0, 2048.0, 4096.0, 4096.0);
+    assert(lowerFromParent.visible && lowerFromChild.visible);
+    assert(std::abs(lowerFromParent.top1 - lowerFromChild.top1) < 1.0e-9);
+    assert(std::abs(lowerFromParent.bottom1 - lowerFromChild.bottom1) < 1.0e-9);
+    assert(std::abs(lowerFromParent.top1 - 2048.0) < 1.0e-9);
+    assert(std::abs(lowerFromParent.bottom1 - 4096.0) < 1.0e-9);
+
+    const BuildPortalWallSpan noStep = BuildPortalWallSpanGeometry::Create(
+        2048.0, 4096.0, 2048.0, 4096.0);
+    assert(!noStep.visible);
+
+    BuildWall wall;
+    wall.x = 10;
+    wall.y = 0;
+    BuildWall endWall;
+    endWall.x = 10;
+    endWall.y = 10;
+    BuildWall opposite;
+    opposite.x = 10;
+    opposite.y = 10;
+    BuildWall oppositeEnd;
+    oppositeEnd.x = 10;
+    oppositeEnd.y = 0;
+
+    assert(BuildPortalWallSpanGeometry::IsCameraOnWallSide(
+        wall, endWall, 5.0, 5.0, 1, 7));
+    assert(!BuildPortalWallSpanGeometry::IsCameraOnWallSide(
+        opposite, oppositeEnd, 5.0, 5.0, 7, 1));
+    assert(!BuildPortalWallSpanGeometry::IsCameraOnWallSide(
+        wall, endWall, 15.0, 5.0, 1, 7));
+    assert(BuildPortalWallSpanGeometry::IsCameraOnWallSide(
+        opposite, oppositeEnd, 15.0, 5.0, 7, 1));
+    assert(BuildPortalWallSpanGeometry::IsCameraOnWallSide(
+        wall, endWall, 10.0, 5.0, 1, 7));
+    assert(!BuildPortalWallSpanGeometry::IsCameraOnWallSide(
+        opposite, oppositeEnd, 10.0, 5.0, 7, 1));
+}
+
 static void TestPortalVisibilityAndCollision(BuildEngine &engine)
 {
     BuildWorld &world = engine.GetWorld();
@@ -1913,6 +1967,7 @@ int main()
 {
     TestSurfaceTextureMapping();
     TestWallTextureMapping();
+    TestPortalWallSpanGeometry();
     auto first = std::make_unique<BuildEngine>();
     auto second = std::make_unique<BuildEngine>();
     assert(first->ConfigureRenderer(nullptr));

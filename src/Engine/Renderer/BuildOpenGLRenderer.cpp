@@ -1,6 +1,7 @@
 #include "BuildOpenGLRenderer.h"
 #include "BuildSurfaceTextureMapping.h"
 #include "BuildWallTextureMapping.h"
+#include "BuildPortalWallSpanGeometry.h"
 
 #include "../Assets/BuildAssetManager.h"
 #include "../Assets/BuildArtManager.h"
@@ -885,6 +886,17 @@ void BuildOpenGLRenderer::DrawSectorWalls(std::size_t sectorIndex)
             continue;
         }
 
+        const bool hasPairedWall = wall.nextWall >= 0 &&
+            static_cast<std::size_t>(wall.nextWall) < world.walls.size() &&
+            static_cast<std::size_t>(wall.nextWall) != static_cast<std::size_t>(wallIndex) &&
+            world.walls[static_cast<std::size_t>(wall.nextWall)].nextWall ==
+                static_cast<std::int32_t>(wallIndex);
+        if (hasPairedWall &&
+            !BuildPortalWallSpanGeometry::IsCameraOnWallSide(
+                wall, next, activeCamera_.position.x, activeCamera_.position.y,
+                static_cast<std::size_t>(wallIndex), static_cast<std::size_t>(wall.nextWall)))
+            continue;
+
         const double neighborCeiling1 = imports_->geometry->GetCeilingZ(wall.nextSector, x1, y1);
         const double neighborCeiling2 = imports_->geometry->GetCeilingZ(wall.nextSector, x2, y2);
         const double neighborFloor1 = imports_->geometry->GetFloorZ(wall.nextSector, x1, y1);
@@ -895,19 +907,20 @@ void BuildOpenGLRenderer::DrawSectorWalls(std::size_t sectorIndex)
         const bool skyFloorPortal = (sector.floorFlags & 1u) != 0 &&
             (neighbor.floorFlags & 1u) != 0;
 
-        if (tile < BuildMaxTiles && !skyCeilingPortal &&
-            (neighborCeiling1 > ceiling1 || neighborCeiling2 > ceiling2))
+        const BuildPortalWallSpan upperSpan = BuildPortalWallSpanGeometry::Create(
+            ceiling1, ceiling2, neighborCeiling1, neighborCeiling2);
+        if (tile < BuildMaxTiles && !skyCeilingPortal && upperSpan.visible)
         {
             DrawWallSpan(wall, tile, wall.palette, wall.shade, false, 1.0,
                          x1, y1, x2, y2,
-                         std::min(ceiling1, neighborCeiling1),
-                         std::min(ceiling2, neighborCeiling2),
-                         std::max(ceiling1, neighborCeiling1),
-                         std::max(ceiling2, neighborCeiling2),
+                         upperSpan.top1, upperSpan.top2,
+                         upperSpan.bottom1, upperSpan.bottom2,
                          neighborCeiling1, neighborCeiling2, ceiling1, ceiling2);
         }
 
-        if (!skyFloorPortal && (neighborFloor1 < floor1 || neighborFloor2 < floor2))
+        const BuildPortalWallSpan lowerSpan = BuildPortalWallSpanGeometry::Create(
+            floor1, floor2, neighborFloor1, neighborFloor2);
+        if (!skyFloorPortal && lowerSpan.visible)
         {
             BuildWall mappingWall = wall;
             std::size_t lowerTile = tile;
@@ -930,10 +943,8 @@ void BuildOpenGLRenderer::DrawSectorWalls(std::size_t sectorIndex)
             {
                 DrawWallSpan(mappingWall, lowerTile, lowerPalette, lowerShade, false, 1.0,
                              x1, y1, x2, y2,
-                             std::min(floor1, neighborFloor1),
-                             std::min(floor2, neighborFloor2),
-                             std::max(floor1, neighborFloor1),
-                             std::max(floor2, neighborFloor2),
+                             lowerSpan.top1, lowerSpan.top2,
+                             lowerSpan.bottom1, lowerSpan.bottom2,
                              neighborFloor1, neighborFloor2, ceiling1, ceiling2);
             }
         }
