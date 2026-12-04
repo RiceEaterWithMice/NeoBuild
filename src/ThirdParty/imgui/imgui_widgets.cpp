@@ -788,6 +788,31 @@ bool ImGui::ButtonBehavior(const ImRect& bb, ImGuiID id, bool* out_hovered, bool
     return pressed;
 }
 
+static ImU32 GradientButtonColor(ImU32 color, float scale, float lift)
+{
+    ImVec4 value = ColorConvertU32ToFloat4(color);
+    value.x = ImSaturate(value.x * scale + lift);
+    value.y = ImSaturate(value.y * scale + lift);
+    value.z = ImSaturate(value.z * scale + lift);
+    return ColorConvertFloat4ToU32(value);
+}
+
+static void RenderGradientButtonFrame(ImDrawList *drawList, const ImRect &bounds,
+                                      ImU32 baseColor, float rounding,
+                                      float borderSize)
+{
+    const ImU32 topColor = GradientButtonColor(baseColor, 1.22f, 0.025f);
+    const ImU32 bottomColor = GradientButtonColor(baseColor, 0.76f, 0.0f);
+    const int firstVertex = drawList->VtxBuffer.Size;
+    drawList->AddRectFilled(bounds.Min, bounds.Max, topColor, rounding);
+    const int lastVertex = drawList->VtxBuffer.Size;
+    ShadeVertsLinearColorGradientKeepAlpha(drawList, firstVertex, lastVertex,
+        bounds.Min, bounds.GetBL(), topColor, bottomColor);
+    if (borderSize > 0.0f)
+        drawList->AddRect(bounds.Min, bounds.Max, GetColorU32(ImGuiCol_Border),
+            rounding, 0, borderSize);
+}
+
 bool ImGui::ButtonEx(const char* label, const ImVec2& size_arg, ImGuiButtonFlags flags)
 {
     ImGuiWindow* window = GetCurrentWindow();
@@ -816,7 +841,8 @@ bool ImGui::ButtonEx(const char* label, const ImVec2& size_arg, ImGuiButtonFlags
     // Render
     const ImU32 col = GetColorU32((held && hovered) ? ImGuiCol_ButtonActive : hovered ? ImGuiCol_ButtonHovered : ImGuiCol_Button);
     RenderNavCursor(bb, id);
-    RenderFrame(bb.Min, bb.Max, col, true, style.FrameRounding);
+    RenderGradientButtonFrame(window->DrawList, bb, col,
+        style.FrameRounding, style.FrameBorderSize);
 
     if (g.LogEnabled)
         LogSetNextTextDecoration("[", "]");
@@ -961,7 +987,8 @@ bool ImGui::ArrowButtonEx(const char* str_id, ImGuiDir dir, ImVec2 size, ImGuiBu
     const ImU32 bg_col = GetColorU32((held && hovered) ? ImGuiCol_ButtonActive : hovered ? ImGuiCol_ButtonHovered : ImGuiCol_Button);
     const ImU32 text_col = GetColorU32(ImGuiCol_Text);
     RenderNavCursor(bb, id);
-    RenderFrame(bb.Min, bb.Max, bg_col, true, g.Style.FrameRounding);
+    RenderGradientButtonFrame(window->DrawList, bb, bg_col,
+        g.Style.FrameRounding, g.Style.FrameBorderSize);
     RenderArrow(window->DrawList, bb.Min + ImVec2(ImMax(0.0f, (size.x - g.FontSize) * 0.5f), ImMax(0.0f, (size.y - g.FontSize) * 0.5f)), text_col, dir);
 
     IMGUI_TEST_ENGINE_ITEM_INFO(id, str_id, g.LastItemData.StatusFlags);
@@ -1372,7 +1399,8 @@ bool ImGui::Checkbox(const char* label, bool* v)
         RenderNavCursor(total_bb, id);
         ImU32 bg_col = GetColorU32((held && hovered) ? ImGuiCol_FrameBgActive : hovered ? ImGuiCol_FrameBgHovered : (mixed_value || checked) ? ImGuiCol_CheckboxSelectedBg : ImGuiCol_FrameBg);
         ImU32 check_col = GetColorU32(ImGuiCol_CheckMark);
-        RenderFrame(check_bb.Min, check_bb.Max, bg_col, true, style.FrameRounding);
+        RenderGradientButtonFrame(window->DrawList, check_bb, bg_col,
+            style.FrameRounding, style.FrameBorderSize);
         if (mixed_value)
         {
             // Undocumented tristate/mixed/indeterminate checkbox (#2644)
@@ -1476,7 +1504,17 @@ bool ImGui::RadioButton(const char* label, bool active)
 
     RenderNavCursor(total_bb, id);
     const int num_segment = window->DrawList->_CalcCircleAutoSegmentCount(radius);
-    window->DrawList->AddCircleFilled(center, radius, GetColorU32((held && hovered) ? ImGuiCol_FrameBgActive : hovered ? ImGuiCol_FrameBgHovered : ImGuiCol_FrameBg), num_segment);
+    const ImU32 radioColor = GetColorU32(
+        (held && hovered) ? ImGuiCol_FrameBgActive :
+        hovered ? ImGuiCol_FrameBgHovered : ImGuiCol_FrameBg);
+    const ImU32 radioTop = GradientButtonColor(radioColor, 1.22f, 0.025f);
+    const ImU32 radioBottom = GradientButtonColor(radioColor, 0.76f, 0.0f);
+    const int firstVertex = window->DrawList->VtxBuffer.Size;
+    window->DrawList->AddCircleFilled(center, radius, radioTop, num_segment);
+    const int lastVertex = window->DrawList->VtxBuffer.Size;
+    ShadeVertsLinearColorGradientKeepAlpha(window->DrawList, firstVertex, lastVertex,
+        center - ImVec2(radius, radius), center + ImVec2(radius, radius),
+        radioTop, radioBottom);
     if (active && (g.LastItemData.ItemFlags & ImGuiItemFlags_MixedValue) == 0)
     {
         const float pad = ImMax(1.0f, IM_TRUNC(square_sz / 6.0f));
