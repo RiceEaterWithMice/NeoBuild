@@ -397,14 +397,14 @@ bool BuildAnmAnimation::DecodeRunSkipDump(
 
         if (operationKind == 2u)
         {
-            if (count == 0) return true;
-            if (count > source.size() - sourceOffset ||
-                count > destination.size() - destinationOffset)
+            const std::size_t dumpCount = count == 0 ? destination.size() : count;
+            if (dumpCount > source.size() - sourceOffset ||
+                dumpCount > destination.size() - destinationOffset)
                 return fail("ANM long-dump operation exceeds input or image bounds");
-            std::copy_n(source.data() + sourceOffset, count,
+            std::copy_n(source.data() + sourceOffset, dumpCount,
                 destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset));
-            sourceOffset += count;
-            destinationOffset += count;
+            sourceOffset += dumpCount;
+            destinationOffset += dumpCount;
             continue;
         }
 
