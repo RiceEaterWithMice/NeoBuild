@@ -46,7 +46,8 @@ destination is the actual 320x200 (64,000-pixel) image, not the larger
 
 A zero-length record holds the previous image. A long RunSkipDump operation with an actual 16-bit zero word ends the record.
 Zero-count short/long run values preserve the original 65,536-pixel sentinel
-semantics. The final animation record is a loop delta, not a displayed
+semantics, and a zero-count long dump reads exactly 65,536 bytes. Synthetic
+tests split that long-dump record across two large pages. The final animation record is a loop delta, not a displayed
 frame, only when both hasLastDelta and lastDeltaValid are set.
 
 The player uses the header's declared frame rate. It does not invent a
@@ -74,7 +75,8 @@ TestAnmAnimation checks:
 - Valid header, descriptor bounds and palette conversion.
 - Deliberately stale per-page header copies.
 - Zero-length held frames and valid loop-delta handling.
-- Short/long RunSkipDump operations, including long skip/dump/run.
+- Short/long RunSkipDump operations, including long skip/dump/run and zero-count
+  65,536-byte run/dump sentinels.
 - Backward frame seeking, truncated files and invalid page byte counts.
 - A record split across two physical pages and reassembled in logical order.
 

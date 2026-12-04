@@ -386,6 +386,64 @@ static void TestAnmAnimation()
                            [](std::uint8_t pixel) { return pixel == 7; }));
     }
 
+    // A zero-count long dump copies exactly 65,536 bytes. Its record spans
+    // two large pages because each page descriptor stores a 16-bit byte count.
+    {
+        constexpr std::size_t TableOffset = 1280;
+        constexpr std::size_t FirstPageOffset = 0x0b00;
+        constexpr std::size_t PageStride = 0x10000;
+        constexpr std::size_t SplitOffset = 32768;
+        std::vector<std::uint8_t> record = { 0x42, 0, 1, 0, 0x80, 0, 0x80 };
+        record.insert(record.end(), BuildAnmAnimation::ImageBufferSize, 3);
+        record.insert(record.end(), { 0x80, 0, 0 });
+        const std::size_t secondFragmentSize = record.size() - SplitOffset;
+        const std::size_t secondPageOffset = FirstPageOffset + PageStride;
+        std::vector<std::uint8_t> longDumpAnm(
+            secondPageOffset + 8u + 2u + secondFragmentSize, 0);
+        const auto put16 = [&longDumpAnm](std::size_t offset, std::uint16_t value)
+        {
+            longDumpAnm[offset] = static_cast<std::uint8_t>(value & 0xffu);
+            longDumpAnm[offset + 1] = static_cast<std::uint8_t>(value >> 8);
+        };
+        const auto put32 = [&longDumpAnm](std::size_t offset, std::uint32_t value)
+        {
+            for (unsigned int shift = 0; shift < 32; shift += 8)
+                longDumpAnm[offset + shift / 8] =
+                    static_cast<std::uint8_t>((value >> shift) & 0xffu);
+        };
+        std::copy_n("LPF ", 4, longDumpAnm.begin());
+        put16(4, 256);
+        put16(6, 2);
+        put32(8, 1);
+        put16(12, 256);
+        put16(14, static_cast<std::uint16_t>(TableOffset));
+        std::copy_n("ANIM", 4, longDumpAnm.begin() + 16);
+        put16(20, 320);
+        put16(22, 200);
+        longDumpAnm[29] = 1;
+        longDumpAnm[31] = 1;
+        put32(64, 1);
+        put16(68, 18);
+        put16(TableOffset, 0);
+        put16(TableOffset + 2, 0x4001);
+        put16(TableOffset + 4, static_cast<std::uint16_t>(SplitOffset));
+        put16(TableOffset + 6, 0);
+        put16(TableOffset + 8, 0x8001);
+        put16(TableOffset + 10, static_cast<std::uint16_t>(secondFragmentSize));
+        put16(FirstPageOffset + 8, static_cast<std::uint16_t>(SplitOffset));
+        std::copy(record.begin(), record.begin() + static_cast<std::ptrdiff_t>(SplitOffset),
+                  longDumpAnm.begin() + FirstPageOffset + 10);
+        put16(secondPageOffset + 8, static_cast<std::uint16_t>(secondFragmentSize));
+        std::copy(record.begin() + static_cast<std::ptrdiff_t>(SplitOffset), record.end(),
+                  longDumpAnm.begin() + secondPageOffset + 10);
+
+        BuildAnmAnimation dumpDecoder;
+        assert(dumpDecoder.Load(longDumpAnm, &error));
+        assert(dumpDecoder.DecodeFrame(0, pixels, &error));
+        assert(std::all_of(pixels.begin(), pixels.end(),
+                           [](std::uint8_t pixel) { return pixel == 3; }));
+    }
+
     std::vector<std::uint8_t> truncated(anm.begin(), anm.begin() + 100);
     BuildAnmAnimation invalid;
     assert(!invalid.Load(truncated, &error));
