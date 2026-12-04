@@ -52,7 +52,7 @@ private:
     };
 
     static bool DecodeRunSkipDump(const std::vector<std::uint8_t> &source,
-                                  std::array<std::uint8_t, ImageBufferSize> &destination,
+                                  std::vector<std::uint8_t> &destination,
                                   std::string *error);
     static std::uint16_t ReadU16(const std::uint8_t *bytes) noexcept;
     static std::uint32_t ReadU32(const std::uint8_t *bytes) noexcept;
