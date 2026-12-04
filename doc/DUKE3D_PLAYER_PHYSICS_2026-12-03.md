@@ -4,22 +4,37 @@ Last updated: 2026-12-03 UTC
 
 ## Purpose and current scope
 
-This document records the staged player-physics parity work. It is written so
-another agent can continue from the current source state without repeating the
-source review.
+This document records the staged player-physics implementation and its
+remaining source-parity work. It is written so another agent can continue
+without repeating the original source review.
 
 The user requested that Duke3D parity work start with player physics and be
-split into small, reviewable parts. This is an explicit execution-order change
-from the older roadmap, which listed the early shareware DMO decoder first.
+split into small, reviewable parts. All five slices are now merged into
+`main`; the old draft/stack instructions below are historical snapshots and
+are superseded by the completion summary here.
 
-**Current increment: Part 1E — fall reactions and death movement lock.**
-Part 1A (horizontal momentum) and Part 1B (vertical movement/jump/landing) are
-merged into `main`. Part 1C remains open as draft PR #34. Part 1D is open as
-stacked draft PR #37, and Part 1E is open as stacked draft PR #38 on
-`parity/duke3d-player-physics-05-fall-reactions`. The dependency order is
-#34 → #37 → #38. Keep every child draft until its parent merges and its own
-exact-head CI passes. This work does not claim bit-exact Build collision or
-complete player parity.
+## Player physics completion — Parts 1A–1E (2026-12-03)
+
+All five staged player-physics increments have been merged into `main`:
+
+| Part | Scope | PR | Merge commit |
+|---|---|---:|---|
+| 1A | Horizontal momentum, run/walk thrust and friction | [#32](https://github.com/RiceEaterWithMice/NeoBuild/pull/32) | `f05dc8c4bf551a803957eafb6e0564782c5cdf03` |
+| 1B | Normal vertical movement, jump, gravity, floor/ceiling contact and landing | [#33](https://github.com/RiceEaterWithMice/NeoBuild/pull/33) | `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67` |
+| 1C | Collision parameters, shallow-water/bridge classification, portals, steps, slopes and wall sliding | [#34](https://github.com/RiceEaterWithMice/NeoBuild/pull/34) | `934bf35ad34c2dcf4fc256a03ec00b74ac992beb` |
+| 1D | Native underwater movement, scuba/oxygen/drowning, jetpack startup and crouch displacement | [#37](https://github.com/RiceEaterWithMice/NeoBuild/pull/37) | `7e22b8a65f96caeca9456788f3276e28ac0abf2c` |
+| 1E | Fall damage, quick-kill, hostile floor-sprite knockback, dead-player movement lock and respawn cleanup | [#38](https://github.com/RiceEaterWithMice/NeoBuild/pull/38) | `116a28b9b7286b9f39f8eae91bd435da0951da49` |
+
+PRs #34, #37 and #38 merged in the required dependency order. The resulting movement baseline is on `main`, but this is not complete original Duke3D player or Build physics parity.
+
+**Remaining physics gaps:** collision still uses floating-point distance/circle tests and iterative wall sliding rather than bit-exact Build fixed-point `clipmove`/`pushmove`; wall-aligned sprite collision and complete moving-sector/elevator/operator carry are incomplete; fall damage uses a player-local random seed instead of the original shared engine random stream; the toilet-specific `transporter_hold` interaction is not implemented (do not apply it to every teleporter); landing/death audio and palette/animation presentation remain incomplete; and the DMO input bridge still runs on a separate 26 Hz path that has not been reconciled with live 30 Hz simulation. The optional ladder profile is a NeoBuild extension, not confirmed Atomic v1.5 behavior. Eye-height and full movement timing still need matched original-executable captures.
+
+At this documentation update, the integrated Part 1E merge commit has 17 successful checks, 5 still in progress and 3 skipped.
+
+The current save format is NeoBuild version 9 and reads versions 7 and 8. It is not compatible with original Duke3D save files.
+
+**Boundary:** this is a merged implementation baseline, not proof of bit-exact
+Build collision, complete original PLAYER.C behavior or full Duke3D parity.
 
 ## Behavioral reference
 
@@ -276,8 +291,10 @@ matrix.
 ## Part 1C — collision and geometry
 
 Branch: `parity/duke3d-player-physics-03-collision-geometry`
-Base: Part 1B merge `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`
-Implementation is in progress; CI has not yet run on a PR head.
+PR: [#34](https://github.com/RiceEaterWithMice/NeoBuild/pull/34), merged to
+`main`; merge commit `934bf35ad34c2dcf4fc256a03ec00b74ac992beb`. PR head: `e16cc65b3f65811ca78be4d38f565b7a6332b77c`.
+The PR-head matrix had 20 successful checks and one OpenBSD ARM64 check still
+in progress when merged; see the current combined integration CI note above.
 
 Source review corrected an important collision-parameter distinction in the
 normal player path. Atomic v1.5 `PLAYER.C` uses:
@@ -353,18 +370,17 @@ clipmove/pushmove arithmetic and complete moving-sector carry/pusher rules
 remain limitations. The floor-motion regression covers plane re-query and
 ground following, not every original elevator/sector operator behavior.
 
-No local build or CTest has been run for Part 1C. Draft PR #34 is open at
-[the collision/geometry PR](https://github.com/RiceEaterWithMice/NeoBuild/pull/34).
-The earlier matrix passed several platform jobs on an earlier head, but the
-source-order and same-tic landing correction requires a fresh exact-head
-Windows, Linux, macOS and BSD matrix after the latest source and test commits
-before this increment can be considered validated.
+No local build or CTest was run while preparing this increment. PR #34 was
+subsequently merged into `main` (merge commit `934bf35ad34c2dcf4fc256a03ec00b74ac992beb`). The final Part 1E
+integration matrix on `116a28b9b7286b9f39f8eae91bd435da0951da49` is the current cross-platform validation run;
+its live status is recorded in the completion summary at the top of this
+document. Do not infer a full platform pass from the earlier 20/21 PR-head result.
 
 
 ## Part 1D — water, scuba, jetpack and crouch
 
 Branch: `parity/duke3d-player-physics-04-special-traversal`
-Parent: `parity/duke3d-player-physics-03-collision-geometry` (draft PR #34)
+Parent: Part 1C PR #34, now merged into `main`.
 Source reference: Atomic v1.5 `source/PLAYER.C` at
 `commercial-game-sources/duke_nukem_3d@e75bb067c0d3eba8f716b7781a5c5b6ec93cc2d4`.
 
@@ -421,23 +437,23 @@ save/load test now verifies that the new traversal state survives save/load.
 - The demo-input bridge still has its separate 26 Hz step and needs a dedicated
   parity pass; this increment does not claim DMO simulation equivalence.
 - Exact Build collision and full moving-sector carry remain Part 1C limits.
-- No local build or CTest was run for this change. The PR's exact-head CI must
-  pass on the supported Windows, Linux, macOS and BSD configurations before
-  merge. Results from the parent PR #34 do not validate this branch.
+- No local build or CTest was run while preparing this change. PR #37 was
+  subsequently merged (merge commit `7e22b8a65f96caeca9456788f3276e28ac0abf2c`). Its final updated branch
+  head's ten check runs were cancelled during the later stack update, so the
+  combined integration matrix on `116a28b9b7286b9f39f8eae91bd435da0951da49` is the current CI evidence.
 
-Part 1E remains the next slice: source-timed fall damage and quick-kill
-thresholds, hostile floor-sprite knockback, movement locks, and death/respawn
-state validation. The Atomic source also has a `transporter_hold` timer used
-by its toilet interaction; there is no equivalent toilet interaction in the
-current module, so do not trigger that timer for ordinary configured
-teleporters without matching the original world behavior.
+Part 1E is also complete and merged. The Atomic source's `transporter_hold`
+timer is tied to its toilet interaction; there is no equivalent toilet
+interaction in the current module, so do not trigger that timer for ordinary
+configured teleporters.
+
 
 
 ## Part 1E — fall reactions, knockback and death movement lock
 
 Branch: `parity/duke3d-player-physics-05-fall-reactions`
-Draft PR: [#38](https://github.com/RiceEaterWithMice/NeoBuild/pull/38)
-Parent: Part 1D PR #37, which is itself stacked on Part 1C PR #34.
+PR: [#38](https://github.com/RiceEaterWithMice/NeoBuild/pull/38), merged to `main`; merge commit `${m38}`.
+Parent chain at implementation time: Part 1D PR #37 on Part 1C PR #34; both parents are now merged.
 Source reference: Atomic v1.5 `source/PLAYER.C` and `source/SECTOR.C` at
 `commercial-game-sources/duke_nukem_3d@e75bb067c0d3eba8f716b7781a5c5b6ec93cc2d4`.
 
@@ -507,8 +523,10 @@ save/load test now verifies that the fall-damage random state survives.
 
 The first Part 1D and Part 1E BSD attempts also exposed a stale ccache PCH: the cache restored a Duke3D PCH built against an older `Duke3DPlayerState.h`. Part 1D now invalidates the FreeBSD ccache namespace and removes `pch_defines` sloppiness in `.github/workflows/ci-bsd.yml`. The Part 1E run that began before the parent workflow update still used the old BSD workflow and failed for the same reason; it does not validate the new cache fix. Part 1E must incorporate the updated Part 1D base and run a fresh exact-head matrix. The Part 1E branch now includes the updated Part 1D workflow commit as a merge parent, and its next CI run must be checked against that merged head.
 
-No local build or CTest was run for Part 1E. GitHub Actions must pass on this
-exact PR head for the supported Windows, Linux, macOS and BSD matrix. The
-branch is a draft stacked on PR #37; neither #37 nor #34 CI validates this
-head. No matched-runtime capture against original Atomic has been performed.
+No local build or CTest was run while preparing Part 1E. PR #38 was merged
+after its final branch-head workflow had three successful Linux checks and
+sixteen cancelled checks. The combined mainline integration run on merge
+commit `116a28b9b7286b9f39f8eae91bd435da0951da49` is therefore the current platform validation target; see
+the live status in the summary at the top of this work log. A matched-runtime
+capture against original Atomic has not been performed.
 

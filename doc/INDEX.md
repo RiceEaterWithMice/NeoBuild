@@ -21,7 +21,7 @@ This directory contains NeoBuild's project memory, implementation progress, arch
 - [Duke3D Options parity](DUKE3D_OPTIONS_PARITY_2026-12-02.md) — ten-row Options/Sounds behavior and remaining gaps.
 - [Duke3D ART animations](DUKE3D_ART_ANIMATIONS.md) — ART animation metadata and the intentional empty-frame exception.
 - [Duke3D music](DUKE3D_MUSIC.md) — map-to-MIDI manifest and FluidSynth-only playback behavior.
-- [Duke3D player physics work log](DUKE3D_PLAYER_PHYSICS_2026-12-03.md) — staged movement parity work, source-backed behavior, test coverage and next physics parts.
+- [Duke3D player physics work log](DUKE3D_PLAYER_PHYSICS_2026-12-03.md) — completed Parts 1A–1E, merge/CI evidence, source-backed behavior, regression coverage and remaining physics gaps.
 - [FluidSynth migration](FLUIDSYNTH_MIGRATION.md) — required MIDI backend, platform linking and SoundFont policy.
 - [FluidSynth CI fix](FLUIDESYNTH_CI_FIX_2026-12-02.md) — settings return-code regression and BSD ARM64 package requirements.
 
@@ -39,7 +39,7 @@ Repository: [RiceEaterWithMice/NeoBuild](https://github.com/RiceEaterWithMice/Ne
 
 Default branch: `main`
 
-Player-physics baseline: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`. Part 1A is merged at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`, Part 1B is merged at `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`, Part 1C is in draft PR #34, Part 1D is in stacked draft PR [#37](https://github.com/RiceEaterWithMice/NeoBuild/pull/37), and Part 1E is in stacked draft PR [#38](https://github.com/RiceEaterWithMice/NeoBuild/pull/38). The required merge order is #34 → #37 → #38; neither child may merge before its parent.
+Player-physics baseline: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`. Parts 1A–1E are all merged into `main` by PRs #32, #33, #34, #37 and #38. The Part 1C, 1D and 1E merge commits are `934bf35ad34c2dcf4fc256a03ec00b74ac992beb`, `7e22b8a65f96caeca9456788f3276e28ac0abf2c` and `116a28b9b7286b9f39f8eae91bd435da0951da49`. The required dependency order (#34 → #37 → #38) has been completed.
 
 Recent merged work:
 
@@ -51,6 +51,9 @@ Recent merged work:
 | #30 | VS Code workspace, CMake helpers, project/agent guidance and CI source-artifact path correction | `bba4e5ac64f05436d35205936e9e368d30ca61dc` |
 | #32 | Duke3D Part 1A horizontal player momentum, thrust and friction | `f05dc8c4bf551a803957eafb6e0564782c5cdf03` |
 | #33 | Duke3D Part 1B vertical movement, jump, gravity and landing | `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67` |
+| #34 | Duke3D Part 1C collision and geometry | `934bf35ad34c2dcf4fc256a03ec00b74ac992beb` |
+| #37 | Duke3D Part 1D swimming, scuba, jetpack and crouch | `7e22b8a65f96caeca9456788f3276e28ac0abf2c` |
+| #38 | Duke3D Part 1E fall reactions, knockback and death movement lock | `116a28b9b7286b9f39f8eae91bd435da0951da49` |
 
 Older PR and CI details are preserved in the historical progress/archive documents. Always refresh live GitHub state before relying on any old branch, head SHA, PR status or workflow result.
 
@@ -60,7 +63,7 @@ The conversation archive is a reconstruction from repository state, GitHub PR/CI
 
 The notes distinguish changes confirmed in the repository or GitHub, source-review findings, and items that still require runtime verification with original game data.
 
-PR #23, #27, #29, #30, #32 and #33 are merged. A merged PR does not imply that Duke3D has reached 1:1 parity. Refer to the parity roadmap and audit for the remaining work.
+PR #23, #27, #29, #30, #32, #33, #34, #37 and #38 are merged. A merged PR does not imply that Duke3D has reached 1:1 parity. Refer to the parity roadmap and audit for the remaining work.
 
 ## Maintenance rule
 

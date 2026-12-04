@@ -45,7 +45,7 @@ The Duke3D code is an independently written implementation that uses the engine 
 Important current limitations include:
 
 - The `DUKE3D.SCRIPT` runtime is a NeoBuild-specific event language, not the original CON language or full `GAME.CON`/`USER.CON` execution environment.
-- Player physics is being completed in staged slices: Parts 1A/1B are merged; Part 1C collision/geometry is in draft PR #34; Part 1D swimming, scuba, jetpack and crouch behavior is in stacked draft PR [#37](https://github.com/RiceEaterWithMice/NeoBuild/pull/37); Part 1E fall damage, quick-kill, hostile floor-sprite knockback and death movement locks are in stacked draft PR [#38](https://github.com/RiceEaterWithMice/NeoBuild/pull/38). The merge order is #34 → #37 → #38, and each child needs its own exact-head CI. Shared engine random ordering, toilet-specific transporter behavior, complete death audio/presentation and the DMO simulation bridge remain follow-up work. Weapons, world interactions, actors, bosses, HUD and audio still contain approximations or missing behavior.
+- Player physics Parts 1A–1E are implemented and merged into `main` through PRs #32, #33, #34, #37 and #38. The work covers 30 Hz horizontal momentum, normal jump/fall and landing, source-based collision/portal/step/slope handling, native underwater/scuba/jetpack/crouch traversal, and fall reactions/knockback/death locks/respawn. This is a substantial movement baseline, not full original-player parity: engine collision is still a floating-point approximation rather than bit-exact Build; complete moving-sector carry and wall-aligned sprite collision, shared engine random ordering, toilet-specific transporter behavior, landing/death audio and palette/animation feedback, and DMO timing parity remain follow-up work. The optional ladder profile is a NeoBuild extension rather than confirmed Atomic v1.5 behavior. Weapons, world interactions, actors, bosses, HUD and audio still contain approximations or missing behavior.
 - The OpenGL renderer has not been proven pixel-identical to the original BUILD renderer.
 - The engine-owned DMO service has removed the custom `.D3D` replay format, but the supplied shareware 1.0/1.1 `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` use an earlier format that is not yet supported by the current codec.
 - Original save-game and multiplayer compatibility are not established.
@@ -147,7 +147,7 @@ See [Duke3D licensing notes](src/Games/Duke3D/LICENSING.md), [the engine license
 - [Duke3D parity roadmap and agent handoff](doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md) — the implementation order and next task for coding agents.
 - [Duke3D parity audit](doc/DUKE3D_PARITY_AUDIT.md) — current compatibility gaps.
 - [Duke3D port status](src/Games/Duke3D/PORT_STATUS.md) — implemented systems and known limits.
-- [Duke3D player physics work log](doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md) — staged parity work, source-backed movement behavior and next physics parts.
+- [Duke3D player physics work log](doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md) — completed Parts 1A–1E, source-backed movement behavior, validation notes and remaining physics gaps.
 - [KenBuild module guide](src/Games/KenBuild/README.md) — module-specific build and port notes.
 - [Game module template](src/Examples/GameModuleTemplate/README.md) — starting point for an external game DLL.
 - [Build performance notes](doc/BUILD_PERFORMANCE.md) — CI timing, precompiled headers and compiler-cache findings.

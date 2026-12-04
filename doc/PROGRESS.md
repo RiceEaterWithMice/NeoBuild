@@ -8,8 +8,8 @@ Last updated: 2026-12-03
 
 - PR #23, the engine-owned DMO / `.D3D` removal / parental-lock follow-up, was merged on 2026-12-03. Merge commit: `63d44f646842f8d971a149bff1f09fc284c449cb`.
 - PR #23 did not make Duke3D 1:1. The CON runtime is still a NeoBuild-specific approximation; player physics, world interactions, actors, renderer, HUD, audio, original saves and multiplayer still have significant parity gaps.
-- The user-directed player-physics work is split into reviewable slices. Part 1A (horizontal momentum) is merged into `main` at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`; Part 1B (normal 30 Hz jump/fall) is merged at `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`. Part 1C is open as draft PR #34 on `parity/duke3d-player-physics-03-collision-geometry`; Part 1D is in stacked draft PR [#37](https://github.com/RiceEaterWithMice/NeoBuild/pull/37) on `parity/duke3d-player-physics-04-special-traversal`; Part 1E is in stacked draft PR [#38](https://github.com/RiceEaterWithMice/NeoBuild/pull/38) on `parity/duke3d-player-physics-05-fall-reactions`. The order is #34 → #37 → #38. Each branch requires its own exact-head CI after its parent is merged.
-- Part 1D adds native lotag-2 swimming, scuba/oxygen/drowning timing, the 11-tic jetpack start, and original crouch displacement without collision-radius or sprite-height reduction. Part 1E adds source-timed fall damage/quick-kill, hostile floor-sprite knockback, dead-player movement lock and respawn validation. The stacked E branch uses save format version 9 and reads versions 7 and 8; D's parent branch uses version 8. Neither is compatible with original Duke3D saves. The work log records the regression coverage and remaining parity limits.
+- Player physics Parts 1A–1E are now implemented and merged into `main` through PRs #32, #33, #34, #37 and #38. The dependency order was #34 → #37 → #38; all three later PRs are closed as merged. The implementation covers horizontal momentum, normal vertical movement/jump/fall, collision and traversal, and fall/death reactions. The remaining limits are summarized in `DUKE3D_PLAYER_PHYSICS_2026-12-03.md`; do not describe the player or Build physics as 1:1.
+- The merged physics baseline includes Atomic lotag-2 swimming, scuba/oxygen/drowning cadence, the 11-tic jetpack ramp, original crouch displacement, source-timed fall damage/quick-kill, hostile floor-sprite knockback, dead-player movement lock and respawn cleanup. Save format version 9 reads NeoBuild versions 7 and 8; it is not the original Duke3D save format. The work log records regression coverage and known gaps.
 - The shareware 1.0/1.1 DMO decoder remains unresolved and is deferred while the requested player-physics slices are implemented. The supplied `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` use an early 9-byte header; offset 4 is the episode index, not a version byte. Do not claim those files are supported.
 - The recommended dependency order is: parity harness → DMO/resource/edition compatibility → original CON parser/runtime → player/world/weapon/actor simulation → Build renderer parity → HUD/menu/audio completion → save/load and multiplayer → edition-wide acceptance.
 - Renderer reference capture/test work can proceed alongside CON/gameplay work after the canonical test scenes and world-state interfaces are stable.
@@ -585,6 +585,27 @@ Local verification: Linux x64 Release build, 15/15 ctest, Duke3D E1L1 rendered u
 
 PR [#25 — Renderer: OpenGL 3.3 core backend with batched draws](https://github.com/RiceEaterWithMice/NeoBuild/pull/25) merged into `main` after the full Windows x86/x64 (Debug/Release), Windows ARM, Linux, macOS and BSD matrix passed on head `cb6c6247ffc58c56137396ca86e794da5f698ed7`; merge commit `07d8f4cfdd82a7ee1dbcc92e59ec87b168a6f8c6`. The first run on `afe01cb` failed on Windows and macOS because the GLU callback typedef was dropped; `cb6c624` restored it.
 
+
+
+## Player physics completion — Parts 1A–1E (2026-12-03)
+
+All five staged player-physics increments have been merged into `main`:
+
+| Part | Scope | PR | Merge commit |
+|---|---|---:|---|
+| 1A | Horizontal momentum, run/walk thrust and friction | [#32](https://github.com/RiceEaterWithMice/NeoBuild/pull/32) | `f05dc8c4bf551a803957eafb6e0564782c5cdf03` |
+| 1B | Normal vertical movement, jump, gravity, floor/ceiling contact and landing | [#33](https://github.com/RiceEaterWithMice/NeoBuild/pull/33) | `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67` |
+| 1C | Collision parameters, shallow-water/bridge classification, portals, steps, slopes and wall sliding | [#34](https://github.com/RiceEaterWithMice/NeoBuild/pull/34) | `934bf35ad34c2dcf4fc256a03ec00b74ac992beb` |
+| 1D | Native underwater movement, scuba/oxygen/drowning, jetpack startup and crouch displacement | [#37](https://github.com/RiceEaterWithMice/NeoBuild/pull/37) | `7e22b8a65f96caeca9456788f3276e28ac0abf2c` |
+| 1E | Fall damage, quick-kill, hostile floor-sprite knockback, dead-player movement lock and respawn cleanup | [#38](https://github.com/RiceEaterWithMice/NeoBuild/pull/38) | `116a28b9b7286b9f39f8eae91bd435da0951da49` |
+
+PRs #34, #37 and #38 merged in the required dependency order. The resulting movement baseline is on `main`, but this is not complete original Duke3D player or Build physics parity.
+
+**Remaining physics gaps:** collision still uses floating-point distance/circle tests and iterative wall sliding rather than bit-exact Build fixed-point `clipmove`/`pushmove`; wall-aligned sprite collision and complete moving-sector/elevator/operator carry are incomplete; fall damage uses a player-local random seed instead of the original shared engine random stream; the toilet-specific `transporter_hold` interaction is not implemented (do not apply it to every teleporter); landing/death audio and palette/animation presentation remain incomplete; and the DMO input bridge still runs on a separate 26 Hz path that has not been reconciled with live 30 Hz simulation. The optional ladder profile is a NeoBuild extension, not confirmed Atomic v1.5 behavior. Eye-height and full movement timing still need matched original-executable captures.
+
+At this documentation update, the integrated Part 1E merge commit has 17 successful checks, 5 still in progress and 3 skipped. PR #34's final head has 20 successful checks and one OpenBSD ARM64 check still in progress. The updated PR #37 head's ten checks were cancelled during stack advancement. The updated PR #38 head had three Linux successes and sixteen cancelled checks. Keep this status provisional until the remaining integration checks complete.
+
+The current save format is NeoBuild version 9 and reads versions 7 and 8. It is not compatible with original Duke3D save files.
 
 ## Compilation-time optimization — 2026-12-03
 

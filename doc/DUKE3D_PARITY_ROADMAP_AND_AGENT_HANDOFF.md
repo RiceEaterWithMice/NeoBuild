@@ -37,40 +37,36 @@ Then inspect the live code and tests. At minimum, refresh the current `main` SHA
 
 ## User-directed player physics execution order — 2026-12-03
 
-The user explicitly requested that the next parity implementation work start
-with player physics, divided into small parts to keep each change reviewable.
-This temporarily overrides the older task order below, which listed early
-shareware DMO decoding as the immediate next implementation task. The DMO
-format gap is still real; it is deferred, not considered fixed.
+The user requested that Duke3D parity work start with player physics and be
+divided into small, reviewable parts. That implementation sequence is now
+complete at the merge level: Parts 1A–1E are present on `main`. The older
+DMO-first task was deferred during that work; it is now the next implementation
+priority, not a resolved compatibility item.
 
-The active workstream is documented in
+The implementation record is
 [`DUKE3D_PLAYER_PHYSICS_2026-12-03.md`](DUKE3D_PLAYER_PHYSICS_2026-12-03.md).
 
 | Part | Scope | Current status |
 |---|---|---|
-| 1A | Horizontal input, momentum, run/walk thrust, friction, water modifiers and 30 Hz simulation | Merged to `main` by PR #32 at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`; all platform checks passed on the exact PR head |
-| 1B | Jump/fall/gravity, landing, ceiling/floor contact and player eye height | Merged to `main` by PR #33 at `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`; all platform checks passed on the exact PR head |
-| 1C | Wall collision response, stepping, slopes, portals and moving-sector collision | In progress in draft PR [#34](https://github.com/RiceEaterWithMice/NeoBuild/pull/34) on `parity/duke3d-player-physics-03-collision-geometry`; exact-head CI pending |
-| 1D | Native swimming, scuba/oxygen, jetpack, crouch transitions; keep custom ladder extension distinct | Implemented on `parity/duke3d-player-physics-04-special-traversal` in stacked draft PR [#37](https://github.com/RiceEaterWithMice/NeoBuild/pull/37); save format 8; exact-head CI required after PR #34 merges |
-| 1E | Source-timed fall damage/quick-kill, hostile floor-sprite knockback, movement locks, death and respawn validation | Implemented on `parity/duke3d-player-physics-05-fall-reactions` in stacked draft PR [#38](https://github.com/RiceEaterWithMice/NeoBuild/pull/38), based on #37; save format 9; exact-head CI pending |
-| Follow-up | Native DMO input must use the same verified movement semantics | Not started; current demo bridge remains separate |
+| 1A | Horizontal input, momentum, run/walk thrust, friction, water modifiers and 30 Hz simulation | Merged by PR #32; merge commit `f05dc8c4bf551a803957eafb6e0564782c5cdf03` |
+| 1B | Jump/fall/gravity, landing, ceiling/floor contact and player eye height | Merged by PR #33; merge commit `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67` |
+| 1C | Player collision classification, shallow-water/bridge handling, portals, steps, slopes and wall sliding | Merged by PR #34; merge commit `934bf35ad34c2dcf4fc256a03ec00b74ac992beb` |
+| 1D | Native swimming, scuba/oxygen/drowning, jetpack and crouch; keep custom ladder extension distinct | Merged by PR #37; merge commit `7e22b8a65f96caeca9456788f3276e28ac0abf2c`; save format 8 was extended in the stacked branch |
+| 1E | Source-timed fall damage/quick-kill, hostile floor-sprite knockback, movement locks, death and respawn | Merged by PR #38; merge commit `116a28b9b7286b9f39f8eae91bd435da0951da49`; current NeoBuild save format is version 9 and reads versions 7 and 8 |
+| Follow-up | Native DMO input must use the same verified movement semantics | Not implemented; the demo bridge still has a separate 26 Hz step |
 
-Keep each part in a separate focused change with source-backed behavior and
-regression tests. Do not tune constants by feel. Part 1A also recognizes native underwater sector lotag 2 and applies the
-reference Run/always-run input semantics. The Atomic v1.5 value
-`RUNNINGSPEED 53200` is used by Part 1A as a pinned reference value; it must
-eventually come from the active edition's CON runtime rather than a permanent
-hardcoded default. The normal player path uses `ClipMove` radius 164 with a
-4-unit ceiling clearance and 4/20-unit dynamic floor clearance, followed by
-`PushMove` radius 164 with 4-unit ceiling/floor clearances. A separate special
-early-return path in the original uses `PushMove` radius 128 and a 20-unit
-floor clearance; do not conflate the two call sites. Part 1C adds near-surface shallow-water and floor-aligned
-sprite-bridge detection. The engine `ClipMove`/`PushMove` algorithms and
-rounded trigonometry remain approximations.
+PR #34, #37 and #38 are closed as merged. The final Part 1E integration
+matrix is running on merge commit `116a28b9b7286b9f39f8eae91bd435da0951da49`; at this update it has 17
+successful checks, 5 in progress and 3 skipped. The previous individual
+child-head runs were cancelled as the stacked branches advanced, so do not
+turn those partial runs into a claim of full platform success.
 
-The full original CON runtime remains a dependency for map- and actor-specific
-rules, and the shareware 1.0/1.1 DMO decoder remains unresolved. Starting with
-the independent horizontal movement slice does not change either limitation.
+The merged baseline is not full original Build/Duke3D parity. Floating-point
+collision, missing wall-aligned sprite collision, incomplete moving-sector
+carry/pusher behavior, a player-local fall-damage random seed, the absent
+toilet-specific transporter interaction, incomplete landing/death
+audio/palette/animation, unmatched camera/eye-height traces and DMO cadence
+remain follow-up gaps. The ladder profile is a NeoBuild extension.
 
 ## Dependency order at a glance
 
@@ -125,9 +121,9 @@ Renderer groundwork and matched capture tooling can proceed in parallel with CON
 - Each known discrepancy has a reference, reproduction steps and a named subsystem.
 - The parity audit links to the test/capture proving any item marked as tested.
 
-## Priority 1 — Fix DMO generation compatibility and edition/resource correctness (deferred during player-physics work)
+## Priority 1 — Fix DMO generation compatibility and edition/resource correctness (resumed after player physics)
 
-**Deferred implementation task while the user-directed player-physics workstream is active.**
+**This is the next implementation task now that Parts 1A–1E are merged.**
 
 The supplied shareware data **does include** `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO`. The current engine codec does not yet demonstrate compatibility with these early shareware demos. This is a genuine compatibility gap, not a missing-asset issue.
 
@@ -221,17 +217,28 @@ Build this on top of the CON runtime and a stable world-state model. Avoid expan
 
 ### 3A. Player physics and movement
 
-Reference behavior includes the original player movement/collision and view paths. Audit the current `Duke3DPlayerController.cpp` and the Build collision/sector APIs.
+The initial source-referenced movement baseline is implemented and merged in
+Parts 1A–1E. Do not restart this as a broad rewrite. Continue only with narrow,
+evidence-driven follow-ups.
 
-Implement and test:
-- movement acceleration, friction, running and walking;
-- jump, fall, gravity, collision and step-up behavior;
-- crouch, swimming, water transitions and ladders;
-- sector/wall collision, slopes, elevators and moving-sector interactions;
-- player height, eye position, horizon, camera tilt and view effects;
-- damage, knockback, death, respawn and player-state transitions.
+Remaining work:
+- replace the floating-point wall-distance/circle movement approximation with
+  original-compatible fixed-point Build collision behavior where required;
+- implement wall-aligned sprite collision and complete moving-sector,
+  elevator, operator and pusher carry behavior;
+- connect fall damage to the shared engine random stream without changing the
+  ordering of other original random consumers;
+- add the original toilet interaction before implementing its
+  `transporter_hold` timing; do not apply that timing to every teleporter;
+- finish landing/death audio, palette and animation feedback;
+- reconcile the DMO input bridge with the live 30 Hz movement clock;
+- compare player eye-height, camera and movement traces against a matched
+  original executable capture. Keep the custom ladder extension clearly
+  separate from Atomic v1.5 parity.
 
-Use controlled input traces and reference positions/timing. Constants that merely look right are not acceptance evidence.
+Each follow-up must name a source/reference behavior, a reproducible input
+trace and a regression assertion. The current player save format is NeoBuild
+version 9; it is not an original Duke3D save format.
 
 ### 3B. Weapons, projectiles and inventory
 
@@ -392,7 +399,7 @@ Keep each PR narrow enough to review and test independently:
 | 1 | Parity harness and legacy shareware DMO compatibility | Three supplied 1.1 demos parse; old records and title-attract path are tested |
 | 2 | CON lexer/parser foundation | Original edition-matched CON files parse with diagnostics and coverage report |
 | 3 | CON runtime and original event execution | Stock script instructions/events used by the selected edition execute correctly |
-| 4 | Player physics and weapon simulation | Reference traces for movement, firing, damage and inventory pass |
+| 4 | Weapons and inventory simulation | Reference traces for firing, damage, ammo, inventory and weapon state pass |
 | 5 | World interactions and progression | Doors, switches, moving sectors, secrets and exits match reference scenarios |
 | 6 | Actor and boss behavior | Individual stock actor/boss behaviors and state timing are implemented and tested |
 | 7 | Build renderer parity | Canonical matched scenes pass review and regression checks |
@@ -404,49 +411,42 @@ The PR numbering is a planning sequence, not a requirement to wait for one entir
 
 ## Immediate task card for the next coding agent
 
-**Current task: finish and validate Part 1E in draft PR #38** on
-`parity/duke3d-player-physics-05-fall-reactions`. The physics stack is
-strictly ordered: Part 1C PR #34 → Part 1D PR #37 → Part 1E PR #38. PR #38
-must not merge before #37, and #37 must not merge before #34.
+**Current task: implement the Duke3D 1.0/1.1 shareware DMO reader** in the
+engine-owned `BuildDemoSystem`. Player physics Parts 1A–1E are merged; do not
+start another broad movement rewrite while this file-format compatibility gap
+remains unresolved.
 
-1. Refresh the live heads and Actions status for all three PRs. Read
-   `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` before editing.
-2. Review the fall/landing path in `Duke3DPlayerController.cpp`, the
-   actor-floor-sprite check and the save version 9 reader/writer. The save
-   reader must continue accepting versions 7 and 8, with default Part 1D/1E
-   fields for older files.
-3. Run the focused gameplay and engine tests in GitHub Actions on each exact
-   head. No local build or CTest was run while preparing Parts 1D/1E; do not
-   state otherwise. Use the exact workflow logs to fix failures without
-   weakening source-backed assertions.
-4. Keep the merge order intact. After #34 merges, retarget #37 to `main` and
-   rerun its exact-head matrix. After #37 merges, retarget #38 to `main` and
-   rerun its exact-head matrix. Do not treat a parent's green CI as validation
-   of a child branch.
-5. Preserve the source boundary for random behavior: the LCG recurrence is
-   reproduced, but the current fall-damage seed is player-local, not the
-   original shared Build random stream. Do not claim bit-identical random call
-   ordering. A shared engine RNG needs a separate migration of all consumers
-   and save semantics.
-6. Do not apply `transporter_hold` to every configured teleporter. The
-   verified Atomic assignment is tied to the toilet interaction in
-   `SECTOR.C`, which has no matching implementation in this module. Landing
-   scream, damage/death audio and full palette/animation presentation also
-   remain incomplete.
-7. Keep DMO's 26 Hz input bridge separate until it is checked against the
-   30 Hz live physics cadence. Do not claim original Duke3D save compatibility;
-   version 9 is NeoBuild's format and reads versions 7/8.
-8. Update this handoff, the physics work log, parity audit, port status,
-   progress, project memory, conversation archive, README and index after
-   significant changes.
+1. Refresh `main`, read the DMO notes in this roadmap and
+   `DUKE3D_DEMO_PARITY_2026-12-02.md`, then inspect the current
+   `BuildDemoSystem`, its tests and the Duke3D input bridge.
+2. Inspect the three supplied shareware demos (or the user's local data files).
+   Confirm the early 9-byte header: offset 4 is the episode index, not a
+   version byte. Confirm the old 10-byte per-player input record.
+3. Determine compression/delta blocks, player ordering, tic count semantics,
+   end-of-demo behavior and tic rate from source and actual file evidence.
+   Do not assume a flat record array or blindly reuse the newer 12-byte codec.
+4. Add a separate legacy decoder to the engine-owned demo service. Adapt each
+   decoded input field deliberately to the current game bridge and report any
+   action bit the simulation cannot yet represent.
+5. Test all three shareware demos, malformed/truncated inputs, block and record
+   boundaries, zero/empty cases when evidence says they are valid, and
+   end-of-stream handling.
+6. Validate title-attract playback with the actual shareware samples. Keep
+   playback parsing separate from a claim of deterministic original-Build
+   simulation; confirm the 26 Hz/30 Hz timing boundary.
+7. Inspect later DMO v27/v116 header/version handling against the exact source
+   version and a known-good fixture before changing existing codec behavior.
+8. Run focused tests and then the relevant platform matrix. Continue independent
+   work while CI runs, inspect exact-head failures and do not report a pass
+   before the jobs complete.
+9. Update the DMO parity note, this roadmap, `PROGRESS.md`, the parity audit,
+   project memory, conversation archive, README and index with the result.
 
-**Part 1E acceptance boundary:** fall-counter thresholds and landing damage,
-armor bypass, quick-kill above 62, hostile floor-sprite knockback at the
-source's size/Z thresholds, dead-player keyboard/DMO movement lock, respawn
-state reset, and random-state save/load have regression assertions. The
-shared random seed/call order, toilet-specific transporter hold, complete
-audio/palette/death animation and DMO parity remain open. No claim of full
-player, renderer or Build collision parity is made.
+**Player-physics boundary:** Parts 1A–1E are merged, but original Build collision
+arithmetic, complete moving-sector carry, shared RNG call order, toilet-specific
+transporter behavior, complete landing/death presentation and DMO timing remain
+unresolved. Preserve these as explicit follow-ups rather than expanding the
+scope of the DMO change.
 
 ## Current known code entry points
 
