@@ -12,13 +12,14 @@ The user requested that Duke3D parity work start with player physics and be
 split into small, reviewable parts. This is an explicit execution-order change
 from the older roadmap, which listed the early shareware DMO decoder first.
 
-**Current increment: Part 1D — special traversal.** Part 1A (horizontal
-momentum) and Part 1B (vertical movement/jump/landing) are merged into `main`.
-Part 1C remains open in draft PR #34 on
-`parity/duke3d-player-physics-03-collision-geometry`. Part 1D is implemented on
-`parity/duke3d-player-physics-04-special-traversal`, stacked on the Part 1C
-branch; its draft PR is created separately. These changes do not claim
-bit-exact Build collision or complete player parity.
+**Current increment: Part 1E — fall reactions and death movement lock.**
+Part 1A (horizontal momentum) and Part 1B (vertical movement/jump/landing) are
+merged into `main`. Part 1C remains open as draft PR #34. Part 1D is open as
+stacked draft PR #37, and Part 1E is open as stacked draft PR #38 on
+`parity/duke3d-player-physics-05-fall-reactions`. The dependency order is
+#34 → #37 → #38. Keep every child draft until its parent merges and its own
+exact-head CI passes. This work does not claim bit-exact Build collision or
+complete player parity.
 
 ## Behavioral reference
 
@@ -138,26 +139,36 @@ prove parity against the original executable.
 
 ## Known gaps deliberately left for later parts
 
-1. **Part 1D — special traversal:** underwater vertical movement, water entry
-   and exit, ladders, jetpack and crouch/standing transitions.
-2. **Part 1E — player reactions:** knockback, fall damage/quick-kill thresholds,
-   hard-landing feedback, transporter holds, damage movement locks, death and
-   respawn transitions.
-3. **Input/demo integration:** `ApplyDmoInput` still follows its prior direct
-   displacement path and has not been converted to this momentum model.
-   Original DMO recording/playback input semantics must be handled in a
-   separate bounded change.
-4. **Edition configuration:** friction and other physics constants must come
+1. **Shared random ordering:** Part 1E uses the Atomic `krand` LCG recurrence,
+   but stores a player-local seed because NeoBuild does not yet expose the
+   original shared engine random stream. Other game random calls therefore do
+   not advance this seed, so fall damage is not bit-identical to Atomic.
+2. **Original interaction locks:** the verified `transporter_hold` assignment
+   is started by the toilet interaction in `SECTOR.C`. There is no matching
+   toilet interaction in the current module. Do not apply this timer to every
+   configured sector teleporter. Locks for fist, access, knee and tripbomb
+   actions also need their corresponding source-backed actions.
+3. **Damage/death presentation:** Part 1E implements the fall-damage amount,
+   quick-kill sprite hiding and dead-player input lock. It does not yet play
+   the source scream at falling-counter 38, reproduce the complete landing,
+   pain and quick-kill audio/palette effects, or reproduce all death animation
+   details.
+4. **Input/demo integration:** `ApplyDmoInput` still has a separate 26 Hz
+   direct-displacement bridge; it has a dead-player guard but is not converted
+   to the live 30 Hz momentum/vertical simulation. Original DMO recording and
+   playback semantics need their own parity pass.
+5. **Edition configuration:** friction and other physics constants must come
    from the edition-matched CON/runtime data rather than remaining Atomic
    v1.5 constants.
-5. **Exact Build collision:** current engine collision is not bit-exact with
+6. **Exact Build collision:** current engine collision is not bit-exact with
    original Build fixed-point `clipmove`/`pushmove`; integer arithmetic,
    wall-aligned sprite shapes, and complete moving-sector pusher/carry behavior
-   still need their own work. Part 1C now recognizes floor-aligned bridges and
+   still need their own work. Part 1C recognizes floor-aligned bridges and
    near-surface shallow water but does not make the collision solver identical.
-6. **Other movement modifiers:** the original applies additional friction
-   while shrunk and has a grounded knee-weapon special case in its crouch
-   friction branch. These remain for a later player-effects/weapon slice.
+7. **Other movement modifiers:** original shrink friction and grounded
+   knee-weapon movement behavior still need to be connected to their actual
+   gameplay effects. The custom ladder behavior remains a NeoBuild extension,
+   not a source-backed Atomic ladder implementation.
 
 Do not fill these gaps with arbitrary tuning values or fake behavior. Record
 the reference, implement one behavior, and add a regression test for each
@@ -165,15 +176,16 @@ part.
 
 ## Handoff for the next agent
 
-Start by checking the live PR heads and CI. Part 1A and Part 1B are merged.
-Part 1C is being implemented on
-`parity/duke3d-player-physics-03-collision-geometry`; refresh its exact branch
-head and inspect the current player/engine collision tests before continuing.
-After Part 1C is validated, the next physics increment is Part 1D (special
-traversal). Update this work log,
-`doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md`,
-`doc/PROGRESS.md`, `doc/INDEX.md` and `src/Games/Duke3D/PORT_STATUS.md`
-after each significant change.
+Start by checking the live PR #34, #37 and #38 heads and exact-head
+CI. Parts 1A/1B are merged. The stack is Part 1C (#34) → Part 1D (#37) →
+Part 1E (#38); do not merge a child first. Part 1D uses save version 8 on its
+own branch. Part 1E advances that format to version 9, with backward readers
+for versions 7 and 8. No local build or CTest was run for Parts 1D or 1E.
+After the parent PRs merge, retarget the children in order and re-run CI on
+their resulting heads. Update this work log,
+`doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md`, `doc/PROGRESS.md`,
+`doc/INDEX.md`, the parity audit, project memory, conversation archive and
+`src/Games/Duke3D/PORT_STATUS.md` after each significant change.
 
 ## Part 1A validation correction — 2026-12-03
 
@@ -223,8 +235,8 @@ The engine's generated sine table still uses rounded floating-point sine
 values, not the original byte-for-byte integer table. The current player
 camera/eye-height coordinate contract is also not yet validated against a
 matched original executable capture. Near-surface shallow-water classification
-is now implemented in Part 1C; full underwater swimming and water transitions,
-ladder and jetpack vertical movement remain in Part 1D. `ApplyDmoInput` still applies its own per-demo-step movement
+is now implemented in Part 1C; native swimming, scuba, jetpack and crouch behavior are implemented in Part 1D.
+The separate 26 Hz `ApplyDmoInput` path still applies its own per-demo-step movement
 bridge rather than feeding vertical controls through the live 30 Hz input
 accumulator.
 
@@ -383,10 +395,12 @@ Source reference: Atomic v1.5 `source/PLAYER.C` at
 
 ### State and save compatibility
 
-Player state now records remaining air tics, partial drowning damage and the
-jetpack startup tic. The game save format is version 8. Version 7 saves remain
-readable; their new traversal fields start at their normal defaults. No
-original Duke3D save compatibility is claimed.
+The Part 1D branch records remaining air tics, partial drowning damage and
+the jetpack startup tic in save format version 8. Part 1E adds the fall-damage
+random seed and advances the current stacked branch to version 9. Version 9
+continues to read version 7 and version 8 files; fields not present in older
+files receive their defaults. This is NeoBuild's save format and is not
+compatible with the original Duke3D save format.
 
 ### Regression coverage
 
@@ -417,3 +431,82 @@ state validation. The Atomic source also has a `transporter_hold` timer used
 by its toilet interaction; there is no equivalent toilet interaction in the
 current module, so do not trigger that timer for ordinary configured
 teleporters without matching the original world behavior.
+
+
+## Part 1E — fall reactions, knockback and death movement lock
+
+Branch: `parity/duke3d-player-physics-05-fall-reactions`
+Draft PR: [#38](https://github.com/RiceEaterWithMice/NeoBuild/pull/38)
+Parent: Part 1D PR #37, which is itself stacked on Part 1C PR #34.
+Source reference: Atomic v1.5 `source/PLAYER.C` and `source/SECTOR.C` at
+`commercial-game-sources/duke_nukem_3d@e75bb067c0d3eba8f716b7781a5c5b6ec93cc2d4`.
+
+### Implemented behavior
+
+- The falling counter increases only when downward velocity is greater than
+  2400, and remains capped at 255. Part 1B supplies the original 80-unit
+  per-tic gravity and 6144-unit maximum fall speed.
+- Landing damage is applied on the predicted contact tic when the falling
+  counter is greater than 9. The amount is
+  `falling_counter - (TRAND & 3)`, and fall damage bypasses armor.
+- A falling counter greater than 62 triggers quick-kill and hides the player
+  sprite. The player is placed at the floor limit for the death transition.
+- Floor-sprite knockback follows the original conditional path: the Z-range
+  floor hit must be a living configured actor, its sprite `xrepeat` must be
+  greater than 24, and the player's sprite Z must be within 84 BUILD units of
+  the enemy sprite Z. The impulse uses the original 2048-angle sine-table
+  direction and the `sintable << 4` magnitude.
+- Dead players no longer move through keyboard input, normal fixed tics or the
+  DMO input bridge. The player sprite remains hidden after quick-kill until
+  respawn.
+- Respawn clears the fall counter, hard-landing lock and movement velocities,
+  restores health/armor, resets timed traversal state and makes a quick-killed
+  player sprite visible again. The game flow still owns life consumption and
+  map reload.
+
+### Random-state boundary
+
+The Atomic `krand` recurrence is reproduced as
+`seed = seed * 1664525 + 221297`, and the high 16 bits provide the value used
+by `TRAND & 3`. NeoBuild currently has no original shared Build engine
+`randomseed` service; this work stores a player-local seed in player state.
+The random step is therefore deterministic and saveable, but it does not
+reproduce the original game's shared call ordering. Do not describe this as
+bit-identical fall-damage randomness. A later engine-level shared RNG should
+replace the isolated state once its consumers and save semantics are migrated.
+
+### Save compatibility
+
+The current stacked branch uses NeoBuild save format version 9. It appends the
+fall-damage seed after the Part 1D traversal fields. The reader accepts
+versions 7, 8 and 9. Version 7 has neither Part 1D nor Part 1E fields; version
+8 has Part 1D fields but no fall-damage seed. Older fields use their default
+values. No original Duke3D save compatibility is claimed.
+
+### Regression coverage
+
+`TestPlayerFallReactions` exercises the ten-tic fall-damage threshold and
+damage range, armor bypass, quick-kill above 62, sprite hiding, keyboard and
+DMO dead-player movement locks, direct respawn visibility/state restoration,
+and the floor-sprite `xrepeat > 24` knockback boundary. The existing
+save/load test now verifies that the fall-damage random state survives.
+
+### Deliberately not implemented
+
+- The Atomic `transporter_hold` timer is assigned by the toilet interaction
+  path in `SECTOR.C` (29×2 tics); it is not a universal teleporter lock.
+  NeoBuild has no matching original toilet interaction yet, so it is not
+  attached to ordinary `DUKE3D.TRAVERSAL` portals.
+- The original scream at falling-counter 38, hard-landing/quick-kill sound
+  effects and complete pain/death palette/animation responses are not present
+  in the current sound and presentation integration.
+- Source movement locks for fist, access, knee and tripbomb actions need those
+  matching game actions before their original lock timing can be implemented.
+
+### Validation
+
+No local build or CTest was run for Part 1E. GitHub Actions must pass on this
+exact PR head for the supported Windows, Linux, macOS and BSD matrix. The
+branch is a draft stacked on PR #37; neither #37 nor #34 CI validates this
+head. No matched-runtime capture against original Atomic has been performed.
+
