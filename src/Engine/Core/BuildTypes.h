@@ -1,6 +1,6 @@
 /**
  * @file BuildTypes.h
- * @brief Defines the map, camera, sprite and geometry types shared across the engine.
+ * @brief Defines BUILD map geometry, camera, viewport, ART tile and overlay data structures.
  */
 #pragma once
 
@@ -19,8 +19,9 @@ inline constexpr std::size_t BuildMaxTiles = 6144;
 inline constexpr std::size_t BuildMaxSpritesOnScreen = 1024;
 
 /**
- * @brief Stores the build vector2 data used by this part of NeoBuild.
+ * @brief Stores an x/y coordinate used by BUILD map geometry and editor tools.
  */
+
 struct BuildVector2
 {
     double x = 0.0;
@@ -28,8 +29,9 @@ struct BuildVector2
 };
 
 /**
- * @brief Stores the build vector3 data used by this part of NeoBuild.
+ * @brief Stores an x/y/z position or direction used by cameras, sprites and collision queries.
  */
+
 struct BuildVector3
 {
     double x = 0.0;
@@ -38,8 +40,9 @@ struct BuildVector3
 };
 
 /**
- * @brief Stores the build sector data used by this part of NeoBuild.
+ * @brief Stores one BUILD sector's wall range, floor and ceiling heights, textures, shades and tags.
  */
+
 struct BuildSector
 {
     std::uint32_t firstWall = 0;
@@ -68,8 +71,9 @@ struct BuildSector
 };
 
 /**
- * @brief Stores the build wall data used by this part of NeoBuild.
+ * @brief Stores one BUILD wall's vertex, portal links, texture settings and map tags.
  */
+
 struct BuildWall
 {
     std::int32_t x = 0;
@@ -92,8 +96,9 @@ struct BuildWall
 };
 
 /**
- * @brief Stores the build sprite data used by this part of NeoBuild.
+ * @brief Stores a map sprite's position, sector, tile, movement, ownership and drawing settings.
  */
+
 struct BuildSprite
 {
     BuildVector3 position;
@@ -121,8 +126,9 @@ struct BuildSprite
 };
 
 /**
- * @brief Stores the build tile data used by this part of NeoBuild.
+ * @brief Stores an ART tile's dimensions, animation flags and indexed pixel data.
  */
+
 struct BuildTile
 {
     std::uint32_t width = 0;
@@ -132,8 +138,9 @@ struct BuildTile
 };
 
 /**
- * @brief Stores the build camera data used by this part of NeoBuild.
+ * @brief Stores the camera position, viewing angle, horizon, sector and clip settings.
  */
+
 struct BuildCamera
 {
     BuildVector3 position;
@@ -147,8 +154,9 @@ struct BuildCamera
 };
 
 /**
- * @brief Stores the build viewport data used by this part of NeoBuild.
+ * @brief Stores the pixel rectangle and aspect ratio used for rendering.
  */
+
 struct BuildViewport
 {
     std::uint32_t width = 640;
@@ -159,10 +167,10 @@ struct BuildViewport
     std::uint32_t y = 0;
 };
 
-
 /**
- * @brief Lists the values used for build overlay type.
+ * @brief Identifies the type of queued overlay command: line, text, tile or indexed image.
  */
+
 enum class BuildOverlayType : std::uint8_t
 {
     Line,
@@ -172,8 +180,9 @@ enum class BuildOverlayType : std::uint8_t
 };
 
 /**
- * @brief Stores the build overlay vertex data used by this part of NeoBuild.
+ * @brief Stores a screen position and texture coordinate for an overlay vertex.
  */
+
 struct BuildOverlayVertex
 {
     float x = 0.0f;
@@ -183,8 +192,9 @@ struct BuildOverlayVertex
 };
 
 /**
- * @brief Stores the build overlay command data used by this part of NeoBuild.
+ * @brief Stores the geometry, palette and drawing settings for one queued overlay item.
  */
+
 struct BuildOverlayCommand
 {
     BuildOverlayType type = BuildOverlayType::Line;
@@ -209,8 +219,9 @@ struct BuildOverlayCommand
 };
 
 /**
- * @brief Stores the build automap options data used by this part of NeoBuild.
+ * @brief Controls the automap position, zoom, rotation, grid and visibility options.
  */
+
 struct BuildAutomapOptions
 {
     float x = 0.0f;
@@ -230,8 +241,9 @@ struct BuildAutomapOptions
 };
 
 /**
- * @brief Stores the build art tile info data used by this part of NeoBuild.
+ * @brief Stores ART tile dimensions, animation information and the archive location of its pixel data.
  */
+
 struct BuildArtTileInfo
 {
     std::uint16_t width = 0;

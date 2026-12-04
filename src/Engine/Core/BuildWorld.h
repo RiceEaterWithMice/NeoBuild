@@ -1,6 +1,6 @@
 /**
  * @file BuildWorld.h
- * @brief Stores map data and shared state used to draw and update the world.
+ * @brief Defines the shared map, palette, asset metadata, camera and viewport state.
  */
 #pragma once
 
@@ -14,19 +14,22 @@
 #include <vector>
 
 /**
- * @brief Stores map data and shared state used to draw and update the world.
+ * @brief Owns the current BUILD map and the palette, resource, camera and viewport data shared by engine systems.
  */
+
 class BUILD_ENGINE_API BuildWorld final
 {
 public:
     /**
-     * @brief Restores this object to its starting state.
+     * @brief Clears the map and restores the shared world data to its initial state.
      */
+
     void Reset();
     /**
-     * @brief Checks whether the current data can be used.
+     * @brief Checks that the world has consistent map data and a usable camera sector.
      * @return true when the condition is met; otherwise false.
      */
+
     bool IsValid() const noexcept;
 
     std::vector<BuildSector> sectors;

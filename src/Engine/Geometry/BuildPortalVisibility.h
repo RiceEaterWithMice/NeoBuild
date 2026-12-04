@@ -1,6 +1,6 @@
 /**
  * @file BuildPortalVisibility.h
- * @brief Finds the walls and sectors visible from the current camera.
+ * @brief Defines the sector traversal that finds walls visible from a camera.
  */
 #pragma once
 
@@ -16,8 +16,9 @@
 #include <vector>
 
 /**
- * @brief Stores the build portal interval data used by this part of NeoBuild.
+ * @brief Stores a horizontal screen interval that remains visible through a sector portal.
  */
+
 struct BuildPortalInterval
 {
     std::int32_t top = 0;
@@ -25,16 +26,18 @@ struct BuildPortalInterval
 };
 
 /**
- * @brief Stores the build portal column data used by this part of NeoBuild.
+ * @brief Stores the visible intervals for one column of the rendered view.
  */
+
 struct BuildPortalColumn
 {
     std::vector<BuildPortalInterval> intervals;
 };
 
 /**
- * @brief Stores the build portal sector state data used by this part of NeoBuild.
+ * @brief Tracks whether a sector has been visited and which wall spans remain visible.
  */
+
 struct BuildPortalSectorState
 {
     bool visible = false;
@@ -42,8 +45,9 @@ struct BuildPortalSectorState
 };
 
 /**
- * @brief Stores the build portal scissor data used by this part of NeoBuild.
+ * @brief Stores the screen rectangle used to clip drawing to a visible sector region.
  */
+
 struct BuildPortalScissor
 {
     std::int32_t x = 0;
@@ -56,77 +60,44 @@ struct BuildPortalScissor
 // disjoint vertical intervals, so overlapping entrances do not accidentally
 // widen a portal into the space between two openings.
 /**
- * @brief Finds the walls and sectors visible from the current camera.
+ * @brief Traverses connected sectors from the camera and records the visible wall spans and clip rectangles.
  */
+
 class BUILD_ENGINE_API BuildPortalVisibility final : public BuildModule
 {
 public:
     /**
-     * @brief Sets up this object and connects it to the services it needs.
-     * @param imports The imports value used by this operation.
+     * @brief Connects portal visibility to the world geometry used by the renderer.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool Initialize(const BuildEngineImports &imports) override;
     /**
-     * @brief Releases this object's resources and clears its active state.
+     * @brief Releases the visibility buffers and cached portal traversal data.
      */
+
     void Shutdown() noexcept override;
 
     /**
-     * @brief Handles scan for this object.
+     * @brief Finds the sectors and wall spans visible from the supplied camera.
      * @param camera Camera state to read or update.
-     * @param viewport The viewport value used by this operation.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool Scan(const BuildCamera &camera, const BuildViewport &viewport);
     // Makes every map sector available to editor rendering without portal culling.
     /**
-     * @brief Handles scan all for this object.
-     * @param viewport The viewport value used by this operation.
+     * @brief Builds visibility data for every sector so the editor can draw the whole map.
      * @return true when the operation succeeds; otherwise false.
      */
+
     bool ScanAll(const BuildViewport &viewport);
-    /**
-     * @brief Returns the current sector states.
-     * @return Reference to the current sector states.
-     */
     const std::vector<BuildPortalSectorState> &GetSectorStates() const noexcept;
-    /**
-     * @brief Returns the current sector state.
-     * @param sector Map sector used by this query.
-     * @return Pointer to the requested object, or nullptr when unavailable.
-     */
     const BuildPortalSectorState *GetSectorState(std::size_t sector) const noexcept;
-    /**
-     * @brief Returns the current scissor rectangles.
-     * @param sector Map sector used by this query.
-     * @return Reference to the current scissor rectangles.
-     */
     const std::vector<BuildPortalScissor> &GetScissorRectangles(std::size_t sector) const noexcept;
 
 private:
-    /**
-     * @brief Handles add interval for this object.
-     * @param column The column value used by this operation.
-     * @param interval The interval value used by this operation.
-     * @return true when the operation succeeds; otherwise false.
-     */
     static bool AddInterval(BuildPortalColumn &column, BuildPortalInterval interval);
-    /**
-     * @brief Handles project portal for this object.
-     * @param sector Map sector used by this query.
-     * @param wall Wall being checked or updated.
-     * @param camera Camera state to read or update.
-     * @param viewport The viewport value used by this operation.
-     * @param nearPlane The near plane value used by this operation.
-     * @param x0 The x0 value used by this operation.
-     * @param x1 The x1 value used by this operation.
-     * @param currentCeiling The current ceiling value used by this operation.
-     * @param currentFloor The current floor value used by this operation.
-     * @param nextCeiling The next ceiling value used by this operation.
-     * @param nextFloor The next floor value used by this operation.
-     * @return true when the operation succeeds; otherwise false.
-     */
     bool ProjectPortal(std::size_t sector, const BuildWall &wall,
                        const BuildCamera &camera, const BuildViewport &viewport,
                        double nearPlane, std::int32_t &x0, std::int32_t &x1,
@@ -134,16 +105,7 @@ private:
                        std::array<double, 4> &currentFloor,
                        std::array<double, 4> &nextCeiling,
                        std::array<double, 4> &nextFloor) const;
-    /**
-     * @brief Checks whether portal close to camera is true.
-     * @param wall Wall being checked or updated.
-     * @param camera Camera state to read or update.
-     * @return true when the condition is met; otherwise false.
-     */
     bool IsPortalCloseToCamera(const BuildWall &wall, const BuildCamera &camera) const noexcept;
-    /**
-     * @brief Handles build scissor rectangles for this object.
-     */
     void BuildScissorRectangles();
 
     std::vector<BuildPortalSectorState> sectorStates_;
