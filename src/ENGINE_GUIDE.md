@@ -142,6 +142,7 @@ The host can adjust a mirror after registration with `SetEnabled`, `SetReflectiv
 ## Remaining limitations — do not assume bit-exact BUILD parity
 
 The repository-wide engine/game distinction and current parity assessment are maintained in [../doc/PARITY_STATUS.md](../doc/PARITY_STATUS.md). This guide describes engine implementation details; it does not grade Duke3D or KenBuild game behavior.
+The limitation rows below apply to shared engine services only. They do not certify any individual game module.
 
 
 This is a substantial functional migration, not a claim that every pixel and fixed-point edge case matches the original game engine.

@@ -7,6 +7,7 @@ game data is not included. See `LICENSING.md` before changing the reference
 boundary or planning a commercial release.
 
 > This is a detailed implementation inventory, not the repository's overall parity scorecard. Use [PARITY_STATUS.md](../../../doc/PARITY_STATUS.md) for the current distinction between shared engine parity and Duke3D game-level parity.
+> The items in this file describe Duke3D behavior built on those services; they do not score the shared engine itself.
 
 ## Implemented
 
