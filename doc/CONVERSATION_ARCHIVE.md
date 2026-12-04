@@ -359,7 +359,7 @@ The work began on a new branch stacked on the then-current PR #22 head:
 
 The current branch includes an initial parental password/menu/wall-filter implementation, attempted FluidSynth CI repairs for macOS ARM64 and Linux ARM32, and manifest API-version reversions. It is not validated and must not be merged.
 
-The user then interrupted to explicitly request that the current work be pushed and all memory recorded in doc/ before continuing. The implementation notes, exact commit list, CI job IDs and symptoms, source references, discovered code defects, DMO documentation/code discrepancy, and continuation checklist are preserved in doc/DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md. This file is the primary continuation handoff for the follow-up.
+The user then interrupted to explicitly request that the current work be pushed and all memory recorded in doc/ before continuing. The implementation notes, exact commit list, CI job IDs and symptoms, source references, discovered code defects, DMO documentation/code discrepancy, and continuation checklist are preserved in doc/GAME_MODULE_PARITY.md. This file is the primary continuation handoff for the follow-up.
 
 Do not treat the old DMO parity note as proof of implementation. The inspected Duke3DReplaySystem.cpp writes custom D3RP replay data; the current branch tree/search did not reveal the claimed engine-owned BuildDemoSystem. The supplied sample DMO files have version byte 0, while the v1.5 Atomic source uses BYTEVERSION == 116; sample provenance needs to be identified. Original ANIMLIB.C/H was inspected for the bounds-checked ANM decoder design, but registered/Atomic LOGO.ANM decoding remains unimplemented.
 
@@ -455,7 +455,7 @@ The implementation adds fixed-tic horizontal movement state to
 `Duke3DTraversalSystem`, and extends gameplay tests for movement, friction,
 focus loss, diagonal input, Run behavior, native water tags and render-rate
 independence. The work log is
-`doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md`.
+`doc/GAME_MODULE_PARITY.md`.
 
 **Validation was pending** when this entry was written. CI runs had started for
 the PR head; no build/test pass or full parity claim should be assumed. The
@@ -716,7 +716,7 @@ movement; collision classification, portal/step/slope movement and wall
 sliding; native underwater motion, scuba/oxygen/drowning, jetpack and crouch;
 and fall damage/quick-kill, hostile floor-sprite knockback, dead-player
 movement locks and respawn cleanup. The work log,
-`doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md`, is the detailed source and test
+`doc/GAME_MODULE_PARITY.md`, is the detailed source and test
 record.
 
 The merge order was respected, but CI evidence must not be overstated. PR #34's

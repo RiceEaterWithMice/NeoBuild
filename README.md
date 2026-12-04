@@ -23,7 +23,7 @@ NeoBuild is a cross-platform C++17 engine project built around a modernized BUIL
 - **Typed service access:** engine and game imports/exports are object-pointer interfaces. Game modules do not own the host window or renderer backend.
 - **No legacy BUILD global shim:** the implementation does not preserve the old `BUILD.H` global API or add a compatibility wrapper layer.
 
-Read the [engine architecture](src/ARCHITECTURE.md) and the [engine/runtime developer guide](src/ENGINE_GUIDE.md) for the detailed ownership model, subsystem inventory and current implementation limits.
+Read [ENGINE_ARCHITECTURE.md](doc/ENGINE_ARCHITECTURE.md) for ownership and module boundaries. The engine and game compatibility assessments are kept separately in ENGINE_PARITY.md and GAME_MODULE_PARITY.md.
 
 ## Engine capabilities
 
@@ -36,18 +36,13 @@ The engine foundation includes:
 - Engine-owned input, timing, audio, console/debug overlay and native single-player DMO service interfaces.
 - A map editor and a separate game-module SDK.
 
-This list describes engine facilities, not a claim that the renderer or every game module reproduces the original BUILD engine's exact behavior. The [engine guide](src/ENGINE_GUIDE.md) records important renderer, collision, voxel, audio and networking limitations.
+This list describes available engine facilities, not original-BUILD compatibility. See ENGINE_PARITY.md for renderer, collision, voxel, audio and networking limits.
 
-## Parity status: engine and games are separate
+## Parity status
 
-NeoBuild has two independent parity questions:
+Parity is tracked in two separate documents. [Engine parity](doc/ENGINE_PARITY.md) covers the shared BuildEngine runtime and host services against BUILD. [Game-module parity](doc/GAME_MODULE_PARITY.md) covers Duke3D, KenBuild and the sample module against their original games.
 
-- **Engine level:** how closely the shared runtime reproduces the original BUILD engine. The current project is a modular BUILD-style engine foundation, not a bit-exact BUILD replacement.
-- **Game level:** how closely a game module reproduces its original game. Duke3D and KenBuild are incomplete ports; Duke3D is not 1:1 with shareware 1.1, registered 1.3D or Atomic 1.5.
-
-Build success, module startup, a playable map and passing synthetic tests are not proof of original-engine or original-game compatibility.
-
-See [Parity status and implementation roadmap](doc/PARITY_STATUS.md) for the separate engine and game scorecards, known gaps, next priorities and acceptance rules. This is the single authoritative parity summary for the repository.
+Build success, module startup, a playable map and synthetic tests are engineering checks, not proof of original-engine or original-game compatibility.
 
 ## Build requirements
 
@@ -138,10 +133,11 @@ See [Duke3D licensing notes](src/Games/Duke3D/LICENSING.md), [the engine license
 
 ## Documentation map
 
-- [Parity status and implementation roadmap](doc/PARITY_STATUS.md) — the single authoritative engine-level and game-level parity summary.
-- [Documentation index](doc/INDEX.md) — links to technical references, work logs and project history.
-- [Engine architecture](src/ARCHITECTURE.md) and [engine developer guide](src/ENGINE_GUIDE.md) — engine ownership, implementation and technical limits.
-- [Duke3D module guide](src/Games/Duke3D/README.md) and [Duke3D implementation details](src/Games/Duke3D/PORT_STATUS.md) — game-module behavior, configuration and subsystem notes.
-- [KenBuild module guide](src/Games/KenBuild/README.md) — the KenBuild module.
-- [Game module template](src/Examples/GameModuleTemplate/README.md) — starting point for an external game DLL.
-- [Build performance notes](doc/BUILD_PERFORMANCE.md) — CI timing, precompiled headers and compiler-cache findings.
+- [Engine parity](doc/ENGINE_PARITY.md) — shared BUILD engine compatibility.
+- [Game-module parity](doc/GAME_MODULE_PARITY.md) — Duke3D and KenBuild compatibility.
+- [Engine architecture](doc/ENGINE_ARCHITECTURE.md) — ownership, lifecycle and module boundaries.
+- [Documentation index](doc/INDEX.md) — focused technical references and project memory.
+- [Duke3D module guide](src/Games/Duke3D/README.md) — build, setup, controls and configuration.
+- [KenBuild module guide](src/Games/KenBuild/README.md) — build, setup and controls.
+- [Game module template](src/Examples/GameModuleTemplate/README.md) — starting point for another game DLL.
+- [Build performance](doc/BUILD_PERFORMANCE.md) — CI timing, precompiled headers and compiler-cache findings.

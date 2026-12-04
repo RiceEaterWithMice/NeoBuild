@@ -1,9 +1,9 @@
 # NeoBuild — agent instructions
 
 NeoBuild is a cross-platform C++17 BUILD-derived engine runtime with a
-separately loaded host executable and game modules. The Duke3D module uses
-BuildGameSDK and its current feature status is recorded in
-`src/Games/Duke3D/PORT_STATUS.md`.
+separately loaded host executable and game modules. Shared engine parity is
+recorded in doc/ENGINE_PARITY.md; Duke3D and KenBuild module parity is recorded
+in doc/GAME_MODULE_PARITY.md.
 
 The original Duke3D source archive has been consulted as a behavioral
 reference. This project is not clean-room development; do not claim formal
@@ -15,11 +15,12 @@ copyrighted.
 
 ## Read before working
 
-Read `doc/INDEX.md`, `doc/PROGRESS.md` and, for Duke3D work,
-`doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md` before editing. Then read
-the parity audit and the focused subsystem notes relevant to the task.
-Historical notes can contain stale branch and CI snapshots; refresh GitHub
-state and the current source tree before relying on them.
+Read README.md and doc/INDEX.md before editing. Read doc/ENGINE_PARITY.md
+for engine work and doc/GAME_MODULE_PARITY.md for game-module work. Then read
+the focused technical reference relevant to the task. PROGRESS.md and the
+conversation archive are historical records, not live parity status.
+Refresh GitHub state and the current source tree before relying on old
+branch, PR or CI details.
 
 ## Build
 
@@ -56,7 +57,7 @@ the current platform/architecture matrix.
 - `src/Games/Duke3D/` — independently implemented Duke3D module.
 - `src/Games/KenBuild/` — KenBuild module.
 - `src/ThirdParty/` — vendored dependencies and their notices.
-- `doc/` — architecture decisions, parity roadmap, implementation progress
+- `doc/` — architecture decisions, game-module parity document, implementation progress
   and handoff notes.
 
 ## CI and diagnostics
@@ -81,7 +82,7 @@ workflow regenerates them. Do not add `[skip ci]` to code changes.
 - Preserve third-party license notices and update port/licensing documentation
   when code boundaries or dependencies change.
 - Do not claim 1:1 parity unless the edition-wide acceptance criteria in
-  `doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md` have been met.
+  `doc/GAME_MODULE_PARITY.md` have been met.
 
 ## Pull request workflow
 

@@ -15,14 +15,16 @@ making licensing or distribution claims.
 
 ## Read before working
 
-1. Read `doc/INDEX.md` and the current handoff in `doc/PROGRESS.md`.
-2. Read `doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md` before Duke3D work.
-3. Read `doc/DUKE3D_PARITY_AUDIT.md` and the relevant subsystem notes.
-4. Check the live branch, open PRs, CI state and source tree. Documentation
-   snapshots are historical and may be stale.
+1. Read the repository README and doc/INDEX.md.
+2. Read doc/ENGINE_PARITY.md for shared engine work.
+3. Read doc/GAME_MODULE_PARITY.md for Duke3D/KenBuild module work.
+4. Read the technical reference for the subsystem being changed.
+5. Refresh the live branch, source tree, PR and CI state before relying on
+   previous progress notes.
 
-The roadmap defines the dependency order, acceptance criteria and immediate
-Duke3D next task. Keep it current when significant work changes priorities.
+There are exactly two parity status documents. Update the relevant one when
+an engine or game-module behavior changes. PROGRESS.md is historical work
+history, not a third status ledger.
 
 ## Build layout
 
@@ -92,7 +94,7 @@ Never point VS Code at the old `duke3dx.exe` layout.
 - Add regression tests for behavior, malformed external data and failure
   paths. A successful build is not evidence of runtime or original-game
   parity.
-- Update `doc/PROGRESS.md`, the subsystem notes and the parity roadmap with
+- Update the relevant engine/game parity document, technical subsystem notes and `doc/PROGRESS.md` with
   implementation status, exact test evidence and remaining limitations.
 - Keep changes focused and reviewable. Do not mix drive-by formatting with
   functional changes.

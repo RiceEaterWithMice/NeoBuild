@@ -1,6 +1,6 @@
 # Project memory and developer handoff
 
-> This file preserves long-term architecture decisions and contributor preferences. It is not a live parity or CI status report. Use [PARITY_STATUS.md](PARITY_STATUS.md) for the current engine-level and game-level assessment, and refresh GitHub for current branches and workflow results.
+> This file preserves long-term architecture decisions and contributor preferences. It is not a live parity or CI status report. Use [ENGINE_PARITY.md](ENGINE_PARITY.md) for shared runtime status and [GAME_MODULE_PARITY.md](GAME_MODULE_PARITY.md) for game-module status, and refresh GitHub for current branches and workflow results.
 
 This document preserves project-related working memory through the 2026-12-03 NeoBuild session. It is intended to prevent repeated discovery and to help future work preserve established architectural and coding decisions.
 
@@ -212,8 +212,8 @@ unresolved, deferred task.
 - Build/CI validation was still running at this update. No test pass is claimed.
 
 The detailed source notes and next-agent instructions are in
-`doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md`; the live handoff is in
-`doc/PROGRESS.md` and `doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md`.
+`doc/GAME_MODULE_PARITY.md`; the live handoff is in
+`doc/PROGRESS.md` and `doc/GAME_MODULE_PARITY.md`.
 
 
 ### Part 1A CI correction — 2026-12-03

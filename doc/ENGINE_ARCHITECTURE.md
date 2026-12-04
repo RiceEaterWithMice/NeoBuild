@@ -1,4 +1,6 @@
-# Architecture
+# Engine architecture
+
+> This document explains structure and ownership. The engine compatibility scorecard is in [ENGINE_PARITY.md](ENGINE_PARITY.md); game-specific behavior is in [GAME_MODULE_PARITY.md](GAME_MODULE_PARITY.md).
 
 ## Ownership model
 

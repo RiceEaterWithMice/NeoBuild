@@ -68,14 +68,11 @@ for the status bar, number graphics, inventory icons and weapon view. The
 original ART files are not included; place data you are allowed to use in the
 game's Data folder.
 
-Horizontal ground movement is being brought closer to the original player
-physics in staged changes. The first increment uses 30 Hz horizontal momentum,
-walking/running thrust and friction rather than stopping as soon as a key is
-released. Native sector lotag 2 is recognized as underwater for the movement
-friction rules. This is not full movement parity: vertical motion, collision response,
-slopes, water, ladders, knockback and native DMO movement still have gaps. See
-[`doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md`](../../../doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md)
-for the current work and remaining parts.
+Player physics Parts 1A–1E are merged. They cover horizontal momentum,
+jump/fall, collision and traversal, swimming/scuba/jetpack/crouch, fall
+reactions, knockback and death/respawn handling. This is still partial
+PLAYER.C parity; see [GAME_MODULE_PARITY.md](../../../doc/GAME_MODULE_PARITY.md)
+for the remaining differences.
 
 ## Gameplay event scripts
 
@@ -128,8 +125,8 @@ Use `DUKE3D.INTERACTIONS`, `DUKE3D.WORLD`, `DUKE3D.OBJECTS` and
 commercial assets are still supplied separately by the user.
 
 This is an early, independently written gameplay foundation, not a complete
-or compatibility-tested Duke3D port. Read [`PORT_STATUS.md`](PORT_STATUS.md)
-for implemented systems and missing work. No original game source, scripts or
+or compatibility-tested Duke3D port. Read [GAME_MODULE_PARITY.md](../../../doc/GAME_MODULE_PARITY.md)
+for the current module status and missing work. No original game source, scripts or
 content are included. See [`Data/README.md`](Data/README.md) and
 [`LICENSING.md`](LICENSING.md) before distributing builds.
 
@@ -158,7 +155,7 @@ not game snapshots. Playback is adapted to NeoBuild's current simulation and
 is not guaranteed to be deterministic with the original Build engine. The
 current engine codec does not yet decode the early 1.0/1.1 shareware DMO layout
 used by the supplied `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO`; see
-`doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md` for the next compatibility
+ENGINE_PARITY.md and GAME_MODULE_PARITY.md for the next compatibility
 task. The `duke3d_content_check` executable checks a data directory and map
 before a game session is started.
 

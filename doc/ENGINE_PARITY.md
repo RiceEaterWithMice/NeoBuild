@@ -1,0 +1,61 @@
+# Engine parity
+
+Last updated: 2026-12-04
+
+## Scope
+
+This document scores only the shared BuildEngine runtime and host services against the original BUILD engine. It does not score Duke3D, KenBuild or another game's rules. Game-specific behavior belongs in GAME_MODULE_PARITY.md.
+
+**Overall status: substantial BUILD-style engine foundation; not 1:1 BUILD parity.**
+
+NeoBuild deliberately replaces the old global BUILD.H API with owned C++ objects, a host executable and loadable game modules. Some components port BUILD concepts; others are new implementations where the supplied source had stubs or where the project chose a modern interface.
+
+## Engine architecture
+
+- BuildEngineRuntime owns the world and shared systems.
+- BuildEngine is the host. It owns the application loop, native window/context, OS event pump, input translation, frame timing and presentation.
+- BuildGameSDK exposes a restricted C++ API. Game modules receive engine service objects through typed imports and do not own the host window or GL context.
+- BuildGameModule loads a game DLL/shared library through the versioned BuildGame_GetAPI entry point and checks the SDK API version.
+- Engine services include filesystem/GRP access, compression, maps, ART/assets, palette, geometry/collision, visibility, renderer interfaces, view commands, sprites, audio/music, timers, cache, networking, ANM and DMO.
+- The OpenGL 3.3 core renderer is optional. SDL2 is the window/input integration. Headless configurations are supported for tests and platform builds.
+
+This architecture is intentionally not a drop-in replacement for the original global BUILD API or executable ABI.
+
+## Engine subsystem status
+
+| Area | Current implementation | Status against original BUILD |
+|---|---|---|
+| Host and module boundary | Standalone host, shared runtime, versioned game SDK, typed imports/exports, explicit module lifetime | **Implemented project architecture.** This is a new modular architecture, not original BUILD ABI compatibility. |
+| World and data ownership | Per-engine BuildWorld, fixed-width map records, owned sprites and subsystem objects | **Implemented foundation.** Original global arrays and linked-list index semantics are intentionally not retained. |
+| Filesystem and GRP | Loose files, GRP mount/unmount, directory parsing, case-normalized lookup, mount priority and archive reads | **Implemented subset.** Full legacy file-handle/API compatibility is not a goal. |
+| Compression | Bounded BUILD LZW decode, 16 KiB record framing and delta-record streams; raw-form block writing | **Partial.** The writer does not generate dictionary-compressed LZW output; corpus-wide edge compatibility is not established. |
+| Maps, ART and palettes | BUILD v7 map load/save, ART v1 tiles/metadata/animation, palette/shade/translucency tables, lookup remaps and brightness rebuilding | **Implemented subset; corpus verification remains.** Map loads are validated and transactional. All six supplied KenBuild maps were reported to round-trip byte-identically. |
+| Geometry and collision | Sector/wall queries, slopes, cansee, hitscan, clipmove/pushmove-style movement, Z range and sprite collision | **Partial; not bit-exact.** NeoBuild uses floating-point geometry and swept-radius approximations rather than original fixed-point clipping arithmetic. |
+| Portal visibility and renderer | OpenGL 3.3 core sector surfaces, wall bands, masked walls, sprites, parallax, portal scissor spans and overlays | **Partial; not bit-exact.** The visibility scanner is a new per-column interval solver, not the original BUILD VSP/most-buffer/wall-bunch renderer. Texture mapping, cstat/clipping edge cases and output need reference comparisons. |
+| 2D view and automap | Queued bitmap text, rotated tiles, clipped lines, automap geometry and BMP screenshot readback | **Partial.** Classic scaling, font, clipping and viewport edge behavior still need comparison. |
+| Audio service | WAV/VOC decoding, software voices, per-voice gain/pan/pitch/loop/priority, 3D panning and reverb; Standard MIDI through required FluidSynth | **Implemented service; original mixer parity unverified.** Exact MultiVoc mixing, pitch quantization and audible output have not been compared end to end. |
+| ANM service | Bounded LPF/ANIM decoder and indexed-image playback for the 320x200 Duke3D profile | **Implemented supported profile; real-asset verification outstanding.** Tests use synthetic files; commercial LOGO.ANM is not included. Game-specific decisions remain in the game module. |
+| DMO service | Engine-owned single-player DMO recording/playback, bounded records and compression; the custom .D3D replay was removed | **Partial.** The newer v27/v116 paths are implemented, but the early Duke3D 1.0/1.1 shareware DMO layout is not supported. Input playback is not deterministic original-Build simulation. |
+| Networking | Reliable UDP header, CRC-16, sequence/ack tracking, batching, retransmission, ordered receive and timeouts | **Partial; interoperability unverified.** Local loopback passes; an original BUILD peer, packet loss, NAT and full multiplayer sessions are not validated. |
+| Cache and timer | Owned byte LRU cache; monotonic clock and callback scheduler | **Modern replacements.** They do not preserve the old cache pointer/lock allocator or global timer ABI. |
+| Mirrors and voxels | New planar mirror render pass; KVX parser, mesh builder and OpenGL drawing | **New/partial features, not a full port.** The supplied voxel load/draw functions were stubs. KVX face orientation/scaling and real-GPU output need reference assets and hardware validation. |
+| Platform support | Windows, Linux, macOS and BSD workflows across selected x86/x64/ARM targets | **Build support, not parity.** Some jobs are headless or emulated; CI does not prove every physical device/driver path. |
+
+## What passing tests proves
+
+The repository's tests cover the implemented service contracts: GRP/filesystem, compression records, ART, palette/tables, map validation/round trips, geometry/collision cases, timer/cache behavior, audio decoding/mixing, networking loopback, mirror/voxel ownership, ANM synthetic fixtures and DMO synthetic fixtures.
+
+Those are useful regression gates. They do not prove pixel-identical rendering, exact fixed-point collision, original sound synthesis, original peer interoperability or every corner case in the original BUILD implementation.
+
+A successful build, CTest run or game-module smoke test is engineering validation, not an original-engine parity result. A game module loading a map does not prove engine or game parity.
+
+## Remaining engine work
+
+1. Add reference fixtures and matched captures for canonical BUILD maps: portals, slopes, masked walls, sprites, cstat combinations, palette effects, mirrors and voxel assets.
+2. Compare collision traces against the original fixed-point routines; document exact supported behavior and resolve important deviations.
+3. Add the early Duke3D 1.0/1.1 DMO reader to the engine-owned BuildDemoSystem. The supplied old demos use a 9-byte header (byte 4 is the episode index) and 10-byte input records. Verify compression, record ordering and tic rate from the actual samples before implementing assumptions.
+4. Verify later DMO v27/v116 layouts against known-good original fixtures; current generated tests are not external golden fixtures.
+5. Compare audio mixer/pitch/output behavior and networking against original references where that compatibility is required.
+6. Validate SDL2/OpenGL paths with real supported operating systems, drivers and GPUs; keep headless/emulated CI results labelled as such.
+
+Do not move Duke3D-specific sound IDs, menu rules, actor logic or player rules into the engine to make the game scorecard look better. The engine provides services; the game module decides how to use them.
