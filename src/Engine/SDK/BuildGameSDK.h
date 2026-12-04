@@ -1,3 +1,7 @@
+/**
+ * @file BuildGameSDK.h
+ * @brief Collects the public headers and types used to build a game module.
+ */
 #pragma once
 
 // Convenience include for game-module developers. These are engine-owned
