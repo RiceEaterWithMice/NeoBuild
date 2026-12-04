@@ -1,3 +1,7 @@
+/**
+ * @file BuildSurfaceTextureMapping.h
+ * @brief Calculates texture coordinates for map surfaces.
+ */
 #pragma once
 
 #include <Core/BuildWorld.h>
@@ -7,6 +11,9 @@
 #include <cstdint>
 #include <utility>
 
+/**
+ * @brief Stores the build surface texture coordinate data used by this part of NeoBuild.
+ */
 struct BuildSurfaceTextureCoordinate
 {
     double u = 0.0;
@@ -15,9 +22,23 @@ struct BuildSurfaceTextureCoordinate
 
 // Converts BUILD sector surface settings into the texture coordinates used by
 // the renderer. The flags affect texture orientation, not the sector geometry.
+/**
+ * @brief Calculates texture coordinates for map surfaces.
+ */
 class BuildSurfaceTextureMapping final
 {
 public:
+    /**
+     * @brief Handles map for this object.
+     * @param world Map and world data used by this operation.
+     * @param sector Map sector used by this query.
+     * @param ceiling The ceiling value used by this operation.
+     * @param worldX The world x value used by this operation.
+     * @param worldY The world y value used by this operation.
+     * @param textureWidth The texture width value used by this operation.
+     * @param textureHeight The texture height value used by this operation.
+     * @return The map value.
+     */
     static BuildSurfaceTextureCoordinate Map(
         const BuildWorld &world, const BuildSector &sector, bool ceiling,
         double worldX, double worldY, double textureWidth, double textureHeight) noexcept
