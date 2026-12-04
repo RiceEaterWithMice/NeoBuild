@@ -1,19 +1,281 @@
 #include "BuildConsole.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <cstdio>
 #include <exception>
+#include <iostream>
+#include <streambuf>
+#include <thread>
 #include <utility>
 
+#if (defined(__unix__) || defined(__APPLE__)) && !defined(BUILD_CONSOLE_USE_STREAM_TEE)
+#define BUILD_CONSOLE_FD_CAPTURE 1
+#include <fcntl.h>
+#include <poll.h>
+#include <unistd.h>
+#endif
+
+// Splits written text into lines and hands each complete line to the console.
+// The partial last line is kept until its newline arrives.
+class BuildConsoleLineSplitter
+{
+public:
+    BuildConsoleLineSplitter(BuildConsole &console, bool errorStream)
+        : console_(console), errorStream_(errorStream) {}
+
+    void Append(const char *data, std::size_t size)
+    {
+        for (std::size_t i = 0; i < size; ++i)
+        {
+            const char c = data[i];
+            if (c == '\n') Emit();
+            else if (c != '\r') pending_.push_back(c);
+            // A runaway line without a newline is cut so memory stays bounded.
+            if (pending_.size() >= MaximumLineBytes) Emit();
+        }
+    }
+
+    void Flush()
+    {
+        if (!pending_.empty()) Emit();
+    }
+
+private:
+    static constexpr std::size_t MaximumLineBytes = 2048;
+
+    void Emit()
+    {
+        console_.AddLog(BuildConsole::ClassifyText(pending_, errorStream_), pending_);
+        pending_.clear();
+    }
+
+    BuildConsole &console_;
+    bool errorStream_;
+    std::string pending_;
+};
+
+#if defined(BUILD_CONSOLE_FD_CAPTURE)
+// Redirects a file descriptor into a pipe and forwards everything read from it
+// both to the console and to the descriptor's original destination.
+class BuildConsoleDescriptorCapture
+{
+public:
+    BuildConsoleDescriptorCapture(BuildConsole &console, int descriptor, std::FILE *stream, bool errorStream)
+        : descriptor_(descriptor), stream_(stream), splitter_(console, errorStream) {}
+
+    ~BuildConsoleDescriptorCapture() { Stop(); }
+
+    bool Start()
+    {
+        int pipeEnds[2] = { -1, -1 };
+        std::fflush(stream_);
+        saved_ = ::dup(descriptor_);
+        if (saved_ < 0) return false;
+        if (::pipe(pipeEnds) != 0)
+        {
+            ::close(saved_);
+            saved_ = -1;
+            return false;
+        }
+        ::fcntl(pipeEnds[0], F_SETFD, FD_CLOEXEC);
+        ::fcntl(pipeEnds[1], F_SETFD, FD_CLOEXEC);
+        if (::dup2(pipeEnds[1], descriptor_) < 0)
+        {
+            ::close(pipeEnds[0]);
+            ::close(pipeEnds[1]);
+            ::close(saved_);
+            saved_ = -1;
+            return false;
+        }
+        ::close(pipeEnds[1]);
+        read_ = pipeEnds[0];
+        // stdout becomes a pipe and would turn fully buffered, which delays
+        // lines in the console; keep it line buffered.
+        if (stream_ == stdout) std::setvbuf(stdout, nullptr, _IOLBF, 0);
+        thread_ = std::thread([this] { Pump(); });
+        return true;
+    }
+
+    void Stop() noexcept
+    {
+        if (saved_ < 0) return;
+        std::fflush(stream_);
+        // Restoring the descriptor closes the last writer of the pipe.
+        ::dup2(saved_, descriptor_);
+        stop_.store(true);
+        if (thread_.joinable()) thread_.join();
+        splitter_.Flush();
+        ::close(read_);
+        ::close(saved_);
+        read_ = -1;
+        saved_ = -1;
+    }
+
+private:
+    void Pump()
+    {
+        char buffer[4096];
+        while (true)
+        {
+            pollfd entry{ read_, POLLIN, 0 };
+            const int ready = ::poll(&entry, 1, 50);
+            if (ready > 0)
+            {
+                const ssize_t count = ::read(read_, buffer, sizeof(buffer));
+                if (count > 0)
+                {
+                    Forward(buffer, static_cast<std::size_t>(count));
+                    splitter_.Append(buffer, static_cast<std::size_t>(count));
+                    continue;
+                }
+                if (count == 0) break;
+            }
+            else if (ready == 0 && stop_.load())
+            {
+                break;
+            }
+        }
+    }
+
+    void Forward(const char *data, std::size_t size)
+    {
+        while (size > 0)
+        {
+            const ssize_t written = ::write(saved_, data, size);
+            if (written <= 0) return;
+            data += written;
+            size -= static_cast<std::size_t>(written);
+        }
+    }
+
+    int descriptor_;
+    std::FILE *stream_;
+    int saved_ = -1;
+    int read_ = -1;
+    std::atomic<bool> stop_{ false };
+    std::thread thread_;
+    BuildConsoleLineSplitter splitter_;
+};
+#endif
+
+// Replaces the buffer of a C++ stream so text written to it is also logged.
+class BuildConsoleStreamTee final : public std::streambuf
+{
+public:
+    BuildConsoleStreamTee(BuildConsole &console, std::ostream &stream, bool errorStream)
+        : stream_(stream), original_(stream.rdbuf()), splitter_(console, errorStream)
+    {
+        stream_.rdbuf(this);
+    }
+
+    ~BuildConsoleStreamTee() override
+    {
+        stream_.rdbuf(original_);
+        splitter_.Flush();
+    }
+
+protected:
+    int_type overflow(int_type character) override
+    {
+        if (traits_type::eq_int_type(character, traits_type::eof())) return traits_type::not_eof(character);
+        const char c = traits_type::to_char_type(character);
+        std::lock_guard<std::mutex> lock(mutex_);
+        splitter_.Append(&c, 1);
+        return original_->sputc(c) == traits_type::eof() ? traits_type::eof() : character;
+    }
+
+    std::streamsize xsputn(const char *data, std::streamsize count) override
+    {
+        if (count <= 0) return 0;
+        std::lock_guard<std::mutex> lock(mutex_);
+        splitter_.Append(data, static_cast<std::size_t>(count));
+        return original_->sputn(data, count);
+    }
+
+    int sync() override { return original_->pubsync(); }
+
+private:
+    std::ostream &stream_;
+    std::streambuf *original_;
+    std::mutex mutex_;
+    BuildConsoleLineSplitter splitter_;
+};
+
+struct BuildConsole::StreamCapture
+{
+#if defined(BUILD_CONSOLE_FD_CAPTURE)
+    std::unique_ptr<BuildConsoleDescriptorCapture> standardOutput;
+    std::unique_ptr<BuildConsoleDescriptorCapture> standardError;
+#else
+    std::unique_ptr<BuildConsoleStreamTee> standardOutput;
+    std::unique_ptr<BuildConsoleStreamTee> standardError;
+#endif
+};
+
+BuildConsole::BuildConsole() = default;
+
+BuildConsole::~BuildConsole()
+{
+    ReleaseStandardStreams();
+}
 
 void BuildConsole::Shutdown() noexcept
 {
+    ReleaseStandardStreams();
     {
         std::lock_guard<std::mutex> lock(mutex_);
         commands_.clear();
-        logLines_.clear();
+        logEntries_.clear();
+        ++logRevision_;
     }
     BuildModule::Shutdown();
+}
+
+bool BuildConsole::CaptureStandardStreams()
+{
+    if (capture_) return true;
+    auto capture = std::make_unique<StreamCapture>();
+#if defined(BUILD_CONSOLE_FD_CAPTURE)
+    capture->standardOutput = std::make_unique<BuildConsoleDescriptorCapture>(*this, STDOUT_FILENO, stdout, false);
+    capture->standardError = std::make_unique<BuildConsoleDescriptorCapture>(*this, STDERR_FILENO, stderr, true);
+    if (!capture->standardOutput->Start() || !capture->standardError->Start()) return false;
+#else
+    capture->standardOutput = std::make_unique<BuildConsoleStreamTee>(*this, std::cout, false);
+    capture->standardError = std::make_unique<BuildConsoleStreamTee>(*this, std::cerr, true);
+#endif
+    capture_ = std::move(capture);
+    return true;
+}
+
+void BuildConsole::ReleaseStandardStreams() noexcept
+{
+    if (!capture_) return;
+    // Streams are restored in reverse order of capture.
+    capture_->standardError.reset();
+    capture_->standardOutput.reset();
+    capture_.reset();
+}
+
+bool BuildConsole::IsCapturingStandardStreams() const noexcept
+{
+    return capture_ != nullptr;
+}
+
+BuildConsoleSeverity BuildConsole::ClassifyText(std::string_view text, bool fromErrorStream)
+{
+    std::string lower(text);
+    std::transform(lower.begin(), lower.end(), lower.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    const auto contains = [&lower](std::string_view needle) { return lower.find(needle) != std::string::npos; };
+
+    if (contains("error") || contains("failed") || contains("fatal") || contains("could not") ||
+        contains("cannot") || contains("can't") || contains("unable to") || contains("exception"))
+        return BuildConsoleSeverity::Error;
+    if (contains("warning") || contains("warn:") || contains("deprecated"))
+        return BuildConsoleSeverity::Warning;
+    return fromErrorStream ? BuildConsoleSeverity::Warning : BuildConsoleSeverity::Info;
 }
 
 std::string BuildConsole::NormalizeName(std::string_view name)
@@ -110,13 +372,13 @@ bool BuildConsole::UnregisterCommand(std::string_view name)
 bool BuildConsole::ExecuteLine(std::string_view line)
 {
     if (line.empty()) return true;
-    AddLog(std::string("] ") + std::string(line));
+    AddLog(BuildConsoleSeverity::Command, std::string("] ") + std::string(line));
 
     Arguments arguments;
     std::string error;
     if (!Tokenize(line, arguments, error))
     {
-        AddLog("Error: " + error);
+        AddLog(BuildConsoleSeverity::Error, "Error: " + error);
         return false;
     }
     if (arguments.empty()) return true;
@@ -137,7 +399,7 @@ bool BuildConsole::ExecuteLine(std::string_view line)
 
     if (!callback)
     {
-        AddLog("Unknown command: " + arguments.front());
+        AddLog(BuildConsoleSeverity::Error, "Unknown command: " + arguments.front());
         return false;
     }
 
@@ -148,12 +410,12 @@ bool BuildConsole::ExecuteLine(std::string_view line)
     }
     catch (const std::exception &exception)
     {
-        AddLog(std::string("Command failed: ") + exception.what());
+        AddLog(BuildConsoleSeverity::Error, std::string("Command failed: ") + exception.what());
         return false;
     }
     catch (...)
     {
-        AddLog("Command failed with an unknown error");
+        AddLog(BuildConsoleSeverity::Error, "Command failed with an unknown error");
         return false;
     }
     return true;
@@ -161,23 +423,45 @@ bool BuildConsole::ExecuteLine(std::string_view line)
 
 void BuildConsole::AddLog(std::string_view message)
 {
+    AddLog(ClassifyText(message), message);
+}
+
+void BuildConsole::AddLog(BuildConsoleSeverity severity, std::string_view message)
+{
     std::lock_guard<std::mutex> lock(mutex_);
-    logLines_.emplace_back(message);
-    if (logLines_.size() > maximumLogLines_)
-        logLines_.erase(logLines_.begin(), logLines_.begin() +
-                        static_cast<std::ptrdiff_t>(logLines_.size() - maximumLogLines_));
+    logEntries_.push_back({ severity, std::string(message) });
+    if (logEntries_.size() > maximumLogLines_)
+        logEntries_.erase(logEntries_.begin(), logEntries_.begin() +
+                          static_cast<std::ptrdiff_t>(logEntries_.size() - maximumLogLines_));
+    ++logRevision_;
 }
 
 void BuildConsole::ClearLog()
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    logLines_.clear();
+    logEntries_.clear();
+    ++logRevision_;
 }
 
 std::vector<std::string> BuildConsole::GetLogLines() const
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    return logLines_;
+    std::vector<std::string> lines;
+    lines.reserve(logEntries_.size());
+    for (const BuildConsoleEntry &entry : logEntries_) lines.push_back(entry.text);
+    return lines;
+}
+
+std::vector<BuildConsoleEntry> BuildConsole::GetLogEntries() const
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return logEntries_;
+}
+
+std::uint64_t BuildConsole::GetLogRevision() const noexcept
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return logRevision_;
 }
 
 std::vector<BuildConsoleCommand> BuildConsole::GetCommands() const

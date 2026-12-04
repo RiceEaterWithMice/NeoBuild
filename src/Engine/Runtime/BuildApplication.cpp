@@ -80,6 +80,10 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
 
     const BuildEngineExports &exports = engine_.GetExports();
 
+    // Started early so audio, window and module start-up messages are included.
+    if (options.captureStandardStreams && !windowOptions.headless && exports.console)
+        exports.console->CaptureStandardStreams();
+
     // Real music needs a sound font; headless runs stay silent and skip the search.
     if (exports.audio && !windowOptions.headless && options.enableAudio)
     {
