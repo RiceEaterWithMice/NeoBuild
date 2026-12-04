@@ -102,6 +102,18 @@ completion, skipping, missing-resource failure and stop/reset behavior.
 Duke3D registered/Atomic module smoke tests exercise the startup path with
 synthetic files only.
 
+## Recording-based visual validation
+
+Use [the video evidence analysis workflow](VIDEO_ANALYSIS_WORKFLOW.md) primarily
+to showcase the recorded startup progression: Nuke logo -> 3D Realms ->
+title-card intro. Its annotated replay and timestamped storyboard make the
+handoffs and any blank, corrupted or repeated frames easy to review. The
+secondary technical output can help locate suspicious timestamps or audio
+events. Extracted PNGs are decoded video frames, not the original ANM
+image/palette data. Exact parity still requires testing with user-owned
+registered/Atomic game data and comparing the engine output with the original
+executable under matched conditions.
+
 ## Known limits
 
 The repository does not contain the commercial Duke3D LOGO.ANM file.

@@ -1,0 +1,195 @@
+name: analyze-video-evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_path:
+        description: Repository-relative video path (for example screenshots/intro anm.mp4)
+        required: true
+        default: screenshots/intro anm.mp4
+        type: string
+      sample_interval:
+        description: Uniform frame sampling interval in seconds
+        required: true
+        default: '0.5'
+        type: string
+      scene_threshold:
+        description: FFmpeg scene-change threshold from 0.01 to 0.99
+        required: true
+        default: '0.12'
+        type: string
+      max_sample_frames:
+        description: Maximum uniform samples per video
+        required: true
+        default: '240'
+        type: string
+      showcase_interval:
+        description: Seconds between frames in the visual sequence storyboard (0.05 to 2)
+        required: true
+        default: '0.25'
+        type: string
+      showcase_title:
+        description: Label shown on the intro replay and storyboard
+        required: true
+        default: 'Nuke logo -> 3D Realms -> title card intro'
+        type: string
+      max_showcase_frames:
+        description: Maximum frames in the visual sequence storyboard
+        required: true
+        default: '160'
+        type: string
+  pull_request:
+    paths:
+      - '.github/scripts/analyze_video.py'
+      - '.github/workflows/analyze-video-evidence.yml'
+      - 'screenshots/**/*.avi'
+      - 'screenshots/**/*.m4v'
+      - 'screenshots/**/*.mkv'
+      - 'screenshots/**/*.mov'
+      - 'screenshots/**/*.mp4'
+      - 'screenshots/**/*.mpeg'
+      - 'screenshots/**/*.mpg'
+      - 'screenshots/**/*.webm'
+      - 'screenshots/**/*.wmv'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: analyze-video-evidence-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: analyze submitted video evidence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: install FFmpeg and image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python -m pip install --disable-pip-version-check Pillow==11.3.0
+
+      - name: validate analyzer with a synthetic video
+        run: |
+          python -m py_compile .github/scripts/analyze_video.py
+          ffmpeg -hide_banner -loglevel error \
+            -f lavfi -i testsrc2=size=320x200:rate=12:duration=2.5 \
+            -f lavfi -i sine=frequency=880:sample_rate=16000:duration=2.5 \
+            -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac -y .video-analysis-smoke.mp4
+          python .github/scripts/analyze_video.py \
+            --video .video-analysis-smoke.mp4 \
+            --interval 0.5 --scene-threshold 0.08 --max-frames 12 \
+            --output .video-analysis-smoke-output
+          test -n "$(find .video-analysis-smoke-output -name report.md -type f -print -quit)"
+          test -n "$(find .video-analysis-smoke-output -name sequence_preview.mp4 -type f -print -quit)"
+          test -n "$(find .video-analysis-smoke-output -name sequence_storyboard.jpg -type f -print -quit)"
+          test -n "$(find .video-analysis-smoke-output -name frame_metrics.csv -type f -print -quit)"
+          test -n "$(find .video-analysis-smoke-output -name audio_levels.csv -type f -print -quit)"
+          rm -f .video-analysis-smoke.mp4
+          rm -rf .video-analysis-smoke-output
+
+      - name: analyze selected video
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VIDEO_PATH: ${{ inputs.video_path }}
+          SAMPLE_INTERVAL: ${{ inputs.sample_interval }}
+          SCENE_THRESHOLD: ${{ inputs.scene_threshold }}
+          MAX_SAMPLE_FRAMES: ${{ inputs.max_sample_frames }}
+          SHOWCASE_INTERVAL: ${{ inputs.showcase_interval }}
+          SHOWCASE_TITLE: ${{ inputs.showcase_title }}
+          MAX_SHOWCASE_FRAMES: ${{ inputs.max_showcase_frames }}
+        run: |
+          python .github/scripts/analyze_video.py \
+            --video "$VIDEO_PATH" \
+            --interval "$SAMPLE_INTERVAL" \
+            --scene-threshold "$SCENE_THRESHOLD" \
+            --max-frames "$MAX_SAMPLE_FRAMES" \
+            --showcase-interval "$SHOWCASE_INTERVAL" \
+            --max-showcase-frames "$MAX_SHOWCASE_FRAMES" \
+            --showcase-title "$SHOWCASE_TITLE" \
+            --output video-analysis
+
+      - name: analyze videos changed by this pull request
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          mapfile -d '' -t changed_files < <(
+            git diff --name-only -z --diff-filter=AMR "$BASE_SHA" "$HEAD_SHA" -- screenshots
+          )
+
+          analyzed=0
+          for video in "${changed_files[@]}"; do
+            lower_video="${video,,}"
+            case "$lower_video" in
+              *.avi|*.m4v|*.mkv|*.mov|*.mp4|*.mpeg|*.mpg|*.webm|*.wmv)
+                python .github/scripts/analyze_video.py \
+                  --video "$video" \
+                  --interval 0.5 \
+                  --scene-threshold 0.12 \
+                  --max-frames 240 \
+                  --showcase-interval 0.25 \
+                  --max-showcase-frames 160 \
+                  --showcase-title "Nuke logo -> 3D Realms -> title card intro" \
+                  --output video-analysis
+                analyzed=$((analyzed + 1))
+                ;;
+            esac
+          done
+
+          if [[ "$analyzed" -eq 0 ]] && git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- \
+              .github/scripts/analyze_video.py .github/workflows/analyze-video-evidence.yml | grep -q .; then
+            if [[ -f "screenshots/intro anm.mp4" ]]; then
+              echo "Analyzer changed; showcasing the repository's Atomic intro reference recording."
+              python .github/scripts/analyze_video.py \
+                --video "screenshots/intro anm.mp4" \
+                --interval 0.5 \
+                --scene-threshold 0.12 \
+                --max-frames 240 \
+                --showcase-interval 0.25 \
+                --max-showcase-frames 160 \
+                --showcase-title "Nuke logo -> 3D Realms -> title card intro" \
+                --output video-analysis
+              analyzed=$((analyzed + 1))
+            fi
+          fi
+
+          if [[ "$analyzed" -eq 0 ]]; then
+            echo "No added or modified supported video files or analyzer reference video were found."
+          fi
+
+      - name: add analysis reports to the workflow summary
+        if: always()
+        run: |
+          if [[ -d video-analysis ]]; then
+            while IFS= read -r report; do
+              echo "## $(basename "$(dirname "$report")")"
+              cat "$report"
+              echo
+            done < <(find video-analysis -name report.md -type f | sort)
+          else
+            echo "No video analysis report was produced." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: upload analysis bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-analysis-${{ github.run_id }}-${{ github.run_attempt }}
+          path: video-analysis/
+          if-no-files-found: warn
+          retention-days: 14

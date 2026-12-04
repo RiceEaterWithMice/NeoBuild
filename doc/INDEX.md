@@ -28,6 +28,7 @@ This directory contains NeoBuild's project memory, implementation progress, arch
 ## Engine and development documents
 
 - [ANM format and engine playback](ANM_FORMAT_AND_PLAYBACK.md) — bounded LPF/ANIM decoder, BuildAnmPlayer ownership, playback lifecycle, synthetic validation and remaining real-asset gaps.
+- [Video evidence analysis workflow](VIDEO_ANALYSIS_WORKFLOW.md) — repeatable frame extraction, scene-change contact sheets, visual metrics, audio timelines and GitHub Actions usage.
 - [Rendering investigation](RENDERING_INVESTIGATION.md) — screenshot observations, renderer findings, performance work and remaining gaps.
 - [Build performance](BUILD_PERFORMANCE.md) — CI timing baseline, shared gameplay targets, precompiled headers and compiler caches.
 - [Conversation archive](CONVERSATION_ARCHIVE.md) — chronological reconstruction of relevant decisions and user requests.

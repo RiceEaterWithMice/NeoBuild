@@ -1,6 +1,24 @@
 # Development progress and current handoff
 
+## PR #42 video showcase CI syntax regression — 2026-12-03
+
+- PR: https://github.com/RiceEaterWithMice/NeoBuild/pull/42
+- The first focused showcase workflow run failed in the synthetic-video validation step before analysis started.
+- The Python log identified a literal escaped newline (`\\n`) in the final `analyze(...)` call in `.github/scripts/analyze_video.py`, producing `SyntaxError: unexpected character after line continuation character`.
+- Replaced the literal escape with a real source line break. This is a syntax-only correction; showcase generation and analysis behavior are unchanged.
+- The corrected exact-head CI run must confirm Python compilation, synthetic replay/storyboard generation, and the real intro recording showcase before this workflow change is considered complete.
+
 Last updated: 2026-12-03
+
+## Video evidence showcase workflow
+
+- Added `.github/workflows/analyze-video-evidence.yml` and `.github/scripts/analyze_video.py` to turn runtime recordings into a reviewer-friendly visual exhibit.
+- The primary deliverables are an annotated, downscaled replay (`sequence_preview.mp4`) and a timestamped chronological storyboard (`sequence_storyboard.jpg`).
+- The Atomic intro showcase is explicitly labeled **Nuke logo -> 3D Realms -> title card intro**. The dense storyboard makes the progression and the exact handoff frames easy to inspect.
+- FFprobe metadata, scene-change captures, luminance/color measurements and audio-level timelines remain available as supporting evidence, but are secondary to the visual sequence.
+- GitHub Actions validates the full showcase pipeline against synthetic video/audio, automatically handles added/modified videos under `screenshots/`, and runs the existing `screenshots/intro anm.mp4` showcase whenever the analyzer/workflow itself changes.
+- The workflow is not yet a validation of the actual Atomic `LOGO.ANM` output; it packages and presents the supplied runtime recording for review.
+- See [VIDEO_ANALYSIS_WORKFLOW.md](VIDEO_ANALYSIS_WORKFLOW.md) for use and output details.
 
 ## PR #41 CI regression triage — 2026-12-03
 
