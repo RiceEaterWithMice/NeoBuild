@@ -490,8 +490,7 @@ void BuildOpenGLRenderer::DrawWallSpan(
     double referenceTop1, double referenceTop2,
     double referenceBottom1, double referenceBottom2)
 {
-    if ((bottom1 <= top1 && bottom2 <= top2) ||
-        false)
+    if (bottom1 <= top1 && bottom2 <= top2)
         return;
 
     const bool textured = tileIndex < BuildMaxTiles &&
