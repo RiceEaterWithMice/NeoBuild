@@ -19,7 +19,10 @@
 #include "../Gameplay/Duke3DMapEventSystem.h"
 #include "../Gameplay/Duke3DSoundBank.h"
 #include <Systems/BuildDemoSystem.h>
+#include <Assets/BuildAssetManager.h>
 #include <Core/BuildEngine.h>
+#include <Core/BuildGameInterfaces.h>
+#include <Core/BuildWorld.h>
 
 #include <cstdlib>
 #include <cmath>
@@ -39,6 +42,37 @@ static void Require(bool condition, const char *message)
     std::cerr << "FAILED: " << message << '\n';
     std::exit(EXIT_FAILURE);
 }
+
+class RecordingGameView final : public BuildGameView
+{
+public:
+    void SetCamera(const BuildCamera &camera) override { camera_ = camera; }
+    const BuildCamera &GetCamera() const noexcept override { return camera_; }
+
+    bool DrawLine(float, float, float, float, std::uint8_t, float) override
+    {
+        return true;
+    }
+
+    bool DrawText(float, float, std::string_view, std::uint8_t, bool) override
+    {
+        return true;
+    }
+
+    bool DrawRotatedTile(std::uint32_t tile, std::uint8_t, std::int8_t,
+                         float, float, float, float, float, bool, bool, bool) override
+    {
+        drawnTiles.push_back(tile);
+        return true;
+    }
+
+    bool DrawAutomap(const BuildAutomapOptions &) override { return true; }
+
+    std::vector<std::uint32_t> drawnTiles;
+
+private:
+    BuildCamera camera_;
+};
 
 static BuildGameImports MakeGameImports(const BuildEngineImports &engine)
 {
@@ -2174,6 +2208,54 @@ static void TestGameFlowAndMenu()
     menu.HandleInput(enter);
     Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Difficulty,
             "episode selection opens the skill menu");
+
+    // The second ORDERING tile is the mouse pad/strategy guide page. A skill
+    // screen must draw the menu panel and skill labels instead of that page.
+    BuildEngine menuRenderEngine;
+    BuildWorld menuRenderWorld;
+    BuildEngineImports menuRenderImports;
+    menuRenderImports.engine = &menuRenderEngine;
+    menuRenderImports.world = &menuRenderWorld;
+
+    BuildAssetManager menuRenderAssets;
+    Require(menuRenderAssets.Initialize(menuRenderImports),
+            "the skill-menu rendering fixture initializes its assets");
+    menuRenderWorld.tiles.resize(3300);
+    const auto addMenuTestTile = [&menuRenderWorld](std::size_t index)
+    {
+        BuildTile tile;
+        tile.width = 1;
+        tile.height = 1;
+        tile.pixels.push_back(0);
+        menuRenderWorld.tiles[index] = std::move(tile);
+    };
+    addMenuTestTile(2456);
+    addMenuTestTile(2457);
+    for (std::size_t index = 2929; index <= 3022; ++index)
+        addMenuTestTile(index);
+    for (std::size_t index = 3270; index < 3274; ++index)
+        addMenuTestTile(index);
+
+    RecordingGameView difficultyView;
+    Duke3DSettings renderSettings;
+    menu.Render(difficultyView, &menuRenderAssets, 640, 480, renderSettings);
+    const auto drewTile = [&difficultyView](std::uint32_t tile)
+    {
+        return std::find(difficultyView.drawnTiles.begin(),
+                         difficultyView.drawnTiles.end(), tile) !=
+               difficultyView.drawnTiles.end();
+    };
+    Require(drewTile(2456) && drewTile(2457),
+            "the skill menu draws its metal panel and heading bar");
+    Require(drewTile(2955),
+            "the skill menu draws the first difficulty label");
+    Require(std::none_of(difficultyView.drawnTiles.begin(),
+                         difficultyView.drawnTiles.end(),
+                         [](std::uint32_t tile)
+                         {
+                             return tile >= 3270 && tile < 3274;
+                         }),
+            "the skill menu does not draw How to Order artwork");
     menu.HandleInput(down);
     menu.ConsumeEvents();
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::StartNewGame &&

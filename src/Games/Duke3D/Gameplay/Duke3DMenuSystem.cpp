@@ -1103,14 +1103,6 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
             DrawMenuTile(view, assets, PlutoMenuTile, x(260.0f), y(36.0f),
                          scale, 0.0f, shade);
         }
-    } else if (screen_ == Screen::Difficulty)
-    {
-        // Original MENUES.C uses ORDERING plus the selected skill index as a
-        // full-screen background instead of drawing the metal menu panel.
-        DrawMenuTile(view, assets,
-                     OrderingFirstTile + static_cast<std::uint32_t>(selectedDifficulty_),
-                     centerX, y(100.0f), scale);
-        return;
     } else if (screen_ == Screen::LoadGame || screen_ == Screen::SaveGame ||
                !hasGame_)
     {
