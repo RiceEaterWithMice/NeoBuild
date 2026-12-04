@@ -684,6 +684,7 @@ static void TestPlayerFallReactions()
     Require(player.GetHardLandingCounter() > 0,
             "the original landing speed also starts the horizontal movement lock");
 
+    world.sectors[0].ceilingZ = -500000;
     const double quickFallStart = static_cast<double>(floorLimit - 400000);
     Require(player.TeleportTo({ 0.0, 0.0, quickFallStart }, 0, 0),
             "player starts a fall beyond the quick-kill threshold");
