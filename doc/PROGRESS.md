@@ -791,8 +791,8 @@ frames inside Duke3DGame. This increment moves the reusable animation
 subsystem into the engine:
 
 - BuildAnmAnimation remains in Engine/Resources as the bounded LPF/ANIM
-  decoder. It uses descriptor-table page offsets (rather than unreliable
-  duplicated per-page headers), joins explicitly continued records, supports
+  decoder. It uses the descriptor table to find pages and validates each repeated
+  per-page header, joins explicitly continued records, supports
   zero-byte held frames and decodes short/long RunSkipDump operations within
   the 64,000-pixel image.
 - The last record is excluded from normal playback only when both loop-delta
@@ -805,8 +805,8 @@ subsystem into the engine:
   plays the game-specific fly-by/bomb cues, and advances to the title flow.
 - Engine API is now 5; Game SDK API is now 7. The five bundled game manifests,
   including the KenBuild test manifest, are aligned to API 7.
-- Synthetic tests cover page metadata, non-ordered page mapping, continuation
-  records, held frames, loop deltas, short/long RunSkipDump operations,
+- Synthetic tests cover page metadata and repeated-header validation, non-ordered page mapping,
+  continuation records, held frames, loop deltas, short/long RunSkipDump operations,
   malformed page lengths, resource loading from GRP, playback, rendering,
   skip, finish and missing-resource failure.
 

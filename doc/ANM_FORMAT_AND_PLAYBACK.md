@@ -30,11 +30,12 @@ The decoder accepts the LPF/ANIM profile used by the Duke3D logo path:
   the declared table capacity; subsequent large pages are 64 KiB apart.
 - Exactly 256 descriptor slots, at most 256 pages and 65,535 logical records, with a 64 MiB input limit.
 
-The per-page 8-byte header copy is not trusted. The descriptor table defines
-the page's logical first record, record count, and payload byte count. Pages
-can be stored out of logical frame order. The continuation flags identify a
-record split across adjacent pages; the engine joins those fragments before
-interpreting the record header.
+The descriptor table defines each page's logical first record, record count,
+and payload byte count. Each physical page repeats that six-byte descriptor
+before its two-byte pad; the engine checks that copy against the table before
+reading the payload. Pages can be stored out of logical frame order. The
+continuation flags identify a record split across adjacent pages; the engine
+joins those fragments before interpreting the record header.
 
 ## Delta and playback rules
 
@@ -73,7 +74,7 @@ construct their ANM and GRP fixtures from synthetic bytes at test time.
 TestAnmAnimation checks:
 
 - Valid header, descriptor bounds and palette conversion.
-- Deliberately stale per-page header copies.
+- Matching page-header copies and rejection of mismatched copies.
 - Zero-length held frames and valid loop-delta handling.
 - Short/long RunSkipDump operations, including long skip/dump/run and zero-count
   65,536-byte run/dump sentinels.
