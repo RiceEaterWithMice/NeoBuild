@@ -1136,6 +1136,20 @@ static void TestSurfaceTextureMapping()
         BuildSurfaceTextureMapping::Map(world, sector, false, 30.0, 120.0, 64.0, 64.0);
     assert(std::abs(aligned.u - (100.0 / 1024.0)) < 1.0e-9);
     assert(std::abs(aligned.v - (20.0 / 1024.0)) < 1.0e-9);
+
+    sector.floorFlags = 64u | 2u;
+    sector.floorSlope = 4096;
+    const BuildSurfaceTextureCoordinate alignedSlope =
+        BuildSurfaceTextureMapping::Map(world, sector, false, 30.0, 120.0, 64.0, 64.0);
+    assert(std::abs(alignedSlope.u - (100.0 / 1024.0)) < 1.0e-9);
+    assert(std::abs(alignedSlope.v - (20.0 * std::sqrt(2.0) / 1024.0)) < 1.0e-9);
+
+    sector.floorFlags = 64u | 4u | 2u;
+    const BuildSurfaceTextureCoordinate alignedSwappedSlope =
+        BuildSurfaceTextureMapping::Map(world, sector, false, 30.0, 120.0, 64.0, 64.0);
+    assert(std::abs(alignedSwappedSlope.u -
+                    (-20.0 * std::sqrt(2.0) / 1024.0)) < 1.0e-9);
+    assert(std::abs(alignedSwappedSlope.v - (100.0 / 1024.0)) < 1.0e-9);
 }
 
 static void TestPortalVisibilityAndCollision(BuildEngine &engine)

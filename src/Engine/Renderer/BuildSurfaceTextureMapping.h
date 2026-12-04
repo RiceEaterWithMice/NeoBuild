@@ -29,6 +29,7 @@ public:
         const std::uint8_t yPanning = ceiling ? sector.ceilingYPan : sector.floorYPan;
         double u = worldX;
         double v = worldY;
+        bool relativeAligned = false;
 
         if ((flags & 64u) != 0 && sector.firstWall < world.walls.size())
         {
@@ -48,6 +49,7 @@ public:
                     u = relativeX * axisX + relativeY * axisY;
                     v = relativeY * axisX - relativeX * axisY;
                     flags ^= (originalFlags & 4u) != 0 ? 16u : 32u;
+                    relativeAligned = true;
                 }
             }
         }
@@ -58,6 +60,15 @@ public:
             u = -u;
         if ((flags & 32u) != 0)
             v = -v;
+        if (relativeAligned && (originalFlags & 2u) != 0)
+        {
+            const double slopeFactor = static_cast<double>(slope) / 4096.0;
+            const double alignedScale = std::sqrt(slopeFactor * slopeFactor + 1.0);
+            if ((originalFlags & 4u) != 0)
+                u *= alignedScale;
+            else
+                v *= alignedScale;
+        }
 
         double panU = static_cast<double>(xPanning) / 256.0;
         double panV = static_cast<double>(yPanning) / 256.0;
