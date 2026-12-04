@@ -505,7 +505,7 @@ save/load test now verifies that the fall-damage random state survives.
 
 ### Validation
 
-The first Part 1D and Part 1E BSD attempts also exposed a stale ccache PCH: the cache restored a Duke3D PCH built against an older `Duke3DPlayerState.h`. Part 1D now invalidates the FreeBSD ccache namespace and removes `pch_defines` sloppiness in `.github/workflows/ci-bsd.yml`. The Part 1E run that began before the parent workflow update still used the old BSD workflow and failed for the same reason; it does not validate the new cache fix. Part 1E must incorporate the updated Part 1D base and run a fresh exact-head matrix.
+The first Part 1D and Part 1E BSD attempts also exposed a stale ccache PCH: the cache restored a Duke3D PCH built against an older `Duke3DPlayerState.h`. Part 1D now invalidates the FreeBSD ccache namespace and removes `pch_defines` sloppiness in `.github/workflows/ci-bsd.yml`. The Part 1E run that began before the parent workflow update still used the old BSD workflow and failed for the same reason; it does not validate the new cache fix. Part 1E must incorporate the updated Part 1D base and run a fresh exact-head matrix. The Part 1E branch now includes the updated Part 1D workflow commit as a merge parent, and its next CI run must be checked against that merged head.
 
 No local build or CTest was run for Part 1E. GitHub Actions must pass on this
 exact PR head for the supported Windows, Linux, macOS and BSD matrix. The
