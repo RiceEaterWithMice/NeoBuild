@@ -94,7 +94,7 @@ same map, position, camera, resolution and palette.
 | `ACTORS.C` | Full enemy/boss AI, animation, attacks, damage and reactions | Configurable starter AI and simplified projectile/damage rules | Major gap |
 | `PLAYER.C` | Player physics, movement, weapons, inventory, damage and effects | Parts 1A–1E are merged: 30 Hz momentum and normal jump/fall; source-based ClipMove/PushMove parameters, shallow-water and sprite-bridge classification, portal/step/slope movement and wall sliding; native lotag-2 swimming, scuba/oxygen/drowning, jetpack ramp and crouch displacement; fall damage/quick-kill, living floor-sprite knockback, dead-player movement lock and respawn cleanup. This is a substantial player-movement baseline, but not full PLAYER.C parity. Floating-point collision (not exact Build fixed-point), wall-aligned sprite collision, full moving-sector carry/pushers, shared RNG call ordering, toilet-specific transporter behavior, landing/death audio and palette/animation, matched eye-height/runtime traces and DMO timing remain gaps. The ladder profile is a NeoBuild extension, not confirmed Atomic v1.5 behavior | Partial |
 | `PREMAP.C` / `SECTOR.C` | Map setup, animated sectors, doors, switches, lifts, palettes and map behavior | Partial tag-driven interactions and world simulation | Major gap |
-| `SOUNDS.C` / `SOUNDEFS.H` | Sound definitions, priorities, positional playback and voice management | Alias-based WAV playback and software MIDI synthesis | Major gap |
+| `SOUNDS.C` / `SOUNDEFS.H` | Sound definitions, priorities, positional playback and voice management | Joins `DEFS.CON`/`USER.CON`; tracks sound IDs, pitch, priority and flags; manages prioritized voices and source ownership; positional panning, range, distance floor, occlusion and water pitch; event-driven `MUSICANDSFX` lotag/hitag activation | Partial |
 | `ANIMLIB.C` / `playanm` | ANM animation decoding and playback | Engine-owned BuildAnmPlayer: descriptor-driven bounded LPF/ANIM decoding with repeated page-header validation, RunSkipDump deltas, held/loop records, GRP/loose resource lookup, host-clock playback and indexed-palette presentation; all sixteen cycle records are preserved but not applied, matching original ANIMLIB/MENUES.C fixed-palette playback; synthetic tests only, real commercial asset unverified | Partial |
 | Original HUD/status bar | Status bar, face, weapon hand frames, inventory, messages and view effects | Partial tile-backed HUD and simple idle/fire weapon view | Major gap |
 | Original save/demo system | Native save/demo semantics and compatibility | Engine-owned native single-player DMO v27/v116 codec and Record/console playback integration; no `.D3D` replay remains. Multiplayer demos, external golden-fixture validation, deterministic simulation and original save compatibility remain unsupported | Partial |
@@ -121,8 +121,11 @@ same map, position, camera, resolution and palette.
    palette and shade behavior against the original renderer.
 7. **HUD:** restore original status bar, face, hand animations, weapon frames,
    inventory, keys, messages, damage overlays and view effects.
-8. **Audio/music:** match sound priority/positionalization/voice channels,
-   music selection, OPL/General MIDI timbre and original sound triggers.
+8. **Audio/music:** the shared mixer, legacy sound-definition metadata, voice flags,
+   priority stealing, core positional triggers and FluidSynth MIDI path are in place.
+   Continue by comparing every map/CON sound trigger and voice transition against
+   reference captures, then validate MIDI timbre and timing with the intended
+   SoundFont/output configuration.
 9. **Save/demo/multiplayer:** the engine owns the native v27/v116 single-player
    DMO reader/writer; the old `.D3D` replay has been removed. Original save
    compatibility, external demo fixtures, deterministic simulation and

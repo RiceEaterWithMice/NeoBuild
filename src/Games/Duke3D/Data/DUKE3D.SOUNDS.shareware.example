@@ -1,6 +1,9 @@
 # Explicit shareware sound aliases, using files from the original USER.CON.
 # Copy to DUKE3D.SOUNDS only when you want to override automatic legacy discovery.
 # The audio loader accepts Creative VOC and uncompressed PCM WAV files.
+# Optional metadata columns are: pitch_min pitch_max priority flags volume_distance_adjustment.
+# When omitted, matching USER.CON definitions supply the metadata. See
+# doc/DUKE3D_SOUND_EFFECTS.md for the flag meanings and sound-bank behavior.
 enemy_death PIGDY.VOC
 enemy_pain PIGPN.VOC
 player_pain PAIN39.VOC

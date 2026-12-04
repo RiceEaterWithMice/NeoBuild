@@ -17,6 +17,7 @@
 #include "../Gameplay/Duke3DSaveSlots.h"
 #include "../Gameplay/Duke3DSpawnRules.h"
 #include "../Gameplay/Duke3DMapEventSystem.h"
+#include "../Gameplay/Duke3DSoundBank.h"
 #include <Systems/BuildDemoSystem.h>
 #include <Core/BuildEngine.h>
 
@@ -26,6 +27,10 @@
 #include <map>
 #include <iostream>
 #include <fstream>
+#include <sstream>
+#include <array>
+#include <algorithm>
+#include <memory>
 #include <limits>
 
 static void Require(bool condition, const char *message)
@@ -3100,8 +3105,353 @@ static void TestMapEventVehicle()
     events.Shutdown();
 }
 
+static void TestDuke3DSoundDefinitionMetadata()
+{
+    Duke3DSoundBank::NumberedSound definition;
+    bool hasMetadata = false;
+    std::string error;
+
+    std::istringstream valid("-120 240 200 29 -64");
+    Require(Duke3DSoundBank::ParseMetadataFields(valid, definition, hasMetadata, &error),
+            "sound definitions accept complete pitch, priority, flag and distance metadata");
+    Require(hasMetadata && definition.pitchMin == -120 && definition.pitchMax == 240 &&
+            definition.priority == 200 && definition.flags == 29 &&
+            definition.volumeAdjustment == -64,
+            "sound definition metadata keeps every original field");
+
+    std::istringstream absent;
+    Require(Duke3DSoundBank::ParseMetadataFields(absent, definition, hasMetadata, &error) &&
+            !hasMetadata,
+            "sound aliases can omit optional manifest metadata");
+
+    std::istringstream invalid("-120 240 256 1 0");
+    Require(!Duke3DSoundBank::ParseMetadataFields(invalid, definition, hasMetadata, &error) &&
+            !error.empty(),
+            "sound definitions reject priorities outside the original byte range");
+
+    Require(Duke3DSoundBank::LoopFlag == 1 &&
+            Duke3DSoundBank::ReservedFlag == 2 &&
+            Duke3DSoundBank::PlayerVoiceFlag == 4 &&
+            Duke3DSoundBank::ParentalLockFlag == 8 &&
+            Duke3DSoundBank::GlobalFlag == 16 &&
+            Duke3DSoundBank::DukeTagFlag == 128,
+            "sound flags retain their original bit values");
+}
+
+static void AppendSoundTestU32(std::vector<std::uint8_t> &data, std::uint32_t value)
+{
+    for (int shift = 0; shift < 32; shift += 8)
+        data.push_back(static_cast<std::uint8_t>((value >> shift) & 0xff));
+}
+
+static void AppendSoundTestU16(std::vector<std::uint8_t> &data, std::uint16_t value)
+{
+    data.push_back(static_cast<std::uint8_t>(value & 0xff));
+    data.push_back(static_cast<std::uint8_t>(value >> 8));
+}
+
+static void AppendSoundTestText(std::vector<std::uint8_t> &data, const std::string &value)
+{
+    data.insert(data.end(), value.begin(), value.end());
+}
+
+static std::vector<std::uint8_t> MakeSoundTestWav()
+{
+    std::vector<std::uint8_t> pcm(8000 * 2, 0);
+    for (std::size_t frame = 0; frame < 8000; ++frame)
+    {
+        const std::int16_t sample = static_cast<std::int16_t>((frame % 80) * 500 - 20000);
+        pcm[frame * 2] = static_cast<std::uint8_t>(sample & 0xff);
+        pcm[frame * 2 + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+
+    std::vector<std::uint8_t> wav;
+    AppendSoundTestText(wav, "RIFF");
+    AppendSoundTestU32(wav, static_cast<std::uint32_t>(36 + pcm.size()));
+    AppendSoundTestText(wav, "WAVEfmt ");
+    AppendSoundTestU32(wav, 16);
+    AppendSoundTestU16(wav, 1);
+    AppendSoundTestU16(wav, 1);
+    AppendSoundTestU32(wav, 8000);
+    AppendSoundTestU32(wav, 16000);
+    AppendSoundTestU16(wav, 2);
+    AppendSoundTestU16(wav, 16);
+    AppendSoundTestText(wav, "data");
+    AppendSoundTestU32(wav, static_cast<std::uint32_t>(pcm.size()));
+    wav.insert(wav.end(), pcm.begin(), pcm.end());
+    return wav;
+}
+
+static void TestDuke3DSoundBankPlayback()
+{
+    auto engine = std::make_unique<BuildEngine>();
+    Require(engine->ConfigureRenderer(nullptr), "sound bank test disables the renderer");
+    Require(engine->Initialize(), "engine initializes for sound bank tests");
+    BuildTestRoom(engine->GetWorld());
+    BuildGameImports imports = MakeGameImports(engine->GetImports());
+
+    BuildFileSystem *fileSystem = imports.fileSystem;
+    Require(fileSystem != nullptr, "sound bank receives the engine file system");
+
+    struct FileBackup
+    {
+        const char *path = nullptr;
+        std::vector<std::uint8_t> data;
+        bool existed = false;
+    };
+    std::array<FileBackup, 4> backups = {{
+        { "DUKE3D.SOUNDS", {}, false },
+        { "DEFS.CON", {}, false },
+        { "USER.CON", {}, false },
+        { "TEST.WAV", {}, false }
+    }};
+    for (FileBackup &backup : backups)
+        backup.existed = fileSystem->ReadFile(backup.path, backup.data);
+
+    std::ostringstream manifest;
+    static constexpr const char *RequiredAliases[] = {
+        "enemy_death", "enemy_pain", "player_pain", "kick_fire", "pistol_fire",
+        "shotgun_fire", "chaingun_fire", "rpg_fire", "pipebomb_throw",
+        "bullet_impact", "explosion"
+    };
+    for (const char *alias : RequiredAliases)
+        manifest << alias << " TEST.WAV\n";
+    manifest << "custom_metadata TEST.WAV -50 50 150 0 24\n";
+    for (int index = 0; index < 16; ++index)
+        manifest << "extra_" << index << " TEST.WAV\n";
+
+    std::ostringstream definitions;
+    std::ostringstream userSounds;
+    definitions << "define PISTOL_FIRE 2\n"
+                << "define DUKE_LAND_HURT 4\n"
+                << "define LOCKED_TEST 5\n"
+                << "define AMBIENT_TEST 6\n"
+                << "define LOOP_TEST 7\n"
+                << "define AMBIENCE_START 8\n"
+                << "define AMBIENCE_END 9\n";
+    userSounds << "definesound PISTOL_FIRE TEST.WAV -120 120 123 16 -64\n"
+               << "definesound DUKE_LAND_HURT TEST.WAV -20 20 80 4 0\n"
+               << "definesound LOCKED_TEST TEST.WAV 0 0 80 8 0\n"
+               << "definesound AMBIENT_TEST TEST.WAV 0 0 80 2 0\n"
+               << "definesound LOOP_TEST TEST.WAV 0 0 80 1 0\n"
+               << "definesound AMBIENCE_START TEST.WAV 0 0 80 1 0\n"
+               << "definesound AMBIENCE_END TEST.WAV 0 0 80 0 0\n";
+    for (int index = 0; index < 16; ++index)
+    {
+        definitions << "define TEST_SOUND_" << index << " " << (100 + index) << '\n';
+        userSounds << "definesound TEST_SOUND_" << index
+                   << " TEST.WAV 0 0 10 0 0\n";
+    }
+    definitions << "define TEST_HIGH_PRIORITY 116\n";
+    userSounds << "definesound TEST_HIGH_PRIORITY TEST.WAV 0 0 255 0 0\n";
+
+    const auto bytes = [](const std::string &value)
+    {
+        return std::vector<std::uint8_t>(value.begin(), value.end());
+    };
+    Require(fileSystem->WriteFile("DUKE3D.SOUNDS", bytes(manifest.str())) &&
+            fileSystem->WriteFile("DEFS.CON", bytes(definitions.str())) &&
+            fileSystem->WriteFile("USER.CON", bytes(userSounds.str())) &&
+            fileSystem->WriteFile("TEST.WAV", MakeSoundTestWav()),
+            "sound bank test writes temporary sound, alias and definition assets");
+
+    const std::uint32_t originalMaximumVoices = imports.audio->GetMaximumVoices();
+    Duke3DSoundBank sounds;
+    std::string error;
+    const bool initialized = sounds.Initialize(imports, &error);
+    Require(initialized, error.empty() ?
+        "sound bank initializes from temporary assets" : error.c_str());
+    Require(imports.audio->GetMaximumVoices() == Duke3DSoundBank::DefaultMaximumVoices,
+            "Duke3D applies its original eight-voice effects limit");
+
+    const Duke3DSoundBank::NumberedSound *pistol = sounds.FindNumberedSound(2);
+    const Duke3DSoundBank::NumberedSound *pistolAlias =
+        sounds.FindAliasDefinition("pistol_fire");
+    Require(pistol && pistolAlias && pistol->priority == 123 &&
+            pistol->pitchMin == -120 && pistol->pitchMax == 120 &&
+            pistol->flags == Duke3DSoundBank::GlobalFlag &&
+            pistol->volumeAdjustment == -64 &&
+            pistolAlias->number == 2 && pistolAlias->priority == 123,
+            "legacy numbered and alias definitions preserve pitch, priority, flags and distance offset");
+
+    const Duke3DSoundBank::NumberedSound *custom =
+        sounds.FindAliasDefinition("custom_metadata");
+    Require(custom && custom->pitchMin == -50 && custom->pitchMax == 50 &&
+            custom->priority == 150 && custom->volumeAdjustment == 24,
+            "explicit sound manifest metadata overrides legacy defaults");
+
+    const BuildVoiceHandle directVoice = sounds.PlayNumbered(2);
+    Require(directVoice > 0,
+            "numbered sounds can use the direct non-positional playback path");
+
+    const BuildVoiceHandle firstOwnedVoice = sounds.PlayAt(
+        "pistol_fire", { 1024.0, 512.0, -1536.0 }, 0, {}, 42);
+    const BuildVoiceHandle positional = sounds.PlayAt(
+        "pistol_fire", { 1024.0, 512.0, -1536.0 }, 0, {}, 42);
+    Require(firstOwnedVoice > 0 && positional > 0 &&
+            !imports.audio->IsActive(firstOwnedVoice),
+            "a positioned sound replaces its previous voice from the same source owner");
+    Require(sounds.UpdateVoicePosition(positional,
+        { 1536.0, 512.0, -1536.0 }, 0),
+        "active positional aliases update their pan and distance");
+
+    sounds.StopVoice(positional);
+    Require(!imports.audio->IsActive(positional) &&
+            imports.audio->IsActive(directVoice),
+            "stopping managed positional voices leaves direct sound() voices active");
+    sounds.StopVoice(directVoice);
+
+    const BuildVoiceHandle oldestVoice = sounds.PlayAt(
+        "pistol_fire", { 1024.0, 512.0, -1536.0 }, 0, {}, 70);
+    const BuildVoiceHandle middleVoice = sounds.PlayAt(
+        "pistol_fire", { 1088.0, 512.0, -1536.0 }, 0, {}, 71);
+    const BuildVoiceHandle newestVoice = sounds.PlayAt(
+        "pistol_fire", { 1152.0, 512.0, -1536.0 }, 0, {}, 72);
+    const BuildVoiceHandle replacementVoice = sounds.PlayAt(
+        "pistol_fire", { 1216.0, 512.0, -1536.0 }, 0, {}, 73);
+    Require(oldestVoice > 0 && middleVoice > 0 && newestVoice > 0 &&
+            replacementVoice > 0 &&
+            imports.audio->IsActive(oldestVoice) &&
+            !imports.audio->IsActive(middleVoice) &&
+            !imports.audio->IsActive(newestVoice) &&
+            imports.audio->IsActive(replacementVoice),
+            "new positional owners replace the most recent voice once two are active");
+    sounds.StopVoice(oldestVoice);
+    sounds.StopVoice(middleVoice);
+    sounds.StopVoice(replacementVoice);
+
+    sounds.SetVoicesEnabled(false);
+    Require(sounds.PlayNumbered(4) == 0,
+            "the voice option blocks definitions marked as player voice");
+    sounds.SetVoicesEnabled(true);
+    const BuildVoiceHandle playerVoice = sounds.PlayAt(
+        "player_pain", { 1024.0, 512.0, -1536.0 }, 0);
+    Require(playerVoice > 0 && sounds.PlayNumberedAt(4,
+                { 1536.0, 512.0, -1536.0 }, 0) == 0,
+            "positioned player voices share one active voice channel");
+    sounds.StopVoice(playerVoice);
+
+    sounds.SetParentalLock(true);
+    Require(sounds.PlayNumbered(5) == 0,
+            "parental lock blocks definitions carrying the parental-lock flag");
+    sounds.SetParentalLock(false);
+
+    sounds.SetAmbienceEnabled(false);
+    const BuildVoiceHandle directWhenAmbienceDisabled = sounds.PlayNumbered(6);
+    Require(directWhenAmbienceDisabled > 0,
+            "the map-emitter flag does not mute ordinary direct sound playback");
+    Require(sounds.PlayNumberedAt(6, { 1024.0, 512.0, -1536.0 },
+                0, {}, true, 91) == 0,
+            "the ambience setting blocks map-emitter playback");
+    sounds.StopVoice(directWhenAmbienceDisabled);
+    sounds.SetAmbienceEnabled(true);
+
+    const BuildVoiceHandle directAmbientVoice = sounds.PlayNumbered(6);
+    Require(directAmbientVoice > 0,
+            "ambient sound definitions can also use direct sound() playback");
+
+    std::array<BuildVoiceHandle, 4> ambientVoices{};
+    for (std::size_t index = 0; index < ambientVoices.size(); ++index)
+    {
+        ambientVoices[index] = sounds.PlayNumberedAt(6,
+            { 1024.0 + static_cast<double>(index * 64), 512.0, -1536.0 },
+            0, {}, true, static_cast<std::int32_t>(index + 1));
+        Require(ambientVoices[index] > 0,
+                "ambient-compatible sounds can overlap up to the four-voice limit");
+    }
+    Require(sounds.PlayNumberedAt(6, { 1536.0, 512.0, -1536.0 },
+                0, {}, true, 5) == 0,
+            "ambient-compatible sounds stop at the four-instance limit");
+    Require(imports.audio->IsActive(directAmbientVoice),
+            "direct sound() playback does not consume a positional ambient slot");
+
+    sounds.StopAllSounds();
+    const BuildVoiceHandle loop = sounds.PlayNumberedAt(
+        7, { 1024.0, 512.0, -1536.0 }, 0, {}, false, 100);
+    Require(loop > 0 && sounds.PlayNumberedAt(
+                7, { 1088.0, 512.0, -1536.0 }, 0, {}, false, 101) == 0,
+            "positioned loop definitions do not start duplicate instances");
+    sounds.StopAllSounds();
+
+    BuildSprite musicAndSfx;
+    musicAndSfx.position = { 1024.0, 512.0, -1536.0 };
+    musicAndSfx.sector = 0;
+    musicAndSfx.texture = Duke3DMapEventSystem::AmbientMarkerTile;
+    musicAndSfx.lotag = 8;
+    musicAndSfx.hitag = 9;
+    engine->GetWorld().sprites.push_back(musicAndSfx);
+
+    Duke3DMapEventSystem mapEvents;
+    Require(mapEvents.Initialize(imports, &sounds) &&
+            mapEvents.GetEmitterCount() == 1,
+            "MUSICANDSFX marker is registered from its map sprite");
+    mapEvents.OnSectorActivated(0);
+    Require(imports.audio->GetActiveVoiceCount() == 1,
+            "first sector activation starts the lotag sound");
+    mapEvents.OnSectorActivated(0);
+    Require(imports.audio->GetActiveVoiceCount() == 1,
+            "second activation plays hitag and stops the looped lotag voice");
+    mapEvents.OnSectorActivated(0);
+    Require(imports.audio->GetActiveVoiceCount() == 1,
+            "third activation plays lotag and stops the previous hitag voice");
+    mapEvents.Shutdown();
+    sounds.StopAllSounds();
+
+    const std::vector<std::uint8_t> externalWav = MakeSoundTestWav();
+    const BuildSoundId externalSound = imports.audio->LoadSound(
+        externalWav.data(), externalWav.size(), &error);
+    Require(externalSound >= 0, "an unrelated engine-owned sound can be loaded");
+    const BuildVoiceHandle externalVoice = imports.audio->Play(externalSound);
+    const BuildVoiceHandle managedVoice = sounds.PlayNumbered(7);
+    Require(externalVoice > 0 && managedVoice > 0,
+            "managed and unrelated engine voices can play at the same time");
+    sounds.StopAllSounds();
+    Require(imports.audio->IsActive(externalVoice) &&
+            !imports.audio->IsActive(managedVoice),
+            "Duke3D stop-all stops only voices owned by the sound bank");
+    imports.audio->Stop(externalVoice);
+    imports.audio->UnloadSound(externalSound);
+
+    std::vector<BuildVoiceHandle> lowPriorityVoices;
+    lowPriorityVoices.reserve(Duke3DSoundBank::DefaultMaximumVoices);
+    for (int number = 100; number < 104; ++number)
+    {
+        for (int instance = 0; instance < 2; ++instance)
+        {
+            const BuildVoiceHandle handle = sounds.PlayNumbered(number);
+            Require(handle > 0, "normal-priority sounds use available mixer voices");
+            lowPriorityVoices.push_back(handle);
+        }
+    }
+    Require(imports.audio->GetActiveVoiceCount() == Duke3DSoundBank::DefaultMaximumVoices,
+            "the test fills every Duke3D mixer voice with low-priority sounds");
+    const BuildVoiceHandle highPriority = sounds.PlayNumbered(116);
+    Require(highPriority > 0 && imports.audio->IsActive(highPriority),
+            "a higher-priority sound can acquire a voice from a full mixer");
+    Require(std::any_of(lowPriorityVoices.begin(), lowPriorityVoices.end(),
+        [&imports](BuildVoiceHandle handle) { return !imports.audio->IsActive(handle); }),
+        "a high-priority sound replaces a lower-priority active voice");
+
+    sounds.Shutdown();
+    Require(imports.audio->GetMaximumVoices() == originalMaximumVoices,
+            "sound bank restores the engine's previous mixer voice limit");
+    for (const FileBackup &backup : backups)
+    {
+        if (backup.existed)
+            Require(fileSystem->WriteFile(backup.path, backup.data),
+                    "original sound test asset is restored");
+        else
+            Require(fileSystem->DeleteFile(backup.path),
+                    "temporary sound test asset is removed");
+    }
+    engine->Shutdown();
+}
+
 int main()
 {
+    TestDuke3DSoundDefinitionMetadata();
+    TestDuke3DSoundBankPlayback();
     TestMapEventVehicle();
     TestSpawnRules();
     TestPlayerState();

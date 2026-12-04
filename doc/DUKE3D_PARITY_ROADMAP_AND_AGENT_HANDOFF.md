@@ -342,12 +342,29 @@ The project has substantial menu work already; consult the menu/options document
 
 ### Audio
 
-- exact sound triggering and event order;
-- positional attenuation/panning and distance rules;
-- voice-channel limits, sound priorities and replacement rules;
-- sound aliases/IDs and edition-specific definitions;
-- music selection, sequencing and timing;
-- compare FluidSynth output and sound timing with the intended original music path. FluidSynth remains mandatory as documented; do not add a fallback synthesizer.
+The initial `SOUNDS.C` / `SOUNDEFS.H` implementation is now on the
+`feat/duke3d-sound-effects-parity` branch. Read
+[`DUKE3D_SOUND_EFFECTS.md`](DUKE3D_SOUND_EFFECTS.md) before extending it.
+
+- The engine already decodes PCM WAV and Creative VOC, mixes software voices,
+  steals lower-priority voices when required, and provides 3D stereo panning.
+- The Duke3D sound bank now applies legacy `DEFS.CON` / `USER.CON` pitch,
+  priority, flag and distance-offset fields to numbered sounds and mapped aliases.
+- Alias and numbered playback share the same voice manager. Player voice,
+  parental lock, ambience, loop, global-distance and direct-2D flags are handled.
+- Actor pain/death, enemy projectile fire/impact, weapon impact/explosion and
+  map ambience triggers now pass source positions; range-loop emitters update
+  their pan as the listener moves.
+- The sound bank follows Atomic 1.5's split between positional `xyzsound`
+  behavior (four instances per sound number, owner replacement, positional
+  player-voice channel) and direct `sound()` playback (engine-wide mixer cap).
+- Remaining work: audit all CON/map/actor/menu sound events against the original,
+  check exact sound-ID/edition coverage with shareware, registered and Atomic data,
+  and compare real runtime attenuation and audio timing. The current tests use
+  synthetic WAV data, not bundled commercial recordings.
+- MIDI is a separate service: Standard MIDI playback already uses the required
+  engine FluidSynth backend. Compare map selection, sequencing, SoundFont timbre
+  and timing; never add a fallback synthesizer.
 
 ### Adult Mode / Parental Lock boundary
 

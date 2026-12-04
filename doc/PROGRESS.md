@@ -1,4 +1,53 @@
+## Duke3D sound definitions and playback — implementation in progress — 2026-12-03
+
+- Branch: `feat/duke3d-sound-effects-parity`
+- The repository's earlier parity row overstated the gap in the engine layer:
+  `BuildAudio` already decodes PCM WAV and Creative VOC, mixes software voices,
+  supports priority-based voice stealing and 3D panning; map MIDI already uses
+  the required FluidSynth backend.
+- Added legacy sound metadata ingestion from direct `define` records in
+  `DEFS.CON` and `definesound` records in `USER.CON`. Numbered sound playback
+  and the alias path now preserve pitch ranges, priority, flag bits and signed
+  distance adjustment. A custom `DUKE3D.SOUNDS` row can also specify those
+  optional fields; explicit manifest metadata wins over inherited legacy data.
+- Added shared sound-bank voice management for positional aliases/numbered
+  sounds, source ownership, loop and MUSICANDSFX marker handling, player voice gating,
+  parental lock, 2D/global-distance flags, underwater pitch changes and dynamic
+  panning updates. Positional `xyzsound` calls use the Atomic four-instance
+  per-sound cap and owner replacement; direct `sound()` calls use the shared
+  mixer limit, and only positioned player-voice calls occupy the single voice
+  channel.
+- Routed actor pain/death, enemy projectile fire/impact, hitscan impacts,
+  projectile explosions and `MUSICANDSFX` map emitters through positioned
+  playback. Ambient range loops
+  update their panning as their source/listener positions change.
+- Added parser and engine integration tests for metadata inheritance/override,
+  positional handles, owner replacement, the four-instance positional cap on
+  the `MUSICANDSFX` path, separation from direct `sound()` voices, player
+  voice/parental/ambience gates, duplicate loops, ambient voice limits and
+  priority stealing with a full 32-voice mixer.
+- MIDI playback was not replaced: Standard MIDI remains on the engine's
+  mandatory FluidSynth service. No SoundFont or original sound asset is added.
+- Exact-head CI and real shareware/registered/Atomic runtime validation are
+  still pending. This is a substantial source-behavior implementation, not a
+  claim of complete audio parity; full CON-driven trigger coverage and matched
+  original-executable audio captures remain open.
+- See [DUKE3D_SOUND_EFFECTS.md](DUKE3D_SOUND_EFFECTS.md) for the format,
+  behavior, flags, tests and remaining gaps.
+
 # Development progress and current handoff
+
+## Duke3D sound effects and voice management — 2026-12-03
+
+- The sound bank scopes the original eight-effects-voice mixer budget to the Duke3D module lifetime and restores the engine's previous limit on shutdown. Regression checks cover both the applied value and restoration.
+- Sprite-owned positional voices now share a central per-frame pan update, matching the original `pan3dsound()` pass. A moving source updates its pan/distance; sources that leave valid world space or exceed the audible range are stopped. `StopNumberedFromOwner()` implements the `stopenvsound()` source-specific stop operation.
+
+- PR #43 is implementing the sound-definition and voice-management layer using the engine-owned PCM/VOC/WAV mixer and the existing FluidSynth MIDI backend. The parity audit remains **Partial** until original-game sound captures have been compared.
+- The sound bank joins `DEFS.CON` sound numbers to `USER.CON` sample paths and metadata, and tracks active sound handles, owners, pitch, priority, loop, player-voice, parental-lock and global-distance flags. Sound number 0–449 is the valid numbered sample range.
+- `MUSICANDSFX` no longer uses a fabricated proximity/radius loop or eight-second random timer. It now holds per-marker activation state and reproduces the original `T1` / `lotag` / `hitag` start/stop sequence when the associated sector is successfully activated by world tag interaction.
+- World tag activation routes through `Duke3DWorldSimulation` to the map-event system. The map-event system resolves sectors from matching sector, wall and sprite tags, then updates the markers in those sectors.
+- Added regression coverage for the marker's first lotag sound, the alternate hitag sound on the next activation, and the correct stop of the previous loop or alternate voice. Existing sound tests cover metadata, per-sound voice limits, ownership, direct-vs-positional calls, ambience settings and priority stealing.
+- Remaining audio validation: capture matched sound events in shareware 1.1, registered 1.3D and Atomic 1.5; verify every marker pattern and `callsound()` edge case; compare actual output, source panning, mixer attenuation and pitch-table quantization. The cents unit matches MultiVoc pitch data (100 units per semitone), but exact sample/mix parity is not yet demonstrated.
 
 ## PR #42 video showcase CI syntax regression — 2026-12-03
 

@@ -294,6 +294,8 @@ bool Duke3DActorSystem::ApplyDamage(std::size_t spriteIndex,
         ? imports_->sprites->Get(spriteIndex) : nullptr;
     const Duke3DActorDefinition *definition = sprite
         ? FindDefinition(sprite->texture) : nullptr;
+    const BuildVector3 soundPosition = sprite ? sprite->position : BuildVector3{};
+    const std::int32_t soundSector = sprite ? sprite->sector : -1;
     double scaledAmount = static_cast<double>(amount);
     if (actor->effect == Duke3DActorEffect::Expanded)
         scaledAmount *= ExpandedDamageScale;
@@ -310,12 +312,14 @@ bool Duke3DActorSystem::ApplyDamage(std::size_t spriteIndex,
         actor->effectRemaining = 0.0;
         RemoveActorFromWorld(*actor);
         ++killCount_;
-        if (sounds_) sounds_->Play("enemy_death");
+        if (sounds_ && sprite)
+            sounds_->PlayAt("enemy_death", soundPosition, soundSector, {}, static_cast<std::int32_t>(spriteIndex));
     } else
     {
         actor->state = Duke3DActorState::Pain;
         actor->stateTimer = definition ? definition->painDuration : 0.2;
-        if (sounds_) sounds_->Play("enemy_pain");
+        if (sounds_ && sprite)
+            sounds_->PlayAt("enemy_pain", soundPosition, soundSector, {}, static_cast<std::int32_t>(spriteIndex));
     }
     return true;
 }
@@ -727,7 +731,9 @@ void Duke3DActorSystem::LaunchProjectile(const Actor &actor,
         ? static_cast<std::int32_t>(std::ceil(baseDamage * 1.5))
         : baseDamage;
     projectile.impactTile = definition.impactTile;
-    if (sounds_) sounds_->Play("enemy_fire");
+    if (sounds_)
+        sounds_->PlayAt("enemy_fire", sprite.position, sprite.sector, {},
+            static_cast<std::int32_t>(actor.spriteIndex));
     if (definition.projectileTile >= 0)
         projectile.spriteIndex = AcquireProjectileSprite(definition.projectileTile,
             projectile.position, projectile.sector);
@@ -802,7 +808,9 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
         if (impacted)
         {
             projectile.active = false;
-            if (sounds_) sounds_->Play("enemy_impact");
+            if (sounds_)
+                sounds_->PlayAt("enemy_impact", impactPosition, impactSector, {},
+                    static_cast<std::int32_t>(projectile.ownerSprite));
             if (projectile.spriteIndex >= 0 && projectile.impactTile >= 0)
             {
                 BuildSprite *visual = imports_->sprites->Get(

@@ -860,6 +860,7 @@ bool Duke3DGame::StartGameplaySystems()
         ShutdownGameplaySystems();
         return false;
     }
+    worldSimulation_.SetMapEventSystem(&mapEvents_);
     player_.SetActorSystem(&actors_);
     actors_.SetDifficulty(difficulty_);
     observedKillCount_ = actors_.GetKillCount();
@@ -1865,6 +1866,7 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
 void Duke3DGame::Update(double deltaSeconds)
 {
     if (!imports_ || !initialized_) return;
+    sounds_.UpdateOwnedVoices();
     UpdateLogoAnimation();
     menu_.Update(deltaSeconds);
     PlayMenuSounds();

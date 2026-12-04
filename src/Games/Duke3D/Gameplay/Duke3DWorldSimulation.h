@@ -9,6 +9,7 @@
 
 class Duke3DPlayerController;
 class Duke3DWorldInteraction;
+class Duke3DMapEventSystem;
 
 class Duke3DWorldSimulation final
 {
@@ -31,6 +32,7 @@ public:
                     Duke3DWorldInteraction &interactions,
                     Duke3DSoundBank *sounds = nullptr);
     void Shutdown() noexcept;
+    void SetMapEventSystem(Duke3DMapEventSystem *mapEvents) noexcept;
     bool RegisterWallMover(std::int16_t lotag, std::int16_t hitag,
                            std::int32_t wallIndex, double moveX,
                            double moveY, double speed);
@@ -87,6 +89,7 @@ private:
     Duke3DPlayerController *player_ = nullptr;
     Duke3DWorldInteraction *interactions_ = nullptr;
     Duke3DSoundBank *sounds_ = nullptr;
+    Duke3DMapEventSystem *mapEvents_ = nullptr;
     std::vector<Rule> rules_;
     std::vector<WallMotion> wallMotions_;
     std::vector<double> hazardCooldowns_;

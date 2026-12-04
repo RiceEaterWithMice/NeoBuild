@@ -1,6 +1,12 @@
 # Optional sound aliases for user-supplied WAV files.
 # Copy to DUKE3D.SOUNDS and place your own files under Games/Duke3D/Data.
-# Each line contains: sound_alias relative_path_to_wav
+# Each line contains: alias relative_path_to_wav_or_voc [pitch_min pitch_max priority flags volume_distance_adjustment]
+# Pitch is in cents; pitch_max is exclusive. Priority and flags are 0..255.
+# Volume adjustment is a signed distance offset, not a gain multiplier.
+# Flags: 1 loop, 2 MUSICANDSFX radius-emitter eligibility, 4 player voice, 8 parental lock,
+#        16 global-distance/sector-ambient, 128 direct 2D (DukeTag).
+# If the five metadata values are omitted, matching USER.CON definitions are
+# used when available. Explicit values here override inherited legacy metadata.
 # Do not add commercial game audio unless you have permission to use it.
 pistol_fire Sounds/pistol_fire.wav
 shotgun_fire Sounds/shotgun_fire.wav
