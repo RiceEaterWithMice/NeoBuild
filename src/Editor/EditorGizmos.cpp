@@ -42,6 +42,16 @@ namespace EditorViewGizmoMath
         constexpr Vector4() = default;
         constexpr Vector4(float xValue, float yValue, float zValue, float wValue)
             : x(xValue), y(yValue), z(zValue), w(wValue) {}
+
+        float &operator[](std::size_t index) noexcept
+        {
+            return index == 0 ? x : index == 1 ? y : index == 2 ? z : w;
+        }
+
+        const float &operator[](std::size_t index) const noexcept
+        {
+            return index == 0 ? x : index == 1 ? y : index == 2 ? z : w;
+        }
     };
 
     struct Quaternion
