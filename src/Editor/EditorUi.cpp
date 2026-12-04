@@ -391,6 +391,7 @@ void EditorUi::DrawMenuBar()
 
 void EditorUi::DrawViewport()
 {
+    threeDViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
     if (threeDMode_) ImGui::SetNextWindowBgAlpha(0.0f);
     ImGui::SetNextWindowSize(ImVec2(1100.0f, 720.0f), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Map view"))
@@ -399,6 +400,7 @@ void EditorUi::DrawViewport()
         ImVec2 size = ImGui::GetContentRegionAvail();
         size.x = std::max(size.x, 16.0f);
         size.y = std::max(size.y, 16.0f);
+        threeDViewportBounds_ = { origin.x, origin.y, size.x, size.y };
 
         if (!threeDMode_ && fitRequested_)
         {
