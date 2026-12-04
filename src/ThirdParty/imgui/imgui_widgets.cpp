@@ -7792,7 +7792,8 @@ bool ImGui::Selectable(const char* label, bool selected, ImGuiSelectableFlags fl
         {
             // Between 1.91.0 and 1.91.4 we made selected Selectable use an arbitrary lerp between _Header and _HeaderHovered. Removed that now. (#8106)
             ImU32 col = GetColorU32((held && highlighted) ? ImGuiCol_HeaderActive : highlighted ? ImGuiCol_HeaderHovered : ImGuiCol_Header);
-            RenderFrame(bb.Min, bb.Max, col, false, style.SelectableRounding);
+            RenderGradientButtonFrame(window->DrawList, bb, col,
+                style.SelectableRounding, 0.0f);
         }
         if (g.NavId == id)
         {
@@ -11316,7 +11317,14 @@ void ImGui::TabItemBackground(ImDrawList* draw_list, const ImRect& bb, ImGuiTabI
     const float rounding = ImMax(0.0f, ImMin((flags & ImGuiTabItemFlags_Button) ? g.Style.FrameRounding : g.Style.TabRounding, width * 0.5f - 1.0f));
     const float y1 = bb.Min.y + 1.0f; // Leave a bit of room in title bars.
     const float y2 = bb.Max.y - g.Style.TabBarBorderSize;
-    draw_list->AddRectFilled(ImVec2(bb.Min.x, y1), ImVec2(bb.Max.x, y2), col, rounding, ImDrawFlags_RoundTop);
+    const ImU32 topColor = GradientButtonColor(col, 1.16f, 0.02f);
+    const ImU32 bottomColor = GradientButtonColor(col, 0.80f, 0.0f);
+    const int vertexStart = draw_list->VtxBuffer.Size;
+    draw_list->AddRectFilled(ImVec2(bb.Min.x, y1), ImVec2(bb.Max.x, y2),
+        topColor, rounding, ImDrawFlags_RoundTop);
+    const int vertexEnd = draw_list->VtxBuffer.Size;
+    ShadeVertsLinearColorGradientKeepAlpha(draw_list, vertexStart, vertexEnd,
+        ImVec2(bb.Min.x, y1), ImVec2(bb.Min.x, y2), topColor, bottomColor);
     if (g.Style.TabBorderSize > 0.0f)
     {
         draw_list->PathLineTo(ImVec2(bb.Min.x, y2));
