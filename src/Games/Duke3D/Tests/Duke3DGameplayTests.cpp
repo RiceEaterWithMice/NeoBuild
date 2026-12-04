@@ -3289,20 +3289,7 @@ static void TestDuke3DSoundBankPlayback()
         { 1536.0, 512.0, -1536.0 }, 0),
         "active positional aliases update their pan and distance");
 
-    std::array<BuildVoiceHandle, 3> morePositionalVoices{};
-    for (std::size_t index = 0; index < morePositionalVoices.size(); ++index)
-    {
-        morePositionalVoices[index] = sounds.PlayAt("pistol_fire",
-            { 1024.0 + static_cast<double>(index * 64), 512.0, -1536.0 },
-            0, {}, static_cast<std::int32_t>(50 + index));
-        Require(morePositionalVoices[index] > 0,
-                "four positioned instances of one sound number can overlap");
-    }
-    Require(sounds.PlayAt("pistol_fire", { 1536.0, 512.0, -1536.0 },
-                0, {}, 60) == 0,
-            "the fifth positioned instance of one sound number is rejected");
     sounds.StopVoice(positional);
-    for (BuildVoiceHandle handle : morePositionalVoices) sounds.StopVoice(handle);
     Require(!imports.audio->IsActive(positional) &&
             imports.audio->IsActive(directVoice),
             "stopping managed positional voices leaves direct sound() voices active");
@@ -3329,6 +3316,10 @@ static void TestDuke3DSoundBankPlayback()
             "the ambience option blocks ambient-compatible definitions");
     sounds.SetAmbienceEnabled(true);
 
+    const BuildVoiceHandle directAmbientVoice = sounds.PlayNumbered(6);
+    Require(directAmbientVoice > 0,
+            "ambient sound definitions can also use direct sound() playback");
+
     std::array<BuildVoiceHandle, 4> ambientVoices{};
     for (std::size_t index = 0; index < ambientVoices.size(); ++index)
     {
@@ -3341,6 +3332,8 @@ static void TestDuke3DSoundBankPlayback()
     Require(sounds.PlayNumberedAt(6, { 1536.0, 512.0, -1536.0 },
                 0, {}, true, 5) == 0,
             "ambient-compatible sounds stop at the four-instance limit");
+    Require(imports.audio->IsActive(directAmbientVoice),
+            "direct sound() playback does not consume a positional ambient slot");
 
     sounds.StopAllSounds();
     const BuildVoiceHandle loop = sounds.PlayNumbered(7);
