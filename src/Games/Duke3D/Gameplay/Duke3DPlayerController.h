@@ -8,6 +8,7 @@
 #include <cstdint>
 
 struct Duke3DTraversalProfile;
+class Duke3DActorSystem;
 struct BuildVerticalRange;
 struct BuildSector;
 struct BuildCamera;
@@ -24,6 +25,7 @@ public:
     void SetMovementOptions(bool alwaysRun, double mouseSensitivity,
                             bool invertMouse, std::uint8_t screenTilting = 1) noexcept;
     void SetTraversalProfile(const Duke3DTraversalProfile &profile) noexcept;
+    void SetActorSystem(const Duke3DActorSystem *actors) noexcept;
     void ClearInputState() noexcept;
     bool Respawn() noexcept;
 
@@ -31,6 +33,7 @@ public:
     Duke3DPlayerState &GetMutableState() noexcept;
     bool IsGrounded() const noexcept;
     std::uint8_t GetHardLandingCounter() const noexcept;
+    std::uint8_t GetFallingCounter() const noexcept;
     void Damage(std::int32_t amount, Duke3DDamageType type = Duke3DDamageType::Generic) noexcept;
     float GetDamageFlashAlpha() const noexcept;
     std::uint8_t GetDamageFlashColor() const noexcept;
@@ -51,9 +54,14 @@ private:
                                const BuildSector &sector,
                                const BuildCamera &camera) const noexcept;
     void UpdatePlayerSprite() noexcept;
+    void ApplyHostileFloorSpriteKnockback(const BuildVerticalRange &range,
+                                         const BuildCamera &camera) noexcept;
+    void ApplyFallImpact(std::int64_t floorLimit, std::int64_t playerZ) noexcept;
+    void HidePlayerSprite() noexcept;
 
     const BuildGameImports *imports_ = nullptr;
     Duke3DPlayerState state_;
+    const Duke3DActorSystem *actors_ = nullptr;
     std::array<bool, static_cast<std::size_t>(BuildKey::Count)> keysDown_{};
     std::int32_t playerSprite_ = -1;
     double verticalSpeed_ = 0.0;
