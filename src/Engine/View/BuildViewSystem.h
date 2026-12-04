@@ -16,6 +16,8 @@ class BUILD_ENGINE_API BuildViewSystem : public BuildModule, public BuildGameVie
 {
 public:
     bool SetViewport(std::uint32_t width, std::uint32_t height);
+    bool SetViewport(std::uint32_t x, std::uint32_t y,
+                     std::uint32_t width, std::uint32_t height);
     void SetCamera(const BuildCamera &camera) override;
     const BuildCamera &GetCamera() const noexcept override;
     void SetRenderCamera(const BuildCamera &camera) override;
