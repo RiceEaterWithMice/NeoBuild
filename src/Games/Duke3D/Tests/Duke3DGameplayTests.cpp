@@ -3301,6 +3301,20 @@ static void TestDuke3DSoundBankPlayback()
             "the ambience option blocks ambient-compatible definitions");
     sounds.SetAmbienceEnabled(true);
 
+    std::array<BuildVoiceHandle, 4> ambientVoices{};
+    for (std::size_t index = 0; index < ambientVoices.size(); ++index)
+    {
+        ambientVoices[index] = sounds.PlayNumberedAt(6,
+            { 1024.0 + static_cast<double>(index * 64), 512.0, -1536.0 },
+            0, {}, true, static_cast<std::int32_t>(index + 1));
+        Require(ambientVoices[index] > 0,
+                "ambient-compatible sounds can overlap up to the four-voice limit");
+    }
+    Require(sounds.PlayNumberedAt(6, { 1536.0, 512.0, -1536.0 },
+                0, {}, true, 5) == 0,
+            "ambient-compatible sounds stop at the four-instance limit");
+
+    sounds.StopAllSounds();
     const BuildVoiceHandle loop = sounds.PlayNumbered(7);
     Require(loop > 0 && sounds.PlayNumbered(7) == 0,
             "loop definitions do not start duplicate instances");

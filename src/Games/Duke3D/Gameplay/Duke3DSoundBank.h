@@ -981,33 +981,36 @@ private:
             if (matching(voice)) ++matchingVoices;
 
         if ((definition.flags & LoopFlag) != 0 && matchingVoices != 0) return 0;
-        auto stopOneMatchingVoice = [this, &matching, &matchingVoices]()
+        if (!ambience)
         {
-            const auto previous = std::find_if(activeVoices_.begin(), activeVoices_.end(), matching);
-            if (previous == activeVoices_.end()) return;
-            audio_->Stop(previous->handle);
-            activeVoices_.erase(previous);
-            --matchingVoices;
-        };
-        if (owner >= 0)
-        {
-            const auto previous = std::find_if(activeVoices_.begin(), activeVoices_.end(),
-                [matching, owner](const ActiveVoice &voice)
-                {
-                    return matching(voice) && voice.owner == owner;
-                });
-            if (previous != activeVoices_.end())
+            auto stopOneMatchingVoice = [this, &matching, &matchingVoices]()
             {
+                const auto previous = std::find_if(activeVoices_.begin(), activeVoices_.end(), matching);
+                if (previous == activeVoices_.end()) return;
                 audio_->Stop(previous->handle);
                 activeVoices_.erase(previous);
                 --matchingVoices;
+            };
+            if (owner >= 0)
+            {
+                const auto previous = std::find_if(activeVoices_.begin(), activeVoices_.end(),
+                    [matching, owner](const ActiveVoice &voice)
+                    {
+                        return matching(voice) && voice.owner == owner;
+                    });
+                if (previous != activeVoices_.end())
+                {
+                    audio_->Stop(previous->handle);
+                    activeVoices_.erase(previous);
+                    --matchingVoices;
+                } else if (matchingVoices > 1)
+                {
+                    stopOneMatchingVoice();
+                }
             } else if (matchingVoices > 1)
             {
                 stopOneMatchingVoice();
             }
-        } else if (matchingVoices > 1)
-        {
-            stopOneMatchingVoice();
         }
         if (matchingVoices >= static_cast<std::size_t>(MaximumSoundInstances)) return 0;
 

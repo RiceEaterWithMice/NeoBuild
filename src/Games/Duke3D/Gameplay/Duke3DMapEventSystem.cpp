@@ -13,8 +13,8 @@ namespace
 {
 constexpr double TickSeconds = 1.0 / 30.0;
 constexpr double Pi = 3.14159265358979323846;
-constexpr std::int32_t LoopFlag = 1;
-constexpr std::int32_t SectorRandomFlag = 16;
+constexpr std::int32_t LoopFlag = Duke3DSoundBank::LoopFlag;
+constexpr std::int32_t SectorRandomFlag = Duke3DSoundBank::GlobalFlag;
 constexpr std::int32_t ReverbLow = 1000;
 constexpr std::int32_t ReverbHigh = 2000;
 constexpr std::int32_t MaximumSoundNumber = 999;
