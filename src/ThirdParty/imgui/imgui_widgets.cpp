@@ -790,11 +790,11 @@ bool ImGui::ButtonBehavior(const ImRect& bb, ImGuiID id, bool* out_hovered, bool
 
 static ImU32 GradientButtonColor(ImU32 color, float scale, float lift)
 {
-    ImVec4 value = ColorConvertU32ToFloat4(color);
+    ImVec4 value = ImGui::ColorConvertU32ToFloat4(color);
     value.x = ImSaturate(value.x * scale + lift);
     value.y = ImSaturate(value.y * scale + lift);
     value.z = ImSaturate(value.z * scale + lift);
-    return ColorConvertFloat4ToU32(value);
+    return ImGui::ColorConvertFloat4ToU32(value);
 }
 
 static void RenderGradientButtonFrame(ImDrawList *drawList, const ImRect &bounds,
@@ -806,10 +806,10 @@ static void RenderGradientButtonFrame(ImDrawList *drawList, const ImRect &bounds
     const int firstVertex = drawList->VtxBuffer.Size;
     drawList->AddRectFilled(bounds.Min, bounds.Max, topColor, rounding);
     const int lastVertex = drawList->VtxBuffer.Size;
-    ShadeVertsLinearColorGradientKeepAlpha(drawList, firstVertex, lastVertex,
+    ImGui::ShadeVertsLinearColorGradientKeepAlpha(drawList, firstVertex, lastVertex,
         bounds.Min, bounds.GetBL(), topColor, bottomColor);
     if (borderSize > 0.0f)
-        drawList->AddRect(bounds.Min, bounds.Max, GetColorU32(ImGuiCol_Border),
+        drawList->AddRect(bounds.Min, bounds.Max, ImGui::GetColorU32(ImGuiCol_Border),
             rounding, 0, borderSize);
 }
 
@@ -11325,7 +11325,7 @@ void ImGui::TabItemBackground(ImDrawList* draw_list, const ImRect& bb, ImGuiTabI
     draw_list->AddRectFilled(ImVec2(bb.Min.x, y1), ImVec2(bb.Max.x, y2),
         topColor, rounding, ImDrawFlags_RoundTop);
     const int vertexEnd = draw_list->VtxBuffer.Size;
-    ShadeVertsLinearColorGradientKeepAlpha(draw_list, vertexStart, vertexEnd,
+    ImGui::ShadeVertsLinearColorGradientKeepAlpha(draw_list, vertexStart, vertexEnd,
         ImVec2(bb.Min.x, y1), ImVec2(bb.Min.x, y2), topColor, bottomColor);
     if (g.Style.TabBorderSize > 0.0f)
     {
