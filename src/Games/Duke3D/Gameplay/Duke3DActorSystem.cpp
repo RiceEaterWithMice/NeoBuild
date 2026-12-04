@@ -731,7 +731,9 @@ void Duke3DActorSystem::LaunchProjectile(const Actor &actor,
         ? static_cast<std::int32_t>(std::ceil(baseDamage * 1.5))
         : baseDamage;
     projectile.impactTile = definition.impactTile;
-    if (sounds_) sounds_->Play("enemy_fire");
+    if (sounds_)
+        sounds_->PlayAt("enemy_fire", sprite.position, sprite.sector, {},
+            static_cast<std::int32_t>(actor.spriteIndex));
     if (definition.projectileTile >= 0)
         projectile.spriteIndex = AcquireProjectileSprite(definition.projectileTile,
             projectile.position, projectile.sector);
@@ -806,7 +808,9 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
         if (impacted)
         {
             projectile.active = false;
-            if (sounds_) sounds_->Play("enemy_impact");
+            if (sounds_)
+                sounds_->PlayAt("enemy_impact", impactPosition, impactSector, {},
+                    static_cast<std::int32_t>(projectile.ownerSprite));
             if (projectile.spriteIndex >= 0 && projectile.impactTile >= 0)
             {
                 BuildSprite *visual = imports_->sprites->Get(
