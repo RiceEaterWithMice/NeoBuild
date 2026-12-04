@@ -27,7 +27,7 @@ class BuildConsole;
 class BuildDebugOverlay;
 class BuildDemoSystem;
 
-inline constexpr std::uint32_t BuildEngineApiVersion = 4;
+inline constexpr std::uint32_t BuildEngineApiVersion = 5;
 
 // Imports are dependencies made available to a module during initialization.
 // They are object pointers, not dispatch tables or C function pointers.

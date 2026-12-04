@@ -72,7 +72,7 @@ private:
     void StopDmoPlayback() noexcept;
     void UpdateDmoAttract(double deltaSeconds) noexcept;
     bool LoadLogoAnimation();
-    void UpdateLogoAnimation(double deltaSeconds);
+    void UpdateLogoAnimation();
     void StartTitleIntro();
 
     const BuildGameImports *imports_ = nullptr;

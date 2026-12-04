@@ -11,7 +11,7 @@ constexpr std::size_t AnmCycleBlockSize = 128;
 constexpr std::size_t AnmPaletteOffset = AnmHeaderSize + AnmCycleBlockSize;
 constexpr std::size_t AnmPaletteEntrySize = 4;
 constexpr std::size_t AnmPaletteBytes = 256 * AnmPaletteEntrySize;
-constexpr std::size_t AnmDefaultPageOffset = 0x0b00;
+constexpr std::size_t AnmDefaultPageOffset = 0x0500;
 constexpr std::size_t AnmPageStride = 0x10000;
 constexpr std::size_t AnmPageHeaderSize = 8;
 constexpr std::size_t AnmDescriptorSize = 6;
@@ -89,7 +89,7 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
 
     if (maximumPages == 0 || maximumPages > AnmMaximumPages ||
         pageCount == 0 || pageCount > maximumPages ||
-        recordCount == 0 || recordCount > 65534u ||
+        recordCount == 0 || recordCount > 65536u ||
         maximumRecordsPerPage == 0 ||
         maximumRecordsPerPage > AnmRecordCountMask ||
         descriptorOffset < AnmPaletteOffset + AnmPaletteBytes)
@@ -106,10 +106,10 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
 
     const std::size_t descriptorBytes =
         static_cast<std::size_t>(maximumPages) * AnmDescriptorSize;
-    const std::size_t descriptorEnd =
+    const std::size_t firstPageOffset =
         static_cast<std::size_t>(descriptorOffset) + descriptorBytes;
-    if (descriptorEnd > AnmDefaultPageOffset || descriptorEnd > source.size())
-        return fail("ANM page table overlaps page data or is outside the file");
+    if (firstPageOffset > source.size())
+        return fail("ANM page table extends beyond the source file");
 
     std::vector<FrameRecord> parsedFrames(recordCount);
     std::vector<bool> frameFound(recordCount, false);
@@ -149,7 +149,7 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
         if (pageIndex + 1u == pageCount && continuesToNext)
             return fail("The final ANM page cannot continue a record into a missing page");
 
-        const std::uint64_t pageOffset64 = AnmDefaultPageOffset +
+        const std::uint64_t pageOffset64 = firstPageOffset +
             static_cast<std::uint64_t>(pageIndex) * AnmPageStride;
         if (pageOffset64 > source.size() ||
             source.size() - static_cast<std::size_t>(pageOffset64) < AnmPageHeaderSize)
@@ -396,6 +396,7 @@ bool BuildAnmAnimation::DecodeRunSkipDump(
 
         if (operationKind == 2u)
         {
+            if (count == 0) return true;
             if (count > source.size() - sourceOffset ||
                 count > destination.size() - destinationOffset)
                 return fail("ANM long-dump operation exceeds input or image bounds");

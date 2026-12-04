@@ -1063,7 +1063,7 @@ bool Duke3DGame::LoadLogoAnimation()
     return true;
 }
 
-void Duke3DGame::UpdateLogoAnimation(double deltaSeconds)
+void Duke3DGame::UpdateLogoAnimation()
 {
     if (!logoAnimationActive_ || !imports_ || !imports_->animations)
         return;
@@ -1865,7 +1865,7 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
 void Duke3DGame::Update(double deltaSeconds)
 {
     if (!imports_ || !initialized_) return;
-    UpdateLogoAnimation(deltaSeconds);
+    UpdateLogoAnimation();
     menu_.Update(deltaSeconds);
     PlayMenuSounds();
     UpdateDmoAttract(deltaSeconds);
