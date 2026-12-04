@@ -153,6 +153,16 @@ const BuildCamera &BuildViewSystem::GetCamera() const noexcept
 
 bool BuildViewSystem::RenderFrame()
 {
+    return RenderFrameInternal(false);
+}
+
+bool BuildViewSystem::RenderEditorFrame()
+{
+    return RenderFrameInternal(true);
+}
+
+bool BuildViewSystem::RenderFrameInternal(bool editorView)
+{
     if (!imports_ || !imports_->world || !imports_->renderer) return false;
     BuildWorld &world = *imports_->world;
 
@@ -172,7 +182,17 @@ bool BuildViewSystem::RenderFrame()
     hasRenderCamera_ = false;
 
     if (!imports_->renderer->BeginFrame(world, world.camera)) return false;
-    const bool rendered = imports_->renderer->RenderWorld(world);
+    bool rendered = false;
+    if (editorView)
+    {
+        BuildEditorRenderer *editorRenderer = dynamic_cast<BuildEditorRenderer *>(imports_->renderer);
+        rendered = editorRenderer
+            ? editorRenderer->RenderEditorWorld(world)
+            : imports_->renderer->RenderWorld(world);
+    } else
+    {
+        rendered = imports_->renderer->RenderWorld(world);
+    }
     const bool overlays = rendered && imports_->renderer->RenderOverlays(world, overlayCommands_);
     const bool debugOverlay = overlays && (!imports_->debugOverlay || imports_->debugOverlay->RenderFrame());
     const bool ended = imports_->renderer->EndFrame();

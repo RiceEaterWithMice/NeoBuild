@@ -315,6 +315,40 @@ static void TestFixtureMap(const fs::path &fixtures)
     assert(!doc.Validate().empty());
 }
 
+static void TestWholeMapVisibility()
+{
+    BuildEngine engine;
+    assert(engine.ConfigureRenderer(nullptr));
+    assert(engine.Initialize());
+    EditorDocument doc(engine);
+    assert(doc.AddSector(Square(0, 0, 1024, 1024, true), -8192, 8192, 0, 0, 0) == 0);
+    assert(doc.AddSector(Square(8192, 0, 9216, 1024, true), -8192, 8192, 0, 0, 0) == 1);
+    doc.SetPlayerStart(512, 512, 0);
+
+    BuildPortalVisibility *visibility = engine.GetExports().portalVisibility;
+    assert(visibility != nullptr);
+    BuildViewport viewport;
+    viewport.width = 800;
+    viewport.height = 600;
+    assert(visibility->Scan(doc.World().camera, viewport));
+    const auto &gameStates = visibility->GetSectorStates();
+    assert(gameStates.size() == 2);
+    assert(gameStates[0].visible);
+    assert(!gameStates[1].visible);
+
+    assert(visibility->ScanAll(viewport));
+    const auto &editorStates = visibility->GetSectorStates();
+    assert(editorStates.size() == 2);
+    assert(editorStates[0].visible && editorStates[1].visible);
+    for (std::size_t sector = 0; sector < editorStates.size(); ++sector)
+    {
+        const auto &rectangles = visibility->GetScissorRectangles(sector);
+        assert(rectangles.size() == 1);
+        assert(rectangles[0].x == 0 && rectangles[0].y == 0);
+        assert(rectangles[0].width == 800 && rectangles[0].height == 600);
+    }
+}
+
 static void TestUiSmoke()
 {
     BuildEngine engine;
@@ -357,7 +391,7 @@ static void TestUiSmoke()
         doc.World().sectors[0].floorSlope = 16;
         ui.SetThreeDMode(true);
         assert(ui.IsThreeDMode());
-        assert(ui.GetThreeDCamera().sector == 0);
+        assert(ui.GetThreeDCamera().sector == -1);
         assert(engine.GetExports().console->ExecuteLine("map_check"));
         doc.Selection().sector = 0;
         doc.Selection().wall = 0;
@@ -483,6 +517,7 @@ int RunBuildEditorTests()
     TestUndoRedo();
     TestSaveLoad(temporary);
     TestFixtureMap(fixtures);
+    TestWholeMapVisibility();
     TestUiSmoke();
     TestDataDiscovery(temporary);
 

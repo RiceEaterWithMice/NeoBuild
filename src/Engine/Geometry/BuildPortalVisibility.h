@@ -46,6 +46,8 @@ public:
     void Shutdown() noexcept override;
 
     bool Scan(const BuildCamera &camera, const BuildViewport &viewport);
+    // Makes every map sector available to editor rendering without portal culling.
+    bool ScanAll(const BuildViewport &viewport);
     const std::vector<BuildPortalSectorState> &GetSectorStates() const noexcept;
     const BuildPortalSectorState *GetSectorState(std::size_t sector) const noexcept;
     const std::vector<BuildPortalScissor> &GetScissorRectangles(std::size_t sector) const noexcept;

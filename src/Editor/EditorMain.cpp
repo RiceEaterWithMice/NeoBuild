@@ -407,7 +407,7 @@ int main(int argc, char **argv)
                     else
                     {
                         view->SetRenderCamera(ui.GetThreeDCamera());
-                        if (!view->RenderFrame())
+                        if (!view->RenderEditorFrame())
                             renderStatus = "The shared engine renderer failed to draw the 3D world";
                     }
                 }

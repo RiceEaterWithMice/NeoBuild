@@ -15,7 +15,7 @@ class BuildGLCore;
 
 // OpenGL 3.3 core backend. The host owns the window and GL context and
 // must make that context current before calling BuildViewSystem::RenderFrame().
-class BUILD_ENGINE_API BuildOpenGLRenderer final : public BuildRenderer
+class BUILD_ENGINE_API BuildOpenGLRenderer final : public BuildRenderer, public BuildEditorRenderer
 {
 public:
     BuildOpenGLRenderer();
@@ -27,6 +27,7 @@ public:
     bool Resize(const BuildViewport &viewport) override;
     bool BeginFrame(const BuildWorld &world, const BuildCamera &camera) override;
     bool RenderWorld(const BuildWorld &world) override;
+    bool RenderEditorWorld(const BuildWorld &world) override;
     bool RenderOverlays(const BuildWorld &world,
                         const std::vector<BuildOverlayCommand> &commands) override;
     bool EndFrame() override;
@@ -56,7 +57,8 @@ private:
     bool BindTile(std::size_t tileIndex, std::uint8_t paletteIndex, std::int8_t shade = 0);
     bool ConfigureCamera(const BuildCamera &camera, bool reflected);
     bool RenderScene(const BuildWorld &world, const BuildCamera &camera,
-                     bool reflected, std::int32_t mirrorWall);
+                     bool reflected, std::int32_t mirrorWall,
+                     bool allSectorsVisible = false);
     bool EnsureMirrorTexture(std::uint64_t mirrorId, std::uint32_t width,
                              std::uint32_t height);
     bool BuildMirrorPositions(const BuildWorld &world, const BuildMirrorSurface &surface,
