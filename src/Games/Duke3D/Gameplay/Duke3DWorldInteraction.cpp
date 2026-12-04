@@ -1,6 +1,6 @@
 /**
  * @file Duke3DWorldInteraction.cpp
- * @brief Handles switches, doors, use actions and other world interactions.
+ * @brief Finds nearby switches and doors and applies the matching Duke3D world interaction.
  */
 #include "Duke3DWorldInteraction.h"
 
@@ -20,26 +20,16 @@ bool Duke3DWorldInteraction::Initialize(const BuildGameImports &imports)
     if (!imports.world || !imports.geometry) return false;
 
     imports_ = &imports;
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     rules_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     motions_.clear();
 
     std::string definitionText;
     if (!Duke3DReadTextFile(imports, "DUKE3D.INTERACTIONS", definitionText))
         return true;
 
-    /**
-     * @brief Handles input for this part of Duke3D.
-     * @param definitionText The definition text value used by this operation.
-     * @return The input value.
-     */
+
     std::istringstream input(definitionText);
     std::string line;
     std::size_t lineNumber = 0;
@@ -49,11 +39,7 @@ bool Duke3DWorldInteraction::Initialize(const BuildGameImports &imports)
         const std::size_t comment = line.find('#');
         if (comment != std::string::npos) line.erase(comment);
 
-        /**
-         * @brief Handles row for this part of Duke3D.
-         * @param line The line value used by this operation.
-         * @return The row value.
-         */
+
         std::istringstream row(line);
         Rule rule;
         std::string surface;
@@ -66,11 +52,7 @@ bool Duke3DWorldInteraction::Initialize(const BuildGameImports &imports)
         }
 
         if (surface == "ceiling") rule.surface = Surface::Ceiling;
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @param surface The surface value used by this operation.
-         * @return The if value.
-         */
+
         else if (surface == "floor") rule.surface = Surface::Floor;
         else
         {
@@ -80,22 +62,14 @@ bool Duke3DWorldInteraction::Initialize(const BuildGameImports &imports)
         }
 
         if (rule.lotag == 0 || rule.speed <= 0.0 ||
-            /**
-             * @brief Handles isfinite for this part of Duke3D.
-             * @param speed The speed value used by this operation.
-             * @return The isfinite value.
-             */
+
             !std::isfinite(rule.speed) || !std::isfinite(rule.openPosition))
         {
             std::cerr << "Duke3D: ignored invalid interaction at line "
                       << lineNumber << '\n';
             continue;
         }
-        /**
-         * @brief Handles push_back for this part of Duke3D.
-         * @param rule The rule value used by this operation.
-         * @return The push_back value.
-         */
+
         rules_.push_back(rule);
     }
 
@@ -109,11 +83,7 @@ bool Duke3DWorldInteraction::RegisterRule(std::int16_t lotag,
                                            double speed)
 {
     if (lotag == 0 || !std::isfinite(openPosition) ||
-        /**
-         * @brief Handles isfinite for this part of Duke3D.
-         * @param speed The speed value used by this operation.
-         * @return The isfinite value.
-         */
+
         !std::isfinite(speed) || speed <= 0.0)
         return false;
 
@@ -123,11 +93,7 @@ bool Duke3DWorldInteraction::RegisterRule(std::int16_t lotag,
     rule.surface = moveCeiling ? Surface::Ceiling : Surface::Floor;
     rule.openPosition = openPosition;
     rule.speed = speed;
-    /**
-     * @brief Handles push_back for this part of Duke3D.
-     * @param rule The rule value used by this operation.
-     * @return The push_back value.
-     */
+
     rules_.push_back(rule);
     return true;
 }
@@ -135,15 +101,9 @@ bool Duke3DWorldInteraction::RegisterRule(std::int16_t lotag,
 void Duke3DWorldInteraction::Shutdown() noexcept
 {
     imports_ = nullptr;
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     rules_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     motions_.clear();
 }
 
@@ -239,11 +199,7 @@ bool Duke3DWorldInteraction::ActivateTag(const BuildNearTagResult &tag)
             created.openPosition = rule.openPosition;
             created.targetPosition = rule.openPosition;
             created.speed = rule.speed;
-            /**
-             * @brief Handles push_back for this part of Duke3D.
-             * @param created The created value used by this operation.
-             * @return The push_back value.
-             */
+
             motions_.push_back(created);
         } else
         {
@@ -268,26 +224,14 @@ void Duke3DWorldInteraction::FixedUpdate(double deltaSeconds)
         const double difference = motion.targetPosition - current;
         if (std::abs(difference) <= 0.5)
         {
-            /**
-             * @brief Sets the surface position to the value supplied by the caller.
-             * @param sector Index of the map sector for this position.
-             * @param surface The surface value used by this operation.
-             * @param targetPosition The target position value used by this operation.
-             * @return The set surface position value.
-             */
+
             SetSurfacePosition(motion.sector, motion.surface, motion.targetPosition);
             continue;
         }
 
         const double amount = motion.speed * step;
         const double next = current + std::clamp(difference, -amount, amount);
-        /**
-         * @brief Sets the surface position to the value supplied by the caller.
-         * @param sector Index of the map sector for this position.
-         * @param surface The surface value used by this operation.
-         * @param next The next value used by this operation.
-         * @return The set surface position value.
-         */
+
         SetSurfacePosition(motion.sector, motion.surface, next);
     }
 }
@@ -306,18 +250,11 @@ std::vector<Duke3DWorldInteraction::MotionSaveState>
 Duke3DWorldInteraction::CaptureSaveState() const
 {
     std::vector<MotionSaveState> state;
-    /**
-     * @brief Handles reserve for this part of Duke3D.
-     * @return The reserve value.
-     */
+
     state.reserve(motions_.size());
     for (const Motion &motion : motions_)
     {
-        /**
-         * @brief Handles push_back for this part of Duke3D.
-         * @param surface The surface value used by this operation.
-         * @return The push_back value.
-         */
+
         state.push_back({ motion.sector, motion.surface == Surface::Ceiling,
             motion.closedPosition, motion.openPosition, motion.targetPosition, motion.speed });
     }
@@ -328,10 +265,7 @@ bool Duke3DWorldInteraction::RestoreSaveState(
     const std::vector<MotionSaveState> &state) noexcept
 {
     if (!imports_ || !imports_->world ||
-        /**
-         * @brief Handles size for this part of Duke3D.
-         * @return The size value.
-         */
+
         state.size() > imports_->world->sectors.size() * 2u)
         return false;
 
@@ -339,31 +273,17 @@ bool Duke3DWorldInteraction::RestoreSaveState(
     {
         if (saved.sector < 0 ||
             static_cast<std::size_t>(saved.sector) >= imports_->world->sectors.size() ||
-            /**
-             * @brief Handles isfinite for this part of Duke3D.
-             * @param closedPosition The closed position value used by this operation.
-             * @return The isfinite value.
-             */
+
             !std::isfinite(saved.closedPosition) || !std::isfinite(saved.openPosition) ||
-            /**
-             * @brief Handles isfinite for this part of Duke3D.
-             * @param targetPosition The target position value used by this operation.
-             * @return The isfinite value.
-             */
+
             !std::isfinite(saved.targetPosition) || !std::isfinite(saved.speed) ||
             saved.speed <= 0.0)
             return false;
     }
 
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     motions_.clear();
-    /**
-     * @brief Handles reserve for this part of Duke3D.
-     * @return The reserve value.
-     */
+
     motions_.reserve(state.size());
     for (const MotionSaveState &saved : state)
     {
@@ -374,22 +294,12 @@ bool Duke3DWorldInteraction::RestoreSaveState(
         motion.openPosition = saved.openPosition;
         motion.targetPosition = saved.targetPosition;
         motion.speed = saved.speed;
-        /**
-         * @brief Handles push_back for this part of Duke3D.
-         * @param motion The motion value used by this operation.
-         * @return The push_back value.
-         */
+
         motions_.push_back(motion);
     }
     return true;
 }
 
-/**
- * @brief Finds rule using the supplied value.
- * @param lotag The lotag value used by this operation.
- * @param hitag The hitag value used by this operation.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 const Duke3DWorldInteraction::Rule *Duke3DWorldInteraction::FindRule(
     std::int16_t lotag, std::int16_t hitag) const noexcept
 {
