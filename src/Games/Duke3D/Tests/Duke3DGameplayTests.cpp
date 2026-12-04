@@ -3130,7 +3130,7 @@ static void TestDuke3DSoundDefinitionMetadata()
             "sound definitions reject priorities outside the original byte range");
 
     Require(Duke3DSoundBank::LoopFlag == 1 &&
-            Duke3DSoundBank::AmbientFlag == 2 &&
+            Duke3DSoundBank::MapEmitterFlag == 2 &&
             Duke3DSoundBank::PlayerVoiceFlag == 4 &&
             Duke3DSoundBank::ParentalLockFlag == 8 &&
             Duke3DSoundBank::GlobalFlag == 16 &&
@@ -3331,8 +3331,13 @@ static void TestDuke3DSoundBankPlayback()
     sounds.SetParentalLock(false);
 
     sounds.SetAmbienceEnabled(false);
-    Require(sounds.PlayNumbered(6) == 0,
-            "the ambience option blocks ambient-compatible definitions");
+    const BuildVoiceHandle directWhenAmbienceDisabled = sounds.PlayNumbered(6);
+    Require(directWhenAmbienceDisabled > 0,
+            "the map-emitter flag does not mute ordinary direct sound playback");
+    Require(sounds.PlayNumberedAt(6, { 1024.0, 512.0, -1536.0 },
+                0, {}, true, 91) == 0,
+            "the ambience setting blocks map-emitter playback");
+    sounds.StopVoice(directWhenAmbienceDisabled);
     sounds.SetAmbienceEnabled(true);
 
     const BuildVoiceHandle directAmbientVoice = sounds.PlayNumbered(6);

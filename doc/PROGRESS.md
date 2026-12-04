@@ -11,7 +11,7 @@
   distance adjustment. A custom `DUKE3D.SOUNDS` row can also specify those
   optional fields; explicit manifest metadata wins over inherited legacy data.
 - Added shared sound-bank voice management for positional aliases/numbered
-  sounds, source ownership, loop and ambient handling, player voice gating,
+  sounds, source ownership, loop and MUSICANDSFX marker handling, player voice gating,
   parental lock, 2D/global-distance flags, underwater pitch changes and dynamic
   panning updates. Positional `xyzsound` calls use the Atomic four-instance
   per-sound cap and owner replacement; direct `sound()` calls use the shared

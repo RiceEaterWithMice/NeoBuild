@@ -70,15 +70,16 @@ Creative VOC assets are supported by the engine decoder.
 | Bit | Behavior |
 | ---: | --- |
 | `1` | Loop the sound. An active loop cannot be started again as a duplicate. |
-| `2` | Ambient-compatible sound. The Duke3D ambience setting can block it. |
+| `2` | `MUSICANDSFX` radius-emitter eligibility. The map-event system uses it to play the sound while the player is inside the marker radius; it does not mute ordinary alias or direct playback. |
 | `4` | Player voice. Both playback paths respect the Duke Talk/voice setting. Positional `xyzsound` calls share one active player-voice channel, as in Atomic 1.5. |
 | `8` | Parental-lock sound. It is blocked while Parental Lock is enabled. |
 | `16` | Global-distance behavior: after the normal positional range test, the final sound distance is set to zero while direction/panning is retained. For `MUSICANDSFX`, this also skips marker-radius scaling and selects sector-random playback. |
 | `128` | DukeTag/direct sound path. This plays without positional attenuation or directional panning. |
 
-Flags are tested as bits and may be combined. The values are kept separate from
-the emitter mode: bit 1 identifies a range loop, while bit 16 identifies a
-sector-random ambient marker in the current map-event implementation.
+Flags are tested as bits and may be combined. Bit 1 controls looped playback;
+bit 2 enables marker-radius playback; bit 16 enables independent sector-random
+playback. A marker may use both bit 2 and bit 16, so both MUSICANDSFX behaviors
+can run at the same time.
 
 ## Playback behavior
 
@@ -117,7 +118,7 @@ previous instance; when several instances exist, one is replaced before the new
 voice starts. This ordinary replacement rule normally keeps non-ambient
 positioned sounds below the four-instance ceiling. Map-driven
 `MUSICANDSFX` playback skips that replacement rule but still uses the
-four-instance limit, allowing four ambient instances to overlap. Direct
+four-instance limit, allowing four marker-radius instances to overlap. Direct
 non-positional `sound()` calls use the engine-wide voice pool instead of the
 positional per-sound count. The player-voice bit mutes both paths when Duke
 Talk is disabled; positioned player-voice calls also share the original single
@@ -131,8 +132,9 @@ The current integration routes the following through the managed sound bank:
 - enemy projectile fire from its owning actor and projectile impacts from their resolved hit position;
 - hitscan impacts from the geometry hit position;
 - projectile explosions from the projectile position;
-- map `MUSICANDSFX` range loops and sector-random sounds from their marker
-  position and sector;
+- map `MUSICANDSFX` radius-triggered sounds from marker position and sector
+  (the sound's loop bit decides loop versus one-shot playback), plus independent
+  sector-random sounds played through direct centered playback;
 - moving range-loop emitters update their pan as the listener or source moves.
 
 Menu and local player cues continue to use direct alias playback. The existing

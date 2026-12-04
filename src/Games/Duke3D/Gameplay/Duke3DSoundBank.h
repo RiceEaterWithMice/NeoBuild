@@ -80,7 +80,7 @@ public:
 
     // These values are shared by USER.CON, DEFS.CON and MUSICANDSFX markers.
     static constexpr std::int32_t LoopFlag = 1;
-    static constexpr std::int32_t AmbientFlag = 2;
+    static constexpr std::int32_t MapEmitterFlag = 2;
     static constexpr std::int32_t PlayerVoiceFlag = 4;
     static constexpr std::int32_t ParentalLockFlag = 8;
     static constexpr std::int32_t GlobalFlag = 16;
@@ -283,12 +283,12 @@ public:
         ambienceEnabled_ = enabled;
         if (enabled || !audio_) return;
         for (ActiveVoice &voice : activeVoices_)
-        {
-            if (voice.ambience || (voice.definition.flags & AmbientFlag) != 0)
-                audio_->Stop(voice.handle);
-        }
+            if (voice.ambience) audio_->Stop(voice.handle);
         PruneVoices();
     }
+
+    bool IsAmbienceEnabled() const noexcept { return ambienceEnabled_; }
+    bool IsSoundEnabled() const noexcept { return soundEnabled_; }
 
     void SetParentalLock(bool enabled) noexcept { parentalLock_ = enabled; }
 
@@ -968,7 +968,7 @@ private:
                                     std::int32_t owner)
     {
         if (!audio_ || sound < 0 || !soundEnabled_) return 0;
-        if ((ambience || (definition.flags & AmbientFlag) != 0) && !ambienceEnabled_) return 0;
+        if (ambience && !ambienceEnabled_) return 0;
         if ((definition.flags & PlayerVoiceFlag) != 0 && !voicesEnabled_) return 0;
         if ((definition.flags & ParentalLockFlag) != 0 && parentalLock_) return 0;
 
@@ -1085,8 +1085,7 @@ private:
         active.attenuationRadius = attenuationRadius;
         active.baseVolume = baseVolume;
         activeVoices_.push_back(std::move(active));
-        if (ambience || (definition.flags & AmbientFlag) != 0)
-            ambienceVoices_.push_back(handle);
+        if (ambience) ambienceVoices_.push_back(handle);
         return handle;
     }
 

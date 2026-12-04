@@ -25,7 +25,7 @@ constexpr std::int32_t ShakeDurationTicks = 16;
 constexpr std::int32_t ExplosionSound = 9;
 constexpr std::int32_t WarAmbienceSound = 232;
 constexpr double FlashSeconds = 0.7;
-constexpr double RandomSoundCooldown = 8.0;
+constexpr double RandomSoundBaseCooldown = 40.0;
 constexpr std::size_t MaximumFlashes = 24;
 
 double BuildAngleRadians(std::int32_t angle) noexcept
@@ -50,7 +50,7 @@ void Duke3DMapEventSystem::Shutdown() noexcept
     if (imports_ && imports_->audio)
     {
         for (const Emitter &emitter : emitters_)
-            if (emitter.voice != 0) imports_->audio->Stop(emitter.voice);
+            if (emitter.voice != 0 && sounds_) sounds_->StopVoice(emitter.voice);
         if (reverbActive_) imports_->audio->SetReverb(0);
     }
     emitters_.clear();
@@ -85,9 +85,10 @@ void Duke3DMapEventSystem::BuildEmitters()
         {
             const Duke3DSoundBank::NumberedSound *sound = sounds_->FindNumberedSound(sprite.lotag);
             if (!sound) continue;
-            if (sound->flags & LoopFlag) emitter.mode = EmitterMode::RangeLoop;
-            else if (sound->flags & SectorRandomFlag) emitter.mode = EmitterMode::SectorRandom;
-            else continue;
+            emitter.rangeAmbient = (sound->flags & Duke3DSoundBank::MapEmitterFlag) != 0;
+            emitter.sectorRandom = (sound->flags & SectorRandomFlag) != 0;
+            if (!emitter.rangeAmbient && !emitter.sectorRandom) continue;
+            emitter.mode = EmitterMode::Sound;
         } else
         {
             continue;
@@ -162,42 +163,53 @@ void Duke3DMapEventSystem::UpdateEmitters(double deltaSeconds)
             }
             continue;
         }
-        if (!audio || !sounds_) continue;
+        if (!audio || !sounds_ || !sounds_->IsAmbienceEnabled()) continue;
 
-        if (emitter.mode == EmitterMode::RangeLoop)
+        const Duke3DSoundBank::NumberedSound *definition =
+            sounds_->FindNumberedSound(emitter.sound);
+        if (!definition) continue;
+
+        // Bit 2 marks sounds that MUSICANDSFX plays inside the marker radius.
+        // The sound's loop bit decides whether it loops or plays once on entry.
+        if (emitter.rangeAmbient)
         {
             const bool near = distance < emitter.radius;
-            const bool playing = emitter.voice != 0 && audio->IsActive(emitter.voice);
-            if (near && !playing)
+            if (near && !emitter.inside)
             {
                 BuildVoiceParams params;
-                params.loop = true;
+                params.loop = (definition->flags & LoopFlag) != 0;
                 emitter.voice = sounds_->PlayNumberedAt(emitter.sound,
                     sprite.position, sprite.sector, params, true,
                     static_cast<std::int32_t>(emitter.sprite), emitter.radius);
-            } else if (!near && playing)
+                emitter.inside = emitter.voice != 0;
+            } else if (!near && emitter.inside)
             {
-                sounds_->StopVoice(emitter.voice);
+                if (emitter.voice != 0) sounds_->StopVoice(emitter.voice);
                 emitter.voice = 0;
+                emitter.inside = false;
             }
-            if (near && emitter.voice != 0)
+
+            if (near && emitter.voice != 0 && audio->IsActive(emitter.voice))
                 sounds_->UpdateVoicePosition(emitter.voice, sprite.position,
                     sprite.sector, emitter.radius);
-            continue;
         }
 
-        emitter.cooldown = std::max(emitter.cooldown - deltaSeconds, 0.0);
-        const bool inSector = world.camera.sector == sprite.sector;
-        if (inSector && emitter.cooldown <= 0.0)
+        // Bit 16 makes MUSICANDSFX play a random, centered sound in its sector.
+        if (emitter.sectorRandom)
         {
-            const std::int32_t variants = std::max<std::int32_t>(sprite.hitag, 0) + 1;
-            const std::int32_t number = emitter.sound +
-                static_cast<std::int32_t>(NextRandom() % static_cast<std::uint32_t>(variants));
-            emitter.cooldown = RandomSoundCooldown;
-            sounds_->PlayNumberedAt(number, sprite.position, sprite.sector,
-                {}, true, static_cast<std::int32_t>(emitter.sprite));
+            emitter.cooldown = std::max(emitter.cooldown - deltaSeconds, 0.0);
+            const bool inSector = world.camera.sector == sprite.sector;
+            if (inSector && emitter.cooldown <= 0.0)
+            {
+                const std::int32_t variants = std::max<std::int32_t>(sprite.hitag, 0) + 1;
+                const std::int32_t number = emitter.sound +
+                    static_cast<std::int32_t>(NextRandom() % static_cast<std::uint32_t>(variants));
+                const double randomDelay = static_cast<double>(
+                    NextRandom() % static_cast<std::uint32_t>(26 * 40)) / 26.0;
+                emitter.cooldown = RandomSoundBaseCooldown + randomDelay;
+                sounds_->PlayNumbered(number, {}, true);
+            }
         }
-        emitter.inside = inSector;
     }
 
     if (audio && (insideReverb || reverbActive_))

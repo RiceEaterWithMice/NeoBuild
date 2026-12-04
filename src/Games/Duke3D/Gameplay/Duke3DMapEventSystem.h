@@ -33,7 +33,7 @@ public:
     static constexpr std::int16_t ExplosionTile = 1890;
 
 private:
-    enum class EmitterMode : std::uint8_t { RangeLoop, SectorRandom, Reverb };
+    enum class EmitterMode : std::uint8_t { Sound, Reverb };
 
     struct Emitter
     {
@@ -41,6 +41,8 @@ private:
         EmitterMode mode = EmitterMode::RangeLoop;
         std::int32_t sound = 0;
         std::int32_t radius = 0;
+        bool rangeAmbient = false;
+        bool sectorRandom = false;
         BuildVoiceHandle voice = 0;
         double cooldown = 0.0;
         bool inside = false;
