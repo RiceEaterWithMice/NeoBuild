@@ -481,6 +481,171 @@ static void BuildTestRoom(BuildWorld &world)
     world.camera.horizon = 100;
 }
 
+static void TestPlayerSpecialTraversalPhysics()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless traversal test disables rendering");
+    Require(engine.Initialize(), "engine initializes for special traversal tests");
+
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    world.sectors[0].ceilingZ = -32768;
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for traversal physics");
+
+    const auto sendKey = [&player](BuildKey key, BuildInputEventType type)
+    {
+        BuildInputEvent event;
+        event.type = type;
+        event.key = key;
+        player.HandleInput(event);
+    };
+    const auto tick = [&player]()
+    {
+        player.FixedUpdate(1.0 / 30.0);
+    };
+
+    world.sectors[0].lotag = 2;
+    Duke3DTraversalProfile waterProfile;
+    waterProfile.underwater = true;
+    player.SetTraversalProfile(waterProfile);
+    player.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0);
+
+    const double startWaterZ = world.camera.position.z;
+    sendKey(BuildKey::Space, BuildInputEventType::KeyDown);
+    tick();
+    Require(std::abs(world.camera.position.z - (startWaterZ - 348.0)) < 0.001,
+            "underwater ascent uses the original 348-unit per-tic impulse");
+    sendKey(BuildKey::Space, BuildInputEventType::KeyUp);
+    tick();
+    Require(std::abs(world.camera.position.z - (startWaterZ - 348.0 - 92.0)) < 0.001,
+            "underwater vertical momentum slows by 256 units when input is released");
+    const double settledWaterZ = world.camera.position.z;
+    tick();
+    Require(std::abs(world.camera.position.z - settledWaterZ) < 0.001,
+            "underwater vertical momentum stops without adding gravity");
+
+    sendKey(BuildKey::LeftControl, BuildInputEventType::KeyDown);
+    const double beforeDive = world.camera.position.z;
+    tick();
+    Require(std::abs(world.camera.position.z - (beforeDive + 348.0)) < 0.001,
+            "underwater descent uses the original 348-unit per-tic impulse");
+    sendKey(BuildKey::LeftControl, BuildInputEventType::KeyUp);
+    tick();
+    Require(player.GetState().GetAirTicksRemaining() == Duke3DPlayerState::StartingAirTicks - 5,
+            "oxygen is counted in fixed player tics while underwater");
+
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::ScubaGear, 1);
+    Require(player.UseSelectedInventoryItem() == false,
+            "unselected scuba gear is not used by the inventory action");
+    Require(player.GetMutableState().UseInventoryItem(Duke3DInventoryItem::ScubaGear),
+            "scuba gear can be activated before entering water");
+    const double scubaBeforeUse = player.GetState().GetScubaRemaining();
+    const std::int32_t airBeforeScubaUse = player.GetState().GetAirTicksRemaining();
+    tick();
+    Require(player.GetState().GetScubaRemaining() < scubaBeforeUse &&
+            std::abs((scubaBeforeUse - player.GetState().GetScubaRemaining()) -
+                     (1.0 / 30.0)) < 0.001,
+            "scuba supply is consumed at the player physics tick rate");
+    Require(player.GetState().GetAirTicksRemaining() == airBeforeScubaUse,
+            "active scuba gear pauses the underwater air timer");
+
+    world.sectors[0].lotag = 0;
+    player.SetTraversalProfile(Duke3DTraversalProfile{});
+    const double scubaBeforeLeavingWater = player.GetState().GetScubaRemaining();
+    for (int index = 0; index < 30; ++index) tick();
+    Require(std::abs(player.GetState().GetScubaRemaining() - scubaBeforeLeavingWater) < 0.001,
+            "scuba supply is not consumed while the player is outside water");
+    Require(player.GetState().GetAirTicksRemaining() == Duke3DPlayerState::StartingAirTicks,
+            "leaving water restores the original air supply");
+
+    world.sectors[0].lotag = 2;
+    player.SetTraversalProfile(waterProfile);
+    for (int index = 0; index < 30; ++index) tick();
+    Require(std::abs((scubaBeforeLeavingWater - player.GetState().GetScubaRemaining()) -
+                     1.0) < 0.001,
+            "scuba supply resumes draining after the player re-enters water");
+
+    Duke3DPlayerController drowningPlayer;
+    Require(drowningPlayer.Initialize(imports), "second player initializes for drowning test");
+    drowningPlayer.SetTraversalProfile(waterProfile);
+    drowningPlayer.TeleportTo({ 512.0, 0.0, -1536.0 }, 0, 0);
+    for (std::int32_t index = 0;
+         index < Duke3DPlayerState::StartingAirTicks + 8; ++index)
+        drowningPlayer.FixedUpdate(1.0 / 30.0);
+    Require(drowningPlayer.GetState().GetAirTicksRemaining() == 0 &&
+            drowningPlayer.GetState().GetHealth() == 99,
+            "drowning begins after the 15-by-26-tic air supply and applies one health per eight tics");
+    drowningPlayer.Shutdown();
+
+    world.sectors[0].lotag = 0;
+    player.SetTraversalProfile(Duke3DTraversalProfile{});
+    sendKey(BuildKey::LeftControl, BuildInputEventType::KeyUp);
+    player.TeleportTo({ 0.0, 0.0, -15000.0 }, 0, 0);
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::Jetpack, 1);
+    Require(player.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Jetpack),
+            "jetpack can be activated for vertical ramp testing");
+    const double jetpackStartZ = world.camera.position.z;
+    for (int index = 0; index < 3; ++index) tick();
+    Require(std::abs(world.camera.position.z -
+                     (jetpackStartZ - (128.0 + 256.0 + 384.0))) < 0.001,
+            "jetpack startup accelerates upward by 128 BUILD units per startup tic");
+    for (int index = 3; index < 11; ++index) tick();
+    const double jetpackRampEndZ = world.camera.position.z;
+    Require(std::abs(jetpackRampEndZ - (jetpackStartZ - 8448.0)) < 0.001 &&
+            player.GetState().GetJetpackStartupTic() == 11,
+            "jetpack startup reaches the original 11-tic ramp");
+    tick();
+    Require(std::abs(world.camera.position.z - jetpackRampEndZ) < 0.001,
+            "jetpack startup stops adding lift after its 11th tic");
+
+    sendKey(BuildKey::Space, BuildInputEventType::KeyDown);
+    tick();
+    Require(std::abs(world.camera.position.z - (jetpackRampEndZ - 2048.0)) < 0.001,
+            "jetpack ascent input applies the original vertical step");
+    sendKey(BuildKey::Space, BuildInputEventType::KeyUp);
+    sendKey(BuildKey::LeftControl, BuildInputEventType::KeyDown);
+    tick();
+    Require(std::abs(world.camera.position.z - jetpackRampEndZ) < 0.001,
+            "jetpack descent input applies the matching downward step");
+    sendKey(BuildKey::LeftControl, BuildInputEventType::KeyUp);
+
+    world.sectors[0].lotag = 2;
+    player.SetTraversalProfile(waterProfile);
+    const double jetpackUnderwaterStart = world.camera.position.z;
+    sendKey(BuildKey::Space, BuildInputEventType::KeyDown);
+    tick();
+    Require(std::abs(world.camera.position.z - (jetpackUnderwaterStart - 348.0)) < 0.001,
+            "native underwater movement takes priority over an active jetpack");
+    sendKey(BuildKey::Space, BuildInputEventType::KeyUp);
+
+    world.sectors[0].lotag = 0;
+    player.SetTraversalProfile(Duke3DTraversalProfile{});
+    player.GetMutableState().UpdateTimedEffects(121.0, false);
+    player.TeleportTo({ 0.0, 0.0, -2048.0 }, 0, 0);
+    tick();
+    Require(player.IsGrounded(), "player returns to the floor before crouch testing");
+    const double standingZ = world.camera.position.z;
+    sendKey(BuildKey::LeftControl, BuildInputEventType::KeyDown);
+    for (int index = 0; index < 8; ++index) tick();
+    const double crouchedZ = world.camera.position.z;
+    Require(crouchedZ > standingZ + 4000.0,
+            "grounded crouching moves the player position down instead of shrinking the collision body");
+    Require(!world.sprites.empty() &&
+            std::abs(world.sprites[0].position.z - world.camera.position.z -
+                     38.0 * 256.0) < 0.001,
+            "crouching keeps the original full player sprite height");
+    sendKey(BuildKey::LeftControl, BuildInputEventType::KeyUp);
+    tick();
+    Require(world.camera.position.z < crouchedZ,
+            "releasing crouch lets the original floor correction restore standing height");
+
+    player.Shutdown();
+    engine.Shutdown();
+}
+
 static void TestPlayerCollisionAndGeometry()
 {
     BuildEngine engine;
@@ -2536,6 +2701,12 @@ static void TestSaveAndLoad()
             "save test activates night vision");
     Require(player.GetMutableState().UseInventoryItem(Duke3DInventoryItem::ProtectiveBoots),
             "save test activates protective boots");
+    Duke3DPlayerState::SaveData physicsSaveData = player.GetState().CaptureSaveData();
+    physicsSaveData.airTicksRemaining = 123;
+    physicsSaveData.drowningDamageAccumulator = 128;
+    physicsSaveData.jetpackStartupTic = 7;
+    Require(player.GetMutableState().RestoreSaveData(physicsSaveData),
+            "save test configures non-default traversal counters");
     Require(actors.ApplyEffect(static_cast<std::size_t>(enemyIndex),
                 Duke3DActorEffect::Shrunk, 8.0),
             "save test applies an actor condition");
@@ -2617,6 +2788,10 @@ static void TestSaveAndLoad()
     const double savedScubaTime = player.GetState().GetScubaRemaining();
     const double savedNightVisionTime = player.GetState().GetNightVisionRemaining();
     const double savedBootsTime = player.GetState().GetBootsRemaining();
+    const std::int32_t savedAirTicks = player.GetState().GetAirTicksRemaining();
+    const std::int32_t savedDrowningAccumulator =
+        player.GetState().GetDrowningDamageAccumulator();
+    const std::uint8_t savedJetpackStartup = player.GetState().GetJetpackStartupTic();
 
     player.GetMutableState().Damage(50);
     player.GetMutableState().UpdateTimedEffects(20.0);
@@ -2651,6 +2826,10 @@ static void TestSaveAndLoad()
                 player.GetState().GetNightVisionRemaining() == savedNightVisionTime &&
                 player.GetState().GetBootsRemaining() == savedBootsTime,
             "load restores scuba, night vision and protective boot timers");
+    Require(player.GetState().GetAirTicksRemaining() == savedAirTicks &&
+                player.GetState().GetDrowningDamageAccumulator() == savedDrowningAccumulator &&
+                player.GetState().GetJetpackStartupTic() == savedJetpackStartup,
+            "load restores oxygen, drowning progress and jetpack startup");
     Require(worldObjects.CaptureSaveState().explosives.size() == 1 &&
                 worldObjects.CaptureSaveState().explosives[0].health == 30,
             "load restores explosive barrel health");
@@ -2797,6 +2976,7 @@ int main()
     TestSpawnRules();
     TestPlayerState();
     TestPlayerMovement();
+    TestPlayerSpecialTraversalPhysics();
     TestPlayerCollisionAndGeometry();
     TestTraversalRules();
     TestActorsWeaponsAndPickups();
