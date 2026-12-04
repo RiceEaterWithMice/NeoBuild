@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <iostream>
 
-int main()
+int RunBuildPlatformTests()
 {
     const BuildPlatformArchitecture architecture = BuildPlatform::GetArchitecture();
     const BuildPlatformOperatingSystem operatingSystem = BuildPlatform::GetOperatingSystem();

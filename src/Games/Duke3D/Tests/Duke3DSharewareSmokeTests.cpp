@@ -35,7 +35,7 @@ void PressEnter(BuildGame &game)
 }
 }
 
-int main(int argc, char **argv)
+int RunDuke3DSharewareSmokeTests(int argc, char **argv)
 {
     if (argc != 3)
     {

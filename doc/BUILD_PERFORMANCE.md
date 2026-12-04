@@ -34,12 +34,26 @@ general emulation/VM penalty. Native FreeBSD amd64 is comparatively fast.
 Previously, the same 17 Duke3D gameplay implementation files were compiled
 once for `Duke3DGame` and again for `duke3d_gameplay_tests`. The new internal
 `Duke3DGameplay` static library owns those sources. The game shared library
-and the gameplay test executable both link that library, so one build compiles
-each gameplay source only once. Position-independent code is enabled because
+and the unified `neobuild_tests` executable both link that library, so one
+build compiles each gameplay source only once. Position-independent code is enabled because
 the static objects are also linked into the shared game module.
 
 This keeps test coverage and production implementation identical. It does
 not disable gameplay tests or change which sources those tests exercise.
+
+### One C++ test executable, separate CTest cases
+
+The engine, audio, editor, platform, KenBuild gameplay and Duke3D gameplay and
+module-smoke test sources are compiled into one `neobuild_tests` executable.
+CTest still launches each named suite as a separate process, so tests retain
+their isolation, filtering and useful failure names. The optional shareware
+integration case is registered only when the reference GRP is present. The
+KenBuild host smoke test and Duke3D content-check help test continue to invoke
+the real production executables they cover.
+
+This removes the separate in-house test executables without hiding which
+subsystem failed. Game-specific test suites are included only when their
+corresponding game module is enabled in CMake.
 
 ### Precompiled headers
 

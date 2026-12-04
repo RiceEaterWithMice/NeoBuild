@@ -1,14 +1,21 @@
-set(KENBUILD_SOURCES
-    KenBuildGame.cpp
+set(KENBUILD_GAMEPLAY_SOURCES
     Gameplay/KenBuildPlayerController.cpp
     Gameplay/KenBuildInteractionSystem.cpp
     Gameplay/KenBuildSound.cpp
     Gameplay/KenBuildHud.cpp)
+set(KENBUILD_SOURCES KenBuildGame.cpp)
 file(GLOB_RECURSE KENBUILD_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
 
+add_library(KenBuildGameplay STATIC ${KENBUILD_GAMEPLAY_SOURCES})
+target_link_libraries(KenBuildGameplay PUBLIC BuildGameSDK)
+target_include_directories(KenBuildGameplay PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(KenBuildGameplay PUBLIC cxx_std_17)
+set_target_properties(KenBuildGameplay PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 add_library(KenBuildGame SHARED ${KENBUILD_SOURCES} ${KENBUILD_HEADERS})
-target_link_libraries(KenBuildGame PRIVATE BuildGameSDK)
-source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "KenBuild" FILES ${KENBUILD_SOURCES} ${KENBUILD_HEADERS})
+target_link_libraries(KenBuildGame PRIVATE KenBuildGameplay)
+source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "KenBuild"
+    FILES ${KENBUILD_SOURCES} ${KENBUILD_GAMEPLAY_SOURCES} ${KENBUILD_HEADERS})
 
 set_target_properties(KenBuildGame PROPERTIES
     PREFIX ""
@@ -19,24 +26,6 @@ build_engine_set_module_directory(KenBuildGame "${CMAKE_BINARY_DIR}/Games/KenBui
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/Games/KenBuild")
 file(COPY Data DESTINATION "${CMAKE_BINARY_DIR}/Games/KenBuild")
 configure_file(game.json.in "${CMAKE_BINARY_DIR}/Games/KenBuild/game.json" @ONLY)
-
-if(BUILD_TESTING)
-    set(KENBUILD_TEST_SOURCES ${CMAKE_SOURCE_DIR}/Tests/KenBuildGameplayTests.cpp)
-
-    add_executable(kenbuild_gameplay_tests
-        ${KENBUILD_TEST_SOURCES}
-        Gameplay/KenBuildPlayerController.cpp
-        Gameplay/KenBuildInteractionSystem.cpp
-        Gameplay/KenBuildSound.cpp
-    )
-    target_link_libraries(kenbuild_gameplay_tests PRIVATE BuildEngineRuntime)
-    target_include_directories(kenbuild_gameplay_tests PRIVATE ${CMAKE_SOURCE_DIR})
-    source_group("KenBuild/Tests" FILES ${KENBUILD_TEST_SOURCES}
-        Gameplay/KenBuildPlayerController.cpp
-        Gameplay/KenBuildInteractionSystem.cpp
-        Gameplay/KenBuildSound.cpp)
-    add_test(NAME kenbuild_gameplay_tests COMMAND kenbuild_gameplay_tests)
-endif()
 
 if(BUILD_TESTING AND BUILD_ENGINE_BUILD_HOST)
     file(COPY ${CMAKE_SOURCE_DIR}/Tests/fixtures/KenBuild/Data/

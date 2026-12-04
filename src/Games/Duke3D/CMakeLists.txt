@@ -64,43 +64,6 @@ foreach(OUTPUT_CONFIG DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
         LIBRARY_OUTPUT_DIRECTORY_${OUTPUT_CONFIG} "${CMAKE_BINARY_DIR}/Games/Duke3D")
 endforeach()
 
-if(BUILD_TESTING)
-    add_executable(duke3d_module_smoke_tests Tests/Duke3DModuleSmokeTests.cpp)
-    target_link_libraries(duke3d_module_smoke_tests PRIVATE BuildEngineRuntime)
-    target_compile_features(duke3d_module_smoke_tests PRIVATE cxx_std_17)
-    add_dependencies(duke3d_module_smoke_tests Duke3DGame)
-    add_test(NAME duke3d_module_smoke
-        COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>")
-    add_test(NAME duke3d_legacy_user_con_smoke
-        COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>" --legacy-user-con)
-    add_test(NAME duke3d_registered_logo_anm_smoke
-        COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>" --logo-anm)
-    add_test(NAME duke3d_atomic_logo_anm_smoke
-        COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>" --atomic-edition --logo-anm)
-    add_test(NAME duke3d_shareware_edition_override_smoke
-        COMMAND duke3d_module_smoke_tests "$<TARGET_FILE:Duke3DGame>" --shareware-edition)
-
-    # The repository's shareware reference data is used only for an integration
-    # test; it is not installed or copied into the built game package.
-    set(DUKE3D_SHAREWARE_GRP "${CMAKE_SOURCE_DIR}/../screenshots/DUKE3D/DUKE3D.GRP")
-    if(EXISTS "${DUKE3D_SHAREWARE_GRP}")
-        add_executable(duke3d_shareware_smoke_tests Tests/Duke3DSharewareSmokeTests.cpp)
-        target_link_libraries(duke3d_shareware_smoke_tests PRIVATE BuildEngineRuntime)
-        target_compile_features(duke3d_shareware_smoke_tests PRIVATE cxx_std_17)
-        add_dependencies(duke3d_shareware_smoke_tests Duke3DGame)
-        add_test(NAME duke3d_shareware_module_smoke
-            COMMAND duke3d_shareware_smoke_tests
-                "$<TARGET_FILE:Duke3DGame>" "${DUKE3D_SHAREWARE_GRP}")
-        set_tests_properties(duke3d_shareware_module_smoke PROPERTIES TIMEOUT 120)
-    endif()
-
-    add_executable(duke3d_gameplay_tests Tests/Duke3DGameplayTests.cpp)
-    target_link_libraries(duke3d_gameplay_tests PRIVATE Duke3DGameplay)
-    target_compile_features(duke3d_gameplay_tests PRIVATE cxx_std_17)
-    target_include_directories(duke3d_gameplay_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    add_test(NAME duke3d_gameplay_tests COMMAND duke3d_gameplay_tests)
-endif()
-
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/Games/Duke3D")
 file(COPY Data DESTINATION "${CMAKE_BINARY_DIR}/Games/Duke3D")
 configure_file(game.json.in "${CMAKE_BINARY_DIR}/Games/Duke3D/game.json" @ONLY)

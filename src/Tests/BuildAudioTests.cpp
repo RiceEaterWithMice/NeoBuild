@@ -542,7 +542,7 @@ static void TestSdlDevice()
 }
 #endif
 
-int main()
+int RunBuildAudioTests()
 {
     TestWavDecoding();
     TestVocDecoding();
