@@ -827,6 +827,7 @@ BuildMoveResult BuildCollision::ClipMoveStep(const BuildVector3 &position, std::
             {
                 const BuildSprite &sprite = world.sprites[spriteIndex];
                 if (sprite.sector != result.sector || (sprite.flags & spriteClipMask) == 0 ||
+                    (sprite.flags & 32u) != 0 ||
                     sprite.xRepeat == 0 || sprite.yRepeat == 0 || sprite.texture < 0)
                     continue;
                 const double spriteHeight = static_cast<std::size_t>(sprite.texture) < world.tiles.size()
@@ -958,6 +959,7 @@ BuildMoveResult BuildCollision::PushMove(const BuildVector3 &position, std::int3
             for (const BuildSprite &sprite : world.sprites)
             {
                 if (sprite.sector != result.sector || (sprite.flags & spriteClipMask) == 0 ||
+                    (sprite.flags & 32u) != 0 ||
                     sprite.texture < 0 || sprite.xRepeat == 0 || sprite.yRepeat == 0)
                     continue;
                 const double spriteHeight = static_cast<std::size_t>(sprite.texture) < world.tiles.size()

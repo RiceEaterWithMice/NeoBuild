@@ -537,3 +537,82 @@ PR #32 passed all 21 exact-head check runs on `d31207e74345f74bdd1d2d11ed0f988f8
 Part 1B PR #33 was re-based from its original stacked branch onto the updated `main` so the review diff contains only the vertical slice. The clean-base Part 1B branch is `parity/duke3d-player-physics-02-vertical-movement`; its first commit adds code/tests and the second records docs. New exact-head CI runs must be used for validation; earlier runs on the stacked branch are stale.
 
 The current Part 1B acceptance target remains the same: vertical jump/fall, floor/ceiling contact, minimum clearance, render-rate independence and hard-landing lock. Runtime camera/body offset comparison and the listed Part 1D/1E gaps remain open.
+
+
+### 2026-12-03 — Part 1B merged; Part 1C collision and geometry started
+
+PR #33 (vertical movement/jump/landing) passed the full exact-head Windows,
+Linux, macOS and BSD matrix at
+`13348651292f6c3cdf166a5a6e0d5bad4400e231` and was squash-merged into `main`
+as `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`.
+
+Part 1C was created from that merge on
+`parity/duke3d-player-physics-03-collision-geometry`. The source review found
+that Atomic v1.5 `PLAYER.C` has two separate `pushmove` call sites. The normal
+player movement path uses radius 164 and 4-unit ceiling/floor clearances;
+radius 128 with a 20-unit floor clearance belongs to a special early-return
+path. The normal controller call is now corrected.
+
+Part 1C also identifies shallow water only when lotag 1 is near the actual
+sloped floor and the floor hit is a sector. A floor hit from a cstat-33
+sprite is treated as a bridge, uses short horizontal clearance, and does not
+act like a round wall blocker. Floor-aligned sprites are therefore skipped
+by the generic engine ClipMove/PushMove sprite collision loops.
+
+New gameplay tests exercise walkable and excessive portal steps, near-surface
+shallow water, a floor sprite bridge, diagonal wall sliding, slope following
+and a grounded player following a changed floor plane. Engine tests verify
+floor-aligned sprites do not block horizontal clipping/push-out.
+
+No local build or CTest was available. Part 1C PR/CI is not yet created at
+this archive checkpoint. The engine collision solver remains floating point
+and is not exact original Build clipmove/pushmove. The moving-floor test only
+proves floor re-query/ground following, not complete elevator or moving-sector
+pusher/carry parity. The next implementation slice after Part 1C validation
+is Part 1D (water transitions, underwater movement, ladders, jetpack and
+crouch/standing transitions).
+
+### 2026-12-03 — Part 1C PR opened; portal step height corrected
+
+Part 1C was opened as draft PR #34:
+https://github.com/RiceEaterWithMice/NeoBuild/pull/34
+Branch: `parity/duke3d-player-physics-03-collision-geometry`, based on the
+Part 1B merge to `main`.
+
+A final source/collision review found that the engine's broad `GetZRange`
+portal search could include a neighboring sector floor before the player
+crossed the portal. If the vertical controller followed that higher floor
+unconditionally, it could smooth the camera upward onto a step that
+`ClipMove` would later reject. Part 1C now limits this neighbor-floor follow
+to the clearance physically available at the portal: 20 BUILD units for
+normal floors and 30 for near-surface shallow water (34-unit player floor
+offset less 4-unit clearance). Deep lotag-1 water uses the normal 20-unit
+limit. This behavior has a high-step and deep-water portal regression test.
+
+The current exact-head platform CI must be checked after these latest code
+and doc updates. No local CMake build or CTest has been performed.
+
+### 2026-12-03 — Part 1C player tic order correction
+
+Reviewing the original Atomic `PLAYER.C` confirmed that normal vertical physics
+and ceiling contact complete before the player applies horizontal movement
+thrust and calls `clipmove`. `Duke3DPlayerController::FixedUpdate` now executes
+vertical movement before horizontal movement for each fixed 30 Hz tic.
+
+The long-fall test was changed to stop immediately before the contact tic,
+press W, and verify the newly-created hard-landing counter blocks horizontal
+movement on that same tic. It also verifies movement remains blocked while
+the counter is active. This is a stricter test than pressing W on the frame
+after landing. The latest PR #34 head must receive a fresh full platform
+matrix; results from the earlier head do not validate this correction.
+
+
+### 2026-12-03 — Part 1C portal timing regression
+
+With vertical movement executed before horizontal collision, a player crosses
+a sector portal during `ClipMove` after that tic's vertical floor resolution.
+The player therefore follows the destination sector floor on the next vertical
+tic. The portal-step test now waits those subsequent tics before checking the
+camera height; it does not change the player update order to make the assertion
+pass. The test also covers a step-down and verifies gravity moves the player
+toward the lower destination floor.

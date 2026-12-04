@@ -39,7 +39,7 @@ Repository: [RiceEaterWithMice/NeoBuild](https://github.com/RiceEaterWithMice/Ne
 
 Default branch: `main`
 
-Player-physics baseline: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`. Part 1A (horizontal momentum) is merged into `main` at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`; Part 1B (vertical movement) continues on draft PR #33.
+Player-physics baseline: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`. Part 1A is merged at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`, Part 1B is merged at `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`, and Part 1C is active on `parity/duke3d-player-physics-03-collision-geometry`.
 
 Recent merged work:
 
@@ -50,6 +50,7 @@ Recent merged work:
 | #29 | Duke3D parity roadmap and agent handoff | `f90b6804f886b443fc1bb410d4d611e02abe4053` |
 | #30 | VS Code workspace, CMake helpers, project/agent guidance and CI source-artifact path correction | `bba4e5ac64f05436d35205936e9e368d30ca61dc` |
 | #32 | Duke3D Part 1A horizontal player momentum, thrust and friction | `f05dc8c4bf551a803957eafb6e0564782c5cdf03` |
+| #33 | Duke3D Part 1B vertical movement, jump, gravity and landing | `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67` |
 
 Older PR and CI details are preserved in the historical progress/archive documents. Always refresh live GitHub state before relying on any old branch, head SHA, PR status or workflow result.
 
@@ -59,7 +60,7 @@ The conversation archive is a reconstruction from repository state, GitHub PR/CI
 
 The notes distinguish changes confirmed in the repository or GitHub, source-review findings, and items that still require runtime verification with original game data.
 
-PR #23, #27, #29 and #30 are merged. A merged PR does not imply that Duke3D has reached 1:1 parity. Refer to the parity roadmap and audit for the remaining work.
+PR #23, #27, #29, #30, #32 and #33 are merged. A merged PR does not imply that Duke3D has reached 1:1 parity. Refer to the parity roadmap and audit for the remaining work.
 
 ## Maintenance rule
 

@@ -279,11 +279,15 @@ This is a functional development port foundation, not a complete or
 compatibility-tested Duke3D release.
 
 - Player physics is being ported in bounded source-referenced increments.
-  Horizontal momentum is merged into `main`; the normal 30 Hz jump/fall loop
-  is under validation in draft PR #33. This is not yet a complete or
-  runtime-verified physics replacement. Vertical camera offsets, the generated sine table, shallow-water
-  proximity, special traversal, fall damage and other player reactions remain
-  open. See `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` for branch/CI state.
+  Part 1A (horizontal momentum) and Part 1B (normal 30 Hz jump/fall) are merged
+  into `main`. Part 1C (collision and geometry) is in progress on
+  `parity/duke3d-player-physics-03-collision-geometry`; exact-head CI is pending.
+  Near-surface shallow water, cstat-33 sprite bridges, portal/step collision,
+  wall sliding, slope following and grounded floor-plane re-query now have
+  regression tests, but engine collision remains a floating-point approximation,
+  not bit-exact Build. Camera/body offsets, sine-table identity, special traversal,
+  full moving-sector carry, fall damage and remaining player reactions are open.
+  See `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` for the current work log.
 
 - The original CON language and its complete game rules are not implemented.
   The new event language has no loops, functions, general expressions,

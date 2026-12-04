@@ -8,6 +8,9 @@
 #include <cstdint>
 
 struct Duke3DTraversalProfile;
+struct BuildVerticalRange;
+struct BuildSector;
+struct BuildCamera;
 
 class Duke3DPlayerController final
 {
@@ -43,6 +46,10 @@ private:
     void UpdateLook(double deltaSeconds);
     void UpdateHorizontalMovement(double deltaSeconds);
     void UpdateVerticalMovement(double deltaSeconds);
+    bool IsOnSpriteBridge(const BuildVerticalRange &range) const noexcept;
+    bool IsShallowWaterSurface(const BuildVerticalRange &range,
+                               const BuildSector &sector,
+                               const BuildCamera &camera) const noexcept;
     void UpdatePlayerSprite() noexcept;
 
     const BuildGameImports *imports_ = nullptr;
