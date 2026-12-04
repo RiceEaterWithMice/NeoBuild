@@ -106,7 +106,9 @@ public:
                     if (wall.point2 >= world.walls.size()) continue;
                     const BuildWall &next = world.walls[wall.point2];
                     nearestWallSquared = std::min(nearestWallSquared,
-                        DistanceSquaredToSegment(candidate, { wall.x, wall.y }, { next.x, next.y }));
+                        DistanceSquaredToSegment(candidate,
+                            { static_cast<double>(wall.x), static_cast<double>(wall.y) },
+                            { static_cast<double>(next.x), static_cast<double>(next.y) }));
                 }
                 if (nearestWallSquared > clearanceSquared)
                 {
