@@ -19,6 +19,8 @@ This document stores durable NeoBuild decisions and working preferences. It is n
 - Keep `} else {` on one line.
 - Put a space before pointer and reference declarators: `char *location` and `char &location`.
 - Write comments in plain, everyday English. Explain intent or non-obvious behavior rather than narrating every line.
+- Use Doxygen-style comments for first-party C++ files, types and functions. Describe parameters and return values when they help explain the call, and keep the wording clear enough for someone new to the code.
+- Do not add comments that simply repeat each line of code, and do not edit vendored files under `src/ThirdParty` just to add project documentation.
 - Preserve surrounding style and meaningful existing comments when changing legacy code. Avoid unrelated formatting churn.
 - Prefer source-backed fixes and regression tests. Cover malformed input and failure paths, not only successful cases.
 - Do not edit vendored third-party source to solve consumer-project integration issues when the integration can be fixed in NeoBuild's build configuration.

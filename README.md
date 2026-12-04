@@ -145,12 +145,24 @@ The original Duke3D source archive has been consulted as a behavioral reference.
 
 See [Duke3D licensing notes](src/Games/Duke3D/LICENSING.md), [the engine license](.github/LICENSE.md) and the notices included with third-party components. Copyright ownership, contributor permissions, the scope of the repository license and the relationship between the engine and game modules require review before any dual-licensing or commercial-distribution claim.
 
+## API documentation
+
+The C++ API reference is generated with Doxygen. Install Doxygen 1.10 or newer, then configure and build the optional documentation target:
+
+```sh
+cmake -S src -B build/docs -DBUILD_ENGINE_BUILD_DOCUMENTATION=ON
+cmake --build build/docs --target docs
+```
+
+Open `build/docs/doxygen/html/index.html` in a browser. The HTML theme has a Material-inspired layout with a light/dark mode switch. The theme is downloaded at configure time only when documentation generation is enabled.
+
 ## Documentation map
 
 - [Engine parity](doc/ENGINE_PARITY.md) — shared BUILD engine compatibility.
 - [Game-module parity](doc/GAME_MODULE_PARITY.md) — Duke3D and KenBuild compatibility.
 - [Engine architecture](doc/ENGINE_ARCHITECTURE.md) — ownership, lifecycle and module boundaries.
 - [Documentation index](doc/INDEX.md) — focused technical references and project memory.
+- [Doxygen API documentation](doc/DOXYGEN.md) — source comments and generated API reference.
 - [Duke3D module guide](src/Games/Duke3D/README.md) — build, setup, controls and configuration.
 - [KenBuild module guide](src/Games/KenBuild/README.md) — build, setup and controls.
 - [Game module template](src/Examples/GameModuleTemplate/README.md) — starting point for another game DLL.

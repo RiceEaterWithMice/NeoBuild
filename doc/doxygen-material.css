@@ -1,0 +1,110 @@
+/*
+ * Material-inspired colors and surfaces for the NeoBuild API reference.
+ * Doxygen Awesome supplies the layout and dark-mode behavior.
+ */
+
+html {
+    --primary-color: #6750a4;
+    --primary-dark-color: #4f378b;
+    --primary-light-color: #d0bcff;
+    --page-background-color: #fffbfe;
+    --page-foreground-color: #1c1b1f;
+    --page-secondary-foreground-color: #625b71;
+    --separator-color: #cac4d0;
+    --fragment-background: #f3edf7;
+    --fragment-foreground: #211f26;
+    --content-maxwidth: 1180px;
+    --border-radius-small: 6px;
+    --border-radius-medium: 12px;
+    --border-radius-large: 18px;
+    color-scheme: light;
+}
+
+html.dark-mode {
+    --primary-color: #d0bcff;
+    --primary-dark-color: #b69df8;
+    --primary-light-color: #4f378b;
+    --page-background-color: #141218;
+    --page-foreground-color: #e6e0e9;
+    --page-secondary-foreground-color: #cac4d0;
+    --separator-color: #49454f;
+    --fragment-background: #211f26;
+    --fragment-foreground: #e6e0e9;
+    color-scheme: dark;
+}
+
+body {
+    font-family: Roboto, "Segoe UI", Arial, sans-serif;
+    line-height: 1.55;
+}
+
+#titlearea {
+    border-bottom: 1px solid var(--separator-color);
+    box-shadow: 0 2px 8px rgba(28, 27, 31, 0.08);
+}
+
+#projectname {
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+div.contents {
+    box-sizing: border-box;
+    padding: 26px;
+    border: 1px solid var(--separator-color);
+    border-radius: 18px;
+    box-shadow: 0 2px 8px rgba(28, 27, 31, 0.06);
+}
+
+div.fragment,
+pre.fragment {
+    border: 1px solid var(--separator-color);
+    border-radius: 12px;
+    padding: 12px;
+}
+
+div.memitem {
+    margin: 14px 0;
+    overflow: hidden;
+    border: 1px solid var(--separator-color);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(28, 27, 31, 0.05);
+}
+
+div.memproto {
+    border-bottom: 1px solid var(--separator-color);
+    border-radius: 0;
+}
+
+div.memdoc {
+    padding: 14px 18px;
+}
+
+table.memberdecls {
+    border-collapse: separate;
+    border-spacing: 0 5px;
+}
+
+a {
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+#MSearchBox {
+    border-radius: 10px;
+}
+
+#nav-tree .selected {
+    border-radius: 8px;
+}
+
+@media (max-width: 768px) {
+    div.contents {
+        padding: 16px;
+        border-radius: 12px;
+    }
+}

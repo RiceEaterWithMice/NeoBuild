@@ -107,3 +107,72 @@ add_subdirectory(Editor)
 if(BUILD_TESTING)
 	add_subdirectory(Tests)
 endif()
+
+option(BUILD_ENGINE_BUILD_DOCUMENTATION "Generate the NeoBuild API documentation with Doxygen" OFF)
+
+if(BUILD_ENGINE_BUILD_DOCUMENTATION)
+    find_package(Doxygen 1.10 REQUIRED)
+
+    include(FetchContent)
+    FetchContent_Declare(doxygen_awesome_css
+        GIT_REPOSITORY https://github.com/jothepro/doxygen-awesome-css.git
+        GIT_TAG v2.5.0
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_GetProperties(doxygen_awesome_css)
+    if(NOT doxygen_awesome_css_POPULATED)
+        FetchContent_Populate(doxygen_awesome_css)
+    endif()
+
+    set(NEOBUILD_REPOSITORY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    set(NEOBUILD_SOURCE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
+    set(DOXYGEN_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/doxygen")
+    set(DOXYGEN_AWESOME_CSS_DIR "${doxygen_awesome_css_SOURCE_DIR}")
+    set(DOXYGEN_GENERATED_HEADER "${CMAKE_CURRENT_BINARY_DIR}/doxygen-header.html")
+    set(DOXYGEN_GENERATED_FOOTER "${CMAKE_CURRENT_BINARY_DIR}/doxygen-footer.html")
+    set(DOXYGEN_DEFAULT_STYLESHEET "${CMAKE_CURRENT_BINARY_DIR}/doxygen-default.css")
+
+    file(MAKE_DIRECTORY "${DOXYGEN_OUTPUT_DIRECTORY}")
+
+    execute_process(
+        COMMAND "${DOXYGEN_EXECUTABLE}" -w html
+            "${DOXYGEN_GENERATED_HEADER}"
+            "${DOXYGEN_GENERATED_FOOTER}"
+            "${DOXYGEN_DEFAULT_STYLESHEET}"
+        WORKING_DIRECTORY "${NEOBUILD_REPOSITORY_ROOT}"
+        RESULT_VARIABLE DOXYGEN_HEADER_RESULT
+        ERROR_VARIABLE DOXYGEN_HEADER_ERROR
+    )
+    if(NOT DOXYGEN_HEADER_RESULT EQUAL 0)
+        message(FATAL_ERROR "Could not create the Doxygen HTML header: ${DOXYGEN_HEADER_ERROR}")
+    endif()
+
+    file(READ "${DOXYGEN_GENERATED_HEADER}" DOXYGEN_HEADER_CONTENT)
+    set(DOXYGEN_DARK_MODE_SCRIPT [=[
+    <script type="text/javascript" src="$relpath^doxygen-awesome-darkmode-toggle.js"></script>
+    <script type="text/javascript">
+        DoxygenAwesomeDarkModeToggle.title = "Switch between light and dark mode";
+        DoxygenAwesomeDarkModeToggle.lightModeIcon = "☀";
+        DoxygenAwesomeDarkModeToggle.darkModeIcon = "☾";
+        DoxygenAwesomeDarkModeToggle.init();
+    </script>
+]=])
+    string(REPLACE "</head>" "${DOXYGEN_DARK_MODE_SCRIPT}
+</head>" DOXYGEN_HEADER_CONTENT "${DOXYGEN_HEADER_CONTENT}")
+    file(WRITE "${DOXYGEN_GENERATED_HEADER}" "${DOXYGEN_HEADER_CONTENT}")
+
+    configure_file(
+        "${NEOBUILD_REPOSITORY_ROOT}/doc/Doxyfile.in"
+        "${CMAKE_CURRENT_BINARY_DIR}/Doxyfile"
+        @ONLY
+    )
+
+    add_custom_target(docs
+        COMMAND "${DOXYGEN_EXECUTABLE}" "${CMAKE_CURRENT_BINARY_DIR}/Doxyfile"
+        BYPRODUCTS "${DOXYGEN_OUTPUT_DIRECTORY}/html/index.html"
+        WORKING_DIRECTORY "${NEOBUILD_REPOSITORY_ROOT}"
+        COMMENT "Generating the NeoBuild API documentation"
+        VERBATIM
+    )
+    add_custom_target(BuildEngineDocumentation DEPENDS docs)
+endif()

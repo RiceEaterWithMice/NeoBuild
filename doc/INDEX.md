@@ -31,6 +31,8 @@ These documents explain formats, tools, implementation details or validation wor
 - [Build performance](BUILD_PERFORMANCE.md)
 - [Video evidence analysis workflow](VIDEO_ANALYSIS_WORKFLOW.md)
 
+- [Doxygen API documentation](DOXYGEN.md) — source comments, generated API reference and the HTML theme.
+
 ## Licensing
 
 - [Duke3D source and licensing notes](../src/Games/Duke3D/LICENSING.md)
