@@ -334,7 +334,8 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
                 threeDGizmoOperation_ == 1 ? EditorGizmos::Operation::Rotate :
                 threeDGizmoOperation_ == 2 ? EditorGizmos::Operation::Scale :
                 EditorGizmos::Operation::Translate;
-            if (EditorGizmos::DrawSprite(editorCamera3D_, sprite, origin, size, operation))
+            if (EditorGizmos::DrawSprite(doc_.World(), editorCamera3D_, sprite,
+                origin, size, operation))
             {
                 const BuildSprite edited = sprite;
                 const std::int32_t sector = geometry->FindSector(
