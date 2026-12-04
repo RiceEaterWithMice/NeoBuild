@@ -121,6 +121,7 @@ voice stealing. Player-voice definitions share a single active voice channel.
 The current integration routes the following through the managed sound bank:
 
 - actor pain and death from the actor sprite position;
+- enemy projectile fire from its owning actor and projectile impacts from their resolved hit position;
 - hitscan impacts from the geometry hit position;
 - projectile explosions from the projectile position;
 - map `MUSICANDSFX` range loops and sector-random sounds from their marker

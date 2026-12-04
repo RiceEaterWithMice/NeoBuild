@@ -14,8 +14,9 @@
   sounds, source ownership, loop and ambient handling, player voice gating,
   parental lock, 2D/global-distance flags, underwater pitch changes and dynamic
   panning updates.
-- Routed actor pain/death, hitscan impacts, projectile explosions and
-  `MUSICANDSFX` map emitters through positioned playback. Ambient range loops
+- Routed actor pain/death, enemy projectile fire/impact, hitscan impacts,
+  projectile explosions and `MUSICANDSFX` map emitters through positioned
+  playback. Ambient range loops
   update their panning as their source/listener positions change.
 - Added parser and engine integration tests for metadata inheritance/override,
   positional handles, voice/parental/ambience gates, duplicate loops, ambient

@@ -352,8 +352,9 @@ The initial `SOUNDS.C` / `SOUNDEFS.H` implementation is now on the
   priority, flag and distance-offset fields to numbered sounds and mapped aliases.
 - Alias and numbered playback share the same voice manager. Player voice,
   parental lock, ambience, loop, global-distance and direct-2D flags are handled.
-- Actor pain/death, weapon impact/explosion and map ambience triggers now pass
-  source positions; range-loop emitters update their pan as the listener moves.
+- Actor pain/death, enemy projectile fire/impact, weapon impact/explosion and
+  map ambience triggers now pass source positions; range-loop emitters update
+  their pan as the listener moves.
 - Remaining work: audit all CON/map/actor/menu sound events against the original,
   check exact sound-ID/edition coverage with shareware, registered and Atomic data,
   and compare real runtime attenuation and audio timing. The current tests use

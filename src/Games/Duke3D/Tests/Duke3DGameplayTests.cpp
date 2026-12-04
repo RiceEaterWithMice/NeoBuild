@@ -28,6 +28,8 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <array>
+#include <algorithm>
 #include <memory>
 #include <limits>
 
