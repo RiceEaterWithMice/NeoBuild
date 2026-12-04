@@ -44,6 +44,7 @@ public:
     void SetThreeDMode(bool enabled);
     bool IsThreeDMode() const noexcept { return threeDMode_; }
     const BuildCamera &GetThreeDCamera() const noexcept { return editorCamera3D_; }
+    const std::array<float, 4> &GetThreeDViewportBounds() const noexcept { return threeDViewportBounds_; }
 
     // Game data selection. The scanner lists candidate folders and the loader
     // applies one; both are supplied by the host so the UI stays free of file
@@ -147,6 +148,7 @@ private:
     bool threeDMode_ = false;
     bool threeDViewInitialized_ = false;
     BuildCamera editorCamera3D_{};
+    std::array<float, 4> threeDViewportBounds_{ 0.0f, 0.0f, 0.0f, 0.0f };
 
     BuildConsole *console_ = nullptr;
     std::array<char, 512> consoleInput_{};
