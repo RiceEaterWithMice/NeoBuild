@@ -1,4 +1,5 @@
 #include "Duke3DPlayerController.h"
+#include "Duke3DActorSystem.h"
 #include "Duke3DTraversalSystem.h"
 
 #include <Core/BuildWorld.h>
@@ -82,6 +83,7 @@ bool Duke3DPlayerController::Initialize(const BuildGameImports &imports)
     gravityScale_ = 1.0;
     ladderClimbSpeed_ = 0.0;
     selectedInventoryItem_ = Duke3DInventoryItem::Medkit;
+    actors_ = nullptr;
 
     BuildWorld &world = *imports.world;
     if (world.camera.sector < 0 ||
@@ -117,6 +119,7 @@ void Duke3DPlayerController::Shutdown() noexcept
         imports_->sprites->Destroy(static_cast<std::size_t>(playerSprite_));
 
     imports_ = nullptr;
+    actors_ = nullptr;
     playerSprite_ = -1;
     keysDown_.fill(false);
     mouseDeltaX_ = 0;
@@ -168,6 +171,11 @@ void Duke3DPlayerController::SetTraversalProfile(const Duke3DTraversalProfile &p
     ladderClimbSpeed_ = std::clamp(profile.climbSpeed, 0.0, 10000.0);
 }
 
+void Duke3DPlayerController::SetActorSystem(const Duke3DActorSystem *actors) noexcept
+{
+    actors_ = actors;
+}
+
 void Duke3DPlayerController::ClearInputState() noexcept
 {
     keysDown_.fill(false);
@@ -180,6 +188,13 @@ bool Duke3DPlayerController::Respawn() noexcept
 {
     if (spawnSector_ < 0 || !TeleportTo(spawnPosition_, spawnSector_, spawnAngle_))
         return false;
+
+    if (imports_ && imports_->sprites && playerSprite_ >= 0)
+    {
+        BuildSprite *player = imports_->sprites->Get(
+            static_cast<std::size_t>(playerSprite_));
+        if (player) player->flags = static_cast<std::uint16_t>(player->flags & ~0x8000u);
+    }
 
     keysDown_.fill(false);
     mouseDeltaX_ = 0;
@@ -206,6 +221,11 @@ void Duke3DPlayerController::HandleInput(const BuildInputEvent &event) noexcept
 {
     if (!imports_) return;
     if (event.type == BuildInputEventType::FocusLost)
+    {
+        ClearInputState();
+        return;
+    }
+    if (state_.GetHealth() <= 0)
     {
         ClearInputState();
         return;
@@ -241,6 +261,20 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
     const double step = std::clamp(deltaSeconds, 0.0, 0.1);
     if (step <= 0.0) return;
 
+    if (state_.GetHealth() <= 0)
+    {
+        ClearInputState();
+        horizontalVelocityX_ = 0;
+        horizontalVelocityY_ = 0;
+        verticalVelocity_ = 0;
+        verticalSpeed_ = 0.0;
+        movementTicAccumulator_ = 0.0;
+        hardLandingCounter_ = 0;
+        UpdatePlayerSprite();
+        imports_->view->SetCamera(imports_->world->camera);
+        return;
+    }
+
     state_.UpdateTimedEffects(step, false);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
     UpdateLook(step);
@@ -250,6 +284,13 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
     {
         // Duke3D resolves floor/ceiling contact before applying horizontal thrust.
         UpdateVerticalMovement(PlayerPhysicsTicSeconds);
+        if (state_.GetHealth() <= 0)
+        {
+            horizontalVelocityX_ = 0;
+            horizontalVelocityY_ = 0;
+            movementTicAccumulator_ = 0.0;
+            break;
+        }
         UpdateHorizontalMovement(PlayerPhysicsTicSeconds);
         movementTicAccumulator_ -= PlayerPhysicsTicSeconds;
     }
@@ -261,6 +302,7 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
 std::uint32_t Duke3DPlayerController::GetDmoActionBits(bool firing) const noexcept
 {
     std::uint32_t bits = 0;
+    if (state_.GetHealth() <= 0) return bits;
     if (IsDown(BuildKey::Space)) bits |= 1u << 0;
     if (IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl)) bits |= 1u << 1;
     if (firing) bits |= 1u << 2;
@@ -302,6 +344,11 @@ void Duke3DPlayerController::ApplyDmoInput(const BuildDmoInput &input,
 {
     if (!imports_ || !imports_->world || !imports_->geometry || !imports_->view)
         return;
+    if (state_.GetHealth() <= 0)
+    {
+        ClearInputState();
+        return;
+    }
 
     const double step = std::clamp(deltaSeconds, 0.0, 0.1);
     if (step <= 0.0) return;
@@ -369,6 +416,11 @@ bool Duke3DPlayerController::IsGrounded() const noexcept
 std::uint8_t Duke3DPlayerController::GetHardLandingCounter() const noexcept
 {
     return hardLandingCounter_;
+}
+
+std::uint8_t Duke3DPlayerController::GetFallingCounter() const noexcept
+{
+    return static_cast<std::uint8_t>(std::clamp(fallingCounter_, 0, 255));
 }
 
 void Duke3DPlayerController::Damage(std::int32_t amount, Duke3DDamageType type) noexcept
@@ -553,6 +605,13 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
 {
     BuildCamera &camera = imports_->world->camera;
 
+    if (state_.GetHealth() <= 0)
+    {
+        horizontalVelocityX_ = 0;
+        horizontalVelocityY_ = 0;
+        return;
+    }
+
     if (hardLandingCounter_ > 0)
     {
         horizontalVelocityX_ = 0;
@@ -664,6 +723,8 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
 
 void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
 {
+    if (state_.GetHealth() <= 0) return;
+
     BuildCamera &camera = imports_->world->camera;
     if (camera.sector < 0 ||
         static_cast<std::size_t>(camera.sector) >= imports_->world->sectors.size())
@@ -673,6 +734,7 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
         imports_->world->sectors[static_cast<std::size_t>(camera.sector)];
     BuildVerticalRange range = imports_->geometry->GetZRange(
         camera.position, camera.sector, PlayerZRangeDistance, PlayerClipMask);
+    ApplyHostileFloorSpriteKnockback(range, camera);
     const bool nativeUnderwater = sector.lotag == 2;
     const bool shallowWater = IsShallowWaterSurface(range, sector, camera);
 
@@ -889,6 +951,17 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
 
             if (verticalVelocity_ > 2400 && fallingCounter_ < 255)
                 ++fallingCounter_;
+
+            if (playerZ + verticalVelocity_ >= floorLimit && !shallowWater)
+            {
+                ApplyFallImpact(floorLimit, playerZ);
+                if (state_.GetHealth() <= 0)
+                {
+                    camera.position.z = static_cast<double>(floorLimit);
+                    jumpRequested_ = false;
+                    return;
+                }
+            }
         }
     } else
     {
@@ -986,6 +1059,66 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
     camera.position.z = static_cast<double>(playerZ);
     jumpRequested_ = false;
 }
+void Duke3DPlayerController::ApplyHostileFloorSpriteKnockback(
+    const BuildVerticalRange &range, const BuildCamera &camera) noexcept
+{
+    if (!actors_ || range.floorHit < 49152) return;
+
+    const std::int32_t spriteIndex = range.floorHit - 49152;
+    if (spriteIndex < 0 ||
+        static_cast<std::size_t>(spriteIndex) >= imports_->world->sprites.size() ||
+        !actors_->IsActor(static_cast<std::size_t>(spriteIndex)) ||
+        actors_->GetHealth(static_cast<std::size_t>(spriteIndex)) <= 0)
+        return;
+
+    const BuildSprite &enemy =
+        imports_->world->sprites[static_cast<std::size_t>(spriteIndex)];
+    if (enemy.xRepeat <= 24 ||
+        std::abs(camera.position.z + PlayerEyeHeight - enemy.position.z) >= 84.0 * 256.0)
+        return;
+
+    const std::int32_t angle = imports_->geometry->GetAngle(
+        static_cast<std::int32_t>(enemy.position.x - camera.position.x),
+        static_cast<std::int32_t>(enemy.position.y - camera.position.y)) & 2047;
+    const std::int64_t pushX =
+        imports_->world->sineTable[static_cast<std::size_t>((angle + 512) & 2047)] * 16;
+    const std::int64_t pushY =
+        imports_->world->sineTable[static_cast<std::size_t>(angle & 2047)] * 16;
+
+    // The original pushes the player away from a large enemy directly below.
+    horizontalVelocityX_ -= pushX;
+    horizontalVelocityY_ -= pushY;
+}
+
+void Duke3DPlayerController::ApplyFallImpact(std::int64_t floorLimit,
+                                              std::int64_t playerZ) noexcept
+{
+    if (fallingCounter_ <= 9 || playerZ + verticalVelocity_ < floorLimit)
+        return;
+
+    if (fallingCounter_ > 62)
+    {
+        Damage(state_.GetHealth(), Duke3DDamageType::Fall);
+        HidePlayerSprite();
+        verticalVelocity_ = 0;
+        horizontalVelocityX_ = 0;
+        horizontalVelocityY_ = 0;
+        return;
+    }
+
+    const std::int32_t randomReduction =
+        static_cast<std::int32_t>(state_.NextFallDamageRandom() & 3u);
+    Damage(fallingCounter_ - randomReduction, Duke3DDamageType::Fall);
+}
+
+void Duke3DPlayerController::HidePlayerSprite() noexcept
+{
+    if (!imports_ || !imports_->sprites || playerSprite_ < 0) return;
+
+    BuildSprite *player = imports_->sprites->Get(static_cast<std::size_t>(playerSprite_));
+    if (player) player->flags = static_cast<std::uint16_t>(player->flags | 0x8000u);
+}
+
 void Duke3DPlayerController::UpdatePlayerSprite() noexcept
 {
     if (!imports_ || !imports_->world || !imports_->sprites || playerSprite_ < 0)

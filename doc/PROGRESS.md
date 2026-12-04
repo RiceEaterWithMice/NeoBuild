@@ -8,8 +8,8 @@ Last updated: 2026-12-03
 
 - PR #23, the engine-owned DMO / `.D3D` removal / parental-lock follow-up, was merged on 2026-12-03. Merge commit: `63d44f646842f8d971a149bff1f09fc284c449cb`.
 - PR #23 did not make Duke3D 1:1. The CON runtime is still a NeoBuild-specific approximation; player physics, world interactions, actors, renderer, HUD, audio, original saves and multiplayer still have significant parity gaps.
-- The user-directed player-physics work is split into reviewable slices. Part 1A (horizontal momentum) is merged into `main` at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`; Part 1B (normal 30 Hz jump/fall) is merged at `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`. Part 1C is open as draft PR #34 on `parity/duke3d-player-physics-03-collision-geometry`. Part 1D is implemented on `parity/duke3d-player-physics-04-special-traversal` and open as stacked draft PR [#37](https://github.com/RiceEaterWithMice/NeoBuild/pull/37), based on PR #34. Both PRs need fresh exact-head CI; do not merge Part 1D ahead of its parent.
-- Part 1D adds native lotag-2 swimming, scuba/oxygen/drowning timing, the 11-tic jetpack start, and original crouch displacement without collision-radius or sprite-height reduction. Save format is version 8 and still reads version 7. Its work log records the tests and limitations. Part 1E is the next separate slice for fall reactions, knockback, movement locks and death/respawn validation.
+- The user-directed player-physics work is split into reviewable slices. Part 1A (horizontal momentum) is merged into `main` at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`; Part 1B (normal 30 Hz jump/fall) is merged at `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`. Part 1C is open as draft PR #34 on `parity/duke3d-player-physics-03-collision-geometry`; Part 1D is in stacked draft PR [#37](https://github.com/RiceEaterWithMice/NeoBuild/pull/37) on `parity/duke3d-player-physics-04-special-traversal`; Part 1E is in stacked draft PR [#38](https://github.com/RiceEaterWithMice/NeoBuild/pull/38) on `parity/duke3d-player-physics-05-fall-reactions`. The order is #34 → #37 → #38. Each branch requires its own exact-head CI after its parent is merged.
+- Part 1D adds native lotag-2 swimming, scuba/oxygen/drowning timing, the 11-tic jetpack start, and original crouch displacement without collision-radius or sprite-height reduction. Part 1E adds source-timed fall damage/quick-kill, hostile floor-sprite knockback, dead-player movement lock and respawn validation. The stacked E branch uses save format version 9 and reads versions 7 and 8; D's parent branch uses version 8. Neither is compatible with original Duke3D saves. The work log records the regression coverage and remaining parity limits.
 - The shareware 1.0/1.1 DMO decoder remains unresolved and is deferred while the requested player-physics slices are implemented. The supplied `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` use an early 9-byte header; offset 4 is the episode index, not a version byte. Do not claim those files are supported.
 - The recommended dependency order is: parity harness → DMO/resource/edition compatibility → original CON parser/runtime → player/world/weapon/actor simulation → Build renderer parity → HUD/menu/audio completion → save/load and multiplayer → edition-wide acceptance.
 - Renderer reference capture/test work can proceed alongside CON/gameplay work after the canonical test scenes and world-state interfaces are stable.
@@ -729,10 +729,10 @@ prove every elevator, sector operator, or moving-sector carry rule. Wall-
 aligned sprite collisions, full pusher behavior and exact integer collision
 arithmetic remain open.
 
-No local build or CTest was run. PR #34 is open as a draft; validate the exact
-current head across Windows, Linux, macOS and BSD, then fix any failures using
-the CI logs. Part 1D remains
-deferred until Part 1C has passed.
+No local build or CTest was run for this increment. PR #34 remains the parent
+draft; Part 1D is stacked in PR #37 and Part 1E is stacked in PR #38. Validate
+each exact PR head across Windows, Linux, macOS and BSD after the parent merges;
+a green parent does not validate a child.
 
 ## Editor game-data discovery — 2026-12-03
 
@@ -758,4 +758,4 @@ Merged as PR #35 (squash) at `2908661cbe4943464a7a15f9626f37b7d2900a6b` after al
 
 ## Physics branch synchronization — 2026-12-03
 
-Part 1D has been synchronized with the updated Part 1C branch and the latest mainline changes. The merge preserves the Part 1D gameplay implementation and adds the editor game-data discovery, captured-output console, and Part 1C engine-test updates. This is a branch synchronization only: PR #34 and PR #37 remain unmerged, and this new head still requires its own exact-head CI.
+Part 1E has been synchronized with the updated Part 1D parent and the latest mainline changes. The merge preserves the Part 1E gameplay implementation and carries forward the editor game-data discovery, captured-output console, and Part 1C engine-test updates. This is a branch synchronization only: PR #34, PR #37 and PR #38 remain unmerged, and this new head still requires its own exact-head CI.

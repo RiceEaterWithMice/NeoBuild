@@ -653,3 +653,47 @@ increment for fall damage, quick-kill, hostile floor-sprite knockback,
 movement locks and death/respawn. The original `transporter_hold` assignment
 found in `SECTOR.C` is associated with a toilet interaction; it must not be
 blindly applied to every tag-based teleporter.
+
+
+### 2026-12-03 — Part 1E fall reactions and death movement lock
+
+Part 1E continues the player-physics work as a third separate stacked change:
+
+- Branch: `parity/duke3d-player-physics-05-fall-reactions`
+- Draft PR #38: https://github.com/RiceEaterWithMice/NeoBuild/pull/38
+- Parent: Part 1D PR #37
+- Earlier parent: Part 1C PR #34
+- Required merge order: #34 → #37 → #38
+
+Against the pinned Atomic v1.5 `PLAYER.C` reference, fall counting begins
+only above 2400 downward velocity. On the predicted landing tic, a counter
+above 9 applies `falling_counter - (TRAND & 3)` damage, bypassing armor.
+A counter above 62 triggers quick-kill and hides the player sprite.
+
+The player checks the actual Z-range floor hit for a living configured actor.
+Only a sprite with `xrepeat > 24` and player/enemy sprite Z separation below
+84 BUILD units applies the original sine-table horizontal impulse. The game
+connects its active actor system to the player controller for this test.
+
+After death, keyboard, normal fixed-tic and DMO input cannot move the player.
+Respawn clears movement, falling and hard-landing state and restores a
+quick-killed player sprite's visibility. Lives and level reload remain managed
+by the existing game-flow path.
+
+Save format advanced from Part 1D version 8 to version 9 to persist the
+fall-damage random state; the version 9 reader continues to accept versions 7
+and 8. Tests now cover the falling counter/damage range, armor bypass,
+quick-kill, input locks, respawn, hostile floor-sprite size threshold and
+save/load of the random state.
+
+The Atomic `krand` recurrence is implemented but is currently backed by a
+player-local seed, not the original shared engine random stream. Exact global
+random call ordering and bit-identical fall damage are not claimed.
+`transporter_hold` is tied to a specific toilet interaction in `SECTOR.C`;
+it is not assigned to generic tag-based teleporters. Landing scream, death
+audio and complete palette/animation response remain open. The 26 Hz DMO
+bridge is also still separate from the 30 Hz live movement simulation.
+
+No local build or CTest was run for Part 1E. Exact-head CI on PR #38 is
+required; the parent PR results do not validate this branch. Keep all three
+PRs draft and merge in dependency order after each exact head is validated.

@@ -413,3 +413,55 @@ floor sprite, movement-lock behavior and death/respawn validation. Do not
 apply the original `transporter_hold` timer to every configured teleporter:
 the verified v1.5 assignment is tied to a specific toilet interaction, which
 has no equivalent in the current module.
+
+
+## 14. Duke3D player physics — Part 1E fall reactions (2026-12-03)
+
+Part 1E is implemented on
+`parity/duke3d-player-physics-05-fall-reactions` and open as draft PR #38:
+https://github.com/RiceEaterWithMice/NeoBuild/pull/38. It is stacked on Part 1D
+PR #37, which is stacked on Part 1C PR #34. Required merge order is #34 → #37
+→ #38; do not merge a child before its parent.
+
+The implementation is based on the pinned Atomic v1.5 source release
+`commercial-game-sources/duke_nukem_3d@e75bb067c0d3eba8f716b7781a5c5b6ec93cc2d4`:
+
+- The falling counter advances while downward velocity is greater than 2400.
+  Part 1B provides the source 80-unit per-tic gravity and 6144 maximum fall
+  speed.
+- When the predicted landing tic occurs and the falling counter is above 9,
+  damage is `counter - (TRAND & 3)`. Fall damage bypasses armor.
+- A counter above 62 triggers quick-kill and hides the player sprite.
+- A living configured enemy reported as the floor-hit sprite triggers the
+  original knockback only when its `xrepeat > 24` and its sprite Z is within
+  84 BUILD units of the player sprite. The direction and magnitude use the
+  source sine table and the original 2048-angle calculation.
+- Dead players are locked against keyboard, fixed-tic and DMO movement.
+  Respawn resets fall/hard-landing/movement state and restores player-sprite
+  visibility. The main game flow still consumes lives and reloads the map.
+- Part 1E save format version 9 persists a fall-damage random seed. Its reader
+  continues to accept versions 7 and 8.
+
+The Atomic `krand` recurrence is implemented as
+`seed = seed * 1664525 + 221297`, returning the high 16 bits for
+`TRAND & 3`. However, NeoBuild currently has no shared Build engine random
+stream. The new seed is player-local, so the call ordering is not the original
+global random ordering and exact damage variation is not bit-identical. A
+future shared RNG migration must include every random consumer and save state.
+
+The source's `transporter_hold` is assigned by a toilet interaction in
+`SECTOR.C`, not by every sector teleport. The current module has no matching
+toilet implementation; do not apply that timer to generic configured
+teleporters. Landing scream/audio, complete damage/death audio and
+palette/animation presentation are not implemented. The original DMO 26 Hz
+bridge is still separate from live 30 Hz player movement.
+
+Regression coverage is in `TestPlayerFallReactions` and the existing save/load
+test: fall counter and damage interval, armor bypass, quick-kill, hidden sprite,
+dead-player keyboard/DMO locks, direct respawn cleanup, enemy floor-sprite size
+threshold, and persistence of the fall random seed.
+
+No local build or CTest was run for Part 1E. Exact-head CI on PR #38 is
+required; neither PR #37 nor PR #34 CI validates this child branch. The full
+stack remains draft until each parent merges and its child is retargeted and
+revalidated.

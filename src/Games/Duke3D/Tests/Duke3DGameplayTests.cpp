@@ -646,6 +646,132 @@ static void TestPlayerSpecialTraversalPhysics()
     engine.Shutdown();
 }
 
+
+static void TestPlayerFallReactions()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless fall test disables rendering");
+    Require(engine.Initialize(), "engine initializes for fall reaction tests");
+
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    world.sectors[0].ceilingZ = -200000;
+    const BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for fall reaction tests");
+    player.GetMutableState().SetArmor(50);
+
+    const auto tick = [&player]()
+    {
+        player.FixedUpdate(1.0 / 30.0);
+    };
+    const std::int64_t floorLimit =
+        static_cast<std::int64_t>(world.sectors[0].floorZ) - 40 * 256;
+    const double shortFallStart = static_cast<double>(floorLimit - 65600);
+    Require(player.TeleportTo({ 0.0, 0.0, shortFallStart }, 0, 0),
+            "player starts at the measured short-fall height");
+    for (int index = 0; index < 40; ++index) tick();
+
+    Require(player.GetFallingCounter() == 10,
+            "fall counter advances only after the original vertical speed threshold");
+    Require(player.GetState().GetHealth() >= 90 &&
+            player.GetState().GetHealth() <= 93,
+            "landing after ten falling tics applies the original randomized damage range");
+    Require(player.GetState().GetArmor() == 50,
+            "fall damage bypasses armor as it does in Atomic");
+    tick();
+    Require(player.GetHardLandingCounter() > 0,
+            "the original landing speed also starts the horizontal movement lock");
+
+    world.sectors[0].ceilingZ = -500000;
+    const double quickFallStart = static_cast<double>(floorLimit - 400000);
+    Require(player.TeleportTo({ 0.0, 0.0, quickFallStart }, 0, 0),
+            "player starts a fall beyond the quick-kill threshold");
+    for (int index = 0; index < 120 && player.GetState().GetHealth() > 0; ++index)
+        tick();
+
+    Require(player.GetState().GetHealth() == 0,
+            "falling counter above 62 triggers the original quick-kill");
+    Require((world.sprites[0].flags & 0x8000u) != 0,
+            "quick-kill hides the player sprite");
+    const BuildVector3 deadPosition = world.camera.position;
+
+    BuildInputEvent move;
+    move.type = BuildInputEventType::KeyDown;
+    move.key = BuildKey::W;
+    player.HandleInput(move);
+    tick();
+    BuildDmoInput demoMove;
+    demoMove.forward = 100;
+    player.ApplyDmoInput(demoMove, 1.0 / 30.0);
+    Require(std::abs(world.camera.position.x - deadPosition.x) < 0.001 &&
+            std::abs(world.camera.position.y - deadPosition.y) < 0.001 &&
+            std::abs(world.camera.position.z - deadPosition.z) < 0.001,
+            "dead players cannot move from keyboard, fixed updates or DMO input");
+
+    Require(player.Respawn(), "player can respawn after quick-kill");
+    Require(player.GetState().GetHealth() == 100 &&
+            player.GetState().GetArmor() == 0,
+            "respawn restores full health and clears armor");
+    Require(player.GetFallingCounter() == 0 &&
+            player.GetHardLandingCounter() == 0,
+            "respawn clears the fall and hard-landing movement state");
+    Require((world.sprites[0].flags & 0x8000u) == 0,
+            "respawn makes the player sprite visible again");
+    player.Shutdown();
+    engine.Shutdown();
+
+    BuildEngine actorEngine;
+    Require(actorEngine.ConfigureRenderer(nullptr),
+            "headless actor knockback test disables rendering");
+    Require(actorEngine.Initialize(),
+            "engine initializes for hostile floor-sprite knockback tests");
+    BuildWorld &actorWorld = actorEngine.GetWorld();
+    BuildTestRoom(actorWorld);
+    BuildGameImports actorImports = MakeGameImports(actorEngine.GetImports());
+
+    BuildSprite enemy;
+    enemy.position = { 200.0, 0.0, 7900.0 };
+    enemy.sector = 0;
+    enemy.status = 1;
+    enemy.texture = 1680;
+    enemy.flags = 1;
+    enemy.xRepeat = 24;
+    enemy.yRepeat = 32;
+    enemy.clipDistance = 32;
+    const std::int32_t enemyIndex = actorImports.sprites->Create(enemy);
+    Require(enemyIndex >= 0, "test floor enemy is created");
+
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(actorImports),
+            "actor system initializes and discovers the floor enemy");
+    Require(actors.IsActor(static_cast<std::size_t>(enemyIndex)) &&
+            actors.GetHealth(static_cast<std::size_t>(enemyIndex)) > 0,
+            "floor enemy is registered as a living badguy");
+
+    Duke3DPlayerController actorPlayer;
+    Require(actorPlayer.Initialize(actorImports),
+            "player initializes for hostile floor-sprite knockback");
+    actorPlayer.SetActorSystem(&actors);
+
+    const double startX = actorWorld.camera.position.x;
+    actorPlayer.FixedUpdate(1.0 / 30.0);
+    Require(std::abs(actorWorld.camera.position.x - startX) < 0.001,
+            "small enemies do not trigger the original floor-sprite knockback");
+
+    actorImports.sprites->Get(static_cast<std::size_t>(enemyIndex))->xRepeat = 25;
+    Require(actorPlayer.TeleportTo({ 0.0, 0.0, -1536.0 }, 0, 0),
+            "player is repositioned under the larger enemy");
+    actorPlayer.FixedUpdate(1.0 / 30.0);
+    Require(actorWorld.camera.position.x < -1.0,
+            "a living enemy wider than 24 repeats pushes the player away from its floor sprite");
+
+    actors.Shutdown();
+    actorPlayer.Shutdown();
+    actorEngine.Shutdown();
+}
+
 static void TestPlayerCollisionAndGeometry()
 {
     BuildEngine engine;
@@ -2705,6 +2831,7 @@ static void TestSaveAndLoad()
     physicsSaveData.airTicksRemaining = 123;
     physicsSaveData.drowningDamageAccumulator = 128;
     physicsSaveData.jetpackStartupTic = 7;
+    physicsSaveData.fallDamageRandomSeed = 0x8badf00du;
     Require(player.GetMutableState().RestoreSaveData(physicsSaveData),
             "save test configures non-default traversal counters");
     Require(actors.ApplyEffect(static_cast<std::size_t>(enemyIndex),
@@ -2792,6 +2919,8 @@ static void TestSaveAndLoad()
     const std::int32_t savedDrowningAccumulator =
         player.GetState().GetDrowningDamageAccumulator();
     const std::uint8_t savedJetpackStartup = player.GetState().GetJetpackStartupTic();
+    const std::uint32_t savedFallDamageSeed =
+        player.GetState().GetFallDamageRandomSeed();
 
     player.GetMutableState().Damage(50);
     player.GetMutableState().UpdateTimedEffects(20.0);
@@ -2828,8 +2957,9 @@ static void TestSaveAndLoad()
             "load restores scuba, night vision and protective boot timers");
     Require(player.GetState().GetAirTicksRemaining() == savedAirTicks &&
                 player.GetState().GetDrowningDamageAccumulator() == savedDrowningAccumulator &&
-                player.GetState().GetJetpackStartupTic() == savedJetpackStartup,
-            "load restores oxygen, drowning progress and jetpack startup");
+                player.GetState().GetJetpackStartupTic() == savedJetpackStartup &&
+                player.GetState().GetFallDamageRandomSeed() == savedFallDamageSeed,
+            "load restores oxygen, drowning progress, jetpack startup and fall-damage random state");
     Require(worldObjects.CaptureSaveState().explosives.size() == 1 &&
                 worldObjects.CaptureSaveState().explosives[0].health == 30,
             "load restores explosive barrel health");
@@ -2977,6 +3107,7 @@ int main()
     TestPlayerState();
     TestPlayerMovement();
     TestPlayerSpecialTraversalPhysics();
+    TestPlayerFallReactions();
     TestPlayerCollisionAndGeometry();
     TestTraversalRules();
     TestActorsWeaponsAndPickups();

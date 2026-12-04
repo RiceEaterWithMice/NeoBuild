@@ -17,15 +17,18 @@ boundary or planning a commercial release.
 - First-person movement, looking, jumping and engine collision checks.
 - Crosshair, configured weapon view tiles, player information and automap.
 
-### Player physics parity work — Parts 1A through 1D
+### Player physics parity work — Parts 1A through 1E
 
 - Part 1A horizontal momentum and Part 1B normal vertical jump/fall are merged
   into `main`.
 - Part 1C collision/geometry is in draft PR #34 on
   `parity/duke3d-player-physics-03-collision-geometry`.
-- Part 1D special traversal is implemented in stacked draft PR #37 on
+- Part 1D special traversal is in stacked draft PR #37 on
   `parity/duke3d-player-physics-04-special-traversal`. It is based on PR #34
   and must not merge before its parent.
+- Part 1E fall reactions are in stacked draft PR #38 on
+  `parity/duke3d-player-physics-05-fall-reactions`. It is based on PR #37;
+  do not merge it before PR #37 and PR #34.
 - Native lotag 2 uses the Atomic water impulses, release damping, no-gravity
   path and source floor/ceiling limits. Scuba supply drains only while the
   player is in native underwater sectors. Air supply lasts 15×26 player tics
@@ -34,20 +37,32 @@ boundary or planning a commercial release.
 - Jetpack startup uses the 11-tic ramp and separate vertical controls.
   Crouching moves the player position down by 11 BUILD units per normal tic;
   collision radius and player sprite height remain unchanged.
+- Fall damage starts when the fall counter exceeds 9 and is calculated with
+  the original `TRAND & 3` reduction; quick-kill starts above 62. Fall damage
+  bypasses armor. A living configured enemy floor sprite with `xrepeat > 24`
+  uses the original sine-table knockback condition.
+- Dead players are locked against keyboard, fixed-tic and DMO movement.
+  Respawn clears fall and hard-landing state and restores the player sprite.
 - The optional ladder profile is a NeoBuild `DUKE3D.TRAVERSAL` extension.
   The reviewed Atomic v1.5 `PLAYER.C` does not contain equivalent ladder
   movement. Do not present it as original-game behavior.
-- Player save state is format version 8. The reader still accepts version 7
-  saves, but neither version is compatible with the original Duke3D save
-  format.
-- Tests cover horizontal momentum, vertical movement, geometry, water/scuba,
-  drowning timing, jetpack startup/controls, crouch geometry and traversal
-  save/load state. The exact current PR heads still require fresh platform CI;
-  no local build/CTest was run for Part 1D.
-- Part 1E is the next separate increment: original fall-damage thresholds,
-  quick-kill, knockback from hostile floor sprites, movement locks, and
-  death/respawn validation. DMO's 26 Hz movement bridge remains a separate
-  follow-up.
+- The Part 1D branch uses NeoBuild save format version 8; the Part 1E branch
+  advances it to version 9 for the fall-damage random seed. Version 9 reads
+  versions 7 and 8, but none of these are compatible with original Duke3D
+  save files.
+- The fall-damage LCG recurrence is implemented with a player-local seed.
+  It is not yet connected to the original shared Build random stream, so
+  random call ordering and exact fall-damage variation are not bit-identical.
+- The original toilet-specific `transporter_hold` is not applied to generic
+  configured teleporters. The toilet interaction is not yet implemented.
+  Landing scream/audio, complete damage/death palette and animation effects,
+  and the original DMO 26 Hz movement bridge remain follow-up work.
+- Regression tests cover horizontal/vertical movement, geometry, water/scuba,
+  drowning timing, jetpack startup/controls, crouch geometry, fall damage,
+  quick-kill, floor-sprite knockback, dead-player locks, respawn and save/load.
+  No local build/CTest was run for Parts 1D or 1E. Validate each exact PR head
+  through CI across the supported Windows, Linux, macOS and BSD matrix; the
+  result from a parent PR does not validate a child branch.
 
 
 ### Milestone 0.3.0 – gameplay event scripts
@@ -286,14 +301,14 @@ This is a functional development port foundation, not a complete or
 compatibility-tested Duke3D release.
 
 - Player physics is being ported in bounded source-referenced increments.
-  Part 1A (horizontal momentum) and Part 1B (normal 30 Hz jump/fall) are merged
-  into `main`. Part 1C (collision and geometry) is in progress on
-  `parity/duke3d-player-physics-03-collision-geometry`; exact-head CI is pending.
-  Near-surface shallow water, cstat-33 sprite bridges, portal/step collision,
-  wall sliding, slope following and grounded floor-plane re-query now have
-  regression tests, but engine collision remains a floating-point approximation,
-  not bit-exact Build. Camera/body offsets, sine-table identity, special traversal,
-  full moving-sector carry, fall damage and remaining player reactions are open.
+  Parts 1A/1B are merged; Part 1C is in draft PR #34, Part 1D is in stacked
+  draft PR #37 and Part 1E is in stacked draft PR #38. Near-surface shallow
+  water, cstat-33 sprite bridges, portal/step collision, wall sliding, slope
+  following and grounded floor-plane re-query have regression tests, but
+  engine collision remains a floating-point approximation, not bit-exact Build.
+  Remaining player gaps include a shared engine random stream, toilet-specific
+  transporter hold, landing/death audio and palette/animation parity, the DMO
+  26 Hz bridge, complete moving-sector carry and matched-runtime validation.
   See `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` for the current work log.
 
 - The original CON language and its complete game rules are not implemented.
