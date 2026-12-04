@@ -1,6 +1,6 @@
 /**
  * @file Duke3DEpisodeSystem.cpp
- * @brief Loads and tracks episodes, levels and game edition information.
+ * @brief Loads episode and level definitions and tracks map progression, statistics and exit rules.
  */
 #include "Duke3DEpisodeSystem.h"
 
@@ -15,9 +15,6 @@
 #include <sstream>
 #include <utility>
 
-/**
- * @brief Groups the anonymous helpers used by this file.
- */
 namespace
 {
 constexpr std::size_t MaximumEpisodeFileSize = 256u * 1024u;
@@ -25,11 +22,6 @@ constexpr std::size_t MaximumLevels = 128;
 constexpr std::size_t MaximumExitRules = 256;
 constexpr std::uint32_t MaximumParTime = 24u * 60u * 60u;
 
-/**
- * @brief Handles normalize map name for this part of Duke3D.
- * @param name The name value used by this operation.
- * @return The normalize map name value.
- */
 std::string NormalizeMapName(std::string name)
 {
     std::transform(name.begin(), name.end(), name.begin(),
@@ -37,11 +29,6 @@ std::string NormalizeMapName(std::string name)
     return name;
 }
 
-/**
- * @brief Checks whether map name is true.
- * @param name The name value used by this operation.
- * @return true when the condition is met; otherwise false.
- */
 bool IsMapName(const std::string &name)
 {
     if (name.empty() || name.size() > 64) return false;
@@ -63,30 +50,15 @@ bool Duke3DEpisodeSystem::Initialize(const BuildGameImports &imports, std::strin
     }
 
     imports_ = &imports;
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     levels_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     exits_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     startMap_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     currentMap_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     pendingMap_.clear();
     stats_ = {};
     stage_ = Stage::Playing;
@@ -99,30 +71,15 @@ bool Duke3DEpisodeSystem::Initialize(const BuildGameImports &imports, std::strin
 
 bool Duke3DEpisodeSystem::LoadFromText(const std::string &source, std::string *error)
 {
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     levels_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     exits_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     startMap_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     currentMap_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     pendingMap_.clear();
     stats_ = {};
     stage_ = Stage::Playing;
@@ -133,30 +90,15 @@ bool Duke3DEpisodeSystem::LoadFromText(const std::string &source, std::string *e
 void Duke3DEpisodeSystem::Shutdown() noexcept
 {
     imports_ = nullptr;
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     levels_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     exits_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     startMap_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     currentMap_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     pendingMap_.clear();
     stats_ = {};
     stage_ = Stage::Playing;
@@ -166,10 +108,7 @@ void Duke3DEpisodeSystem::Shutdown() noexcept
 void Duke3DEpisodeSystem::BeginLevel(const std::string &mapName) noexcept
 {
     currentMap_ = NormalizeMapName(mapName);
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     pendingMap_.clear();
     transitionPending_ = false;
     stats_ = {};
@@ -215,10 +154,7 @@ bool Duke3DEpisodeSystem::TryExit(std::int16_t lotag, std::int16_t hitag) noexce
             (found->secret ? level->secretMap : level->nextMap);
         if (found->secret) AddSecret();
     } else
-        /**
-         * @brief Handles clear for this part of Duke3D.
-         * @return The clear value.
-         */
+
         pendingMap_.clear();
     stage_ = Stage::Intermission;
     return true;
@@ -240,10 +176,7 @@ bool Duke3DEpisodeSystem::ConsumeTransition(std::string &mapName)
 {
     if (!transitionPending_ || pendingMap_.empty()) return false;
     mapName = pendingMap_;
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     pendingMap_.clear();
     transitionPending_ = false;
     return true;
@@ -254,37 +187,21 @@ Duke3DEpisodeSystem::Stage Duke3DEpisodeSystem::GetStage() const noexcept
     return stage_;
 }
 
-/**
- * @brief Returns the current stats.
- * @return The get stats value.
- */
 const Duke3DEpisodeSystem::Stats &Duke3DEpisodeSystem::GetStats() const noexcept
 {
     return stats_;
 }
 
-/**
- * @brief Returns the level currently selected by the player.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 const Duke3DEpisodeSystem::Level *Duke3DEpisodeSystem::GetCurrentLevel() const noexcept
 {
     return FindLevel(currentMap_);
 }
 
-/**
- * @brief Returns the current current map.
- * @return The get current map value.
- */
 const std::string &Duke3DEpisodeSystem::GetCurrentMap() const noexcept
 {
     return currentMap_;
 }
 
-/**
- * @brief Returns the current start map.
- * @return The get start map value.
- */
 const std::string &Duke3DEpisodeSystem::GetStartMap() const noexcept
 {
     return startMap_;
@@ -295,22 +212,12 @@ std::size_t Duke3DEpisodeSystem::GetLevelCount() const noexcept
     return levels_.size();
 }
 
-/**
- * @brief Returns the current level at.
- * @param index Index of the requested item.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 const Duke3DEpisodeSystem::Level *Duke3DEpisodeSystem::GetLevelAt(
     std::size_t index) const noexcept
 {
     return index < levels_.size() ? &levels_[index] : nullptr;
 }
 
-/**
- * @brief Finds level using the supplied value.
- * @param mapName Name of the map to load or start.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 const Duke3DEpisodeSystem::Level *Duke3DEpisodeSystem::FindLevel(
     const std::string &mapName) const noexcept
 {
@@ -328,11 +235,7 @@ bool Duke3DEpisodeSystem::Parse(const std::string &source, std::string *error)
         return false;
     }
 
-    /**
-     * @brief Handles input for this part of Duke3D.
-     * @param source The source value used by this operation.
-     * @return The input value.
-     */
+
     std::istringstream input(source);
     std::string line;
     std::size_t lineNumber = 0;
@@ -341,11 +244,7 @@ bool Duke3DEpisodeSystem::Parse(const std::string &source, std::string *error)
         ++lineNumber;
         const std::size_t comment = line.find('#');
         if (comment != std::string::npos) line.erase(comment);
-        /**
-         * @brief Handles row for this part of Duke3D.
-         * @param line The line value used by this operation.
-         * @return The row value.
-         */
+
         std::istringstream row(line);
         std::string command;
         if (!(row >> command)) continue;
@@ -359,11 +258,7 @@ bool Duke3DEpisodeSystem::Parse(const std::string &source, std::string *error)
                 return false;
             }
             startMap_ = NormalizeMapName(mapName);
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @param command The command value used by this operation.
-         * @return The if value.
-         */
+
         } else if (command == "level")
         {
             Level level;
@@ -371,16 +266,9 @@ bool Duke3DEpisodeSystem::Parse(const std::string &source, std::string *error)
             std::string nextMap;
             std::string secretMap;
             if (!(row >> level.mapName >> std::quoted(title) >> level.parSeconds >> nextMap >> secretMap) ||
-                /**
-                 * @brief Checks whether map name is true.
-                 * @param mapName Name of the map to load or start.
-                 * @return The is map name value.
-                 */
+
                 !IsMapName(level.mapName) || title.empty() || title.size() > 96 ||
-                /**
-                 * @brief Handles size for this part of Duke3D.
-                 * @return The size value.
-                 */
+
                 level.parSeconds > MaximumParTime || levels_.size() >= MaximumLevels ||
                 (nextMap != "-" && !IsMapName(nextMap)) ||
                 (secretMap != "-" && !IsMapName(secretMap)))
@@ -397,16 +285,9 @@ bool Duke3DEpisodeSystem::Parse(const std::string &source, std::string *error)
                 if (error) *error = "line " + std::to_string(lineNumber) + ": duplicate map entry";
                 return false;
             }
-            /**
-             * @brief Handles push_back for this part of Duke3D.
-             * @return The push_back value.
-             */
+
             levels_.push_back(std::move(level));
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @param command The command value used by this operation.
-         * @return The if value.
-         */
+
         } else if (command == "exit")
         {
             std::int32_t lotag = 0;
@@ -416,10 +297,7 @@ bool Duke3DEpisodeSystem::Parse(const std::string &source, std::string *error)
             if (!(row >> lotag >> hitag >> kind) || lotag == 0 ||
                 lotag < INT16_MIN || lotag > INT16_MAX || hitag < -1 ||
                 hitag > INT16_MAX || (kind != "normal" && kind != "secret") ||
-                /**
-                 * @brief Handles size for this part of Duke3D.
-                 * @return The size value.
-                 */
+
                 exits_.size() >= MaximumExitRules)
             {
                 if (error) *error = "line " + std::to_string(lineNumber) + ": invalid exit rule";
@@ -434,11 +312,7 @@ bool Duke3DEpisodeSystem::Parse(const std::string &source, std::string *error)
                 }
                 targetMap = NormalizeMapName(targetMap);
             }
-            /**
-             * @brief Handles push_back for this part of Duke3D.
-             * @param kind The kind value used by this operation.
-             * @return The push_back value.
-             */
+
             exits_.push_back({ static_cast<std::int16_t>(lotag),
                 static_cast<std::int16_t>(hitag), kind == "secret",
                 std::move(targetMap) });
@@ -486,10 +360,7 @@ bool Duke3DEpisodeSystem::RestoreSaveState(const SaveState &state) noexcept
     if (!ValidateSaveState(state)) return false;
     stats_ = state.stats;
     stage_ = Stage::Playing;
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     pendingMap_.clear();
     transitionPending_ = false;
     return true;

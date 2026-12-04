@@ -1,15 +1,12 @@
 /**
  * @file MyBuildGame.cpp
- * @brief Shows how a game module can implement the BuildGame interface.
+ * @brief Implements the small game-module template used to start a new BuildGame project.
  */
 #include <SDK/BuildGameSDK.h>
 
 #include <cstdint>
 #include <iostream>
 
-/**
- * @brief Stores or manages the my build game data used by this part of the project.
- */
 class MyBuildGame final : public BuildGame
 {
 public:
@@ -66,19 +63,11 @@ private:
     bool quitRequested_ = false;
 };
 
-/**
- * @brief Creates the game object returned to the host application.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 static BuildGame *CreateGame()
 {
     return new MyBuildGame();
 }
 
-/**
- * @brief Releases the game object owned by the host application.
- * @param game The game value used by this operation.
- */
 static void DestroyGame(BuildGame *game)
 {
     delete game;

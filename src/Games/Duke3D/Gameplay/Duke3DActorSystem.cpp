@@ -1,6 +1,6 @@
 /**
  * @file Duke3DActorSystem.cpp
- * @brief Updates actors that move and interact in the Duke3D world.
+ * @brief Spawns and updates enemies, projectiles and impact effects, including their damage and movement.
  */
 #include "Duke3DActorSystem.h"
 
@@ -20,9 +20,6 @@
 #include <sstream>
 #include <string>
 
-/**
- * @brief Groups the anonymous helpers used by this file.
- */
 namespace
 {
 constexpr double MovementClipHeight = 4.0 * 256.0;
@@ -35,57 +32,25 @@ constexpr std::int16_t ProjectileSpriteStatus = 98;
 constexpr std::int16_t ImpactSpriteStatus = 99;
 constexpr double PlayerProjectileRadius = 160.0;
 
-/**
- * @brief Handles parse attack type for this part of Duke3D.
- * @param name The name value used by this operation.
- * @param type Damage or event type to apply.
- * @return true when the operation succeeds; otherwise false.
- */
 bool ParseAttackType(const std::string &name, Duke3DActorAttackType &type)
 {
     if (name == "melee") type = Duke3DActorAttackType::Melee;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param name The name value used by this operation.
-     * @return The if value.
-     */
+
     else if (name == "ranged") type = Duke3DActorAttackType::Ranged;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param name The name value used by this operation.
-     * @return The if value.
-     */
+
     else if (name == "passive") type = Duke3DActorAttackType::Passive;
     else return false;
     return true;
 }
 
-/**
- * @brief Handles parse actor role for this part of Duke3D.
- * @param name The name value used by this operation.
- * @param role The role value used by this operation.
- * @return true when the operation succeeds; otherwise false.
- */
 bool ParseActorRole(const std::string &name, Duke3DActorRole &role)
 {
     if (name == "chaser") role = Duke3DActorRole::Chaser;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param name The name value used by this operation.
-     * @return The if value.
-     */
+
     else if (name == "guard") role = Duke3DActorRole::Guard;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param name The name value used by this operation.
-     * @return The if value.
-     */
+
     else if (name == "patrol") role = Duke3DActorRole::Patrol;
-    /**
-     * @brief Handles if for this part of Duke3D.
-     * @param name The name value used by this operation.
-     * @return The if value.
-     */
+
     else if (name == "boss") role = Duke3DActorRole::Boss;
     else return false;
     return true;
@@ -99,25 +64,13 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
 
     imports_ = &imports;
     sounds_ = sounds;
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     actors_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     projectiles_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     impacts_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     definitions_.clear();
     killCount_ = 0;
     difficulty_ = 1;
@@ -145,11 +98,7 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
             definition.role = role;
             definition.attackInterval = 1.0;
             definition.detectionRange = 4096.0;
-            /**
-             * @brief Handles register definition for this part of Duke3D.
-             * @param definition The definition value used by this operation.
-             * @return The register definition value.
-             */
+
             RegisterDefinition(definition);
         }
     };
@@ -170,142 +119,56 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
     const int beastTiles[] = { 4610, 4611, 4690 };
     const int bossFourTiles[] = { 4740, 4741 };
 
-    /**
-     * @brief Handles add actors for this part of Duke3D.
-     * @param sharkTiles The shark tiles value used by this operation.
-     * @param Melee The melee value used by this operation.
-     * @return The add actors value.
-     */
+
     addActors(sharkTiles, std::size(sharkTiles), 60, 90.0, 10, 112.0, 96.0,
               Duke3DActorAttackType::Melee, 0.0, 10);
-    /**
-     * @brief Handles add actors for this part of Duke3D.
-     * @param lizardTiles The lizard tiles value used by this operation.
-     * @param Melee The melee value used by this operation.
-     * @return The add actors value.
-     */
+
     addActors(lizardTiles, std::size(lizardTiles), 35, 70.0, 8, 96.0, 96.0,
               Duke3DActorAttackType::Melee, 0.0, 8);
-    /**
-     * @brief Handles add actors for this part of Duke3D.
-     * @param octabrainTiles The octabrain tiles value used by this operation.
-     * @param Ranged The ranged value used by this operation.
-     * @return The add actors value.
-     */
+
     addActors(octabrainTiles, std::size(octabrainTiles), 100, 45.0, 10, 760.0, 112.0,
               Duke3DActorAttackType::Ranged, 620.0, 10);
-    /**
-     * @brief Handles add actors for this part of Duke3D.
-     * @param droneTiles The drone tiles value used by this operation.
-     * @param Ranged The ranged value used by this operation.
-     * @return The add actors value.
-     */
+
     addActors(droneTiles, std::size(droneTiles), 40, 115.0, 8, 640.0, 64.0,
               Duke3DActorAttackType::Ranged, 780.0, 8);
-    /**
-     * @brief Handles add actors for this part of Duke3D.
-     * @param commanderTiles The commander tiles value used by this operation.
-     * @param Ranged The ranged value used by this operation.
-     * @return The add actors value.
-     */
+
     addActors(commanderTiles, std::size(commanderTiles), 120, 55.0, 12, 900.0, 112.0,
               Duke3DActorAttackType::Ranged, 560.0, 12);
-    /**
-     * @brief Handles add actors for this part of Duke3D.
-     * @param reconTiles The recon tiles value used by this operation.
-     * @param Ranged The ranged value used by this operation.
-     * @param Guard The guard value used by this operation.
-     * @return The add actors value.
-     */
+
     addActors(reconTiles, std::size(reconTiles), 100, 65.0, 10, 1024.0, 128.0,
               Duke3DActorAttackType::Ranged, 720.0, 12, Duke3DActorRole::Guard);
-    /**
-     * @brief Handles add actors for this part of Duke3D.
-     * @param tankTiles The tank tiles value used by this operation.
-     * @param Ranged The ranged value used by this operation.
-     * @param Boss The boss value used by this operation.
-     * @return The add actors value.
-     */
+
     addActors(tankTiles, std::size(tankTiles), 250, 28.0, 18, 1200.0, 192.0,
               Duke3DActorAttackType::Ranged, 520.0, 22, Duke3DActorRole::Boss);
-    /**
-     * @brief Handles add actors for this part of Duke3D.
-     * @param pigcopTiles The pigcop tiles value used by this operation.
-     * @param Ranged The ranged value used by this operation.
-     * @return The add actors value.
-     */
+
     addActors(pigcopTiles, std::size(pigcopTiles), 80, 60.0, 10, 760.0, 112.0,
               Duke3DActorAttackType::Ranged, 640.0, 10);
-    /**
-     * @brief Handles add actors for this part of Duke3D.
-     * @param lizmanTiles The lizman tiles value used by this operation.
-     * @param Melee The melee value used by this operation.
-     * @return The add actors value.
-     */
+
     addActors(lizmanTiles, std::size(lizmanTiles), 90, 85.0, 12, 112.0, 112.0,
               Duke3DActorAttackType::Melee, 0.0, 12);
-    /**
-     * @brief Handles add actors for this part of Duke3D.
-     * @param bossOneTiles The boss one tiles value used by this operation.
-     * @param Ranged The ranged value used by this operation.
-     * @param Boss The boss value used by this operation.
-     * @return The add actors value.
-     */
+
     addActors(bossOneTiles, std::size(bossOneTiles), 350, 40.0, 25, 820.0, 160.0,
               Duke3DActorAttackType::Ranged, 500.0, 20, Duke3DActorRole::Boss);
-    /**
-     * @brief Handles add actors for this part of Duke3D.
-     * @param bossTwoTiles The boss two tiles value used by this operation.
-     * @param Ranged The ranged value used by this operation.
-     * @param Boss The boss value used by this operation.
-     * @return The add actors value.
-     */
+
     addActors(bossTwoTiles, std::size(bossTwoTiles), 450, 45.0, 25, 900.0, 160.0,
               Duke3DActorAttackType::Ranged, 520.0, 22, Duke3DActorRole::Boss);
-    /**
-     * @brief Handles add actors for this part of Duke3D.
-     * @param bossThreeTiles The boss three tiles value used by this operation.
-     * @param Ranged The ranged value used by this operation.
-     * @param Boss The boss value used by this operation.
-     * @return The add actors value.
-     */
+
     addActors(bossThreeTiles, std::size(bossThreeTiles), 550, 48.0, 30, 960.0, 176.0,
               Duke3DActorAttackType::Ranged, 540.0, 24, Duke3DActorRole::Boss);
-    /**
-     * @brief Handles add actors for this part of Duke3D.
-     * @param beastTiles The beast tiles value used by this operation.
-     * @param Melee The melee value used by this operation.
-     * @return The add actors value.
-     */
+
     addActors(beastTiles, std::size(beastTiles), 75, 105.0, 14, 112.0, 96.0,
               Duke3DActorAttackType::Melee, 0.0, 14);
-    /**
-     * @brief Handles add actors for this part of Duke3D.
-     * @param bossFourTiles The boss four tiles value used by this operation.
-     * @param Ranged The ranged value used by this operation.
-     * @param Boss The boss value used by this operation.
-     * @return The add actors value.
-     */
+
     addActors(bossFourTiles, std::size(bossFourTiles), 650, 52.0, 32, 1024.0, 176.0,
               Duke3DActorAttackType::Ranged, 580.0, 28, Duke3DActorRole::Boss);
-    /**
-     * @brief Handles add actors for this part of Duke3D.
-     * @param rotateGunTiles The rotate gun tiles value used by this operation.
-     * @param Ranged The ranged value used by this operation.
-     * @param Guard The guard value used by this operation.
-     * @return The add actors value.
-     */
+
     addActors(rotateGunTiles, std::size(rotateGunTiles), 120, 0.0, 0, 1100.0, 96.0,
               Duke3DActorAttackType::Ranged, 650.0, 12, Duke3DActorRole::Guard);
 
     std::string definitionText;
     if (Duke3DReadTextFile(imports, "DUKE3D.ACTORS", definitionText))
     {
-        /**
-         * @brief Handles input for this part of Duke3D.
-         * @param definitionText The definition text value used by this operation.
-         * @return The input value.
-         */
+
         std::istringstream input(definitionText);
         std::string line;
         std::size_t lineNumber = 0;
@@ -316,11 +179,7 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
             const std::size_t comment = line.find('#');
             if (comment != std::string::npos) line.erase(comment);
 
-            /**
-             * @brief Handles row for this part of Duke3D.
-             * @param line The line value used by this operation.
-             * @return The row value.
-             */
+
             std::istringstream row(line);
             Duke3DActorDefinition definition;
             if (!(row >> definition.tile)) continue;
@@ -360,16 +219,9 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
         }
     }
 
-    /**
-     * @brief Handles build actors from map for this part of Duke3D.
-     * @return The build actors from map value.
-     */
+
     BuildActorsFromMap();
-    /**
-     * @brief Sets the difficulty to the value supplied by the caller.
-     * @param difficulty_ The difficulty_ value used by this operation.
-     * @return The set difficulty value.
-     */
+
     SetDifficulty(difficulty_);
     return true;
 }
@@ -378,25 +230,13 @@ void Duke3DActorSystem::Shutdown() noexcept
 {
     imports_ = nullptr;
     sounds_ = nullptr;
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     definitions_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     actors_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     projectiles_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     impacts_.clear();
     killCount_ = 0;
 }
@@ -410,18 +250,10 @@ void Duke3DActorSystem::SetDifficulty(std::uint8_t difficulty) noexcept
     for (Actor &actor : actors_)
     {
         const BuildSprite *sprite = imports_ && imports_->sprites
-            /**
-             * @brief Handles get for this part of Duke3D.
-             * @param spriteIndex The sprite index value used by this operation.
-             * @return The get value.
-             */
+
             ? imports_->sprites->Get(actor.spriteIndex) : nullptr;
         const Duke3DActorDefinition *definition = sprite
-            /**
-             * @brief Finds definition using the supplied value.
-             * @param texture The texture value used by this operation.
-             * @return The find definition value.
-             */
+
             ? FindDefinition(sprite->texture) : nullptr;
         if (!definition) continue;
         actor.maximumHealth = std::max(1, static_cast<std::int32_t>(
@@ -437,36 +269,16 @@ bool Duke3DActorSystem::RegisterDefinition(const Duke3DActorDefinition &definiti
         definition.contactDamage < 0 ||
         !std::isfinite(definition.attackRange) || definition.attackRange < 0.0 ||
         !std::isfinite(definition.collisionRadius) || definition.collisionRadius <= 0.0 ||
-        /**
-         * @brief Handles isfinite for this part of Duke3D.
-         * @param detectionRange The detection range value used by this operation.
-         * @return The isfinite value.
-         */
+
         !std::isfinite(definition.detectionRange) ||
         definition.detectionRange < definition.attackRange ||
-        /**
-         * @brief Handles isfinite for this part of Duke3D.
-         * @param attackInterval The attack interval value used by this operation.
-         * @return The isfinite value.
-         */
+
         !std::isfinite(definition.attackInterval) || definition.attackInterval <= 0.0 ||
-        /**
-         * @brief Handles isfinite for this part of Duke3D.
-         * @param painDuration The pain duration value used by this operation.
-         * @return The isfinite value.
-         */
+
         !std::isfinite(definition.painDuration) || definition.painDuration < 0.0 ||
-        /**
-         * @brief Handles isfinite for this part of Duke3D.
-         * @param patrolRadius The patrol radius value used by this operation.
-         * @return The isfinite value.
-         */
+
         !std::isfinite(definition.patrolRadius) || definition.patrolRadius < 0.0 ||
-        /**
-         * @brief Handles isfinite for this part of Duke3D.
-         * @param projectileSpeed The projectile speed value used by this operation.
-         * @return The isfinite value.
-         */
+
         !std::isfinite(definition.projectileSpeed) || definition.projectileSpeed < 0.0 ||
         definition.projectileDamage < 0 || definition.projectileTile < -1 ||
         definition.impactTile < -1 ||
@@ -481,10 +293,7 @@ std::size_t Duke3DActorSystem::BuildActorsFromMap()
 {
     if (!imports_ || !imports_->world) return 0;
 
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     actors_.clear();
     BuildWorld &world = *imports_->world;
     for (std::size_t index = 0; index < world.sprites.size(); ++index)
@@ -512,11 +321,7 @@ std::size_t Duke3DActorSystem::BuildActorsFromMap()
         actor.maximumHealth = definition->health;
         actor.homePosition = sprite.position;
         actor.patrolOutbound = true;
-        /**
-         * @brief Handles push_back for this part of Duke3D.
-         * @param actor Actor to create or update.
-         * @return The push_back value.
-         */
+
         actors_.push_back(actor);
     }
 
@@ -532,18 +337,10 @@ bool Duke3DActorSystem::ApplyDamage(std::size_t spriteIndex,
     if (!actor || !actor->alive) return false;
 
     const BuildSprite *sprite = imports_ && imports_->sprites
-        /**
-         * @brief Handles get for this part of Duke3D.
-         * @param spriteIndex The sprite index value used by this operation.
-         * @return The get value.
-         */
+
         ? imports_->sprites->Get(spriteIndex) : nullptr;
     const Duke3DActorDefinition *definition = sprite
-        /**
-         * @brief Finds definition using the supplied value.
-         * @param texture The texture value used by this operation.
-         * @return The find definition value.
-         */
+
         ? FindDefinition(sprite->texture) : nullptr;
     const BuildVector3 soundPosition = sprite ? sprite->position : BuildVector3{};
     const std::int32_t soundSector = sprite ? sprite->sector : -1;
@@ -564,24 +361,14 @@ bool Duke3DActorSystem::ApplyDamage(std::size_t spriteIndex,
         RemoveActorFromWorld(*actor);
         ++killCount_;
         if (sounds_ && sprite)
-            /**
-             * @brief Handles play at for this part of Duke3D.
-             * @param soundPosition The sound position value used by this operation.
-             * @param soundSector The sound sector value used by this operation.
-             * @return The play at value.
-             */
+
             sounds_->PlayAt("enemy_death", soundPosition, soundSector, {}, static_cast<std::int32_t>(spriteIndex));
     } else
     {
         actor->state = Duke3DActorState::Pain;
         actor->stateTimer = definition ? definition->painDuration : 0.2;
         if (sounds_ && sprite)
-            /**
-             * @brief Handles play at for this part of Duke3D.
-             * @param soundPosition The sound position value used by this operation.
-             * @param soundSector The sound sector value used by this operation.
-             * @return The play at value.
-             */
+
             sounds_->PlayAt("enemy_pain", soundPosition, soundSector, {}, static_cast<std::int32_t>(spriteIndex));
     }
     return true;
@@ -670,12 +457,7 @@ void Duke3DActorSystem::ApplyRadiusDamage(const BuildVector3 &position,
         const double scale = std::max(0.0, 1.0 - distance / radius);
         const std::int32_t scaledDamage = std::max(1, static_cast<std::int32_t>(
             std::lround(static_cast<double>(damage) * scale)));
-        /**
-         * @brief Applies damage to the current object or world.
-         * @param spriteIndex The sprite index value used by this operation.
-         * @param scaledDamage The scaled damage value used by this operation.
-         * @return The apply damage value.
-         */
+
         ApplyDamage(actor.spriteIndex, scaledDamage);
     }
 }
@@ -689,12 +471,7 @@ void Duke3DActorSystem::FixedUpdate(double deltaSeconds,
     const double step = std::clamp(deltaSeconds, 0.0, 0.1);
     for (Actor &actor : actors_)
         if (actor.alive) UpdateActor(actor, step, player);
-    /**
-     * @brief Updates projectiles using the elapsed time.
-     * @param step The step value used by this operation.
-     * @param player Player state used by this system.
-     * @return The update projectiles value.
-     */
+
     UpdateProjectiles(step, player);
 }
 
@@ -742,45 +519,25 @@ std::size_t Duke3DActorSystem::GetActiveProjectileCount() const noexcept
 void Duke3DActorSystem::ResetTransientState() noexcept
 {
     for (const Projectile &projectile : projectiles_)
-        /**
-         * @brief Handles hide projectile sprite for this part of Duke3D.
-         * @param spriteIndex The sprite index value used by this operation.
-         * @return The hide projectile sprite value.
-         */
+
         HideProjectileSprite(projectile.spriteIndex);
     for (const ImpactEffect &impact : impacts_)
-        /**
-         * @brief Handles hide projectile sprite for this part of Duke3D.
-         * @param spriteIndex The sprite index value used by this operation.
-         * @return The hide projectile sprite value.
-         */
+
         HideProjectileSprite(impact.spriteIndex);
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     projectiles_.clear();
-    /**
-     * @brief Handles clear for this part of Duke3D.
-     * @return The clear value.
-     */
+
     impacts_.clear();
 }
 
 std::vector<Duke3DActorSaveState> Duke3DActorSystem::CaptureSaveState() const
 {
     std::vector<Duke3DActorSaveState> state;
-    /**
-     * @brief Handles reserve for this part of Duke3D.
-     * @return The reserve value.
-     */
+
     state.reserve(actors_.size());
     for (const Actor &actor : actors_)
     {
-        /**
-         * @brief Handles push_back for this part of Duke3D.
-         * @return The push_back value.
-         */
+
         state.push_back({ actor.spriteIndex, actor.health, actor.attackCooldown,
             actor.stateTimer, actor.effectRemaining, actor.state, actor.effect,
             actor.alive });
@@ -797,23 +554,11 @@ bool Duke3DActorSystem::RestoreSaveState(
         const Duke3DActorSaveState &saved = state[index];
         if (saved.spriteIndex != actors_[index].spriteIndex || saved.health < 0 ||
             (saved.alive && saved.health == 0) || (!saved.alive && saved.health != 0) ||
-            /**
-             * @brief Handles isfinite for this part of Duke3D.
-             * @param attackCooldown The attack cooldown value used by this operation.
-             * @return The isfinite value.
-             */
+
             !std::isfinite(saved.attackCooldown) || saved.attackCooldown < 0.0 ||
-            /**
-             * @brief Handles isfinite for this part of Duke3D.
-             * @param stateTimer The state timer value used by this operation.
-             * @return The isfinite value.
-             */
+
             !std::isfinite(saved.stateTimer) || saved.stateTimer < 0.0 ||
-            /**
-             * @brief Handles isfinite for this part of Duke3D.
-             * @param effectRemaining The effect remaining value used by this operation.
-             * @return The isfinite value.
-             */
+
             !std::isfinite(saved.effectRemaining) || saved.effectRemaining < 0.0 ||
             static_cast<std::uint8_t>(saved.state) > static_cast<std::uint8_t>(Duke3DActorState::Dead) ||
             static_cast<std::uint8_t>(saved.effect) > static_cast<std::uint8_t>(Duke3DActorEffect::Expanded) ||
@@ -840,11 +585,6 @@ bool Duke3DActorSystem::RestoreSaveState(
     return true;
 }
 
-/**
- * @brief Finds definition using the supplied value.
- * @param tile ART tile index to draw or inspect.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 const Duke3DActorDefinition *Duke3DActorSystem::FindDefinition(
     std::int32_t tile) const noexcept
 {
@@ -852,11 +592,6 @@ const Duke3DActorDefinition *Duke3DActorSystem::FindDefinition(
     return found == definitions_.end() ? nullptr : &found->second;
 }
 
-/**
- * @brief Finds actor using the supplied value.
- * @param spriteIndex The sprite index value used by this operation.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 Duke3DActorSystem::Actor *Duke3DActorSystem::FindActor(std::size_t spriteIndex) noexcept
 {
     const auto found = std::find_if(actors_.begin(), actors_.end(),
@@ -864,11 +599,6 @@ Duke3DActorSystem::Actor *Duke3DActorSystem::FindActor(std::size_t spriteIndex) 
     return found == actors_.end() ? nullptr : &*found;
 }
 
-/**
- * @brief Finds actor using the supplied value.
- * @param spriteIndex The sprite index value used by this operation.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 const Duke3DActorSystem::Actor *Duke3DActorSystem::FindActor(
     std::size_t spriteIndex) const noexcept
 {
@@ -931,10 +661,7 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
             const double patrolDistance = std::sqrt(patrolDx * patrolDx + patrolDy * patrolDy);
             if (patrolDistance < 48.0)
                 actor.patrolOutbound = !actor.patrolOutbound;
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @return The if value.
-             */
+
             else if (patrolDistance > 1.0)
             {
                 const double speed = definition->moveSpeed * 0.35 * deltaSeconds;
@@ -948,11 +675,7 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
                 sprite->angle = static_cast<std::int16_t>(imports_->geometry->GetAngle(
                     static_cast<std::int32_t>(patrolDx), static_cast<std::int32_t>(patrolDy)) & 2047);
             }
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @param role The role value used by this operation.
-         * @return The if value.
-         */
+
         } else if (definition->role == Duke3DActorRole::Guard)
         {
             const double homeDx = actor.homePosition.x - sprite->position.x;
@@ -993,34 +716,19 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
             if (definition->attackType == Duke3DActorAttackType::Ranged &&
                 definition->projectileSpeed > 0.0)
             {
-                /**
-                 * @brief Handles launch projectile for this part of Duke3D.
-                 * @param actor Actor to create or update.
-                 * @param sprite Sprite being moved or checked.
-                 * @param definition The definition value used by this operation.
-                 * @param camera Camera state to read or update.
-                 * @return The launch projectile value.
-                 */
+
                 LaunchProjectile(actor, *sprite, *definition, camera);
                 const bool enragedBoss = definition->role == Duke3DActorRole::Boss &&
                     actor.health * 2 <= definition->health;
                 actor.attackCooldown = definition->attackInterval *
                     (enragedBoss ? 0.65 : 1.0);
-            /**
-             * @brief Handles if for this part of Duke3D.
-             * @return The if value.
-             */
+
             } else if (definition->contactDamage > 0)
             {
                 static constexpr double DamageScale[] = { 0.65, 1.0, 1.25, 1.5 };
                 const std::int32_t damage = std::max(1, static_cast<std::int32_t>(
                     std::lround(definition->contactDamage * DamageScale[difficulty_])));
-                /**
-                 * @brief Handles damage for this part of Duke3D.
-                 * @param damage The damage value used by this operation.
-                 * @param Melee The melee value used by this operation.
-                 * @return The damage value.
-                 */
+
                 player.Damage(damage, Duke3DDamageType::Melee);
                 if (sounds_) sounds_->Play("player_pain");
                 actor.attackCooldown = definition->attackInterval;
@@ -1090,22 +798,13 @@ void Duke3DActorSystem::LaunchProjectile(const Actor &actor,
         : baseDamage;
     projectile.impactTile = definition.impactTile;
     if (sounds_)
-        /**
-         * @brief Handles play at for this part of Duke3D.
-         * @param position Destination position in world coordinates.
-         * @param sector Index of the map sector for this position.
-         * @return The play at value.
-         */
+
         sounds_->PlayAt("enemy_fire", sprite.position, sprite.sector, {},
             static_cast<std::int32_t>(actor.spriteIndex));
     if (definition.projectileTile >= 0)
         projectile.spriteIndex = AcquireProjectileSprite(definition.projectileTile,
             projectile.position, projectile.sector);
-    /**
-     * @brief Handles push_back for this part of Duke3D.
-     * @param projectile The projectile value used by this operation.
-     * @return The push_back value.
-     */
+
     projectiles_.push_back(projectile);
 }
 
@@ -1120,11 +819,7 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
         if (projectile.age > 8.0)
         {
             projectile.active = false;
-            /**
-             * @brief Handles hide projectile sprite for this part of Duke3D.
-             * @param spriteIndex The sprite index value used by this operation.
-             * @return The hide projectile sprite value.
-             */
+
             HideProjectileSprite(projectile.spriteIndex);
             continue;
         }
@@ -1165,32 +860,19 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
         std::int32_t impactSector = projectile.sector;
         if (hitPlayer)
         {
-            /**
-             * @brief Handles damage for this part of Duke3D.
-             * @param damage The damage value used by this operation.
-             * @param Projectile The projectile value used by this operation.
-             * @return The damage value.
-             */
+
             player.Damage(projectile.damage, Duke3DDamageType::Projectile);
             if (sounds_) sounds_->Play("player_pain");
             impactPosition = { nearestX, nearestY, nearestZ };
             impacted = true;
-        /**
-         * @brief Handles if for this part of Duke3D.
-         * @param hit The hit value used by this operation.
-         * @return The if value.
-         */
+
         } else if (hit.hit)
         {
             impactPosition = hit.position;
             impactSector = hit.sector;
             if (hit.type == BuildRayHit::Type::Sprite && hit.sprite >= 0 &&
                 static_cast<std::size_t>(hit.sprite) != projectile.ownerSprite)
-                /**
-                 * @brief Applies damage to the current object or world.
-                 * @param damage The damage value used by this operation.
-                 * @return The apply damage value.
-                 */
+
                 ApplyDamage(static_cast<std::size_t>(hit.sprite), projectile.damage);
             impacted = true;
         }
@@ -1199,12 +881,7 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
         {
             projectile.active = false;
             if (sounds_)
-                /**
-                 * @brief Handles play at for this part of Duke3D.
-                 * @param impactPosition The impact position value used by this operation.
-                 * @param impactSector The impact sector value used by this operation.
-                 * @return The play at value.
-                 */
+
                 sounds_->PlayAt("enemy_impact", impactPosition, impactSector, {},
                     static_cast<std::int32_t>(projectile.ownerSprite));
             if (projectile.spriteIndex >= 0 && projectile.impactTile >= 0)
@@ -1217,19 +894,12 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
                     visual->sector = static_cast<std::int16_t>(impactSector);
                     visual->texture = static_cast<std::int16_t>(projectile.impactTile);
                     visual->status = ImpactSpriteStatus;
-                    /**
-                     * @brief Handles push_back for this part of Duke3D.
-                     * @return The push_back value.
-                     */
+
                     impacts_.push_back({ projectile.spriteIndex, 0.18 });
                 }
             } else
             {
-                /**
-                 * @brief Handles hide projectile sprite for this part of Duke3D.
-                 * @param spriteIndex The sprite index value used by this operation.
-                 * @return The hide projectile sprite value.
-                 */
+
                 HideProjectileSprite(projectile.spriteIndex);
             }
             continue;
@@ -1243,11 +913,7 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
         if (nextSector < 0)
         {
             projectile.active = false;
-            /**
-             * @brief Handles hide projectile sprite for this part of Duke3D.
-             * @param spriteIndex The sprite index value used by this operation.
-             * @return The hide projectile sprite value.
-             */
+
             HideProjectileSprite(projectile.spriteIndex);
             continue;
         }
@@ -1264,10 +930,7 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
         }
     }
 
-    /**
-     * @brief Handles erase for this part of Duke3D.
-     * @return The erase value.
-     */
+
     projectiles_.erase(std::remove_if(projectiles_.begin(), projectiles_.end(),
         [](const Projectile &projectile) { return !projectile.active; }), projectiles_.end());
 
@@ -1276,19 +939,12 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
         impact.remaining -= deltaSeconds;
         if (impact.remaining <= 0.0)
         {
-            /**
-             * @brief Handles hide projectile sprite for this part of Duke3D.
-             * @param spriteIndex The sprite index value used by this operation.
-             * @return The hide projectile sprite value.
-             */
+
             HideProjectileSprite(impact.spriteIndex);
             impact.spriteIndex = -1;
         }
     }
-    /**
-     * @brief Handles erase for this part of Duke3D.
-     * @return The erase value.
-     */
+
     impacts_.erase(std::remove_if(impacts_.begin(), impacts_.end(),
         [](const ImpactEffect &impact) { return impact.spriteIndex < 0; }), impacts_.end());
 }

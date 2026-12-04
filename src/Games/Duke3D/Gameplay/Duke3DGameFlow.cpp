@@ -1,15 +1,12 @@
 /**
  * @file Duke3DGameFlow.cpp
- * @brief Tracks menu and gameplay state while moving between screens and levels.
+ * @brief Tracks the active game state and handles pause, death, respawn and level transition timing.
  */
 #include "Duke3DGameFlow.h"
 
 #include <algorithm>
 #include <cmath>
 
-/**
- * @brief Groups the anonymous helpers used by this file.
- */
 namespace
 {
 constexpr double DeathDelay = 2.0;
@@ -26,19 +23,13 @@ bool Duke3DGameFlow::TogglePause() noexcept
 {
     if (state_ == State::Playing)
     {
-        /**
-         * @brief Handles pause for this part of Duke3D.
-         * @return The pause value.
-         */
+
         Pause();
         return true;
     }
     if (state_ == State::Paused)
     {
-        /**
-         * @brief Handles resume for this part of Duke3D.
-         * @return The resume value.
-         */
+
         Resume();
         return true;
     }
