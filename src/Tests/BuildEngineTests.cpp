@@ -594,7 +594,11 @@ static void TestAnmPlayer(BuildEngine &engine, const std::filesystem::path &dire
     BuildViewSystem *view = engine.GetExports().view;
     assert(fileSystem && player && view);
     assert(fileSystem->MountGroupArchive(groupPath));
+    assert(view->SetViewport(24, 32, 640, 480));
+    assert(engine.GetWorld().viewport.x == 24 && engine.GetWorld().viewport.y == 32);
+    assert(engine.GetWorld().viewport.width == 640 && engine.GetWorld().viewport.height == 480);
     assert(view->SetViewport(640, 480));
+    assert(engine.GetWorld().viewport.x == 0 && engine.GetWorld().viewport.y == 0);
 
     std::string error;
     assert(player->PlayResource("LOGO.ANM", &error));
