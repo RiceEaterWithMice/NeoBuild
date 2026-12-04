@@ -37,6 +37,15 @@
 
 # Development progress and current handoff
 
+## Duke3D sound effects and voice management — 2026-12-03
+
+- PR #43 is implementing the sound-definition and voice-management layer using the engine-owned PCM/VOC/WAV mixer and the existing FluidSynth MIDI backend. The parity audit remains **Partial** until original-game sound captures have been compared.
+- The sound bank joins `DEFS.CON` sound numbers to `USER.CON` sample paths and metadata, and tracks active sound handles, owners, pitch, priority, loop, player-voice, parental-lock and global-distance flags. Sound number 0–449 is the valid numbered sample range.
+- `MUSICANDSFX` no longer uses a fabricated proximity/radius loop or eight-second random timer. It now holds per-marker activation state and reproduces the original `T1` / `lotag` / `hitag` start/stop sequence when the associated sector is successfully activated by world tag interaction.
+- World tag activation routes through `Duke3DWorldSimulation` to the map-event system. The map-event system resolves sectors from matching sector, wall and sprite tags, then updates the markers in those sectors.
+- Added regression coverage for the marker's first lotag sound, the alternate hitag sound on the next activation, and the correct stop of the previous loop or alternate voice. Existing sound tests cover metadata, per-sound voice limits, ownership, direct-vs-positional calls, ambience settings and priority stealing.
+- Remaining audio validation: capture matched sound events in shareware 1.1, registered 1.3D and Atomic 1.5; verify every marker pattern and `callsound()` edge case; compare actual output, source panning, mixer attenuation and pitch-table quantization. The cents unit matches MultiVoc pitch data (100 units per semitone), but exact sample/mix parity is not yet demonstrated.
+
 ## PR #42 video showcase CI syntax regression — 2026-12-03
 
 - PR: https://github.com/RiceEaterWithMice/NeoBuild/pull/42

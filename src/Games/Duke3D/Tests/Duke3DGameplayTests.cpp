@@ -3130,7 +3130,7 @@ static void TestDuke3DSoundDefinitionMetadata()
             "sound definitions reject priorities outside the original byte range");
 
     Require(Duke3DSoundBank::LoopFlag == 1 &&
-            Duke3DSoundBank::MapEmitterFlag == 2 &&
+            Duke3DSoundBank::ReservedFlag == 2 &&
             Duke3DSoundBank::PlayerVoiceFlag == 4 &&
             Duke3DSoundBank::ParentalLockFlag == 8 &&
             Duke3DSoundBank::GlobalFlag == 16 &&

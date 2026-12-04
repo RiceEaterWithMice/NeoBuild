@@ -13,10 +13,8 @@ namespace
 {
 constexpr double TickSeconds = 1.0 / 30.0;
 constexpr double Pi = 3.14159265358979323846;
-constexpr std::int32_t LoopFlag = Duke3DSoundBank::LoopFlag;
 constexpr std::int32_t ReverbLow = 1000;
 constexpr std::int32_t ReverbHigh = 2000;
-constexpr std::int32_t MaximumSoundNumber = 999;
 constexpr std::int32_t VehicleLifetimeTicks = 26 * 8;
 constexpr std::int32_t VehicleSoundTick = 4;
 constexpr std::int32_t VehicleFlashInterval = 4;
@@ -366,8 +364,3 @@ void Duke3DMapEventSystem::ApplyCameraShake(BuildCamera &camera) const noexcept
     camera.angle = (camera.angle + ((2 - (shakeTicks_ & 2)) << 2)) & 2047;
 }
 
-std::uint32_t Duke3DMapEventSystem::NextRandom() noexcept
-{
-    random_ = random_ * 1664525u + 1013904223u;
-    return random_ >> 8;
-}

@@ -70,17 +70,17 @@ Creative VOC assets are supported by the engine decoder.
 | Bit | Behavior |
 | ---: | --- |
 | `1` | Loop the sound. An active loop cannot be started again as a duplicate. |
-| `2` | `MUSICANDSFX` radius-emitter eligibility. The map-event system uses it to play the sound while the player is inside the marker radius; it does not mute ordinary alias or direct playback. |
+| `2` | Reserved in the Atomic 1.5 `SOUNDS.C` playback path. The bit is preserved as metadata, but does not classify a marker or mute ordinary sound playback. The ambience option controls voices started explicitly by map ambience events. |
 | `4` | Player voice. Both playback paths respect the Duke Talk/voice setting. Positional `xyzsound` calls share one active player-voice channel, as in Atomic 1.5. |
 | `8` | Parental-lock sound. It is blocked while Parental Lock is enabled. |
-| `16` | Global-distance behavior: after the normal positional range test, the final sound distance is set to zero while direction/panning is retained. For `MUSICANDSFX`, this also skips marker-radius scaling and selects sector-random playback. |
+| `16` | Global-distance behavior: after the positional range test, the final sound distance is set to zero while direction/panning is retained. In `MUSICANDSFX`, it also skips the first `lotag` sample on sector activation. It is not a periodic or sector-random playback flag. |
 | `128` | DukeTag/direct `sound()` path. A positioned call carrying this bit bypasses positional distance, panning and per-sound positional voice limits. |
 
 Flags are tested as bits and may be combined. Bit 1 loops a positioned sound
 and prevents a second positional loop of the same number; direct `sound()`
-playback can still start additional instances. Bit 2 enables marker-radius
-playback; bit 16 enables independent sector-random playback. A marker may use
-both bit 2 and bit 16, so both MUSICANDSFX behaviors can run at the same time.
+playback can still start additional instances. Bit 2 is retained without
+inventing an Atomic playback meaning. Bit 16 changes distance and the first
+half of the `MUSICANDSFX` activation sequence.
 
 ## Playback behavior
 
@@ -134,10 +134,15 @@ The current integration routes the following through the managed sound bank:
 - enemy projectile fire from its owning actor and projectile impacts from their resolved hit position;
 - hitscan impacts from the geometry hit position;
 - projectile explosions from the projectile position;
-- map `MUSICANDSFX` radius-triggered sounds from marker position and sector
-  (the sound's loop bit decides loop versus one-shot playback), plus independent
-  sector-random sounds played through direct centered playback;
-- moving range-loop emitters update their pan as the listener or source moves.
+- map `MUSICANDSFX` sounds from the marker position and sector, using the
+  original activation state: first play the `lotag` sample (unless bit 16 is
+  set), then play the `hitag` sample on the next sector activation and stop
+  the appropriate previous voice; sector lotag 22 retains its special
+  one-way behavior;
+- successful world tag operations notify the map-event system, which finds
+  affected sectors and advances their `MUSICANDSFX` markers;
+- active marker-owned voices continue to follow their source sprite and apply
+  the marker's `hitag + 1` attenuation rule when the sector tag permits it.
 
 Menu and local player cues continue to use direct alias playback. The existing
 CON/script, actor and world-interaction systems are still incomplete, so this
@@ -167,6 +172,7 @@ The new Duke3D gameplay tests use a synthetic PCM WAV and temporary
   per sound number without counting direct `sound()` voices;
 - player-voice channel, parental-lock and ambience gating;
 - ambient overlap limits and duplicate loop suppression;
+- the three-step `MUSICANDSFX` lotag/hitag activation sequence, including the loop-sound stop rule;
 - replacing a lower-priority voice when all 32 engine voices are occupied.
 
 Existing engine audio tests continue to cover WAV/VOC decoding, software mixing,
@@ -182,8 +188,7 @@ matched captures from the original executable.
   against recordings from the reference executable.
 - Audit all actor, CON, map, weapon, menu and title events as the CON runtime
   and actor behavior become more complete.
-- Verify exact loop/ambient lifecycle and voice-channel replacement behavior
-  in maps that use dense `MUSICANDSFX` markers.
+- Compare the `MUSICANDSFX` `T1`/lotag/hitag transitions against original maps in shareware 1.1, registered 1.3D and Atomic 1.5, including sector lotag 22, zero-sound IDs, bit-16 starts and out-of-range hitag values.
 - Compare MIDI track selection, timing and timbre with the intended original
   music setup and an appropriately licensed General MIDI SoundFont.
 

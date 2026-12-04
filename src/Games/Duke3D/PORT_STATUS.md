@@ -142,9 +142,12 @@ baseline is implemented, but it is not complete original PLAYER.C parity.
   carry pitch range, priority, flags and distance adjustment. When available,
   the bank also joins those aliases to `DEFS.CON` / `USER.CON` definitions and
   uses the same metadata path for numbered map sounds.
-- Actor reactions, weapon impacts/explosions and map ambience now request
-  positioned voices. Loop, ambient, player-voice and parental-lock flags are
-  enforced by the Duke3D sound bank. No game sound recordings are bundled.
+- Actor reactions, weapon impacts/explosions and `MUSICANDSFX` marker
+  sounds now request managed voices with source ownership. The sound bank
+  applies the original repeat, player-voice, parental-lock and global-distance
+  flags, and the map-event system advances marker `T1` state from successful
+  world tag activations. Sound flag bit 2 is retained but is not given an
+  unsupported Atomic playback meaning. No game sound recordings are bundled.
 - Standard MIDI music remains separate and uses the engine's required
   FluidSynth backend; see `doc/DUKE3D_MUSIC.md` and
   `doc/DUKE3D_SOUND_EFFECTS.md`.
