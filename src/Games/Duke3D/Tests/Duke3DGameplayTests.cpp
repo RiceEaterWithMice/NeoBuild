@@ -3274,16 +3274,39 @@ static void TestDuke3DSoundBankPlayback()
             custom->priority == 150 && custom->volumeAdjustment == 24,
             "explicit sound manifest metadata overrides legacy defaults");
 
+    const BuildVoiceHandle directVoice = sounds.PlayNumbered(2);
+    Require(directVoice > 0,
+            "numbered sounds can use the direct non-positional playback path");
+
+    const BuildVoiceHandle firstOwnedVoice = sounds.PlayAt(
+        "pistol_fire", { 1024.0, 512.0, -1536.0 }, 0, {}, 42);
     const BuildVoiceHandle positional = sounds.PlayAt(
-        "pistol_fire", { 1024.0, 512.0, -1536.0 }, 0);
-    Require(positional > 0 && imports.audio->IsActive(positional),
-            "aliases can start a positioned voice through the shared mixer");
+        "pistol_fire", { 1024.0, 512.0, -1536.0 }, 0, {}, 42);
+    Require(firstOwnedVoice > 0 && positional > 0 &&
+            !imports.audio->IsActive(firstOwnedVoice),
+            "a positioned sound replaces its previous voice from the same source owner");
     Require(sounds.UpdateVoicePosition(positional,
         { 1536.0, 512.0, -1536.0 }, 0),
         "active positional aliases update their pan and distance");
+
+    std::array<BuildVoiceHandle, 3> morePositionalVoices{};
+    for (std::size_t index = 0; index < morePositionalVoices.size(); ++index)
+    {
+        morePositionalVoices[index] = sounds.PlayAt("pistol_fire",
+            { 1024.0 + static_cast<double>(index * 64), 512.0, -1536.0 },
+            0, {}, static_cast<std::int32_t>(50 + index));
+        Require(morePositionalVoices[index] > 0,
+                "four positioned instances of one sound number can overlap");
+    }
+    Require(sounds.PlayAt("pistol_fire", { 1536.0, 512.0, -1536.0 },
+                0, {}, 60) == 0,
+            "the fifth positioned instance of one sound number is rejected");
     sounds.StopVoice(positional);
-    Require(!imports.audio->IsActive(positional),
-            "the sound bank stops and removes a managed voice");
+    for (BuildVoiceHandle handle : morePositionalVoices) sounds.StopVoice(handle);
+    Require(!imports.audio->IsActive(positional) &&
+            imports.audio->IsActive(directVoice),
+            "stopping managed positional voices leaves direct sound() voices active");
+    sounds.StopVoice(directVoice);
 
     sounds.SetVoicesEnabled(false);
     Require(sounds.PlayNumbered(4) == 0,
