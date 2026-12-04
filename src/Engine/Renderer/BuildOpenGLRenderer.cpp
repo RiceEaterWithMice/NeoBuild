@@ -799,23 +799,34 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
         gl_->Disable(GL_BLEND);
         gl_->DepthMask(GL_FALSE);
         gl_->Color4f(0.10f, 0.12f, 0.15f, 1.0f);
-        gl_->Begin(GL_LINES);
+        gl_->Begin(GL_QUADS);
         for (const auto &contour : contours)
         {
             for (std::size_t index = 0; index < contour.size(); ++index)
             {
                 const BuildGLPoint2 &first = contour[index];
                 const BuildGLPoint2 &second = contour[(index + 1u) % contour.size()];
+                const double dx = second.x - first.x;
+                const double dy = second.y - first.y;
+                const double length = std::hypot(dx, dy);
+                if (length <= 1.0e-8) continue;
+                const double halfWidth = 20.0;
+                const double offsetX = -dy / length * halfWidth;
+                const double offsetY = dx / length * halfWidth;
                 const double firstZ = (ceiling
                     ? imports_->geometry->GetCeilingZ(static_cast<std::int32_t>(sectorIndex), first.x, first.y)
                     : imports_->geometry->GetFloorZ(static_cast<std::int32_t>(sectorIndex), first.x, first.y)) - 8.0;
                 const double secondZ = (ceiling
                     ? imports_->geometry->GetCeilingZ(static_cast<std::int32_t>(sectorIndex), second.x, second.y)
                     : imports_->geometry->GetFloorZ(static_cast<std::int32_t>(sectorIndex), second.x, second.y)) - 8.0;
-                const BuildVector3 a = BuildGLToWorld({ first.x, first.y, firstZ });
-                const BuildVector3 b = BuildGLToWorld({ second.x, second.y, secondZ });
+                const BuildVector3 a = BuildGLToWorld({ first.x + offsetX, first.y + offsetY, firstZ });
+                const BuildVector3 b = BuildGLToWorld({ second.x + offsetX, second.y + offsetY, secondZ });
+                const BuildVector3 c = BuildGLToWorld({ second.x - offsetX, second.y - offsetY, secondZ });
+                const BuildVector3 d = BuildGLToWorld({ first.x - offsetX, first.y - offsetY, firstZ });
                 gl_->Vertex3d(a.x, a.y, a.z);
                 gl_->Vertex3d(b.x, b.y, b.z);
+                gl_->Vertex3d(c.x, c.y, c.z);
+                gl_->Vertex3d(d.x, d.y, d.z);
             }
         }
         gl_->End();
