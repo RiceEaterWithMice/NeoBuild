@@ -14,6 +14,7 @@ public:
         Scale
     };
 
+    static void BeginFrame();
     static bool DrawView(BuildCamera &camera, ImVec2 origin, ImVec2 size);
     static bool DrawSprite(const BuildCamera &camera, BuildSprite &sprite,
                            ImVec2 origin, ImVec2 size, Operation operation);
