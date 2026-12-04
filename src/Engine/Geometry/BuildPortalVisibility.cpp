@@ -19,11 +19,16 @@ static double BuildPortalLerp(double first, double second, double amount) noexce
     return first + (second - first) * amount;
 }
 
-static std::int32_t BuildPortalClampScreenY(double value, std::uint32_t height) noexcept
+static std::int32_t BuildPortalClampScreenTop(double value, std::uint32_t height) noexcept
 {
-    const double maximum = static_cast<double>(height);
-    return static_cast<std::int32_t>(std::clamp(std::lround(value), 0l,
-                                                static_cast<long>(maximum)));
+    return static_cast<std::int32_t>(std::clamp(
+        std::floor(value), 0.0, static_cast<double>(height)));
+}
+
+static std::int32_t BuildPortalClampScreenBottom(double value, std::uint32_t height) noexcept
+{
+    return static_cast<std::int32_t>(std::clamp(
+        std::ceil(value), 0.0, static_cast<double>(height)));
 }
 
 bool BuildPortalVisibility::Initialize(const BuildEngineImports &imports)
@@ -321,10 +326,12 @@ bool BuildPortalVisibility::Scan(const BuildCamera &camera, const BuildViewport 
                 {
                     const double amount = (static_cast<double>(x) - currentCeiling[2]) /
                         (currentCeiling[3] - currentCeiling[2]);
-                    const std::int32_t top = BuildPortalClampScreenY(std::max(
+                    // Keep the portal clip conservative so fractional edge pixels
+                    // are not discarded as the camera moves.
+                    const std::int32_t top = BuildPortalClampScreenTop(std::max(
                         BuildPortalLerp(currentCeiling[0], currentCeiling[1], amount),
                         BuildPortalLerp(nextCeiling[0], nextCeiling[1], amount)), viewport.height);
-                    const std::int32_t bottom = BuildPortalClampScreenY(std::min(
+                    const std::int32_t bottom = BuildPortalClampScreenBottom(std::min(
                         BuildPortalLerp(currentFloor[0], currentFloor[1], amount),
                         BuildPortalLerp(nextFloor[0], nextFloor[1], amount)), viewport.height);
                     if (bottom <= top) continue;

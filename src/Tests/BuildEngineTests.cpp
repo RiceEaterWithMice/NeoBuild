@@ -8,6 +8,7 @@
 #include <Core/BuildMirrorSystem.h>
 #include <Geometry/BuildPortalVisibility.h>
 #include <Renderer/BuildSurfaceTextureMapping.h>
+#include <Renderer/BuildWallTextureMapping.h>
 #include <Systems/BuildReliableUdpNetwork.h>
 #include <Systems/BuildTimer.h>
 #include <View/BuildViewSystem.h>
@@ -1152,6 +1153,44 @@ static void TestSurfaceTextureMapping()
     assert(std::abs(alignedSwappedSlope.v - (100.0 / 1024.0)) < 1.0e-9);
 }
 
+static void TestWallTextureMapping()
+{
+    BuildWall wall;
+    wall.xRepeat = 8;
+    wall.yRepeat = 8;
+    wall.xPan = 32;
+    wall.yPan = 64;
+
+    const BuildWallTextureCoordinates base = BuildWallTextureMapping::Map(
+        wall, 0.0, 0.0, 16384.0, 0.0,
+        0.0, 0.0, 16384.0, 16384.0, 64.0, 64.0);
+    assert(std::abs(base.u0 - 0.5) < 1.0e-9);
+    assert(std::abs(base.u1 - 1.5) < 1.0e-9);
+    assert(std::abs(base.vTop1 - 0.25) < 1.0e-9);
+    assert(std::abs(base.vBottom1 - 1.25) < 1.0e-9);
+
+    wall.flags = 4u;
+    const BuildWallTextureCoordinates bottomAligned = BuildWallTextureMapping::Map(
+        wall, 0.0, 0.0, 16384.0, 0.0,
+        0.0, 0.0, 16384.0, 16384.0, 64.0, 64.0);
+    assert(std::abs(bottomAligned.vTop1 + 0.75) < 1.0e-9);
+    assert(std::abs(bottomAligned.vBottom1 - 0.25) < 1.0e-9);
+
+    wall.flags = 8u;
+    const BuildWallTextureCoordinates flippedX = BuildWallTextureMapping::Map(
+        wall, 0.0, 0.0, 16384.0, 0.0,
+        0.0, 0.0, 16384.0, 16384.0, 64.0, 64.0);
+    assert(std::abs(flippedX.u0 - 1.5) < 1.0e-9);
+    assert(std::abs(flippedX.u1 - 0.5) < 1.0e-9);
+
+    wall.flags = 256u;
+    const BuildWallTextureCoordinates flippedY = BuildWallTextureMapping::Map(
+        wall, 0.0, 0.0, 16384.0, 0.0,
+        0.0, 0.0, 16384.0, 16384.0, 64.0, 64.0);
+    assert(std::abs(flippedY.vTop1 + 0.25) < 1.0e-9);
+    assert(std::abs(flippedY.vBottom1 + 1.25) < 1.0e-9);
+}
+
 static void TestPortalVisibilityAndCollision(BuildEngine &engine)
 {
     BuildWorld &world = engine.GetWorld();
@@ -1310,6 +1349,24 @@ static void TestPortalVisibilityAndCollision(BuildEngine &engine)
     assert(maximumPortalHeight < 40);
     assert(minimumPortalX == 0);
     assert(maximumPortalX == static_cast<std::int32_t>(world.viewport.width));
+
+    // Fractional portal edges must retain their boundary pixels. Rounding both
+    // sides inward can expose a crack between adjacent sector meshes.
+    world.camera.position = { 1769.0, 2048.5, 0.0 };
+    world.camera.angle = 0;
+    assert(portalVisibility->Scan(world.camera, world.viewport));
+    const auto &fractionalScissors = portalVisibility->GetScissorRectangles(1);
+    bool includesFractionalPortalEdges = false;
+    for (const BuildPortalScissor &rectangle : fractionalScissors)
+    {
+        if (320 >= rectangle.x && 320 < rectangle.x + rectangle.width &&
+            rectangle.y <= 235 && rectangle.y + rectangle.height >= 245)
+        {
+            includesFractionalPortalEdges = true;
+            break;
+        }
+    }
+    assert(includesFractionalPortalEdges);
 
     // Move the camera close enough that a portal endpoint crosses the near plane.
     world.camera.position = { 4015.25, 2048.5, 0.0 };
@@ -1855,6 +1912,7 @@ static void TestLongStepStaysInsideRoom(BuildEngine &engine)
 int main()
 {
     TestSurfaceTextureMapping();
+    TestWallTextureMapping();
     auto first = std::make_unique<BuildEngine>();
     auto second = std::make_unique<BuildEngine>();
     assert(first->ConfigureRenderer(nullptr));
