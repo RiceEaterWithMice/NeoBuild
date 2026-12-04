@@ -343,21 +343,19 @@ public:
         drowningDamageAccumulator_ = 0;
     }
 
-    void UpdateAirSupply(bool protectedByScuba) noexcept
+    bool UpdateAirSupply(bool protectedByScuba) noexcept
     {
-        if (protectedByScuba) return;
+        if (protectedByScuba) return false;
         if (airTicksRemaining_ > 0)
         {
             --airTicksRemaining_;
-            return;
+            return false;
         }
 
         drowningDamageAccumulator_ += 32;
-        if (drowningDamageAccumulator_ >= 256)
-        {
-            drowningDamageAccumulator_ = 0;
-            Damage(1, 0.0);
-        }
+        if (drowningDamageAccumulator_ < 256) return false;
+        drowningDamageAccumulator_ = 0;
+        return true;
     }
 
     std::uint8_t AdvanceJetpackStartupTic() noexcept
