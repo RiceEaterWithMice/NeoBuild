@@ -688,3 +688,7 @@ reviewed and validated.
 
 See `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` and the parity roadmap for the
 source review, remaining gaps and per-part acceptance criteria.
+
+## Editor game-data discovery — 2026-12-03
+
+`BuildEditor` no longer needs `--data`. `EditorDataDiscovery` (new, in `BuildEditorCore`) recognizes a folder as usable when it holds loose `TILES000.ART` (any case) or a GRP whose directory lists `TILES000.ART`; only the GRP directory is read. Without `--data` the host reuses the folder saved in `data_dir.txt` (SDL preference path) or scans the working directory, the executable's folders, `BUILD_DATA_DIR`, and Steam/GOG install folders (two levels deep, bounded), then shows a lettered A/B/C modal; pressing the letter or clicking loads that folder (tables, palette, tiles; GRPs are mounted through the engine file system) and remembers it. `File > Game data folder...` reopens the prompt. The editor has no per-game profile, so the choice is a single data folder rather than one per game.
