@@ -315,8 +315,7 @@ static void TestAnmAnimation()
     assert(!decoder.DecodeFrame(4, pixels, &error));
     assert(pixels.empty());
 
-    // Both long skips must stay inside the 320x200 destination, even though
-    // the decoder keeps a 64 KiB scratch buffer for legacy file compatibility.
+    // Both long skips must stay inside ANIMLIB's 64 KiB image work buffer.
     std::vector<std::uint8_t> overflowingRunSkip = anm;
     const auto replaceWord = [&overflowingRunSkip](const std::array<std::uint8_t, 3> &pattern)
     {
