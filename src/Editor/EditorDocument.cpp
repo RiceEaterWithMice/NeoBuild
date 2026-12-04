@@ -1,3 +1,7 @@
+/**
+ * @file EditorDocument.cpp
+ * @brief Stores the editable map and handles map loading, saving and change tracking.
+ */
 #include "EditorDocument.h"
 
 #include <algorithm>
@@ -12,6 +16,11 @@ static constexpr std::int32_t CoordinateLimit = 1 << 19;
 static constexpr std::size_t MaximumValidationMessages = 100;
 static constexpr double BoundarySpriteTolerance = 256.0;
 
+/**
+ * @brief Handles loop area2 for this part of NeoBuild.
+ * @param loop The loop value used by this operation.
+ * @return The loop area2 value.
+ */
 static std::int64_t LoopArea2(const std::vector<EditorPoint> &loop)
 {
     std::int64_t area = 0;
@@ -24,13 +33,32 @@ static std::int64_t LoopArea2(const std::vector<EditorPoint> &loop)
     return area;
 }
 
+/**
+ * @brief Handles cross for this part of NeoBuild.
+ * @param o The o value used by this operation.
+ * @param a The a value used by this operation.
+ * @param b The b value used by this operation.
+ * @return The cross value.
+ */
 static std::int64_t Cross(const EditorPoint &o, const EditorPoint &a, const EditorPoint &b)
 {
     return static_cast<std::int64_t>(a.x - o.x) * (b.y - o.y) - static_cast<std::int64_t>(a.y - o.y) * (b.x - o.x);
 }
 
+/**
+ * @brief Handles sign for this part of NeoBuild.
+ * @param value Value to set or check.
+ * @return The sign value.
+ */
 static int Sign(std::int64_t value) { return value > 0 ? 1 : (value < 0 ? -1 : 0); }
 
+/**
+ * @brief Handles on segment for this part of NeoBuild.
+ * @param a The a value used by this operation.
+ * @param b The b value used by this operation.
+ * @param p The p value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool OnSegment(const EditorPoint &a, const EditorPoint &b, const EditorPoint &p)
 {
     return std::min(a.x, b.x) <= p.x && p.x <= std::max(a.x, b.x) &&
@@ -38,6 +66,14 @@ static bool OnSegment(const EditorPoint &a, const EditorPoint &b, const EditorPo
 }
 
 // True when the segments cross or touch anywhere.
+/**
+ * @brief Handles segments intersect for this part of NeoBuild.
+ * @param a The a value used by this operation.
+ * @param b The b value used by this operation.
+ * @param c The c value used by this operation.
+ * @param d The d value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool SegmentsIntersect(const EditorPoint &a, const EditorPoint &b, const EditorPoint &c, const EditorPoint &d)
 {
     const int d1 = Sign(Cross(a, b, c));
@@ -52,6 +88,16 @@ static bool SegmentsIntersect(const EditorPoint &a, const EditorPoint &b, const 
     return false;
 }
 
+/**
+ * @brief Handles distance to segment squared for this part of NeoBuild.
+ * @param px The px value used by this operation.
+ * @param py The py value used by this operation.
+ * @param ax The ax value used by this operation.
+ * @param ay The ay value used by this operation.
+ * @param bx The bx value used by this operation.
+ * @param by The by value used by this operation.
+ * @return The distance to segment squared value.
+ */
 static double DistanceToSegmentSquared(double px, double py, double ax, double ay, double bx, double by)
 {
     const double dx = bx - ax;
@@ -65,22 +111,59 @@ static double DistanceToSegmentSquared(double px, double py, double ax, double a
 }
 
 EditorDocument::EditorDocument(BuildEngine &engine)
+    /**
+     * @brief Handles engine_ for this part of NeoBuild.
+     * @param engine The engine value used by this operation.
+     * @return The engine_ value.
+     */
     : engine_(engine), world_(&engine.GetWorld())
 {
 }
 
 void EditorDocument::New()
 {
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     world_->sectors.clear();
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     world_->walls.clear();
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     world_->sprites.clear();
     world_->camera.position = {0.0, 0.0, 0.0};
     world_->camera.angle = 0;
     world_->camera.sector = -1;
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     world_->mapName.clear();
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     selection_.Clear();
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     undo_.clear();
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     redo_.clear();
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     path_.clear();
     dirty_ = false;
 }
@@ -93,8 +176,20 @@ bool EditorDocument::Load(const std::filesystem::path &path, std::string *error)
         if (error) *error = "Unable to load map: " + path.string();
         return false;
     }
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     selection_.Clear();
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     undo_.clear();
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     redo_.clear();
     path_ = path;
     dirty_ = false;
@@ -141,6 +236,10 @@ void EditorDocument::Restore(const Snapshot &snapshot)
     world_->walls = snapshot.walls;
     world_->sprites = snapshot.sprites;
     world_->camera = snapshot.camera;
+    /**
+     * @brief Handles clamp selection for this part of NeoBuild.
+     * @return The clamp selection value.
+     */
     ClampSelection();
 }
 
@@ -159,8 +258,16 @@ void EditorDocument::ClampSelection()
 
 void EditorDocument::BeginEdit()
 {
+    /**
+     * @brief Handles push_back for this part of NeoBuild.
+     * @return The push_back value.
+     */
     undo_.push_back(Capture());
     if (undo_.size() > MaximumUndoSteps) undo_.erase(undo_.begin());
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     redo_.clear();
     dirty_ = true;
 }
@@ -173,8 +280,20 @@ void EditorDocument::DiscardEdit()
 bool EditorDocument::Undo()
 {
     if (undo_.empty()) return false;
+    /**
+     * @brief Handles push_back for this part of NeoBuild.
+     * @return The push_back value.
+     */
     redo_.push_back(Capture());
+    /**
+     * @brief Handles restore for this part of NeoBuild.
+     * @return The restore value.
+     */
     Restore(undo_.back());
+    /**
+     * @brief Handles pop_back for this part of NeoBuild.
+     * @return The pop_back value.
+     */
     undo_.pop_back();
     dirty_ = true;
     return true;
@@ -183,8 +302,20 @@ bool EditorDocument::Undo()
 bool EditorDocument::Redo()
 {
     if (redo_.empty()) return false;
+    /**
+     * @brief Handles push_back for this part of NeoBuild.
+     * @return The push_back value.
+     */
     undo_.push_back(Capture());
+    /**
+     * @brief Handles restore for this part of NeoBuild.
+     * @return The restore value.
+     */
     Restore(redo_.back());
+    /**
+     * @brief Handles pop_back for this part of NeoBuild.
+     * @return The pop_back value.
+     */
     redo_.pop_back();
     dirty_ = true;
     return true;
@@ -351,8 +482,18 @@ std::int32_t EditorDocument::InsertWallAfter(std::int32_t wall)
     const std::int32_t sector = SectorOfWall(wall);
     if (sector < 0 || world_->walls.size() >= BuildMaxWalls) return -1;
     const std::int32_t at = wall + 1;
+    /**
+     * @brief Handles shift wall indices for this part of NeoBuild.
+     * @param at The at value used by this operation.
+     * @return The shift wall indices value.
+     */
     ShiftWallIndices(at, 1);
     BuildWall copy = world_->walls[static_cast<std::size_t>(wall)];
+    /**
+     * @brief Handles insert for this part of NeoBuild.
+     * @param copy The copy value used by this operation.
+     * @return The insert value.
+     */
     world_->walls.insert(world_->walls.begin() + at, copy);
     world_->walls[static_cast<std::size_t>(wall)].point2 = static_cast<std::uint32_t>(at);
     world_->sectors[static_cast<std::size_t>(sector)].wallCount += 1;
@@ -396,6 +537,10 @@ std::int32_t EditorDocument::SplitWall(std::int32_t wall, std::int32_t x, std::i
         world_->walls[static_cast<std::size_t>(first)].nextWall = n;
         world_->walls[static_cast<std::size_t>(n)].nextWall = first;
     }
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     selection_.Clear();
     return first;
 }
@@ -408,6 +553,10 @@ std::int32_t EditorDocument::LinkCoincidentWalls()
         const BuildWall &a = world_->walls[i];
         if (a.nextWall >= 0 || a.point2 >= world_->walls.size()) continue;
         const BuildWall &b = world_->walls[a.point2];
+        /**
+         * @brief Handles emplace for this part of NeoBuild.
+         * @return The emplace value.
+         */
         open.emplace(std::array<std::int32_t, 4>{a.x, a.y, b.x, b.y}, static_cast<std::int32_t>(i));
     }
     std::int32_t links = 0;
@@ -449,6 +598,11 @@ std::int32_t EditorDocument::AddSector(const std::vector<EditorPoint> &input, st
     for (const EditorPoint &p : input)
     {
         if (!loop.empty() && loop.back().x == p.x && loop.back().y == p.y) continue;
+        /**
+         * @brief Handles push_back for this part of NeoBuild.
+         * @param p The p value used by this operation.
+         * @return The push_back value.
+         */
         loop.push_back(p);
     }
     while (loop.size() > 1 && loop.front().x == loop.back().x && loop.front().y == loop.back().y) loop.pop_back();
@@ -493,10 +647,24 @@ std::int32_t EditorDocument::AddSector(const std::vector<EditorPoint> &input, st
         wall.overTexture = wallTexture;
         wall.xRepeat = 8;
         wall.yRepeat = 8;
+        /**
+         * @brief Handles push_back for this part of NeoBuild.
+         * @param wall The wall value used by this operation.
+         * @return The push_back value.
+         */
         world_->walls.push_back(wall);
     }
+    /**
+     * @brief Handles push_back for this part of NeoBuild.
+     * @param sector The sector value used by this operation.
+     * @return The push_back value.
+     */
     world_->sectors.push_back(sector);
     const std::int32_t index = static_cast<std::int32_t>(world_->sectors.size() - 1);
+    /**
+     * @brief Handles link coincident walls for this part of NeoBuild.
+     * @return The link coincident walls value.
+     */
     LinkCoincidentWalls();
 
     if (world_->camera.sector < 0 && world_->sectors.size() == 1)
@@ -505,6 +673,10 @@ std::int32_t EditorDocument::AddSector(const std::vector<EditorPoint> &input, st
         world_->camera.position = {static_cast<double>(w0.x), static_cast<double>(w0.y), static_cast<double>(floorZ - 8192)};
         world_->camera.sector = index;
     }
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     selection_.Clear();
     selection_.sector = index;
     return index;
@@ -528,6 +700,11 @@ bool EditorDocument::DeleteSector(std::int32_t sectorIndex)
         }
     }
 
+    /**
+     * @brief Handles erase for this part of NeoBuild.
+     * @param end The end value used by this operation.
+     * @return The erase value.
+     */
     world_->walls.erase(world_->walls.begin() + first, world_->walls.begin() + end);
     const auto remap = [first, end, count](std::int32_t index) -> std::int32_t
     {
@@ -541,10 +718,20 @@ bool EditorDocument::DeleteSector(std::int32_t sectorIndex)
         w.point2 = static_cast<std::uint32_t>(std::max(0, remap(static_cast<std::int32_t>(w.point2))));
         w.nextWall = remap(w.nextWall);
         if (w.nextSector == sectorIndex) w.nextSector = -1;
+        /**
+         * @brief Handles if for this part of NeoBuild.
+         * @param sectorIndex The sector index value used by this operation.
+         * @return The if value.
+         */
         else if (w.nextSector > sectorIndex) --w.nextSector;
         if (w.nextWall < 0) w.nextSector = -1;
     }
 
+    /**
+     * @brief Handles erase for this part of NeoBuild.
+     * @param sectorIndex The sector index value used by this operation.
+     * @return The erase value.
+     */
     world_->sectors.erase(world_->sectors.begin() + sectorIndex);
     for (BuildSector &s : world_->sectors)
         if (static_cast<std::int32_t>(s.firstWall) >= end) s.firstWall -= static_cast<std::uint32_t>(count);
@@ -553,11 +740,25 @@ bool EditorDocument::DeleteSector(std::int32_t sectorIndex)
     {
         BuildSprite &sprite = world_->sprites[i];
         if (sprite.sector == sectorIndex) world_->sprites.erase(world_->sprites.begin() + static_cast<std::ptrdiff_t>(i));
+        /**
+         * @brief Handles if for this part of NeoBuild.
+         * @param sectorIndex The sector index value used by this operation.
+         * @return The if value.
+         */
         else if (sprite.sector > sectorIndex) --sprite.sector;
     }
     if (world_->camera.sector == sectorIndex) world_->camera.sector = -1;
+    /**
+     * @brief Handles if for this part of NeoBuild.
+     * @param sectorIndex The sector index value used by this operation.
+     * @return The if value.
+     */
     else if (world_->camera.sector > sectorIndex) --world_->camera.sector;
 
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     selection_.Clear();
     return true;
 }
@@ -578,9 +779,23 @@ std::int32_t EditorDocument::AddSprite(std::int32_t x, std::int32_t y, std::int1
     sprite.texture = texture;
     sprite.xRepeat = 64;
     sprite.yRepeat = 64;
+    /**
+     * @brief Handles push_back for this part of NeoBuild.
+     * @param sprite The sprite value used by this operation.
+     * @return The push_back value.
+     */
     world_->sprites.push_back(sprite);
     const std::int32_t index = static_cast<std::int32_t>(world_->sprites.size() - 1);
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     selection_.Clear();
+    /**
+     * @brief Handles insert for this part of NeoBuild.
+     * @param index Index of the item to read or update.
+     * @return The insert value.
+     */
     selection_.sprites.insert(index);
     return index;
 }
@@ -588,7 +803,16 @@ std::int32_t EditorDocument::AddSprite(std::int32_t x, std::int32_t y, std::int1
 bool EditorDocument::DeleteSprite(std::int32_t sprite)
 {
     if (sprite < 0 || static_cast<std::size_t>(sprite) >= world_->sprites.size()) return false;
+    /**
+     * @brief Handles erase for this part of NeoBuild.
+     * @param sprite The sprite value used by this operation.
+     * @return The erase value.
+     */
     world_->sprites.erase(world_->sprites.begin() + sprite);
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     selection_.Clear();
     return true;
 }
@@ -619,6 +843,10 @@ std::vector<std::string> EditorDocument::Validate() const
 
     if (!world_->IsValid())
     {
+        /**
+         * @brief Handles report for this part of NeoBuild.
+         * @return The report value.
+         */
         report("Wall or sector indices are out of range; the map cannot be checked further");
         return problems;
     }
@@ -627,6 +855,10 @@ std::vector<std::string> EditorDocument::Validate() const
     if (world_->sprites.size() > BuildMaxSprites) report("Too many sprites");
 
     BuildGeometry *geometry = engine_.GetExports().geometry;
+    /**
+     * @brief Handles owner for this part of NeoBuild.
+     * @return The owner value.
+     */
     std::vector<std::int32_t> owner(world_->walls.size(), -1);
     for (std::size_t s = 0; s < world_->sectors.size(); ++s)
     {
@@ -641,6 +873,12 @@ std::vector<std::string> EditorDocument::Validate() const
             o = static_cast<std::int32_t>(s);
         }
 
+        /**
+         * @brief Handles visited for this part of NeoBuild.
+         * @param wallCount The wall count value used by this operation.
+         * @param false The false value used by this operation.
+         * @return true when the operation succeeds; otherwise false.
+         */
         std::vector<bool> visited(sector.wallCount, false);
         for (std::uint32_t i = 0; i < sector.wallCount; ++i)
         {
@@ -656,6 +894,10 @@ std::vector<std::string> EditorDocument::Validate() const
                 if (current == sector.firstWall + i) { closed = true; break; }
             }
             if (!closed) report(name + " has an unclosed wall loop starting at wall " + std::to_string(sector.firstWall + i));
+            /**
+             * @brief Handles if for this part of NeoBuild.
+             * @return The if value.
+             */
             else if (length < 3) report(name + " has a loop with fewer than three walls");
         }
     }
@@ -672,6 +914,10 @@ std::vector<std::string> EditorDocument::Validate() const
         }
         if (static_cast<std::size_t>(wall.nextWall) >= world_->walls.size())
         {
+            /**
+             * @brief Handles report for this part of NeoBuild.
+             * @return The report value.
+             */
             report(name + " links to a wall that does not exist");
             continue;
         }
@@ -681,6 +927,10 @@ std::vector<std::string> EditorDocument::Validate() const
         const BuildWall &b = world_->walls[wall.point2];
         const BuildWall &ob = world_->walls[other.point2];
         if (wall.x != ob.x || wall.y != ob.y || b.x != other.x || b.y != other.y)
+            /**
+             * @brief Handles report for this part of NeoBuild.
+             * @return The report value.
+             */
             report(name + " and its linked wall do not share the same endpoints");
     }
 
@@ -702,12 +952,20 @@ std::vector<std::string> EditorDocument::Validate() const
                 nearest = std::min(nearest, DistanceToSegmentSquared(sprite.position.x, sprite.position.y, a.x, a.y, b.x, b.y));
             }
             if (nearest > BoundarySpriteTolerance * BoundarySpriteTolerance)
+                /**
+                 * @brief Handles report for this part of NeoBuild.
+                 * @return The report value.
+                 */
                 report(name + " lies outside sector " + std::to_string(sprite.sector));
         }
     }
 
     const BuildCamera &camera = world_->camera;
     if (!world_->sectors.empty() && (camera.sector < 0 || static_cast<std::size_t>(camera.sector) >= world_->sectors.size()))
+        /**
+         * @brief Handles report for this part of NeoBuild.
+         * @return The report value.
+         */
         report("The player start is not inside a sector");
     return problems;
 }

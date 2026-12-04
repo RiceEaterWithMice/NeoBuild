@@ -1,3 +1,7 @@
+/**
+ * @file EditorUi.cpp
+ * @brief Draws the editor windows and handles the user's map editing actions.
+ */
 #include "EditorUi.h"
 
 #include <imgui_internal.h>
@@ -15,11 +19,26 @@ static constexpr int MaximumThumbnailUploadsPerFrame = 24;
 static constexpr std::size_t MaximumMessages = 64;
 static constexpr int TileThumbnailSize = 64;
 
+/**
+ * @brief Handles color for this part of NeoBuild.
+ * @param r The r value used by this operation.
+ * @param g The g value used by this operation.
+ * @param b The b value used by this operation.
+ * @param a The a value used by this operation.
+ * @return The color value.
+ */
 static ImU32 Color(int r, int g, int b, int a = 255)
 {
     return IM_COL32(r, g, b, a);
 }
 
+/**
+ * @brief Handles flag box for this part of NeoBuild.
+ * @param label The label value used by this operation.
+ * @param flags The flags value used by this operation.
+ * @param bit The bit value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool FlagBox(const char *label, std::uint16_t &flags, std::uint16_t bit)
 {
     bool on = (flags & bit) != 0;
@@ -33,19 +52,40 @@ EditorUi::EditorUi(EditorDocument &document) : doc_(document)
     if (ImGui::GetCurrentContext())
         ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     dialogDirectory_ = fs::current_path();
+    /**
+     * @brief Updates title using the elapsed time.
+     * @return The update title value.
+     */
     UpdateTitle();
 }
 
+/**
+ * @brief Handles ~editor ui for this part of NeoBuild.
+ * @return The ~editor ui value.
+ */
 EditorUi::~EditorUi()
 {
     if (console_)
         for (const std::string &name : registeredConsoleCommands_)
+            /**
+             * @brief Handles unregister command for this part of NeoBuild.
+             * @param name Name of the item to find.
+             * @return The unregister command value.
+             */
             console_->UnregisterCommand(name);
+    /**
+     * @brief Clears textures and removes its previous state.
+     * @return The clear textures value.
+     */
     ClearTextures();
 }
 
 void EditorUi::SetTextureCallbacks(TextureUploader upload, TextureReleaser release)
 {
+    /**
+     * @brief Clears textures and removes its previous state.
+     * @return The clear textures value.
+     */
     ClearTextures();
     upload_ = std::move(upload);
     release_ = std::move(release);
@@ -56,6 +96,10 @@ void EditorUi::ClearTextures()
     if (release_)
         for (const auto &entry : thumbnails_)
             if (entry.second != 0) release_(entry.second);
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     thumbnails_.clear();
 }
 
@@ -67,6 +111,11 @@ void EditorUi::SetStartDirectory(const fs::path &directory)
 
 void EditorUi::Post(const std::string &message)
 {
+    /**
+     * @brief Handles push_back for this part of NeoBuild.
+     * @param message The message value used by this operation.
+     * @return The push_back value.
+     */
     messages_.push_back(message);
     if (messages_.size() > MaximumMessages) messages_.erase(messages_.begin());
     if (console_) console_->AddLog(message);
@@ -119,6 +168,10 @@ void EditorUi::DoSave()
         openDialogPopup_ = true;
         return;
     }
+    /**
+     * @brief Handles do save as for this part of NeoBuild.
+     * @return The do save as value.
+     */
     DoSaveAs(doc_.GetPath());
 }
 
@@ -126,7 +179,16 @@ void EditorUi::DoSaveAs(const fs::path &path)
 {
     std::string error;
     if (doc_.Save(path, &error)) Post("Saved " + path.string());
+    /**
+     * @brief Handles post for this part of NeoBuild.
+     * @param error Receives a readable explanation if the operation fails.
+     * @return The post value.
+     */
     else Post("Save failed: " + error);
+    /**
+     * @brief Updates title using the elapsed time.
+     * @return The update title value.
+     */
     UpdateTitle();
 }
 
@@ -135,6 +197,10 @@ void EditorUi::DoOpen(const fs::path &path)
     std::string error;
     if (doc_.Load(path, &error))
     {
+        /**
+         * @brief Handles clear for this part of NeoBuild.
+         * @return The clear value.
+         */
         draft_.clear();
         threeDViewInitialized_ = false;
         const BuildCamera &camera = doc_.World().camera;
@@ -142,15 +208,32 @@ void EditorUi::DoOpen(const fs::path &path)
         centerY_ = camera.position.y;
         playerAngle_ = camera.angle;
         fitRequested_ = true;
+        /**
+         * @brief Handles post for this part of NeoBuild.
+         * @return The post value.
+         */
         Post("Opened " + path.string());
         const std::vector<std::string> problems = doc_.Validate();
         if (!problems.empty())
         {
+            /**
+             * @brief Handles post for this part of NeoBuild.
+             * @return The post value.
+             */
             Post("Map has " + std::to_string(problems.size()) + " problem(s); see Check Map");
             problems_ = problems;
             showProblems_ = true;
         }
+    /**
+     * @brief Handles post for this part of NeoBuild.
+     * @param error Receives a readable explanation if the operation fails.
+     * @return The post value.
+     */
     } else Post(error);
+    /**
+     * @brief Updates title using the elapsed time.
+     * @return The update title value.
+     */
     UpdateTitle();
 }
 
@@ -159,10 +242,22 @@ void EditorUi::RunPending(Pending action)
     switch (action)
     {
     case Pending::New:
+        /**
+         * @brief Handles new for this part of NeoBuild.
+         * @return The new value.
+         */
         doc_.New();
+        /**
+         * @brief Handles clear for this part of NeoBuild.
+         * @return The clear value.
+         */
         draft_.clear();
         threeDViewInitialized_ = false;
         centerX_ = centerY_ = 0.0;
+        /**
+         * @brief Handles post for this part of NeoBuild.
+         * @return The post value.
+         */
         Post("New map");
         break;
     case Pending::Open:
@@ -175,6 +270,10 @@ void EditorUi::RunPending(Pending action)
     case Pending::None:
         break;
     }
+    /**
+     * @brief Updates title using the elapsed time.
+     * @return The update title value.
+     */
     UpdateTitle();
 }
 
@@ -186,11 +285,21 @@ void EditorUi::RequestAction(Pending action)
         openUnsavedPopup_ = true;
         return;
     }
+    /**
+     * @brief Handles run pending for this part of NeoBuild.
+     * @param action The action value used by this operation.
+     * @return The run pending value.
+     */
     RunPending(action);
 }
 
 void EditorUi::RequestQuit()
 {
+    /**
+     * @brief Handles request action for this part of NeoBuild.
+     * @param Quit The quit value used by this operation.
+     * @return The request action value.
+     */
     RequestAction(Pending::Quit);
 }
 
@@ -216,6 +325,10 @@ void EditorUi::Draw()
     if (clearTexturesNextFrame_)
     {
         clearTexturesNextFrame_ = false;
+        /**
+         * @brief Clears textures and removes its previous state.
+         * @return The clear textures value.
+         */
         ClearTextures();
     }
 
@@ -242,13 +355,33 @@ void EditorUi::Draw()
     }
     ImGui::DockSpaceOverViewport(dockspaceId, main, ImGuiDockNodeFlags_PassthruCentralNode);
 
+    /**
+     * @brief Handles the supplied shortcuts event.
+     * @return The handle shortcuts value.
+     */
     HandleShortcuts();
+    /**
+     * @brief Draws menu bar using the supplied position and size.
+     * @return The draw menu bar value.
+     */
     DrawMenuBar();
+    /**
+     * @brief Draws viewport using the supplied position and size.
+     * @return The draw viewport value.
+     */
     DrawViewport();
     if (showInspector_) DrawInspector();
     if (showTiles_) DrawTileBrowser();
     if (showOutput_) DrawMessages();
+    /**
+     * @brief Draws dialogs using the supplied position and size.
+     * @return The draw dialogs value.
+     */
     DrawDialogs();
+    /**
+     * @brief Updates title using the elapsed time.
+     * @return The update title value.
+     */
     UpdateTitle();
 }
 
@@ -282,13 +415,34 @@ void EditorUi::HandleShortcuts()
             const EditorSelection &sel = doc_.Selection();
             if (!sel.sprites.empty())
             {
+                /**
+                 * @brief Starts edit.
+                 * @return The begin edit value.
+                 */
                 doc_.BeginEdit();
                 // Highest index first so earlier indices stay valid.
+                /**
+                 * @brief Handles indices for this part of NeoBuild.
+                 * @return The indices value.
+                 */
                 const std::vector<std::int32_t> indices(sel.sprites.rbegin(), sel.sprites.rend());
                 for (std::int32_t index : indices) doc_.DeleteSprite(index);
+            /**
+             * @brief Handles if for this part of NeoBuild.
+             * @return The if value.
+             */
             } else if (sel.sector >= 0)
             {
+                /**
+                 * @brief Starts edit.
+                 * @return The begin edit value.
+                 */
                 doc_.BeginEdit();
+                /**
+                 * @brief Handles delete sector for this part of NeoBuild.
+                 * @param sector The sector value used by this operation.
+                 * @return The delete sector value.
+                 */
                 doc_.DeleteSector(sel.sector);
             }
         }
@@ -311,6 +465,10 @@ void EditorUi::DrawMenuBar()
         }
         ImGui::Separator();
         if (ImGui::MenuItem("Game folder...", nullptr, false, static_cast<bool>(dataScanner_)))
+            /**
+             * @brief Handles prompt for data for this part of NeoBuild.
+             * @return The prompt for data value.
+             */
             PromptForData(dataScanner_());
         ImGui::Separator();
         if (ImGui::MenuItem("Quit")) RequestQuit();
@@ -326,20 +484,49 @@ void EditorUi::DrawMenuBar()
             const EditorSelection &sel = doc_.Selection();
             if (!sel.sprites.empty())
             {
+                /**
+                 * @brief Starts edit.
+                 * @return The begin edit value.
+                 */
                 doc_.BeginEdit();
+                /**
+                 * @brief Handles indices for this part of NeoBuild.
+                 * @return The indices value.
+                 */
                 const std::vector<std::int32_t> indices(sel.sprites.rbegin(), sel.sprites.rend());
                 for (std::int32_t index : indices) doc_.DeleteSprite(index);
+            /**
+             * @brief Handles if for this part of NeoBuild.
+             * @return The if value.
+             */
             } else if (sel.sector >= 0)
             {
+                /**
+                 * @brief Starts edit.
+                 * @return The begin edit value.
+                 */
                 doc_.BeginEdit();
+                /**
+                 * @brief Handles delete sector for this part of NeoBuild.
+                 * @param sector The sector value used by this operation.
+                 * @return The delete sector value.
+                 */
                 doc_.DeleteSector(sel.sector);
             }
         }
         if (ImGui::MenuItem("Join coincident walls"))
         {
+            /**
+             * @brief Starts edit.
+             * @return The begin edit value.
+             */
             doc_.BeginEdit();
             const std::int32_t links = doc_.LinkCoincidentWalls();
             if (links == 0) doc_.DiscardEdit();
+            /**
+             * @brief Handles post for this part of NeoBuild.
+             * @return The post value.
+             */
             Post("Linked " + std::to_string(links) + " wall pair(s)");
         }
         ImGui::EndMenu();
@@ -379,6 +566,10 @@ void EditorUi::DrawMenuBar()
         {
             problems_ = doc_.Validate();
             showProblems_ = true;
+            /**
+             * @brief Handles post for this part of NeoBuild.
+             * @return The post value.
+             */
             Post(problems_.empty() ? std::string("Map check passed") : "Map check found " + std::to_string(problems_.size()) + " problem(s)");
         }
         ImGui::EndMenu();
@@ -407,10 +598,20 @@ void EditorUi::DrawViewport()
         ImGui::BeginGroup();
         if (ImGui::ColoredButtonV1("2D", ImVec2(42.0f, 24.0f), textColor,
             threeDMode_ ? idleTop : activeTop, threeDMode_ ? idleBottom : activeBottom))
+            /**
+             * @brief Sets the three d mode to the value supplied by the caller.
+             * @param false The false value used by this operation.
+             * @return The set three d mode value.
+             */
             SetThreeDMode(false);
         ImGui::SameLine();
         if (ImGui::ColoredButtonV1("3D", ImVec2(42.0f, 24.0f), textColor,
             threeDMode_ ? activeTop : idleTop, threeDMode_ ? activeBottom : idleBottom))
+            /**
+             * @brief Sets the three d mode to the value supplied by the caller.
+             * @param true The true value used by this operation.
+             * @return The set three d mode value.
+             */
             SetThreeDMode(true);
         ImGui::SameLine();
 
@@ -423,6 +624,11 @@ void EditorUi::DrawViewport()
             const bool active = tool_ == entry.tool;
             if (ImGui::ColoredButtonV1(entry.label, ImVec2(62.0f, 24.0f), textColor,
                 active ? activeTop : idleTop, active ? activeBottom : idleBottom))
+                /**
+                 * @brief Sets the tool to the value supplied by the caller.
+                 * @param tool The tool value used by this operation.
+                 * @return The set tool value.
+                 */
                 SetTool(entry.tool);
             ImGui::SameLine();
         }
@@ -494,16 +700,54 @@ void EditorUi::DrawViewport()
         ImGui::Dummy(size);
         const bool hovered = ImGui::IsItemHovered();
         ImDrawList *drawList = ImGui::GetWindowDrawList();
+        /**
+         * @brief Handles push clip rect for this part of NeoBuild.
+         * @param origin The origin value used by this operation.
+         * @param true The true value used by this operation.
+         * @return The push clip rect value.
+         */
         drawList->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), true);
         if (threeDMode_)
         {
+            /**
+             * @brief Draws three d grid using the supplied position and size.
+             * @param drawList The draw list value used by this operation.
+             * @param origin The origin value used by this operation.
+             * @param size The size value used by this operation.
+             * @return The draw three d grid value.
+             */
             DrawThreeDGrid(drawList, origin, size);
+            /**
+             * @brief Handles the supplied three d viewport input event.
+             * @param origin The origin value used by this operation.
+             * @param size The size value used by this operation.
+             * @param hovered The hovered value used by this operation.
+             * @return The handle three d viewport input value.
+             */
             HandleThreeDViewportInput(origin, size, hovered);
         } else
         {
+            /**
+             * @brief Handles the supplied viewport input event.
+             * @param origin The origin value used by this operation.
+             * @param size The size value used by this operation.
+             * @param hovered The hovered value used by this operation.
+             * @return The handle viewport input value.
+             */
             HandleViewportInput(origin, size, hovered);
+            /**
+             * @brief Draws grid and geometry using the supplied position and size.
+             * @param drawList The draw list value used by this operation.
+             * @param origin The origin value used by this operation.
+             * @param size The size value used by this operation.
+             * @return The draw grid and geometry value.
+             */
             DrawGridAndGeometry(drawList, origin, size);
         }
+        /**
+         * @brief Handles pop clip rect for this part of NeoBuild.
+         * @return The pop clip rect value.
+         */
         drawList->PopClipRect();
 
         char status[280];
@@ -516,12 +760,29 @@ void EditorUi::DrawViewport()
                 static_cast<int>(std::lround(editorCamera3D_.position.z)),
                 editorCamera3D_.angle,
                 editorCamera3D_.nearClipPlane, editorCamera3D_.farClipPlane);
+            /**
+             * @brief Handles add text for this part of NeoBuild.
+             * @param status The status value used by this operation.
+             * @return The add text value.
+             */
             drawList->AddText(ImVec2(origin.x + 8.0f,
                 origin.y + size.y - ImGui::GetTextLineHeight() - 6.0f),
+                /**
+                 * @brief Handles color for this part of NeoBuild.
+                 * @return The color value.
+                 */
                 Color(210, 215, 225), status);
             if (tool_ == Tool::DrawSector)
+                /**
+                 * @brief Handles add text for this part of NeoBuild.
+                 * @return The add text value.
+                 */
                 drawList->AddText(ImVec2(origin.x + 8.0f,
                     origin.y + size.y - 2.0f * ImGui::GetTextLineHeight() - 8.0f),
+                    /**
+                     * @brief Handles color for this part of NeoBuild.
+                     * @return The color value.
+                     */
                     Color(255, 220, 120), "Sector drawing is available in 2D mode");
         } else
         {
@@ -531,13 +792,36 @@ void EditorUi::DrawViewport()
             std::snprintf(status, sizeof status,
                 "2D  x %d  y %d  zoom %.3f  sectors %zu  walls %zu  sprites %zu",
                 static_cast<int>(std::lround(mx)), static_cast<int>(std::lround(my)), zoom_,
+                /**
+                 * @brief Handles world for this part of NeoBuild.
+                 * @return The world value.
+                 */
                 doc_.World().sectors.size(), doc_.World().walls.size(), doc_.World().sprites.size());
+            /**
+             * @brief Handles add text for this part of NeoBuild.
+             * @param status The status value used by this operation.
+             * @return The add text value.
+             */
             drawList->AddText(ImVec2(origin.x + 8.0f,
                 origin.y + size.y - ImGui::GetTextLineHeight() - 6.0f),
+                /**
+                 * @brief Handles color for this part of NeoBuild.
+                 * @return The color value.
+                 */
                 Color(200, 200, 200), status);
             if (tool_ == Tool::DrawSector)
+                /**
+                 * @brief Handles add text for this part of NeoBuild.
+                 * @param points The points value used by this operation.
+                 * @param close The close value used by this operation.
+                 * @return The add text value.
+                 */
                 drawList->AddText(ImVec2(origin.x + 8.0f,
                     origin.y + size.y - 2.0f * ImGui::GetTextLineHeight() - 8.0f),
+                    /**
+                     * @brief Handles color for this part of NeoBuild.
+                     * @return The color value.
+                     */
                     Color(255, 220, 120),
                     "Click to add points, click the first point or press Enter to close, Esc/right-click to cancel");
         }
@@ -549,10 +833,18 @@ void EditorUi::FinishSectorDraft()
 {
     if (draft_.size() < 3)
     {
+        /**
+         * @brief Handles post for this part of NeoBuild.
+         * @return The post value.
+         */
         Post("A sector needs at least three points");
         return;
     }
     std::string error;
+    /**
+     * @brief Starts edit.
+     * @return The begin edit value.
+     */
     doc_.BeginEdit();
     const std::int32_t sector = doc_.AddSector(draft_, newCeilingZ_, newFloorZ_,
                                                static_cast<std::int16_t>(currentTile_),
@@ -560,11 +852,28 @@ void EditorUi::FinishSectorDraft()
                                                static_cast<std::int16_t>(currentTile_), &error);
     if (sector < 0)
     {
+        /**
+         * @brief Handles discard edit for this part of NeoBuild.
+         * @return The discard edit value.
+         */
         doc_.DiscardEdit();
+        /**
+         * @brief Handles post for this part of NeoBuild.
+         * @param error Receives a readable explanation if the operation fails.
+         * @return The post value.
+         */
         Post("Cannot create sector: " + error);
         return;
     }
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     draft_.clear();
+    /**
+     * @brief Handles post for this part of NeoBuild.
+     * @return The post value.
+     */
     Post("Created sector " + std::to_string(sector));
 }
 
@@ -606,12 +915,26 @@ void EditorUi::HandleViewportInput(ImVec2 origin, ImVec2 size, bool hovered)
             if (!io.KeyShift) sel.Clear();
             if (vertex >= 0)
             {
+                /**
+                 * @brief Handles insert for this part of NeoBuild.
+                 * @param vertex The vertex value used by this operation.
+                 * @return The insert value.
+                 */
                 sel.vertices.insert(vertex);
                 sel.sector = doc_.SectorOfWall(vertex);
                 dragVertex_ = vertex;
                 dragging_ = true;
+            /**
+             * @brief Handles if for this part of NeoBuild.
+             * @return The if value.
+             */
             } else if (sprite >= 0)
             {
+                /**
+                 * @brief Handles insert for this part of NeoBuild.
+                 * @param sprite The sprite value used by this operation.
+                 * @return The insert value.
+                 */
                 sel.sprites.insert(sprite);
                 dragSprite_ = sprite;
                 dragging_ = true;
@@ -620,8 +943,16 @@ void EditorUi::HandleViewportInput(ImVec2 origin, ImVec2 size, bool hovered)
                 const std::int32_t wall = doc_.PickWall(mapX, mapY, pickRadius);
                 if (wall >= 0 && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
                 {
+                    /**
+                     * @brief Starts edit.
+                     * @return The begin edit value.
+                     */
                     doc_.BeginEdit();
                     if (doc_.SplitWall(wall, snapX, snapY) < 0) doc_.DiscardEdit();
+                /**
+                 * @brief Handles if for this part of NeoBuild.
+                 * @return The if value.
+                 */
                 } else if (wall >= 0)
                 {
                     sel.wall = wall;
@@ -647,6 +978,10 @@ void EditorUi::HandleViewportInput(ImVec2 origin, ImVec2 size, bool hovered)
                     const std::vector<std::string> problems = doc_.Validate();
                     if (!problems.empty()) Post("Warning: " + problems.front());
                 }
+            /**
+             * @brief Handles if for this part of NeoBuild.
+             * @return The if value.
+             */
             } else if (ImGui::IsMouseDragging(ImGuiMouseButton_Left, 3.0f))
             {
                 if (dragVertex_ >= 0)
@@ -655,14 +990,32 @@ void EditorUi::HandleViewportInput(ImVec2 origin, ImVec2 size, bool hovered)
                     if (w.x != snapX || w.y != snapY)
                     {
                         if (!dragEditStarted_) { doc_.BeginEdit(); dragEditStarted_ = true; }
+                        /**
+                         * @brief Handles move vertex for this part of NeoBuild.
+                         * @param dragVertex_ The drag vertex_ value used by this operation.
+                         * @param snapX The snap x value used by this operation.
+                         * @param snapY The snap y value used by this operation.
+                         * @return The move vertex value.
+                         */
                         doc_.MoveVertex(dragVertex_, snapX, snapY);
                     }
+                /**
+                 * @brief Handles if for this part of NeoBuild.
+                 * @return The if value.
+                 */
                 } else if (dragSprite_ >= 0)
                 {
                     const BuildSprite &s = doc_.World().sprites[static_cast<std::size_t>(dragSprite_)];
                     if (static_cast<std::int32_t>(s.position.x) != snapX || static_cast<std::int32_t>(s.position.y) != snapY)
                     {
                         if (!dragEditStarted_) { doc_.BeginEdit(); dragEditStarted_ = true; }
+                        /**
+                         * @brief Handles move sprite for this part of NeoBuild.
+                         * @param dragSprite_ The drag sprite_ value used by this operation.
+                         * @param snapX The snap x value used by this operation.
+                         * @param snapY The snap y value used by this operation.
+                         * @return The move sprite value.
+                         */
                         doc_.MoveSprite(dragSprite_, snapX, snapY);
                     }
                 }
@@ -675,6 +1028,10 @@ void EditorUi::HandleViewportInput(ImVec2 origin, ImVec2 size, bool hovered)
         {
             if (draft_.size() >= 3 && std::hypot(static_cast<double>(draft_.front().x) - mapX,
                                                  static_cast<double>(draft_.front().y) - mapY) <= pickRadius)
+                /**
+                 * @brief Handles finish sector draft for this part of NeoBuild.
+                 * @return The finish sector draft value.
+                 */
                 FinishSectorDraft();
             else
             {
@@ -686,6 +1043,11 @@ void EditorUi::HandleViewportInput(ImVec2 origin, ImVec2 size, bool hovered)
                     point.x = doc_.World().walls[static_cast<std::size_t>(vertex)].x;
                     point.y = doc_.World().walls[static_cast<std::size_t>(vertex)].y;
                 }
+                /**
+                 * @brief Handles push_back for this part of NeoBuild.
+                 * @param point The point value used by this operation.
+                 * @return The push_back value.
+                 */
                 draft_.push_back(point);
             }
         }
@@ -701,10 +1063,22 @@ void EditorUi::HandleViewportInput(ImVec2 origin, ImVec2 size, bool hovered)
     case Tool::AddSprite:
         if (leftClicked)
         {
+            /**
+             * @brief Starts edit.
+             * @return The begin edit value.
+             */
             doc_.BeginEdit();
             if (doc_.AddSprite(snapX, snapY, static_cast<std::int16_t>(currentTile_)) < 0)
             {
+                /**
+                 * @brief Handles discard edit for this part of NeoBuild.
+                 * @return The discard edit value.
+                 */
                 doc_.DiscardEdit();
+                /**
+                 * @brief Handles post for this part of NeoBuild.
+                 * @return The post value.
+                 */
                 Post("Sprites must be placed inside a sector");
             }
         }
@@ -713,7 +1087,18 @@ void EditorUi::HandleViewportInput(ImVec2 origin, ImVec2 size, bool hovered)
     case Tool::PlayerStart:
         if (leftClicked)
         {
+            /**
+             * @brief Starts edit.
+             * @return The begin edit value.
+             */
             doc_.BeginEdit();
+            /**
+             * @brief Sets the player start to the value supplied by the caller.
+             * @param snapX The snap x value used by this operation.
+             * @param snapY The snap y value used by this operation.
+             * @param playerAngle_ The player angle_ value used by this operation.
+             * @return The set player start value.
+             */
             doc_.SetPlayerStart(snapX, snapY, playerAngle_);
             if (doc_.World().camera.sector < 0) Post("The player start is outside every sector");
         }
@@ -726,6 +1111,11 @@ void EditorUi::DrawGridAndGeometry(ImDrawList *drawList, ImVec2 origin, ImVec2 s
     const BuildWorld &world = doc_.World();
     const EditorSelection &sel = doc_.Selection();
 
+    /**
+     * @brief Handles add rect filled for this part of NeoBuild.
+     * @param origin The origin value used by this operation.
+     * @return The add rect filled value.
+     */
     drawList->AddRectFilled(origin, ImVec2(origin.x + size.x, origin.y + size.y), Color(24, 26, 30));
 
     if (showGrid_)
@@ -741,17 +1131,33 @@ void EditorUi::DrawGridAndGeometry(ImDrawList *drawList, ImVec2 origin, ImVec2 s
         {
             const float sx = ToScreenX(x, origin.x, size.x);
             const bool major = std::fmod(std::fabs(x), step * 8.0) < 0.5;
+            /**
+             * @brief Handles add line for this part of NeoBuild.
+             * @return The add line value.
+             */
             drawList->AddLine(ImVec2(sx, origin.y), ImVec2(sx, origin.y + size.y), major ? Color(60, 64, 72) : Color(38, 41, 47));
         }
         for (double y = std::floor(top / step) * step; y <= bottom; y += step)
         {
             const float sy = ToScreenY(y, origin.y, size.y);
             const bool major = std::fmod(std::fabs(y), step * 8.0) < 0.5;
+            /**
+             * @brief Handles add line for this part of NeoBuild.
+             * @return The add line value.
+             */
             drawList->AddLine(ImVec2(origin.x, sy), ImVec2(origin.x + size.x, sy), major ? Color(60, 64, 72) : Color(38, 41, 47));
         }
         const float ax = ToScreenX(0.0, origin.x, size.x);
         const float ay = ToScreenY(0.0, origin.y, size.y);
+        /**
+         * @brief Handles add line for this part of NeoBuild.
+         * @return The add line value.
+         */
         drawList->AddLine(ImVec2(ax, origin.y), ImVec2(ax, origin.y + size.y), Color(90, 50, 50));
+        /**
+         * @brief Handles add line for this part of NeoBuild.
+         * @return The add line value.
+         */
         drawList->AddLine(ImVec2(origin.x, ay), ImVec2(origin.x + size.x, ay), Color(50, 90, 50));
     }
 
@@ -775,6 +1181,12 @@ void EditorUi::DrawGridAndGeometry(ImDrawList *drawList, ImVec2 origin, ImVec2 s
             float thickness = 1.0f;
             if (selectedSector) { color = wall.nextWall >= 0 ? Color(255, 140, 90) : Color(255, 215, 90); thickness = 1.5f; }
             if (sel.wall == static_cast<std::int32_t>(index)) { color = Color(90, 220, 255); thickness = 3.0f; }
+            /**
+             * @brief Handles add line for this part of NeoBuild.
+             * @param color The color value used by this operation.
+             * @param thickness The thickness value used by this operation.
+             * @return The add line value.
+             */
             drawList->AddLine(screen(wall), screen(next), color, thickness);
         }
     }
@@ -784,6 +1196,10 @@ void EditorUi::DrawGridAndGeometry(ImDrawList *drawList, ImVec2 origin, ImVec2 s
         const ImVec2 p = screen(world.walls[i]);
         const bool selected = sel.vertices.count(static_cast<std::int32_t>(i)) != 0;
         const float r = selected ? 4.0f : 2.5f;
+        /**
+         * @brief Handles add rect filled for this part of NeoBuild.
+         * @return The add rect filled value.
+         */
         drawList->AddRectFilled(ImVec2(p.x - r, p.y - r), ImVec2(p.x + r, p.y + r), selected ? Color(90, 220, 255) : Color(150, 150, 160));
     }
 
@@ -792,11 +1208,30 @@ void EditorUi::DrawGridAndGeometry(ImDrawList *drawList, ImVec2 origin, ImVec2 s
         for (std::size_t i = 0; i < world.sprites.size(); ++i)
         {
             const BuildSprite &sprite = world.sprites[i];
+            /**
+             * @brief Handles p for this part of NeoBuild.
+             * @return The p value.
+             */
             const ImVec2 p(ToScreenX(sprite.position.x, origin.x, size.x), ToScreenY(sprite.position.y, origin.y, size.y));
             const bool selected = sel.sprites.count(static_cast<std::int32_t>(i)) != 0;
+            /**
+             * @brief Handles add circle filled for this part of NeoBuild.
+             * @param p The p value used by this operation.
+             * @param f The f value used by this operation.
+             * @return The add circle filled value.
+             */
             drawList->AddCircleFilled(p, selected ? 5.0f : 3.5f, selected ? Color(90, 220, 255) : Color(110, 190, 110));
             const double radians = static_cast<double>(sprite.angle & 2047) * 3.14159265358979323846 / 1024.0;
+            /**
+             * @brief Handles add line for this part of NeoBuild.
+             * @param p The p value used by this operation.
+             * @return The add line value.
+             */
             drawList->AddLine(p, ImVec2(p.x + static_cast<float>(std::cos(radians)) * 12.0f, p.y + static_cast<float>(std::sin(radians)) * 12.0f),
+                              /**
+                               * @brief Handles color for this part of NeoBuild.
+                               * @return The color value.
+                               */
                               Color(110, 190, 110));
         }
     }
@@ -804,12 +1239,32 @@ void EditorUi::DrawGridAndGeometry(ImDrawList *drawList, ImVec2 origin, ImVec2 s
     // Player start.
     {
         const BuildCamera &camera = world.camera;
+        /**
+         * @brief Handles p for this part of NeoBuild.
+         * @return The p value.
+         */
         const ImVec2 p(ToScreenX(camera.position.x, origin.x, size.x), ToScreenY(camera.position.y, origin.y, size.y));
         const double radians = static_cast<double>(camera.angle & 2047) * 3.14159265358979323846 / 1024.0;
         const float dx = static_cast<float>(std::cos(radians));
         const float dy = static_cast<float>(std::sin(radians));
+        /**
+         * @brief Handles add triangle filled for this part of NeoBuild.
+         * @return The add triangle filled value.
+         */
         drawList->AddTriangleFilled(ImVec2(p.x + dx * 12.0f, p.y + dy * 12.0f),
+                                    /**
+                                     * @brief Handles im vec2 for this part of NeoBuild.
+                                     * @param f The f value used by this operation.
+                                     * @param f The f value used by this operation.
+                                     * @return The im vec2 value.
+                                     */
                                     ImVec2(p.x - dx * 6.0f - dy * 6.0f, p.y - dy * 6.0f + dx * 6.0f),
+                                    /**
+                                     * @brief Handles im vec2 for this part of NeoBuild.
+                                     * @param f The f value used by this operation.
+                                     * @param f The f value used by this operation.
+                                     * @return The im vec2 value.
+                                     */
                                     ImVec2(p.x - dx * 6.0f + dy * 6.0f, p.y - dy * 6.0f - dx * 6.0f),
                                     camera.sector >= 0 ? Color(255, 240, 120) : Color(255, 80, 80));
     }
@@ -818,12 +1273,40 @@ void EditorUi::DrawGridAndGeometry(ImDrawList *drawList, ImVec2 origin, ImVec2 s
     if (tool_ == Tool::DrawSector && !draft_.empty())
     {
         for (std::size_t i = 0; i + 1 < draft_.size(); ++i)
+            /**
+             * @brief Handles add line for this part of NeoBuild.
+             * @param f The f value used by this operation.
+             * @return The add line value.
+             */
             drawList->AddLine(ImVec2(ToScreenX(draft_[i].x, origin.x, size.x), ToScreenY(draft_[i].y, origin.y, size.y)),
+                              /**
+                               * @brief Handles im vec2 for this part of NeoBuild.
+                               * @return The im vec2 value.
+                               */
                               ImVec2(ToScreenX(draft_[i + 1].x, origin.x, size.x), ToScreenY(draft_[i + 1].y, origin.y, size.y)),
+                              /**
+                               * @brief Handles color for this part of NeoBuild.
+                               * @return The color value.
+                               */
                               Color(120, 255, 160), 2.0f);
+        /**
+         * @brief Handles last for this part of NeoBuild.
+         * @return The last value.
+         */
         const ImVec2 last(ToScreenX(draft_.back().x, origin.x, size.x), ToScreenY(draft_.back().y, origin.y, size.y));
+        /**
+         * @brief Handles add line for this part of NeoBuild.
+         * @param last The last value used by this operation.
+         * @param MousePos The mouse pos value used by this operation.
+         * @return The add line value.
+         */
         drawList->AddLine(last, ImGui::GetIO().MousePos, Color(120, 255, 160, 120));
         for (const EditorPoint &p : draft_)
+            /**
+             * @brief Handles add circle filled for this part of NeoBuild.
+             * @param f The f value used by this operation.
+             * @return The add circle filled value.
+             */
             drawList->AddCircleFilled(ImVec2(ToScreenX(p.x, origin.x, size.x), ToScreenY(p.y, origin.y, size.y)), 3.5f, Color(120, 255, 160));
     }
 }
@@ -868,6 +1351,10 @@ void EditorUi::SectorInspector()
         if (Commit(changed))
         {
             field = static_cast<std::remove_reference_t<decltype(field)>>(std::clamp(value, minimum, maximum));
+            /**
+             * @brief Handles mark modified for this part of NeoBuild.
+             * @return The mark modified value.
+             */
             doc_.MarkModified();
         }
     };
@@ -882,20 +1369,75 @@ void EditorUi::SectorInspector()
         if (s.ceilingZ > s.floorZ) ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "Ceiling is below the floor");
     }
 
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param ceilingTexture The ceiling texture value used by this operation.
+     * @return The int field value.
+     */
     intField("Ceiling tile", s.ceilingTexture, -1, static_cast<int>(BuildMaxTiles) - 1);
     ImGui::SameLine();
     if (ImGui::SmallButton("Use##ceiling")) { doc_.BeginEdit(); s.ceilingTexture = static_cast<std::int16_t>(currentTile_); }
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param floorTexture The floor texture value used by this operation.
+     * @return The int field value.
+     */
     intField("Floor tile", s.floorTexture, -1, static_cast<int>(BuildMaxTiles) - 1);
     ImGui::SameLine();
     if (ImGui::SmallButton("Use##floor")) { doc_.BeginEdit(); s.floorTexture = static_cast<std::int16_t>(currentTile_); }
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param ceilingShade The ceiling shade value used by this operation.
+     * @return The int field value.
+     */
     intField("Ceiling shade", s.ceilingShade, -128, 127);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param floorShade The floor shade value used by this operation.
+     * @return The int field value.
+     */
     intField("Floor shade", s.floorShade, -128, 127);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param ceilingPalette The ceiling palette value used by this operation.
+     * @return The int field value.
+     */
     intField("Ceiling palette", s.ceilingPalette, 0, 255);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param floorPalette The floor palette value used by this operation.
+     * @return The int field value.
+     */
     intField("Floor palette", s.floorPalette, 0, 255);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param ceilingSlope The ceiling slope value used by this operation.
+     * @return The int field value.
+     */
     intField("Ceiling slope", s.ceilingSlope, -32768, 32767);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param floorSlope The floor slope value used by this operation.
+     * @return The int field value.
+     */
     intField("Floor slope", s.floorSlope, -32768, 32767);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param visibility The visibility value used by this operation.
+     * @return The int field value.
+     */
     intField("Visibility", s.visibility, -128, 127);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param lotag The lotag value used by this operation.
+     * @return The int field value.
+     */
     intField("Lotag", s.lotag, -32768, 32767);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param hitag The hitag value used by this operation.
+     * @return The int field value.
+     */
     intField("Hitag", s.hitag, -32768, 32767);
 
     if (ImGui::TreeNode("Ceiling flags"))
@@ -938,8 +1480,16 @@ void EditorUi::WallInspector()
     if (Commit(moved))
     {
         if (doc_.MoveVertex(doc_.Selection().wall, x, y))
+            /**
+             * @brief Handles mark modified for this part of NeoBuild.
+             * @return The mark modified value.
+             */
             doc_.MarkModified();
         else
+            /**
+             * @brief Handles discard edit for this part of NeoBuild.
+             * @return The discard edit value.
+             */
             doc_.DiscardEdit();
     }
 
@@ -950,21 +1500,75 @@ void EditorUi::WallInspector()
         if (Commit(changed))
         {
             field = static_cast<std::remove_reference_t<decltype(field)>>(std::clamp(value, minimum, maximum));
+            /**
+             * @brief Handles mark modified for this part of NeoBuild.
+             * @return The mark modified value.
+             */
             doc_.MarkModified();
         }
     };
 
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param texture The texture value used by this operation.
+     * @return The int field value.
+     */
     intField("Tile", w.texture, -1, static_cast<int>(BuildMaxTiles) - 1);
     ImGui::SameLine();
     if (ImGui::SmallButton("Use##wall")) { doc_.BeginEdit(); w.texture = static_cast<std::int16_t>(currentTile_); }
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param overTexture The over texture value used by this operation.
+     * @return The int field value.
+     */
     intField("Over tile", w.overTexture, -1, static_cast<int>(BuildMaxTiles) - 1);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param shade The shade value used by this operation.
+     * @return The int field value.
+     */
     intField("Shade", w.shade, -128, 127);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param palette The palette value used by this operation.
+     * @return The int field value.
+     */
     intField("Palette", w.palette, 0, 255);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param xRepeat The x repeat value used by this operation.
+     * @return The int field value.
+     */
     intField("X repeat", w.xRepeat, 0, 255);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param yRepeat The y repeat value used by this operation.
+     * @return The int field value.
+     */
     intField("Y repeat", w.yRepeat, 0, 255);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param xPan The x pan value used by this operation.
+     * @return The int field value.
+     */
     intField("X pan", w.xPan, 0, 255);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param yPan The y pan value used by this operation.
+     * @return The int field value.
+     */
     intField("Y pan", w.yPan, 0, 255);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param lotag The lotag value used by this operation.
+     * @return The int field value.
+     */
     intField("Lotag", w.lotag, -32768, 32767);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param hitag The hitag value used by this operation.
+     * @return The int field value.
+     */
     intField("Hitag", w.hitag, -32768, 32767);
 
     if (ImGui::TreeNode("Wall flags"))
@@ -1000,8 +1604,16 @@ void EditorUi::SpriteInspector()
     if (Commit(moved))
     {
         if (doc_.MoveSprite(index, x, y))
+            /**
+             * @brief Handles mark modified for this part of NeoBuild.
+             * @return The mark modified value.
+             */
             doc_.MarkModified();
         else
+            /**
+             * @brief Handles discard edit for this part of NeoBuild.
+             * @return The discard edit value.
+             */
             doc_.DiscardEdit();
     }
 
@@ -1012,6 +1624,10 @@ void EditorUi::SpriteInspector()
         if (Commit(changed))
         {
             field = static_cast<std::remove_reference_t<decltype(field)>>(std::clamp(value, minimum, maximum));
+            /**
+             * @brief Handles mark modified for this part of NeoBuild.
+             * @return The mark modified value.
+             */
             doc_.MarkModified();
         }
     };
@@ -1021,19 +1637,79 @@ void EditorUi::SpriteInspector()
         const bool changed = ImGui::DragInt("Z", &z, 16.0f, -(1 << 22), 1 << 22);
         if (Commit(changed)) { s.position.z = z; doc_.MarkModified(); }
     }
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param texture The texture value used by this operation.
+     * @return The int field value.
+     */
     intField("Tile", s.texture, -1, static_cast<int>(BuildMaxTiles) - 1);
     ImGui::SameLine();
     if (ImGui::SmallButton("Use##sprite")) { doc_.BeginEdit(); s.texture = static_cast<std::int16_t>(currentTile_); }
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param angle The angle value used by this operation.
+     * @return The int field value.
+     */
     intField("Angle", s.angle, 0, 2047);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param shade The shade value used by this operation.
+     * @return The int field value.
+     */
     intField("Shade", s.shade, -128, 127);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param palette The palette value used by this operation.
+     * @return The int field value.
+     */
     intField("Palette", s.palette, 0, 255);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param xRepeat The x repeat value used by this operation.
+     * @return The int field value.
+     */
     intField("X repeat", s.xRepeat, 0, 255);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param yRepeat The y repeat value used by this operation.
+     * @return The int field value.
+     */
     intField("Y repeat", s.yRepeat, 0, 255);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param xOffset The x offset value used by this operation.
+     * @return The int field value.
+     */
     intField("X offset", s.xOffset, -128, 127);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param yOffset The y offset value used by this operation.
+     * @return The int field value.
+     */
     intField("Y offset", s.yOffset, -128, 127);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param clipDistance The clip distance value used by this operation.
+     * @return The int field value.
+     */
     intField("Clip distance", s.clipDistance, 0, 255);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param lotag The lotag value used by this operation.
+     * @return The int field value.
+     */
     intField("Lotag", s.lotag, -32768, 32767);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param hitag The hitag value used by this operation.
+     * @return The int field value.
+     */
     intField("Hitag", s.hitag, -32768, 32767);
+    /**
+     * @brief Handles int field for this part of NeoBuild.
+     * @param extra The extra value used by this operation.
+     * @return The int field value.
+     */
     intField("Extra", s.extra, -32768, 32767);
 
     if (ImGui::TreeNode("Sprite flags"))
@@ -1066,6 +1742,10 @@ void EditorUi::CameraInspector()
     {
         c.angle = angle;
         playerAngle_ = angle;
+        /**
+         * @brief Handles mark modified for this part of NeoBuild.
+         * @return The mark modified value.
+         */
         doc_.MarkModified();
     }
 }
@@ -1087,6 +1767,11 @@ std::uint64_t EditorUi::ThumbnailFor(std::size_t tile)
     ++uploadsThisFrame_;
     // Tiles are stored column-major, so source pixel (x, y) is pixels[x * height + y].
     // Colour index 255 is transparent. Without a loaded palette a grey ramp is used.
+    /**
+     * @brief Handles rgba for this part of NeoBuild.
+     * @param u The u value used by this operation.
+     * @return The rgba value.
+     */
     std::vector<std::uint8_t> rgba(static_cast<std::size_t>(source.width) * source.height * 4u);
     for (std::uint32_t y = 0; y < source.height; ++y)
     {
@@ -1157,29 +1842,65 @@ void EditorUi::DrawTileBrowser()
                 ImGui::PushID(static_cast<int>(tile));
                 const float scale = std::min(static_cast<float>(TileThumbnailSize) / static_cast<float>(sourceTile.width),
                                              static_cast<float>(TileThumbnailSize) / static_cast<float>(sourceTile.height));
+                /**
+                 * @brief Handles image size for this part of NeoBuild.
+                 * @return The image size value.
+                 */
                 const ImVec2 imageSize(
                     std::max(1.0f, static_cast<float>(sourceTile.width) * std::min(scale, 1.0f)),
                     std::max(1.0f, static_cast<float>(sourceTile.height) * std::min(scale, 1.0f)));
                 const ImVec2 padding = ImGui::GetStyle().FramePadding;
+                /**
+                 * @brief Handles item size for this part of NeoBuild.
+                 * @param f The f value used by this operation.
+                 * @param f The f value used by this operation.
+                 * @return The item size value.
+                 */
                 const ImVec2 itemSize(imageSize.x + padding.x * 2.0f,
                                       imageSize.y + padding.y * 2.0f);
                 const ImVec2 itemPosition = ImGui::GetCursorScreenPos();
                 const bool clicked = ImGui::InvisibleButton("tile", itemSize);
+                /**
+                 * @brief Handles image min for this part of NeoBuild.
+                 * @param x The x value used by this operation.
+                 * @param y The y value used by this operation.
+                 * @return The image min value.
+                 */
                 const ImVec2 imageMin(itemPosition.x + padding.x,
                                        itemPosition.y + padding.y);
+                /**
+                 * @brief Handles image max for this part of NeoBuild.
+                 * @param x The x value used by this operation.
+                 * @param y The y value used by this operation.
+                 * @return The image max value.
+                 */
                 const ImVec2 imageMax(imageMin.x + imageSize.x,
                                        imageMin.y + imageSize.y);
                 const std::uint64_t handle = ThumbnailFor(tile);
                 if (handle != 0)
                     ImGui::GetWindowDrawList()->AddImage(
+                        /**
+                         * @brief Handles im texture ref for this part of NeoBuild.
+                         * @return The im texture ref value.
+                         */
                         ImTextureRef(static_cast<ImTextureID>(handle)), imageMin, imageMax);
                 else
                     ImGui::GetWindowDrawList()->AddText(
+                        /**
+                         * @brief Handles im vec2 for this part of NeoBuild.
+                         * @param f The f value used by this operation.
+                         * @param f The f value used by this operation.
+                         * @return The im vec2 value.
+                         */
                         ImVec2(imageMin.x + 4.0f, imageMin.y + 4.0f),
                         ImGui::GetColorU32(ImGuiCol_Text), "?");
 
                 if (currentTile_ == static_cast<int>(tile))
                     ImGui::GetWindowDrawList()->AddRect(imageMin, imageMax,
+                        /**
+                         * @brief Handles im_col32 for this part of NeoBuild.
+                         * @return The im_col32 value.
+                         */
                         IM_COL32(245, 205, 92, 255), 0.0f, 0, 2.0f);
                 if (clicked) currentTile_ = static_cast<int>(tile);
                 if (ImGui::IsItemHovered())
@@ -1216,6 +1937,10 @@ void EditorUi::DrawMessages()
             }
             if (ImGui::BeginTabItem("Console"))
             {
+                /**
+                 * @brief Draws console using the supplied position and size.
+                 * @return The draw console value.
+                 */
                 DrawConsole();
                 ImGui::EndTabItem();
             }
@@ -1303,10 +2028,24 @@ void EditorUi::DrawDataPrompt()
         std::string error;
         if (dataLoader_ && dataLoader_(candidate, &error))
         {
+            /**
+             * @brief Handles post for this part of NeoBuild.
+             * @return The post value.
+             */
             Post("Game folder: " + candidate.directory.string() + " (" + candidate.label + ")");
+            /**
+             * @brief Sets the start directory to the value supplied by the caller.
+             * @param directory Folder to search or use.
+             * @return The set start directory value.
+             */
             SetStartDirectory(candidate.directory);
             // Thumbnails already queued for this frame still use the old textures.
             clearTexturesNextFrame_ = true;
+        /**
+         * @brief Handles post for this part of NeoBuild.
+         * @param error Receives a readable explanation if the operation fails.
+         * @return The post value.
+         */
         } else Post(error.empty() ? std::string("Could not load game data") : error);
         ImGui::CloseCurrentPopup();
     }
@@ -1315,7 +2054,15 @@ void EditorUi::DrawDataPrompt()
 
 void EditorUi::DrawDialogs()
 {
+    /**
+     * @brief Draws data prompt using the supplied position and size.
+     * @return The draw data prompt value.
+     */
     DrawDataPrompt();
+    /**
+     * @brief Draws game folder picker using the supplied position and size.
+     * @return The draw game folder picker value.
+     */
     DrawGameFolderPicker();
     if (openUnsavedPopup_)
     {
@@ -1327,12 +2074,21 @@ void EditorUi::DrawDialogs()
         ImGui::TextUnformatted("The map has unsaved changes.");
         if (ImGui::Button("Save"))
         {
+            /**
+             * @brief Handles do save for this part of NeoBuild.
+             * @return The do save value.
+             */
             DoSave();
             if (!doc_.IsDirty())
             {
                 const Pending action = pending_;
                 pending_ = Pending::None;
                 ImGui::CloseCurrentPopup();
+                /**
+                 * @brief Handles run pending for this part of NeoBuild.
+                 * @param action The action value used by this operation.
+                 * @return The run pending value.
+                 */
                 RunPending(action);
             } else ImGui::CloseCurrentPopup(); // dialog or failure; the action is dropped
         }
@@ -1343,6 +2099,11 @@ void EditorUi::DrawDialogs()
             pending_ = Pending::None;
             ImGui::CloseCurrentPopup();
             // Treated as clean so RunPending proceeds without asking again.
+            /**
+             * @brief Handles run pending for this part of NeoBuild.
+             * @param action The action value used by this operation.
+             * @return The run pending value.
+             */
             RunPending(action);
         }
         ImGui::SameLine();
@@ -1421,6 +2182,11 @@ void EditorUi::DrawDialogs()
             fs::path path = dialogDirectory_ / dialogName_;
             if (saving && path.extension().empty()) path += ".map";
             if (saving) DoSaveAs(path);
+            /**
+             * @brief Handles do open for this part of NeoBuild.
+             * @param path File path used by this operation.
+             * @return The do open value.
+             */
             else DoOpen(path);
             open = false;
         }
