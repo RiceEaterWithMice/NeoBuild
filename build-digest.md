@@ -1,6 +1,6 @@
 # Build digest
 
-commit: e9d70932d5f4
+commit: 345364cbfc0f
 
 - windows-arm32-debug: success
 - windows-arm32-release: success
@@ -16,7 +16,7 @@ commit: e9d70932d5f4
 status: success
 
 errors: 0
-warnings: 46 in 3 kinds
+warnings: 48 in 3 kinds
 
 ### errors
 
@@ -35,22 +35,24 @@ warnings: 46 in 3 kinds
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\__msvc_ostream.hpp(781): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Gameplay/Duke3DDataFile.h(30): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\__msvc_ostream.hpp(824): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
+- [5x] C4996
+  - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(134): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(121): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(73): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(76): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 - [4x] C4244
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\xutility(5310): warning C4244: '=': conversion from 'const _Ty' to 'unsigned char', possible loss of data
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\xutility(5264): warning C4244: 'initializing': conversion from 'const _Ty' to 'unsigned char', possible loss of data
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
-- [3x] C4996
-  - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(134): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(121): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 
 ## windows-arm32-release
 
 status: success
 
 errors: 0
-warnings: 46 in 3 kinds
+warnings: 48 in 3 kinds
 
 ### errors
 
@@ -61,30 +63,32 @@ warnings: 46 in 3 kinds
 ### warning kinds
 
 - [39x] C4530
-  - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\istream(936): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
-  - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\vector(1224): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\__msvc_ostream.hpp(551): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
+  - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\vector(1224): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildConsole.cpp(407): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
-  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Gameplay\Duke3DDataFile.h(30): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\__msvc_ostream.hpp(781): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
+  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Gameplay\Duke3DDataFile.h(30): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
+  - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\istream(936): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Gameplay/Duke3DDataFile.h(30): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\__msvc_ostream.hpp(824): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
+- [5x] C4996
+  - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(134): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(121): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(73): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(76): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 - [4x] C4244
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\xutility(5310): warning C4244: '=': conversion from 'const _Ty' to 'unsigned char', possible loss of data
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\xutility(5264): warning C4244: 'initializing': conversion from 'const _Ty' to 'unsigned char', possible loss of data
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
-- [3x] C4996
-  - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(134): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(121): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 
 ## windows-arm64-debug
 
 status: success
 
 errors: 0
-warnings: 7 in 2 kinds
+warnings: 9 in 2 kinds
 
 ### errors
 
@@ -94,22 +98,24 @@ warnings: 7 in 2 kinds
 
 ### warning kinds
 
+- [5x] C4996
+  - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(134): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(121): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(73): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(76): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 - [4x] C4244
   - C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\xutility(5631): warning C4244: '=': conversion from 'const _Ty' to 'unsigned char', possible loss of data
   - C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\xutility(5574): warning C4244: 'initializing': conversion from 'const _Ty' to 'unsigned char', possible loss of data
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
-- [3x] C4996
-  - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(134): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(121): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 
 ## windows-arm64-release
 
 status: success
 
 errors: 0
-warnings: 7 in 2 kinds
+warnings: 9 in 2 kinds
 
 ### errors
 
@@ -119,22 +125,24 @@ warnings: 7 in 2 kinds
 
 ### warning kinds
 
+- [5x] C4996
+  - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(134): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(121): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(73): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(76): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 - [4x] C4244
   - C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\xutility(5631): warning C4244: '=': conversion from 'const _Ty' to 'unsigned char', possible loss of data
   - C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\xutility(5574): warning C4244: 'initializing': conversion from 'const _Ty' to 'unsigned char', possible loss of data
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
-- [3x] C4996
-  - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(134): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(121): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
 
 ## windows-x64-debug
 
 status: success
 
 errors: 5
-warnings: 544 in 82 kinds
+warnings: 546 in 82 kinds
 
 ### errors
 
@@ -157,15 +165,17 @@ warnings: 544 in 82 kinds
   - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=37]
 - [7x] No preset found on channel 0 [bank=0 prog=110]
   - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=110]
-- [6x] No preset found on channel 0 [bank=0 prog=32]
-  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=32]
-- [5x] No preset found on channel 0 [bank=0 prog=21]
-  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=21]
-- [4x] C4996
+- [6x] C4996
   - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(511): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(134): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(121): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(73): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(76): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+- [6x] No preset found on channel 0 [bank=0 prog=32]
+  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=32]
+- [5x] No preset found on channel 0 [bank=0 prog=21]
+  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=21]
 - [3x] No preset found on channel 0 [bank=0 prog=125]
   - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=125]
 - [3x] No preset found on channel 0 [bank=0 prog=3]
@@ -323,7 +333,7 @@ warnings: 544 in 82 kinds
 status: success
 
 errors: 5
-warnings: 544 in 82 kinds
+warnings: 546 in 82 kinds
 
 ### errors
 
@@ -346,15 +356,17 @@ warnings: 544 in 82 kinds
   - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=37]
 - [7x] No preset found on channel 0 [bank=0 prog=110]
   - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=110]
-- [6x] No preset found on channel 0 [bank=0 prog=32]
-  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=32]
-- [5x] No preset found on channel 0 [bank=0 prog=21]
-  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=21]
-- [4x] C4996
+- [6x] C4996
   - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(511): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(134): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(121): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(73): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(76): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+- [6x] No preset found on channel 0 [bank=0 prog=32]
+  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=32]
+- [5x] No preset found on channel 0 [bank=0 prog=21]
+  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=21]
 - [3x] No preset found on channel 0 [bank=0 prog=125]
   - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=125]
 - [3x] No preset found on channel 0 [bank=0 prog=3]
@@ -512,7 +524,7 @@ warnings: 544 in 82 kinds
 status: success
 
 errors: 5
-warnings: 544 in 82 kinds
+warnings: 546 in 82 kinds
 
 ### errors
 
@@ -535,15 +547,17 @@ warnings: 544 in 82 kinds
   - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=37]
 - [7x] No preset found on channel 0 [bank=0 prog=110]
   - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=110]
-- [6x] No preset found on channel 0 [bank=0 prog=32]
-  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=32]
-- [5x] No preset found on channel 0 [bank=0 prog=21]
-  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=21]
-- [4x] C4996
+- [6x] C4996
   - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(511): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(134): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(121): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(73): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(76): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+- [6x] No preset found on channel 0 [bank=0 prog=32]
+  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=32]
+- [5x] No preset found on channel 0 [bank=0 prog=21]
+  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=21]
 - [3x] No preset found on channel 0 [bank=0 prog=125]
   - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=125]
 - [3x] No preset found on channel 0 [bank=0 prog=3]
@@ -701,7 +715,7 @@ warnings: 544 in 82 kinds
 status: success
 
 errors: 5
-warnings: 544 in 82 kinds
+warnings: 546 in 82 kinds
 
 ### errors
 
@@ -724,15 +738,17 @@ warnings: 544 in 82 kinds
   - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=37]
 - [7x] No preset found on channel 0 [bank=0 prog=110]
   - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=110]
-- [6x] No preset found on channel 0 [bank=0 prog=32]
-  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=32]
-- [5x] No preset found on channel 0 [bank=0 prog=21]
-  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=21]
-- [4x] C4996
+- [6x] C4996
   - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildDebugOverlay.cpp(511): warning C4996: 'strncpy': This function or variable may be unsafe. Consider using strncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Engine\Audio\BuildMusic.cpp(122): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(134): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
   - D:\a\NeoBuild\NeoBuild\src\Editor\EditorDataDiscovery.cpp(121): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(73): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorGameFolderPicker.cpp(76): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+- [6x] No preset found on channel 0 [bank=0 prog=32]
+  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=32]
+- [5x] No preset found on channel 0 [bank=0 prog=21]
+  - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=21]
 - [3x] No preset found on channel 0 [bank=0 prog=125]
   - 5: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=125]
 - [3x] No preset found on channel 0 [bank=0 prog=3]
