@@ -2,13 +2,15 @@
 
 Last updated: 2026-12-03
 
-## Video evidence analysis workflow
+## Video evidence showcase workflow
 
-- Added `.github/workflows/analyze-video-evidence.yml` and `.github/scripts/analyze_video.py` for repeatable analysis of runtime recordings.
-- Manual runs accept a repository-relative video path and configurable sample interval, scene threshold and sample cap. Pull requests that add or modify videos under `screenshots/` are analyzed automatically; changes to the analyzer/workflow also run its synthetic smoke test.
-- The artifact contains FFprobe metadata, evenly sampled PNG frames, scene-change captures, labeled contact sheets, frame-level brightness/color metrics, and an extracted audio timeline with 100 ms RMS/peak data.
-- Synthetic MP4 validation confirmed frame extraction, scene-change capture, contact-sheet generation, FFprobe reporting and audio analysis. This validates the tooling only; it does not verify the Atomic `LOGO.ANM` runtime output.
-- See [VIDEO_ANALYSIS_WORKFLOW.md](VIDEO_ANALYSIS_WORKFLOW.md) for use, settings, output files and ANM-specific investigation guidance.
+- Added `.github/workflows/analyze-video-evidence.yml` and `.github/scripts/analyze_video.py` to turn runtime recordings into a reviewer-friendly visual exhibit.
+- The primary deliverables are an annotated, downscaled replay (`sequence_preview.mp4`) and a timestamped chronological storyboard (`sequence_storyboard.jpg`).
+- The Atomic intro showcase is explicitly labeled **Nuke logo -> 3D Realms -> title card intro**. The dense storyboard makes the progression and the exact handoff frames easy to inspect.
+- FFprobe metadata, scene-change captures, luminance/color measurements and audio-level timelines remain available as supporting evidence, but are secondary to the visual sequence.
+- GitHub Actions validates the full showcase pipeline against synthetic video/audio and automatically handles added/modified videos under `screenshots/`.
+- The workflow is not yet a validation of the actual Atomic `LOGO.ANM` output; it packages and presents the supplied runtime recording for review.
+- See [VIDEO_ANALYSIS_WORKFLOW.md](VIDEO_ANALYSIS_WORKFLOW.md) for use and output details.
 
 ## PR #41 CI regression triage — 2026-12-03
 

@@ -152,7 +152,65 @@ def analyze_audio(path, audios, output):
         writer.writerows(rows)
     return rows
 
-def analyze(video_arg, output_root, interval, threshold, limit):
+
+def create_visual_showcase(path, output, duration, interval, limit, title):
+    """Create a readable, labeled replay and a chronological transition storyboard."""
+    frame_dir = output / "showcase_frames"
+    frame_dir.mkdir(parents=True, exist_ok=True)
+    effective_interval = max(interval, duration / limit)
+    command(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(path), "-map", "0:v:0",
+             "-vf", f"fps=1/{effective_interval:.6f}", "-frames:v", str(limit), "-vsync", "0",
+             str(frame_dir / "showcase_%04d.png")])
+    frames = sorted(frame_dir.glob("showcase_*.png"))
+    if not frames:
+        raise RuntimeError("No frames were extracted for the sequence showcase.")
+
+    try:
+        title_font = ImageFont.truetype("DejaVuSans-Bold.ttf", 24)
+        label_font = ImageFont.truetype("DejaVuSans.ttf", 16)
+    except OSError:
+        title_font = ImageFont.load_default()
+        label_font = ImageFont.load_default()
+
+    columns, tile_width, tile_height, header_height = 4, 360, 250, 76
+    rows = math.ceil(len(frames) / columns)
+    storyboard = Image.new("RGB", (columns * tile_width, header_height + rows * tile_height), "#202020")
+    draw = ImageDraw.Draw(storyboard)
+    draw.text((24, 16), title, fill="white", font=title_font)
+    draw.text((24, 48), f"Chronological frames — one every {effective_interval:.3f} seconds",
+              fill="#cccccc", font=label_font)
+
+    for index, frame_path in enumerate(frames):
+        x = (index % columns) * tile_width
+        y = header_height + (index // columns) * tile_height
+        timestamp = index * effective_interval
+        draw.text((x + 10, y + 8), f"{timestamp:07.3f}s", fill="white", font=label_font)
+        with Image.open(frame_path) as image:
+            thumbnail = ImageOps.contain(image.convert("RGB"), (tile_width - 20, tile_height - 48))
+        storyboard.paste(thumbnail, (x + (tile_width - thumbnail.width) // 2,
+                                     y + 34 + (tile_height - 42 - thumbnail.height) // 2))
+
+    storyboard_path = output / "sequence_storyboard.jpg"
+    storyboard.save(storyboard_path, quality=94, optimize=True)
+
+    title_path = output / "showcase_title.txt"
+    title_path.write_text(title, encoding="utf-8")
+    escaped_title_path = str(title_path).replace("\\", "\\\\").replace("'", "\\'").replace(":", "\\:")
+    draw_filter = (
+        "scale='min(960,iw)':-2,"
+        "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
+        f"textfile='{escaped_title_path}':reload=0:fontcolor=white:fontsize=22:"
+        "x=20:y=h-th-18:box=1:boxcolor=black@0.65:boxborderw=12"
+    )
+    preview_path = output / "sequence_preview.mp4"
+    command(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(path),
+             "-map", "0:v:0", "-map", "0:a:0?", "-vf", draw_filter,
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+             "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-y", str(preview_path)])
+    return preview_path, storyboard_path, len(frames), effective_interval
+
+
+def analyze(video_arg, output_root, interval, threshold, limit, showcase_interval, showcase_limit, showcase_title):
     path = (ROOT / video_arg).resolve()
     if not path.is_relative_to(ROOT):
         raise RuntimeError("Video path must remain inside the checked-out repository.")
@@ -165,6 +223,9 @@ def analyze(video_arg, output_root, interval, threshold, limit):
     output.mkdir(parents=True, exist_ok=True)
     raw, video, audios, duration = probe(path)
     (output / "ffprobe.json").write_text(json.dumps(raw, indent=2), encoding="utf-8")
+    preview_path, storyboard_path, showcase_count, effective_showcase_interval = create_visual_showcase(
+        path, output, duration, showcase_interval, showcase_limit, showcase_title
+    )
     samples, scenes, effective_interval = extract(path, output, interval, threshold, limit, duration)
     frames = samples + scenes
     for index, frame in enumerate(frames, 1):
@@ -182,7 +243,13 @@ def analyze(video_arg, output_root, interval, threshold, limit):
     versions = [command([tool, "-version"], True).stdout.splitlines()[0] for tool in ("ffmpeg", "ffprobe")]
     (output / "tool_versions.txt").write_text("\n".join(versions + [f"Pillow: {PIL.__version__}", f"Python: {sys.version.split()[0]}"]) + "\n", encoding="utf-8")
     black = [m for m in metrics if float(m["mean_luma"]) < 20 and float(m["near_black_percent"]) >= 90]
-    report = [f"# Video analysis: {path.name}", "", "## Source", "",
+    report = [f"# Video evidence: {path.name}", "", "## Sequence showcase", "",
+              f"**{showcase_title}**", "",
+              f"- Annotated replay: [sequence_preview.mp4]({preview_path.name})",
+              f"- Chronological storyboard: [sequence_storyboard.jpg]({storyboard_path.name})",
+              f"- Storyboard frames: {showcase_count}, sampled every {effective_showcase_interval:.3f} seconds",
+              "", "The replay preserves the recorded sequence and audio, scales it down for convenient review, and labels the sequence. The storyboard makes the order and transition frames easy to scan.",
+              "", "## Recording details", "", "## Source", "",
               f"- Repository path: `{path.relative_to(ROOT).as_posix()}`", f"- SHA-256: `{digest}`",
               f"- File size: {path.stat().st_size:,} bytes", f"- Container: `{raw.get('format', {}).get('format_name', 'unknown')}`",
               f"- Duration: {duration:.3f} seconds", "", "## Video stream", "",
@@ -227,15 +294,20 @@ def main():
     parser.add_argument("--interval", type=float, default=0.5)
     parser.add_argument("--scene-threshold", type=float, default=0.12)
     parser.add_argument("--max-frames", type=int, default=240)
+    parser.add_argument("--showcase-interval", type=float, default=0.25)
+    parser.add_argument("--max-showcase-frames", type=int, default=160)
+    parser.add_argument("--showcase-title", default="Nuke logo -> 3D Realms -> title card intro")
     args = parser.parse_args()
-    if not 0.05 <= args.interval <= 30 or not 0.01 <= args.scene_threshold <= 0.99 or not 1 <= args.max_frames <= 1000:
-        parser.error("interval must be 0.05–30, scene threshold 0.01–0.99 and max frames 1–1000")
+    if (not 0.05 <= args.interval <= 30 or not 0.01 <= args.scene_threshold <= 0.99
+            or not 1 <= args.max_frames <= 1000 or not 0.05 <= args.showcase_interval <= 2
+            or not 1 <= args.max_showcase_frames <= 1000):
+        parser.error("invalid sampling interval, scene threshold or frame limit")
     output = (ROOT / args.output).resolve()
     if not output.is_relative_to(ROOT):
         parser.error("Output directory must stay inside the repository.")
     try:
         for video in args.video:
-            analyze(video, output, args.interval, args.scene_threshold, args.max_frames)
+            analyze(video, output, args.interval, args.scene_threshold, args.max_frames,\n                    args.showcase_interval, args.max_showcase_frames, args.showcase_title)
     except (RuntimeError, OSError, ValueError, json.JSONDecodeError) as error:
         print(f"Video analysis failed: {error}", file=sys.stderr)
         return 1

@@ -1,18 +1,26 @@
 # Video evidence analysis workflow
 
 The repository includes `.github/workflows/analyze-video-evidence.yml` and
-`.github/scripts/analyze_video.py` to turn runtime recordings into repeatable
-visual and audio evidence. This is intended for menu, intro/ANM, renderer,
-input and gameplay investigations. It does not modify game assets or runtime
-code and does not add generated analysis files to Git.
+`.github/scripts/analyze_video.py` to create a clear visual exhibit from a
+runtime recording. The primary output is an annotated replay plus a
+timestamped, chronological storyboard. The goal is to let a reviewer see the
+problematic sequence and its transitions immediately; codec details and image
+metrics are supporting evidence, not the main presentation.
+
+For the current Atomic intro investigation, the showcase is labeled
+**Nuke logo -> 3D Realms -> title card intro**. It presents the complete
+recorded sequence in order so the transition between those stages can be
+reviewed as a visual progression.
 
 ## Run it manually
 
 1. Open **Actions → analyze-video-evidence → Run workflow**.
 2. Select the branch containing the video.
 3. Enter a repository-relative path, such as `screenshots/intro anm.mp4`.
-4. Keep the default settings for a normal investigation, then run the job.
+4. Keep the default settings for this intro investigation, then run the job.
 5. Open the run summary and download the `video-analysis-<run>-<attempt>` artifact.
+6. Open `sequence_preview.mp4` to watch the labeled sequence, or
+   `sequence_storyboard.jpg` to scan the entire transition at once.
 
 The workflow first syntax-checks the Python analyzer and runs it against a
 small generated video containing both test imagery and audio. This catches
@@ -35,15 +43,17 @@ was analyzed.
 
 | Output | What it is useful for |
 | --- | --- |
-| `report.md` | Human-readable summary of the source, codec, resolution, frame rate, duration, extraction settings, audio streams and automated flags. |
-| `ffprobe.json` | Complete FFprobe metadata used by the report. |
-| `sample_frames/` | Lossless PNG captures at a regular time interval. The default interval is 0.5 seconds. |
+| `sequence_preview.mp4` | The complete recording with a visible **Nuke logo -> 3D Realms -> title card intro** banner. The video is scaled down for easy sharing and retains its first audio stream. |
+| `sequence_storyboard.jpg` | One chronological overview of the intro, with a timestamp on every sampled frame. This is the first image to inspect when identifying where a transition goes wrong. |
+| `showcase_frames/` | PNG source frames used to assemble the storyboard. |
+| `report.md` | Short visual-showcase summary first, followed by optional recording/codec details and links to supporting evidence. |
+| `sample_frames/` | Additional PNG captures at the configurable uniform interval. |
 | `scene_frames/` | Additional PNG captures at detected scene transitions. |
-| `contact_sheets/` | Labeled JPEG overviews of sampled and scene-change frames, split into multiple sheets for long recordings. |
-| `frame_metrics.csv` | Timestamp, dimensions, mean luma, luma spread, near-black pixel percentage, approximate unique-color count and frame SHA-256 for each extracted image. |
-| `audio_mono_16k.wav` | First audio stream converted to mono 16 kHz PCM for convenient listening and timeline review. |
-| `audio_levels.csv` | 100 ms RMS level, peak level and a conservative silence flag, aligned to the extracted audio timeline. |
-| `tool_versions.txt` | FFmpeg, FFprobe, Pillow and Python versions for reproducibility. |
+| `contact_sheets/` | Supporting JPEG overviews of regular and scene-change samples. |
+| `frame_metrics.csv` | Optional timestamp, dimensions, mean luma, luma spread, near-black pixel percentage, approximate unique-color count and frame SHA-256 for each diagnostic frame. |
+| `audio_mono_16k.wav` | First audio stream converted to mono 16 kHz PCM for convenient listening. |
+| `audio_levels.csv` | Supporting 100 ms RMS/peak timeline; useful for locating audio events, not identifying their sound. |
+| `ffprobe.json` and `tool_versions.txt` | Recording metadata and tool versions for reproducibility. |
 
 The report flags frames where mean luma is below 20 and at least 90% of pixels
 have luma values 0–12. This is only a prompt to inspect a possible black-frame
@@ -54,15 +64,14 @@ it must never be treated as an automatic defect verdict.
 
 Manual workflow inputs:
 
-- `sample_interval`: seconds between regular captures, from 0.05 to 30. Use
-  `0.1` or `0.05` when tracking fast transitions; `0.5` is a useful default
-  for intros and menu recordings.
-- `scene_threshold`: FFmpeg scene-change threshold from 0.01 to 0.99. Lower
-  values detect more transitions and may also select subtle animation changes.
-- `max_sample_frames`: cap on regular captures, from 1 to 1000. When a video
-  is longer than the requested interval would allow, the tool increases the
-  effective interval so it stays under this cap. Scene-change captures are
-  additional and are not counted against the regular-sample cap.
+- `showcase_interval`: seconds between storyboard frames, from 0.05 to 2.
+  The default 0.25-second interval gives a dense view of the intro progression.
+  The interval is automatically increased if needed to respect the frame cap.
+- `showcase_title`: label overlaid on the replay and storyboard. The default
+  names the three stages under investigation.
+- `max_showcase_frames`: maximum storyboard frames, from 1 to 1000.
+- `sample_interval`, `scene_threshold` and `max_sample_frames`: optional
+  supporting forensic captures. These do not change the main replay.
 
 A scene-change image is not necessarily the exact frame where a one-frame
 artifact occurs. For suspected single-frame corruption, rerun with a very small
@@ -71,9 +80,14 @@ video. The workflow keeps source recordings unchanged.
 
 ## ANM-specific investigation guidance
 
-For the Atomic `LOGO.ANM` intro, use this workflow to establish the visible
-symptom and its time position, then compare it with the corresponding runtime
-and source-level behavior. Inspect these dimensions separately:
+For the Atomic `LOGO.ANM` intro, start with the replay and storyboard. Follow
+the intended progression in order: Nuke logo, 3D Realms logo, then the title
+card intro. Note the timestamp and the first frame where the output stops
+matching that progression. The storyboard is intended to make the transition
+and any blank, corrupted or unexpectedly repeated frames easy to point out.
+
+Use the following supporting details only after the visual sequence has been
+identified:
 
 1. **Frame decoding:** look for missing blocks, shifted rows, repeated tiles,
    garbage pixels, stale regions and corruption that persists into later frames.
@@ -103,9 +117,9 @@ Install FFmpeg, Python 3.12 and Pillow, then run from the repository root:
 ```sh
 python .github/scripts/analyze_video.py \
   --video "screenshots/intro anm.mp4" \
-  --interval 0.5 \
-  --scene-threshold 0.12 \
-  --max-frames 240 \
+  --showcase-title "Nuke logo -> 3D Realms -> title card intro" \
+  --showcase-interval 0.25 \
+  --max-showcase-frames 160 \
   --output video-analysis
 ```
 

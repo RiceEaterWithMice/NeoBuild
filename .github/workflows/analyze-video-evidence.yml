@@ -23,6 +23,21 @@ on:
         required: true
         default: '240'
         type: string
+      showcase_interval:
+        description: Seconds between frames in the visual sequence storyboard (0.05 to 2)
+        required: true
+        default: '0.25'
+        type: string
+      showcase_title:
+        description: Label shown on the intro replay and storyboard
+        required: true
+        default: 'Nuke logo -> 3D Realms -> title card intro'
+        type: string
+      max_showcase_frames:
+        description: Maximum frames in the visual sequence storyboard
+        required: true
+        default: '160'
+        type: string
   pull_request:
     paths:
       - '.github/scripts/analyze_video.py'
@@ -63,7 +78,7 @@ jobs:
       - name: install FFmpeg and image tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
           python -m pip install --disable-pip-version-check Pillow==11.3.0
 
       - name: validate analyzer with a synthetic video
@@ -78,6 +93,8 @@ jobs:
             --interval 0.5 --scene-threshold 0.08 --max-frames 12 \
             --output .video-analysis-smoke-output
           test -n "$(find .video-analysis-smoke-output -name report.md -type f -print -quit)"
+          test -n "$(find .video-analysis-smoke-output -name sequence_preview.mp4 -type f -print -quit)"
+          test -n "$(find .video-analysis-smoke-output -name sequence_storyboard.jpg -type f -print -quit)"
           test -n "$(find .video-analysis-smoke-output -name frame_metrics.csv -type f -print -quit)"
           test -n "$(find .video-analysis-smoke-output -name audio_levels.csv -type f -print -quit)"
           rm -f .video-analysis-smoke.mp4
@@ -90,12 +107,18 @@ jobs:
           SAMPLE_INTERVAL: ${{ inputs.sample_interval }}
           SCENE_THRESHOLD: ${{ inputs.scene_threshold }}
           MAX_SAMPLE_FRAMES: ${{ inputs.max_sample_frames }}
+          SHOWCASE_INTERVAL: ${{ inputs.showcase_interval }}
+          SHOWCASE_TITLE: ${{ inputs.showcase_title }}
+          MAX_SHOWCASE_FRAMES: ${{ inputs.max_showcase_frames }}
         run: |
           python .github/scripts/analyze_video.py \
             --video "$VIDEO_PATH" \
             --interval "$SAMPLE_INTERVAL" \
             --scene-threshold "$SCENE_THRESHOLD" \
             --max-frames "$MAX_SAMPLE_FRAMES" \
+            --showcase-interval "$SHOWCASE_INTERVAL" \
+            --max-showcase-frames "$MAX_SHOWCASE_FRAMES" \
+            --showcase-title "$SHOWCASE_TITLE" \
             --output video-analysis
 
       - name: analyze videos changed by this pull request
@@ -119,6 +142,9 @@ jobs:
                   --interval 0.5 \
                   --scene-threshold 0.12 \
                   --max-frames 240 \
+                  --showcase-interval 0.25 \
+                  --max-showcase-frames 160 \
+                  --showcase-title "Nuke logo -> 3D Realms -> title card intro" \
                   --output video-analysis
                 analyzed=$((analyzed + 1))
                 ;;
