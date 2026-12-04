@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -159,13 +160,20 @@ bool WriteLogoAnmFixture(const std::filesystem::path &path)
     constexpr std::size_t PageOffset = 0x0b00;
     constexpr std::size_t DescriptorOffset = 1280;
     const std::vector<std::uint8_t> firstFrame = {
-        0, 0, 0, 0, 0x80, 0x00, 0xc0, 1, 0x80, 0, 0
+        0x42, 0, 1, 0,
+        0x80, 0xff, 0xff, 1,
+        0x80, 0xff, 0xff, 1,
+        0x80, 0xff, 0xff, 1,
+        0x80, 0x03, 0xfa, 1,
+        0x80, 0, 0
     };
     const std::vector<std::uint8_t> secondFrame = {
-        0, 0, 0, 0, 1, 2, 0x80, 0, 0
+        0x42, 0, 1, 0,
+        0x81, 1, 2,
+        0x80, 0, 0
     };
-    std::vector<std::uint8_t> bytes(
-        PageOffset + 8u + 4u + firstFrame.size() + secondFrame.size(), 0);
+    const std::size_t recordBytes = firstFrame.size() + secondFrame.size();
+    std::vector<std::uint8_t> bytes(PageOffset + 8u + 4u + recordBytes, 0);
     const auto writeU16 = [&bytes](std::size_t offset, std::uint16_t value)
     {
         bytes[offset] = static_cast<std::uint8_t>(value & 0xffu);
@@ -197,12 +205,10 @@ bool WriteLogoAnmFixture(const std::filesystem::path &path)
 
     writeU16(DescriptorOffset, 0);
     writeU16(DescriptorOffset + 2, 2);
-    writeU16(DescriptorOffset + 4,
-        static_cast<std::uint16_t>(firstFrame.size() + secondFrame.size()));
+    writeU16(DescriptorOffset + 4, static_cast<std::uint16_t>(recordBytes));
     writeU16(PageOffset, 0);
     writeU16(PageOffset + 2, 2);
-    writeU16(PageOffset + 4,
-        static_cast<std::uint16_t>(firstFrame.size() + secondFrame.size()));
+    writeU16(PageOffset + 4, static_cast<std::uint16_t>(recordBytes));
     writeU16(PageOffset + 8, static_cast<std::uint16_t>(firstFrame.size()));
     writeU16(PageOffset + 10, static_cast<std::uint16_t>(secondFrame.size()));
     std::copy(firstFrame.begin(), firstFrame.end(),
@@ -253,11 +259,11 @@ bool WriteRequiredManifests(const std::filesystem::path &directory,
 
 bool WriteMapFixture(const std::filesystem::path &directory)
 {
-    BuildEngine engine;
-    if (!engine.ConfigureRenderer(nullptr) || !engine.Initialize()) return false;
+    auto engine = std::make_unique<BuildEngine>();
+    if (!engine->ConfigureRenderer(nullptr) || !engine->Initialize()) return false;
 
-    engine.GetExports().platform->SetGameContentDirectory(directory);
-    BuildWorld &world = engine.GetWorld();
+    engine->GetExports().platform->SetGameContentDirectory(directory);
+    BuildWorld &world = engine->GetWorld();
     BuildSector sector;
     sector.firstWall = 0;
     sector.wallCount = 4;
@@ -277,8 +283,8 @@ bool WriteMapFixture(const std::filesystem::path &directory)
     world.camera.horizon = 100;
     world.camera.sector = 0;
 
-    const bool saved = engine.GetExports().maps->Save("E1L1.MAP");
-    engine.Shutdown();
+    const bool saved = engine->GetExports().maps->Save("E1L1.MAP");
+    engine->Shutdown();
     return saved;
 }
 
@@ -378,9 +384,9 @@ int main(int argc, char **argv)
     options.maximumFrames = 4;
     options.fixedUpdateSeconds = 1.0 / 60.0;
 
-    BuildApplication application;
+    auto application = std::make_unique<BuildApplication>();
     std::string runError;
-    const bool succeeded = application.Run(options, &runError);
+    const bool succeeded = application->Run(options, &runError);
     std::filesystem::remove_all(contentPath, error);
     std::filesystem::remove(manifestPath, error);
 

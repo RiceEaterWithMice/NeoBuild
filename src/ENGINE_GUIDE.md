@@ -26,7 +26,7 @@ The shared `BuildEngineRuntime` owns engine subsystems and is linked by both the
 | `Geometry` | Sector/slope/intersection queries, portal visibility, hitscan, movement and sprite ownership |
 | `Renderer` | Renderer contract and optional OpenGL 3.3 core implementation, including planar mirrors and voxel sprites |
 | `View` | Camera/viewport orchestration, overlays, automap and screenshot writing |
-| `Systems` | Byte-oriented cache, timer scheduler, input state, reliable UDP transport and voxel asset ownership |
+| `Systems` | Byte-oriented cache, timer scheduler, input state, reliable UDP transport, voxel assets and engine-owned ANM playback |
 | `Audio` | Software sound mixer, WAV/VOC decoding, MIDI sequencer and FluidSynth integration, output backends (null, SDL2) |
 | `Editor` | Dear ImGui map editor: `EditorDocument` (editing logic), `EditorUi` (ImGui windows), `BuildEditor` (SDL2/OpenGL host) |
 | `tests` | Generated binary fixtures and subsystem regression tests |
@@ -226,7 +226,7 @@ On Windows, configure SDL2 through your package manager/toolchain (for example, 
 - Music: `Music()` plays Standard MIDI files (format 0/1/2) through FluidSynth. FluidSynth is the only MIDI synthesizer; a SoundFont is required for audible playback, and a missing bank never enables a fallback. Other music formats (for example KenBuild's `.KDM`) are not supported.
 - Not verified here: audible output on real hardware. Mixer, decoders, sequencer and the SDL2 backend (dummy driver) are covered by `build_audio_tests`.
 
-API versions: `BuildEngineApiVersion` remains 2. `BuildGameApiVersion` is 6. Version 5 added palette-indexed image drawing to `BuildGameView` for game-owned cinematics such as Duke3D `LOGO.ANM`; version 6 adds the engine-owned native DMO service pointer to `BuildGameImports`. Game manifests must declare `"apiVersion": 6`, and every game module must be rebuilt against this SDK.
+API versions: `BuildEngineApiVersion` is 5 and `BuildGameApiVersion` is 7. Engine API 5 adds the engine-owned `BuildAnmPlayer` service to engine imports/exports. Game SDK API 7 exposes that service through `BuildGameImports`; API 6 added the engine-owned native DMO service, and API 5 added indexed-image drawing to `BuildGameView`. All bundled game manifests declare `"apiVersion": 7`, and every game module must be rebuilt against this SDK.
 
 ### Map editor
 

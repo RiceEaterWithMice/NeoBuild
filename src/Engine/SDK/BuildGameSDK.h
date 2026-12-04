@@ -21,3 +21,4 @@
 #include "../Systems/BuildNetwork.h"
 #include "../Core/BuildMirrorSystem.h"
 #include "../Systems/BuildVoxelSystem.h"
+#include "../Systems/BuildAnmPlayer.h"

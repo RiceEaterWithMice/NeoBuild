@@ -52,6 +52,7 @@ void BuildEngine::PopulateInterfaces() noexcept
     imports_.console = &console_;
     imports_.debugOverlay = &debugOverlay_;
     imports_.demos = &demos_;
+    imports_.animations = &animations_;
 
     exports_.engine = this;
     exports_.world = &world_;
@@ -76,6 +77,7 @@ void BuildEngine::PopulateInterfaces() noexcept
     exports_.network = network_.get();
     exports_.console = &console_;
     exports_.debugOverlay = &debugOverlay_;
+    exports_.animations = &animations_;
     exports_.audio = &audio_;
 }
 
@@ -137,6 +139,7 @@ bool BuildEngine::Initialize()
         InitializeModule(audio_) &&
         (!renderer_ || InitializeModule(*renderer_)) &&
         InitializeModule(view_) &&
+        InitializeModule(animations_) &&
         (!network_ || InitializeModule(*network_)) &&
         InitializeModule(debugOverlay_);
 

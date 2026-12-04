@@ -1038,38 +1038,24 @@ void Duke3DGame::StartTitleIntro()
 
 bool Duke3DGame::LoadLogoAnimation()
 {
-    logoAnimation_.Clear();
-    logoFramePixels_.clear();
     logoAnimationActive_ = false;
-    logoAnimationElapsed_ = 0.0;
     logoAnimationFrame_ = 0;
 
-    if (!imports_ || !imports_->fileSystem || edition_ == Duke3DEdition::Shareware ||
-        logoAnimationPlayed_)
+    if (!imports_ || !imports_->animations ||
+        edition_ == Duke3DEdition::Shareware || logoAnimationPlayed_)
         return false;
-
-    std::vector<std::uint8_t> data;
-    if (!imports_->fileSystem->ReadFile("LOGO.ANM", data) &&
-        !imports_->fileSystem->ReadGroupEntry("LOGO.ANM", data))
-    {
-        logoAnimationPlayed_ = true;
-        return false;
-    }
 
     std::string error;
-    if (!logoAnimation_.Load(data, &error) ||
-        logoAnimation_.GetPlaybackFrameCount() == 0 ||
-        !logoAnimation_.DecodeFrame(0, logoFramePixels_, &error))
+    if (!imports_->animations->PlayResource("LOGO.ANM", &error))
     {
-        std::cerr << "Duke3D: LOGO.ANM could not be decoded: " << error << '\n';
-        logoAnimation_.Clear();
-        logoFramePixels_.clear();
+        if (!error.empty() &&
+            error.find("ANM resource could not be found:") != 0)
+            std::cerr << "Duke3D: " << error << '\n';
         logoAnimationPlayed_ = true;
         return false;
     }
 
     logoAnimationFrame_ = 0;
-    logoAnimationElapsed_ = 0.0;
     logoAnimationActive_ = true;
     logoAnimationPlayed_ = true;
     // MENUES.C plays FLY_BY when the first ANM image is displayed.
@@ -1077,56 +1063,25 @@ bool Duke3DGame::LoadLogoAnimation()
     return true;
 }
 
-void Duke3DGame::UpdateLogoAnimation(double deltaSeconds)
+void Duke3DGame::UpdateLogoAnimation()
 {
-    if (!logoAnimationActive_ || !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
+    if (!logoAnimationActive_ || !imports_ || !imports_->animations)
         return;
-
-    const std::uint16_t frameRate = std::max<std::uint16_t>(
-        logoAnimation_.GetFramesPerSecond(), 1);
-    // MENUES.C loops i from 1 to nRecords - 1. ANIM_DrawFrame(i) decodes
-    // record i - 1, so the final record is never shown as a normal frame.
-    const std::size_t frameCount = logoAnimation_.GetPlaybackFrameCount();
-    if (frameCount == 0)
-    {
-        logoAnimationActive_ = false;
-        logoFramePixels_.clear();
-        StartTitleIntro();
-        return;
-    }
-
-    logoAnimationElapsed_ += std::min(deltaSeconds, 0.25);
-    const double duration = static_cast<double>(frameCount) /
-        static_cast<double>(frameRate);
-    if (logoAnimationElapsed_ >= duration)
-    {
-        logoAnimationActive_ = false;
-        logoFramePixels_.clear();
-        StartTitleIntro();
-        return;
-    }
-
-    const std::size_t targetFrame = std::min(
-        static_cast<std::size_t>(logoAnimationElapsed_ * frameRate),
-        frameCount - 1);
-    if (targetFrame == logoAnimationFrame_) return;
 
     const std::size_t previousFrame = logoAnimationFrame_;
-    std::string error;
-    if (!logoAnimation_.DecodeFrame(targetFrame, logoFramePixels_, &error))
-    {
-        std::cerr << "Duke3D: LOGO.ANM frame " << targetFrame
-                  << " could not be decoded: " << error << '\n';
-        logoAnimationActive_ = false;
-        logoFramePixels_.clear();
-        StartTitleIntro();
-        return;
-    }
-    logoAnimationFrame_ = targetFrame;
+    logoAnimationFrame_ = imports_->animations->GetCurrentFrame();
 
-    // MENUES.C calls logoanimsounds(i) after displaying record i - 1.
-    if (previousFrame < 18 && targetFrame >= 18)
+    // MENUES.C calls logoanimsounds(i) after displaying frame i.
+    if (previousFrame < 18 && logoAnimationFrame_ >= 18)
         sounds_.Play("intro_bomb");
+
+    if (imports_->animations->GetState() == BuildAnmPlayer::State::Finished ||
+        imports_->animations->GetState() == BuildAnmPlayer::State::Failed ||
+        imports_->animations->GetState() == BuildAnmPlayer::State::Skipped)
+    {
+        logoAnimationActive_ = false;
+        StartTitleIntro();
+    }
 }
 
 void Duke3DGame::UpdateDmoAttract(double deltaSeconds) noexcept
@@ -1268,9 +1223,7 @@ void Duke3DGame::Shutdown() noexcept
     if (introPaletteSaved_ && imports_->palette)
         imports_->palette->SetBasePalette(normalPalette_);
     introPaletteSaved_ = false;
-    logoAnimation_.Clear();
-    logoFramePixels_.clear();
-    logoAnimationElapsed_ = 0.0;
+    if (imports_->animations) imports_->animations->Stop();
     logoAnimationFrame_ = 0;
     logoAnimationActive_ = false;
     logoAnimationPlayed_ = false;
@@ -1316,8 +1269,8 @@ void Duke3DGame::HandleInput(const BuildInputEvent &event)
         if ((event.type == BuildInputEventType::KeyDown && !event.repeat) ||
             event.type == BuildInputEventType::MouseButtonDown)
         {
+            imports_->animations->Skip();
             logoAnimationActive_ = false;
-            logoFramePixels_.clear();
             StartTitleIntro();
         }
         return;
@@ -1912,7 +1865,7 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
 void Duke3DGame::Update(double deltaSeconds)
 {
     if (!imports_ || !initialized_) return;
-    UpdateLogoAnimation(deltaSeconds);
+    UpdateLogoAnimation();
     menu_.Update(deltaSeconds);
     PlayMenuSounds();
     UpdateDmoAttract(deltaSeconds);
@@ -1938,28 +1891,8 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
 
     if (menu_.IsOpen())
     {
-        if (logoAnimationActive_ && !logoFramePixels_.empty())
-        {
-            const BuildViewport &viewport = imports_->world->viewport;
-            const float scale = std::min(
-                static_cast<float>(viewport.width) / BuildAnmAnimation::Width,
-                static_cast<float>(viewport.height) / BuildAnmAnimation::Height);
-            const float drawWidth = BuildAnmAnimation::Width * scale;
-            const float drawHeight = BuildAnmAnimation::Height * scale;
-            if (!imports_->view->DrawIndexedImage(
-                    logoFramePixels_.data(), logoFramePixels_.size(),
-                    BuildAnmAnimation::Width, BuildAnmAnimation::Height,
-                    logoAnimation_.GetPalette().data(),
-                    static_cast<float>(viewport.width) * 0.5f,
-                    static_cast<float>(viewport.height) * 0.5f,
-                    drawWidth, drawHeight))
-            {
-                logoAnimationActive_ = false;
-                logoFramePixels_.clear();
-                StartTitleIntro();
-            }
-            return;
-        }
+        if (logoAnimationActive_)
+            return; // BuildApplication presents active engine cinematics after game rendering.
         menu_.Render(*imports_->view, imports_->assets,
                      imports_->world->viewport.width,
                      imports_->world->viewport.height, settings_, menuMessage_);

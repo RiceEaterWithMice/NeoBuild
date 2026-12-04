@@ -1,6 +1,7 @@
 #include "BuildApplication.h"
 #include "../Systems/BuildConsole.h"
 #include "../Systems/BuildDebugOverlay.h"
+#include "../Systems/BuildAnmPlayer.h"
 #include "../Platform/BuildPlatform.h"
 
 #include <algorithm>
@@ -140,7 +141,7 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
         });
         console->RegisterCommand("version", "Show the engine version", [console](const BuildConsole::Arguments &)
         {
-            console->AddLog("NeoBuild BuildEngine - Engine API 3, Game SDK API 6");
+            console->AddLog("NeoBuild BuildEngine - Engine API 5, Game SDK API 7");
         });
         console->RegisterCommand("platform", "Show the target operating system and CPU architecture", [console](const BuildConsole::Arguments &)
         {
@@ -201,6 +202,7 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
     BuildTimer *timer = imports.timer;
     BuildAudio *audio = imports.audio;
     BuildDebugOverlay *debugOverlay = engineImports.debugOverlay;
+    BuildAnmPlayer *animations = engineImports.animations;
 
     if (platform.IsHeadless() && options.maximumFrames == 0)
     {
@@ -265,6 +267,8 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
         }
         else
         {
+            // Active engine cinematics advance before game code observes their frame/state.
+            if (animations) animations->Update(deltaSeconds);
             accumulator += deltaSeconds;
 
             std::uint32_t fixedSteps = 0;
@@ -289,6 +293,7 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
         frame.frameNumber = frameCount;
         frame.quitRequested = &quitRequested_;
         game.Render(frame);
+        if (animations && animations->IsPlaying()) animations->Render();
 
         if (renderer && view)
         {

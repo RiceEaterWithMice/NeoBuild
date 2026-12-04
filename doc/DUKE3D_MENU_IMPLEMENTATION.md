@@ -144,3 +144,32 @@ real-file palette, timing and visual parity remains unverified.
 The original slider track and thumb are ART tiles 2489 and 2490. The
 sensitivity value is clamped by the module's configuration range and mapped
 onto the original 0–63 widget range.
+
+
+## Engine-owned ANM playback
+
+The registered/Atomic LOGO.ANM startup animation is now played by the engine's
+BuildAnmPlayer service, not decoded or timed by Duke3DGame.
+The service reads loose resources and mounted GRP entries through
+BuildFileSystem, owns decoder state and playback time, and submits
+palette-indexed frames through BuildGameView::DrawIndexedImage.
+BuildApplication advances the player once per host frame and renders it
+after the game callback, keeping the cinematic out of game-specific renderer
+code.
+
+Duke3D still chooses whether to start the commercial-edition logo animation,
+plays the original first-frame and frame-19 sound cues, handles key/mouse skip,
+and resumes the DREALMS/title flow when the player finishes or fails. The
+engine paints the full viewport with palette index 0 before placing the
+aspect-preserved 320x200 frame, so pillarboxing follows the animation palette.
+
+The format reader accepts the 320x200, 256-colour LPF/ANIM RunSkipDump profile.
+It validates the page table and record ranges, joins declared continuation
+fragments, keeps zero-length hold records, bounds every opcode to the 65,536-byte ANIMLIB work buffer and returns the
+visible 64,000-pixel image, and skips the final loop delta only when both header flags mark it
+valid. All sixteen 8-byte palette-cycle records are parsed and preserved.
+They are deliberately not applied: original ANIMLIB skips the 128-byte cycle
+block and MENUES.C installs the animation palette once before the frame loop.
+Synthetic tests include active forward/reverse cycle flags and verify that the
+displayed palette remains unchanged across frames, matching original Duke3D.
+The commercial LOGO.ANM is still needed for real-file visual and timing checks.
