@@ -81,6 +81,10 @@ public:
     void StopAll();
     bool IsActive(BuildVoiceHandle handle) const;
     std::uint32_t GetActiveVoiceCount() const;
+    // A limit of zero disables playback. Lowering the limit fades out the
+    // lowest-priority voices until the active count fits the new limit.
+    std::uint32_t GetMaximumVoices() const;
+    void SetMaximumVoices(std::uint32_t maximumVoices);
     // Pure query: reports whether Play() at this priority would get a voice.
     bool IsVoiceAvailable(std::int32_t priority) const;
 

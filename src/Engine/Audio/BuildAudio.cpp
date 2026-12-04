@@ -321,6 +321,31 @@ std::uint32_t BuildAudio::GetActiveVoiceCount() const
     return static_cast<std::uint32_t>(CountLiveVoicesLocked());
 }
 
+std::uint32_t BuildAudio::GetMaximumVoices() const
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return options_.maxVoices;
+}
+
+void BuildAudio::SetMaximumVoices(std::uint32_t maximumVoices)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    options_.maxVoices = maximumVoices;
+
+    while (CountLiveVoicesLocked() > options_.maxVoices)
+    {
+        Voice *lowestPriority = nullptr;
+        for (Voice &voice : voices_)
+        {
+            if (voice.stopping) continue;
+            if (!lowestPriority || voice.priority < lowestPriority->priority)
+                lowestPriority = &voice;
+        }
+        if (!lowestPriority) break;
+        BeginStopLocked(*lowestPriority);
+    }
+}
+
 bool BuildAudio::IsVoiceAvailable(std::int32_t priority) const
 {
     std::lock_guard<std::mutex> lock(mutex_);

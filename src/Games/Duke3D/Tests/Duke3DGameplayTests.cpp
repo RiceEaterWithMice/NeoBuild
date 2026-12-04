@@ -3262,6 +3262,8 @@ static void TestDuke3DSoundBankPlayback()
     const bool initialized = sounds.Initialize(imports, &error);
     Require(initialized, error.empty() ?
         "sound bank initializes from temporary assets" : error.c_str());
+    Require(imports.audio->GetMaximumVoices() == Duke3DSoundBank::DefaultMaximumVoices,
+            "Duke3D applies its original eight-voice effects limit");
 
     const Duke3DSoundBank::NumberedSound *pistol = sounds.FindNumberedSound(2);
     const Duke3DSoundBank::NumberedSound *pistolAlias =
@@ -3412,8 +3414,8 @@ static void TestDuke3DSoundBankPlayback()
     imports.audio->UnloadSound(externalSound);
 
     std::vector<BuildVoiceHandle> lowPriorityVoices;
-    lowPriorityVoices.reserve(32);
-    for (int number = 100; number < 116; ++number)
+    lowPriorityVoices.reserve(Duke3DSoundBank::DefaultMaximumVoices);
+    for (int number = 100; number < 104; ++number)
     {
         for (int instance = 0; instance < 2; ++instance)
         {
@@ -3422,8 +3424,8 @@ static void TestDuke3DSoundBankPlayback()
             lowPriorityVoices.push_back(handle);
         }
     }
-    Require(imports.audio->GetActiveVoiceCount() == 32,
-            "the test fills every mixer voice with low-priority sounds");
+    Require(imports.audio->GetActiveVoiceCount() == Duke3DSoundBank::DefaultMaximumVoices,
+            "the test fills every Duke3D mixer voice with low-priority sounds");
     const BuildVoiceHandle highPriority = sounds.PlayNumbered(116);
     Require(highPriority > 0 && imports.audio->IsActive(highPriority),
             "a higher-priority sound can acquire a voice from a full mixer");
@@ -3432,6 +3434,8 @@ static void TestDuke3DSoundBankPlayback()
         "a high-priority sound replaces a lower-priority active voice");
 
     sounds.Shutdown();
+    Require(imports.audio->GetMaximumVoices() == originalMaximumVoices,
+            "sound bank restores the engine's previous mixer voice limit");
     for (const FileBackup &backup : backups)
     {
         if (backup.existed)

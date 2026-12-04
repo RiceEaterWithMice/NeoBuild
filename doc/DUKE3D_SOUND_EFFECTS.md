@@ -178,7 +178,8 @@ The new Duke3D gameplay tests use a synthetic PCM WAV and temporary
 - player-voice channel, parental-lock and ambience gating;
 - ambient overlap limits and duplicate loop suppression;
 - the three-step `MUSICANDSFX` lotag/hitag activation sequence, including the loop-sound stop rule;
-- replacing a lower-priority voice when all 32 engine voices are occupied.
+- replacing a lower-priority voice when all eight Duke3D mixer voices are occupied;
+- applying the eight-voice limit on startup and restoring the engine's previous limit on shutdown.
 
 Existing engine audio tests continue to cover WAV/VOC decoding, software mixing,
 pitch, looping, pan and voice-priority behavior. These tests do not replace

@@ -24,6 +24,8 @@
 class Duke3DSoundBank final
 {
 public:
+    static constexpr std::uint32_t DefaultMaximumVoices = 8;
+
     bool Initialize(const BuildGameImports &imports, std::string *error = nullptr)
     {
         Shutdown();
@@ -35,6 +37,9 @@ public:
 
         imports_ = &imports;
         audio_ = imports.audio;
+        originalMaximumVoices_ = audio_->GetMaximumVoices();
+        hasOriginalMaximumVoices_ = true;
+        audio_->SetMaximumVoices(DefaultMaximumVoices);
         fileSystem_ = imports.fileSystem;
         LoadLegacySoundDefinitions();
 
@@ -319,6 +324,10 @@ public:
         voicesEnabled_ = true;
         ambienceEnabled_ = true;
         parentalLock_ = false;
+        if (audio_ && hasOriginalMaximumVoices_)
+            audio_->SetMaximumVoices(originalMaximumVoices_);
+        originalMaximumVoices_ = 0;
+        hasOriginalMaximumVoices_ = false;
         imports_ = nullptr;
         fileSystem_ = nullptr;
         audio_ = nullptr;
@@ -1174,4 +1183,6 @@ private:
     std::unordered_map<std::int32_t, BuildSoundId> numberedLoaded_;
     std::unordered_map<std::string, std::string> musicTracks_;
     bool musicManifestRequired_ = false;
+    std::uint32_t originalMaximumVoices_ = 0;
+    bool hasOriginalMaximumVoices_ = false;
 };
