@@ -108,7 +108,7 @@ The editor uses the same shared `BuildEngineRuntime` library as the game host. I
 Run it with an optional game-resource folder and map:
 
 ```bat
-src\\build\\win64-debug\\bin\\BuildEditor.exe --game "D:\\Games\\Duke3D" "D:\\Maps\\E1L1.MAP"
+src\build\win64-debug\bin\BuildEditor.exe --game "D:\Games\Duke3D" "D:\Maps\E1L1.MAP"
 ```
 
 When no valid game folder is found, the editor offers detected folders and a browser for selecting one manually. The chosen folder is remembered between runs. `--game` replaces the old `--data` option; `BUILD_GAME_DIR` adds a folder to the discovery search.
