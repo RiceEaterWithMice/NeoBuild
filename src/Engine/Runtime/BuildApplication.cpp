@@ -1,6 +1,7 @@
 #include "BuildApplication.h"
 #include "../Systems/BuildConsole.h"
 #include "../Systems/BuildDebugOverlay.h"
+#include "../Systems/BuildAnmPlayer.h"
 #include "../Platform/BuildPlatform.h"
 
 #include <algorithm>
@@ -201,6 +202,7 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
     BuildTimer *timer = imports.timer;
     BuildAudio *audio = imports.audio;
     BuildDebugOverlay *debugOverlay = engineImports.debugOverlay;
+    BuildAnmPlayer *animations = engineImports.animations;
 
     if (platform.IsHeadless() && options.maximumFrames == 0)
     {
@@ -265,6 +267,8 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
         }
         else
         {
+            // Active engine cinematics advance before game code observes their frame/state.
+            if (animations) animations->Update(deltaSeconds);
             accumulator += deltaSeconds;
 
             std::uint32_t fixedSteps = 0;
@@ -289,6 +293,7 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
         frame.frameNumber = frameCount;
         frame.quitRequested = &quitRequested_;
         game.Render(frame);
+        if (animations && animations->IsPlaying()) animations->Render();
 
         if (renderer && view)
         {

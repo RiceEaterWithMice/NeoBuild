@@ -1069,7 +1069,6 @@ void Duke3DGame::UpdateLogoAnimation(double deltaSeconds)
         return;
 
     const std::size_t previousFrame = logoAnimationFrame_;
-    imports_->animations->Update(deltaSeconds);
     logoAnimationFrame_ = imports_->animations->GetCurrentFrame();
 
     // MENUES.C calls logoanimsounds(i) after displaying frame i.
@@ -1893,14 +1892,7 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
     if (menu_.IsOpen())
     {
         if (logoAnimationActive_)
-        {
-            if (!imports_->animations->Render())
-            {
-                logoAnimationActive_ = false;
-                StartTitleIntro();
-            }
-            return;
-        }
+            return; // BuildApplication presents active engine cinematics after game rendering.
         menu_.Render(*imports_->view, imports_->assets,
                      imports_->world->viewport.width,
                      imports_->world->viewport.height, settings_, menuMessage_);
