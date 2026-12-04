@@ -5,6 +5,8 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <utility>
+#include <vector>
 
 static constexpr double EditorThreeDPi = 3.14159265358979323846;
 
@@ -186,6 +188,74 @@ public:
         candidate.sector = sector;
         return ClampCameraHeight(geometry, candidate);
     }
+
+    static std::vector<std::pair<BuildVector2, BuildVector2>> ClipLineToSector(
+        const BuildWorld &world, BuildGeometry &geometry, std::int32_t sectorIndex,
+        const BuildVector2 &start, const BuildVector2 &end)
+    {
+        std::vector<std::pair<BuildVector2, BuildVector2>> segments;
+        if (sectorIndex < 0 || static_cast<std::size_t>(sectorIndex) >= world.sectors.size())
+            return segments;
+
+        const BuildSector &sector = world.sectors[static_cast<std::size_t>(sectorIndex)];
+        const std::uint64_t endWall = static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount;
+        if (sector.wallCount < 3 || endWall > world.walls.size()) return segments;
+
+        const BuildVector2 direction{ end.x - start.x, end.y - start.y };
+        const auto cross = [](const BuildVector2 &a, const BuildVector2 &b)
+        {
+            return a.x * b.y - a.y * b.x;
+        };
+
+        std::vector<double> intersections{ 0.0, 1.0 };
+        intersections.reserve(static_cast<std::size_t>(sector.wallCount) + 2u);
+        constexpr double Epsilon = 1.0e-8;
+        for (std::uint64_t wallIndex = sector.firstWall; wallIndex < endWall; ++wallIndex)
+        {
+            const BuildWall &wall = world.walls[static_cast<std::size_t>(wallIndex)];
+            if (wall.point2 >= world.walls.size()) continue;
+            const BuildWall &next = world.walls[wall.point2];
+            const BuildVector2 wallStart{
+                static_cast<double>(wall.x), static_cast<double>(wall.y) };
+            const BuildVector2 wallDirection{
+                static_cast<double>(next.x) - wall.x,
+                static_cast<double>(next.y) - wall.y };
+            const BuildVector2 offset{
+                wallStart.x - start.x, wallStart.y - start.y };
+            const double denominator = cross(direction, wallDirection);
+            if (std::fabs(denominator) <= Epsilon) continue;
+
+            const double amount = cross(offset, wallDirection) / denominator;
+            const double wallAmount = cross(offset, direction) / denominator;
+            if (amount > Epsilon && amount < 1.0 - Epsilon &&
+                wallAmount >= -Epsilon && wallAmount <= 1.0 + Epsilon)
+                intersections.push_back(amount);
+        }
+
+        std::sort(intersections.begin(), intersections.end());
+        intersections.erase(std::unique(intersections.begin(), intersections.end(),
+            [](double left, double right) { return std::fabs(left - right) <= Epsilon; }),
+            intersections.end());
+
+        for (std::size_t index = 1; index < intersections.size(); ++index)
+        {
+            const double first = intersections[index - 1];
+            const double second = intersections[index];
+            if (second - first <= Epsilon) continue;
+            const double middle = (first + second) * 0.5;
+            const BuildVector2 midpoint{
+                start.x + direction.x * middle,
+                start.y + direction.y * middle
+            };
+            if (!geometry.IsInsideSector(sectorIndex, midpoint)) continue;
+
+            segments.push_back({
+                { start.x + direction.x * first, start.y + direction.y * first },
+                { start.x + direction.x * second, start.y + direction.y * second }
+            });
+        }
+        return segments;
+    }
 };
 
 void EditorUi::SetThreeDMode(bool enabled)
@@ -243,8 +313,10 @@ void EditorUi::InitializeThreeDView()
     threeDViewInitialized_ = true;
 }
 
-bool EditorUi::ProjectThreeDPoint(double x, double y, double z,
-                                  ImVec2 origin, ImVec2 size, ImVec2 &screen) const noexcept
+bool EditorUi::ProjectThreeDLine(double x1, double y1, double z1,
+                                  double x2, double y2, double z2,
+                                  ImVec2 origin, ImVec2 size,
+                                  ImVec2 &screenA, ImVec2 &screenB) const noexcept
 {
     if (size.x <= 0.0f || size.y <= 0.0f) return false;
     const double aspect = static_cast<double>(size.x) / size.y;
@@ -261,28 +333,72 @@ bool EditorUi::ProjectThreeDPoint(double x, double y, double z,
     const double cosinePitch = std::cos(pitch);
     const double sinePitch = std::sin(pitch);
 
-    const double relativeX = (x - editorCamera3D_.position.x) / 1024.0;
-    const double relativeY = (y - editorCamera3D_.position.y) / 1024.0;
-    const double relativeZ = (z - editorCamera3D_.position.z) / 16384.0;
-    const double rightX = -sineYaw;
-    const double rightY = cosineYaw;
-    const double upX = -cosineYaw * sinePitch;
-    const double upY = -sineYaw * sinePitch;
-    const double upZ = -cosinePitch;
-    const double forwardX = cosineYaw * cosinePitch;
-    const double forwardY = sineYaw * cosinePitch;
-    const double forwardZ = -sinePitch;
+    struct CameraPoint
+    {
+        double right = 0.0;
+        double up = 0.0;
+        double depth = 0.0;
+    };
+    const auto toCamera = [&](double x, double y, double z)
+    {
+        const double relativeX = (x - editorCamera3D_.position.x) / 1024.0;
+        const double relativeY = (y - editorCamera3D_.position.y) / 1024.0;
+        const double relativeZ = (z - editorCamera3D_.position.z) / 16384.0;
+        return CameraPoint{
+            -sineYaw * relativeX + cosineYaw * relativeY,
+            -cosineYaw * sinePitch * relativeX - sineYaw * sinePitch * relativeY -
+                cosinePitch * relativeZ,
+            cosineYaw * cosinePitch * relativeX + sineYaw * cosinePitch * relativeY -
+                sinePitch * relativeZ
+        };
+    };
 
-    const double eyeX = rightX * relativeX + rightY * relativeY;
-    const double eyeY = upX * relativeX + upY * relativeY + upZ * relativeZ;
-    const double depth = forwardX * relativeX + forwardY * relativeY + forwardZ * relativeZ;
-    if (depth <= 0.01) return false;
+    const CameraPoint first = toCamera(x1, y1, z1);
+    const CameraPoint second = toCamera(x2, y2, z2);
+    const double nearPlane = std::clamp(editorCamera3D_.nearClipPlane, 0.001, 1000.0);
+    const double farPlane = std::clamp(editorCamera3D_.farClipPlane,
+        nearPlane + 1.0, 10000000.0);
+    double firstAmount = 0.0;
+    double secondAmount = 1.0;
 
-    const double ndcX = eyeX / (depth * tanHorizontal);
-    const double ndcY = eyeY / (depth * tanVertical);
-    screen.x = origin.x + static_cast<float>((ndcX + 1.0) * 0.5 * size.x);
-    screen.y = origin.y + static_cast<float>((1.0 - ndcY) * 0.5 * size.y);
-    return std::isfinite(screen.x) && std::isfinite(screen.y);
+    if (first.depth < nearPlane && second.depth < nearPlane) return false;
+    if (first.depth < nearPlane)
+        firstAmount = std::max(firstAmount,
+            (nearPlane - first.depth) / (second.depth - first.depth));
+    if (second.depth < nearPlane)
+        secondAmount = std::min(secondAmount,
+            (nearPlane - first.depth) / (second.depth - first.depth));
+
+    if (first.depth > farPlane && second.depth > farPlane) return false;
+    if (first.depth > farPlane)
+        firstAmount = std::max(firstAmount,
+            (farPlane - first.depth) / (second.depth - first.depth));
+    if (second.depth > farPlane)
+        secondAmount = std::min(secondAmount,
+            (farPlane - first.depth) / (second.depth - first.depth));
+    if (firstAmount > secondAmount) return false;
+
+    const auto interpolate = [&](double amount)
+    {
+        return CameraPoint{
+            first.right + (second.right - first.right) * amount,
+            first.up + (second.up - first.up) * amount,
+            first.depth + (second.depth - first.depth) * amount
+        };
+    };
+    const CameraPoint clippedA = interpolate(firstAmount);
+    const CameraPoint clippedB = interpolate(secondAmount);
+    if (clippedA.depth <= 0.0 || clippedB.depth <= 0.0) return false;
+
+    const auto project = [&](const CameraPoint &point, ImVec2 &screen)
+    {
+        const double ndcX = point.right / (point.depth * tanHorizontal);
+        const double ndcY = point.up / (point.depth * tanVertical);
+        screen.x = origin.x + static_cast<float>((ndcX + 1.0) * 0.5 * size.x);
+        screen.y = origin.y + static_cast<float>((1.0 - ndcY) * 0.5 * size.y);
+        return std::isfinite(screen.x) && std::isfinite(screen.y);
+    };
+    return project(clippedA, screenA) && project(clippedB, screenB);
 }
 
 void EditorUi::DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size)
@@ -292,9 +408,10 @@ void EditorUi::DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size)
     if (!showGrid_ || !geometry || world.sectors.empty()) return;
 
     const std::int32_t sector = geometry->FindSector(
-        {editorCamera3D_.position.x, editorCamera3D_.position.y},
+        { editorCamera3D_.position.x, editorCamera3D_.position.y },
         editorCamera3D_.sector);
     if (sector < 0) return;
+
     const double spacing = std::max(1, grid_);
     const double extent = spacing * 24.0;
     const double left = std::floor((editorCamera3D_.position.x - extent) / spacing) * spacing;
@@ -302,29 +419,37 @@ void EditorUi::DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size)
     const double top = std::floor((editorCamera3D_.position.y - extent) / spacing) * spacing;
     const double bottom = std::ceil((editorCamera3D_.position.y + extent) / spacing) * spacing;
 
+    const auto drawGridLine = [&](const BuildVector2 &start, const BuildVector2 &end, bool major)
+    {
+        const ImU32 color = major ? IM_COL32(105, 120, 140, 175) :
+            IM_COL32(65, 78, 96, 120);
+        const float thickness = major ? 1.4f : 1.0f;
+        const auto segments = EditorThreeDViewUtilities::ClipLineToSector(
+            world, *geometry, sector, start, end);
+        for (const auto &segment : segments)
+        {
+            const double startZ = geometry->GetFloorZ(sector,
+                segment.first.x, segment.first.y);
+            const double endZ = geometry->GetFloorZ(sector,
+                segment.second.x, segment.second.y);
+            ImVec2 screenA;
+            ImVec2 screenB;
+            if (ProjectThreeDLine(segment.first.x, segment.first.y, startZ,
+                segment.second.x, segment.second.y, endZ,
+                origin, size, screenA, screenB))
+                drawList->AddLine(screenA, screenB, color, thickness);
+        }
+    };
+
     for (double x = left; x <= right; x += spacing)
     {
-        const double topZ = geometry->GetFloorZ(sector, x, top);
-        const double bottomZ = geometry->GetFloorZ(sector, x, bottom);
-        ImVec2 a, b;
-        if (!ProjectThreeDPoint(x, top, topZ, origin, size, a) ||
-            !ProjectThreeDPoint(x, bottom, bottomZ, origin, size, b))
-            continue;
         const bool major = std::fabs(std::fmod(std::fabs(x), spacing * 8.0)) < 0.5;
-        drawList->AddLine(a, b, major ? IM_COL32(82, 92, 108, 150) :
-            IM_COL32(54, 62, 76, 105), major ? 1.4f : 1.0f);
+        drawGridLine({ x, top }, { x, bottom }, major);
     }
     for (double y = top; y <= bottom; y += spacing)
     {
-        const double leftZ = geometry->GetFloorZ(sector, left, y);
-        const double rightZ = geometry->GetFloorZ(sector, right, y);
-        ImVec2 a, b;
-        if (!ProjectThreeDPoint(left, y, leftZ, origin, size, a) ||
-            !ProjectThreeDPoint(right, y, rightZ, origin, size, b))
-            continue;
         const bool major = std::fabs(std::fmod(std::fabs(y), spacing * 8.0)) < 0.5;
-        drawList->AddLine(a, b, major ? IM_COL32(82, 92, 108, 150) :
-            IM_COL32(54, 62, 76, 105), major ? 1.4f : 1.0f);
+        drawGridLine({ left, y }, { right, y }, major);
     }
 
     const ImVec2 center(origin.x + size.x * 0.5f, origin.y + size.y * 0.5f);
@@ -333,6 +458,7 @@ void EditorUi::DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size)
     drawList->AddLine(ImVec2(center.x, center.y - 7.0f),
         ImVec2(center.x, center.y + 7.0f), IM_COL32(255, 220, 90, 255), 1.5f);
 }
+
 
 void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovered)
 {
