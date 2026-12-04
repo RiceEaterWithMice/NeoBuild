@@ -692,3 +692,21 @@ source review, remaining gaps and per-part acceptance criteria.
 ## Editor game-data discovery — 2026-12-03
 
 `BuildEditor` no longer needs `--data`. `EditorDataDiscovery` (new, in `BuildEditorCore`) recognizes a folder as usable when it holds loose `TILES000.ART` (any case) or a GRP whose directory lists `TILES000.ART`; only the GRP directory is read. Without `--data` the host reuses the folder saved in `data_dir.txt` (SDL preference path) or scans the working directory, the executable's folders, `BUILD_DATA_DIR`, and Steam/GOG install folders (two levels deep, bounded), then shows a lettered A/B/C modal; pressing the letter or clicking loads that folder (tables, palette, tiles; GRPs are mounted through the engine file system) and remembers it. `File > Game data folder...` reopens the prompt. The editor has no per-game profile, so the choice is a single data folder rather than one per game.
+
+Merged as PR #35 (squash) at `2908661cbe4943464a7a15f9626f37b7d2900a6b` after all 21 CI checks passed on head `2bc876e`.
+
+## Drop-down console with captured output — 2026-12-03
+
+- The debug console slides down from the top of the window (ease-out, 0.25 s)
+  and slides back up on close. It covers the upper half of the window.
+- Standard output and standard error are captured into the console log while a
+  windowed application runs and are still forwarded to the original streams.
+  POSIX uses a pipe with a reader thread; other platforms use a stream tee.
+  Output produced before engine initialization is not captured because the
+  console does not exist yet. `BuildApplicationOptions::captureStandardStreams`
+  turns capture off.
+- Each log entry has a severity (info, warning, error, command). Warnings are
+  yellow, errors red and command echoes cyan. Text may also use Quake `^0`-`^9`
+  color codes. Plain output is classified by its text.
+- Covered by `TestConsole` in `BuildEngineTests.cpp`. The non-POSIX tee path
+  and behavior on a real GPU, Windows and macOS are not yet verified at runtime.
