@@ -1,3 +1,7 @@
+/**
+ * @file BuildMusic.cpp
+ * @brief Plays and controls music tracks used by a game module.
+ */
 #include "BuildMusic.h"
 #include "BuildFluidSynth.h"
 
@@ -14,17 +18,34 @@
 static constexpr std::size_t MaximumEvents = 4u * 1024u * 1024u;
 static constexpr std::uint32_t DefaultTempo = 500000;
 
+/**
+ * @brief Handles read u32 be for this part of NeoBuild.
+ * @param p The p value used by this operation.
+ * @return The read u32 be value.
+ */
 static std::uint32_t ReadU32BE(const std::uint8_t *p) noexcept
 {
     return (static_cast<std::uint32_t>(p[0]) << 24) | (static_cast<std::uint32_t>(p[1]) << 16) |
            (static_cast<std::uint32_t>(p[2]) << 8) | static_cast<std::uint32_t>(p[3]);
 }
 
+/**
+ * @brief Handles read u16 be for this part of NeoBuild.
+ * @param p The p value used by this operation.
+ * @return The read u16 be value.
+ */
 static std::uint16_t ReadU16BE(const std::uint8_t *p) noexcept
 {
     return static_cast<std::uint16_t>((p[0] << 8) | p[1]);
 }
 
+/**
+ * @brief Handles read var len for this part of NeoBuild.
+ * @param p The p value used by this operation.
+ * @param end The end value used by this operation.
+ * @param value The value value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 static bool ReadVarLen(const std::uint8_t *&p, const std::uint8_t *end, std::uint32_t &value) noexcept
 {
     value = 0;
@@ -40,38 +61,89 @@ static bool ReadVarLen(const std::uint8_t *&p, const std::uint8_t *end, std::uin
 
 BuildMusic::BuildMusic() = default;
 
+/**
+ * @brief Handles ~build music for this part of NeoBuild.
+ * @return The ~build music value.
+ */
 BuildMusic::~BuildMusic()
 {
+    /**
+     * @brief Releases this object's resources and clears its active state.
+     * @return The shutdown value.
+     */
     Shutdown();
 }
 
 void BuildMusic::Initialize(std::uint32_t sampleRate)
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     sampleRate_ = sampleRate != 0 ? sampleRate : 44100;
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     synthError_.clear();
     fluid_ = std::make_unique<BuildFluidSynth>();
     if (!fluid_->Open(sampleRate_, &synthError_))
+        /**
+         * @brief Handles reset for this part of NeoBuild.
+         * @return The reset value.
+         */
         fluid_.reset();
     initialized_ = true;
+    /**
+     * @brief Handles reset playback locked for this part of NeoBuild.
+     * @return The reset playback locked value.
+     */
     ResetPlaybackLocked();
     playing_ = false;
 }
 
 void BuildMusic::Shutdown() noexcept
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     playing_ = false;
     paused_ = false;
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     events_.clear();
+    /**
+     * @brief Handles shrink_to_fit for this part of NeoBuild.
+     * @return The shrink_to_fit value.
+     */
     events_.shrink_to_fit();
+    /**
+     * @brief Handles reset for this part of NeoBuild.
+     * @return The reset value.
+     */
     fluid_.reset();
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     synthError_.clear();
     initialized_ = false;
 }
 
 bool BuildMusic::EnableSoundFont(const std::string &path, std::string *error)
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     if (!initialized_)
     {
@@ -87,22 +159,42 @@ bool BuildMusic::EnableSoundFont(const std::string &path, std::string *error)
 }
 void BuildMusic::DisableSoundFont()
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     if (fluid_) fluid_->UnloadSoundFont();
 }
 bool BuildMusic::IsUsingSoundFont() const
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     return fluid_ && fluid_->HasSoundFont();
 }
 bool BuildMusic::IsSynthAvailable() const
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     return fluid_ && fluid_->IsOpen();
 }
 bool BuildMusic::EnableDefaultSoundFont(const std::vector<std::string> &directories, std::string *message)
 {
     {
+        /**
+         * @brief Handles lock for this part of NeoBuild.
+         * @param mutex_ The mutex_ value used by this operation.
+         * @return The lock value.
+         */
         std::lock_guard<std::mutex> lock(mutex_);
         if (!initialized_ || !fluid_ || !fluid_->IsOpen())
         {
@@ -122,9 +214,25 @@ bool BuildMusic::EnableDefaultSoundFont(const std::vector<std::string> &director
     if (const char *environment = std::getenv("BUILD_SOUNDFONT"))
         if (*environment) candidates.emplace_back(environment);
     std::vector<std::string> searchDirectories = directories;
+    /**
+     * @brief Handles emplace_back for this part of NeoBuild.
+     * @return The emplace_back value.
+     */
     searchDirectories.emplace_back("/usr/share/sounds/sf2");
+    /**
+     * @brief Handles emplace_back for this part of NeoBuild.
+     * @return The emplace_back value.
+     */
     searchDirectories.emplace_back("/usr/share/sounds/sf3");
+    /**
+     * @brief Handles emplace_back for this part of NeoBuild.
+     * @return The emplace_back value.
+     */
     searchDirectories.emplace_back("/usr/share/soundfonts");
+    /**
+     * @brief Handles emplace_back for this part of NeoBuild.
+     * @return The emplace_back value.
+     */
     searchDirectories.emplace_back("/opt/homebrew/share/soundfonts");
     for (const std::string &directory : searchDirectories)
     {
@@ -132,8 +240,16 @@ bool BuildMusic::EnableDefaultSoundFont(const std::vector<std::string> &director
         std::vector<std::string> found;
         for (fs::directory_iterator it(directory, ignored), end; !ignored && it != end; it.increment(ignored))
             if (it->is_regular_file(ignored) && isSoundFont(it->path()))
+                /**
+                 * @brief Handles push_back for this part of NeoBuild.
+                 * @return The push_back value.
+                 */
                 found.push_back(it->path().string());
         std::sort(found.begin(), found.end());
+        /**
+         * @brief Handles insert for this part of NeoBuild.
+         * @return The insert value.
+         */
         candidates.insert(candidates.end(), found.begin(), found.end());
     }
     if (candidates.empty())
@@ -227,12 +343,21 @@ bool BuildMusic::ParseLocked(const std::uint8_t *midi, std::size_t size, std::st
                 }
                 p += metaLength;
                 if (type == 0x2F) break;
+            /**
+             * @brief Handles if for this part of NeoBuild.
+             * @param status The status value used by this operation.
+             * @return The if value.
+             */
             } else if (status == 0xF0 || status == 0xF7)
             {
                 std::uint32_t sysexLength = 0;
                 if (!ReadVarLen(p, end, sysexLength) || sysexLength > static_cast<std::size_t>(end - p)) break;
                 p += sysexLength;
                 running = 0;
+            /**
+             * @brief Handles if for this part of NeoBuild.
+             * @return The if value.
+             */
             } else if (status >= 0x80 && status < 0xF0)
             {
                 running = status;
@@ -274,6 +399,11 @@ void BuildMusic::ResetPlaybackLocked()
 
 bool BuildMusic::Play(const std::uint8_t *midi, std::size_t size, bool loop, std::string *error)
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     if (!initialized_)
     {
@@ -286,6 +416,10 @@ bool BuildMusic::Play(const std::uint8_t *midi, std::size_t size, bool loop, std
         return false;
     }
     if (!ParseLocked(midi, size, error)) return false;
+    /**
+     * @brief Handles reset playback locked for this part of NeoBuild.
+     * @return The reset playback locked value.
+     */
     ResetPlaybackLocked();
     loop_ = loop;
     playing_ = true;
@@ -295,64 +429,124 @@ bool BuildMusic::Play(const std::uint8_t *midi, std::size_t size, bool loop, std
 
 void BuildMusic::Stop()
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     playing_ = false;
     paused_ = false;
+    /**
+     * @brief Handles all notes off locked for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return The all notes off locked value.
+     */
     AllNotesOffLocked(false);
 }
 
 void BuildMusic::Pause()
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     if (!playing_ || paused_) return;
     paused_ = true;
+    /**
+     * @brief Handles all notes off locked for this part of NeoBuild.
+     * @param false The false value used by this operation.
+     * @return The all notes off locked value.
+     */
     AllNotesOffLocked(false);
 }
 
 void BuildMusic::Resume()
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     paused_ = false;
 }
 
 bool BuildMusic::IsPlaying() const
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     return playing_;
 }
 
 bool BuildMusic::IsPaused() const
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     return playing_ && paused_;
 }
 
 void BuildMusic::SetLoop(bool loop)
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     loop_ = loop;
 }
 
 bool BuildMusic::GetLoop() const
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     return loop_;
 }
 
 void BuildMusic::SetVolume(std::int32_t volume)
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     volume_ = std::clamp(volume, 0, 255);
 }
 
 std::int32_t BuildMusic::GetVolume() const
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     return volume_;
 }
 
 std::uint64_t BuildMusic::GetPositionMilliseconds() const
 {
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     return sampleRate_ ? playedFrames_ * 1000u / sampleRate_ : 0;
 }
@@ -361,6 +555,10 @@ void BuildMusic::AllNotesOffLocked(bool immediate)
 {
     if (!fluid_) return;
     if (immediate) fluid_->AllSoundsOff();
+    /**
+     * @brief Handles all notes off for this part of NeoBuild.
+     * @return The all notes off value.
+     */
     else fluid_->AllNotesOff();
 }
 
@@ -375,10 +573,41 @@ void BuildMusic::DispatchLocked(const Event &event)
     const std::uint8_t channel = event.status & 0x0F;
     switch (event.status & 0xF0)
     {
+    /**
+     * @brief Handles note off for this part of NeoBuild.
+     * @param channel The channel value used by this operation.
+     * @param data1 The data1 value used by this operation.
+     * @return The note off value.
+     */
     case 0x80: fluid_->NoteOff(channel, event.data1); break;
+    /**
+     * @brief Handles note on for this part of NeoBuild.
+     * @param channel The channel value used by this operation.
+     * @param data1 The data1 value used by this operation.
+     * @param data2 The data2 value used by this operation.
+     * @return The note on value.
+     */
     case 0x90: fluid_->NoteOn(channel, event.data1, event.data2); break;
+    /**
+     * @brief Handles controller for this part of NeoBuild.
+     * @param channel The channel value used by this operation.
+     * @param data1 The data1 value used by this operation.
+     * @param data2 The data2 value used by this operation.
+     * @return The controller value.
+     */
     case 0xB0: fluid_->Controller(channel, event.data1, event.data2); break;
+    /**
+     * @brief Handles program for this part of NeoBuild.
+     * @param channel The channel value used by this operation.
+     * @param data1 The data1 value used by this operation.
+     * @return The program value.
+     */
     case 0xC0: fluid_->Program(channel, event.data1); break;
+    /**
+     * @brief Handles pitch bend for this part of NeoBuild.
+     * @param channel The channel value used by this operation.
+     * @return The pitch bend value.
+     */
     case 0xE0: fluid_->PitchBend(channel, static_cast<std::uint16_t>(event.data1 | (event.data2 << 7))); break;
     default: break;
     }
@@ -387,6 +616,11 @@ void BuildMusic::DispatchLocked(const Event &event)
 void BuildMusic::Render(float *interleavedStereo, std::uint32_t frames)
 {
     if (!interleavedStereo || frames == 0) return;
+    /**
+     * @brief Handles lock for this part of NeoBuild.
+     * @param mutex_ The mutex_ value used by this operation.
+     * @return The lock value.
+     */
     std::lock_guard<std::mutex> lock(mutex_);
     if (!initialized_ || !fluid_ || !fluid_->IsOpen()) return;
 
@@ -404,6 +638,11 @@ void BuildMusic::Render(float *interleavedStereo, std::uint32_t frames)
             while (nextEvent_ < events_.size() &&
                    static_cast<double>(events_[nextEvent_].tick) <= tickPosition_ + 1.0e-9)
             {
+                /**
+                 * @brief Handles dispatch locked for this part of NeoBuild.
+                 * @param events_ The events_ value used by this operation.
+                 * @return The dispatch locked value.
+                 */
                 DispatchLocked(events_[nextEvent_]);
                 ++nextEvent_;
                 ticksPerSample = (static_cast<double>(division_) * 1.0e6 / static_cast<double>(tempo_)) /
@@ -417,6 +656,11 @@ void BuildMusic::Render(float *interleavedStereo, std::uint32_t frames)
             {
                 if (loop_ && endTick_ > 0)
                 {
+                    /**
+                     * @brief Handles all notes off locked for this part of NeoBuild.
+                     * @param false The false value used by this operation.
+                     * @return The all notes off locked value.
+                     */
                     AllNotesOffLocked(false);
                     nextEvent_ = 0;
                     tempo_ = DefaultTempo;
@@ -425,6 +669,11 @@ void BuildMusic::Render(float *interleavedStereo, std::uint32_t frames)
                 } else
                 {
                     playing_ = false;
+                    /**
+                     * @brief Handles all notes off locked for this part of NeoBuild.
+                     * @param false The false value used by this operation.
+                     * @return The all notes off locked value.
+                     */
                     AllNotesOffLocked(false);
                 }
                 continue;
@@ -435,6 +684,12 @@ void BuildMusic::Render(float *interleavedStereo, std::uint32_t frames)
             chunk = std::min(chunk, samples);
         }
 
+        /**
+         * @brief Handles render for this part of NeoBuild.
+         * @param chunk The chunk value used by this operation.
+         * @param f The f value used by this operation.
+         * @return The render value.
+         */
         fluid_->Render(interleavedStereo + static_cast<std::size_t>(done) * 2, chunk,
                        static_cast<float>(volume_) / 255.0f);
         if (sequencing)

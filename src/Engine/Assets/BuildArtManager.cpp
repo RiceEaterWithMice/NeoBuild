@@ -1,3 +1,7 @@
+/**
+ * @file BuildArtManager.cpp
+ * @brief Loads ART tile data and makes it available to the renderer and game modules.
+ */
 #include "BuildArtManager.h"
 
 #include "BuildAssetManager.h"
@@ -10,6 +14,9 @@
 #include <string>
 #include <vector>
 
+/**
+ * @brief Stores or manages the build art reader data used by this part of the project.
+ */
 class BuildArtReader final
 {
 public:
@@ -48,12 +55,22 @@ bool BuildArtManager::DecodeArchive(const std::vector<std::uint8_t> &data,
 {
     if (!imports_ || !imports_->world || data.size() < 16) return false;
 
+    /**
+     * @brief Handles reader for this part of NeoBuild.
+     * @param data Data buffer used by this operation.
+     * @return The reader value.
+     */
     BuildArtReader reader(data);
     std::uint32_t version = 0;
     std::uint32_t declaredTileCount = 0;
     std::uint32_t firstTile = 0;
     std::uint32_t lastTile = 0;
     if (!reader.ReadU32(version) || !reader.ReadU32(declaredTileCount) ||
+        /**
+         * @brief Handles read u32 for this part of NeoBuild.
+         * @param firstTile The first tile value used by this operation.
+         * @return The read u32 value.
+         */
         !reader.ReadU32(firstTile) || !reader.ReadU32(lastTile))
         return false;
 
@@ -64,8 +81,23 @@ bool BuildArtManager::DecodeArchive(const std::vector<std::uint8_t> &data,
     const std::size_t count = static_cast<std::size_t>(lastTile - firstTile + 1);
     if (count > (data.size() - 16u) / 8u) return false;
 
+    /**
+     * @brief Handles widths for this part of NeoBuild.
+     * @param count The count value used by this operation.
+     * @return The widths value.
+     */
     std::vector<std::uint16_t> widths(count);
+    /**
+     * @brief Handles heights for this part of NeoBuild.
+     * @param count The count value used by this operation.
+     * @return The heights value.
+     */
     std::vector<std::uint16_t> heights(count);
+    /**
+     * @brief Handles animations for this part of NeoBuild.
+     * @param count The count value used by this operation.
+     * @return The animations value.
+     */
     std::vector<std::uint32_t> animations(count);
     for (std::uint16_t &width : widths)
         if (!reader.ReadU16(width)) return false;
@@ -77,7 +109,17 @@ bool BuildArtManager::DecodeArchive(const std::vector<std::uint8_t> &data,
     std::size_t payloadOffset = reader.Position();
     std::vector<BuildTile> decodedTiles;
     std::vector<BuildArtTileInfo> decodedInfo;
+    /**
+     * @brief Handles reserve for this part of NeoBuild.
+     * @param count The count value used by this operation.
+     * @return The reserve value.
+     */
     decodedTiles.reserve(count);
+    /**
+     * @brief Handles reserve for this part of NeoBuild.
+     * @param count The count value used by this operation.
+     * @return The reserve value.
+     */
     decodedInfo.reserve(count);
 
     constexpr std::uint16_t MaximumArtDimension = 4096;
@@ -91,6 +133,10 @@ bool BuildArtManager::DecodeArchive(const std::vector<std::uint8_t> &data,
 
         const std::uint64_t pixelCount64 = static_cast<std::uint64_t>(widths[index]) * heights[index];
         if (pixelCount64 > MaximumArtTilePixels ||
+            /**
+             * @brief Handles max for this part of NeoBuild.
+             * @return The max value.
+             */
             pixelCount64 > std::numeric_limits<std::size_t>::max()) return false;
         const std::size_t pixelCount = static_cast<std::size_t>(pixelCount64);
         if (payloadOffset > data.size() || pixelCount > data.size() - payloadOffset) return false;
@@ -99,8 +145,20 @@ bool BuildArtManager::DecodeArchive(const std::vector<std::uint8_t> &data,
         tile.width = widths[index];
         tile.height = heights[index];
         tile.animation = animations[index];
+        /**
+         * @brief Handles assign for this part of NeoBuild.
+         * @return The assign value.
+         */
         tile.pixels.assign(data.begin() + static_cast<std::ptrdiff_t>(payloadOffset),
+                           /**
+                            * @brief Handles begin for this part of NeoBuild.
+                            * @return The begin value.
+                            */
                            data.begin() + static_cast<std::ptrdiff_t>(payloadOffset + pixelCount));
+        /**
+         * @brief Handles push_back for this part of NeoBuild.
+         * @return The push_back value.
+         */
         decodedTiles.push_back(std::move(tile));
 
         BuildArtTileInfo info;
@@ -110,6 +168,11 @@ bool BuildArtManager::DecodeArchive(const std::vector<std::uint8_t> &data,
         info.dataOffset = payloadOffset;
         info.archive = archiveIndex;
         info.valid = true;
+        /**
+         * @brief Handles push_back for this part of NeoBuild.
+         * @param info The info value used by this operation.
+         * @return The push_back value.
+         */
         decodedInfo.push_back(info);
 
         payloadOffset += pixelCount;
@@ -146,6 +209,10 @@ bool BuildArtManager::LoadArchive(const std::filesystem::path &archivePath,
 bool BuildArtManager::LoadArchives(const std::filesystem::path &firstArchive)
 {
     if (!imports_ || !imports_->assets || !imports_->world) return false;
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     Clear();
 
     std::string stem = firstArchive.stem().string();
@@ -178,6 +245,10 @@ bool BuildArtManager::LoadArchives(const std::filesystem::path &firstArchive)
 
         if (!DecodeArchive(data, archiveIndex))
         {
+            /**
+             * @brief Handles clear for this part of NeoBuild.
+             * @return The clear value.
+             */
             Clear();
             return false;
         }
@@ -190,8 +261,16 @@ bool BuildArtManager::LoadArchives(const std::filesystem::path &firstArchive)
 void BuildArtManager::Clear() noexcept
 {
     if (!imports_ || !imports_->world) return;
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     imports_->world->artTiles.clear();
     imports_->world->artDataSize = 0;
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     imports_->world->tiles.clear();
     ++imports_->world->resourceRevision;
 }
@@ -227,6 +306,12 @@ std::size_t BuildArtManager::GetAnimatedTile(std::size_t tileIndex,
 {
     if (!imports_ || !imports_->world || tileIndex >= imports_->world->tiles.size()) return tileIndex;
     const std::int64_t animated = static_cast<std::int64_t>(tileIndex) +
+        /**
+         * @brief Returns the current animation offset.
+         * @param tileIndex Index of the ART tile.
+         * @param clock The clock value used by this operation.
+         * @return The get animation offset value.
+         */
         GetAnimationOffset(tileIndex, clock);
     if (animated < 0 || static_cast<std::uint64_t>(animated) >= BuildMaxTiles)
         return tileIndex;

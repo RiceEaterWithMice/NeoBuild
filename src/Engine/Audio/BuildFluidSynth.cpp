@@ -1,3 +1,7 @@
+/**
+ * @file BuildFluidSynth.cpp
+ * @brief Connects MIDI playback to the required FluidSynth library.
+ */
 #include "BuildFluidSynth.h"
 
 #include <fluidsynth.h>
@@ -21,6 +25,9 @@
 #endif
 
 #if defined(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
+/**
+ * @brief Stores or manages the build fluid synth data used by this part of the project.
+ */
 struct BuildFluidSynth::Api
 {
     void *library = nullptr;
@@ -46,9 +53,15 @@ struct BuildFluidSynth::Api
 };
 #endif
 
+/**
+ * @brief Groups the anonymous helpers used by this file.
+ */
 namespace
 {
 #if defined(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
+/**
+ * @brief Handles open fluid synth library for this part of NeoBuild.
+ */
 void *OpenFluidSynthLibrary()
 {
 #if defined(_WIN32)
@@ -81,6 +94,13 @@ void *OpenFluidSynthLibrary()
 }
 
 template <typename Function>
+/**
+ * @brief Handles resolve fluid synth symbol for this part of NeoBuild.
+ * @param library The library value used by this operation.
+ * @param name Name of the item to find.
+ * @param function The function value used by this operation.
+ * @return true when the operation succeeds; otherwise false.
+ */
 bool ResolveFluidSynthSymbol(void *library, const char *name, Function &function)
 {
 #if defined(_WIN32)
@@ -97,6 +117,10 @@ bool ResolveFluidSynthSymbol(void *library, const char *name, Function &function
 }
 
 #if defined(BUILD_ENGINE_FLUIDSYNTH_DYNAMIC)
+/**
+ * @brief Returns the current api.
+ * @return Pointer to the requested object, or nullptr when unavailable.
+ */
 BuildFluidSynth::Api *BuildFluidSynth::GetApi()
 {
     static Api api = []()
@@ -130,18 +154,34 @@ BuildFluidSynth::Api *BuildFluidSynth::GetApi()
 }
 #endif
 
+/**
+ * @brief Handles ~build fluid synth for this part of NeoBuild.
+ * @return The ~build fluid synth value.
+ */
 BuildFluidSynth::~BuildFluidSynth()
 {
+    /**
+     * @brief Handles close for this part of NeoBuild.
+     * @return The close value.
+     */
     Close();
 }
 
 bool BuildFluidSynth::Open(std::uint32_t sampleRate, std::string *error)
 {
+    /**
+     * @brief Handles close for this part of NeoBuild.
+     * @return The close value.
+     */
     Close();
     if (error) error->clear();
     const auto fail = [&](const char *message)
     {
         if (error) *error = message;
+        /**
+         * @brief Handles close for this part of NeoBuild.
+         * @return The close value.
+         */
         Close();
         return false;
     };
@@ -159,6 +199,12 @@ bool BuildFluidSynth::Open(std::uint32_t sampleRate, std::string *error)
         return fail("FluidSynth rejected the requested polyphony");
     synth_ = FLUIDSYNTH_CALL(new_fluid_synth, settings);
     if (!synth_) return fail("FluidSynth could not create the synthesizer");
+    /**
+     * @brief Handles fluidsynth_call for this part of NeoBuild.
+     * @param fluid_synth_set_gain The fluid_synth_set_gain value used by this operation.
+     * @param f The f value used by this operation.
+     * @return The fluidsynth_call value.
+     */
     FLUIDSYNTH_CALL(fluid_synth_set_gain, static_cast<fluid_synth_t *>(synth_), 0.7f);
     return true;
 }
@@ -182,6 +228,13 @@ bool BuildFluidSynth::LoadSoundFont(const std::string &soundFontPath, std::strin
     {
         if (FLUIDSYNTH_CALL(fluid_synth_sfunload, synth, soundFontId_, 1) < 0)
         {
+            /**
+             * @brief Handles fluidsynth_call for this part of NeoBuild.
+             * @param fluid_synth_sfunload The fluid_synth_sfunload value used by this operation.
+             * @param synth The synth value used by this operation.
+             * @param newSoundFont The new sound font value used by this operation.
+             * @return The fluidsynth_call value.
+             */
             FLUIDSYNTH_CALL(fluid_synth_sfunload, synth, newSoundFont, 1);
             if (error) *error = "FluidSynth could not unload the previous sound font";
             return false;
@@ -195,7 +248,18 @@ void BuildFluidSynth::UnloadSoundFont() noexcept
 {
     if (!synth_ || soundFontId_ < 0) return;
     auto *synth = static_cast<fluid_synth_t *>(synth_);
+    /**
+     * @brief Handles all sounds off for this part of NeoBuild.
+     * @return The all sounds off value.
+     */
     AllSoundsOff();
+    /**
+     * @brief Handles fluidsynth_call for this part of NeoBuild.
+     * @param fluid_synth_sfunload The fluid_synth_sfunload value used by this operation.
+     * @param synth The synth value used by this operation.
+     * @param soundFontId_ The sound font id_ value used by this operation.
+     * @return The fluidsynth_call value.
+     */
     FLUIDSYNTH_CALL(fluid_synth_sfunload, synth, soundFontId_, 1);
     soundFontId_ = -1;
 }
@@ -204,15 +268,37 @@ void BuildFluidSynth::Close() noexcept
 {
     if (synth_)
     {
+        /**
+         * @brief Handles unload sound font for this part of NeoBuild.
+         * @return The unload sound font value.
+         */
         UnloadSoundFont();
+        /**
+         * @brief Handles fluidsynth_call for this part of NeoBuild.
+         * @param delete_fluid_synth The delete_fluid_synth value used by this operation.
+         * @return The fluidsynth_call value.
+         */
         FLUIDSYNTH_CALL(delete_fluid_synth, static_cast<fluid_synth_t *>(synth_));
     }
     if (settings_)
+        /**
+         * @brief Handles fluidsynth_call for this part of NeoBuild.
+         * @param delete_fluid_settings The delete_fluid_settings value used by this operation.
+         * @return The fluidsynth_call value.
+         */
         FLUIDSYNTH_CALL(delete_fluid_settings, static_cast<fluid_settings_t *>(settings_));
     synth_ = nullptr;
     settings_ = nullptr;
     soundFontId_ = -1;
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     left_.clear();
+    /**
+     * @brief Handles clear for this part of NeoBuild.
+     * @return The clear value.
+     */
     right_.clear();
 }
 
@@ -221,6 +307,15 @@ void BuildFluidSynth::NoteOn(std::uint8_t channel, std::uint8_t note, std::uint8
     if (!synth_) return;
     auto *synth = static_cast<fluid_synth_t *>(synth_);
     if (velocity == 0) FLUIDSYNTH_CALL(fluid_synth_noteoff, synth, channel, note);
+    /**
+     * @brief Handles fluidsynth_call for this part of NeoBuild.
+     * @param fluid_synth_noteon The fluid_synth_noteon value used by this operation.
+     * @param synth The synth value used by this operation.
+     * @param channel The channel value used by this operation.
+     * @param note The note value used by this operation.
+     * @param velocity The velocity value used by this operation.
+     * @return The fluidsynth_call value.
+     */
     else FLUIDSYNTH_CALL(fluid_synth_noteon, synth, channel, note, velocity);
 }
 void BuildFluidSynth::NoteOff(std::uint8_t channel, std::uint8_t note)
@@ -245,6 +340,13 @@ void BuildFluidSynth::AllNotesOff()
     if (!synth_) return;
     auto *synth = static_cast<fluid_synth_t *>(synth_);
     for (int channel = 0; channel < 16; ++channel)
+        /**
+         * @brief Handles fluidsynth_call for this part of NeoBuild.
+         * @param fluid_synth_all_notes_off The fluid_synth_all_notes_off value used by this operation.
+         * @param synth The synth value used by this operation.
+         * @param channel The channel value used by this operation.
+         * @return The fluidsynth_call value.
+         */
         FLUIDSYNTH_CALL(fluid_synth_all_notes_off, synth, channel);
 }
 void BuildFluidSynth::AllSoundsOff()
@@ -252,6 +354,13 @@ void BuildFluidSynth::AllSoundsOff()
     if (!synth_) return;
     auto *synth = static_cast<fluid_synth_t *>(synth_);
     for (int channel = 0; channel < 16; ++channel)
+        /**
+         * @brief Handles fluidsynth_call for this part of NeoBuild.
+         * @param fluid_synth_all_sounds_off The fluid_synth_all_sounds_off value used by this operation.
+         * @param synth The synth value used by this operation.
+         * @param channel The channel value used by this operation.
+         * @return The fluidsynth_call value.
+         */
         FLUIDSYNTH_CALL(fluid_synth_all_sounds_off, synth, channel);
 }
 void BuildFluidSynth::Reset()
@@ -265,11 +374,25 @@ void BuildFluidSynth::Render(float *interleavedStereo, std::uint32_t frames, flo
         return;
     if (left_.size() < frames)
     {
+        /**
+         * @brief Handles resize for this part of NeoBuild.
+         * @param frames The frames value used by this operation.
+         * @return The resize value.
+         */
         left_.resize(frames);
+        /**
+         * @brief Handles resize for this part of NeoBuild.
+         * @param frames The frames value used by this operation.
+         * @return The resize value.
+         */
         right_.resize(frames);
     }
     const int rendered = FLUIDSYNTH_CALL(fluid_synth_write_float, static_cast<fluid_synth_t *>(synth_),
                                          static_cast<int>(frames), left_.data(), 0, 1,
+                                         /**
+                                          * @brief Handles data for this part of NeoBuild.
+                                          * @return The data value.
+                                          */
                                          right_.data(), 0, 1);
     if (rendered < 0) return;
     for (std::uint32_t i = 0; i < frames; ++i)
