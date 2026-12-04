@@ -15,7 +15,8 @@ INPUT = \
     "@NEOBUILD_SOURCE_ROOT@/Editor" \
     "@NEOBUILD_SOURCE_ROOT@/Games" \
     "@NEOBUILD_SOURCE_ROOT@/Examples" \
-    "@NEOBUILD_SOURCE_ROOT@/Tests"
+    "@NEOBUILD_SOURCE_ROOT@/Tests" \
+    "@NEOBUILD_SOURCE_ROOT@/TODO"
 
 FILE_PATTERNS            = *.h *.hpp *.hh *.hxx *.c *.cc *.cpp *.cxx *.md *.dox
 RECURSIVE                = YES
