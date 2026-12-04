@@ -1196,12 +1196,12 @@ void EditorUi::DrawDataPrompt()
 {
     if (openDataPopup_)
     {
-        ImGui::OpenPopup("Select game data");
+        ImGui::OpenPopup("Select game folder");
         openDataPopup_ = false;
     }
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     bool open = true;
-    if (!ImGui::BeginPopupModal("Select game data", &open, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    if (!ImGui::BeginPopupModal("Select game folder", &open, ImGuiWindowFlags_AlwaysAutoResize)) return;
 
     if (dataCandidates_.empty())
     {
@@ -1243,7 +1243,7 @@ void EditorUi::DrawDataPrompt()
         std::string error;
         if (dataLoader_ && dataLoader_(candidate, &error))
         {
-            Post("Game data: " + candidate.directory.string() + " (" + candidate.label + ")");
+            Post("Game folder: " + candidate.directory.string() + " (" + candidate.label + ")");
             SetStartDirectory(candidate.directory);
             // Thumbnails already queued for this frame still use the old textures.
             clearTexturesNextFrame_ = true;

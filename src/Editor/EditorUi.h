@@ -174,6 +174,7 @@ private:
     std::vector<EditorDataCandidate> dataCandidates_;
     bool openDataPopup_ = false;
     bool openGameFolderPopup_ = false;
+    std::array<char, 1024> gameFolderPathBuffer_{};
     bool clearTexturesNextFrame_ = false;
 
     std::vector<std::string> messages_;

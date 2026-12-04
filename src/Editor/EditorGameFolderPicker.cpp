@@ -11,6 +11,9 @@ void EditorUi::DrawGameFolderPicker()
 {
     if (openGameFolderPopup_)
     {
+        const std::string currentPath = dialogDirectory_.string();
+        std::snprintf(gameFolderPathBuffer_.data(), gameFolderPathBuffer_.size(),
+            "%s", currentPath.c_str());
         ImGui::OpenPopup("Browse game folder");
         openGameFolderPopup_ = false;
     }
@@ -23,26 +26,35 @@ void EditorUi::DrawGameFolderPicker()
         return;
 
     ImGui::TextUnformatted("Choose a folder with TILES000.ART or a GRP archive.");
-    char pathBuffer[1024];
-    std::snprintf(pathBuffer, sizeof pathBuffer, "%s", dialogDirectory_.string().c_str());
-    if (ImGui::SetNextItemWidth(-1.0f), ImGui::InputText("Folder path", pathBuffer,
-        sizeof pathBuffer, ImGuiInputTextFlags_EnterReturnsTrue))
+    const auto updatePath = [this]()
     {
-        const fs::path entered = fs::u8path(pathBuffer);
+        const std::string currentPath = dialogDirectory_.string();
+        std::snprintf(gameFolderPathBuffer_.data(), gameFolderPathBuffer_.size(),
+            "%s", currentPath.c_str());
+    };
+    ImGui::SetNextItemWidth(-1.0f);
+    if (ImGui::InputText("Folder path", gameFolderPathBuffer_.data(),
+        gameFolderPathBuffer_.size(), ImGuiInputTextFlags_EnterReturnsTrue))
+    {
+        const fs::path entered = fs::u8path(gameFolderPathBuffer_.data());
         std::error_code pathError;
         if (fs::is_directory(entered, pathError))
+        {
             dialogDirectory_ = entered;
-        else
+            updatePath();
+        } else
             Post("Not a folder: " + entered.string());
     }
 
     if (ImGui::Button("Go"))
     {
-        const fs::path entered = fs::u8path(pathBuffer);
+        const fs::path entered = fs::u8path(gameFolderPathBuffer_.data());
         std::error_code pathError;
         if (fs::is_directory(entered, pathError))
+        {
             dialogDirectory_ = entered;
-        else
+            updatePath();
+        } else
             Post("Not a folder: " + entered.string());
     }
     ImGui::SameLine();
@@ -50,7 +62,10 @@ void EditorUi::DrawGameFolderPicker()
     {
         const fs::path parent = dialogDirectory_.parent_path();
         if (!parent.empty() && parent != dialogDirectory_)
+        {
             dialogDirectory_ = parent;
+            updatePath();
+        }
     }
     ImGui::SameLine();
     if (ImGui::Button("Home"))
@@ -61,6 +76,7 @@ void EditorUi::DrawGameFolderPicker()
         else if (const char *profile = std::getenv("USERPROFILE"))
             dialogDirectory_ = fs::u8path(profile);
 #endif
+        updatePath();
     }
 
     std::vector<fs::path> directories;
@@ -81,7 +97,10 @@ void EditorUi::DrawGameFolderPicker()
     {
         const std::string label = "[" + directory.filename().string() + "]";
         if (ImGui::Selectable(label.c_str(), false))
+        {
             dialogDirectory_ = directory;
+            updatePath();
+        }
     }
     ImGui::EndChild();
 
