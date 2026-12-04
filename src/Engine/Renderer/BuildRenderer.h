@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <vector>
 
+class BuildWorld;
+
 class BUILD_ENGINE_API BuildRenderer : public BuildModule
 {
 public:
@@ -27,4 +29,13 @@ public:
         (void)pixels;
         return false;
     }
+};
+
+// Optional renderer capability for editor views that must draw the complete map.
+// Gameplay renderers keep their normal portal-visibility behavior.
+class BUILD_ENGINE_API BuildEditorRenderer
+{
+public:
+    virtual ~BuildEditorRenderer() = default;
+    virtual bool RenderEditorWorld(const BuildWorld &world) = 0;
 };

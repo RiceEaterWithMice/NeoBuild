@@ -228,6 +228,31 @@ bool BuildPortalVisibility::ProjectPortal(
     return true;
 }
 
+bool BuildPortalVisibility::ScanAll(const BuildViewport &viewport)
+{
+    if (!imports_ || !imports_->world || viewport.width == 0 || viewport.height == 0)
+        return false;
+
+    scannedWidth_ = viewport.width;
+    scannedHeight_ = viewport.height;
+    const BuildPortalScissor fullViewport{
+        0, 0, static_cast<std::int32_t>(viewport.width),
+        static_cast<std::int32_t>(viewport.height)
+    };
+    sectorStates_.resize(imports_->world->sectors.size());
+    scissorRectangles_.resize(imports_->world->sectors.size());
+    for (std::size_t index = 0; index < sectorStates_.size(); ++index)
+    {
+        BuildPortalSectorState &state = sectorStates_[index];
+        state.visible = true;
+        state.columns.clear();
+        std::vector<BuildPortalScissor> &rectangles = scissorRectangles_[index];
+        rectangles.clear();
+        rectangles.push_back(fullViewport);
+    }
+    return true;
+}
+
 bool BuildPortalVisibility::Scan(const BuildCamera &camera, const BuildViewport &viewport)
 {
     if (!imports_ || !imports_->world || !imports_->geometry ||

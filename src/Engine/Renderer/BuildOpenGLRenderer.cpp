@@ -1502,12 +1502,13 @@ bool BuildOpenGLRenderer::ConfigureMirrorClipPlane(const BuildWorld &world,
 }
 
 bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera &camera,
-                                      bool reflected, std::int32_t mirrorWall)
+                                      bool reflected, std::int32_t mirrorWall,
+                                      bool allSectorsVisible)
 {
     const BuildViewport fullViewport = viewport_;
     const std::int32_t fullOffsetX = viewportOffsetX_;
     const std::int32_t fullOffsetY = viewportOffsetY_;
-    const double screenScale = 0.55 + 0.45 *
+    const double screenScale = allSectorsVisible ? 1.0 : 0.55 + 0.45 *
         (static_cast<double>(std::min<std::uint8_t>(world.screenSize, 64)) / 64.0);
     const std::uint32_t renderWidth = std::max(1u, static_cast<std::uint32_t>(
         std::lround(static_cast<double>(fullViewport.width) * screenScale)));
@@ -1565,7 +1566,10 @@ bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera
         return false;
     }
 
-    if (!imports_->portalVisibility->Scan(camera, viewport_))
+    const bool visibilityReady = allSectorsVisible
+        ? imports_->portalVisibility->ScanAll(viewport_)
+        : imports_->portalVisibility->Scan(camera, viewport_);
+    if (!visibilityReady)
     {
         gl_->Disable(BGL_CLIP_PLANE0);
         reflectedView_ = false;
@@ -1862,6 +1866,15 @@ bool BuildOpenGLRenderer::RenderWorld(const BuildWorld &world)
     }
 
     return gl_->GetError() == GL_NO_ERROR;
+}
+
+bool BuildOpenGLRenderer::RenderEditorWorld(const BuildWorld &world)
+{
+    if (!frameActive_ || !imports_ || !imports_->geometry || !imports_->portalVisibility)
+        return false;
+
+    // Editor views draw every sector. This flag keeps mirror walls on their map textures.
+    return RenderScene(world, world.camera, true, -1, true);
 }
 
 bool BuildOpenGLRenderer::RenderOverlays(
