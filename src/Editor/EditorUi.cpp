@@ -365,7 +365,14 @@ void EditorUi::DrawMenuBar()
         ImGui::MenuItem("Tiles", nullptr, &showTiles_);
         ImGui::MenuItem("Output", nullptr, &showOutput_);
         ImGui::Separator();
-        if (ImGui::MenuItem("Fit map to window", "F")) fitRequested_ = true;
+        if (ImGui::MenuItem("Fit map to window", "F"))
+        {
+            if (threeDMode_)
+            {
+                threeDViewInitialized_ = false;
+                InitializeThreeDView();
+            } else fitRequested_ = true;
+        }
         if (ImGui::MenuItem("Reset view"))
         {
             centerX_ = centerY_ = 0.0;
@@ -497,6 +504,16 @@ void EditorUi::DrawViewport()
         drawList->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), true);
         if (threeDMode_)
         {
+            const double aspect = static_cast<double>(size.x) / size.y;
+            if (std::fabs(aspect - threeDViewAspect_) > 0.001)
+            {
+                const double tanVertical =
+                    std::tan(editorCamera3D_.fieldOfView * 3.14159265358979323846 / 360.0) / aspect;
+                const double pitch = -25.0 * 3.14159265358979323846 / 180.0;
+                editorCamera3D_.horizon = std::clamp(static_cast<std::int32_t>(std::lround(
+                    50.0 * (1.0 + std::tan(pitch) / tanVertical))), 0, 200);
+                threeDViewAspect_ = aspect;
+            }
             DrawThreeDGrid(drawList, origin, size);
             HandleThreeDViewportInput(origin, size, hovered);
         } else
@@ -506,15 +523,16 @@ void EditorUi::DrawViewport()
         }
         drawList->PopClipRect();
 
-        char status[280];
+        char status[360];
         if (threeDMode_)
         {
             std::snprintf(status, sizeof status,
-                "3D  x %d  y %d  z %d  angle %d  | free camera  | clip %.3f..%.1f  | WASD fly, right-drag look, Q/E height",
+                "3D  x %d  y %d  z %d  angle %d  | sectors %zu walls %zu sprites %zu  | clip %.3f..%.1f",
                 static_cast<int>(std::lround(editorCamera3D_.position.x)),
                 static_cast<int>(std::lround(editorCamera3D_.position.y)),
                 static_cast<int>(std::lround(editorCamera3D_.position.z)),
                 editorCamera3D_.angle,
+                doc_.World().sectors.size(), doc_.World().walls.size(), doc_.World().sprites.size(),
                 editorCamera3D_.nearClipPlane, editorCamera3D_.farClipPlane);
             drawList->AddText(ImVec2(origin.x + 8.0f,
                 origin.y + size.y - ImGui::GetTextLineHeight() - 6.0f),

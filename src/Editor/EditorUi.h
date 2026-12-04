@@ -149,9 +149,13 @@ private:
 
     bool threeDMode_ = false;
     bool threeDViewInitialized_ = false;
-    bool threeDViewNeedsAspect_ = false;
     BuildCamera editorCamera3D_{};
     double threeDGridZ_ = 0.0;
+    double threeDGridMinimumX_ = 0.0;
+    double threeDGridMaximumX_ = 0.0;
+    double threeDGridMinimumY_ = 0.0;
+    double threeDGridMaximumY_ = 0.0;
+    double threeDViewAspect_ = 0.0;
     std::array<float, 4> threeDViewportBounds_{ 0.0f, 0.0f, 0.0f, 0.0f };
     int threeDGizmoOperation_ = 0;
     bool gizmoEditStarted_ = false;
