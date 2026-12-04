@@ -3,6 +3,7 @@
 #include <Assets/BuildMapManager.h>
 #include <Resources/BuildLzwCompression.h>
 #include <Resources/BuildAnmAnimation.h>
+#include <Systems/BuildAnmPlayer.h>
 #include <Resources/BuildVoxel.h>
 #include <Core/BuildMirrorSystem.h>
 #include <Geometry/BuildPortalVisibility.h>
@@ -66,6 +67,8 @@ static void TestEngineOwnershipAndGeometry(BuildEngine &engine)
     assert(exports.input != nullptr);
     assert(exports.console != nullptr);
     assert(exports.debugOverlay != nullptr);
+    assert(exports.animations != nullptr);
+    assert(imports.animations == exports.animations);
     assert(exports.audio != nullptr);
 
     BuildWorld &world = engine.GetWorld();
@@ -159,14 +162,10 @@ static void TestGroupArchives(BuildEngine &engine, const std::filesystem::path &
     assert((data == std::vector<std::uint8_t>{ 20, 21, 22 }));
 }
 
-static void TestAnmAnimation()
+static std::vector<std::uint8_t> MakeSyntheticAnmFixture()
 {
-    constexpr std::size_t HeaderSize = 128;
-    constexpr std::size_t CycleBlockSize = 128;
-    constexpr std::size_t PaletteOffset = HeaderSize + CycleBlockSize;
     constexpr std::size_t DescriptorOffset = 1280;
     constexpr std::size_t PageOffset = 0x0b00;
-
     const auto makeRecord = [](const std::vector<std::uint8_t> &runSkipDump)
     {
         std::vector<std::uint8_t> record = { 0x42, 0, 1, 0 };
@@ -183,6 +182,11 @@ static void TestAnmAnimation()
     };
     const std::vector<std::uint8_t> secondFrame = {
         0x81, 1, 2,
+        0x80, 0x02, 0x00,             // Long skip, kind zero.
+        0x80, 0x01, 0x40,             // Long skip, kind one.
+        0x80, 0x02, 0x80, 3, 4,       // Long dump.
+        0x80, 0x02, 0xc0, 5,          // Long run.
+        0, 0, 9,                      // Zero-length short run.
         0x80, 0, 0
     };
     const std::vector<std::uint8_t> loopDelta = {
@@ -192,14 +196,13 @@ static void TestAnmAnimation()
     const std::vector<std::vector<std::uint8_t>> records = {
         makeRecord(firstFrame),
         makeRecord(secondFrame),
-        {}, // A zero-byte record repeats the preceding image.
+        {},
         makeRecord(loopDelta)
     };
 
     std::size_t recordBytes = 0;
     for (const auto &record : records) recordBytes += record.size();
     std::vector<std::uint8_t> anm(PageOffset + 8u + records.size() * 2u + recordBytes, 0);
-
     const auto writeU16 = [&anm](std::size_t offset, std::uint16_t value)
     {
         anm[offset] = static_cast<std::uint8_t>(value & 0xffu);
@@ -220,28 +223,24 @@ static void TestAnmAnimation()
     std::copy_n("ANIM", 4, anm.begin() + 16);
     writeU16(20, 320);
     writeU16(22, 200);
-    anm[24] = 0;
-    anm[25] = 0;
-    anm[26] = 1; // The final record is a valid loop delta.
+    anm[26] = 1;
     anm[27] = 1;
-    anm[28] = 0;
     anm[29] = 1;
-    anm[30] = 0;
     anm[31] = 1;
     writeU32(64, static_cast<std::uint32_t>(records.size()));
     writeU16(68, 18);
 
     // Palette entries are B,G,R,pad. The decoder exports six-bit RGB values.
-    anm[PaletteOffset + 4] = 120;
-    anm[PaletteOffset + 5] = 80;
-    anm[PaletteOffset + 6] = 40;
-    anm[PaletteOffset + 7] = 255;
+    anm[256 + 4] = 120;
+    anm[256 + 5] = 80;
+    anm[256 + 6] = 40;
+    anm[256 + 7] = 255;
 
     writeU16(DescriptorOffset, 0);
     writeU16(DescriptorOffset + 2, static_cast<std::uint16_t>(records.size()));
     writeU16(DescriptorOffset + 4, static_cast<std::uint16_t>(recordBytes));
 
-    // The descriptor table is authoritative; this copied page header is deliberately stale.
+    // The table values are authoritative; this copied page header is deliberately stale.
     writeU16(PageOffset, 77);
     writeU16(PageOffset + 2, 99);
     writeU16(PageOffset + 4, 123);
@@ -254,7 +253,12 @@ static void TestAnmAnimation()
                   anm.begin() + static_cast<std::ptrdiff_t>(dataOffset));
         dataOffset += records[index].size();
     }
+    return anm;
+}
 
+static void TestAnmAnimation()
+{
+    const std::vector<std::uint8_t> anm = MakeSyntheticAnmFixture();
     BuildAnmAnimation decoder;
     std::string error;
     assert(decoder.Load(anm, &error));
@@ -276,13 +280,14 @@ static void TestAnmAnimation()
 
     assert(decoder.DecodeFrame(1, pixels, &error));
     assert(pixels[0] == 1 && pixels[1] == 2);
-    assert(std::all_of(pixels.begin() + 2, pixels.end(),
+    assert(std::all_of(pixels.begin() + 2, pixels.begin() + 16389,
                        [](std::uint8_t pixel) { return pixel == 1; }));
+    assert(pixels[16389] == 3 && pixels[16390] == 4);
+    assert(pixels[16391] == 5 && pixels[16392] == 5);
 
     assert(decoder.DecodeFrame(2, pixels, &error));
-    assert(pixels[0] == 1 && pixels[1] == 2); // Held frame.
+    assert(pixels[0] == 1 && pixels[1] == 2); // Empty record holds the previous image.
 
-    // Applying the final loop delta restores the first frame exactly.
     assert(decoder.DecodeFrame(3, pixels, &error));
     assert(std::all_of(pixels.begin(), pixels.end(),
                        [](std::uint8_t pixel) { return pixel == 1; }));
@@ -297,6 +302,126 @@ static void TestAnmAnimation()
     BuildAnmAnimation invalid;
     assert(!invalid.Load(truncated, &error));
     assert(!invalid.IsLoaded());
+
+    std::vector<std::uint8_t> brokenPage = anm;
+    brokenPage[1280 + 4]--;
+    assert(!invalid.Load(brokenPage, &error));
+
+    // A page record may be split between physical pages. The descriptor flags
+    // and logical base record join the two byte ranges before decoding.
+    const std::vector<std::uint8_t> frame = {
+        0x42, 0, 1, 0,
+        0x80, 0xff, 0xff, 1,
+        0x80, 0xff, 0xff, 1,
+        0x80, 0xff, 0xff, 1,
+        0x80, 0x03, 0xfa, 1,
+        0x80, 0, 0
+    };
+    const std::size_t split = 5;
+    const std::size_t secondPage = 0x0b00 + 0x10000;
+    std::vector<std::uint8_t> continued(secondPage + 8u + 4u + frame.size() - split, 0);
+    std::copy_n("LPF ", 4, continued.begin());
+    const auto put16 = [&continued](std::size_t offset, std::uint16_t value)
+    {
+        continued[offset] = static_cast<std::uint8_t>(value & 0xffu);
+        continued[offset + 1] = static_cast<std::uint8_t>(value >> 8);
+    };
+    const auto put32 = [&continued](std::size_t offset, std::uint32_t value)
+    {
+        for (unsigned int shift = 0; shift < 32; shift += 8)
+            continued[offset + shift / 8] = static_cast<std::uint8_t>((value >> shift) & 0xffu);
+    };
+    put16(4, 256);
+    put16(6, 2);
+    put32(8, 2);
+    put16(12, 256);
+    put16(14, 1280);
+    std::copy_n("ANIM", 4, continued.begin() + 16);
+    put16(20, 320);
+    put16(22, 200);
+    continued[29] = 1;
+    continued[31] = 1;
+    put32(64, 2);
+    put16(68, 18);
+    put16(1280, 0);
+    put16(1280 + 2, static_cast<std::uint16_t>(0x4001));
+    put16(1280 + 4, static_cast<std::uint16_t>(split));
+    put16(1280 + 6, 0);
+    put16(1280 + 8, static_cast<std::uint16_t>(0x8002));
+    put16(1280 + 10, static_cast<std::uint16_t>(frame.size() - split));
+    put16(0x0b00 + 8, static_cast<std::uint16_t>(split));
+    std::copy(frame.begin(), frame.begin() + static_cast<std::ptrdiff_t>(split),
+              continued.begin() + static_cast<std::ptrdiff_t>(0x0b00 + 10));
+    put16(secondPage + 8, static_cast<std::uint16_t>(frame.size() - split));
+    put16(secondPage + 10, 0);
+    std::copy(frame.begin() + static_cast<std::ptrdiff_t>(split), frame.end(),
+              continued.begin() + static_cast<std::ptrdiff_t>(secondPage + 12));
+    assert(decoder.Load(continued, &error));
+    assert(decoder.DecodeFrame(0, pixels, &error));
+    assert(std::all_of(pixels.begin(), pixels.end(),
+                       [](std::uint8_t pixel) { return pixel == 1; }));
+    assert(decoder.DecodeFrame(1, pixels, &error));
+    assert(std::all_of(pixels.begin(), pixels.end(),
+                       [](std::uint8_t pixel) { return pixel == 1; }));
+}
+
+static void TestAnmPlayer(BuildEngine &engine, const std::filesystem::path &directory)
+{
+    const std::vector<std::uint8_t> anm = MakeSyntheticAnmFixture();
+    std::vector<std::uint8_t> archive;
+    const char signature[] = "KenSilverman";
+    archive.insert(archive.end(), signature, signature + 12);
+    AppendU32(archive, 1);
+    const char filename[12] = {
+        'L', 'O', 'G', 'O', '.', 'A', 'N', 'M', 0, 0, 0, 0
+    };
+    archive.insert(archive.end(), filename, filename + 12);
+    AppendU32(archive, static_cast<std::uint32_t>(anm.size()));
+    archive.insert(archive.end(), anm.begin(), anm.end());
+
+    const std::filesystem::path groupPath = directory / "anm-smoke.grp";
+    std::ofstream group(groupPath, std::ios::binary | std::ios::trunc);
+    group.write(reinterpret_cast<const char *>(archive.data()),
+                static_cast<std::streamsize>(archive.size()));
+    assert(group.good());
+    group.close();
+
+    BuildFileSystem *fileSystem = engine.GetExports().fileSystem;
+    BuildAnmPlayer *player = engine.GetExports().animations;
+    BuildViewSystem *view = engine.GetExports().view;
+    assert(fileSystem && player && view);
+    assert(fileSystem->MountGroupArchive(groupPath));
+    assert(view->SetViewport(640, 480));
+
+    std::string error;
+    assert(player->PlayResource("LOGO.ANM", &error));
+    assert(error.empty());
+    assert(player->IsPlaying());
+    assert(player->GetCurrentFrame() == 0);
+    assert(player->GetPlaybackFrameCount() == 3);
+    assert(player->Render());
+    assert(view->GetPendingOverlayCount() == 1);
+    view->ClearOverlay();
+
+    player->Update(1.0 / 18.0 + 0.001);
+    assert(player->GetCurrentFrame() == 1);
+    assert(player->Render());
+    assert(view->GetPendingOverlayCount() == 1);
+    view->ClearOverlay();
+
+    player->Update(0.25);
+    assert(player->GetState() == BuildAnmPlayer::State::Finished);
+    assert(!player->Render());
+
+    assert(player->PlayResource("LOGO.ANM", &error));
+    player->Skip();
+    assert(player->GetState() == BuildAnmPlayer::State::Skipped);
+
+    assert(!player->PlayResource("MISSING.ANM", &error));
+    assert(player->GetState() == BuildAnmPlayer::State::Failed);
+    assert(!error.empty());
+    player->Stop();
+    assert(player->GetState() == BuildAnmPlayer::State::Stopped);
 }
 
 static void TestLzwBlocksAndRecordStreams()
@@ -1468,6 +1593,7 @@ int main()
     TestCaseInsensitiveLookup(*first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
     TestLzwBlocksAndRecordStreams();
     TestAnmAnimation();
+    TestAnmPlayer(*first, std::filesystem::temp_directory_path() / "build_engine_v2_tests");
     TestGeometryUtilities();
     TestGameManifest(std::filesystem::temp_directory_path() / "build_engine_game_manifest_tests");
 

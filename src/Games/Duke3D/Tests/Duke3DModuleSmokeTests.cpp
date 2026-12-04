@@ -159,13 +159,20 @@ bool WriteLogoAnmFixture(const std::filesystem::path &path)
     constexpr std::size_t PageOffset = 0x0b00;
     constexpr std::size_t DescriptorOffset = 1280;
     const std::vector<std::uint8_t> firstFrame = {
-        0, 0, 0, 0, 0x80, 0x00, 0xc0, 1, 0x80, 0, 0
+        0x42, 0, 1, 0,
+        0x80, 0xff, 0xff, 1,
+        0x80, 0xff, 0xff, 1,
+        0x80, 0xff, 0xff, 1,
+        0x80, 0x03, 0xfa, 1,
+        0x80, 0, 0
     };
     const std::vector<std::uint8_t> secondFrame = {
-        0, 0, 0, 0, 1, 2, 0x80, 0, 0
+        0x42, 0, 1, 0,
+        0x81, 1, 2,
+        0x80, 0, 0
     };
-    std::vector<std::uint8_t> bytes(
-        PageOffset + 8u + 4u + firstFrame.size() + secondFrame.size(), 0);
+    const std::size_t recordBytes = firstFrame.size() + secondFrame.size();
+    std::vector<std::uint8_t> bytes(PageOffset + 8u + 4u + recordBytes, 0);
     const auto writeU16 = [&bytes](std::size_t offset, std::uint16_t value)
     {
         bytes[offset] = static_cast<std::uint8_t>(value & 0xffu);
@@ -197,12 +204,11 @@ bool WriteLogoAnmFixture(const std::filesystem::path &path)
 
     writeU16(DescriptorOffset, 0);
     writeU16(DescriptorOffset + 2, 2);
-    writeU16(DescriptorOffset + 4,
-        static_cast<std::uint16_t>(firstFrame.size() + secondFrame.size()));
-    writeU16(PageOffset, 0);
-    writeU16(PageOffset + 2, 2);
-    writeU16(PageOffset + 4,
-        static_cast<std::uint16_t>(firstFrame.size() + secondFrame.size()));
+    writeU16(DescriptorOffset + 4, static_cast<std::uint16_t>(recordBytes));
+    // The in-page descriptor copy is not authoritative and may be stale.
+    writeU16(PageOffset, 7);
+    writeU16(PageOffset + 2, 8);
+    writeU16(PageOffset + 4, 9);
     writeU16(PageOffset + 8, static_cast<std::uint16_t>(firstFrame.size()));
     writeU16(PageOffset + 10, static_cast<std::uint16_t>(secondFrame.size()));
     std::copy(firstFrame.begin(), firstFrame.end(),
