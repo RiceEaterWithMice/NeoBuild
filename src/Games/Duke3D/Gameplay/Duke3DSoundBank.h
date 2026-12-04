@@ -3,11 +3,16 @@
 #include <Audio/BuildAudio.h>
 #include <SDK/BuildGame.h>
 #include <Resources/BuildFileSystem.h>
+#include <Core/BuildWorld.h>
+#include <Geometry/BuildGeometry.h>
 
 #include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstdint>
+#include <cmath>
+#include <random>
+#include <unordered_set>
 #include <filesystem>
 #include <sstream>
 #include <string>
@@ -27,8 +32,10 @@ public:
             return false;
         }
 
+        imports_ = &imports;
         audio_ = imports.audio;
         fileSystem_ = imports.fileSystem;
+        LoadLegacySoundDefinitions();
 
         std::vector<std::uint8_t> data;
         const bool hasSoundManifest = ReadAsset("DUKE3D.SOUNDS", data);
@@ -51,7 +58,7 @@ public:
             return false;
         }
         LoadLegacyMenuSounds();
-        LoadLegacySoundNumbers();
+        ApplyLegacyAliasMetadata();
         if (error) error->clear();
         return true;
     }
@@ -62,9 +69,12 @@ public:
     struct NumberedSound
     {
         std::string path;
+        std::int32_t pitchMin = 0;
+        std::int32_t pitchMax = 0;
         std::int32_t priority = 0;
         std::int32_t flags = 0;
-        std::int32_t volume = 0;
+        std::int32_t volumeAdjustment = 0;
+        std::int32_t number = -1;
     };
 
     const NumberedSound *FindNumberedSound(std::int32_t number) const noexcept
@@ -73,34 +83,82 @@ public:
         return found == numbered_.end() ? nullptr : &found->second;
     }
 
-    // Plays a numbered sound, loading its asset on first use. Returns 0 when the
-    // sound is unknown, missing or no voice is free.
-    BuildVoiceHandle PlayNumbered(std::int32_t number, BuildVoiceParams params = {},
-                                   bool ambience = false)
+    // Returns the sound metadata joined from DEFS.CON and USER.CON.
+    const NumberedSound *FindAliasDefinition(const std::string &name) const noexcept
     {
-        if (!soundEnabled_ || (ambience && !ambienceEnabled_)) return 0;
-        const NumberedSound *definition = FindNumberedSound(number);
-        if (definition && (definition->flags & 4) != 0 && !voicesEnabled_) return 0;
-        if (definition && (definition->flags & 8) != 0 && parentalLock_) return 0;
+        const auto found = aliasDefinitions_.find(name);
+        return found == aliasDefinitions_.end() ? nullptr : &found->second;
+    }
 
+    // Plays a sound number after applying its original definesound settings.
+    BuildVoiceHandle PlayNumbered(std::int32_t number, BuildVoiceParams params = {},
+                                  bool ambience = false)
+    {
+        if (!audio_) return 0;
+        const NumberedSound *definition = FindNumberedSound(number);
+        if (!definition) return 0;
         const BuildSoundId sound = ResolveNumbered(number);
-        if (!audio_ || sound < 0) return 0;
-        const BuildVoiceHandle handle = audio_->Play(sound, params);
-        if (handle > 0 && ambience)
+        if (sound < 0) return 0;
+        return PlayDefinition(sound, number, {}, *definition, params,
+            nullptr, -1, 0.0, ambience, -1);
+    }
+
+    // Plays a numbered effect from a map object, using its position and marker radius.
+    BuildVoiceHandle PlayNumberedAt(std::int32_t number, const BuildVector3 &position,
+                                    std::int32_t sector, BuildVoiceParams params = {},
+                                    bool ambience = false, std::int32_t owner = -1,
+                                    double attenuationRadius = 0.0)
+    {
+        if (!audio_) return 0;
+        const NumberedSound *definition = FindNumberedSound(number);
+        if (!definition) return 0;
+        const BuildSoundId sound = ResolveNumbered(number);
+        if (sound < 0) return 0;
+        return PlayDefinition(sound, number, {}, *definition, params,
+            &position, sector, attenuationRadius, ambience, owner);
+    }
+
+    // Plays an alias at a world position. The source sector is used for sound occlusion.
+    BuildVoiceHandle PlayAt(const std::string &name, const BuildVector3 &position,
+                            std::int32_t sector, BuildVoiceParams params = {},
+                            std::int32_t owner = -1)
+    {
+        if (!audio_ || !soundEnabled_) return 0;
+        const auto found = sounds_.find(name);
+        if (found == sounds_.end()) return 0;
+        const auto metadata = aliasDefinitions_.find(name);
+        const NumberedSound definition = metadata == aliasDefinitions_.end()
+            ? NumberedSound{} : metadata->second;
+        return PlayDefinition(found->second, definition.number, name, definition,
+            params, &position, sector, 0.0, false, owner);
+    }
+
+    // Updates the panning of an active positional sound as the listener moves.
+    bool UpdateVoicePosition(BuildVoiceHandle handle, const BuildVector3 &position,
+                             std::int32_t sector, double attenuationRadius = 0.0)
+    {
+        if (!audio_) return false;
+        PruneVoices();
+        for (ActiveVoice &voice : activeVoices_)
         {
-            ambienceVoices_.erase(std::remove_if(ambienceVoices_.begin(),
-                ambienceVoices_.end(), [this](BuildVoiceHandle active)
-                {
-                    return !audio_->IsActive(active);
-                }), ambienceVoices_.end());
-            ambienceVoices_.push_back(handle);
+            if (voice.handle != handle) continue;
+            if (!voice.positional) return false;
+            BuildVoiceParams spatial;
+            if (!PrepareSpatialParams(voice.definition, voice.number, voice.alias,
+                    position, sector, attenuationRadius, voice.ambience, spatial))
+                return false;
+            voice.position = position;
+            voice.sector = sector;
+            voice.attenuationRadius = attenuationRadius;
+            return audio_->SetPan(handle, spatial.volume, spatial.left, spatial.right);
         }
-        return handle > 0 ? handle : 0;
+        return false;
     }
 
     void Shutdown() noexcept
     {
         StopMusic();
+        StopAllSounds();
         if (audio_)
         {
             for (const auto &entry : sounds_)
@@ -109,6 +167,10 @@ public:
                 if (entry.second >= 0) audio_->UnloadSound(entry.second);
         }
         sounds_.clear();
+        aliasDefinitions_.clear();
+        explicitAliasMetadata_.clear();
+        legacyDefinitions_.clear();
+        activeVoices_.clear();
         numbered_.clear();
         numberedLoaded_.clear();
         musicTracks_.clear();
@@ -119,6 +181,7 @@ public:
         voicesEnabled_ = true;
         ambienceEnabled_ = true;
         parentalLock_ = false;
+        imports_ = nullptr;
         fileSystem_ = nullptr;
         audio_ = nullptr;
     }
@@ -128,14 +191,16 @@ public:
         return sounds_.find(name) != sounds_.end();
     }
 
-    bool Play(const std::string &name) const noexcept
+    BuildVoiceHandle Play(const std::string &name, BuildVoiceParams params = {})
     {
-        if (!audio_ || !soundEnabled_) return false;
-        if ((name == "skill_easy" || name == "skill_medium" ||
-             name == "skill_hard" || name == "skill_impossible") && !voicesEnabled_)
-            return false;
+        if (!audio_ || !soundEnabled_) return 0;
         const auto found = sounds_.find(name);
-        return found != sounds_.end() && audio_->Play(found->second) > 0;
+        if (found == sounds_.end()) return 0;
+        const auto metadata = aliasDefinitions_.find(name);
+        const NumberedSound definition = metadata == aliasDefinitions_.end()
+            ? NumberedSound{} : metadata->second;
+        return PlayDefinition(found->second, definition.number, name, definition,
+            params, nullptr, -1, 0.0, false, -1);
     }
 
     void SetSoundEnabled(bool enabled) noexcept
@@ -158,12 +223,13 @@ public:
     void SetAmbienceEnabled(bool enabled) noexcept
     {
         ambienceEnabled_ = enabled;
-        if (!enabled && audio_)
+        if (enabled || !audio_) return;
+        for (ActiveVoice &voice : activeVoices_)
         {
-            for (const BuildVoiceHandle handle : ambienceVoices_)
-                audio_->Stop(handle);
-            ambienceVoices_.clear();
+            if (voice.ambience || (voice.definition.flags & AmbientFlag) != 0)
+                audio_->Stop(voice.handle);
         }
+        PruneVoices();
     }
 
     void SetParentalLock(bool enabled) noexcept { parentalLock_ = enabled; }
@@ -309,32 +375,6 @@ private:
     {
         if (!audio_) return;
 
-        std::unordered_map<std::string, std::string> definitions;
-        static constexpr const char *DefinitionFiles[] = { "DEFS.CON", "USER.CON" };
-        for (const char *definitionFile : DefinitionFiles)
-        {
-            std::vector<std::uint8_t> data;
-            if (!ReadAsset(definitionFile, data)) continue;
-
-            std::istringstream input(std::string(data.begin(), data.end()));
-            std::string line;
-            while (std::getline(input, line))
-            {
-                const std::size_t comment = line.find("//");
-                if (comment != std::string::npos) line.erase(comment);
-                const std::size_t hash = line.find('#');
-                if (hash != std::string::npos) line.erase(hash);
-
-                std::istringstream row(line);
-                std::string command;
-                std::string name;
-                std::string path;
-                if (!(row >> command >> name >> path)) continue;
-                if (UpperCopy(command) != "DEFINESOUND" || !IsSafeAssetPath(path)) continue;
-                definitions[UpperCopy(name)] = path;
-            }
-        }
-
         struct MenuSoundAlias
         {
             const char *alias;
@@ -355,11 +395,14 @@ private:
 
         for (const MenuSoundAlias &alias : Aliases)
         {
-            if (sounds_.find(alias.alias) != sounds_.end()) continue;
-            const auto found = definitions.find(alias.definition);
-            if (found == definitions.end()) continue;
-            std::string ignored;
-            LoadSoundAsset(alias.alias, found->second, &ignored);
+            const auto found = legacyDefinitions_.find(UpperCopy(alias.definition));
+            if (found == legacyDefinitions_.end()) continue;
+            if (sounds_.find(alias.alias) == sounds_.end())
+            {
+                std::string ignored;
+                if (!LoadSoundAsset(alias.alias, found->second.path, &ignored)) continue;
+            }
+            ApplyLegacyAlias(alias.alias, alias.definition);
         }
     }
 
@@ -389,49 +432,120 @@ private:
         return text;
     }
 
-    void LoadLegacySoundNumbers()
+    void LoadLegacySoundDefinitions()
     {
         std::vector<std::uint8_t> defs;
         std::vector<std::uint8_t> user;
-        if (!ReadAsset("DEFS.CON", defs) || !ReadAsset("USER.CON", user)) return;
+        if (!ReadAsset("USER.CON", user)) return;
 
-        const auto forEachRow = [](const std::vector<std::uint8_t> &data, auto &&visit)
+        std::unordered_map<std::string, std::int32_t> numbers;
+        if (ReadAsset("DEFS.CON", defs))
         {
-            std::istringstream input(std::string(data.begin(), data.end()));
+            std::istringstream input(std::string(defs.begin(), defs.end()));
             std::string line;
             while (std::getline(input, line))
             {
                 const std::size_t comment = line.find("//");
                 if (comment != std::string::npos) line.erase(comment);
+                const std::size_t hash = line.find('#');
+                if (hash != std::string::npos) line.erase(hash);
                 std::istringstream row(line);
-                visit(row);
+                std::string command;
+                std::string name;
+                long number = -1;
+                if (!(row >> command >> name >> number) ||
+                    UpperCopy(command) != "DEFINE" || number < 0 || number > 449)
+                    continue;
+                numbers.emplace(UpperCopy(name), static_cast<std::int32_t>(number));
             }
-        };
+        }
 
-        std::unordered_map<std::string, std::int32_t> numbers;
-        forEachRow(defs, [&numbers](std::istringstream &row)
+        std::istringstream input(std::string(user.begin(), user.end()));
+        std::string line;
+        while (std::getline(input, line))
         {
+            const std::size_t comment = line.find("//");
+            if (comment != std::string::npos) line.erase(comment);
+            const std::size_t hash = line.find('#');
+            if (hash != std::string::npos) line.erase(hash);
+            std::istringstream row(line);
             std::string command;
             std::string name;
-            long value = 0;
-            if (!(row >> command >> name >> value)) return;
-            if (UpperCopy(command) != "DEFINE" || value < 0 || value > 4095) return;
-            numbers.emplace(UpperCopy(name), static_cast<std::int32_t>(value));
-        });
-
-        forEachRow(user, [this, &numbers](std::istringstream &row)
-        {
-            std::string command;
-            std::string name;
-            NumberedSound sound;
+            NumberedSound definition;
             long pitchLow = 0;
             long pitchHigh = 0;
-            if (!(row >> command >> name >> sound.path)) return;
-            if (UpperCopy(command) != "DEFINESOUND" || !IsSafeAssetPath(sound.path)) return;
-            row >> pitchLow >> pitchHigh >> sound.priority >> sound.flags >> sound.volume;
-            const auto number = numbers.find(UpperCopy(name));
-            if (number != numbers.end()) numbered_[number->second] = sound;
-        });
+            long priority = 0;
+            long flags = 0;
+            long volumeAdjustment = 0;
+            if (!(row >> command >> name >> definition.path) ||
+                UpperCopy(command) != "DEFINESOUND" ||
+                !IsSafeAssetPath(definition.path))
+                continue;
+
+            row >> pitchLow >> pitchHigh >> priority >> flags >> volumeAdjustment;
+            if (pitchLow < -12000 || pitchLow > 12000 ||
+                pitchHigh < -12000 || pitchHigh > 12000 ||
+                priority < 0 || priority > 255 ||
+                flags < 0 || flags > 255 ||
+                volumeAdjustment < -32768 || volumeAdjustment > 32767)
+                continue;
+
+            definition.pitchMin = static_cast<std::int32_t>(pitchLow);
+            definition.pitchMax = static_cast<std::int32_t>(pitchHigh);
+            definition.priority = static_cast<std::int32_t>(priority);
+            definition.flags = static_cast<std::int32_t>(flags);
+            definition.volumeAdjustment = static_cast<std::int32_t>(volumeAdjustment);
+            const std::string key = UpperCopy(name);
+            const auto number = numbers.find(key);
+            if (number != numbers.end())
+            {
+                definition.number = number->second;
+                numbered_[number->second] = definition;
+            }
+            legacyDefinitions_[key] = definition;
+        }
+    }
+
+    void ApplyLegacyAlias(const std::string &alias, const std::string &definitionName)
+    {
+        const auto found = legacyDefinitions_.find(UpperCopy(definitionName));
+        if (found == legacyDefinitions_.end() ||
+            explicitAliasMetadata_.find(alias) != explicitAliasMetadata_.end())
+            return;
+
+        NumberedSound definition = found->second;
+        const auto loaded = aliasDefinitions_.find(alias);
+        if (loaded != aliasDefinitions_.end()) definition.path = loaded->second.path;
+        aliasDefinitions_[alias] = std::move(definition);
+    }
+
+    void ApplyLegacyAliasMetadata()
+    {
+        struct AliasBinding
+        {
+            const char *alias;
+            const char *definition;
+        };
+        static constexpr AliasBinding Aliases[] = {
+            { "enemy_death", "PIG_DYING" },
+            { "enemy_pain", "PIG_PAIN" },
+            { "player_pain", "DUKE_LAND_HURT" },
+            { "kick_fire", "KICK_HIT" },
+            { "pistol_fire", "PISTOL_FIRE" },
+            { "shotgun_fire", "SHOTGUN_FIRE" },
+            { "chaingun_fire", "CHAINGUN_FIRE" },
+            { "rpg_fire", "RPG_SHOOT" },
+            { "pipebomb_throw", "PIPEBOMB_BOUNCE" },
+            { "shrinker_fire", "SHRINKER_FIRE" },
+            { "devastator_fire", "CAT_FIRE" },
+            { "tripmine_place", "LASERTRIP_ONWALL" },
+            { "freeze_fire", "CAT_FIRE" },
+            { "expander_fire", "EXPANDERSHOOT" },
+            { "bullet_impact", "PISTOL_BODYHIT" },
+            { "explosion", "RPG_EXPLODE" }
+        };
+        for (const AliasBinding &binding : Aliases)
+            ApplyLegacyAlias(binding.alias, binding.definition);
     }
 
     bool LoadSoundAsset(const std::string &alias, const std::string &path,
@@ -474,20 +588,55 @@ private:
 
             std::istringstream row(line);
             std::string name;
-            std::string path;
+            NumberedSound definition;
             if (!(row >> name)) continue;
-            if (!(row >> path) || !IsSafeAssetPath(path))
+            if (!(row >> definition.path) || !IsSafeAssetPath(definition.path))
             {
                 if (error) *error = "DUKE3D.SOUNDS line " + std::to_string(lineNumber) +
                     " has an invalid alias or path";
                 return false;
             }
-            if (!LoadSoundAsset(name, path, error))
+
+            std::string firstValue;
+            bool hasMetadata = false;
+            if (row >> firstValue)
+            {
+                std::istringstream value(firstValue);
+                long pitchLow = 0;
+                long pitchHigh = 0;
+                long priority = 0;
+                long flags = 0;
+                long volumeAdjustment = 0;
+                std::string extra;
+                if (!(value >> pitchLow) || (value >> extra) ||
+                    !(row >> pitchHigh >> priority >> flags >> volumeAdjustment) ||
+                    (row >> extra) ||
+                    pitchLow < -12000 || pitchLow > 12000 ||
+                    pitchHigh < -12000 || pitchHigh > 12000 ||
+                    priority < 0 || priority > 255 ||
+                    flags < 0 || flags > 255 ||
+                    volumeAdjustment < -32768 || volumeAdjustment > 32767)
+                {
+                    if (error) *error = "DUKE3D.SOUNDS line " + std::to_string(lineNumber) +
+                        " has invalid sound metadata";
+                    return false;
+                }
+                definition.pitchMin = static_cast<std::int32_t>(pitchLow);
+                definition.pitchMax = static_cast<std::int32_t>(pitchHigh);
+                definition.priority = static_cast<std::int32_t>(priority);
+                definition.flags = static_cast<std::int32_t>(flags);
+                definition.volumeAdjustment = static_cast<std::int32_t>(volumeAdjustment);
+                hasMetadata = true;
+            }
+
+            if (!LoadSoundAsset(name, definition.path, error))
             {
                 if (error && !error->empty())
                     *error = "DUKE3D.SOUNDS line " + std::to_string(lineNumber) + ": " + *error;
                 return false;
             }
+            aliasDefinitions_[name] = definition;
+            if (hasMetadata) explicitAliasMetadata_.insert(name);
         }
 
         static constexpr std::array<const char *, 11> RequiredSounds = {
@@ -509,36 +658,10 @@ private:
 
     bool LoadLegacyUserSounds(std::string *error)
     {
-        std::vector<std::uint8_t> data;
-        if (!ReadAsset("USER.CON", data))
+        if (legacyDefinitions_.empty())
         {
-            if (error) *error = "DUKE3D.SOUNDS is missing and USER.CON is unavailable for "
-                "legacy sound discovery";
+            if (error) *error = "DUKE3D.SOUNDS is missing and USER.CON has no valid definesound entries";
             return false;
-        }
-
-        std::unordered_map<std::string, std::string> definitions;
-        const std::string text(data.begin(), data.end());
-        std::istringstream input(text);
-        std::string line;
-        while (std::getline(input, line))
-        {
-            const std::size_t comment = line.find("//");
-            if (comment != std::string::npos) line.erase(comment);
-            const std::size_t hash = line.find('#');
-            if (hash != std::string::npos) line.erase(hash);
-
-            std::istringstream row(line);
-            std::string command;
-            std::string name;
-            std::string path;
-            if (!(row >> command >> name >> path)) continue;
-            std::transform(command.begin(), command.end(), command.begin(),
-                [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
-            if (command != "definesound" || !IsSafeAssetPath(path)) continue;
-            std::transform(name.begin(), name.end(), name.begin(),
-                [](unsigned char character) { return static_cast<char>(std::toupper(character)); });
-            definitions[name] = path;
         }
 
         struct SoundAlias
@@ -568,8 +691,8 @@ private:
 
         for (const SoundAlias &alias : Aliases)
         {
-            const auto found = definitions.find(alias.definition);
-            if (found == definitions.end())
+            const auto found = legacyDefinitions_.find(alias.definition);
+            if (found == legacyDefinitions_.end())
             {
                 if (alias.required)
                 {
@@ -580,7 +703,7 @@ private:
                 continue;
             }
             std::string soundError;
-            if (!LoadSoundAsset(alias.name, found->second, &soundError))
+            if (!LoadSoundAsset(alias.name, found->second.path, &soundError))
             {
                 if (alias.required)
                 {
@@ -588,7 +711,9 @@ private:
                         ": " + soundError;
                     return false;
                 }
+                continue;
             }
+            aliasDefinitions_[alias.name] = found->second;
         }
         return true;
     }
@@ -706,9 +831,207 @@ private:
         return true;
     }
 
+    static constexpr std::int32_t LoopFlag = 1;
+    static constexpr std::int32_t AmbientFlag = 2;
+    static constexpr std::int32_t PlayerVoiceFlag = 4;
+    static constexpr std::int32_t ParentalLockFlag = 8;
+    static constexpr std::int32_t GlobalFlag = 16;
+    static constexpr std::int32_t DukeTagFlag = 128;
+    static constexpr std::int32_t MaximumSoundInstances = 4;
+    static constexpr std::int32_t DirectSoundVolume = 150;
+
+    struct ActiveVoice
+    {
+        BuildVoiceHandle handle = 0;
+        std::int32_t number = -1;
+        std::string alias;
+        std::int32_t owner = -1;
+        NumberedSound definition;
+        bool ambience = false;
+        bool positional = false;
+        BuildVector3 position{};
+        std::int32_t sector = -1;
+        double attenuationRadius = 0.0;
+    };
+
+    void PruneVoices()
+    {
+        activeVoices_.erase(std::remove_if(activeVoices_.begin(), activeVoices_.end(),
+            [this](const ActiveVoice &voice)
+            {
+                return !audio_ || !audio_->IsActive(voice.handle);
+            }), activeVoices_.end());
+        ambienceVoices_.erase(std::remove_if(ambienceVoices_.begin(), ambienceVoices_.end(),
+            [this](BuildVoiceHandle handle)
+            {
+                return !audio_ || !audio_->IsActive(handle);
+            }), ambienceVoices_.end());
+    }
+
+    std::int32_t PickPitch(const NumberedSound &definition)
+    {
+        const std::int32_t low = std::min(definition.pitchMin, definition.pitchMax);
+        const std::int32_t high = std::max(definition.pitchMin, definition.pitchMax);
+        if (high <= low) return low;
+        const std::uint32_t range = static_cast<std::uint32_t>(high - low);
+        return low + static_cast<std::int32_t>(random_() % range);
+    }
+
+    bool PrepareSpatialParams(const NumberedSound &definition, std::int32_t number,
+                              const std::string &alias, const BuildVector3 &position,
+                              std::int32_t sourceSector, double attenuationRadius,
+                              bool ambience, BuildVoiceParams &params) const
+    {
+        if (!imports_ || !imports_->world) return false;
+        const BuildCamera &camera = imports_->world->camera;
+        const double dx = position.x - camera.position.x;
+        const double dy = position.y - camera.position.y;
+        const double dz = (position.z - camera.position.z) / 16.0;
+        const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+        double rawDistance = distance;
+
+        if ((definition.flags & GlobalFlag) == 0)
+        {
+            if (attenuationRadius > 0.0)
+                rawDistance = distance * 16384.0 / (attenuationRadius + 1.0);
+
+            if (!ambience && imports_->geometry && camera.sector >= 0 &&
+                sourceSector >= 0 &&
+                static_cast<std::size_t>(camera.sector) < imports_->world->sectors.size() &&
+                static_cast<std::size_t>(sourceSector) < imports_->world->sectors.size())
+            {
+                BuildVector3 listenerEye = camera.position;
+                BuildVector3 sourceEye = position;
+                listenerEye.z -= 24.0 * 256.0;
+                sourceEye.z -= 24.0 * 256.0;
+                if (!imports_->geometry->CanSee(listenerEye, camera.sector, sourceEye, sourceSector))
+                    rawDistance += rawDistance / 32.0;
+            }
+
+            rawDistance += definition.volumeAdjustment;
+        } else
+        {
+            rawDistance = 0.0;
+        }
+
+        const bool explosion = number == 9 || number == 14 || number == 17 || alias == "explosion";
+        if (explosion) rawDistance = std::min(rawDistance, 6144.0);
+        else if (rawDistance > 31444.0) return false;
+
+        rawDistance = std::max(rawDistance, 105.0 * 64.0);
+        const std::int32_t distanceUnits = static_cast<std::int32_t>(
+            std::clamp(rawDistance / 64.0, 0.0, 255.0));
+        const double bearing = std::atan2(dy, dx) * (2048.0 / 6.28318530717958647692);
+        const std::int32_t relativeAngle = static_cast<std::int32_t>(std::lround(bearing)) - camera.angle;
+        std::int32_t volume = 0;
+        BuildAudio::ComputePan3D(relativeAngle, distanceUnits,
+            volume, params.left, params.right);
+        const std::int32_t baseVolume = std::min(params.volume, DirectSoundVolume);
+        params.volume = volume * baseVolume / DirectSoundVolume;
+        return true;
+    }
+
+    BuildVoiceHandle PlayDefinition(BuildSoundId sound, std::int32_t number,
+                                    const std::string &alias,
+                                    const NumberedSound &definition,
+                                    BuildVoiceParams params,
+                                    const BuildVector3 *position,
+                                    std::int32_t sourceSector,
+                                    double attenuationRadius,
+                                    bool ambience,
+                                    std::int32_t owner)
+    {
+        if (!audio_ || sound < 0 || !soundEnabled_) return 0;
+        if ((ambience || (definition.flags & AmbientFlag) != 0) && !ambienceEnabled_) return 0;
+        if ((definition.flags & PlayerVoiceFlag) != 0 && !voicesEnabled_) return 0;
+        if ((definition.flags & ParentalLockFlag) != 0 && parentalLock_) return 0;
+
+        PruneVoices();
+        if ((definition.flags & PlayerVoiceFlag) != 0)
+        {
+            for (const ActiveVoice &voice : activeVoices_)
+                if ((voice.definition.flags & PlayerVoiceFlag) != 0) return 0;
+        }
+
+        const bool positional = position &&
+            (definition.flags & (PlayerVoiceFlag | DukeTagFlag)) == 0;
+        std::size_t matchingVoices = 0;
+        const auto matching = [number, &alias](const ActiveVoice &voice)
+        {
+            return number >= 0 ? voice.number == number :
+                (!alias.empty() && voice.alias == alias);
+        };
+        for (const ActiveVoice &voice : activeVoices_)
+            if (matching(voice)) ++matchingVoices;
+
+        if ((definition.flags & LoopFlag) != 0 && matchingVoices != 0) return 0;
+        if (matchingVoices >= static_cast<std::size_t>(MaximumSoundInstances)) return 0;
+
+        if (owner >= 0)
+        {
+            const auto previous = std::find_if(activeVoices_.begin(), activeVoices_.end(),
+                [matching, owner](const ActiveVoice &voice)
+                {
+                    return matching(voice) && voice.owner == owner;
+                });
+            if (previous != activeVoices_.end())
+            {
+                audio_->Stop(previous->handle);
+                activeVoices_.erase(previous);
+            }
+        } else if (matchingVoices > 1)
+        {
+            const auto previous = std::find_if(activeVoices_.begin(), activeVoices_.end(), matching);
+            if (previous != activeVoices_.end())
+            {
+                audio_->Stop(previous->handle);
+                activeVoices_.erase(previous);
+            }
+        }
+
+        params.priority = std::max(params.priority, definition.priority);
+        params.pitchCents += PickPitch(definition);
+        params.loop = params.loop || (definition.flags & LoopFlag) != 0;
+        if (positional)
+        {
+            if (!PrepareSpatialParams(definition, number, alias, *position,
+                    sourceSector, attenuationRadius, ambience, params))
+                return 0;
+        } else
+        {
+            params.volume = std::min(params.volume, DirectSoundVolume);
+            params.left = 255;
+            params.right = 255;
+        }
+
+        const BuildVoiceHandle handle = audio_->Play(sound, params);
+        if (handle <= 0) return 0;
+
+        ActiveVoice active;
+        active.handle = handle;
+        active.number = number;
+        active.alias = alias;
+        active.owner = owner;
+        active.definition = definition;
+        active.ambience = ambience;
+        active.positional = positional;
+        if (position) active.position = *position;
+        active.sector = sourceSector;
+        active.attenuationRadius = attenuationRadius;
+        activeVoices_.push_back(std::move(active));
+        if (ambience || (definition.flags & AmbientFlag) != 0)
+            ambienceVoices_.push_back(handle);
+        return handle;
+    }
+
+    const BuildGameImports *imports_ = nullptr;
     BuildAudio *audio_ = nullptr;
     BuildFileSystem *fileSystem_ = nullptr;
     std::unordered_map<std::string, BuildSoundId> sounds_;
+    std::unordered_map<std::string, NumberedSound> aliasDefinitions_;
+    std::unordered_map<std::string, NumberedSound> legacyDefinitions_;
+    std::unordered_set<std::string> explicitAliasMetadata_;
+    std::vector<ActiveVoice> activeVoices_;
     std::vector<BuildVoiceHandle> ambienceVoices_;
     bool soundEnabled_ = true;
     bool musicEnabled_ = true;
@@ -716,6 +1039,7 @@ private:
     bool ambienceEnabled_ = true;
     bool parentalLock_ = false;
     std::unordered_map<std::int32_t, NumberedSound> numbered_;
+    std::mt19937 random_{0xD3D3D3u};
     std::unordered_map<std::int32_t, BuildSoundId> numberedLoaded_;
     std::unordered_map<std::string, std::string> musicTracks_;
     bool musicManifestRequired_ = false;
