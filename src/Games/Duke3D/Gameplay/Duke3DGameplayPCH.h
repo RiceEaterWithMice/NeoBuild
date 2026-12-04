@@ -1,3 +1,7 @@
+/**
+ * @file Duke3DGameplayPCH.h
+ * @brief Handles duke3 d gameplay pch for the Duke3D game module.
+ */
 #ifndef DUKE3D_GAMEPLAY_PCH_H
 #define DUKE3D_GAMEPLAY_PCH_H
 #include <algorithm>

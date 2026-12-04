@@ -1,3 +1,7 @@
+/**
+ * @file Duke3DDataFile.h
+ * @brief Defines the data read from the Duke3D game files.
+ */
 #pragma once
 
 #include <Resources/BuildFileSystem.h>
