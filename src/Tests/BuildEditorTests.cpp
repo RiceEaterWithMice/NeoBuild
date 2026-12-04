@@ -343,10 +343,12 @@ static void TestUiSmoke()
         doc.BeginEdit();
         assert(doc.AddSector(Square(0, 0, 1024, 1024, true), -8192, 8192, 0, 0, 0) == 0);
         assert(doc.AddSprite(512, 512, 1) == 0);
+        doc.World().sectors[0].floorFlags = static_cast<std::uint16_t>(
+            doc.World().sectors[0].floorFlags | 2u);
+        doc.World().sectors[0].floorSlope = 16;
         ui.SetThreeDMode(true);
         assert(ui.IsThreeDMode());
         assert(engine.GetExports().console->ExecuteLine("map_check"));
-        ui.SetThreeDMode(false);
         doc.Selection().sector = 0;
         doc.Selection().wall = 0;
         doc.Selection().sprites.insert(0);
@@ -363,6 +365,7 @@ static void TestUiSmoke()
         const EditorUi::Tool tools[] = {EditorUi::Tool::Select, EditorUi::Tool::DrawSector, EditorUi::Tool::AddSprite, EditorUi::Tool::PlayerStart};
         for (int frame = 0; frame < 12; ++frame)
         {
+            if (frame == 5) ui.SetThreeDMode(false);
             ui.SetTool(tools[frame % 4]);
             ImGui_ImplNull_NewFrame();
             ImGui::NewFrame();
