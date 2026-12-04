@@ -43,6 +43,7 @@ private:
         EmitterMode mode = EmitterMode::SoundMarker;
         std::int32_t sound = 0;
         std::int32_t alternateSound = 0;
+        std::int32_t activeSound = 0;
         std::int32_t radius = 0;
         BuildVoiceHandle voice = 0;
         bool activated = false;

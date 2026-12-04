@@ -148,6 +148,64 @@ public:
         return true;
     }
 
+    bool StopNumberedFromOwner(std::int32_t number, std::int32_t owner) noexcept
+    {
+        if (!audio_ || number < 0 || owner < 0) return false;
+        PruneVoices();
+        const auto latest = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
+            [number, owner](const ActiveVoice &voice)
+            {
+                return voice.number == number && voice.owner == owner;
+            });
+        if (latest == activeVoices_.rend()) return false;
+
+        const BuildVoiceHandle handle = latest->handle;
+        StopVoice(handle);
+        return true;
+    }
+
+    // Reapply pan and distance for every sprite-owned xyzsound voice.
+    void UpdateOwnedVoices()
+    {
+        if (!imports_ || !imports_->world || !audio_) return;
+        PruneVoices();
+
+        struct SourceVoice
+        {
+            BuildVoiceHandle handle = 0;
+            std::int32_t owner = -1;
+            double attenuationRadius = 0.0;
+        };
+
+        std::vector<SourceVoice> sources;
+        for (const ActiveVoice &voice : activeVoices_)
+        {
+            if (voice.positional && voice.owner >= 0)
+                sources.push_back({ voice.handle, voice.owner, voice.attenuationRadius });
+        }
+
+        for (const SourceVoice &source : sources)
+        {
+            if (source.owner >= static_cast<std::int32_t>(imports_->world->sprites.size()))
+            {
+                StopVoice(source.handle);
+                continue;
+            }
+
+            const BuildSprite &sprite =
+                imports_->world->sprites[static_cast<std::size_t>(source.owner)];
+            if (sprite.sector < 0 ||
+                static_cast<std::size_t>(sprite.sector) >= imports_->world->sectors.size())
+            {
+                StopVoice(source.handle);
+                continue;
+            }
+
+            UpdateVoicePosition(source.handle, sprite.position, sprite.sector,
+                                source.attenuationRadius);
+        }
+    }
+
     const NumberedSound *FindNumberedSound(std::int32_t number) const noexcept
     {
         const auto found = numbered_.find(number);
@@ -210,6 +268,7 @@ public:
     {
         if (!audio_) return false;
         PruneVoices();
+        bool beyondAudibleRange = false;
         for (ActiveVoice &voice : activeVoices_)
         {
             if (voice.handle != handle) continue;
@@ -218,12 +277,17 @@ public:
             spatial.volume = voice.baseVolume;
             if (!PrepareSpatialParams(voice.definition, voice.number, voice.alias,
                     position, sector, attenuationRadius, voice.ambience, spatial))
-                return false;
+            {
+                beyondAudibleRange = true;
+                break;
+            }
             voice.position = position;
             voice.sector = sector;
             voice.attenuationRadius = attenuationRadius;
             return audio_->SetPan(handle, spatial.volume, spatial.left, spatial.right);
         }
+
+        if (beyondAudibleRange) StopVoice(handle);
         return false;
     }
 

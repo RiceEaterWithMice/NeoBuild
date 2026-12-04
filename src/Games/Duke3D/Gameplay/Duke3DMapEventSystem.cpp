@@ -164,6 +164,7 @@ void Duke3DMapEventSystem::OnSectorActivated(std::int32_t sectorIndex)
                 emitter.voice = sounds_->PlayNumberedAt(emitter.sound,
                     sprite.position, sprite.sector, {}, true,
                     static_cast<std::int32_t>(emitter.sprite), emitter.radius);
+                emitter.activeSound = emitter.sound;
             }
 
             if (emitter.alternateSound > 0 &&
@@ -185,6 +186,11 @@ void Duke3DMapEventSystem::OnSectorActivated(std::int32_t sectorIndex)
             emitter.voice = sounds_->PlayNumberedAt(emitter.alternateSound,
                 sprite.position, sprite.sector, {}, true,
                 static_cast<std::int32_t>(emitter.sprite), emitter.radius);
+            emitter.activeSound = emitter.alternateSound;
+        } else
+        {
+            emitter.activeSound = 0;
+            emitter.voice = 0;
         }
 
         if ((flags & Duke3DSoundBank::LoopFlag) != 0 ||
@@ -268,11 +274,23 @@ void Duke3DMapEventSystem::UpdateEmitters()
 
         if (emitter.voice == 0 || !audio->IsActive(emitter.voice))
         {
+            const bool completedVoice = emitter.voice != 0;
             emitter.voice = 0;
+            if (completedVoice && emitter.activeSound >= 0 &&
+                (sprite.sector >= 0 &&
+                 static_cast<std::size_t>(sprite.sector) < world.sectors.size()) &&
+                (world.sectors[static_cast<std::size_t>(sprite.sector)].lotag & 0xff) < 3 &&
+                sprite.lotag < 999)
+            {
+                const Duke3DSoundBank::NumberedSound *definition =
+                    sounds_->FindNumberedSound(emitter.activeSound);
+                if (definition &&
+                    (definition->flags & Duke3DSoundBank::GlobalFlag) == 0)
+                    emitter.activated = false;
+            }
+            emitter.activeSound = 0;
             continue;
         }
-        sounds_->UpdateVoicePosition(emitter.voice, sprite.position,
-            sprite.sector, emitter.radius);
     }
 
     if (audio && (insideReverb || reverbActive_))
