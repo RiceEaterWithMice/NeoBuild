@@ -521,7 +521,7 @@ static void TestInterpolatedCamera()
     assert(room.player.GetInterpolatedCamera(0.0).position.x == room.imports.world->camera.position.x);
 }
 
-int main()
+int RunKenBuildGameplayTests()
 {
     TestPickupsAndRespawn();
     TestIdleDoesNotTurn();

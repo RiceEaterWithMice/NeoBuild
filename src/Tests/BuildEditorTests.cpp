@@ -436,7 +436,7 @@ static void TestDataDiscovery(const fs::path &temporary)
     fs::remove_all(root, ec);
 }
 
-int main()
+int RunBuildEditorTests()
 {
     const fs::path fixtures = fs::path(BUILD_TEST_FIXTURE_DIR);
     const fs::path temporary = fs::temp_directory_path();

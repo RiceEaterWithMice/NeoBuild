@@ -1963,7 +1963,7 @@ static void TestLongStepStaysInsideRoom(BuildEngine &engine)
     assert(far.collided);
 }
 
-int main()
+int RunBuildEngineTests()
 {
     TestSurfaceTextureMapping();
     TestWallTextureMapping();

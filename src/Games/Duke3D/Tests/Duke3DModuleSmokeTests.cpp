@@ -306,7 +306,7 @@ bool WriteManifest(const std::filesystem::path &path,
 }
 }
 
-int main(int argc, char **argv)
+int RunDuke3DModuleSmokeTests(int argc, char **argv)
 {
     bool useLegacyUserCon = false;
     bool sharewareEdition = false;

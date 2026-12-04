@@ -56,7 +56,7 @@ The Linux x86 presets use `src/cmake/toolchains/linux-i386.cmake`; install `g++-
 - `GetArchitecture()` and `GetArchitectureName()` identify x86, x86_64, ARM32 and ARM64.
 - `GetPointerWidth()` reports the target process pointer width.
 
-The `platform` console command prints the detected target when the game is running. The `build_platform_tests` CTest target verifies that the detected architecture agrees with the actual pointer width.
+The `platform` console command prints the detected target when the game is running. The `platform` suite in the shared `neobuild_tests` executable verifies that the detected architecture agrees with the actual pointer width.
 
 ## Platform-specific loader paths
 

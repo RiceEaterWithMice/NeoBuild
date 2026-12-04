@@ -140,7 +140,7 @@ jobs:
         if: matrix.arch == 'arm32'
         shell: pwsh
         run: |
-          $binary = "src/build/${{ matrix.preset }}/bin/build_platform_tests.exe"
+          $binary = "src/build/${{ matrix.preset }}/bin/neobuild_tests.exe"
           $headers = dumpbin /headers $binary
           if ($LASTEXITCODE -ne 0) {
               throw "dumpbin could not inspect the ARM32 test executable"

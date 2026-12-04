@@ -3608,7 +3608,7 @@ static void TestDuke3DSoundBankPlayback()
     engine->Shutdown();
 }
 
-int main()
+int RunDuke3DGameplayTests()
 {
     TestDuke3DSoundDefinitionMetadata();
     TestDuke3DSoundBankPlayback();
