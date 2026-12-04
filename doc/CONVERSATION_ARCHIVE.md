@@ -697,3 +697,47 @@ bridge is also still separate from the 30 Hz live movement simulation.
 No local build or CTest was run for Part 1E. Exact-head CI on PR #38 is
 required; the parent PR results do not validate this branch. Keep all three
 PRs draft and merge in dependency order after each exact head is validated.
+
+
+## 11. Duke3D parity continuation — player physics completed
+
+### 2026-12-03 — Parts 1A through 1E merged into main
+
+The staged player-physics work requested by the user was completed in five
+reviewable increments. Parts 1A and 1B had already merged as PRs #32 and #33.
+The remaining stack then merged in dependency order:
+
+- PR #34 — Part 1C collision/geometry — merge commit `934bf35ad34c2dcf4fc256a03ec00b74ac992beb`.
+- PR #37 — Part 1D special traversal — merge commit `7e22b8a65f96caeca9456788f3276e28ac0abf2c`.
+- PR #38 — Part 1E fall reactions/death movement lock — merge commit `116a28b9b7286b9f39f8eae91bd435da0951da49`.
+
+The completed baseline covers 30 Hz horizontal momentum and normal vertical
+movement; collision classification, portal/step/slope movement and wall
+sliding; native underwater motion, scuba/oxygen/drowning, jetpack and crouch;
+and fall damage/quick-kill, hostile floor-sprite knockback, dead-player
+movement locks and respawn cleanup. The work log,
+`doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md`, is the detailed source and test
+record.
+
+The merge order was respected, but CI evidence must not be overstated. PR #34's
+final head had 20 successful checks and one OpenBSD ARM64 job still running at
+merge. The updated PR #37 head had ten cancelled checks. The updated PR #38
+head had three Linux checks pass and sixteen cancelled. The resulting Part 1E
+mainline merge commit `116a28b9b7286b9f39f8eae91bd435da0951da49` was the integration CI target; at this
+documentation update it had 17 successes, 5 checks in progress and 3 skipped.
+No full platform-matrix pass is claimed until the remaining mainline checks
+complete.
+
+Known remaining gaps: Build collision is still floating-point rather than
+bit-exact original Build; wall-aligned sprite collision and full moving-sector
+carry are incomplete; fall-damage randomness uses a player-local seed instead
+of the original shared random stream; the toilet-specific transporter
+interaction is absent; landing/death audio and palette/animation presentation
+are incomplete; and the DMO 26 Hz bridge is not reconciled with live 30 Hz
+movement. The optional ladder profile is a NeoBuild extension. Save format
+version 9 is NeoBuild-specific, not an original Duke3D save format.
+
+Player-physics implementation is therefore complete for this planned five-part
+baseline, but full PLAYER.C behavior and whole-game 1:1 parity are not. The
+next roadmap task is the early shareware 1.0/1.1 DMO decoder, followed by
+original CON runtime compatibility.

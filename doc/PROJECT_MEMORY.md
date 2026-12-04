@@ -465,3 +465,28 @@ No local build or CTest was run for Part 1E. Exact-head CI on PR #38 is
 required; neither PR #37 nor PR #34 CI validates this child branch. The full
 stack remains draft until each parent merges and its child is retargeted and
 revalidated.
+
+
+## 15. Current Duke3D player physics state — all staged parts merged (2026-12-03)
+
+The user-directed player-physics-first implementation sequence is complete at the code-merge level. Parts 1A through 1E are all on `main`:
+
+| Part | Pull request | Merge commit |
+|---|---:|---|
+| 1A — horizontal momentum | #32 | `f05dc8c4bf551a803957eafb6e0564782c5cdf03` |
+| 1B — vertical movement/jump/landing | #33 | `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67` |
+| 1C — collision/geometry | #34 | `934bf35ad34c2dcf4fc256a03ec00b74ac992beb` |
+| 1D — special traversal | #37 | `7e22b8a65f96caeca9456788f3276e28ac0abf2c` |
+| 1E — fall reactions/death movement lock | #38 | `116a28b9b7286b9f39f8eae91bd435da0951da49` |
+
+The three stacked PRs were merged in the required order (#34, then #37, then #38). Sections 12–14 above preserve implementation-time branch states; their draft/open/next-task language is historical and superseded by this section and the current physics work log.
+
+The integrated Part 1E merge commit is `116a28b9b7286b9f39f8eae91bd435da0951da49`. At this documentation update its mainline Actions matrix reports 17 successful checks, 5 in progress and 3 skipped. PR #34's final head had 20 successes and one OpenBSD ARM64 job still in progress at merge. The updated PR #37 head's ten check runs were cancelled during subsequent stack movement. PR #38's updated head had three Linux successes and sixteen cancelled checks. Do not call the complete platform matrix green until the remaining mainline jobs have completed successfully.
+
+The merged feature baseline covers 30 Hz horizontal momentum, normal gravity/jump/fall, floor and ceiling contact, player collision classification and portal/step/slope traversal, floor-aligned sprite bridges, native underwater movement, scuba/oxygen/drowning timing, jetpack startup, crouch displacement, fall damage and quick-kill thresholds, hostile floor-sprite knockback, dead-player input locks and respawn cleanup. Regression coverage lives in the engine and Duke3D gameplay test targets.
+
+Remaining limits: the shared geometry solver remains floating-point and is not bit-exact original Build; wall-aligned sprite collision and complete moving-sector/elevator/operator carry are unfinished; the fall-damage random seed remains player-local instead of using the original shared Build RNG call order; the original toilet-specific transporter hold is not implemented; landing/death sound and palette/animation presentation remain incomplete; and the DMO input bridge still needs a timing/parity pass against live 30 Hz player movement. Ladder movement remains a NeoBuild traversal extension, not behavior established in the reviewed Atomic v1.5 player source. Camera/eye-height and complete movement timing still need matched original-runtime verification.
+
+The current save format is NeoBuild version 9 and accepts versions 7 and 8. It does not establish compatibility with original Duke3D save files. Player physics being merged does not mean the entire PLAYER.C subsystem (weapons, inventory, complete effects) is complete, and it does not make Duke3D 1:1.
+
+The next agent should resume the roadmap's deferred-but-unresolved early shareware DMO task, then move to original CON compatibility. Do not begin a broad second physics rewrite; any remaining physics change should be a narrow, reference-backed follow-up with a specific test.
