@@ -163,7 +163,14 @@ void Duke3DMapEventSystem::UpdateEmitters(double deltaSeconds)
             }
             continue;
         }
-        if (!audio || !sounds_ || !sounds_->IsAmbienceEnabled()) continue;
+        if (!audio || !sounds_) continue;
+        if (!sounds_->IsAmbienceEnabled() || !sounds_->IsSoundEnabled())
+        {
+            if (emitter.voice != 0) sounds_->StopVoice(emitter.voice);
+            emitter.voice = 0;
+            emitter.inside = false;
+            continue;
+        }
 
         const Duke3DSoundBank::NumberedSound *definition =
             sounds_->FindNumberedSound(emitter.sound);
@@ -192,6 +199,12 @@ void Duke3DMapEventSystem::UpdateEmitters(double deltaSeconds)
             if (near && emitter.voice != 0 && audio->IsActive(emitter.voice))
                 sounds_->UpdateVoicePosition(emitter.voice, sprite.position,
                     sprite.sector, emitter.radius);
+            else if (near && emitter.inside &&
+                     (definition->flags & LoopFlag) != 0)
+            {
+                emitter.voice = 0;
+                emitter.inside = false;
+            }
         }
 
         // Bit 16 makes MUSICANDSFX play a random, centered sound in its sector.

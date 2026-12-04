@@ -74,12 +74,13 @@ Creative VOC assets are supported by the engine decoder.
 | `4` | Player voice. Both playback paths respect the Duke Talk/voice setting. Positional `xyzsound` calls share one active player-voice channel, as in Atomic 1.5. |
 | `8` | Parental-lock sound. It is blocked while Parental Lock is enabled. |
 | `16` | Global-distance behavior: after the normal positional range test, the final sound distance is set to zero while direction/panning is retained. For `MUSICANDSFX`, this also skips marker-radius scaling and selects sector-random playback. |
-| `128` | DukeTag/direct sound path. This plays without positional attenuation or directional panning. |
+| `128` | DukeTag/direct `sound()` path. A positioned call carrying this bit bypasses positional distance, panning and per-sound positional voice limits. |
 
-Flags are tested as bits and may be combined. Bit 1 controls looped playback;
-bit 2 enables marker-radius playback; bit 16 enables independent sector-random
-playback. A marker may use both bit 2 and bit 16, so both MUSICANDSFX behaviors
-can run at the same time.
+Flags are tested as bits and may be combined. Bit 1 loops a positioned sound
+and prevents a second positional loop of the same number; direct `sound()`
+playback can still start additional instances. Bit 2 enables marker-radius
+playback; bit 16 enables independent sector-random playback. A marker may use
+both bit 2 and bit 16, so both MUSICANDSFX behaviors can run at the same time.
 
 ## Playback behavior
 

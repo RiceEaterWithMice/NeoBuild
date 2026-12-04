@@ -38,7 +38,7 @@ private:
     struct Emitter
     {
         std::size_t sprite = 0;
-        EmitterMode mode = EmitterMode::RangeLoop;
+        EmitterMode mode = EmitterMode::Sound;
         std::int32_t sound = 0;
         std::int32_t radius = 0;
         bool rangeAmbient = false;

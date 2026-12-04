@@ -973,8 +973,7 @@ private:
         if ((definition.flags & ParentalLockFlag) != 0 && parentalLock_) return 0;
 
         PruneVoices();
-        const bool positionedCall = position != nullptr;
-        const bool positional = positionedCall &&
+        const bool positional = position &&
             (definition.flags & DukeTagFlag) == 0;
         if (positional && (definition.flags & PlayerVoiceFlag) != 0)
         {
@@ -998,7 +997,7 @@ private:
 
         // xyzsound limits positional instances per sound number. Direct
         // sound() voices use the engine-wide mixer limit and do not count.
-        if (positionedCall &&
+        if (positional &&
             matchingPositionalVoices >= static_cast<std::size_t>(MaximumSoundInstances))
             return 0;
 
@@ -1035,7 +1034,8 @@ private:
             }
         }
 
-        if ((definition.flags & LoopFlag) != 0 && matchingVoices != 0) return 0;
+        if (positional && (definition.flags & LoopFlag) != 0 &&
+            matchingPositionalVoices != 0) return 0;
 
         params.priority = std::max(params.priority, definition.priority);
         params.pitchCents += PickPitch(definition);
