@@ -31,7 +31,7 @@ This architecture is intentionally not a drop-in replacement for the original gl
 | Compression | Bounded BUILD LZW decode, 16 KiB record framing and delta-record streams; raw-form block writing | **Partial.** The writer does not generate dictionary-compressed LZW output; corpus-wide edge compatibility is not established. |
 | Maps, ART and palettes | BUILD v7 map load/save, ART v1 tiles/metadata/animation, palette/shade/translucency tables, lookup remaps and brightness rebuilding | **Implemented subset; corpus verification remains.** Map loads are validated and transactional. All six supplied KenBuild maps were reported to round-trip byte-identically. |
 | Geometry and collision | Sector/wall queries, slopes, cansee, hitscan, clipmove/pushmove-style movement, Z range and sprite collision | **Partial; not bit-exact.** NeoBuild uses floating-point geometry and swept-radius approximations rather than original fixed-point clipping arithmetic. |
-| Portal visibility and renderer | OpenGL 3.3 core sector surfaces, wall bands, masked walls, sprites, parallax, portal scissor spans and overlays | **Partial; not bit-exact.** The visibility scanner is a new per-column interval solver, not the original BUILD VSP/most-buffer/wall-bunch renderer. Texture mapping, cstat/clipping edge cases and output need reference comparisons. |
+| Portal visibility and renderer | OpenGL 3.3 core sector surfaces, wall bands, masked walls, sprites, parallax, portal scissor spans and overlays | **Partial; not bit-exact.** The visibility scanner is a new per-column interval solver, not the original BUILD VSP/most-buffer/wall-bunch renderer. Texture mapping, cstat/clipping edge cases and output need reference comparisons. The non-GLU sector triangulation fallback currently triangulates only the largest contour; sectors with inner contours or holes can render incorrectly when GLU tessellation is unavailable. |
 | 2D view and automap | Queued bitmap text, rotated tiles, clipped lines, automap geometry and BMP screenshot readback | **Partial.** Classic scaling, font, clipping and viewport edge behavior still need comparison. |
 | Audio service | WAV/VOC decoding, software voices, per-voice gain/pan/pitch/loop/priority, 3D panning and reverb; Standard MIDI through required FluidSynth | **Implemented service; original mixer parity unverified.** Exact MultiVoc mixing, pitch quantization and audible output have not been compared end to end. |
 | ANM service | Bounded LPF/ANIM decoder and indexed-image playback for the 320x200 Duke3D profile | **Implemented supported profile; real-asset verification outstanding.** Tests use synthetic files; commercial LOGO.ANM is not included. Game-specific decisions remain in the game module. |
@@ -51,11 +51,11 @@ A successful build, CTest run or game-module smoke test is engineering validatio
 
 ## Remaining engine work
 
-1. Add reference fixtures and matched captures for canonical BUILD maps: portals, slopes, masked walls, sprites, cstat combinations, palette effects, mirrors and voxel assets.
+1. Add reference fixtures and matched captures for canonical BUILD maps: portals, slopes, masked walls, sprites, cstat combinations, palette effects, mirrors, voxel assets and sectors with inner contours/holes on both GLU and non-GLU renderer paths.
 2. Compare collision traces against the original fixed-point routines; document exact supported behavior and resolve important deviations.
 3. Add the early Duke3D 1.0/1.1 DMO reader to the engine-owned BuildDemoSystem. The supplied old demos use a 9-byte header (byte 4 is the episode index) and 10-byte input records. Verify compression, record ordering and tic rate from the actual samples before implementing assumptions.
 4. Verify later DMO v27/v116 layouts against known-good original fixtures; current generated tests are not external golden fixtures.
 5. Compare audio mixer/pitch/output behavior and networking against original references where that compatibility is required.
 6. Validate SDL2/OpenGL paths with real supported operating systems, drivers and GPUs; keep headless/emulated CI results labelled as such.
 
-Do not move Duke3D-specific sound IDs, menu rules, actor logic or player rules into the engine to make the game scorecard look better. The engine provides services; the game module decides how to use them.
+Do not move Duke3D-specific sound IDs, menu rules, actor logic or player rules into the engine to make the game scorecard look better.

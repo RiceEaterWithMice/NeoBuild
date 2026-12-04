@@ -8,7 +8,7 @@ You maintain the NeoBuild CMake build system.
 
 ## Read first
 
-- Read `doc/INDEX.md` and `doc/PROGRESS.md` for current repository state.
+- Read `doc/INDEX.md` and `doc/PROJECT_MEMORY.md` for project guidance.
 - Read `doc/BUILD_PERFORMANCE.md` before changing PCH, compiler-cache or target-sharing behavior.
 - Read `doc/PLATFORM_SUPPORT.md` before changing architecture or platform toolchains.
 - Inspect the current workflow matrix and CMake presets before assuming a platform is supported.
@@ -16,7 +16,7 @@ You maintain the NeoBuild CMake build system.
 ## Current build layout
 
 - The CMake project is under `src/`; there is no active root-level CMakeLists.txt.
-- The top-level project is `src/CMakeLists.txt` and the CMake configure/build presets are `src/CMakePresets.json`.
+- The top-level project is `src/CMakeLists.txt` and the configure/build presets are `src/CMakePresets.json`.
 - The project is C++17 and uses CMake 3.23+ with Ninja presets.
 - Main targets include `BuildEngineRuntime`, `BuildEngineHost` (output name `BuildEngine`), `BuildGameSDK`, Duke3D/KenBuild/SampleGame modules, editor core and optional `BuildEditor`.
 - Game modules are separate shared libraries with manifests under `src/build/<preset>/Games/<Game>/`.

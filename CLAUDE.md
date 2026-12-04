@@ -15,12 +15,13 @@ copyrighted.
 
 ## Read before working
 
-Read README.md and doc/INDEX.md before editing. Read doc/ENGINE_PARITY.md
+Read README.md and doc/INDEX.md before editing. Read doc/PROJECT_MEMORY.md
+for durable architecture and contributor guidance. Read doc/ENGINE_PARITY.md
 for engine work and doc/GAME_MODULE_PARITY.md for game-module work. Then read
-the focused technical reference relevant to the task. PROGRESS.md and the
-conversation archive are historical records, not live parity status.
-Refresh GitHub state and the current source tree before relying on old
-branch, PR or CI details.
+the focused technical reference relevant to the task. Refresh GitHub state,
+the current source tree, PRs and workflow results before relying on earlier
+context. The two parity documents are the only compatibility status ledgers;
+do not create a parallel progress report or chronological PR diary.
 
 ## Build
 
@@ -57,8 +58,8 @@ the current platform/architecture matrix.
 - `src/Games/Duke3D/` — independently implemented Duke3D module.
 - `src/Games/KenBuild/` — KenBuild module.
 - `src/ThirdParty/` — vendored dependencies and their notices.
-- `doc/` — architecture decisions, game-module parity document, implementation progress
-  and handoff notes.
+- `doc/` — architecture decisions, parity assessments, technical references
+  and durable contributor guidance.
 
 ## CI and diagnostics
 
@@ -99,5 +100,7 @@ Pending, failed, cancelled, skipped, missing or stale checks are not green.
 If any check fails, diagnose and fix it, push a new commit, then validate that
 exact new head. Never claim success without evidence from the exact commit.
 
-After merging, verify GitHub reports the PR as merged and record its merge
-commit in `doc/PROGRESS.md` and the relevant subsystem handoff.
+After merging, verify the result. Update the relevant parity assessment when
+compatibility status or evidence changes, and update a focused technical
+reference when implementation details change. Do not maintain a chronological
+per-PR progress log.
