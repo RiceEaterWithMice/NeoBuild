@@ -392,9 +392,11 @@ void EditorUi::DrawMenuBar()
 void EditorUi::DrawViewport()
 {
     threeDViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
-    if (threeDMode_) ImGui::SetNextWindowBgAlpha(0.0f);
+    if (threeDMode_ && !threeDViewInitialized_) InitializeThreeDView();
     ImGui::SetNextWindowSize(ImVec2(1100.0f, 720.0f), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Map view"))
+    const ImGuiWindowFlags viewportFlags = threeDMode_
+        ? ImGuiWindowFlags_NoBackground : ImGuiWindowFlags_None;
+    if (ImGui::Begin("Map view", nullptr, viewportFlags))
     {
         const ImU32 activeTop = IM_COL32(58, 132, 184, 255);
         const ImU32 activeBottom = IM_COL32(31, 75, 112, 255);
@@ -1151,20 +1153,35 @@ void EditorUi::DrawTileBrowser()
             for (std::size_t n = static_cast<std::size_t>(tilePage_); n < end; ++n)
             {
                 const std::size_t tile = valid[n];
-                const BuildTile &t = world.tiles[tile];
+                const BuildTile &sourceTile = world.tiles[tile];
                 ImGui::PushID(static_cast<int>(tile));
-                const float scale = std::min(static_cast<float>(TileThumbnailSize) / static_cast<float>(t.width),
-                                             static_cast<float>(TileThumbnailSize) / static_cast<float>(t.height));
-                const ImVec2 imageSize(std::max(1.0f, static_cast<float>(t.width) * std::min(scale, 1.0f)),
-                                       std::max(1.0f, static_cast<float>(t.height) * std::min(scale, 1.0f)));
+                const float scale = std::min(static_cast<float>(TileThumbnailSize) / static_cast<float>(sourceTile.width),
+                                             static_cast<float>(TileThumbnailSize) / static_cast<float>(sourceTile.height));
+                const ImVec2 imageSize(
+                    std::max(1.0f, static_cast<float>(sourceTile.width) * std::min(scale, 1.0f)),
+                    std::max(1.0f, static_cast<float>(sourceTile.height) * std::min(scale, 1.0f)));
+                const ImVec2 padding = ImGui::GetStyle().FramePadding;
+                const ImVec2 itemSize(imageSize.x + padding.x * 2.0f,
+                                      imageSize.y + padding.y * 2.0f);
+                const ImVec2 itemPosition = ImGui::GetCursorScreenPos();
+                const bool clicked = ImGui::InvisibleButton("tile", itemSize);
+                const ImVec2 imageMin = itemPosition + padding;
+                const ImVec2 imageMax = imageMin + imageSize;
                 const std::uint64_t handle = ThumbnailFor(tile);
-                bool clicked;
                 if (handle != 0)
-                    clicked = ImGui::ImageButton("tile", ImTextureRef(static_cast<ImTextureID>(handle)), imageSize);
+                    ImGui::GetWindowDrawList()->AddImage(
+                        ImTextureRef(static_cast<ImTextureID>(handle)), imageMin, imageMax);
                 else
-                    clicked = ImGui::Button("?", imageSize);
+                    ImGui::GetWindowDrawList()->AddText(
+                        ImVec2(imageMin.x + 4.0f, imageMin.y + 4.0f),
+                        ImGui::GetColorU32(ImGuiCol_Text), "?");
+
+                if (currentTile_ == static_cast<int>(tile))
+                    ImGui::GetWindowDrawList()->AddRect(imageMin, imageMax,
+                        IM_COL32(245, 205, 92, 255), 0.0f, 0, 2.0f);
                 if (clicked) currentTile_ = static_cast<int>(tile);
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Tile %zu (%ux%u)", tile, t.width, t.height);
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Tile %zu (%ux%u)", tile, sourceTile.width, sourceTile.height);
                 ImGui::PopID();
                 if (++column < tileColumns_) ImGui::SameLine();
                 else column = 0;
