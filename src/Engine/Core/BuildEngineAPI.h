@@ -26,6 +26,7 @@ class BuildVoxelSystem;
 class BuildConsole;
 class BuildDebugOverlay;
 class BuildDemoSystem;
+class BuildAnmPlayer;
 
 inline constexpr std::uint32_t BuildEngineApiVersion = 5;
 
@@ -59,6 +60,7 @@ struct BuildEngineImports
     BuildConsole *console = nullptr;
     BuildDebugOverlay *debugOverlay = nullptr;
     BuildDemoSystem *demos = nullptr;
+    BuildAnmPlayer *animations = nullptr;
 };
 
 // Exports are the engine-owned objects a host application may retain while the
