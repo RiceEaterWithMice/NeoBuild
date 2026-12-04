@@ -546,8 +546,8 @@ namespace EditorGizmos
             (farPlane - nearPlane));
     }
 
-    static void MakeSpriteMatrix(const BuildCamera &camera, const BuildSprite &sprite,
-                                 float *matrix) noexcept
+    static void MakeSpriteMatrix(const BuildWorld &world, const BuildCamera &camera,
+                                 const BuildSprite &sprite, float *matrix) noexcept
     {
         std::fill_n(matrix, 16, 0.0f);
         const Vector3 position = ToGLPosition(sprite.position);
@@ -565,13 +565,22 @@ namespace EditorGizmos
 
         const float cosine = static_cast<float>(std::cos(angle));
         const float sine = static_cast<float>(std::sin(angle));
-        const float xScale = std::max(1.0f / 32.0f, static_cast<float>(sprite.xRepeat) / 32.0f);
-        const float yScale = std::max(1.0f / 32.0f, static_cast<float>(sprite.yRepeat) / 32.0f);
+        float halfWidth = static_cast<float>(std::max(1.0, sprite.xRepeat / 64.0));
+        float halfHeight = static_cast<float>(std::max(1.0, sprite.yRepeat / 64.0));
+        if (sprite.texture >= 0 && static_cast<std::size_t>(sprite.texture) < world.tiles.size())
+        {
+            const BuildTile &tile = world.tiles[static_cast<std::size_t>(sprite.texture)];
+            if (tile.width > 0 && tile.height > 0)
+            {
+                halfWidth = static_cast<float>(tile.width) * sprite.xRepeat / 8192.0f;
+                halfHeight = static_cast<float>(tile.height) * sprite.yRepeat / 8192.0f;
+            }
+        }
         const float voxelScale = static_cast<float>(std::max(0.01, sprite.voxelScale / 32.0));
-        const float scaleX = sprite.voxelAsset >= 0 ? voxelScale : xScale;
+        const float scaleX = sprite.voxelAsset >= 0 ? voxelScale : halfWidth;
         const float scaleY = alignment == 32 ? 1.0f :
-            (sprite.voxelAsset >= 0 ? voxelScale : yScale);
-        const float scaleZ = alignment == 32 ? yScale :
+            (sprite.voxelAsset >= 0 ? voxelScale : halfHeight);
+        const float scaleZ = alignment == 32 ? halfHeight :
             (sprite.voxelAsset >= 0 ? voxelScale : 1.0f);
 
         matrix[0] = cosine * scaleX;
@@ -585,7 +594,8 @@ namespace EditorGizmos
         matrix[15] = 1.0f;
     }
 
-    static void ApplySpriteMatrix(BuildSprite &sprite, const float *matrix) noexcept
+    static void ApplySpriteMatrix(const BuildWorld &world, BuildSprite &sprite,
+                                  const float *matrix) noexcept
     {
         const BuildVector3 position{
             static_cast<double>(matrix[12]) / BuildToGLXY,
@@ -620,11 +630,23 @@ namespace EditorGizmos
             sprite.voxelScale = static_cast<double>((scaleX + scaleY + scaleZ) / 3.0f) * 32.0;
         else
         {
+            std::uint32_t tileWidth = 64;
+            std::uint32_t tileHeight = 64;
+            if (sprite.texture >= 0 &&
+                static_cast<std::size_t>(sprite.texture) < world.tiles.size())
+            {
+                const BuildTile &tile = world.tiles[static_cast<std::size_t>(sprite.texture)];
+                if (tile.width > 0 && tile.height > 0)
+                {
+                    tileWidth = tile.width;
+                    tileHeight = tile.height;
+                }
+            }
             sprite.xRepeat = static_cast<std::uint8_t>(std::clamp(
-                std::lround(scaleX * 32.0f), 1l, 255l));
+                std::lround(scaleX * 8192.0f / static_cast<float>(tileWidth)), 1l, 255l));
             const float heightScale = alignment == 32 ? scaleZ : scaleY;
             sprite.yRepeat = static_cast<std::uint8_t>(std::clamp(
-                std::lround(heightScale * 32.0f), 1l, 255l));
+                std::lround(heightScale * 8192.0f / static_cast<float>(tileHeight)), 1l, 255l));
         }
     }
 }
@@ -665,8 +687,9 @@ bool EditorGizmos::DrawView(BuildCamera &camera, ImVec2 origin, ImVec2 size)
     return changed;
 }
 
-bool EditorGizmos::DrawSprite(const BuildCamera &camera, BuildSprite &sprite,
-                              ImVec2 origin, ImVec2 size, Operation operation)
+bool EditorGizmos::DrawSprite(const BuildWorld &world, const BuildCamera &camera,
+                              BuildSprite &sprite, ImVec2 origin, ImVec2 size,
+                              Operation operation)
 {
     if (size.x <= 0.0f || size.y <= 0.0f) return false;
 
@@ -675,7 +698,7 @@ bool EditorGizmos::DrawSprite(const BuildCamera &camera, BuildSprite &sprite,
     float model[16]{};
     const double aspect = static_cast<double>(size.x) / size.y;
     MakeViewProjection(camera, aspect, view, projection);
-    MakeSpriteMatrix(camera, sprite, model);
+    MakeSpriteMatrix(world, camera, sprite, model);
 
     ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
     ImGuizmo::SetRect(origin.x, origin.y, size.x, size.y);
@@ -688,7 +711,7 @@ bool EditorGizmos::DrawSprite(const BuildCamera &camera, BuildSprite &sprite,
         ? ImGuizmo::WORLD : ImGuizmo::LOCAL;
     const bool changed = ImGuizmo::Manipulate(
         view, projection, gizmoOperation, gizmoMode, model);
-    if (changed) ApplySpriteMatrix(sprite, model);
+    if (changed) ApplySpriteMatrix(world, sprite, model);
     return changed;
 }
 
