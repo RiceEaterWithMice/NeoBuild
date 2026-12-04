@@ -220,12 +220,9 @@ void DrawFullScreenMenuTile(BuildGameView &view, BuildAssetManager *assets,
         throw std::runtime_error("Duke3D menu is missing required ART tile " +
                                  std::to_string(tileIndex));
 
-    const float scaleX = static_cast<float>(width) / MenuWidth;
-    const float scaleY = static_cast<float>(height) / MenuHeight;
     view.DrawRotatedTile(tileIndex, 0, 0,
         static_cast<float>(width) * 0.5f, static_cast<float>(height) * 0.5f,
-        static_cast<float>(tile->width) * scaleX,
-        static_cast<float>(tile->height) * scaleY, 0.0f);
+        static_cast<float>(width), static_cast<float>(height), 0.0f);
 }
 
 void DrawMenuCursor(BuildGameView &view, BuildAssetManager *assets,
