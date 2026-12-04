@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 
 static constexpr double EditorThreeDPi = 3.14159265358979323846;
 
