@@ -5,7 +5,8 @@
 - Stretch title-screen metal panels, How to Order/Help/Credits pages and the
   original LOADSCREEN tile to the full window. New-game, map-transition and
   save-load paths now present the original ENTERING/LOADING screen before
-  beginning synchronous map work.
+  beginning synchronous map work. Shareware data without the retail LOADSCREEN
+  ART tile uses its existing metal panel during that transition.
 - Apply BUILD sector surface texture swap, flip, smoosh and first-wall relative
   alignment flags to floor/ceiling UVs. Keep portal clipping intersections
   fractional when evaluating sloped ceiling and floor heights.

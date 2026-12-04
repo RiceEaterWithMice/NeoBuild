@@ -2303,6 +2303,16 @@ static void TestGameFlowAndMenu()
     Require(drewTile(3281) && drewTile(2951),
             "the demo/save loading screen displays LOADSCREEN and LOADING text");
 
+    // Shareware does not include the later LOADSCREEN ART tile. Its loading
+    // state must use the existing metal panel rather than an ordering card.
+    menuRenderWorld.tiles[3281] = {};
+    menu.OpenLoading("L.A. MELTDOWN");
+    difficultyView.drawnTiles.clear();
+    difficultyView.tileDraws.clear();
+    menu.Render(difficultyView, &menuRenderAssets, 640, 480, renderSettings);
+    Require(drewTile(2456) && !drewTile(3270) && !drewTile(3281),
+            "shareware loading uses the metal panel when LOADSCREEN is not part of its ART set");
+
     menu.OpenMain(false);
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
                 menu.GetScreen() == Duke3DMenuSystem::Screen::Episode,

@@ -1095,7 +1095,13 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
 
     if (screen_ == Screen::Loading)
     {
-        DrawFullScreenMenuTile(view, assets, LoadingScreenTile, width, height);
+        if (HasMenuTile(assets, LoadingScreenTile))
+            DrawFullScreenMenuTile(view, assets, LoadingScreenTile, width, height);
+        else if (sharewareEdition_)
+            DrawFullScreenMenuTile(view, assets, MenuScreenTile, width, height);
+        else
+            DrawFullScreenMenuTile(view, assets, LoadingScreenTile, width, height);
+
         if (loadingShowGenericText_)
             DrawDukeBigText(view, assets, centerX, y(105.0f), "LOADING...", scale);
         else
