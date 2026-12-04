@@ -72,6 +72,8 @@ enum class Duke3DKeycard : std::uint8_t
 class Duke3DPlayerState final
 {
 public:
+    static constexpr std::int32_t StartingAirTicks = 15 * 26;
+
     using AmmoArray = std::array<std::int32_t, static_cast<std::size_t>(Duke3DAmmo::Count)>;
     using WeaponArray = std::array<bool, static_cast<std::size_t>(Duke3DWeapon::Count)>;
     using InventoryArray = std::array<std::int32_t, static_cast<std::size_t>(Duke3DInventoryItem::Count)>;
@@ -93,6 +95,9 @@ public:
         double scubaRemaining = 0.0;
         double nightVisionRemaining = 0.0;
         double bootsRemaining = 0.0;
+        std::int32_t airTicksRemaining = StartingAirTicks;
+        std::int32_t drowningDamageAccumulator = 0;
+        std::uint8_t jetpackStartupTic = 0;
     };
 
     Duke3DPlayerState() noexcept
@@ -175,6 +180,8 @@ public:
         scubaRemaining_ = 0.0;
         nightVisionRemaining_ = 0.0;
         bootsRemaining_ = 0.0;
+        ResetAirSupply();
+        ResetJetpackStartupTic();
     }
 
     void StartNewGame() noexcept
@@ -201,6 +208,12 @@ public:
     double GetScubaRemaining() const noexcept { return scubaRemaining_; }
     double GetNightVisionRemaining() const noexcept { return nightVisionRemaining_; }
     double GetBootsRemaining() const noexcept { return bootsRemaining_; }
+    std::int32_t GetAirTicksRemaining() const noexcept { return airTicksRemaining_; }
+    std::int32_t GetDrowningDamageAccumulator() const noexcept
+    {
+        return drowningDamageAccumulator_;
+    }
+    std::uint8_t GetJetpackStartupTic() const noexcept { return jetpackStartupTic_; }
     bool HasSteroidsActive() const noexcept { return steroidsRemaining_ > 0.0; }
     bool HasJetpackActive() const noexcept { return jetpackRemaining_ > 0.0; }
     bool HasScubaActive() const noexcept { return scubaRemaining_ > 0.0; }
@@ -306,15 +319,59 @@ public:
         return true;
     }
 
-    void UpdateTimedEffects(double deltaSeconds) noexcept
+    void UpdateTimedEffects(double deltaSeconds, bool updateScuba = true) noexcept
     {
         if (!std::isfinite(deltaSeconds) || deltaSeconds <= 0.0) return;
         const double step = std::min(deltaSeconds, 120.0);
         steroidsRemaining_ = std::max(0.0, steroidsRemaining_ - step);
         jetpackRemaining_ = std::max(0.0, jetpackRemaining_ - step);
-        scubaRemaining_ = std::max(0.0, scubaRemaining_ - step);
+        if (updateScuba) UpdateScubaTime(step);
         nightVisionRemaining_ = std::max(0.0, nightVisionRemaining_ - step);
         bootsRemaining_ = std::max(0.0, bootsRemaining_ - step);
+    }
+
+    void UpdateScubaTime(double deltaSeconds) noexcept
+    {
+        if (!std::isfinite(deltaSeconds) || deltaSeconds <= 0.0) return;
+        scubaRemaining_ = std::max(0.0, scubaRemaining_ -
+            std::min(deltaSeconds, 180.0));
+    }
+
+    void ResetAirSupply() noexcept
+    {
+        airTicksRemaining_ = StartingAirTicks;
+        drowningDamageAccumulator_ = 0;
+    }
+
+    bool UpdateAirSupply(bool protectedByScuba) noexcept
+    {
+        if (protectedByScuba) return false;
+        if (airTicksRemaining_ > 0)
+        {
+            --airTicksRemaining_;
+            return false;
+        }
+
+        drowningDamageAccumulator_ += 32;
+        if (drowningDamageAccumulator_ < 256) return false;
+        drowningDamageAccumulator_ = 0;
+        return true;
+    }
+
+    std::uint8_t AdvanceJetpackStartupTic() noexcept
+    {
+        if (!HasJetpackActive())
+        {
+            ResetJetpackStartupTic();
+            return 0;
+        }
+        if (jetpackStartupTic_ < 11) ++jetpackStartupTic_;
+        return jetpackStartupTic_;
+    }
+
+    void ResetJetpackStartupTic() noexcept
+    {
+        jetpackStartupTic_ = 0;
     }
 
     SaveData CaptureSaveData() const noexcept
@@ -334,6 +391,9 @@ public:
         data.scubaRemaining = scubaRemaining_;
         data.nightVisionRemaining = nightVisionRemaining_;
         data.bootsRemaining = bootsRemaining_;
+        data.airTicksRemaining = airTicksRemaining_;
+        data.drowningDamageAccumulator = drowningDamageAccumulator_;
+        data.jetpackStartupTic = jetpackStartupTic_;
         return data;
     }
 
@@ -345,6 +405,10 @@ public:
             !std::isfinite(data.steroidsRemaining) || data.steroidsRemaining < 0.0 ||
             data.steroidsRemaining > 120.0 || !std::isfinite(data.jetpackRemaining) ||
             data.jetpackRemaining < 0.0 || data.jetpackRemaining > 120.0 ||
+            data.airTicksRemaining < 0 || data.airTicksRemaining > StartingAirTicks ||
+            data.drowningDamageAccumulator < 0 || data.drowningDamageAccumulator >= 256 ||
+            data.jetpackStartupTic > 11 ||
+            (data.jetpackStartupTic > 0 && data.jetpackRemaining <= 0.0) ||
             data.lives < 0 || data.lives > 99 || data.score < 0 || data.score > 999999999)
             return false;
         for (std::int32_t amount : data.ammunition)
@@ -366,6 +430,9 @@ public:
         scubaRemaining_ = data.scubaRemaining;
         nightVisionRemaining_ = data.nightVisionRemaining;
         bootsRemaining_ = data.bootsRemaining;
+        airTicksRemaining_ = data.airTicksRemaining;
+        drowningDamageAccumulator_ = data.drowningDamageAccumulator;
+        jetpackStartupTic_ = data.jetpackStartupTic;
         ownedWeapons_[static_cast<std::size_t>(Duke3DWeapon::Kick)] = true;
         return true;
     }
@@ -403,4 +470,7 @@ private:
     double scubaRemaining_ = 0.0;
     double nightVisionRemaining_ = 0.0;
     double bootsRemaining_ = 0.0;
+    std::int32_t airTicksRemaining_ = StartingAirTicks;
+    std::int32_t drowningDamageAccumulator_ = 0;
+    std::uint8_t jetpackStartupTic_ = 0;
 };

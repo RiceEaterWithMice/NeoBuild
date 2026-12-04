@@ -370,3 +370,46 @@ collision: current geometry is floating point, and complete moving-sector
 pushers/carry, exact fixed-point arithmetic and wall-aligned sprite behavior
 remain open. The moving-floor test proves floor re-query/ground following
 only.
+
+
+## 13. Duke3D player physics — Part 1D special traversal (2026-12-03)
+
+Part 1D is implemented on
+`parity/duke3d-player-physics-04-special-traversal` and opened as draft PR #37:
+https://github.com/RiceEaterWithMice/NeoBuild/pull/37. It is stacked on the
+still-open draft PR #34 Part 1C branch. Do not merge #37 ahead of #34. Part 1A
+and 1B are merged into `main`.
+
+The implementation follows the pinned Atomic v1.5 `PLAYER.C` reference at
+`commercial-game-sources/duke_nukem_3d@e75bb067c0d3eba8f716b7781a5c5b6ec93cc2d4`:
+
+- Native lotag-2 underwater movement uses the fixed 348-unit vertical impulse,
+  six-step cap, 256-unit momentum damping, and original floor/ceiling limits.
+  It does not apply normal gravity, and it takes priority over jetpack movement.
+- Scuba supply is consumed only while submerged. Air lasts 15×26 player tics;
+  after depletion the damage accumulator causes one point of drowning damage
+  every eight tics. Leaving water restores the air timer.
+- Jetpack startup ramps for 11 player tics at 128 BUILD units per tic, then
+  accepts separate upward/downward 2048-unit input steps and source-based
+  floor/ceiling constraints.
+- Crouching moves the player position down by 11 BUILD units each normal player
+  tic. It does not reduce the normal collision radius or the player sprite's
+  38-unit height.
+- The project-specific ladder profile remains a NeoBuild extension. The
+  consulted Atomic v1.5 `PLAYER.C` does not contain an equivalent ladder
+  movement implementation.
+
+Player save format advanced from version 7 to 8 for air ticks, partial drowning
+damage and jetpack startup state; the version 8 reader continues to accept
+version 7 files. This is NeoBuild's save format, not the original Duke3D format.
+Regression tests cover swimming impulse/damping/no-gravity, scuba and air
+timing, drowning cadence, jetpack ramp and controls, underwater priority,
+crouch height and save/load of the new traversal fields.
+
+No local build or CTest was run for Part 1D. Exact-head CI for PR #37 is still
+required, and PR #34's earlier CI results do not validate #37. The next slice
+is Part 1E: source-timed falling damage and quick-kill, knockback from a hostile
+floor sprite, movement-lock behavior and death/respawn validation. Do not
+apply the original `transporter_hold` timer to every configured teleporter:
+the verified v1.5 assignment is tied to a specific toilet interaction, which
+has no equivalent in the current module.

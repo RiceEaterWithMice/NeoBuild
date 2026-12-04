@@ -12,12 +12,13 @@ The user requested that Duke3D parity work start with player physics and be
 split into small, reviewable parts. This is an explicit execution-order change
 from the older roadmap, which listed the early shareware DMO decoder first.
 
-**Current increment: Part 1C — collision and geometry.** Part 1A (horizontal
-momentum) and Part 1B (vertical movement/jump/landing) are both merged into
-`main`. Part 1A merged as `f05dc8c4bf551a803957eafb6e0564782c5cdf03`; Part 1B
-merged as `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`. Part 1C is being
-implemented on `parity/duke3d-player-physics-03-collision-geometry`. This
-work does not claim bit-exact Build collision or complete player parity.
+**Current increment: Part 1D — special traversal.** Part 1A (horizontal
+momentum) and Part 1B (vertical movement/jump/landing) are merged into `main`.
+Part 1C remains open in draft PR #34 on
+`parity/duke3d-player-physics-03-collision-geometry`. Part 1D is implemented on
+`parity/duke3d-player-physics-04-special-traversal`, stacked on the Part 1C
+branch; its draft PR is created separately. These changes do not claim
+bit-exact Build collision or complete player parity.
 
 ## Behavioral reference
 
@@ -346,3 +347,75 @@ The earlier matrix passed several platform jobs on an earlier head, but the
 source-order and same-tic landing correction requires a fresh exact-head
 Windows, Linux, macOS and BSD matrix after the latest source and test commits
 before this increment can be considered validated.
+
+
+## Part 1D — water, scuba, jetpack and crouch
+
+Branch: `parity/duke3d-player-physics-04-special-traversal`
+Parent: `parity/duke3d-player-physics-03-collision-geometry` (draft PR #34)
+Source reference: Atomic v1.5 `source/PLAYER.C` at
+`commercial-game-sources/duke_nukem_3d@e75bb067c0d3eba8f716b7781a5c5b6ec93cc2d4`.
+
+### Implemented behavior
+
+- Native underwater sectors (lotag 2) use the source's fixed vertical input:
+  348 BUILD units per tic, capped at six 256-unit steps in either direction.
+  Releasing input approaches zero by 256 units per tic. Native water does not
+  apply normal gravity, and the original floor/ceiling limits are retained.
+- Underwater movement takes priority over jetpack movement, matching the
+  original update order.
+- Scuba supply is consumed only while in a native underwater sector. Without
+  active scuba, air lasts 15×26 player tics; after that the drowning damage
+  accumulator applies one health point every eight tics. Leaving water restores
+  the air timer.
+- Jetpack startup uses the original 11-tic ramp, adding 128 BUILD units of lift
+  per startup tic. Space and crouch/down input apply the original 2048-unit
+  vertical changes. The floor and ceiling limits use the source offsets.
+- Crouching no longer shrinks the player's collision radius or sprite height.
+  It moves the player position down by 11 BUILD units per normal player tic,
+  including the airborne path, while the player sprite retains the normal
+  38-unit height.
+- The unconfigured custom-water traversal profile keeps its prior behavior.
+  It is distinct from native lotag-2 Atomic water.
+- Ladder movement remains a NeoBuild `DUKE3D.TRAVERSAL` extension. The
+  reviewed Atomic v1.5 `PLAYER.C` has no corresponding ladder physics, so
+  the extension is not represented as original-game parity.
+
+### State and save compatibility
+
+Player state now records remaining air tics, partial drowning damage and the
+jetpack startup tic. The game save format is version 8. Version 7 saves remain
+readable; their new traversal fields start at their normal defaults. No
+original Duke3D save compatibility is claimed.
+
+### Regression coverage
+
+`TestPlayerSpecialTraversalPhysics` covers the 348-unit swim impulses,
+256-unit release damping, absence of underwater gravity, oxygen countdown,
+drowning cadence, scuba consumption only while submerged, re-entry behavior,
+the 11-tic jetpack ramp and controls, water priority over jetpack, and the
+crouch displacement with the unchanged player sprite height. The existing
+save/load test now verifies that the new traversal state survives save/load.
+
+### Remaining limits and validation
+
+- There is no matched runtime capture against an original Atomic game for the
+  underwater, scuba, jetpack or crouch cases yet.
+- Scuba amount is represented in seconds in the current player state; it is
+  decremented at the player-physics tic rate while submerged.
+- The oxygen HUD/audio cues and drowning presentation remain incomplete.
+- The demo-input bridge still has its separate 26 Hz step and needs a dedicated
+  parity pass; this increment does not claim DMO simulation equivalence.
+- Exact Build collision and full moving-sector carry remain Part 1C limits.
+- The first FreeBSD attempt reused a stale Clang PCH from the old shared ccache namespace. The BSD workflow now uses fresh `ccache-freebsd-*-v2-` namespaces and no longer enables `pch_defines` sloppiness. The cache configuration change needs a new exact-head CI run; the earlier FreeBSD failure is not considered resolved until that run completes.
+
+No local build or CTest was run for this change. The PR's exact-head CI must
+  pass on the supported Windows, Linux, macOS and BSD configurations before
+  merge. Results from the parent PR #34 do not validate this branch.
+
+Part 1E remains the next slice: source-timed fall damage and quick-kill
+thresholds, hostile floor-sprite knockback, movement locks, and death/respawn
+state validation. The Atomic source also has a `transporter_hold` timer used
+by its toilet interaction; there is no equivalent toilet interaction in the
+current module, so do not trigger that timer for ordinary configured
+teleporters without matching the original world behavior.

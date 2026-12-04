@@ -23,7 +23,7 @@
 
 namespace
 {
-constexpr std::uint32_t SaveVersion = 7;
+constexpr std::uint32_t SaveVersion = 8;
 constexpr std::size_t MaximumSaveSize = 32u * 1024u * 1024u;
 constexpr std::uint32_t MaximumVariableCount = 64;
 constexpr std::uint32_t MaximumActorCount = 4096;
@@ -310,7 +310,7 @@ bool Duke3DSaveSystem::GetMapName(const BuildGameImports &imports,
         if (!reader.U8(byte)) return Fail(error, "save file header is incomplete");
     if (signature[0] != 'D' || signature[1] != '3' ||
         signature[2] != 'S' || signature[3] != 'V' ||
-        !reader.U32(version) || version != SaveVersion)
+        !reader.U32(version) || (version != 7 && version != SaveVersion))
         return Fail(error, "save file format is not supported");
 
     std::int32_t mapVersion = 0;
@@ -382,6 +382,9 @@ bool Duke3DSaveSystem::Save(const BuildGameImports &imports,
     writer.Double(playerData.scubaRemaining);
     writer.Double(playerData.nightVisionRemaining);
     writer.Double(playerData.bootsRemaining);
+    writer.I32(playerData.airTicksRemaining);
+    writer.I32(playerData.drowningDamageAccumulator);
+    writer.U8(playerData.jetpackStartupTic);
 
     writer.U32(static_cast<std::uint32_t>(world.sectors.size()));
     for (const BuildSector &sector : world.sectors)
@@ -520,7 +523,7 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
     for (std::uint8_t &byte : signature)
         if (!reader.U8(byte)) return Fail(error, "save file header is incomplete");
     if (signature[0] != 'D' || signature[1] != '3' || signature[2] != 'S' || signature[3] != 'V' ||
-        !reader.U32(version) || version != SaveVersion)
+        !reader.U32(version) || (version != 7 && version != SaveVersion))
         return Fail(error, "save file format is not supported");
 
     std::string mapName;
@@ -574,6 +577,11 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
         !reader.Double(playerData.nightVisionRemaining) ||
         !reader.Double(playerData.bootsRemaining))
         return Fail(error, "inventory effect timers are incomplete");
+    if (version >= 8 &&
+        (!reader.I32(playerData.airTicksRemaining) ||
+         !reader.I32(playerData.drowningDamageAccumulator) ||
+         !reader.U8(playerData.jetpackStartupTic)))
+        return Fail(error, "player traversal state is incomplete");
     Duke3DPlayerState playerCheck;
     if (!playerCheck.RestoreSaveData(playerData))
         return Fail(error, "player values are outside the allowed range");

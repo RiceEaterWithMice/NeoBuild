@@ -51,8 +51,8 @@ The active workstream is documented in
 | 1A | Horizontal input, momentum, run/walk thrust, friction, water modifiers and 30 Hz simulation | Merged to `main` by PR #32 at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`; all platform checks passed on the exact PR head |
 | 1B | Jump/fall/gravity, landing, ceiling/floor contact and player eye height | Merged to `main` by PR #33 at `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`; all platform checks passed on the exact PR head |
 | 1C | Wall collision response, stepping, slopes, portals and moving-sector collision | In progress in draft PR [#34](https://github.com/RiceEaterWithMice/NeoBuild/pull/34) on `parity/duke3d-player-physics-03-collision-geometry`; exact-head CI pending |
-| 1D | Swimming, water transitions, ladders, jetpack and crouch transitions | Not started |
-| 1E | Knockback, fall damage, movement locks, death and respawn behavior | Partially started by the hard-landing movement lock in Part 1B; remaining reactions not started |
+| 1D | Native swimming, scuba/oxygen, jetpack, crouch transitions; keep custom ladder extension distinct | Implemented on `parity/duke3d-player-physics-04-special-traversal`, stacked on PR #34; draft PR #37 pending exact-head CI |
+| 1E | Source-timed fall damage/quick-kill, hostile floor-sprite knockback, movement locks, death and respawn validation | Next increment; hard-landing movement lock already exists from Part 1B |
 | Follow-up | Native DMO input must use the same verified movement semantics | Not started; current demo bridge remains separate |
 
 Keep each part in a separate focused change with source-backed behavior and
@@ -404,19 +404,42 @@ The PR numbering is a planning sequence, not a requirement to wait for one entir
 
 ## Immediate task card for the next coding agent
 
-**Current task: finish and validate Part 1C in PR #34 on `parity/duke3d-player-physics-03-collision-geometry`.** Part 1A and Part 1B are merged to `main`; their merge commits are recorded above. The Part 1C branch started from Part 1B merge `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`.
+**Current task: finish and validate Part 1D in draft PR #37** on
+`parity/duke3d-player-physics-04-special-traversal`. It is deliberately
+stacked on the still-open Part 1C branch used by PR #34. Do not merge Part 1D
+ahead of its parent. Parts 1A and 1B are already merged to `main`.
 
-1. Refresh the live PR #34 head and Actions statuses; read `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` before editing.
-2. Inspect the current Part 1C diff, especially the near-surface water and sprite-bridge tests, the floor-aligned sprite collision change in `BuildGeometry`, and the player portal/slope tests.
-3. Run the focused gameplay and engine test targets through GitHub CI. There was no local build/CTest run during implementation; do not state otherwise.
-4. Fix any failing test using the exact workflow logs. Do not weaken geometry assertions to make CI green. The latest change moved vertical movement ahead of horizontal movement within each 30 Hz tic and extended the landing regression to catch same-tic hard-landing input.
-5. Keep the source correction in mind: the normal Atomic player path uses `ClipMove(164, 4<<8, dynamic floor clearance)` followed by `PushMove(164, 4<<8, 4<<8)`. The `PushMove(128, 4<<8, 20<<8)` parameters belong to a different early-return branch.
-6. The current geometry service remains floating-point and is not a bit-exact Build collision port. Record what has actual regression coverage and what remains an approximation.
-7. After Part 1C is validated, start Part 1D in a separate branch for underwater vertical movement, water transitions, ladders, jetpack and crouch/standing transitions.
-8. Keep fall damage, quick-kill, transporter and other player reactions in Part 1E. Keep DMO input integration separate until its timing/format behavior is verified.
-9. Update the physics work log, parity audit, port status, progress, project memory, conversation archive, README and this handoff after each significant change.
+1. Refresh PR #34 and PR #35 heads and Actions statuses. Read
+   `doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md` before editing.
+2. Review the native water, scuba, jetpack and crouch tests and save version 8
+   reader/writer. Keep native lotag-2 water distinct from the optional
+   `DUKE3D.TRAVERSAL` ladder/custom-water extension.
+3. Run focused gameplay and engine tests in CI. No local build/CTest was run
+   while preparing Part 1D; do not state otherwise. Use exact workflow logs to
+   fix any failures without weakening the source-behavior assertions.
+4. Keep the dependency order intact: PR #34 is the parent; PR #35 must remain
+   draft until PR #34 is merged and the Part 1D exact-head matrix is green.
+   Once the parent merges, retarget the stacked PR #35 to `main` and refresh
+   CI on the resulting head.
+5. After Part 1D is accepted, continue with Part 1E on a new branch based on
+   the Part 1D head. Part 1E is for source-timed fall damage/quick-kill,
+   knockback from hostile floor sprites, movement locks and death/respawn
+   validation. Do not impose a `transporter_hold` on every configured
+   teleporter: the source timer is tied to specific interactions such as the
+   toilet and is not implemented by a plain sector teleport.
+6. Keep DMO simulation integration separate until its 26 Hz bridge is checked
+   against the native player update cadence. Do not claim original save-file
+   compatibility; save version 7 remains supported by the new version 8 reader.
+7. Update the physics work log, parity audit, port status, progress, project
+   memory, conversation archive, README and this handoff after each
+   significant change.
 
-**Part 1C acceptance boundary:** wall sliding, portal transitions, reasonable step-up/step-down handling, sloped-floor following, near-surface shallow-water clearance, sprite-bridge classification, grounded floor-plane re-query and source tic order (vertical before horizontal) are covered by tests. Hard-landing must suppress horizontal thrust on the same contact tic. Do not describe this as full original Build `clipmove`/`pushmove` parity or complete moving-sector pusher behavior.
+**Part 1D acceptance boundary:** the native lotag-2 swim impulses and
+no-gravity behavior, air/scuba timing, drowning cadence, jetpack startup/limits
+and crouch position/sprite height have dedicated regression assertions.
+Ladders remain a NeoBuild traversal extension because the reviewed Atomic
+source does not contain an equivalent ladder movement path. No claim of
+complete special-traversal, DMO or original Build parity is made.
 
 ## Current known code entry points
 

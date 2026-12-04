@@ -616,3 +616,40 @@ tic. The portal-step test now waits those subsequent tics before checking the
 camera height; it does not change the player update order to make the assertion
 pass. The test also covers a step-down and verifies gravity moves the player
 toward the lower destination floor.
+
+
+### 2026-12-03 — Part 1D special traversal implementation
+
+The follow-up to PR #34 was split into a separate stacked branch so
+water/jetpack/crouch work remains reviewable independently from the collision
+and geometry parent:
+
+- Branch: `parity/duke3d-player-physics-04-special-traversal`
+- Draft PR #37: https://github.com/RiceEaterWithMice/NeoBuild/pull/37
+- Base: `parity/duke3d-player-physics-03-collision-geometry` (PR #34)
+- PR #34 was still open/draft at its original head when this branch was cut.
+  PR #37 must not merge before #34.
+
+Part 1D source review pinned Atomic v1.5 `PLAYER.C` at
+`e75bb067c0d3eba8f716b7781a5c5b6ec93cc2d4`. It corrected native lotag-2
+swimming to the 348-unit input impulse, six-step cap, 256-unit release damping,
+no-gravity behavior and original floor/ceiling handling. Scuba is consumed only
+underwater; air supply is 15×26 player tics and drowning applies one point
+every eight tics after air runs out. Jetpack startup ramps for 11 tics with
+128-unit lift per tic, then supports separate 2048-unit ascend/descend input.
+Underwater movement has priority over jetpack movement.
+
+Crouch no longer changes the collision radius or player sprite height. It
+moves the player position down by 11 BUILD units each normal movement tic,
+including while airborne. Optional ladder movement is left as a distinct
+NeoBuild `DUKE3D.TRAVERSAL` extension because the reviewed Atomic player source
+does not contain a matching ladder movement path.
+
+Save format advanced from version 7 to 8 for air ticks, drowning progress and
+jetpack startup. Version 7 remains readable. New gameplay tests cover the
+special traversal behaviors and save/load of this state. No local build or
+CTest was run; exact-head CI on PR #37 is required. Part 1E remains a separate
+increment for fall damage, quick-kill, hostile floor-sprite knockback,
+movement locks and death/respawn. The original `transporter_hold` assignment
+found in `SECTOR.C` is associated with a toilet interaction; it must not be
+blindly applied to every tag-based teleporter.
