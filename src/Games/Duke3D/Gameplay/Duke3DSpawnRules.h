@@ -1,3 +1,7 @@
+/**
+ * @file Duke3DSpawnRules.h
+ * @brief Chooses how actors and game objects are spawned in the map.
+ */
 #pragma once
 
 #include <SDK/BuildGame.h>
