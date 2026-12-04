@@ -39,7 +39,7 @@ Repository: [RiceEaterWithMice/NeoBuild](https://github.com/RiceEaterWithMice/Ne
 
 Default branch: `main`
 
-Player-physics baseline: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`. Part 1A is merged at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`, Part 1B is merged at `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`, and Part 1C is active on `parity/duke3d-player-physics-03-collision-geometry`.
+Player-physics baseline: `fbcb78b8b08bcfc10263ea69d5f2256684ef00a9`. Part 1A is merged at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`, Part 1B is merged at `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`, Part 1C is in draft PR #34, and Part 1D is in stacked draft PR [#37](https://github.com/RiceEaterWithMice/NeoBuild/pull/37) on `parity/duke3d-player-physics-04-special-traversal`. Do not merge PR #37 before its PR #34 parent.
 
 Recent merged work:
 
