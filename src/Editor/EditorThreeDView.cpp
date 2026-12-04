@@ -44,6 +44,7 @@ void EditorUi::InitializeThreeDView()
     editorCamera3D_ = world.camera;
     editorCamera3D_.sector = -1;
     threeDGridZ_ = 0.0;
+    threeDViewAspect_ = 0.0;
 
     if (!world.sectors.empty() && !world.walls.empty())
     {
@@ -89,12 +90,14 @@ void EditorUi::InitializeThreeDView()
         const double centerX = (minimumX + maximumX) * 0.5;
         const double centerY = (minimumY + maximumY) * 0.5;
         const double centerZ = (minimumCeiling + maximumFloor) * 0.5;
+        const double spanX = std::max(maximumX - minimumX, 4096.0);
+        const double spanY = std::max(maximumY - minimumY, 4096.0);
         const double heightInMapUnits = std::max(0.0, maximumFloor - minimumCeiling) / 16.0;
-        const double extent = std::max({ maximumX - minimumX, maximumY - minimumY,
-            heightInMapUnits, 4096.0 });
+        const double extent = std::max({ spanX, spanY, heightInMapUnits, 4096.0 });
         const double distance = extent * 1.5;
         const double yaw = EditorThreeDPi * 0.25;
         constexpr double pitch = 25.0 * EditorThreeDPi / 180.0;
+
         editorCamera3D_.position = {
             centerX - std::cos(yaw) * distance,
             centerY - std::sin(yaw) * distance,
@@ -103,10 +106,28 @@ void EditorUi::InitializeThreeDView()
         editorCamera3D_.angle = static_cast<std::int32_t>(std::lround(
             yaw * 2048.0 / (2.0 * EditorThreeDPi))) & 2047;
         editorCamera3D_.horizon = 100;
-        editorCamera3D_.farClipPlane = std::clamp(distance * 4.0 / 1024.0,
-            10000.0, 10000000.0);
+
+        const double horizontalDistance = distance / 1024.0;
+        const double verticalDistance = distance * std::tan(pitch) / 1024.0;
+        const double cameraDistance = std::hypot(horizontalDistance, verticalDistance);
+        const double mapDiagonal = std::hypot(spanX, spanY) / 1024.0;
+        editorCamera3D_.farClipPlane = std::clamp(
+            (cameraDistance + mapDiagonal) * 4.0, 10000.0, 10000000.0);
+
+        const double gridPadding = 2.0 * std::max(1, grid_);
+        threeDGridMinimumX_ = minimumX - gridPadding;
+        threeDGridMaximumX_ = maximumX + gridPadding;
+        threeDGridMinimumY_ = minimumY - gridPadding;
+        threeDGridMaximumY_ = maximumY + gridPadding;
         threeDGridZ_ = maximumFloor + 64.0;
-        threeDViewNeedsAspect_ = true;
+    } else
+    {
+        const double fallbackExtent = std::max(1, grid_) * 24.0;
+        threeDGridMinimumX_ = editorCamera3D_.position.x - fallbackExtent;
+        threeDGridMaximumX_ = editorCamera3D_.position.x + fallbackExtent;
+        threeDGridMinimumY_ = editorCamera3D_.position.y - fallbackExtent;
+        threeDGridMaximumY_ = editorCamera3D_.position.y + fallbackExtent;
+        threeDGridZ_ = editorCamera3D_.position.z + 16384.0 * 2.0;
     }
 
     editorCamera3D_.fieldOfView = 90.0;
@@ -126,15 +147,12 @@ bool EditorUi::ProjectThreeDLine(double x1, double y1, double z1,
     const double horizontalFov = std::clamp(editorCamera3D_.fieldOfView, 30.0, 140.0);
     const double tanHorizontal = std::tan(horizontalFov * EditorThreeDPi / 360.0);
     const double tanVertical = tanHorizontal / aspect;
-    const double horizonOffset =
-        2.0 * static_cast<double>(std::clamp(editorCamera3D_.horizon, 0, 200)) / 200.0 - 1.0;
-    const double pitch = std::atan(horizonOffset * tanVertical);
+    const double horizonShift = 1.0 -
+        2.0 * static_cast<double>(std::clamp(editorCamera3D_.horizon, 0, 200)) / 200.0;
     const double yaw = static_cast<double>(editorCamera3D_.angle & 2047) *
         2.0 * EditorThreeDPi / 2048.0;
     const double cosineYaw = std::cos(yaw);
     const double sineYaw = std::sin(yaw);
-    const double cosinePitch = std::cos(pitch);
-    const double sinePitch = std::sin(pitch);
 
     struct CameraPoint
     {
@@ -149,10 +167,8 @@ bool EditorUi::ProjectThreeDLine(double x1, double y1, double z1,
         const double relativeZ = (z - editorCamera3D_.position.z) / 16384.0;
         return CameraPoint{
             -sineYaw * relativeX + cosineYaw * relativeY,
-            -cosineYaw * sinePitch * relativeX - sineYaw * sinePitch * relativeY -
-                cosinePitch * relativeZ,
-            cosineYaw * cosinePitch * relativeX + sineYaw * cosinePitch * relativeY -
-                sinePitch * relativeZ
+            -relativeZ,
+            cosineYaw * relativeX + sineYaw * relativeY
         };
     };
 
@@ -171,7 +187,6 @@ bool EditorUi::ProjectThreeDLine(double x1, double y1, double z1,
     if (second.depth < nearPlane)
         secondAmount = std::min(secondAmount,
             (nearPlane - first.depth) / (second.depth - first.depth));
-
     if (first.depth > farPlane && second.depth > farPlane) return false;
     if (first.depth > farPlane)
         firstAmount = std::max(firstAmount,
@@ -196,7 +211,7 @@ bool EditorUi::ProjectThreeDLine(double x1, double y1, double z1,
     const auto project = [&](const CameraPoint &point, ImVec2 &screen)
     {
         const double ndcX = point.right / (point.depth * tanHorizontal);
-        const double ndcY = point.up / (point.depth * tanVertical);
+        const double ndcY = point.up / (point.depth * tanVertical) + horizonShift;
         screen.x = origin.x + static_cast<float>((ndcX + 1.0) * 0.5 * size.x);
         screen.y = origin.y + static_cast<float>((1.0 - ndcY) * 0.5 * size.y);
         return std::isfinite(screen.x) && std::isfinite(screen.y);
@@ -208,17 +223,19 @@ void EditorUi::DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size)
 {
     if (!showGrid_) return;
 
-    const double spacing = std::max(1, grid_);
-    const double extent = spacing * 24.0;
-    const double left = std::floor((editorCamera3D_.position.x - extent) / spacing) * spacing;
-    const double right = std::ceil((editorCamera3D_.position.x + extent) / spacing) * spacing;
-    const double top = std::floor((editorCamera3D_.position.y - extent) / spacing) * spacing;
-    const double bottom = std::ceil((editorCamera3D_.position.y + extent) / spacing) * spacing;
+    const double baseSpacing = std::max(1, grid_);
+    const double left = std::floor(threeDGridMinimumX_ / baseSpacing) * baseSpacing;
+    const double right = std::ceil(threeDGridMaximumX_ / baseSpacing) * baseSpacing;
+    const double top = std::floor(threeDGridMinimumY_ / baseSpacing) * baseSpacing;
+    const double bottom = std::ceil(threeDGridMaximumY_ / baseSpacing) * baseSpacing;
+    const double span = std::max(right - left, bottom - top);
+    const double lineStride = std::max(1.0, std::ceil(span / (baseSpacing * 128.0)));
+    const double spacing = baseSpacing * lineStride;
 
     const auto drawGridLine = [&](const BuildVector2 &start, const BuildVector2 &end, bool major)
     {
-        const ImU32 color = major ? IM_COL32(105, 120, 140, 150) :
-            IM_COL32(65, 78, 96, 90);
+        const ImU32 color = major ? IM_COL32(105, 120, 140, 165) :
+            IM_COL32(65, 78, 96, 105);
         const float thickness = major ? 1.4f : 1.0f;
         ImVec2 screenA;
         ImVec2 screenB;
@@ -227,12 +244,14 @@ void EditorUi::DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size)
             drawList->AddLine(screenA, screenB, color, thickness);
     };
 
-    for (double x = left; x <= right; x += spacing)
+    const double firstX = std::ceil(left / spacing) * spacing;
+    const double firstY = std::ceil(top / spacing) * spacing;
+    for (double x = firstX; x <= right; x += spacing)
     {
         const bool major = std::fabs(std::fmod(std::fabs(x), spacing * 8.0)) < 0.5;
         drawGridLine({ x, top }, { x, bottom }, major);
     }
-    for (double y = top; y <= bottom; y += spacing)
+    for (double y = firstY; y <= bottom; y += spacing)
     {
         const bool major = std::fabs(std::fmod(std::fabs(y), spacing * 8.0)) < 0.5;
         drawGridLine({ left, y }, { right, y }, major);
@@ -250,16 +269,6 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
     if (size.x <= 0.0f || size.y <= 0.0f) return;
     BuildGeometry *geometry = doc_.Engine().GetExports().geometry;
     if (!geometry) return;
-
-    if (threeDViewNeedsAspect_)
-    {
-        const double aspect = static_cast<double>(size.x) / size.y;
-        const double tanVertical = std::tan(editorCamera3D_.fieldOfView * EditorThreeDPi / 360.0) / aspect;
-        const double pitch = -25.0 * EditorThreeDPi / 180.0;
-        editorCamera3D_.horizon = std::clamp(static_cast<std::int32_t>(std::lround(
-            100.0 * (1.0 + std::tan(pitch) / tanVertical))), 0, 200);
-        threeDViewNeedsAspect_ = false;
-    }
 
     EditorGizmos::BeginFrame();
 
