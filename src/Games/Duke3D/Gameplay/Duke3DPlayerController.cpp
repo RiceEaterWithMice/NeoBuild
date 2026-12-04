@@ -691,27 +691,6 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
     const double specialFloorLimit = range.floorZ - PlayerEyeHeight;
     const double specialCeilingLimit = range.ceilingZ + VerticalClearance;
 
-    if (onLadder_ && ladderClimbSpeed_ > 0.0)
-    {
-        verticalVelocity_ = 0;
-        jumpingCounter_ = 0;
-        fallingCounter_ = 0;
-        hardLandingCounter_ = 0;
-
-        const bool climbUp = IsDown(BuildKey::W) || IsDown(BuildKey::Up) ||
-            IsDown(BuildKey::Space);
-        const bool climbDown = IsDown(BuildKey::S) || IsDown(BuildKey::Down) ||
-            IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl);
-        verticalSpeed_ = climbUp == climbDown ? 0.0 :
-            (climbUp ? -ladderClimbSpeed_ : ladderClimbSpeed_);
-        camera.position.z += verticalSpeed_ * deltaSeconds;
-        camera.position.z = std::clamp(camera.position.z,
-            specialCeilingLimit, specialFloorLimit);
-        grounded_ = camera.position.z >= specialFloorLimit;
-        jumpRequested_ = false;
-        return;
-    }
-
     if (nativeUnderwater)
     {
         jumpingCounter_ = 0;
@@ -768,6 +747,27 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
         }
 
         camera.position.z = static_cast<double>(playerZ);
+        jumpRequested_ = false;
+        return;
+    }
+
+    if (onLadder_ && ladderClimbSpeed_ > 0.0)
+    {
+        verticalVelocity_ = 0;
+        jumpingCounter_ = 0;
+        fallingCounter_ = 0;
+        hardLandingCounter_ = 0;
+
+        const bool climbUp = IsDown(BuildKey::W) || IsDown(BuildKey::Up) ||
+            IsDown(BuildKey::Space);
+        const bool climbDown = IsDown(BuildKey::S) || IsDown(BuildKey::Down) ||
+            IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl);
+        verticalSpeed_ = climbUp == climbDown ? 0.0 :
+            (climbUp ? -ladderClimbSpeed_ : ladderClimbSpeed_);
+        camera.position.z += verticalSpeed_ * deltaSeconds;
+        camera.position.z = std::clamp(camera.position.z,
+            specialCeilingLimit, specialFloorLimit);
+        grounded_ = camera.position.z >= specialFloorLimit;
         jumpRequested_ = false;
         return;
     }
@@ -922,11 +922,6 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
             }
         }
 
-        // PLAYER.C moves the player position down by 11 BUILD units while
-        // crouch is held. The player sprite still uses the normal PHEIGHT.
-        if (IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl))
-            playerZ += 2048 + 768;
-
         if (!jumpDown && jumpingToggle_)
             jumpingToggle_ = false;
         else if (jumpDown && !jumpingToggle_ && jumpingCounter_ == 0)
@@ -941,6 +936,11 @@ void Duke3DPlayerController::UpdateVerticalMovement(double deltaSeconds)
         if (jumpingCounter_ > 0 && !jumpDown)
             jumpingToggle_ = false;
     }
+
+    // PLAYER.C moves the player position down by 11 BUILD units while
+    // crouch is held. The player sprite still uses the normal PHEIGHT.
+    if (IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl))
+        playerZ += 2048 + 768;
 
     if (jumpingCounter_ > 0)
     {
