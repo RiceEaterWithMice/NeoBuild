@@ -2,19 +2,20 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 namespace
 {
 constexpr std::size_t AnmHeaderSize = 128;
-constexpr std::size_t AnmReservedSize = 128;
-constexpr std::size_t AnmPaletteOffset = AnmHeaderSize + AnmReservedSize;
+constexpr std::size_t AnmCycleBlockSize = 128;
+constexpr std::size_t AnmPaletteOffset = AnmHeaderSize + AnmCycleBlockSize;
 constexpr std::size_t AnmPaletteEntrySize = 4;
 constexpr std::size_t AnmPaletteBytes = 256 * AnmPaletteEntrySize;
-constexpr std::size_t AnmDescriptorSize = 6;
-constexpr std::size_t AnmDescriptorCount = 256;
 constexpr std::size_t AnmDefaultPageOffset = 0x0b00;
 constexpr std::size_t AnmPageStride = 0x10000;
 constexpr std::size_t AnmPageHeaderSize = 8;
+constexpr std::size_t AnmDescriptorSize = 6;
+constexpr std::size_t AnmMaximumPages = 256;
 constexpr std::uint16_t AnmContinueFromPrevious = 0x8000u;
 constexpr std::uint16_t AnmContinueToNext = 0x4000u;
 constexpr std::uint16_t AnmRecordCountMask = 0x3fffu;
@@ -57,10 +58,10 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
         return SetError(error, message);
     };
 
-    constexpr std::size_t MaximumAnmFileSize = 16u * 1024u * 1024u;
+    constexpr std::size_t MaximumAnmFileSize = 64u * 1024u * 1024u;
     if (source.size() < AnmDefaultPageOffset ||
         source.size() > MaximumAnmFileSize)
-        return fail("ANM file is outside the supported 16 MiB size limit");
+        return fail("ANM file is outside the supported 64 MiB size limit");
 
     if (source[0] != 'L' || source[1] != 'P' || source[2] != 'F' || source[3] != ' ')
         return fail("ANM file has an invalid LPF signature");
@@ -68,10 +69,10 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
         source[18] != 'I' || source[19] != 'M')
         return fail("ANM file has an invalid ANIM content signature");
 
-    const std::uint16_t maxPages = ReadU16(source.data() + 4);
+    const std::uint16_t maximumPages = ReadU16(source.data() + 4);
     const std::uint16_t pageCount = ReadU16(source.data() + 6);
     const std::uint32_t recordCount = ReadU32(source.data() + 8);
-    const std::uint16_t maxRecordsPerPage = ReadU16(source.data() + 12);
+    const std::uint16_t maximumRecordsPerPage = ReadU16(source.data() + 12);
     const std::uint16_t descriptorOffset = ReadU16(source.data() + 14);
     const std::uint16_t width = ReadU16(source.data() + 20);
     const std::uint16_t height = ReadU16(source.data() + 22);
@@ -86,13 +87,12 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
     const std::uint32_t frameCount = ReadU32(source.data() + 64);
     const std::uint16_t framesPerSecond = ReadU16(source.data() + 68);
 
-    if (maxPages == 0 || maxPages > AnmDescriptorCount ||
-        pageCount == 0 || pageCount > maxPages ||
+    if (maximumPages == 0 || maximumPages > AnmMaximumPages ||
+        pageCount == 0 || pageCount > maximumPages ||
         recordCount == 0 || recordCount > 65534u ||
-        maxRecordsPerPage == 0 ||
-        descriptorOffset < AnmPaletteOffset + AnmPaletteBytes ||
-        static_cast<std::uint64_t>(descriptorOffset) +
-            AnmDescriptorCount * AnmDescriptorSize > source.size())
+        maximumRecordsPerPage == 0 ||
+        maximumRecordsPerPage > AnmRecordCountMask ||
+        descriptorOffset < AnmPaletteOffset + AnmPaletteBytes)
         return fail("ANM page table or record counts are outside supported limits");
 
     if (width != Width || height != Height || variant != 0 ||
@@ -104,16 +104,18 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
     if (frameCount != 0 && frameCount > recordCount)
         return fail("ANM frame count exceeds the available records");
 
-    const std::size_t pageTableBytes = AnmDescriptorCount * AnmDescriptorSize;
-    const std::size_t pageTableEnd = static_cast<std::size_t>(descriptorOffset) +
-        pageTableBytes;
-    if (pageTableEnd > source.size() || pageTableEnd > AnmDefaultPageOffset)
-        return fail("ANM large-page descriptor table overlaps page data or exceeds the file");
+    const std::size_t descriptorBytes =
+        static_cast<std::size_t>(maximumPages) * AnmDescriptorSize;
+    const std::size_t descriptorEnd =
+        static_cast<std::size_t>(descriptorOffset) + descriptorBytes;
+    if (descriptorEnd > AnmDefaultPageOffset || descriptorEnd > source.size())
+        return fail("ANM page table overlaps page data or is outside the file");
 
-    // The original ANIMLIB API exposes nRecords as its frame count. nFrames is advisory metadata.
-    const std::size_t actualFrames = recordCount;
-    std::vector<FrameRecord> parsedFrames(actualFrames);
-    std::vector<bool> frameFound(actualFrames, false);
+    std::vector<FrameRecord> parsedFrames(recordCount);
+    std::vector<bool> frameFound(recordCount, false);
+    std::uint32_t previousBaseRecord = 0;
+    std::uint16_t previousPageRecordCount = 0;
+    bool previousContinuesToNext = false;
 
     for (std::size_t pageIndex = 0; pageIndex < pageCount; ++pageIndex)
     {
@@ -121,111 +123,150 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
             pageIndex * AnmDescriptorSize;
         const std::uint16_t baseRecord = ReadU16(source.data() + descriptor);
         const std::uint16_t rawPageRecords = ReadU16(source.data() + descriptor + 2);
-        const std::uint16_t descriptorBytes = ReadU16(source.data() + descriptor + 4);
+        const std::uint16_t pageBytes = ReadU16(source.data() + descriptor + 4);
         const std::uint16_t pageRecords = rawPageRecords & AnmRecordCountMask;
         const bool continuesFromPrevious =
             (rawPageRecords & AnmContinueFromPrevious) != 0;
         const bool continuesToNext = (rawPageRecords & AnmContinueToNext) != 0;
 
-        if (pageRecords == 0 || pageRecords > maxRecordsPerPage ||
+        if (pageRecords == 0 || pageRecords > maximumRecordsPerPage ||
             static_cast<std::uint64_t>(baseRecord) + pageRecords > recordCount)
             return fail("ANM page descriptor contains an invalid record range");
+
+        if (pageIndex == 0)
+        {
+            if (continuesFromPrevious)
+                return fail("The first ANM page cannot continue a record from a previous page");
+        } else
+        {
+            if (continuesFromPrevious != previousContinuesToNext)
+                return fail("ANM page continuation flags do not match");
+            if (continuesFromPrevious &&
+                static_cast<std::uint32_t>(baseRecord) !=
+                    previousBaseRecord + previousPageRecordCount - 1u)
+                return fail("ANM continued page does not begin with the previous page's last record");
+        }
+        if (pageIndex + 1u == pageCount && continuesToNext)
+            return fail("The final ANM page cannot continue a record into a missing page");
 
         const std::uint64_t pageOffset64 = AnmDefaultPageOffset +
             static_cast<std::uint64_t>(pageIndex) * AnmPageStride;
         if (pageOffset64 > source.size() ||
-            source.size() - static_cast<std::size_t>(pageOffset64) <
-                AnmPageHeaderSize)
+            source.size() - static_cast<std::size_t>(pageOffset64) < AnmPageHeaderSize)
             return fail("ANM large page header is truncated");
         const std::size_t pageOffset = static_cast<std::size_t>(pageOffset64);
 
-        const std::uint16_t pageBase = ReadU16(source.data() + pageOffset);
-        const std::uint16_t rawHeaderRecords =
-            ReadU16(source.data() + pageOffset + 2);
-        const std::uint16_t pageBytes = ReadU16(source.data() + pageOffset + 4);
-        const std::uint16_t headerRecords = rawHeaderRecords & AnmRecordCountMask;
-        if (pageBase != baseRecord || headerRecords != pageRecords ||
-            pageBytes != descriptorBytes ||
-            (((rawHeaderRecords & AnmContinueFromPrevious) != 0) != continuesFromPrevious) ||
-            (((rawHeaderRecords & AnmContinueToNext) != 0) != continuesToNext))
-            return fail("ANM page header does not match its descriptor table entry");
-
+        // Some encoders leave stale values in this copy. The descriptor table
+        // is the authoritative source for each page's record range and size.
         const std::size_t offsetsBytes = static_cast<std::size_t>(pageRecords) * 2u;
-        if (offsetsBytes + descriptorBytes > AnmPageStride - AnmPageHeaderSize)
+        if (offsetsBytes + pageBytes > AnmPageStride - AnmPageHeaderSize)
             return fail("ANM large-page payload crosses its 64 KiB page boundary");
+
         const std::size_t pageContentOffset = pageOffset + AnmPageHeaderSize;
         if (offsetsBytes > source.size() - pageContentOffset ||
-            descriptorBytes > source.size() - pageContentOffset - offsetsBytes)
+            pageBytes > source.size() - pageContentOffset - offsetsBytes)
             return fail("ANM large-page contents are truncated");
 
         const std::size_t recordDataOffset = pageContentOffset + offsetsBytes;
-        const std::size_t recordDataEnd = recordDataOffset + descriptorBytes;
-        if (recordDataEnd > pageOffset + AnmPageStride)
-            return fail("ANM large-page payload overlaps the next page");
         std::size_t accumulatedRecordBytes = 0;
         for (std::size_t recordIndex = 0; recordIndex < pageRecords; ++recordIndex)
         {
             const std::size_t recordLength = ReadU16(
                 source.data() + pageContentOffset + recordIndex * 2u);
-            if (recordLength < 4u ||
-                recordLength > descriptorBytes - accumulatedRecordBytes)
-                return fail("ANM frame record length is invalid");
+            if (recordLength > static_cast<std::size_t>(pageBytes) - accumulatedRecordBytes)
+                return fail("ANM frame record length exceeds its page payload");
 
             const std::size_t frameIndex =
                 static_cast<std::size_t>(baseRecord) + recordIndex;
-            if (frameIndex >= actualFrames || frameFound[frameIndex])
-                return fail("ANM pages contain overlapping or out-of-range frame records");
+            if (frameIndex >= parsedFrames.size())
+                return fail("ANM frame record index is outside the animation");
+
+            const bool isContinuedFirstRecord = recordIndex == 0 && continuesFromPrevious;
+            if (isContinuedFirstRecord)
+            {
+                if (!frameFound[frameIndex])
+                    return fail("ANM continued frame has no preceding page fragment");
+            } else
+            {
+                if (frameFound[frameIndex])
+                    return fail("ANM pages contain an overlapping frame record");
+                frameFound[frameIndex] = true;
+            }
 
             const std::size_t recordOffset = recordDataOffset + accumulatedRecordBytes;
-            if (recordOffset > recordDataEnd ||
-                recordLength > recordDataEnd - recordOffset)
-                return fail("ANM frame record crosses its large-page boundary");
+            if (recordOffset > source.size() ||
+                recordLength > source.size() - recordOffset)
+                return fail("ANM frame record crosses the source file boundary");
 
-            const std::uint8_t *record = source.data() + recordOffset;
-            std::size_t compressedOffset = 4u;
-            if (record[1] != 0)
+            if (recordLength != 0)
             {
-                const std::size_t continuedBytes = ReadU16(record + 2);
-                const std::size_t skipBytes = 4u + continuedBytes + (continuedBytes & 1u);
-                if (skipBytes > recordLength)
-                    return fail("ANM continued frame record is truncated");
-                compressedOffset = skipBytes;
+                std::vector<std::uint8_t> &record = parsedFrames[frameIndex].runSkipDump;
+                if (recordLength > MaximumAnmFileSize - record.size())
+                    return fail("ANM continued frame record exceeds the supported size limit");
+                record.insert(record.end(),
+                    source.begin() + static_cast<std::ptrdiff_t>(recordOffset),
+                    source.begin() + static_cast<std::ptrdiff_t>(recordOffset + recordLength));
             }
-            if (compressedOffset >= recordLength)
-                return fail("ANM frame record has no RunSkipDump payload");
-
-            parsedFrames[frameIndex].offset = recordOffset + compressedOffset;
-            parsedFrames[frameIndex].size = recordLength - compressedOffset;
-            frameFound[frameIndex] = true;
             accumulatedRecordBytes += recordLength;
         }
-        if (accumulatedRecordBytes > descriptorBytes)
-            return fail("ANM frame records exceed the page payload byte count");
+        if (accumulatedRecordBytes != pageBytes)
+            return fail("ANM frame lengths do not match the page descriptor byte count");
+
+        previousBaseRecord = baseRecord;
+        previousPageRecordCount = pageRecords;
+        previousContinuesToNext = continuesToNext;
     }
 
+    if (previousContinuesToNext)
+        return fail("ANM animation ends with an incomplete continued frame");
     if (!std::all_of(frameFound.begin(), frameFound.end(),
                      [](bool found) { return found; }))
         return fail("ANM page table does not contain every animation frame");
 
+    for (FrameRecord &frame : parsedFrames)
+    {
+        std::vector<std::uint8_t> &record = frame.runSkipDump;
+        if (record.empty()) continue; // A zero-length record repeats the previous image.
+        if (record.size() < 4u || record[0] != 0x42u)
+            return fail("ANM frame record has an invalid or truncated four-byte header");
+
+        std::size_t compressedOffset = 4u;
+        if (record[1] != 0)
+        {
+            const std::size_t extraHeaderBytes = ReadU16(record.data() + 2);
+            const std::size_t paddedExtraHeaderBytes =
+                extraHeaderBytes + (extraHeaderBytes & 1u);
+            if (paddedExtraHeaderBytes > record.size() - 4u)
+                return fail("ANM continued frame header is truncated");
+            compressedOffset += paddedExtraHeaderBytes;
+        }
+        if (compressedOffset > record.size())
+            return fail("ANM frame header exceeds its record");
+        record.erase(record.begin(),
+            record.begin() + static_cast<std::ptrdiff_t>(compressedOffset));
+    }
+
+    std::array<std::uint8_t, 768> parsedPalette{};
     for (std::size_t index = 0; index < 256; ++index)
     {
         const std::size_t sourceOffset = AnmPaletteOffset +
             index * AnmPaletteEntrySize;
         const std::size_t destinationOffset = index * 3u;
-        // ANIMLIB exposes RGB values, then MENUES.C shifts each channel to
-        // the six-bit palette range used by the original video hardware.
-        palette_[destinationOffset] = static_cast<std::uint8_t>(
-            source[sourceOffset + 2u] >> 2);
-        palette_[destinationOffset + 1u] = static_cast<std::uint8_t>(
-            source[sourceOffset + 1u] >> 2);
-        palette_[destinationOffset + 2u] = static_cast<std::uint8_t>(
-            source[sourceOffset] >> 2);
+        // ANIMLIB uses B,G,R,pad entries and a six-bit display palette.
+        parsedPalette[destinationOffset] =
+            static_cast<std::uint8_t>(source[sourceOffset + 2u] >> 2);
+        parsedPalette[destinationOffset + 1u] =
+            static_cast<std::uint8_t>(source[sourceOffset + 1u] >> 2);
+        parsedPalette[destinationOffset + 2u] =
+            static_cast<std::uint8_t>(source[sourceOffset] >> 2);
     }
 
-    source_ = source;
     frames_ = std::move(parsedFrames);
+    palette_ = parsedPalette;
     framesPerSecond_ = framesPerSecond != 0 ? framesPerSecond :
         static_cast<std::uint16_t>(version == 0 ? 18 : 70);
+    hasLastDelta_ = hasLastDelta != 0;
+    lastDeltaValid_ = lastDeltaValid != 0;
     decodedFrame_ = -1;
     imageBuffer_.fill(0);
     if (error) error->clear();
@@ -234,22 +275,24 @@ bool BuildAnmAnimation::Load(const std::vector<std::uint8_t> &source,
 
 void BuildAnmAnimation::Clear() noexcept
 {
-    source_.clear();
     frames_.clear();
     palette_.fill(0);
     imageBuffer_.fill(0);
     framesPerSecond_ = 0;
+    hasLastDelta_ = false;
+    lastDeltaValid_ = false;
     decodedFrame_ = -1;
 }
 
 bool BuildAnmAnimation::IsLoaded() const noexcept
 {
-    return !source_.empty() && !frames_.empty();
+    return !frames_.empty();
 }
 
 std::size_t BuildAnmAnimation::GetPlaybackFrameCount() const noexcept
 {
-    return frames_.empty() ? 0 : frames_.size() - 1;
+    if (frames_.empty()) return 0;
+    return HasValidLoopDelta() ? frames_.size() - 1u : frames_.size();
 }
 
 std::size_t BuildAnmAnimation::GetFrameCount() const noexcept
@@ -262,18 +305,22 @@ std::uint16_t BuildAnmAnimation::GetFramesPerSecond() const noexcept
     return framesPerSecond_;
 }
 
+bool BuildAnmAnimation::HasValidLoopDelta() const noexcept
+{
+    return hasLastDelta_ && lastDeltaValid_ && frames_.size() > 1u;
+}
+
 const std::array<std::uint8_t, 768> &BuildAnmAnimation::GetPalette() const noexcept
 {
     return palette_;
 }
 
 bool BuildAnmAnimation::DecodeRunSkipDump(
-    const std::uint8_t *source, std::size_t sourceSize,
+    const std::vector<std::uint8_t> &source,
     std::array<std::uint8_t, ImageBufferSize> &destination,
     std::string *error)
 {
-    if (!source || sourceSize == 0)
-        return SetError(error, "ANM frame has an empty RunSkipDump stream");
+    if (source.empty()) return true;
 
     std::size_t sourceOffset = 0;
     std::size_t destinationOffset = 0;
@@ -286,18 +333,18 @@ bool BuildAnmAnimation::DecodeRunSkipDump(
 
     for (;;)
     {
-        if (sourceOffset >= sourceSize || ++operationCount > 1000000u)
+        if (sourceOffset >= source.size() || ++operationCount > 1000000u)
             return fail("ANM RunSkipDump stream is truncated or contains too many operations");
 
         const std::int8_t operation = ReadI8(source[sourceOffset++]);
         if (operation > 0)
         {
             const std::size_t count = static_cast<std::size_t>(operation);
-            if (count > sourceSize - sourceOffset ||
+            if (count > source.size() - sourceOffset ||
                 count > destination.size() - destinationOffset)
                 return fail("ANM short-dump operation exceeds input or image bounds");
-            std::copy_n(source + sourceOffset, count,
-                        destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset));
+            std::copy_n(source.data() + sourceOffset, count,
+                destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset));
             sourceOffset += count;
             destinationOffset += count;
             continue;
@@ -305,11 +352,10 @@ bool BuildAnmAnimation::DecodeRunSkipDump(
 
         if (operation == 0)
         {
-            if (sourceSize - sourceOffset < 2u)
+            if (source.size() - sourceOffset < 2u)
                 return fail("ANM short-run operation is truncated");
-            const std::uint8_t encodedCount = source[sourceOffset++];
+            const std::size_t count = source[sourceOffset++];
             const std::uint8_t pixel = source[sourceOffset++];
-            const std::size_t count = encodedCount == 0 ? ImageBufferSize : encodedCount;
             if (count > destination.size() - destinationOffset)
                 return fail("ANM short-run operation exceeds image bounds");
             std::fill_n(destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset),
@@ -318,56 +364,56 @@ bool BuildAnmAnimation::DecodeRunSkipDump(
             continue;
         }
 
-        const int shortSkip = static_cast<int>(operation) + 128;
-        if (shortSkip != 0)
+        if (operation != std::numeric_limits<std::int8_t>::min())
         {
-            const std::size_t count = static_cast<std::size_t>(shortSkip);
+            const std::size_t count =
+                static_cast<std::size_t>(static_cast<std::uint8_t>(operation) & 0x7fu);
             if (count > destination.size() - destinationOffset)
                 return fail("ANM short-skip operation exceeds image bounds");
             destinationOffset += count;
             continue;
         }
 
-        if (sourceSize - sourceOffset < 2u)
+        if (source.size() - sourceOffset < 2u)
             return fail("ANM long operation is missing its word count");
-        const std::uint16_t encodedCount = ReadU16(source + sourceOffset);
+        const std::uint16_t encodedOperation = ReadU16(source.data() + sourceOffset);
         sourceOffset += 2u;
-        if (encodedCount == 0)
+        if (encodedOperation == 0)
             return true;
 
-        if (encodedCount < 0x8000u)
+        const std::uint16_t operationKind =
+            static_cast<std::uint16_t>(encodedOperation >> 14u);
+        const std::size_t count = encodedOperation & AnmRecordCountMask;
+
+        if (operationKind <= 1u)
         {
-            const std::size_t count = encodedCount;
-            if (count > destination.size() - destinationOffset)
+            const std::size_t skipCount = encodedOperation;
+            if (skipCount > destination.size() - destinationOffset)
                 return fail("ANM long-skip operation exceeds image bounds");
+            destinationOffset += skipCount;
+            continue;
+        }
+
+        if (operationKind == 2u)
+        {
+            if (count > source.size() - sourceOffset ||
+                count > destination.size() - destinationOffset)
+                return fail("ANM long-dump operation exceeds input or image bounds");
+            std::copy_n(source.data() + sourceOffset, count,
+                destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset));
+            sourceOffset += count;
             destinationOffset += count;
             continue;
         }
 
-        const std::size_t count = encodedCount - 0x8000u;
-        if (count >= 0x4000u)
-        {
-            if (sourceOffset >= sourceSize)
-                return fail("ANM long-run operation is missing its pixel value");
-            const std::uint8_t pixel = source[sourceOffset++];
-            const std::size_t runLength = count == 0x4000u
-                ? ImageBufferSize : count - 0x4000u;
-            if (runLength > destination.size() - destinationOffset)
-                return fail("ANM long-run operation exceeds image bounds");
-            std::fill_n(destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset),
-                        runLength, pixel);
-            destinationOffset += runLength;
-            continue;
-        }
-
-        const std::size_t dumpLength = count == 0 ? ImageBufferSize : count;
-        if (dumpLength > sourceSize - sourceOffset ||
-            dumpLength > destination.size() - destinationOffset)
-            return fail("ANM long-dump operation exceeds input or image bounds");
-        std::copy_n(source + sourceOffset, dumpLength,
-                    destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset));
-        sourceOffset += dumpLength;
-        destinationOffset += dumpLength;
+        if (sourceOffset >= source.size())
+            return fail("ANM long-run operation is missing its pixel value");
+        const std::uint8_t pixel = source[sourceOffset++];
+        if (count > destination.size() - destinationOffset)
+            return fail("ANM long-run operation exceeds image bounds");
+        std::fill_n(destination.begin() + static_cast<std::ptrdiff_t>(destinationOffset),
+                    count, pixel);
+        destinationOffset += count;
     }
 }
 
@@ -388,12 +434,7 @@ bool BuildAnmAnimation::DecodeFrame(std::size_t frameIndex,
     for (std::size_t index = static_cast<std::size_t>(decodedFrame_ + 1);
          index <= frameIndex; ++index)
     {
-        const FrameRecord &frame = frames_[index];
-        if (frame.offset > source_.size() ||
-            frame.size > source_.size() - frame.offset)
-            return SetError(error, "ANM frame payload is outside the source file");
-        if (!DecodeRunSkipDump(source_.data() + frame.offset, frame.size,
-                               imageBuffer_, error))
+        if (!DecodeRunSkipDump(frames_[index].runSkipDump, imageBuffer_, error))
         {
             decodedFrame_ = -1;
             imageBuffer_.fill(0);

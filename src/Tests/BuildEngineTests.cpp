@@ -162,23 +162,44 @@ static void TestGroupArchives(BuildEngine &engine, const std::filesystem::path &
 static void TestAnmAnimation()
 {
     constexpr std::size_t HeaderSize = 128;
-    constexpr std::size_t ReservedSize = 128;
-    constexpr std::size_t PaletteOffset = HeaderSize + ReservedSize;
+    constexpr std::size_t CycleBlockSize = 128;
+    constexpr std::size_t PaletteOffset = HeaderSize + CycleBlockSize;
     constexpr std::size_t DescriptorOffset = 1280;
     constexpr std::size_t PageOffset = 0x0b00;
 
-    const std::vector<std::uint8_t> frame0 = {
-        0, 0, 0, 0,  // frame record header
-        0x80, 0x00, 0xc0, 1, // 65536-pixel long run of palette index 1
-        0x80, 0, 0 // RunSkipDump stop
-    };
-    const std::vector<std::uint8_t> frame1 = {
-        0, 0, 0, 0,  // frame record header
-        0x81, 1, 2, // skip one pixel, then dump one palette index 2
-        0x80, 0, 0 // RunSkipDump stop
+    const auto makeRecord = [](const std::vector<std::uint8_t> &runSkipDump)
+    {
+        std::vector<std::uint8_t> record = { 0x42, 0, 1, 0 };
+        record.insert(record.end(), runSkipDump.begin(), runSkipDump.end());
+        return record;
     };
 
-    std::vector<std::uint8_t> anm(PageOffset + 8u + 4u + frame0.size() + frame1.size(), 0);
+    const std::vector<std::uint8_t> firstFrame = {
+        0x80, 0xff, 0xff, 1,
+        0x80, 0xff, 0xff, 1,
+        0x80, 0xff, 0xff, 1,
+        0x80, 0x03, 0xfa, 1,
+        0x80, 0, 0
+    };
+    const std::vector<std::uint8_t> secondFrame = {
+        0x81, 1, 2,
+        0x80, 0, 0
+    };
+    const std::vector<std::uint8_t> loopDelta = {
+        0x81, 1, 1,
+        0x80, 0, 0
+    };
+    const std::vector<std::vector<std::uint8_t>> records = {
+        makeRecord(firstFrame),
+        makeRecord(secondFrame),
+        {}, // A zero-byte record repeats the preceding image.
+        makeRecord(loopDelta)
+    };
+
+    std::size_t recordBytes = 0;
+    for (const auto &record : records) recordBytes += record.size();
+    std::vector<std::uint8_t> anm(PageOffset + 8u + records.size() * 2u + recordBytes, 0);
+
     const auto writeU16 = [&anm](std::size_t offset, std::uint16_t value)
     {
         anm[offset] = static_cast<std::uint8_t>(value & 0xffu);
@@ -193,7 +214,7 @@ static void TestAnmAnimation()
     std::copy_n("LPF ", 4, anm.begin());
     writeU16(4, 256);
     writeU16(6, 1);
-    writeU32(8, 2);
+    writeU32(8, static_cast<std::uint32_t>(records.size()));
     writeU16(12, 256);
     writeU16(14, static_cast<std::uint16_t>(DescriptorOffset));
     std::copy_n("ANIM", 4, anm.begin() + 16);
@@ -201,44 +222,47 @@ static void TestAnmAnimation()
     writeU16(22, 200);
     anm[24] = 0;
     anm[25] = 0;
-    anm[26] = 0;
-    anm[27] = 0;
+    anm[26] = 1; // The final record is a valid loop delta.
+    anm[27] = 1;
     anm[28] = 0;
     anm[29] = 1;
     anm[30] = 0;
     anm[31] = 1;
-    writeU32(64, 2);
+    writeU32(64, static_cast<std::uint32_t>(records.size()));
     writeU16(68, 18);
 
-    // ANIMLIB stores palette entries as B, G, R, ignored alpha.
+    // Palette entries are B,G,R,pad. The decoder exports six-bit RGB values.
     anm[PaletteOffset + 4] = 120;
     anm[PaletteOffset + 5] = 80;
     anm[PaletteOffset + 6] = 40;
     anm[PaletteOffset + 7] = 255;
 
     writeU16(DescriptorOffset, 0);
-    writeU16(DescriptorOffset + 2, 2);
-    writeU16(DescriptorOffset + 4,
-             static_cast<std::uint16_t>(frame0.size() + frame1.size()));
+    writeU16(DescriptorOffset + 2, static_cast<std::uint16_t>(records.size()));
+    writeU16(DescriptorOffset + 4, static_cast<std::uint16_t>(recordBytes));
 
-    writeU16(PageOffset, 0);
-    writeU16(PageOffset + 2, 2);
-    writeU16(PageOffset + 4,
-             static_cast<std::uint16_t>(frame0.size() + frame1.size()));
-    writeU16(PageOffset + 8, static_cast<std::uint16_t>(frame0.size()));
-    writeU16(PageOffset + 10, static_cast<std::uint16_t>(frame1.size()));
-    std::copy(frame0.begin(), frame0.end(),
-              anm.begin() + static_cast<std::ptrdiff_t>(PageOffset + 12));
-    std::copy(frame1.begin(), frame1.end(),
-              anm.begin() + static_cast<std::ptrdiff_t>(
-                  PageOffset + 12 + frame0.size()));
+    // The descriptor table is authoritative; this copied page header is deliberately stale.
+    writeU16(PageOffset, 77);
+    writeU16(PageOffset + 2, 99);
+    writeU16(PageOffset + 4, 123);
+    std::size_t dataOffset = PageOffset + 8u + records.size() * 2u;
+    for (std::size_t index = 0; index < records.size(); ++index)
+    {
+        writeU16(PageOffset + 8u + index * 2u,
+                 static_cast<std::uint16_t>(records[index].size()));
+        std::copy(records[index].begin(), records[index].end(),
+                  anm.begin() + static_cast<std::ptrdiff_t>(dataOffset));
+        dataOffset += records[index].size();
+    }
 
     BuildAnmAnimation decoder;
     std::string error;
     assert(decoder.Load(anm, &error));
+    assert(error.empty());
     assert(decoder.IsLoaded());
-    assert(decoder.GetFrameCount() == 2);
-    assert(decoder.GetPlaybackFrameCount() == 1);
+    assert(decoder.GetFrameCount() == 4);
+    assert(decoder.GetPlaybackFrameCount() == 3);
+    assert(decoder.HasValidLoopDelta());
     assert(decoder.GetFramesPerSecond() == 18);
     assert(decoder.GetPalette()[3] == 10);
     assert(decoder.GetPalette()[4] == 20);
@@ -251,16 +275,22 @@ static void TestAnmAnimation()
                        [](std::uint8_t pixel) { return pixel == 1; }));
 
     assert(decoder.DecodeFrame(1, pixels, &error));
-    assert(pixels.size() == BuildAnmAnimation::PixelCount);
     assert(pixels[0] == 1 && pixels[1] == 2);
     assert(std::all_of(pixels.begin() + 2, pixels.end(),
                        [](std::uint8_t pixel) { return pixel == 1; }));
 
-    // Seeking backwards must reset the delta image to frame zero before decoding.
-    assert(decoder.DecodeFrame(0, pixels, &error));
+    assert(decoder.DecodeFrame(2, pixels, &error));
+    assert(pixels[0] == 1 && pixels[1] == 2); // Held frame.
+
+    // Applying the final loop delta restores the first frame exactly.
+    assert(decoder.DecodeFrame(3, pixels, &error));
     assert(std::all_of(pixels.begin(), pixels.end(),
                        [](std::uint8_t pixel) { return pixel == 1; }));
-    assert(!decoder.DecodeFrame(2, pixels, &error));
+
+    // Seeking backwards resets the image before applying the requested delta chain.
+    assert(decoder.DecodeFrame(1, pixels, &error));
+    assert(pixels[0] == 1 && pixels[1] == 2);
+    assert(!decoder.DecodeFrame(4, pixels, &error));
     assert(pixels.empty());
 
     std::vector<std::uint8_t> truncated(anm.begin(), anm.begin() + 100);
