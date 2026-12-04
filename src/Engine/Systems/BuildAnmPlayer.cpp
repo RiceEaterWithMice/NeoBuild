@@ -142,13 +142,24 @@ bool BuildAnmPlayer::Render()
         static_cast<float>(viewport.height) / BuildAnmAnimation::Height);
     const float drawWidth = BuildAnmAnimation::Width * scale;
     const float drawHeight = BuildAnmAnimation::Height * scale;
+    const float centerX = static_cast<float>(viewport.width) * 0.5f;
+    const float centerY = static_cast<float>(viewport.height) * 0.5f;
+    const std::uint8_t backgroundPixel = 0;
+    if (!imports_->view->DrawIndexedImage(
+            &backgroundPixel, 1u, 1u, 1u,
+            animation_.GetPalette().data(),
+            centerX, centerY,
+            static_cast<float>(viewport.width),
+            static_cast<float>(viewport.height)))
+    {
+        Fail("The active view could not clear the ANM background");
+        return false;
+    }
     if (!imports_->view->DrawIndexedImage(
             framePixels_.data(), framePixels_.size(),
             BuildAnmAnimation::Width, BuildAnmAnimation::Height,
             animation_.GetPalette().data(),
-            static_cast<float>(viewport.width) * 0.5f,
-            static_cast<float>(viewport.height) * 0.5f,
-            drawWidth, drawHeight))
+            centerX, centerY, drawWidth, drawHeight))
     {
         Fail("The active view could not display the indexed ANM frame");
         return false;
