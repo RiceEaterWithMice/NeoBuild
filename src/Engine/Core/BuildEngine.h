@@ -1,3 +1,7 @@
+/**
+ * @file BuildEngine.h
+ * @brief Coordinates startup and shutdown for the shared engine services.
+ */
 #pragma once
 
 #include "BuildEngineAPI.h"
@@ -32,34 +36,101 @@
 #include <memory>
 #include <vector>
 
+/**
+ * @brief Provides the build engine operations used by this part of NeoBuild.
+ */
 class BUILD_ENGINE_API BuildEngine final
 {
 public:
+    /**
+     * @brief Creates this object and sets up its initial state.
+     * @param compression The compression value used by this operation.
+     * @param renderer The renderer value used by this operation.
+     * @param network The network value used by this operation.
+     * @param audioBackend The audio backend value used by this operation.
+     */
     BuildEngine(std::unique_ptr<BuildCompression> compression = {},
                 std::unique_ptr<BuildRenderer> renderer = {},
                 std::unique_ptr<BuildNetwork> network = {},
                 std::unique_ptr<BuildAudioBackend> audioBackend = {});
+    /**
+     * @brief Releases the resources owned by this object.
+     */
     ~BuildEngine();
 
+    /**
+     * @brief Creates this object and sets up its initial state.
+     */
     BuildEngine(const BuildEngine &) = delete;
     BuildEngine &operator=(const BuildEngine &) = delete;
+    /**
+     * @brief Creates this object and sets up its initial state.
+     */
     BuildEngine(BuildEngine &&) = delete;
     BuildEngine &operator=(BuildEngine &&) = delete;
 
+    /**
+     * @brief Handles configure renderer for this object.
+     * @param renderer The renderer value used by this operation.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool ConfigureRenderer(std::unique_ptr<BuildRenderer> renderer);
+    /**
+     * @brief Handles configure audio backend for this object.
+     * @param backend The backend value used by this operation.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool ConfigureAudioBackend(std::unique_ptr<BuildAudioBackend> backend);
+    /**
+     * @brief Sets up this object and connects it to the services it needs.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool Initialize();
+    /**
+     * @brief Releases this object's resources and clears its active state.
+     */
     void Shutdown() noexcept;
+    /**
+     * @brief Checks whether initialized is true.
+     * @return true when the condition is met; otherwise false.
+     */
     bool IsInitialized() const noexcept;
 
+    /**
+     * @brief Returns the services made available to a game module.
+     * @return Reference to the current imports.
+     */
     const BuildEngineImports &GetImports() const noexcept;
+    /**
+     * @brief Returns the engine services available to the host application.
+     * @return Reference to the current exports.
+     */
     const BuildEngineExports &GetExports() const noexcept;
+    /**
+     * @brief Returns the world data managed by the engine.
+     * @return Reference to the current world.
+     */
     BuildWorld &GetWorld() noexcept;
+    /**
+     * @brief Returns the world data managed by the engine.
+     * @return Reference to the current world.
+     */
     const BuildWorld &GetWorld() const noexcept;
 
 private:
+    /**
+     * @brief Handles initialize module for this object.
+     * @param module The module value used by this operation.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool InitializeModule(BuildModule &module);
+    /**
+     * @brief Handles populate interfaces for this object.
+     */
     void PopulateInterfaces() noexcept;
+    /**
+     * @brief Clears interfaces and removes its previous state.
+     */
     void ClearInterfaces() noexcept;
 
     BuildWorld world_;

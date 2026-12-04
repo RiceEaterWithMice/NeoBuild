@@ -1,3 +1,7 @@
+/**
+ * @file BuildEnginePCH.h
+ * @brief Handles build engine pch for the shared engine.
+ */
 #ifndef BUILD_ENGINE_PCH_H
 #define BUILD_ENGINE_PCH_H
 #include <algorithm>
