@@ -155,8 +155,10 @@ The new Duke3D gameplay tests use a synthetic PCM WAV and temporary
 - parsing and rejecting malformed metadata and preserving all six flag values;
 - joining a numbered definition to an alias and inheriting its metadata;
 - overriding inherited metadata from the explicit alias manifest;
-- creating and updating a positioned alias voice;
-- player-voice, parental-lock and ambience gating;
+- creating and updating a positioned alias voice, replacing the previous voice
+  for the same source owner, and enforcing the four-positioned-instance limit
+  per sound number without counting direct `sound()` voices;
+- player-voice channel, parental-lock and ambience gating;
 - ambient overlap limits and duplicate loop suppression;
 - replacing a lower-priority voice when all 32 engine voices are occupied.
 

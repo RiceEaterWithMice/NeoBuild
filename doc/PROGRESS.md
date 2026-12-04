@@ -22,8 +22,10 @@
   playback. Ambient range loops
   update their panning as their source/listener positions change.
 - Added parser and engine integration tests for metadata inheritance/override,
-  positional handles, voice/parental/ambience gates, duplicate loops, ambient
-  voice limits and priority stealing with a full 32-voice mixer.
+  positional handles, owner replacement, the four-instance positional cap,
+  separation from direct `sound()` voices, player voice/parental/ambience gates,
+  duplicate loops, ambient voice limits and priority stealing with a full
+  32-voice mixer.
 - MIDI playback was not replaced: Standard MIDI remains on the engine's
   mandatory FluidSynth service. No SoundFont or original sound asset is added.
 - Exact-head CI and real shareware/registered/Atomic runtime validation are
