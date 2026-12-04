@@ -24,6 +24,7 @@ The API reference reads the first-party code under:
 - `src/Games` — Duke3D, KenBuild and sample game modules.
 - `src/Examples` — small examples and the game-module template.
 - `src/Tests` — engine and game regression tests.
+- `src/TODO` — parked code kept in the repository but not built as part of the active engine.
 
 Vendored code under `src/ThirdParty` and game data folders are excluded. Their own licenses and upstream documentation remain the source of truth.
 
