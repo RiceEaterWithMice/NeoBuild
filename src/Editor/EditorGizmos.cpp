@@ -20,6 +20,16 @@ namespace EditorViewGizmoMath
             : x(xValue), y(yValue), z(zValue) {}
         explicit Vector3(const float *values)
             : x(values[0]), y(values[1]), z(values[2]) {}
+
+        float &operator[](std::size_t index) noexcept
+        {
+            return index == 0 ? x : index == 1 ? y : z;
+        }
+
+        const float &operator[](std::size_t index) const noexcept
+        {
+            return index == 0 ? x : index == 1 ? y : z;
+        }
     };
 
     struct Vector4
