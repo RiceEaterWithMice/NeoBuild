@@ -1,6 +1,6 @@
 /**
  * @file KenBuildGame.cpp
- * @brief Connects the KenBuild gameplay systems to the engine's game-module interface.
+ * @brief Implements the KenBuild game module lifecycle, map startup, gameplay updates and rendering.
  */
 #include "KenBuildGame.h"
 
@@ -31,85 +31,56 @@ bool KenBuildGame::Initialize(const BuildGameImports &imports)
 
     imports_ = &imports;
     BuildWorld &world = *imports.world;
-    /**
-     * @brief Restores this object to its starting state.
-     * @return The reset value.
-     */
+
     world.Reset();
 
     if (!LoadGameResources())
     {
-        /**
-         * @brief Releases this object's resources and clears its active state.
-         * @return The shutdown value.
-         */
+
         Shutdown();
         return false;
     }
     if (!CreatePlayer())
     {
         std::cerr << "KenBuild: unable to create the player sprite\n";
-        /**
-         * @brief Releases this object's resources and clears its active state.
-         * @return The shutdown value.
-         */
+
         Shutdown();
         return false;
     }
 
-    /**
-     * @brief Loads optional voxel assets from the configured game data.
-     * @return The load optional voxel assets value.
-     */
+
     LoadOptionalVoxelAssets();
     if (!player_.Initialize(imports, playerSprite_))
     {
         std::cerr << "KenBuild: unable to initialize the player controller\n";
-        /**
-         * @brief Releases this object's resources and clears its active state.
-         * @return The shutdown value.
-         */
+
         Shutdown();
         return false;
     }
     if (!interactions_.Initialize(imports, player_))
     {
         std::cerr << "KenBuild: unable to initialize the interaction system\n";
-        /**
-         * @brief Releases this object's resources and clears its active state.
-         * @return The shutdown value.
-         */
+
         Shutdown();
         return false;
     }
 
     // Sound is optional: without WAVES.KWV or an audio device the game is silent.
     const std::size_t soundCount = sound_.Initialize(imports);
-    /**
-     * @brief Sets the sound to the value supplied by the caller.
-     * @param sound_ The sound_ value used by this operation.
-     * @return The set sound value.
-     */
+
     interactions_.SetSound(&sound_);
     if (soundCount == 0) std::cout << "KenBuild: no sound effects loaded (waves.kwv missing or audio unavailable)\n";
 
     world.camera.horizon = 100;
     world.camera.fieldOfView = 90.0;
-    /**
-     * @brief Sets the camera to the value supplied by the caller.
-     * @param camera Camera state to read or update.
-     * @return The set camera value.
-     */
+
     imports.view->SetCamera(world.camera);
     showAutomap_ = false;
     initialized_ = true;
 
     std::cout << "KenBuild " << KenBuildGameVersion << " initialized: "
               << world.mapName << " (" << world.sectors.size() << " sectors, "
-              /**
-               * @brief Handles size for this part of the project.
-               * @return The size value.
-               */
+
               << world.walls.size() << " walls)\n";
     return true;
 }
@@ -123,25 +94,13 @@ bool KenBuildGame::LoadGameResources()
     if (!imports_->fileSystem->MountGroupArchive("stuff.dat"))
         std::cout << "KenBuild: stuff.dat not found as a loose archive; continuing with loose assets\n";
 
-    /**
-     * @brief Loads tables from the configured game data.
-     * @return The load tables value.
-     */
+
     imports_->assets->LoadTables("tables.dat");
-    /**
-     * @brief Loads palette data from the configured game data.
-     * @return The load palette data value.
-     */
+
     imports_->palette->LoadPaletteData("palette.dat");
-    /**
-     * @brief Loads lookup palettes from the configured game data.
-     * @return The load lookup palettes value.
-     */
+
     imports_->palette->LoadLookupPalettes("lookup.dat");
-    /**
-     * @brief Sets the brightness to the value supplied by the caller.
-     * @return The set brightness value.
-     */
+
     imports_->palette->SetBrightness(15);
 
     if (!imports_->art->LoadArchives("tiles000.art"))
@@ -204,17 +163,10 @@ void KenBuildGame::LoadOptionalVoxelAssets()
     std::string error;
     const std::int32_t playerVoxel = imports_->voxels->Load("voxel000.kvx", &error);
     if (playerVoxel >= 0 && playerSprite_ >= 0)
-        /**
-         * @brief Sets the voxel asset to the value supplied by the caller.
-         * @param playerVoxel The player voxel value used by this operation.
-         * @return The set voxel asset value.
-         */
+
         imports_->sprites->SetVoxelAsset(static_cast<std::size_t>(playerSprite_), playerVoxel);
 
-    /**
-     * @brief Handles clear for this part of the project.
-     * @return The clear value.
-     */
+
     error.clear();
     const std::int32_t monsterVoxel = imports_->voxels->Load("voxel001.kvx", &error);
     if (monsterVoxel < 0) return;
@@ -223,12 +175,7 @@ void KenBuildGame::LoadOptionalVoxelAssets()
     {
         BuildSprite &sprite = imports_->world->sprites[index];
         if (sprite.texture == KenBuildTiles::BrownMonster)
-            /**
-             * @brief Sets the voxel asset to the value supplied by the caller.
-             * @param index The index value used by this operation.
-             * @param monsterVoxel The monster voxel value used by this operation.
-             * @return The set voxel asset value.
-             */
+
             imports_->sprites->SetVoxelAsset(index, monsterVoxel);
     }
 }
@@ -237,43 +184,22 @@ void KenBuildGame::Shutdown() noexcept
 {
     if (!imports_) return;
 
-    /**
-     * @brief Sets the sound to the value supplied by the caller.
-     * @param nullptr The nullptr value used by this operation.
-     * @return The set sound value.
-     */
+
     interactions_.SetSound(nullptr);
-    /**
-     * @brief Releases this object's resources and clears its active state.
-     * @return The shutdown value.
-     */
+
     sound_.Shutdown();
-    /**
-     * @brief Releases this object's resources and clears its active state.
-     * @return The shutdown value.
-     */
+
     interactions_.Shutdown();
-    /**
-     * @brief Releases this object's resources and clears its active state.
-     * @return The shutdown value.
-     */
+
     player_.Shutdown();
 
     if (playerSprite_ >= 0 && imports_->sprites)
     {
         const std::size_t index = static_cast<std::size_t>(playerSprite_);
         if (imports_->world && index < imports_->world->sprites.size())
-            /**
-             * @brief Clears voxel asset and removes its previous state.
-             * @param index The index value used by this operation.
-             * @return The clear voxel asset value.
-             */
+
             imports_->sprites->ClearVoxelAsset(index);
-        /**
-         * @brief Handles destroy for this part of the project.
-         * @param index The index value used by this operation.
-         * @return The destroy value.
-         */
+
         imports_->sprites->Destroy(index);
     }
 
@@ -293,11 +219,7 @@ void KenBuildGame::Shutdown() noexcept
 void KenBuildGame::HandleInput(const BuildInputEvent &event)
 {
     if (!imports_ || !initialized_) return;
-    /**
-     * @brief Handles the input event received from the host.
-     * @param event Input event received from the host.
-     * @return The handle input value.
-     */
+
     interactions_.HandleInput(event);
 
     if (event.type == BuildInputEventType::KeyDown && !event.repeat &&
@@ -308,23 +230,11 @@ void KenBuildGame::HandleInput(const BuildInputEvent &event)
 void KenBuildGame::FixedUpdate(double deltaSeconds)
 {
     if (!imports_ || !initialized_) return;
-    /**
-     * @brief Advances game logic by one fixed simulation step.
-     * @param deltaSeconds Elapsed time in seconds for this update.
-     * @return The fixed update value.
-     */
+
     player_.FixedUpdate(deltaSeconds);
-    /**
-     * @brief Advances game logic by one fixed simulation step.
-     * @param deltaSeconds Elapsed time in seconds for this update.
-     * @return The fixed update value.
-     */
+
     interactions_.FixedUpdate(deltaSeconds);
-    /**
-     * @brief Sets the camera to the value supplied by the caller.
-     * @param camera Camera state to read or update.
-     * @return The set camera value.
-     */
+
     imports_->view->SetCamera(imports_->world->camera);
 }
 
@@ -339,10 +249,7 @@ void KenBuildGame::Render(const BuildGameFrameContext &context)
 {
     if (!imports_ || !initialized_ || !context.engine) return;
     // The simulation camera stays on the gameplay tick; only this frame's drawing is blended.
-    /**
-     * @brief Sets the render camera to the value supplied by the caller.
-     * @return The set render camera value.
-     */
+
     imports_->view->SetRenderCamera(player_.GetInterpolatedCamera(
         context.interpolation * context.fixedDeltaSeconds));
     hud_.Render(*imports_, player_, showAutomap_);
@@ -356,19 +263,11 @@ void KenBuildGame::OnResize(std::uint32_t width, std::uint32_t height)
     (void)height;
 }
 
-/**
- * @brief Creates the KenBuild game object for the module loader.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 static BuildGame *CreateKenBuildGame()
 {
     return new KenBuildGame();
 }
 
-/**
- * @brief Releases the KenBuild game object created by the module loader.
- * @param game The game value used by this operation.
- */
 static void DestroyKenBuildGame(BuildGame *game)
 {
     delete game;
