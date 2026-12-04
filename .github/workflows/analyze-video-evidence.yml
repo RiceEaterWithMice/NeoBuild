@@ -151,8 +151,25 @@ jobs:
             esac
           done
 
+          if [[ "$analyzed" -eq 0 ]] && git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- \
+              .github/scripts/analyze_video.py .github/workflows/analyze-video-evidence.yml | grep -q .; then
+            if [[ -f "screenshots/intro anm.mp4" ]]; then
+              echo "Analyzer changed; showcasing the repository's Atomic intro reference recording."
+              python .github/scripts/analyze_video.py \
+                --video "screenshots/intro anm.mp4" \
+                --interval 0.5 \
+                --scene-threshold 0.12 \
+                --max-frames 240 \
+                --showcase-interval 0.25 \
+                --max-showcase-frames 160 \
+                --showcase-title "Nuke logo -> 3D Realms -> title card intro" \
+                --output video-analysis
+              analyzed=$((analyzed + 1))
+            fi
+          fi
+
           if [[ "$analyzed" -eq 0 ]]; then
-            echo "No added or modified supported video files were found in screenshots/."
+            echo "No added or modified supported video files or analyzer reference video were found."
           fi
 
       - name: add analysis reports to the workflow summary

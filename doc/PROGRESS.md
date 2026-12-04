@@ -8,7 +8,7 @@ Last updated: 2026-12-03
 - The primary deliverables are an annotated, downscaled replay (`sequence_preview.mp4`) and a timestamped chronological storyboard (`sequence_storyboard.jpg`).
 - The Atomic intro showcase is explicitly labeled **Nuke logo -> 3D Realms -> title card intro**. The dense storyboard makes the progression and the exact handoff frames easy to inspect.
 - FFprobe metadata, scene-change captures, luminance/color measurements and audio-level timelines remain available as supporting evidence, but are secondary to the visual sequence.
-- GitHub Actions validates the full showcase pipeline against synthetic video/audio and automatically handles added/modified videos under `screenshots/`.
+- GitHub Actions validates the full showcase pipeline against synthetic video/audio, automatically handles added/modified videos under `screenshots/`, and runs the existing `screenshots/intro anm.mp4` showcase whenever the analyzer/workflow itself changes.
 - The workflow is not yet a validation of the actual Atomic `LOGO.ANM` output; it packages and presents the supplied runtime recording for review.
 - See [VIDEO_ANALYSIS_WORKFLOW.md](VIDEO_ANALYSIS_WORKFLOW.md) for use and output details.
 

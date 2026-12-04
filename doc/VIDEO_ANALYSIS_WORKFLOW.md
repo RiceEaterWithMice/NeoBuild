@@ -24,12 +24,13 @@ reviewed as a visual progression.
 
 The workflow first syntax-checks the Python analyzer and runs it against a
 small generated video containing both test imagery and audio. This catches
-workflow/script regressions without needing commercial game assets. It also
-runs automatically on a pull request that adds or changes supported video
-evidence under `screenshots/`, analyzing each changed recording with the
-default settings. Changes to the analyzer or workflow itself also trigger this smoke
-validation. Documentation-only and ordinary C++-only pull requests do not
-trigger this workflow.
+workflow/script regressions without needing commercial game assets. It then
+creates the real visual showcase when a PR adds or changes supported video
+evidence under `screenshots/`. When the analyzer or workflow itself changes,
+it also runs the showcase against the existing
+`screenshots/intro anm.mp4` recording, so the tool change is accompanied by a
+real output artifact. Documentation-only and ordinary C++-only pull requests
+do not trigger this workflow.
 
 Supported extensions are AVI, M4V, MKV, MOV, MP4, MPEG, MPG, WebM and WMV.
 Video paths must be inside the checked-out repository.
