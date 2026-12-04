@@ -1,6 +1,6 @@
 /**
  * @file Duke3DWorldObjectSystem.cpp
- * @brief Updates objects placed in the map that are not controlled by the player.
+ * @brief Updates map objects such as breakable props, animated decorations and other non-player sprites.
  */
 #include "Duke3DWorldObjectSystem.h"
 
@@ -20,33 +20,16 @@
 #include <sstream>
 #include <string>
 
-/**
- * @brief Groups the anonymous helpers used by this file.
- */
 namespace
 {
 constexpr std::uint16_t HiddenSpriteFlag = 0x8000u;
 
-/**
- * @brief Handles parse keycard for this part of the game.
- * @param name The name value used by this operation.
- * @param key The key value used by this operation.
- * @return true when the operation succeeds; otherwise false.
- */
 bool ParseKeycard(const std::string &name, Duke3DKeycard &key)
 {
     if (name == "red") key = Duke3DKeycard::Red;
-    /**
-     * @brief Handles if for this part of the game.
-     * @param name The name value used by this operation.
-     * @return The if value.
-     */
+
     else if (name == "blue") key = Duke3DKeycard::Blue;
-    /**
-     * @brief Handles if for this part of the game.
-     * @param name The name value used by this operation.
-     * @return The if value.
-     */
+
     else if (name == "yellow") key = Duke3DKeycard::Yellow;
     else return false;
     return true;
@@ -64,35 +47,19 @@ bool Duke3DWorldObjectSystem::Initialize(const BuildGameImports &imports,
     player_ = &player;
     worldSimulation_ = &worldSimulation;
     actors_ = &actors;
-    /**
-     * @brief Handles clear for this part of the game.
-     * @return The clear value.
-     */
+
     lockedDoors_.clear();
-    /**
-     * @brief Handles clear for this part of the game.
-     * @return The clear value.
-     */
+
     switches_.clear();
-    /**
-     * @brief Handles clear for this part of the game.
-     * @return The clear value.
-     */
+
     breakables_.clear();
-    /**
-     * @brief Handles clear for this part of the game.
-     * @return The clear value.
-     */
+
     explosives_.clear();
 
     std::string source;
     if (!Duke3DReadTextFile(imports, "DUKE3D.OBJECTS", source)) return true;
 
-    /**
-     * @brief Handles input for this part of the game.
-     * @param source The source value used by this operation.
-     * @return The input value.
-     */
+
     std::istringstream input(source);
     std::string line;
     std::size_t lineNumber = 0;
@@ -101,11 +68,7 @@ bool Duke3DWorldObjectSystem::Initialize(const BuildGameImports &imports,
         ++lineNumber;
         const std::size_t comment = line.find('#');
         if (comment != std::string::npos) line.erase(comment);
-        /**
-         * @brief Handles row for this part of the game.
-         * @param line The line value used by this operation.
-         * @return The row value.
-         */
+
         std::istringstream row(line);
         std::string type;
         if (!(row >> type)) continue;
@@ -116,30 +79,17 @@ bool Duke3DWorldObjectSystem::Initialize(const BuildGameImports &imports,
             std::string keyName;
             Duke3DKeycard key;
             if (!(row >> lotag >> hitag >> keyName >> targetLotag >> targetHitag) ||
-                /**
-                 * @brief Handles parse keycard for this part of the game.
-                 * @param keyName The key name value used by this operation.
-                 * @param key The key value used by this operation.
-                 * @return The parse keycard value.
-                 */
+
                 !ParseKeycard(keyName, key) || lotag < INT16_MIN || lotag > INT16_MAX ||
                 hitag < INT16_MIN || hitag > INT16_MAX || targetLotag < INT16_MIN ||
                 targetLotag > INT16_MAX || targetHitag < -1 || targetHitag > INT16_MAX ||
-                /**
-                 * @brief Handles register locked door for this part of the game.
-                 * @param key The key value used by this operation.
-                 * @return The register locked door value.
-                 */
+
                 !RegisterLockedDoor(static_cast<std::int16_t>(lotag),
                     static_cast<std::int16_t>(hitag), key,
                     static_cast<std::int16_t>(targetLotag),
                     static_cast<std::int16_t>(targetHitag)))
                 std::cerr << "Duke3D: ignored invalid locked door at line " << lineNumber << '\n';
-        /**
-         * @brief Handles if for this part of the game.
-         * @param type Damage or event type to apply.
-         * @return The if value.
-         */
+
         } else if (type == "switch")
         {
             std::int32_t lotag = 0, hitag = 0, targetLotag = 0, targetHitag = -1;
@@ -149,21 +99,13 @@ bool Duke3DWorldObjectSystem::Initialize(const BuildGameImports &imports,
                 hitag > INT16_MAX || targetLotag < INT16_MIN || targetLotag > INT16_MAX ||
                 targetHitag < -1 || targetHitag > INT16_MAX ||
                 (mode != "once" && mode != "toggle") ||
-                /**
-                 * @brief Handles register switch for this part of the game.
-                 * @param mode The mode value used by this operation.
-                 * @return The register switch value.
-                 */
+
                 !RegisterSwitch(static_cast<std::int16_t>(lotag),
                     static_cast<std::int16_t>(hitag),
                     static_cast<std::int16_t>(targetLotag),
                     static_cast<std::int16_t>(targetHitag), mode == "once"))
                 std::cerr << "Duke3D: ignored invalid switch at line " << lineNumber << '\n';
-        /**
-         * @brief Handles if for this part of the game.
-         * @param type Damage or event type to apply.
-         * @return The if value.
-         */
+
         } else if (type == "breakable")
         {
             std::int32_t tile = -1, health = 0, brokenTile = -1;
@@ -175,24 +117,13 @@ bool Duke3DWorldObjectSystem::Initialize(const BuildGameImports &imports,
             if (!(row >> brokenTile)) brokenTile = -1;
             if (!RegisterBreakableTile(tile, health, brokenTile))
                 std::cerr << "Duke3D: ignored invalid breakable at line " << lineNumber << '\n';
-        /**
-         * @brief Handles if for this part of the game.
-         * @param type Damage or event type to apply.
-         * @return The if value.
-         */
+
         } else if (type == "explosive")
         {
             std::int32_t tile = -1, health = 0, damage = 0;
             double radius = 0.0;
             if (!(row >> tile >> health >> damage >> radius) ||
-                /**
-                 * @brief Handles register explosive tile for this part of the game.
-                 * @param tile ART tile index to draw or inspect.
-                 * @param health The health value used by this operation.
-                 * @param damage The damage value used by this operation.
-                 * @param radius The radius value used by this operation.
-                 * @return The register explosive tile value.
-                 */
+
                 !RegisterExplosiveTile(tile, health, damage, radius))
                 std::cerr << "Duke3D: ignored invalid explosive at line " << lineNumber << '\n';
         } else
@@ -209,25 +140,13 @@ void Duke3DWorldObjectSystem::Shutdown() noexcept
     player_ = nullptr;
     worldSimulation_ = nullptr;
     actors_ = nullptr;
-    /**
-     * @brief Handles clear for this part of the game.
-     * @return The clear value.
-     */
+
     lockedDoors_.clear();
-    /**
-     * @brief Handles clear for this part of the game.
-     * @return The clear value.
-     */
+
     switches_.clear();
-    /**
-     * @brief Handles clear for this part of the game.
-     * @return The clear value.
-     */
+
     breakables_.clear();
-    /**
-     * @brief Handles clear for this part of the game.
-     * @return The clear value.
-     */
+
     explosives_.clear();
 }
 
@@ -240,10 +159,7 @@ bool Duke3DWorldObjectSystem::RegisterLockedDoor(std::int16_t lotag,
     if (lotag == 0 || targetLotag == 0 ||
         static_cast<std::size_t>(key) >= static_cast<std::size_t>(Duke3DKeycard::Count))
         return false;
-    /**
-     * @brief Handles push_back for this part of the game.
-     * @return The push_back value.
-     */
+
     lockedDoors_.push_back({ lotag, hitag, targetLotag, targetHitag, key });
     return true;
 }
@@ -255,10 +171,7 @@ bool Duke3DWorldObjectSystem::RegisterSwitch(std::int16_t lotag,
                                              bool oneShot)
 {
     if (lotag == 0 || targetLotag == 0) return false;
-    /**
-     * @brief Handles push_back for this part of the game.
-     * @return The push_back value.
-     */
+
     switches_.push_back({ lotag, hitag, targetLotag, targetHitag, oneShot, false });
     return true;
 }
@@ -278,10 +191,7 @@ bool Duke3DWorldObjectSystem::RegisterBreakableTile(std::int32_t tile,
         if (sprite.texture != tile || sprite.status < 0 ||
             (sprite.flags & HiddenSpriteFlag) != 0)
             continue;
-        /**
-         * @brief Handles push_back for this part of the game.
-         * @return The push_back value.
-         */
+
         breakables_.push_back({ index, health, brokenTile, false });
         found = true;
     }
@@ -295,11 +205,7 @@ bool Duke3DWorldObjectSystem::RegisterExplosiveTile(std::int32_t tile,
 {
     if (!imports_ || !imports_->world || tile < 0 || tile > INT16_MAX ||
         health <= 0 || health > 100000 || damage <= 0 || damage > 100000 ||
-        /**
-         * @brief Handles isfinite for this part of the game.
-         * @param radius The radius value used by this operation.
-         * @return The isfinite value.
-         */
+
         !std::isfinite(radius) || radius < 16.0 || radius > 32768.0)
         return false;
 
@@ -310,10 +216,7 @@ bool Duke3DWorldObjectSystem::RegisterExplosiveTile(std::int32_t tile,
         if (sprite.texture != tile || sprite.status < 0 ||
             (sprite.flags & HiddenSpriteFlag) != 0)
             continue;
-        /**
-         * @brief Handles push_back for this part of the game.
-         * @return The push_back value.
-         */
+
         explosives_.push_back({ index, health, damage, radius, false });
         found = true;
     }
@@ -374,10 +277,7 @@ bool Duke3DWorldObjectSystem::ApplyDamage(std::size_t spriteIndex,
         if (explosive->exploded) return true;
         explosive->health = std::max(0, explosive->health - damage);
         if (explosive->health == 0)
-            /**
-             * @brief Handles detonate explosive for this part of the game.
-             * @return The detonate explosive value.
-             */
+
             DetonateExplosive(static_cast<std::size_t>(explosive - explosives_.begin()));
         return true;
     }
@@ -405,19 +305,12 @@ void Duke3DWorldObjectSystem::DetonateExplosive(std::size_t explosiveIndex) noex
 
     // Use a queue so a chain reaction cannot call itself forever.
     std::deque<std::size_t> pending;
-    /**
-     * @brief Handles push_back for this part of the game.
-     * @param explosiveIndex The explosive index value used by this operation.
-     * @return The push_back value.
-     */
+
     pending.push_back(explosiveIndex);
     while (!pending.empty())
     {
         const std::size_t index = pending.front();
-        /**
-         * @brief Handles pop_front for this part of the game.
-         * @return The pop_front value.
-         */
+
         pending.pop_front();
         if (index >= explosives_.size()) continue;
         Explosive &source = explosives_[index];
@@ -448,12 +341,7 @@ void Duke3DWorldObjectSystem::DetonateExplosive(std::size_t explosiveIndex) noex
                 const double scale = std::clamp(1.0 - distance / radius, 0.0, 1.0);
                 const std::int32_t dealt = std::max(1,
                     static_cast<std::int32_t>(std::lround(damage * scale)));
-                /**
-                 * @brief Handles damage for this part of the game.
-                 * @param dealt The dealt value used by this operation.
-                 * @param Explosion The explosion value used by this operation.
-                 * @return The damage value.
-                 */
+
                 player_->Damage(dealt, Duke3DDamageType::Explosion);
             }
         }
@@ -469,11 +357,7 @@ void Duke3DWorldObjectSystem::DetonateExplosive(std::size_t explosiveIndex) noex
             if (otherX * otherX + otherY * otherY + otherZ * otherZ <= radius * radius)
             {
                 explosives_[otherIndex].health = 0;
-                /**
-                 * @brief Handles push_back for this part of the game.
-                 * @param otherIndex The other index value used by this operation.
-                 * @return The push_back value.
-                 */
+
                 pending.push_back(otherIndex);
             }
         }
@@ -483,34 +367,19 @@ void Duke3DWorldObjectSystem::DetonateExplosive(std::size_t explosiveIndex) noex
 Duke3DWorldObjectSystem::SaveState Duke3DWorldObjectSystem::CaptureSaveState() const
 {
     SaveState state;
-    /**
-     * @brief Handles reserve for this part of the game.
-     * @return The reserve value.
-     */
+
     state.breakables.reserve(breakables_.size());
     for (const Breakable &entry : breakables_)
-        /**
-         * @brief Handles push_back for this part of the game.
-         * @return The push_back value.
-         */
+
         state.breakables.push_back({ static_cast<std::uint32_t>(entry.spriteIndex),
             entry.health, entry.destroyed });
-    /**
-     * @brief Handles reserve for this part of the game.
-     * @return The reserve value.
-     */
+
     state.explosives.reserve(explosives_.size());
     for (const Explosive &entry : explosives_)
-        /**
-         * @brief Handles push_back for this part of the game.
-         * @return The push_back value.
-         */
+
         state.explosives.push_back({ static_cast<std::uint32_t>(entry.spriteIndex),
             entry.health, entry.exploded });
-    /**
-     * @brief Handles reserve for this part of the game.
-     * @return The reserve value.
-     */
+
     state.usedSwitches.reserve(switches_.size());
     for (const Switch &entry : switches_) state.usedSwitches.push_back(entry.used);
     return state;
@@ -519,15 +388,9 @@ Duke3DWorldObjectSystem::SaveState Duke3DWorldObjectSystem::CaptureSaveState() c
 bool Duke3DWorldObjectSystem::ValidateSaveState(const SaveState &state) const noexcept
 {
     if (state.breakables.size() != breakables_.size() ||
-        /**
-         * @brief Handles size for this part of the game.
-         * @return The size value.
-         */
+
         state.explosives.size() != explosives_.size() ||
-        /**
-         * @brief Handles size for this part of the game.
-         * @return The size value.
-         */
+
         state.usedSwitches.size() != switches_.size()) return false;
     for (std::size_t index = 0; index < state.breakables.size(); ++index)
     {
