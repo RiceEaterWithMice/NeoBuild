@@ -1,3 +1,7 @@
+/**
+ * @file Duke3DSaveSystem.h
+ * @brief Saves and restores the current Duke3D game state.
+ */
 #pragma once
 
 #include "../Duke3DPlayerState.h"
@@ -13,9 +17,20 @@ class Duke3DWorldSimulation;
 class Duke3DWorldObjectSystem;
 class Duke3DEpisodeSystem;
 
+/**
+ * @brief Saves and restores the current Duke3D game state.
+ */
 class Duke3DSaveSystem final
 {
 public:
+    /**
+     * @brief Returns the current map name.
+     * @param imports Engine services supplied when the game module starts.
+     * @param path File path used by this operation.
+     * @param mapName Name of the map to load or start.
+     * @param error Receives a readable explanation if the operation fails.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool GetMapName(const BuildGameImports &imports, const std::string &path,
                      std::string &mapName, std::string *error = nullptr) const;
     bool Save(const BuildGameImports &imports,

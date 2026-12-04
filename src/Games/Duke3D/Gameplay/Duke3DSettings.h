@@ -1,3 +1,7 @@
+/**
+ * @file Duke3DSettings.h
+ * @brief Loads and saves the settings used by Duke3D.
+ */
 #pragma once
 
 #include <SDK/BuildGame.h>
@@ -5,8 +9,14 @@
 #include <cstdint>
 #include <string>
 
+/**
+ * @brief Loads and saves the settings used by Duke3D.
+ */
 struct Duke3DSettings
 {
+    /**
+     * @brief Lists the values used for parental password result.
+     */
     enum class ParentalPasswordResult : std::uint8_t
     {
         Empty,
@@ -36,10 +46,37 @@ struct Duke3DSettings
     std::string parentalPassword;
     bool recordingDemo = false;
 
+    /**
+     * @brief Handles submit parental password for this object.
+     * @param candidate The candidate value used by this operation.
+     * @return The submit parental password value.
+     */
     ParentalPasswordResult SubmitParentalPassword(const std::string &candidate);
 
+    /**
+     * @brief Loads the requested game data.
+     * @param imports Engine services supplied when the game module starts.
+     * @param error Receives a readable explanation if the operation fails.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool Load(const BuildGameImports &imports, std::string *error = nullptr);
+    /**
+     * @brief Saves the current game data to the supplied destination.
+     * @param imports Engine services supplied when the game module starts.
+     * @param error Receives a readable explanation if the operation fails.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool Save(const BuildGameImports &imports, std::string *error = nullptr) const;
+    /**
+     * @brief Loads from text from the configured game data.
+     * @param source The source value used by this operation.
+     * @param error Receives a readable explanation if the operation fails.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool LoadFromText(const std::string &source, std::string *error = nullptr);
+    /**
+     * @brief Handles to text for this object.
+     * @return The to text value.
+     */
     std::string ToText() const;
 };

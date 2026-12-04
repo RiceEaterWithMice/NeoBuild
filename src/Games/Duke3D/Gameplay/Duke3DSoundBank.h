@@ -1,3 +1,7 @@
+/**
+ * @file Duke3DSoundBank.h
+ * @brief Maps game sound names to audio files and playback settings.
+ */
 #pragma once
 
 #include <Audio/BuildAudio.h>
@@ -21,11 +25,20 @@
 #include <utility>
 #include <vector>
 
+/**
+ * @brief Maps game sound names to audio files and playback settings.
+ */
 class Duke3DSoundBank final
 {
 public:
     static constexpr std::uint32_t DefaultMaximumVoices = 8;
 
+    /**
+     * @brief Sets up this object and connects it to the services it needs.
+     * @param imports Engine services supplied when the game module starts.
+     * @param error Receives a readable explanation if the operation fails.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool Initialize(const BuildGameImports &imports, std::string *error = nullptr)
     {
         Shutdown();
@@ -72,6 +85,9 @@ public:
     // Sounds that map markers refer to by number, such as ambient loops. The
     // table comes from the legacy DEFS.CON and USER.CON data and is optional:
     // when either file is missing, numbered sounds are simply unavailable.
+    /**
+     * @brief Stores the numbered sound data used by this part of NeoBuild.
+     */
     struct NumberedSound
     {
         std::string path;
@@ -91,6 +107,14 @@ public:
     static constexpr std::int32_t GlobalFlag = 16;
     static constexpr std::int32_t DukeTagFlag = 128;
 
+    /**
+     * @brief Handles parse metadata fields for this object.
+     * @param row The row value used by this operation.
+     * @param definition The definition value used by this operation.
+     * @param hasMetadata The has metadata value used by this operation.
+     * @param error Receives a readable explanation if the operation fails.
+     * @return true when the operation succeeds; otherwise false.
+     */
     static bool ParseMetadataFields(std::istringstream &row, NumberedSound &definition,
                                     bool &hasMetadata, std::string *error = nullptr)
     {
@@ -128,6 +152,10 @@ public:
         return true;
     }
 
+    /**
+     * @brief Handles stop voice for this object.
+     * @param handle The handle value used by this operation.
+     */
     void StopVoice(BuildVoiceHandle handle) noexcept
     {
         if (!audio_ || handle <= 0) return;
@@ -139,6 +167,11 @@ public:
             ambienceVoices_.end(), handle), ambienceVoices_.end());
     }
 
+    /**
+     * @brief Handles stop numbered for this object.
+     * @param number The number value used by this operation.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool StopNumbered(std::int32_t number) noexcept
     {
         if (!audio_ || number < 0) return false;
@@ -152,6 +185,12 @@ public:
         return true;
     }
 
+    /**
+     * @brief Handles stop numbered from owner for this object.
+     * @param number The number value used by this operation.
+     * @param owner The owner value used by this operation.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool StopNumberedFromOwner(std::int32_t number, std::int32_t owner) noexcept
     {
         if (!audio_ || number < 0 || owner < 0) return false;
@@ -169,11 +208,18 @@ public:
     }
 
     // Reapply pan and distance for every sprite-owned xyzsound voice.
+    /**
+     * @brief Updates owned voices using the elapsed time.
+     * @return The update owned voices value.
+     */
     std::uint32_t UpdateOwnedVoices()
     {
         if (!imports_ || !imports_->world || !audio_) return 0;
         PruneVoices();
 
+        /**
+         * @brief Stores the source voice data used by this part of NeoBuild.
+         */
         struct SourceVoice
         {
             BuildVoiceHandle handle = 0;
@@ -213,6 +259,11 @@ public:
         return updated;
     }
 
+    /**
+     * @brief Finds numbered sound using the supplied value.
+     * @param number The number value used by this operation.
+     * @return Pointer to the requested object, or nullptr when unavailable.
+     */
     const NumberedSound *FindNumberedSound(std::int32_t number) const noexcept
     {
         const auto found = numbered_.find(number);
@@ -220,6 +271,11 @@ public:
     }
 
     // Returns the sound metadata joined from DEFS.CON and USER.CON.
+    /**
+     * @brief Finds alias definition using the supplied value.
+     * @param name The name value used by this operation.
+     * @return Pointer to the requested object, or nullptr when unavailable.
+     */
     const NumberedSound *FindAliasDefinition(const std::string &name) const noexcept
     {
         const auto found = aliasDefinitions_.find(name);
@@ -227,6 +283,13 @@ public:
     }
 
     // Plays a sound number after applying its original definesound settings.
+    /**
+     * @brief Handles play numbered for this object.
+     * @param number The number value used by this operation.
+     * @param params The params value used by this operation.
+     * @param ambience The ambience value used by this operation.
+     * @return The play numbered value.
+     */
     BuildVoiceHandle PlayNumbered(std::int32_t number, BuildVoiceParams params = {},
                                   bool ambience = false)
     {
@@ -240,6 +303,17 @@ public:
     }
 
     // Plays a numbered effect from a map object, using its position and marker radius.
+    /**
+     * @brief Handles play numbered at for this object.
+     * @param number The number value used by this operation.
+     * @param position Destination position in world coordinates.
+     * @param sector Index of the map sector for this position.
+     * @param params The params value used by this operation.
+     * @param ambience The ambience value used by this operation.
+     * @param owner The owner value used by this operation.
+     * @param attenuationRadius The attenuation radius value used by this operation.
+     * @return The play numbered at value.
+     */
     BuildVoiceHandle PlayNumberedAt(std::int32_t number, const BuildVector3 &position,
                                     std::int32_t sector, BuildVoiceParams params = {},
                                     bool ambience = false, std::int32_t owner = -1,
@@ -255,6 +329,15 @@ public:
     }
 
     // Plays an alias at a world position. The source sector is used for sound occlusion.
+    /**
+     * @brief Handles play at for this object.
+     * @param name The name value used by this operation.
+     * @param position Destination position in world coordinates.
+     * @param sector Index of the map sector for this position.
+     * @param params The params value used by this operation.
+     * @param owner The owner value used by this operation.
+     * @return The play at value.
+     */
     BuildVoiceHandle PlayAt(const std::string &name, const BuildVector3 &position,
                             std::int32_t sector, BuildVoiceParams params = {},
                             std::int32_t owner = -1)
@@ -270,6 +353,14 @@ public:
     }
 
     // Updates the panning of an active positional sound as the listener moves.
+    /**
+     * @brief Updates voice position using the elapsed time.
+     * @param handle The handle value used by this operation.
+     * @param position Destination position in world coordinates.
+     * @param sector Index of the map sector for this position.
+     * @param attenuationRadius The attenuation radius value used by this operation.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool UpdateVoicePosition(BuildVoiceHandle handle, const BuildVector3 &position,
                              std::int32_t sector, double attenuationRadius = 0.0)
     {
@@ -298,6 +389,9 @@ public:
         return false;
     }
 
+    /**
+     * @brief Releases this object's resources and clears its active state.
+     */
     void Shutdown() noexcept
     {
         StopMusic();
@@ -333,11 +427,22 @@ public:
         audio_ = nullptr;
     }
 
+    /**
+     * @brief Checks whether this object has sound.
+     * @param name The name value used by this operation.
+     * @return true when the condition is met; otherwise false.
+     */
     bool HasSound(const std::string &name) const noexcept
     {
         return sounds_.find(name) != sounds_.end();
     }
 
+    /**
+     * @brief Handles play for this object.
+     * @param name The name value used by this operation.
+     * @param params The params value used by this operation.
+     * @return The play value.
+     */
     BuildVoiceHandle Play(const std::string &name, BuildVoiceParams params = {})
     {
         if (!audio_ || !soundEnabled_) return 0;
@@ -350,12 +455,20 @@ public:
             params, nullptr, -1, 0.0, false, -1);
     }
 
+    /**
+     * @brief Sets the sound enabled to the value supplied by the caller.
+     * @param enabled The enabled value used by this operation.
+     */
     void SetSoundEnabled(bool enabled) noexcept
     {
         soundEnabled_ = enabled;
         if (!enabled) StopAllSounds();
     }
 
+    /**
+     * @brief Sets the music enabled to the value supplied by the caller.
+     * @param enabled The enabled value used by this operation.
+     */
     void SetMusicEnabled(bool enabled) noexcept
     {
         const bool wasEnabled = musicEnabled_;
@@ -365,8 +478,16 @@ public:
         else if (!wasEnabled) audio_->Music().Resume();
     }
 
+    /**
+     * @brief Sets the voices enabled to the value supplied by the caller.
+     * @param enabled The enabled value used by this operation.
+     */
     void SetVoicesEnabled(bool enabled) noexcept { voicesEnabled_ = enabled; }
 
+    /**
+     * @brief Sets the ambience enabled to the value supplied by the caller.
+     * @param enabled The enabled value used by this operation.
+     */
     void SetAmbienceEnabled(bool enabled) noexcept
     {
         ambienceEnabled_ = enabled;
@@ -376,11 +497,29 @@ public:
         PruneVoices();
     }
 
+    /**
+     * @brief Checks whether ambience enabled is true.
+     * @return true when the condition is met; otherwise false.
+     */
     bool IsAmbienceEnabled() const noexcept { return ambienceEnabled_; }
+    /**
+     * @brief Checks whether sound enabled is true.
+     * @return true when the condition is met; otherwise false.
+     */
     bool IsSoundEnabled() const noexcept { return soundEnabled_; }
 
+    /**
+     * @brief Sets the parental lock to the value supplied by the caller.
+     * @param enabled The enabled value used by this operation.
+     */
     void SetParentalLock(bool enabled) noexcept { parentalLock_ = enabled; }
 
+    /**
+     * @brief Handles play music for this object.
+     * @param mapName Name of the map to load or start.
+     * @param error Receives a readable explanation if the operation fails.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool PlayMusic(const std::string &mapName, std::string *error = nullptr)
     {
         if (!audio_ || !fileSystem_)
@@ -428,6 +567,11 @@ public:
         return true;
     }
 
+    /**
+     * @brief Handles play title music for this object.
+     * @param error Receives a readable explanation if the operation fails.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool PlayTitleMusic(std::string *error = nullptr)
     {
         if (!audio_ || !fileSystem_)
@@ -472,11 +616,17 @@ public:
         return true;
     }
 
+    /**
+     * @brief Handles stop music for this object.
+     */
     void StopMusic() noexcept
     {
         if (audio_) audio_->Music().Stop();
     }
 
+    /**
+     * @brief Handles stop all sounds for this object.
+     */
     void StopAllSounds() noexcept
     {
         if (audio_)
@@ -488,17 +638,27 @@ public:
         ambienceVoices_.clear();
     }
 
+    /**
+     * @brief Handles pause music for this object.
+     */
     void PauseMusic() noexcept
     {
         if (audio_) audio_->Music().Pause();
     }
 
+    /**
+     * @brief Handles resume music for this object.
+     */
     void ResumeMusic() noexcept
     {
         if (audio_) audio_->Music().Resume();
     }
 
 private:
+    /**
+     * @brief Finds title music track using the supplied value.
+     * @return The find title music track value.
+     */
     std::string FindTitleMusicTrack() const
     {
         std::vector<std::uint8_t> defs;
@@ -524,10 +684,16 @@ private:
         return "GRABBAG.MID";
     }
 
+    /**
+     * @brief Loads legacy menu sounds from the configured game data.
+     */
     void LoadLegacyMenuSounds()
     {
         if (!audio_) return;
 
+        /**
+         * @brief Stores the menu sound alias data used by this part of NeoBuild.
+         */
         struct MenuSoundAlias
         {
             const char *alias;
@@ -559,12 +725,23 @@ private:
         }
     }
 
+    /**
+     * @brief Handles read asset for this object.
+     * @param path File path used by this operation.
+     * @param data Game data used by this operation.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool ReadAsset(const std::string &path, std::vector<std::uint8_t> &data) const
     {
         return fileSystem_ &&
             (fileSystem_->ReadFile(path, data) || fileSystem_->ReadGroupEntry(path, data));
     }
 
+    /**
+     * @brief Handles resolve numbered for this object.
+     * @param number The number value used by this operation.
+     * @return The resolve numbered value.
+     */
     BuildSoundId ResolveNumbered(std::int32_t number)
     {
         const auto loaded = numberedLoaded_.find(number);
@@ -578,6 +755,11 @@ private:
         return sound;
     }
 
+    /**
+     * @brief Handles upper copy for this object.
+     * @param text The text value used by this operation.
+     * @return The upper copy value.
+     */
     static std::string UpperCopy(std::string text)
     {
         std::transform(text.begin(), text.end(), text.begin(),
@@ -585,6 +767,9 @@ private:
         return text;
     }
 
+    /**
+     * @brief Loads legacy sound definitions from the configured game data.
+     */
     void LoadLegacySoundDefinitions()
     {
         std::vector<std::uint8_t> defs;
@@ -644,6 +829,11 @@ private:
         }
     }
 
+    /**
+     * @brief Applies legacy alias to the current object or world.
+     * @param alias The alias value used by this operation.
+     * @param definitionName The definition name value used by this operation.
+     */
     void ApplyLegacyAlias(const std::string &alias, const std::string &definitionName)
     {
         const auto found = legacyDefinitions_.find(UpperCopy(definitionName));
@@ -657,8 +847,14 @@ private:
         aliasDefinitions_[alias] = std::move(definition);
     }
 
+    /**
+     * @brief Applies legacy alias metadata to the current object or world.
+     */
     void ApplyLegacyAliasMetadata()
     {
+        /**
+         * @brief Stores the alias binding data used by this part of NeoBuild.
+         */
         struct AliasBinding
         {
             const char *alias;
@@ -686,6 +882,13 @@ private:
             ApplyLegacyAlias(binding.alias, binding.definition);
     }
 
+    /**
+     * @brief Loads sound asset from the configured game data.
+     * @param alias The alias value used by this operation.
+     * @param path File path used by this operation.
+     * @param error Receives a readable explanation if the operation fails.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool LoadSoundAsset(const std::string &alias, const std::string &path,
                         std::string *error)
     {
@@ -712,6 +915,12 @@ private:
         return true;
     }
 
+    /**
+     * @brief Loads sound manifest from the configured game data.
+     * @param data Game data used by this operation.
+     * @param error Receives a readable explanation if the operation fails.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool LoadSoundManifest(const std::vector<std::uint8_t> &data, std::string *error)
     {
         const std::string text(data.begin(), data.end());
@@ -771,6 +980,11 @@ private:
         return true;
     }
 
+    /**
+     * @brief Loads legacy user sounds from the configured game data.
+     * @param error Receives a readable explanation if the operation fails.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool LoadLegacyUserSounds(std::string *error)
     {
         if (legacyDefinitions_.empty())
@@ -779,6 +993,9 @@ private:
             return false;
         }
 
+        /**
+         * @brief Stores the sound alias data used by this part of NeoBuild.
+         */
         struct SoundAlias
         {
             const char *name;
@@ -833,6 +1050,11 @@ private:
         return true;
     }
 
+    /**
+     * @brief Checks whether safe asset path is true.
+     * @param path File path used by this operation.
+     * @return true when the condition is met; otherwise false.
+     */
     static bool IsSafeAssetPath(const std::string &path)
     {
         const std::filesystem::path assetPath(path);
@@ -846,6 +1068,11 @@ private:
         return true;
     }
 
+    /**
+     * @brief Handles normalize map name for this object.
+     * @param name The name value used by this operation.
+     * @return The normalize map name value.
+     */
     static std::string NormalizeMapName(const std::string &name)
     {
         std::string key = std::filesystem::path(name).stem().string();
@@ -854,6 +1081,11 @@ private:
         return key;
     }
 
+    /**
+     * @brief Loads music manifest from the configured game data.
+     * @param error Receives a readable explanation if the operation fails.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool LoadMusicManifest(std::string *error)
     {
         if (!fileSystem_)
@@ -922,6 +1154,11 @@ private:
         return true;
     }
 
+    /**
+     * @brief Loads shareware music from the configured game data.
+     * @param error Receives a readable explanation if the operation fails.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool LoadSharewareMusic(std::string *error)
     {
         static constexpr std::pair<const char *, const char *> SharewareTracks[] = {
@@ -949,6 +1186,9 @@ private:
     static constexpr std::int32_t MaximumSoundInstances = 4;
     static constexpr std::int32_t DirectSoundVolume = 150;
 
+    /**
+     * @brief Stores the active voice data used by this part of NeoBuild.
+     */
     struct ActiveVoice
     {
         BuildVoiceHandle handle = 0;
@@ -965,6 +1205,9 @@ private:
         std::int32_t baseVolume = DirectSoundVolume;
     };
 
+    /**
+     * @brief Handles prune voices for this object.
+     */
     void PruneVoices()
     {
         activeVoices_.erase(std::remove_if(activeVoices_.begin(), activeVoices_.end(),
@@ -979,6 +1222,11 @@ private:
             }), ambienceVoices_.end());
     }
 
+    /**
+     * @brief Handles pick pitch for this object.
+     * @param definition The definition value used by this operation.
+     * @return The pick pitch value.
+     */
     std::int32_t PickPitch(const NumberedSound &definition)
     {
         const std::int32_t low = std::min(definition.pitchMin, definition.pitchMax);
@@ -988,6 +1236,18 @@ private:
         return low + static_cast<std::int32_t>(random_() % range);
     }
 
+    /**
+     * @brief Handles prepare spatial params for this object.
+     * @param definition The definition value used by this operation.
+     * @param number The number value used by this operation.
+     * @param alias The alias value used by this operation.
+     * @param position Destination position in world coordinates.
+     * @param sourceSector The source sector value used by this operation.
+     * @param attenuationRadius The attenuation radius value used by this operation.
+     * @param ambience The ambience value used by this operation.
+     * @param params The params value used by this operation.
+     * @return true when the operation succeeds; otherwise false.
+     */
     bool PrepareSpatialParams(const NumberedSound &definition, std::int32_t number,
                               const std::string &alias, const BuildVector3 &position,
                               std::int32_t sourceSector, double attenuationRadius,
@@ -1046,6 +1306,20 @@ private:
         return true;
     }
 
+    /**
+     * @brief Handles play definition for this object.
+     * @param sound Sound effect to play.
+     * @param number The number value used by this operation.
+     * @param alias The alias value used by this operation.
+     * @param definition The definition value used by this operation.
+     * @param params The params value used by this operation.
+     * @param position Destination position in world coordinates.
+     * @param sourceSector The source sector value used by this operation.
+     * @param attenuationRadius The attenuation radius value used by this operation.
+     * @param ambience The ambience value used by this operation.
+     * @param owner The owner value used by this operation.
+     * @return The play definition value.
+     */
     BuildVoiceHandle PlayDefinition(BuildSoundId sound, std::int32_t number,
                                     const std::string &alias,
                                     const NumberedSound &definition,
