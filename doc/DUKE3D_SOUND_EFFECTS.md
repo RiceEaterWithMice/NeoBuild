@@ -1,5 +1,7 @@
 # Duke3D sound effects and voice management
 
+> This file describes implementation details and tests. The current engine-level versus Duke3D game-level parity assessment is in [PARITY_STATUS.md](PARITY_STATUS.md). PR #43's sound-bank work is merged; the remaining game-level gaps are listed there.
+
 ## Current design
 
 Sound effects and music are separate paths.

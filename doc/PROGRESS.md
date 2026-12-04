@@ -1,53 +1,15 @@
-## Duke3D sound definitions and playback — implementation in progress — 2026-12-03
-
-- Branch: `feat/duke3d-sound-effects-parity`
-- The repository's earlier parity row overstated the gap in the engine layer:
-  `BuildAudio` already decodes PCM WAV and Creative VOC, mixes software voices,
-  supports priority-based voice stealing and 3D panning; map MIDI already uses
-  the required FluidSynth backend.
-- Added legacy sound metadata ingestion from direct `define` records in
-  `DEFS.CON` and `definesound` records in `USER.CON`. Numbered sound playback
-  and the alias path now preserve pitch ranges, priority, flag bits and signed
-  distance adjustment. A custom `DUKE3D.SOUNDS` row can also specify those
-  optional fields; explicit manifest metadata wins over inherited legacy data.
-- Added shared sound-bank voice management for positional aliases/numbered
-  sounds, source ownership, loop and MUSICANDSFX marker handling, player voice gating,
-  parental lock, 2D/global-distance flags, underwater pitch changes and dynamic
-  panning updates. Positional `xyzsound` calls use the Atomic four-instance
-  per-sound cap and owner replacement; direct `sound()` calls use the shared
-  mixer limit, and only positioned player-voice calls occupy the single voice
-  channel.
-- Routed actor pain/death, enemy projectile fire/impact, hitscan impacts,
-  projectile explosions and `MUSICANDSFX` map emitters through positioned
-  playback. Ambient range loops
-  update their panning as their source/listener positions change.
-- Added parser and engine integration tests for metadata inheritance/override,
-  positional handles, owner replacement, the four-instance positional cap on
-  the `MUSICANDSFX` path, separation from direct `sound()` voices, player
-  voice/parental/ambience gates, duplicate loops, ambient voice limits and
-  priority stealing with a full 32-voice mixer.
-- MIDI playback was not replaced: Standard MIDI remains on the engine's
-  mandatory FluidSynth service. No SoundFont or original sound asset is added.
-- Exact-head CI and real shareware/registered/Atomic runtime validation are
-  still pending. This is a substantial source-behavior implementation, not a
-  claim of complete audio parity; full CON-driven trigger coverage and matched
-  original-executable audio captures remain open.
-- See [DUKE3D_SOUND_EFFECTS.md](DUKE3D_SOUND_EFFECTS.md) for the format,
-  behavior, flags, tests and remaining gaps.
-
 # Development progress and current handoff
 
-## Duke3D sound effects and voice management — 2026-12-03
+Last updated: 2026-12-04
 
-- The sound bank scopes the original eight-effects-voice mixer budget to the Duke3D module lifetime and restores the engine's previous limit on shutdown. Regression checks cover both the applied value and restoration.
-- Sprite-owned positional voices now share a central per-frame pan update, matching the original `pan3dsound()` pass. A moving source updates its pan/distance; sources that leave valid world space or exceed the audible range are stopped. `StopNumberedFromOwner()` implements the `stopenvsound()` source-specific stop operation.
+## Current status and next task
 
-- PR #43 is implementing the sound-definition and voice-management layer using the engine-owned PCM/VOC/WAV mixer and the existing FluidSynth MIDI backend. The parity audit remains **Partial** until original-game sound captures have been compared.
-- The sound bank joins `DEFS.CON` sound numbers to `USER.CON` sample paths and metadata, and tracks active sound handles, owners, pitch, priority, loop, player-voice, parental-lock and global-distance flags. Sound number 0–449 is the valid numbered sample range.
-- `MUSICANDSFX` no longer uses a fabricated proximity/radius loop or eight-second random timer. It now holds per-marker activation state and reproduces the original `T1` / `lotag` / `hitag` start/stop sequence when the associated sector is successfully activated by world tag interaction.
-- World tag activation routes through `Duke3DWorldSimulation` to the map-event system. The map-event system resolves sectors from matching sector, wall and sprite tags, then updates the markers in those sectors.
-- Added regression coverage for the marker's first lotag sound, the alternate hitag sound on the next activation, and the correct stop of the previous loop or alternate voice. Existing sound tests cover metadata, per-sound voice limits, ownership, direct-vs-positional calls, ambience settings and priority stealing.
-- Remaining audio validation: capture matched sound events in shareware 1.1, registered 1.3D and Atomic 1.5; verify every marker pattern and `callsound()` edge case; compare actual output, source panning, mixer attenuation and pitch-table quantization. The cents unit matches MultiVoc pitch data (100 units per semitone), but exact sample/mix parity is not yet demonstrated.
+The authoritative engine-level and game-level parity assessment is [PARITY_STATUS.md](PARITY_STATUS.md). This file records the chronological implementation history; older entries below are snapshots and may contain superseded branch, PR or CI information.
+
+- PR #43, Duke3D sound definitions and positional playback, was merged on 2026-12-04. Merge commit: ed4022a6c41267f3655c99bb44c82b9dd7dfc1f4.
+- PR #43 added the engine voice-limit API and Duke3D's scoped eight-voice default, plus sound-definition metadata, managed voice ownership, positional events and MUSICANDSFX activation. The subsystem remains Partial because complete original sound-trigger coverage and edition-matched audio comparisons are not finished.
+- The next implementation target remains the early Duke3D 1.0/1.1 shareware DMO reader in the engine-owned BuildDemoSystem. The supplied legacy DMO header is nine bytes; offset 4 is the episode index, not a version byte.
+- Keep engine work and game-module work separate. A shared engine capability does not automatically mean the corresponding game behavior is compatible.
 
 ## PR #42 video showcase CI syntax regression — 2026-12-03
 
@@ -86,21 +48,9 @@ Last updated: 2026-12-03
 - Changed the Duke3D module smoke fixture to heap-allocate the temporary BuildEngine and BuildApplication. The test no longer nests two large engine objects on the Windows test thread's stack.
 - This change preserves ANM decoding behavior and all existing bounds checks. The new full Windows/Linux/macOS/BSD CI matrix must verify the fix before PR #41 can be merged.
 
-## Current Duke3D handoff — 2026-12-03
+## Historical handoff — superseded 2026-12-04
 
-**Start with [DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md](DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md).** It is the authoritative priority order and contains a ready-to-execute task card for the next coding agent. The older sections below preserve chronological implementation history; branch, PR and CI statements inside those historical entries may have been superseded.
-
-- PR #23, the engine-owned DMO / `.D3D` removal / parental-lock follow-up, was merged on 2026-12-03. Merge commit: `63d44f646842f8d971a149bff1f09fc284c449cb`.
-- PR #23 did not make Duke3D 1:1. The CON runtime is still a NeoBuild-specific approximation; player physics, world interactions, actors, renderer, HUD, audio, original saves and multiplayer still have significant parity gaps.
-- Player physics Parts 1A–1E are now implemented and merged into `main` through PRs #32, #33, #34, #37 and #38. The dependency order was #34 → #37 → #38; all three later PRs are closed as merged. The implementation covers horizontal momentum, normal vertical movement/jump/fall, collision and traversal, and fall/death reactions. The remaining limits are summarized in `DUKE3D_PLAYER_PHYSICS_2026-12-03.md`; do not describe the player or Build physics as 1:1.
-- The merged physics baseline includes Atomic lotag-2 swimming, scuba/oxygen/drowning cadence, the 11-tic jetpack ramp, original crouch displacement, source-timed fall damage/quick-kill, hostile floor-sprite knockback, dead-player movement lock and respawn cleanup. Save format version 9 reads NeoBuild versions 7 and 8; it is not the original Duke3D save format. The work log records regression coverage and known gaps.
-- The shareware 1.0/1.1 DMO decoder remains unresolved and is deferred while the requested player-physics slices are implemented. The supplied `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` use an early 9-byte header; offset 4 is the episode index, not a version byte. Do not claim those files are supported.
-- The recommended dependency order is: parity harness → DMO/resource/edition compatibility → original CON parser/runtime → player/world/weapon/actor simulation → Build renderer parity → HUD/menu/audio completion → save/load and multiplayer → edition-wide acceptance.
-- Renderer reference capture/test work can proceed alongside CON/gameplay work after the canonical test scenes and world-state interfaces are stable.
-- Do not copy original Duke3D source, CON scripts or game assets into the module. This repository's source consultation is not clean-room development; preserve the licensing disclosure and do not overstate dual-licensing rights.
-
-See `DUKE3D_PARITY_AUDIT.md` for the subsystem gap matrix and `DUKE3D_DEMO_PARITY_2026-12-02.md` for engine codec details plus the corrected legacy-format gap.
-
+The current engine/game parity scorecards and implementation priorities are maintained in [PARITY_STATUS.md](PARITY_STATUS.md). The detailed Duke3D task sequence and immediate DMO task remain in [DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md](DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md). Entries below this heading preserve earlier investigations and are chronological history, not a live status ledger.
 
 ## Duke3D edition-aware parity follow-up — 2026-12-02
 
@@ -112,13 +62,12 @@ and validates/draws shareware-only background and How to Order tiles only in
 shareware mode. Synthetic smoke coverage includes both explicit registered
 and shareware configurations, and gameplay tests cover both menu paths.
 
-The screenshot and source parity checklist is in
-[`DUKE3D_PARITY_AUDIT.md`](DUKE3D_PARITY_AUDIT.md). The audit parses the
-4,020,909-byte source ZIP (426 entries) and verifies archive CRC32 identity
-against 12 key source/licensing files. It records menu, credits, Help, options,
-intro and gameplay discrepancies plus major remaining gaps in CON
-compatibility, actor/player behavior, HUD, renderer, audio, Atomic ANM
-playback, save/demo compatibility and multiplayer. No 1:1 parity claim is made.
+At the time of this 2026-12-02 entry, the screenshot and source checklist was
+recorded in DUKE3D_PARITY_AUDIT.md. On 2026-12-04 its competing status matrix
+was consolidated into [PARITY_STATUS.md](PARITY_STATUS.md). The current
+engine/game scorecards live only in that consolidated document. The original
+source-reference and licensing boundary remain documented in
+src/Games/Duke3D/LICENSING.md. No 1:1 parity claim is made.
 Original game assets remain separate; the licensing boundary is documented in
 `src/Games/Duke3D/LICENSING.md`.
 

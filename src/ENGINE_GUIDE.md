@@ -141,6 +141,9 @@ The host can adjust a mirror after registration with `SetEnabled`, `SetReflectiv
 
 ## Remaining limitations — do not assume bit-exact BUILD parity
 
+The repository-wide engine/game distinction and current parity assessment are maintained in [../doc/PARITY_STATUS.md](../doc/PARITY_STATUS.md). This guide describes engine implementation details; it does not grade Duke3D or KenBuild game behavior.
+
+
 This is a substantial functional migration, not a claim that every pixel and fixed-point edge case matches the original game engine.
 
 - **Renderer parity:** the backend is an OpenGL 3.3 core implementation (shader based, batched draws). Its portal scanner is a new per-column interval solver, not the original BUILD VSP/most-buffer/wall-bunch algorithm. Wall/surface texture mapping, clipping and cstat edge cases still need comparative validation against reference maps and screenshots. Real Windows OpenGL context/GPU execution has not been tested in this environment.
@@ -152,7 +155,7 @@ This is a substantial functional migration, not a claim that every pixel and fix
 - **Network interoperability:** local two-engine UDP loopback and ordered/multi-packet acknowledgement tests pass. Interoperability against an original BUILD game peer, packet-loss simulation, NAT behavior and multi-host sessions remain unverified. The supplied source's `sendlogon` and `callcommit` are empty stubs; no invented behavior is substituted for them.
 - **Host video integration:** the new SDL2-backed `BuildPlatform` owns window/context creation, event translation and buffer swapping. The SDL2 branch still needs a real Windows/GPU validation run; the local environment used for this package did not have SDL2 installed.
 
-See `PORT_STATUS.md` for a subsystem-by-subsystem breakdown and `ARCHITECTURE.md` for ownership and lifecycle details.
+See [PARITY_STATUS.md](../doc/PARITY_STATUS.md) for the authoritative engine-level scorecard, [PORT_STATUS.md](Games/Duke3D/PORT_STATUS.md) for Duke3D module implementation details, and [ARCHITECTURE.md](ARCHITECTURE.md) for ownership and lifecycle details.
 
 ## Host executable and dynamically loaded games
 
