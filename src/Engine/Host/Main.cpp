@@ -1,6 +1,6 @@
 /**
  * @file Main.cpp
- * @brief Handles main for the shared engine.
+ * @brief Parses host command-line options and starts the selected game through BuildApplication.
  */
 #include "../Runtime/BuildApplication.h"
 
@@ -9,17 +9,12 @@
     #include <SDL.h>
 #endif
 
-
 #include <charconv>
 #include <cstdint>
 #include <iostream>
 #include <string>
 #include <string_view>
 
-/**
- * @brief Handles print usage for this part of NeoBuild.
- * @param executable The executable value used by this operation.
- */
 static void PrintUsage(const char *executable)
 {
     std::cout
@@ -28,32 +23,16 @@ static void PrintUsage(const char *executable)
         << "Options:\n"
         << "  --game <path>       Game module DLL/shared library\n"
         << "  --headless          Run without creating a window\n"
-        /**
-         * @brief Handles frames for this part of NeoBuild.
-         * @param it The it value used by this operation.
-         * @return The frames value.
-         */
+
         << "  --frames <count>    Stop after a fixed number of frames (headless requires it)\n"
-        /**
-         * @brief Handles width for this part of NeoBuild.
-         * @return The width value.
-         */
+
         << "  --width <pixels>    Initial window width (default 1280)\n"
-        /**
-         * @brief Handles height for this part of NeoBuild.
-         * @return The height value.
-         */
+
         << "  --height <pixels>   Initial window height (default 720)\n"
         << "  --title <text>      Window title\n"
         << "  --help              Show this help\n";
 }
 
-/**
- * @brief Handles parse unsigned for this part of NeoBuild.
- * @param value Value to set or check.
- * @param result The result value used by this operation.
- * @return true when the operation succeeds; otherwise false.
- */
 static bool ParseUnsigned(std::string_view value, std::uint64_t &result)
 {
     if (value.empty()) return false;
@@ -63,18 +42,10 @@ static bool ParseUnsigned(std::string_view value, std::uint64_t &result)
     return parsed.ec == std::errc{} && parsed.ptr == end;
 }
 
-/**
- * @brief Starts the program and passes control to the selected application.
- * @param argc Number of command-line arguments.
- * @param argv Command-line arguments passed to the program.
- */
 int main(int argc, char **argv)
 {
 #if defined(BUILD_ENGINE_HAS_SDL2)
-    /**
-     * @brief Handles sdl_set main ready for this part of NeoBuild.
-     * @return The sdl_set main ready value.
-     */
+
     SDL_SetMainReady();
 #endif
     BuildApplicationOptions options;
@@ -87,11 +58,7 @@ int main(int argc, char **argv)
     bool showHelp = false;
     for (int index = 1; index < argc; ++index)
     {
-        /**
-         * @brief Handles argument for this part of NeoBuild.
-         * @param argv Command-line arguments passed to the program.
-         * @return The argument value.
-         */
+
         const std::string_view argument(argv[index]);
         const auto readValue = [&](const char *option) -> const char *
         {
@@ -105,28 +72,16 @@ int main(int argc, char **argv)
 
         if (argument == "--help" || argument == "-h")
             showHelp = true;
-        /**
-         * @brief Handles if for this part of NeoBuild.
-         * @param argument The argument value used by this operation.
-         * @return The if value.
-         */
+
         else if (argument == "--headless")
             options.window.headless = true;
-        /**
-         * @brief Handles if for this part of NeoBuild.
-         * @param argument The argument value used by this operation.
-         * @return The if value.
-         */
+
         else if (argument == "--game")
         {
             const char *value = readValue("--game");
             if (!value) return 2;
             options.gameModule = std::filesystem::u8path(value);
-        /**
-         * @brief Handles if for this part of NeoBuild.
-         * @param argument The argument value used by this operation.
-         * @return The if value.
-         */
+
         } else if (argument == "--frames")
         {
             const char *value = readValue("--frames");
@@ -137,11 +92,7 @@ int main(int argc, char **argv)
                 return 2;
             }
             options.maximumFrames = frames;
-        /**
-         * @brief Handles if for this part of NeoBuild.
-         * @param argument The argument value used by this operation.
-         * @return The if value.
-         */
+
         } else if (argument == "--width" || argument == "--height")
         {
             const char *value = readValue(argument.data());
@@ -153,11 +104,7 @@ int main(int argc, char **argv)
             }
             if (argument == "--width") options.window.width = static_cast<std::uint32_t>(dimension);
             else options.window.height = static_cast<std::uint32_t>(dimension);
-        /**
-         * @brief Handles if for this part of NeoBuild.
-         * @param argument The argument value used by this operation.
-         * @return The if value.
-         */
+
         } else if (argument == "--title")
         {
             const char *value = readValue("--title");
@@ -166,11 +113,7 @@ int main(int argc, char **argv)
         } else
         {
             std::cerr << "Unknown option: " << argument << '\n';
-            /**
-             * @brief Handles print usage for this part of NeoBuild.
-             * @param argv Command-line arguments passed to the program.
-             * @return The print usage value.
-             */
+
             PrintUsage(argv[0]);
             return 2;
         }
@@ -178,21 +121,13 @@ int main(int argc, char **argv)
 
     if (showHelp)
     {
-        /**
-         * @brief Handles print usage for this part of NeoBuild.
-         * @param argv Command-line arguments passed to the program.
-         * @return The print usage value.
-         */
+
         PrintUsage(argv[0]);
         return 0;
     }
     if (options.gameModule.empty())
     {
-        /**
-         * @brief Handles print usage for this part of NeoBuild.
-         * @param argv Command-line arguments passed to the program.
-         * @return The print usage value.
-         */
+
         PrintUsage(argv[0]);
         return 2;
     }

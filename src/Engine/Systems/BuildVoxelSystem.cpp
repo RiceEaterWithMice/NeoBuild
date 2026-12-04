@@ -1,6 +1,6 @@
 /**
  * @file BuildVoxelSystem.cpp
- * @brief Adds loaded voxel models to the world and manages their use.
+ * @brief Loads voxel models, builds their render meshes and manages their lifetime in the world.
  */
 #include "BuildVoxelSystem.h"
 
@@ -35,10 +35,7 @@ std::int32_t BuildVoxelSystem::LoadData(std::string name,
     BuildVoxelAsset asset;
     if (!loader_.Load(data, asset, error)) return -1;
     asset.name = std::move(name);
-    /**
-     * @brief Handles resize for this part of NeoBuild.
-     * @return The resize value.
-     */
+
     asset.meshes.resize(asset.mipLevels.size());
     for (std::size_t index = 0; index < asset.mipLevels.size(); ++index)
     {
@@ -50,11 +47,7 @@ std::int32_t BuildVoxelSystem::LoadData(std::string name,
     }
 
     const std::int32_t assetId = nextAssetId_++;
-    /**
-     * @brief Handles emplace for this part of NeoBuild.
-     * @param assetId The asset id value used by this operation.
-     * @return The emplace value.
-     */
+
     assets_.emplace(assetId, std::move(asset));
     return assetId;
 }
@@ -80,30 +73,16 @@ void BuildVoxelSystem::Clear() noexcept
             sprite.flags = static_cast<std::uint16_t>(sprite.flags & ~48u);
         }
     }
-    /**
-     * @brief Handles clear for this part of NeoBuild.
-     * @return The clear value.
-     */
+
     assets_.clear();
 }
 
-/**
- * @brief Returns the current asset.
- * @param assetId The asset id value used by this operation.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 const BuildVoxelAsset *BuildVoxelSystem::GetAsset(std::int32_t assetId) const noexcept
 {
     const auto found = assets_.find(assetId);
     return found == assets_.end() ? nullptr : &found->second;
 }
 
-/**
- * @brief Returns the current mesh.
- * @param assetId The asset id value used by this operation.
- * @param mipLevel The mip level value used by this operation.
- * @return Pointer to the requested object, or nullptr when unavailable.
- */
 const BuildVoxelMesh *BuildVoxelSystem::GetMesh(std::int32_t assetId,
                                                 std::size_t mipLevel) const noexcept
 {
