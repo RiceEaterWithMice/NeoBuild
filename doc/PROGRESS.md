@@ -1,3 +1,34 @@
+## Duke3D sound definitions and playback — implementation in progress — 2026-12-03
+
+- Branch: `feat/duke3d-sound-effects-parity`
+- The repository's earlier parity row overstated the gap in the engine layer:
+  `BuildAudio` already decodes PCM WAV and Creative VOC, mixes software voices,
+  supports priority-based voice stealing and 3D panning; map MIDI already uses
+  the required FluidSynth backend.
+- Added legacy sound metadata ingestion from direct `define` records in
+  `DEFS.CON` and `definesound` records in `USER.CON`. Numbered sound playback
+  and the alias path now preserve pitch ranges, priority, flag bits and signed
+  distance adjustment. A custom `DUKE3D.SOUNDS` row can also specify those
+  optional fields; explicit manifest metadata wins over inherited legacy data.
+- Added shared sound-bank voice management for positional aliases/numbered
+  sounds, source ownership, loop and ambient handling, player voice gating,
+  parental lock, 2D/global-distance flags, underwater pitch changes and dynamic
+  panning updates.
+- Routed actor pain/death, hitscan impacts, projectile explosions and
+  `MUSICANDSFX` map emitters through positioned playback. Ambient range loops
+  update their panning as their source/listener positions change.
+- Added parser and engine integration tests for metadata inheritance/override,
+  positional handles, voice/parental/ambience gates, duplicate loops, ambient
+  voice limits and priority stealing with a full 32-voice mixer.
+- MIDI playback was not replaced: Standard MIDI remains on the engine's
+  mandatory FluidSynth service. No SoundFont or original sound asset is added.
+- Exact-head CI and real shareware/registered/Atomic runtime validation are
+  still pending. This is a substantial source-behavior implementation, not a
+  claim of complete audio parity; full CON-driven trigger coverage and matched
+  original-executable audio captures remain open.
+- See [DUKE3D_SOUND_EFFECTS.md](DUKE3D_SOUND_EFFECTS.md) for the format,
+  behavior, flags, tests and remaining gaps.
+
 # Development progress and current handoff
 
 ## PR #42 video showcase CI syntax regression — 2026-12-03

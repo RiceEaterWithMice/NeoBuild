@@ -133,12 +133,21 @@ baseline is implemented, but it is not complete original PLAYER.C parity.
 - Weapon projectiles, deployed mines, enemy projectiles and brief impact
   effects can use configured map sprite visuals. Runtime-only sprite slots are
   marked separately and do not alter the map sprite layout saved to disk.
-- `BuildAudioSystem` is an engine-owned WAV playback service. It reads audio
-  files through the engine file system and converts them to the active SDL
-  audio device format when SDL2 audio is available.
-- `DUKE3D.SOUNDS` maps sound aliases to user-supplied WAV files. Weapon shots,
-  impacts, explosions, enemy reactions and player damage request aliases by
-  name. No sound recordings are bundled with the module.
+- `BuildAudio` is an engine-owned software sound mixer. It decodes uncompressed
+  PCM WAV and Creative VOC data, supports multiple voices, per-voice priority,
+  pitch and looping, steals lower-priority voices when the configured voice
+  pool is full, and provides stereo 3D panning. SDL2 is an output backend; the
+  null backend remains available for headless tests and offline mixing.
+- `DUKE3D.SOUNDS` maps aliases to user-owned WAV or VOC files. Optional columns
+  carry pitch range, priority, flags and distance adjustment. When available,
+  the bank also joins those aliases to `DEFS.CON` / `USER.CON` definitions and
+  uses the same metadata path for numbered map sounds.
+- Actor reactions, weapon impacts/explosions and map ambience now request
+  positioned voices. Loop, ambient, player-voice and parental-lock flags are
+  enforced by the Duke3D sound bank. No game sound recordings are bundled.
+- Standard MIDI music remains separate and uses the engine's required
+  FluidSynth backend; see `doc/DUKE3D_MUSIC.md` and
+  `doc/DUKE3D_SOUND_EFFECTS.md`.
 
 ### Engine developer overlay
 
@@ -317,9 +326,13 @@ compatibility-tested Duke3D release.
 - Enemy and weapon projectile visuals still need tile mappings in
   `DUKE3D.ACTORS` and `DUKE3D.WEAPONS`; the built-in weapon view only covers
   basic idle and firing tiles.
-- Sound playback requires a build with SDL2 audio and user-supplied WAV files.
-  The audio service currently queues complete WAV clips and uses the built-in
-  FluidSynth MIDI backend; it is not a full positional mixer or voice system.
+- Audible sound playback requires a working audio output backend and user-owned
+  audio assets. The engine also has a null backend for tests, so a headless build
+  can load and mix audio without producing audible output. Duke3D has source-based
+  positional metadata and voice management for the implemented actor, weapon and
+  map-emitter events, but the complete original CON/actor/menu sound-trigger set
+  and all-edition timing still require validation. MIDI is handled separately by
+  FluidSynth; it is not a sound-effects fallback.
 - World movement rules are data-driven but do not yet cover every original
   door, lift, switch chain, moving sector, breakable object or transporter
   behavior. Hazards currently apply simple periodic damage.

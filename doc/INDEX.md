@@ -20,6 +20,7 @@ This directory contains NeoBuild's project memory, implementation progress, arch
 - [Duke3D menu parity](DUKE3D_MENU_PARITY_2026-12-02.md) — source-referenced main menu, intro, Options, Sounds and presentation work.
 - [Duke3D Options parity](DUKE3D_OPTIONS_PARITY_2026-12-02.md) — ten-row Options/Sounds behavior and remaining gaps.
 - [Duke3D ART animations](DUKE3D_ART_ANIMATIONS.md) — ART animation metadata and the intentional empty-frame exception.
+- [Duke3D sound effects](DUKE3D_SOUND_EFFECTS.md) — legacy sound definitions, alias metadata, priorities, positional playback, voice management and the separate FluidSynth music path.
 - [Duke3D music](DUKE3D_MUSIC.md) — map-to-MIDI manifest and FluidSynth-only playback behavior.
 - [Duke3D player physics work log](DUKE3D_PLAYER_PHYSICS_2026-12-03.md) — completed Parts 1A–1E, merge/CI evidence, source-backed behavior, regression coverage and remaining physics gaps.
 - [FluidSynth migration](FLUIDSYNTH_MIGRATION.md) — required MIDI backend, platform linking and SoundFont policy.
