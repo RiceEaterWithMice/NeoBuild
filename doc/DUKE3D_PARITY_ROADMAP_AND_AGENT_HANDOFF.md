@@ -51,7 +51,7 @@ The active workstream is documented in
 | 1A | Horizontal input, momentum, run/walk thrust, friction, water modifiers and 30 Hz simulation | Merged to `main` by PR #32 at `f05dc8c4bf551a803957eafb6e0564782c5cdf03`; all platform checks passed on the exact PR head |
 | 1B | Jump/fall/gravity, landing, ceiling/floor contact and player eye height | Merged to `main` by PR #33 at `ef6c05b66f8b4c09e887c5e0d8f08e4756ac1c67`; all platform checks passed on the exact PR head |
 | 1C | Wall collision response, stepping, slopes, portals and moving-sector collision | In progress in draft PR [#34](https://github.com/RiceEaterWithMice/NeoBuild/pull/34) on `parity/duke3d-player-physics-03-collision-geometry`; exact-head CI pending |
-| 1D | Native swimming, scuba/oxygen, jetpack, crouch transitions; keep custom ladder extension distinct | Implemented on `parity/duke3d-player-physics-04-special-traversal`, stacked on PR #34; draft PR #35 pending exact-head CI |
+| 1D | Native swimming, scuba/oxygen, jetpack, crouch transitions; keep custom ladder extension distinct | Implemented on `parity/duke3d-player-physics-04-special-traversal`, stacked on PR #34; draft PR #37 pending exact-head CI |
 | 1E | Source-timed fall damage/quick-kill, hostile floor-sprite knockback, movement locks, death and respawn validation | Next increment; hard-landing movement lock already exists from Part 1B |
 | Follow-up | Native DMO input must use the same verified movement semantics | Not started; current demo bridge remains separate |
 
@@ -404,7 +404,7 @@ The PR numbering is a planning sequence, not a requirement to wait for one entir
 
 ## Immediate task card for the next coding agent
 
-**Current task: finish and validate Part 1D in draft PR #35** on
+**Current task: finish and validate Part 1D in draft PR #37** on
 `parity/duke3d-player-physics-04-special-traversal`. It is deliberately
 stacked on the still-open Part 1C branch used by PR #34. Do not merge Part 1D
 ahead of its parent. Parts 1A and 1B are already merged to `main`.
