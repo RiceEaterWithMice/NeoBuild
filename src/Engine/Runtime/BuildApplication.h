@@ -15,6 +15,9 @@ struct BuildApplicationOptions
     std::filesystem::path gameModule;
     BuildWindowOptions window;
     bool enableAudio = true;
+    // Mirrors stdout and stderr into the developer console. Ignored for
+    // headless runs, which have no console to show it in.
+    bool captureStandardStreams = true;
     std::uint64_t maximumFrames = 0;
     double fixedUpdateSeconds = 1.0 / 60.0;
     std::uint32_t maximumCatchUpSteps = 8;

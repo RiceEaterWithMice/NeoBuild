@@ -149,6 +149,9 @@ void BuildDebugOverlay::Shutdown() noexcept
 #endif
     available_ = false;
     consoleOpen_ = false;
+    consoleSlide_ = 0.0f;
+    logCache_.clear();
+    logCacheValid_ = false;
     fpsHistory_.fill(0.0f);
     fpsHistoryIndex_ = 0;
     fpsHistoryCount_ = 0;
@@ -253,6 +256,11 @@ void BuildDebugOverlay::PrepareFrame(double deltaSeconds) noexcept
     fpsHistory_[fpsHistoryIndex_] = currentFps_;
     fpsHistoryIndex_ = (fpsHistoryIndex_ + 1) % fpsHistory_.size();
     fpsHistoryCount_ = std::min(fpsHistoryCount_ + 1, fpsHistory_.size());
+
+    // The console drops down from the top edge like the classic Quake one.
+    constexpr double SlideSeconds = 0.25;
+    const float step = static_cast<float>(frameDeltaSeconds_ / SlideSeconds);
+    consoleSlide_ = std::clamp(consoleSlide_ + (consoleOpen_ ? step : -step), 0.0f, 1.0f);
 }
 
 bool BuildDebugOverlay::RenderFrame()
@@ -273,7 +281,7 @@ bool BuildDebugOverlay::RenderFrame()
     ImGui::NewFrame();
 
     if (showPerformance_) DrawPerformanceWindow();
-    if (consoleOpen_) DrawConsoleWindow();
+    if (consoleOpen_ || consoleSlide_ > 0.0f) DrawConsoleWindow();
 
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
@@ -310,6 +318,72 @@ void BuildDebugOverlay::DrawPerformanceWindow()
 #endif
 }
 
+#if defined(BUILD_ENGINE_HAS_IMGUI)
+// Quake-style color escapes: ^0 to ^9 switch the color of the text that follows.
+static bool BuildConsoleColorCode(char code, ImVec4 &color)
+{
+    static const ImVec4 colors[10] = {
+        ImVec4(0.45f, 0.45f, 0.45f, 1.0f), ImVec4(1.00f, 0.30f, 0.30f, 1.0f),
+        ImVec4(0.35f, 0.95f, 0.35f, 1.0f), ImVec4(1.00f, 0.90f, 0.30f, 1.0f),
+        ImVec4(0.40f, 0.55f, 1.00f, 1.0f), ImVec4(0.30f, 0.90f, 0.95f, 1.0f),
+        ImVec4(0.95f, 0.45f, 0.95f, 1.0f), ImVec4(0.92f, 0.92f, 0.92f, 1.0f),
+        ImVec4(1.00f, 0.60f, 0.20f, 1.0f), ImVec4(0.60f, 0.60f, 0.62f, 1.0f)
+    };
+    if (code < '0' || code > '9') return false;
+    color = colors[code - '0'];
+    return true;
+}
+
+static ImVec4 BuildConsoleSeverityColor(BuildConsoleSeverity severity)
+{
+    switch (severity)
+    {
+    case BuildConsoleSeverity::Error: return ImVec4(1.00f, 0.38f, 0.38f, 1.0f);
+    case BuildConsoleSeverity::Warning: return ImVec4(1.00f, 0.85f, 0.35f, 1.0f);
+    case BuildConsoleSeverity::Command: return ImVec4(0.55f, 0.85f, 1.00f, 1.0f);
+    default: return ImVec4(0.86f, 0.86f, 0.88f, 1.0f);
+    }
+}
+
+static void BuildConsoleDrawLine(const BuildConsoleEntry &entry)
+{
+    ImVec4 color = BuildConsoleSeverityColor(entry.severity);
+    const std::string &text = entry.text;
+    if (text.find('^') == std::string::npos)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, color);
+        ImGui::TextUnformatted(text.c_str(), text.c_str() + text.size());
+        ImGui::PopStyleColor();
+        return;
+    }
+
+    std::size_t start = 0;
+    bool first = true;
+    const auto flush = [&](std::size_t end)
+    {
+        if (end <= start) return;
+        if (!first) ImGui::SameLine(0.0f, 0.0f);
+        ImGui::PushStyleColor(ImGuiCol_Text, color);
+        ImGui::TextUnformatted(text.c_str() + start, text.c_str() + end);
+        ImGui::PopStyleColor();
+        first = false;
+    };
+    for (std::size_t i = 0; i < text.size(); ++i)
+    {
+        ImVec4 next;
+        if (text[i] == '^' && i + 1 < text.size() && BuildConsoleColorCode(text[i + 1], next))
+        {
+            flush(i);
+            color = next;
+            start = i + 2;
+            ++i;
+        }
+    }
+    flush(text.size());
+    if (first) ImGui::TextUnformatted("");
+}
+#endif
+
 void BuildDebugOverlay::DrawConsoleWindow()
 {
 #if defined(BUILD_ENGINE_HAS_IMGUI)
@@ -317,40 +391,78 @@ void BuildDebugOverlay::DrawConsoleWindow()
 
     const float width = static_cast<float>(imports_->world->viewport.width);
     const float height = static_cast<float>(imports_->world->viewport.height);
-    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(width, std::max(180.0f, height * 0.68f)), ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(0.92f);
+    const float panelHeight = std::max(180.0f, height * 0.5f);
+    // Ease out so the panel decelerates as it lands.
+    const float remaining = 1.0f - consoleSlide_;
+    const float eased = 1.0f - remaining * remaining * remaining;
+    ImGui::SetNextWindowPos(ImVec2(0.0f, -panelHeight * (1.0f - eased)), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(width, panelHeight), ImGuiCond_Always);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.03f, 0.03f, 0.06f, 0.94f));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar |
         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse;
+        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse |
+        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
 
     if (ImGui::Begin("BuildEngine Console", nullptr, flags))
     {
-        ImGui::TextUnformatted("BuildEngine console - type 'help' for commands, ESC or ~ to close");
-        ImGui::Separator();
+        const ImVec2 origin = ImGui::GetWindowPos();
+        ImDrawList *drawList = ImGui::GetWindowDrawList();
+        // Red rule along the bottom edge, as in Quake.
+        drawList->AddRectFilled(ImVec2(origin.x, origin.y + panelHeight - 3.0f),
+                                ImVec2(origin.x + width, origin.y + panelHeight),
+                                IM_COL32(190, 40, 40, 255));
+        const char *banner = "BuildEngine console - 'help' lists commands";
+        const ImVec2 bannerSize = ImGui::CalcTextSize(banner);
+        drawList->AddText(ImVec2(origin.x + width - bannerSize.x - 10.0f,
+                                 origin.y + panelHeight - bannerSize.y - 8.0f),
+                          IM_COL32(150, 150, 160, 255), banner);
 
-        const float inputHeight = ImGui::GetFrameHeightWithSpacing() + 8.0f;
-        if (ImGui::BeginChild("ConsoleOutput", ImVec2(0.0f, -inputHeight),
-                              ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar))
+        if (!logCacheValid_ || logCacheRevision_ != imports_->console->GetLogRevision())
         {
-            const std::vector<std::string> lines = imports_->console->GetLogLines();
-            for (const std::string &line : lines)
-                ImGui::TextUnformatted(line.c_str());
-            if (scrollConsoleToBottom_ || ImGui::GetScrollY() >= ImGui::GetScrollMaxY())
+            logCacheRevision_ = imports_->console->GetLogRevision();
+            logCache_ = imports_->console->GetLogEntries();
+            logCacheValid_ = true;
+        }
+
+        const float inputHeight = ImGui::GetFrameHeightWithSpacing() + 10.0f;
+        if (ImGui::BeginChild("ConsoleOutput", ImVec2(0.0f, -inputHeight - 4.0f),
+                              ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
+        {
+            const bool wasAtBottom = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f;
+            if (ImGui::IsKeyPressed(ImGuiKey_PageUp))
+                ImGui::SetScrollY(ImGui::GetScrollY() - ImGui::GetWindowHeight() * 0.8f);
+            if (ImGui::IsKeyPressed(ImGuiKey_PageDown))
+                ImGui::SetScrollY(ImGui::GetScrollY() + ImGui::GetWindowHeight() * 0.8f);
+
+            ImGuiListClipper clipper;
+            clipper.Begin(static_cast<int>(logCache_.size()), ImGui::GetTextLineHeightWithSpacing());
+            while (clipper.Step())
+                for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
+                    BuildConsoleDrawLine(logCache_[static_cast<std::size_t>(i)]);
+            clipper.End();
+
+            if (scrollConsoleToBottom_ || wasAtBottom)
                 ImGui::SetScrollHereY(1.0f);
             scrollConsoleToBottom_ = false;
         }
         ImGui::EndChild();
 
-        if (focusCommandInput_)
+        if (focusCommandInput_ && consoleOpen_)
         {
             ImGui::SetKeyboardFocusHere();
             focusCommandInput_ = false;
         }
+        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f), "]");
+        ImGui::SameLine();
         ImGui::SetNextItemWidth(-1.0f);
         const ImGuiInputTextFlags inputFlags = ImGuiInputTextFlags_EnterReturnsTrue |
             ImGuiInputTextFlags_CallbackHistory | ImGuiInputTextFlags_CallbackCompletion;
-        if (ImGui::InputText("] ", commandBuffer_.data(), commandBuffer_.size(),
+        if (ImGui::InputText("##ConsoleInput", commandBuffer_.data(), commandBuffer_.size(),
                              inputFlags, InputCallback, this))
         {
             ExecuteInput();
@@ -358,6 +470,8 @@ void BuildDebugOverlay::DrawConsoleWindow()
         }
     }
     ImGui::End();
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor(5);
 #endif
 }
 
@@ -464,6 +578,7 @@ int BuildDebugOverlay::InputCallback(ImGuiInputTextCallbackData *data)
 
 bool BuildDebugOverlay::IsAvailable() const noexcept { return available_; }
 bool BuildDebugOverlay::IsConsoleOpen() const noexcept { return consoleOpen_; }
+float BuildDebugOverlay::GetConsoleSlide() const noexcept { return consoleSlide_; }
 void BuildDebugOverlay::SetConsoleOpen(bool open) noexcept
 {
     consoleOpen_ = open;
