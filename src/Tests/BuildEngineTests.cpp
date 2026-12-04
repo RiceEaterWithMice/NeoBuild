@@ -328,9 +328,10 @@ static void TestAnmAnimation()
     };
     replaceWord({ 0x80, 0x02, 0x00 });
     replaceWord({ 0x80, 0x01, 0x40 });
-    assert(invalid.Load(overflowingRunSkip, &error));
-    assert(invalid.DecodeFrame(0, pixels, &error));
-    assert(!invalid.DecodeFrame(1, pixels, &error));
+    BuildAnmAnimation overflowDecoder;
+    assert(overflowDecoder.Load(overflowingRunSkip, &error));
+    assert(overflowDecoder.DecodeFrame(0, pixels, &error));
+    assert(!overflowDecoder.DecodeFrame(1, pixels, &error));
     assert(pixels.empty());
 
 
