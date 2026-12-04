@@ -981,7 +981,6 @@ private:
                 if (voice.playerVoiceChannel) return 0;
         }
 
-        std::size_t matchingVoices = 0;
         std::size_t matchingPositionalVoices = 0;
         const auto matching = [number, &alias](const ActiveVoice &voice)
         {
@@ -989,11 +988,7 @@ private:
                 (!alias.empty() && voice.alias == alias);
         };
         for (const ActiveVoice &voice : activeVoices_)
-        {
-            if (!matching(voice)) continue;
-            ++matchingVoices;
-            if (voice.positional) ++matchingPositionalVoices;
-        }
+            if (voice.positional && matching(voice)) ++matchingPositionalVoices;
 
         // xyzsound limits positional instances per sound number. Direct
         // sound() voices use the engine-wide mixer limit and do not count.
@@ -1003,34 +998,25 @@ private:
 
         if (positional && !ambience)
         {
-            auto stopOneMatchingVoice = [this, &matching, &matchingPositionalVoices]()
+            const auto first = std::find_if(activeVoices_.begin(), activeVoices_.end(),
+                [&matching](const ActiveVoice &voice)
+                {
+                    return voice.positional && matching(voice);
+                });
+            if (first != activeVoices_.end() &&
+                (first->owner == owner || matchingPositionalVoices > 1))
             {
-                const auto previous = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
+                const auto latest = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
                     [&matching](const ActiveVoice &voice)
                     {
                         return voice.positional && matching(voice);
                     });
-                if (previous == activeVoices_.rend()) return;
-                audio_->Stop(previous->handle);
-                activeVoices_.erase(std::next(previous).base());
-                --matchingPositionalVoices;
-            };
-            const auto previous = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
-                [&matching, owner](const ActiveVoice &voice)
+                if (latest != activeVoices_.rend())
                 {
-                    return voice.positional && matching(voice) && voice.owner == owner;
-                });
-            if (previous != activeVoices_.rend())
-            {
-                audio_->Stop(previous->handle);
-                activeVoices_.erase(std::next(previous).base());
-                --matchingPositionalVoices;
-                --matchingVoices;
-            } else if (matchingPositionalVoices > 1)
-            {
-                const std::size_t before = activeVoices_.size();
-                stopOneMatchingVoice();
-                if (activeVoices_.size() != before) --matchingVoices;
+                    audio_->Stop(latest->handle);
+                    activeVoices_.erase(std::next(latest).base());
+                    --matchingPositionalVoices;
+                }
             }
         }
 

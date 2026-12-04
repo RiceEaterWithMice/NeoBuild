@@ -114,10 +114,11 @@ the engine, updates the pan of active positional emitters, and can stop one
 managed voice without stopping unrelated sounds.
 
 Positioned `xyzsound` calls accept at most four active instances of one sound
-number. Outside map emitters, a repeated call from the same owner stops its
-previous instance; when several instances exist, one is replaced before the new
-voice starts. This ordinary replacement rule normally keeps non-ambient
-positioned sounds below the four-instance ceiling. Map-driven
+number. Outside map emitters, a repeated call checks the first recorded owner;
+when that owner matches, or when more than one instance already exists, the
+most recently started voice is stopped before the new one is created. This
+ordinary replacement rule normally keeps non-ambient positioned sounds below
+the four-instance ceiling. Map-driven
 `MUSICANDSFX` playback skips that replacement rule but still uses the
 four-instance limit, allowing four marker-radius instances to overlap. Direct
 non-positional `sound()` calls use the engine-wide voice pool instead of the

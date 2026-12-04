@@ -3306,10 +3306,10 @@ static void TestDuke3DSoundBankPlayback()
     Require(oldestVoice > 0 && middleVoice > 0 && newestVoice > 0 &&
             replacementVoice > 0 &&
             imports.audio->IsActive(oldestVoice) &&
-            imports.audio->IsActive(middleVoice) &&
+            !imports.audio->IsActive(middleVoice) &&
             !imports.audio->IsActive(newestVoice) &&
             imports.audio->IsActive(replacementVoice),
-            "a fifth positional call with other owners replaces the most recent prior voice");
+            "new positional owners replace the most recent voice once two are active");
     sounds.StopVoice(oldestVoice);
     sounds.StopVoice(middleVoice);
     sounds.StopVoice(replacementVoice);
