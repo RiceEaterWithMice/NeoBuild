@@ -1,22 +1,20 @@
 # Duke3D parity roadmap and agent handoff
 
-Last updated: 2026-12-03 UTC
+Last updated: 2026-12-04 UTC
 
 ## Purpose and authority
 
-This document is the execution roadmap for bringing the NeoBuild Duke3D module toward behavioral, data-format, rendering and presentation parity with the original game. It is written so a new coding agent or LLM can resume work without needing the original conversation.
+This file is the detailed Duke3D implementation task list and coding-agent handoff. It is **not** the parity scorecard. The single authoritative assessment of the shared engine, Duke3D and KenBuild is [PARITY_STATUS.md](PARITY_STATUS.md). Read that document first, then use this file for task sequencing, code entry points and implementation constraints.
 
-**This roadmap is the current planning authority for the next Duke3D parity work.** Older documents remain useful as historical implementation records and detailed audits, but their snapshots may contain stale branch, PR, CI or DMO-format statements. Read this document first, then refresh the live repository state before editing.
-
-The project is **not 1:1 yet**. The current module is a playable foundation with substantial menu, resource, audio, module and gameplay infrastructure, but multiple core systems are approximations or are missing.
+PR #43 (sound definitions and positional playback) was merged on 2026-12-04 as merge commit ed4022a6c41267f3655c99bb44c82b9dd7dfc1f4. That completed the initial sound-bank implementation, not full sound parity. The original CON runtime, game-event coverage and matched original audio comparisons remain outstanding.
 
 PR #23 (Duke3D source parity follow-up) was merged into `main` on 2026-12-03. Its merge commit was `63d44f646842f8d971a149bff1f09fc284c449cb`. It moved the DMO service into the engine, removed the NeoBuild-only `.D3D` replay path, aligned bundled module manifests to API 6, and completed the documented parental-password state transitions and known wall-picture filter tests. **The merge did not establish full Duke3D parity.** Do not reopen or recreate PR #23 just to continue the remaining work; create focused follow-up branches from the current `main`.
 
 ## Read this before coding
 
-1. `doc/PROJECT_MEMORY.md` — project architecture, user requirements and coding preferences.
-2. `doc/DUKE3D_PARITY_AUDIT.md` — existing parity matrix, known gaps, source-reference inventory and licensing boundary.
-3. `doc/DUKE3D_DEMO_PARITY_2026-12-02.md` — engine-owned demo subsystem and current DMO implementation details. Its old sample-file interpretation is corrected by the note in this roadmap and by the matching update to that document.
+1. `doc/PARITY_STATUS.md` — current engine/game scorecards, known gaps and parity acceptance rules.
+2. `doc/PROJECT_MEMORY.md` — architecture decisions and contributor preferences; this is not a live status document.
+3. `doc/DUKE3D_DEMO_PARITY_2026-12-02.md` — engine-owned demo subsystem and current DMO implementation details.
 4. `doc/DUKE3D_SOURCE_PARITY_CHECKPOINT_2026-12-02.md` — historical PR #23 implementation record; do not trust its old draft/CI status as the current repository state.
 5. `doc/DUKE3D_MENU_PARITY_2026-12-02.md`, `doc/DUKE3D_OPTIONS_PARITY_2026-12-02.md`, `doc/RENDERING_INVESTIGATION.md`, and `doc/DUKE3D_MUSIC.md` when working on those systems.
 
@@ -113,7 +111,7 @@ Renderer groundwork and matched capture tooling can proceed in parallel with CON
 - For each capture, record edition, map, resolution, palette, player position, angle, horizon, screen size, detail/shadow/tilt settings, input sequence and relevant game settings.
 - Capture the original game and NeoBuild at matched conditions. Store only allowed screenshots/video/reference metadata; do not commit copyrighted game assets or source.
 - Add deterministic input traces for repeatable player, weapon, interaction and enemy tests. Record seeds and random-state assumptions where available.
-- Create a parity matrix with explicit states: **missing**, **implemented but unverified**, **tested against original**, and **known mismatch**. Avoid a single vague “done” status.
+- Keep one parity matrix in [PARITY_STATUS.md](PARITY_STATUS.md), with explicit states: **missing**, **implemented but unverified**, **tested against original**, and **known mismatch**. Do not create competing subsystem or project-wide parity scorecards.
 
 ### Exit criteria
 
@@ -342,9 +340,11 @@ The project has substantial menu work already; consult the menu/options document
 
 ### Audio
 
-The initial `SOUNDS.C` / `SOUNDEFS.H` implementation is now on the
-`feat/duke3d-sound-effects-parity` branch. Read
-[`DUKE3D_SOUND_EFFECTS.md`](DUKE3D_SOUND_EFFECTS.md) before extending it.
+The initial `SOUNDS.C` / `SOUNDEFS.H` sound-bank work was merged by PR #43
+on 2026-12-04. Read [DUKE3D_SOUND_EFFECTS.md](DUKE3D_SOUND_EFFECTS.md) for
+implementation details, and [PARITY_STATUS.md](PARITY_STATUS.md) for its
+remaining game-level parity gaps. Do not treat the merged sound bank as full
+original audio coverage.
 
 - The engine already decodes PCM WAV and Creative VOC, mixes software voices,
   steals lower-priority voices when required, and provides 3D stereo panning.
@@ -456,8 +456,9 @@ remains unresolved.
 8. Run focused tests and then the relevant platform matrix. Continue independent
    work while CI runs, inspect exact-head failures and do not report a pass
    before the jobs complete.
-9. Update the DMO parity note, this roadmap, `PROGRESS.md`, the parity audit,
-   project memory, conversation archive, README and index with the result.
+9. Update the DMO technical note, this roadmap when the task sequence changes,
+   `PARITY_STATUS.md`, `PROGRESS.md` and the relevant subsystem reference. Keep
+   the one parity scorecard current; do not recreate a second matrix.
 
 **Player-physics boundary:** Parts 1A–1E are merged, but original Build collision
 arithmetic, complete moving-sector carry, shared RNG call order, toilet-specific
@@ -480,7 +481,7 @@ Paths are a starting index; refresh them against the current tree before coding.
 | Renderer | `src/Engine/Renderer/BuildOpenGLRenderer.cpp` and associated Build view/visibility systems |
 | Parental Lock | `src/Games/Duke3D/Gameplay/Duke3DParentalLockSystem.cpp`, `Duke3DSettings` and sound-bank handling |
 | Licensing | `src/Games/Duke3D/LICENSING.md` |
-| Existing parity index | `doc/DUKE3D_PARITY_AUDIT.md` |
+| Authoritative engine/game parity status | `doc/PARITY_STATUS.md` |
 
 ## Change log
 

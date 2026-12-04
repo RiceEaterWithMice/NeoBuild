@@ -6,6 +6,9 @@ compile, include or translate the original Duke3D game source files. Original
 game data is not included. See `LICENSING.md` before changing the reference
 boundary or planning a commercial release.
 
+> This is a detailed implementation inventory, not the repository's overall parity scorecard. Use [PARITY_STATUS.md](../../../doc/PARITY_STATUS.md) for the current distinction between shared engine parity and Duke3D game-level parity.
+> The items in this file describe Duke3D behavior built on those services; they do not score the shared engine itself.
+
 ## Implemented
 
 ### Engine and player foundation
@@ -38,8 +41,8 @@ their merge commits are `934bf35ad34c2dcf4fc256a03ec00b74ac992beb`, `7e22b8a65f9
 - NeoBuild save version 9 reads versions 7 and 8; these remain incompatible
   with original Duke3D save files.
 
-The combined Part 1E merge commit had 17 successful CI checks, 5 in progress
-and 3 skipped at this documentation update. PR #34's final head had 20
+Historical CI snapshot from 2026-12-03: the combined Part 1E merge commit had 17 successful CI checks, 5 in progress
+and 3 skipped at that documentation update. PR #34's final head had 20
 successes and one OpenBSD ARM64 job still in progress at merge. The updated
 #37 branch checks were cancelled during the later stack update, and #38's
 updated branch head had three Linux successes with sixteen cancelled checks.
@@ -366,7 +369,7 @@ compatibility-tested Duke3D release.
 - Player settings cover mouse sensitivity, inverted vertical look and always
   run. Keyboard remapping, controller settings, video settings and audio
   options are not yet implemented.
-- Save version 7 still does not store active projectiles, deployed mines,
+- Current NeoBuild save version 9 still does not store active projectiles, deployed mines,
   impact effects, player jump momentum, selected inventory slot, script timer
   remainders, firing input or the engine animation clock.
 - The engine owns the current single-player DMO service through

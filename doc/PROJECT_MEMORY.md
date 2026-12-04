@@ -1,5 +1,7 @@
 # Project memory and developer handoff
 
+> This file preserves long-term architecture decisions and contributor preferences. It is not a live parity or CI status report. Use [PARITY_STATUS.md](PARITY_STATUS.md) for the current engine-level and game-level assessment, and refresh GitHub for current branches and workflow results.
+
 This document preserves project-related working memory through the 2026-12-03 NeoBuild session. It is intended to prevent repeated discovery and to help future work preserve established architectural and coding decisions.
 
 ## 1. NeoBuild / Build Engine goals
@@ -137,7 +139,7 @@ These are separate projects and are not claims about code in this repository. Th
 - When no `DUKE3D.MUSIC` is supplied, the module uses the documented shareware map-to-MIDI table for E1L1–E1L6 when files exist. Explicit manifests remain strict; unknown maps may run silently.
 - The ART animation edge 4894 -> empty tile 4895 is a documented original Duke3D exception; keep the exception narrow. Do not relax validation for unrelated missing animation frames.
 
-### Edition-specific weapon audio
+### Historical edition-specific weapon audio note (2026-12-02)
 
 The open PR #11 adds these original `USER.CON` mappings:
 - `CAT_FIRE` -> Devastator and Freeze Ray fire aliases;

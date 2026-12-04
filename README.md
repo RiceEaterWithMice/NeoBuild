@@ -38,19 +38,16 @@ The engine foundation includes:
 
 This list describes engine facilities, not a claim that the renderer or every game module reproduces the original BUILD engine's exact behavior. The [engine guide](src/ENGINE_GUIDE.md) records important renderer, collision, voxel, audio and networking limitations.
 
-## Duke3D port status
+## Parity status: engine and games are separate
 
-The Duke3D code is an independently written implementation that uses the engine services and loads user-supplied game data. It is **not complete or 1:1**.
+NeoBuild has two independent parity questions:
 
-Important current limitations include:
+- **Engine level:** how closely the shared runtime reproduces the original BUILD engine. The current project is a modular BUILD-style engine foundation, not a bit-exact BUILD replacement.
+- **Game level:** how closely a game module reproduces its original game. Duke3D and KenBuild are incomplete ports; Duke3D is not 1:1 with shareware 1.1, registered 1.3D or Atomic 1.5.
 
-- The `DUKE3D.SCRIPT` runtime is a NeoBuild-specific event language, not the original CON language or full `GAME.CON`/`USER.CON` execution environment.
-- Player physics Parts 1A–1E are implemented and merged into `main` through PRs #32, #33, #34, #37 and #38. The work covers 30 Hz horizontal momentum, normal jump/fall and landing, source-based collision/portal/step/slope handling, native underwater/scuba/jetpack/crouch traversal, and fall reactions/knockback/death locks/respawn. This is a substantial movement baseline, not full original-player parity: engine collision is still a floating-point approximation rather than bit-exact Build; complete moving-sector carry and wall-aligned sprite collision, shared engine random ordering, toilet-specific transporter behavior, landing/death audio and palette/animation feedback, and DMO timing parity remain follow-up work. The optional ladder profile is a NeoBuild extension rather than confirmed Atomic v1.5 behavior. Weapons, world interactions, actors, bosses, HUD and audio still contain approximations or missing behavior.
-- The OpenGL renderer has not been proven pixel-identical to the original BUILD renderer.
-- The engine-owned DMO service has removed the custom `.D3D` replay format, but the supplied shareware 1.0/1.1 `DEMO1.DMO`, `DEMO2.DMO` and `DEMO3.DMO` use an earlier format that is not yet supported by the current codec.
-- Original save-game and multiplayer compatibility are not established.
+Build success, module startup, a playable map and passing synthetic tests are not proof of original-engine or original-game compatibility.
 
-The [Duke3D port status](src/Games/Duke3D/PORT_STATUS.md), [parity audit](doc/DUKE3D_PARITY_AUDIT.md) and [parity roadmap/agent handoff](doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md) describe implemented behavior, missing work, test evidence and the recommended implementation order.
+See [Parity status and implementation roadmap](doc/PARITY_STATUS.md) for the separate engine and game scorecards, known gaps, next priorities and acceptance rules. This is the single authoritative parity summary for the repository.
 
 ## Build requirements
 
@@ -141,13 +138,10 @@ See [Duke3D licensing notes](src/Games/Duke3D/LICENSING.md), [the engine license
 
 ## Documentation map
 
-- [Documentation index](doc/INDEX.md) — project memory, progress, technical notes and historical records.
-- [Engine architecture](src/ARCHITECTURE.md) — module boundaries, ownership and lifecycle.
-- [Engine developer guide](src/ENGINE_GUIDE.md) — subsystem implementation, build details and technical limitations.
-- [Duke3D parity roadmap and agent handoff](doc/DUKE3D_PARITY_ROADMAP_AND_AGENT_HANDOFF.md) — the implementation order and next task for coding agents.
-- [Duke3D parity audit](doc/DUKE3D_PARITY_AUDIT.md) — current compatibility gaps.
-- [Duke3D port status](src/Games/Duke3D/PORT_STATUS.md) — implemented systems and known limits.
-- [Duke3D player physics work log](doc/DUKE3D_PLAYER_PHYSICS_2026-12-03.md) — completed Parts 1A–1E, source-backed movement behavior, validation notes and remaining physics gaps.
-- [KenBuild module guide](src/Games/KenBuild/README.md) — module-specific build and port notes.
+- [Parity status and implementation roadmap](doc/PARITY_STATUS.md) — the single authoritative engine-level and game-level parity summary.
+- [Documentation index](doc/INDEX.md) — links to technical references, work logs and project history.
+- [Engine architecture](src/ARCHITECTURE.md) and [engine developer guide](src/ENGINE_GUIDE.md) — engine ownership, implementation and technical limits.
+- [Duke3D module guide](src/Games/Duke3D/README.md) and [Duke3D implementation details](src/Games/Duke3D/PORT_STATUS.md) — game-module behavior, configuration and subsystem notes.
+- [KenBuild module guide](src/Games/KenBuild/README.md) — the KenBuild module.
 - [Game module template](src/Examples/GameModuleTemplate/README.md) — starting point for an external game DLL.
 - [Build performance notes](doc/BUILD_PERFORMANCE.md) — CI timing, precompiled headers and compiler-cache findings.
