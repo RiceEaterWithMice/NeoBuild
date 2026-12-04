@@ -14,6 +14,14 @@
 
 // Game definitions are optional text files. They may be loose files beside the
 // game data or entries inside the mounted group archive.
+/**
+ * @brief Reads a text file from the game folder or a mounted GRP archive.
+ *
+ * @param imports Engine services that provide access to the file system.
+ * @param fileName Name of the text file to read.
+ * @param contents Receives the text read from the file.
+ * @return true when the file was found and read; otherwise false.
+ */
 inline bool Duke3DReadTextFile(const BuildGameImports &imports,
                                const char *fileName,
                                std::string &contents)
@@ -29,6 +37,16 @@ inline bool Duke3DReadTextFile(const BuildGameImports &imports,
     return true;
 }
 
+/**
+ * @brief Reads a complete integer value from a string.
+ *
+ * The function accepts decimal and base-prefixed values. It leaves value
+ * unchanged when the text is not a valid 32-bit integer.
+ *
+ * @param text Text to convert.
+ * @param value Receives the converted integer.
+ * @return true when the whole string contains a valid 32-bit integer; otherwise false.
+ */
 inline bool Duke3DParseInteger(const std::string &text, std::int32_t &value)
 {
     try
