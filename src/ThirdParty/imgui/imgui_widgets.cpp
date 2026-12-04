@@ -830,6 +830,74 @@ bool ImGui::ButtonEx(const char* label, const ImVec2& size_arg, ImGuiButtonFlags
     return pressed;
 }
 
+// A small gradient button based on the example shared in Dear ImGui issue #4722.
+// Keep the implementation beside the built-in button so it follows this ImGui version.
+bool ImGui::ColoredButtonV1(const char* label, const ImVec2& size_arg,
+                            ImU32 text_color, ImU32 bg_color_1, ImU32 bg_color_2)
+{
+    ImGuiWindow* window = GetCurrentWindow();
+    if (window->SkipItems)
+        return false;
+
+    ImGuiContext& g = *GImGui;
+    const ImGuiStyle& style = g.Style;
+    const ImGuiID id = window->GetID(label);
+    const char* label_end = FindRenderedTextEnd(label);
+    const ImVec2 label_size = CalcTextSize(label, label_end, false);
+
+    const ImVec2 pos = window->DC.CursorPos;
+    const ImVec2 size = CalcItemSize(size_arg,
+        label_size.x + style.FramePadding.x * 2.0f,
+        label_size.y + style.FramePadding.y * 2.0f);
+    const ImRect bb(pos, pos + size);
+    ItemSize(size, style.FramePadding.y);
+    if (!ItemAdd(bb, id))
+        return false;
+
+    bool hovered = false;
+    bool held = false;
+    const bool pressed = ButtonBehavior(bb, id, &hovered, &held, ImGuiButtonFlags_None);
+    const bool is_gradient = bg_color_1 != bg_color_2;
+
+    if (hovered)
+    {
+        const float hueIncrease = held ? 0.02f : 0.01f;
+        const float valueIncrease = held ? 0.20f : 0.08f;
+        const auto brighten = [hueIncrease, valueIncrease](ImU32 color)
+        {
+            ImVec4 hsv = ColorConvertU32ToFloat4(color);
+            ColorConvertRGBtoHSV(hsv.x, hsv.y, hsv.z, hsv.x, hsv.y, hsv.z);
+            hsv.x = ImMin(hsv.x + hueIncrease, 1.0f);
+            hsv.z = ImMin(hsv.z + valueIncrease, 1.0f);
+            ColorConvertHSVtoRGB(hsv.x, hsv.y, hsv.z, hsv.x, hsv.y, hsv.z);
+            return ColorConvertFloat4ToU32(hsv);
+        };
+        bg_color_1 = brighten(bg_color_1);
+        bg_color_2 = is_gradient ? brighten(bg_color_2) : bg_color_1;
+    }
+
+    RenderNavCursor(bb, id);
+    const int vertexStart = window->DrawList->VtxBuffer.Size;
+    window->DrawList->AddRectFilled(bb.Min, bb.Max, bg_color_1, style.FrameRounding);
+    const int vertexEnd = window->DrawList->VtxBuffer.Size;
+    if (is_gradient)
+        ShadeVertsLinearColorGradientKeepAlpha(window->DrawList, vertexStart, vertexEnd,
+            bb.Min, bb.GetBL(), bg_color_1, bg_color_2);
+    if (style.FrameBorderSize > 0.0f)
+        window->DrawList->AddRect(bb.Min, bb.Max, GetColorU32(ImGuiCol_Border),
+            style.FrameRounding, 0, style.FrameBorderSize);
+
+    if (g.LogEnabled)
+        LogSetNextTextDecoration("[", "]");
+    PushStyleColor(ImGuiCol_Text, text_color);
+    RenderTextClipped(bb.Min + style.FramePadding, bb.Max - style.FramePadding,
+        label, label_end, &label_size, style.ButtonTextAlign, &bb);
+    PopStyleColor();
+
+    IMGUI_TEST_ENGINE_ITEM_INFO(id, label, g.LastItemData.StatusFlags);
+    return pressed;
+}
+
 bool ImGui::Button(const char* label, const ImVec2& size_arg)
 {
     return ButtonEx(label, size_arg, ImGuiButtonFlags_None);
