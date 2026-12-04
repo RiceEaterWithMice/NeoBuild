@@ -415,6 +415,8 @@ static void TestUiSmoke()
             ImGui_ImplNull_NewFrame();
             ImGui::NewFrame();
             ui.Draw();
+            if (frame == 0)
+                assert(ui.GetThreeDCamera().horizon < 50);
             ImGui::Render();
             ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
         }
