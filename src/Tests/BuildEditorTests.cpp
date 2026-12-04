@@ -349,7 +349,8 @@ static void TestWholeMapVisibility()
     }
 }
 
-static void TestUiSmoke(){
+static void TestUiSmoke()
+{
     BuildEngine engine;
     assert(engine.ConfigureRenderer(nullptr));
     assert(engine.Initialize());
