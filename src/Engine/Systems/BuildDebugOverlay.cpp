@@ -165,13 +165,13 @@ void BuildDebugOverlay::Shutdown() noexcept
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     if (imguiContext_)
     {
+        ImGuiContext *context = imguiContext_;
         ImGuiContext *previousContext = ImGui::GetCurrentContext();
-        ImGui::SetCurrentContext(imguiContext_);
+        ImGui::SetCurrentContext(context);
         if (available_) ImGui_ImplOpenGL3_Shutdown();
-        ImGui::DestroyContext(imguiContext_);
+        ImGui::DestroyContext(context);
         imguiContext_ = nullptr;
-        if (previousContext == ImGui::GetCurrentContext())
-            previousContext = nullptr;
+        if (previousContext == context) previousContext = nullptr;
         ImGui::SetCurrentContext(previousContext);
     }
 #endif
