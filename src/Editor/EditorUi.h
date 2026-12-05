@@ -7,6 +7,7 @@
 #include <imgui.h>
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -44,6 +45,7 @@ public:
     void SetGameState(bool active, const std::string &status);
     void LoadSettings(const std::string &settings);
     std::string SaveSettings() const;
+    void SetProjectDirectory(const std::filesystem::path &directory);
     bool IsGameViewportVisible() const noexcept { return gameViewportVisible_; }
     bool IsGamePaused() const noexcept { return gamePaused_; }
     static bool ShouldPauseGameAudio(bool gameViewportVisible, bool gamePaused) noexcept
@@ -101,6 +103,9 @@ private:
 
     void DrawMenuBar();
     void DrawViewport();
+    bool DrawFloatingToolbar(ImVec2 origin, ImVec2 size);
+    void DrawSettings();
+    void TryAutosave();
     void DrawGameViewport();
     void DrawInspector();
     void DrawTileBrowser();
@@ -167,6 +172,12 @@ private:
     double centerY_ = 0.0;
     double zoom_ = 0.05; // pixels per map unit
     int grid_ = 512;
+    double cameraMoveSpeed_ = 8192.0;
+    double cameraZoomSpeed_ = 1.0;
+    bool autosaveEnabled_ = true;
+    std::string autosaveFolder_ = "Autosaves";
+    std::filesystem::path projectDirectory_;
+    std::chrono::steady_clock::time_point lastAutosave_ = std::chrono::steady_clock::now();
     bool snap_ = true;
     bool showGrid_ = true;
     bool showSprites_ = true;
@@ -174,7 +185,7 @@ private:
     bool showInspector_ = true;
     bool showOutput_ = true;
     bool showActorsWindow_ = false;
-    bool selectMapTab_ = true;
+    bool showSettings_ = false;
     bool selectGameTab_ = false;
     bool gameTabSelected_ = false;
     bool gameActive_ = false;
