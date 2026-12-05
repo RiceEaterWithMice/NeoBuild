@@ -277,6 +277,20 @@ static void TestSaveLoad(const fs::path &directory)
     assert(!doc.IsDirty());
     assert(doc.GetPath() == path);
 
+    const BuildCamera originalCamera = doc.World().camera;
+    const fs::path autosavePath = directory / "editor_roundtrip.autosave.map";
+    doc.MarkModified();
+    assert(doc.SaveCopy(autosavePath, &error));
+    assert(fs::exists(autosavePath));
+    assert(fs::file_size(autosavePath) == fs::file_size(path));
+    assert(doc.IsDirty());
+    assert(doc.GetPath() == path);
+    assert(doc.World().camera.position.x == originalCamera.position.x);
+    assert(doc.World().camera.position.y == originalCamera.position.y);
+    assert(doc.World().camera.position.z == originalCamera.position.z);
+    assert(doc.World().camera.sector == originalCamera.sector);
+    fs::remove(autosavePath);
+
     doc.New();
     assert(doc.World().sectors.empty() && doc.GetPath().empty());
     assert(doc.Load(path, &error));
@@ -386,9 +400,26 @@ static void TestUiSmoke(const fs::path &temporary)
     ImGui_ImplNull_Init();
     {
         EditorUi ui(doc);
+        ui.SetProjectDirectory(temporary);
         ui.LoadSettings("showEmptyTiles=0\n");
-        assert(ui.SaveSettings() == "showEmptyTiles=0\n");
-        ui.LoadSettings("showEmptyTiles=1\n");
+        assert(ui.SaveSettings().find("showEmptyTiles=0\n") != std::string::npos);
+        ui.LoadSettings(
+            "showEmptyTiles=1\n"
+            "grid=384\n"
+            "cameraNear=0.25\n"
+            "cameraFar=131072\n"
+            "cameraMoveSpeed=5000\n"
+            "cameraZoomSpeed=2.5\n"
+            "autosaveEnabled=0\n"
+            "autosaveFolder=EditorSaves\n");
+        const std::string savedSettings = ui.SaveSettings();
+        assert(savedSettings.find("grid=384\n") != std::string::npos);
+        assert(savedSettings.find("cameraNear=0.250000\n") != std::string::npos);
+        assert(savedSettings.find("cameraFar=131072.000000\n") != std::string::npos);
+        assert(savedSettings.find("cameraMoveSpeed=5000.000000\n") != std::string::npos);
+        assert(savedSettings.find("cameraZoomSpeed=2.500000\n") != std::string::npos);
+        assert(savedSettings.find("autosaveEnabled=0\n") != std::string::npos);
+        assert(savedSettings.find("autosaveFolder=EditorSaves\n") != std::string::npos);
         assert((ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_DockingEnable) != 0);
         ui.SetConsole(engine.GetExports().console);
         BuildConsole gameConsole;
@@ -399,6 +430,12 @@ static void TestUiSmoke(const fs::path &temporary)
         ImGui_ImplNull_NewFrame();
         ImGui::NewFrame();
         ui.Draw();
+        const ImGuiWindow *initialMapWindow = ImGui::FindWindowByName("Map view");
+        const ImGuiWindow *initialGameWindow = ImGui::FindWindowByName("Game");
+        assert(initialMapWindow != nullptr && initialGameWindow != nullptr);
+        assert(initialMapWindow->DockId != 0);
+        assert(initialGameWindow->DockId == initialMapWindow->DockId);
+        assert(!ui.IsGameViewportVisible());
         ImGui::Render();
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
         ui.ToggleConsole();
@@ -436,6 +473,8 @@ static void TestUiSmoke(const fs::path &temporary)
         ui.SetThreeDMode(true);
         assert(ui.IsThreeDMode());
         assert(ui.GetThreeDCamera().sector == -1);
+        assert(std::fabs(ui.GetThreeDCamera().nearClipPlane - 0.25) < 1.0e-9);
+        assert(std::fabs(ui.GetThreeDCamera().farClipPlane - 131072.0) < 1.0e-9);
         assert(ui.GetThreeDCamera().position.z < doc.World().sectors[0].ceilingZ - 10000.0);
         assert(ui.GetThreeDCamera().position.z > doc.World().sectors[0].ceilingZ - 30000.0);
         assert(engine.GetExports().console->ExecuteLine("map_check"));
