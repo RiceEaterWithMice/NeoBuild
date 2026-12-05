@@ -209,7 +209,7 @@ vec4 SamplePaintColorLine(int pRow, uint stopCount, float t)
         return vec4(0.0);
 
     uvec2 st0 = FetchPaintStop(pRow, 0);
-    float stop0Offset = DecodeF2Dot14(int(st0.x));
+    float stop0Offset = DecodeF2Dot14(st0.x);
     vec4 stop0Color = UnpackPaintColor(st0.y);
     if (t <= stop0Offset || stopCount == 1u)
         return stop0Color;
@@ -217,7 +217,7 @@ vec4 SamplePaintColorLine(int pRow, uint stopCount, float t)
     for (uint i = 1u; i < stopCount && i < uint(kMaxPaintStops); ++i)
     {
         uvec2 sti = FetchPaintStop(pRow, int(i));
-        float stopOffset = DecodeF2Dot14(int(sti.x));
+        float stopOffset = DecodeF2Dot14(sti.x);
         vec4 stopColor = UnpackPaintColor(sti.y);
         if (t <= stopOffset)
         {

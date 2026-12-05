@@ -223,7 +223,7 @@ static const char imslug_slug_frag_glsl[] =
     "        return vec4(0.0);\n"
     "\n"
     "    uvec2 st0 = FetchPaintStop(pRow, 0);\n"
-    "    float stop0Offset = DecodeF2Dot14(int(st0.x));\n"
+    "    float stop0Offset = DecodeF2Dot14(st0.x);\n"
     "    vec4 stop0Color = UnpackPaintColor(st0.y);\n"
     "    if (t <= stop0Offset || stopCount == 1u)\n"
     "        return stop0Color;\n"
@@ -231,7 +231,7 @@ static const char imslug_slug_frag_glsl[] =
     "    for (uint i = 1u; i < stopCount && i < uint(kMaxPaintStops); ++i)\n"
     "    {\n"
     "        uvec2 sti = FetchPaintStop(pRow, int(i));\n"
-    "        float stopOffset = DecodeF2Dot14(int(sti.x));\n"
+    "        float stopOffset = DecodeF2Dot14(sti.x);\n"
     "        vec4 stopColor = UnpackPaintColor(sti.y);\n"
     "        if (t <= stopOffset)\n"
     "        {\n"
@@ -470,7 +470,7 @@ static const char imslug_slug_frag_glsl[] =
     "\n"
     "    outColor = vec4(glyphColor, glyphAlpha * fill);\n"
     "}\n";
-static const uint32_t imslug_slug_frag_glsl_len = 16062;
+static const uint32_t imslug_slug_frag_glsl_len = 16052;
 
 static const char imslug_slug_vert_glsl[] =
     "// ============================================================================\n"
