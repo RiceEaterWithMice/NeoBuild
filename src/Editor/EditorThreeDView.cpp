@@ -11,75 +11,7 @@
 
 static constexpr double EditorThreeDPi = 3.14159265358979323846;
 
-void EditorUi::PlaceDroppedTile(int tile, ImVec2 origin, ImVec2 size)
-{
-    if (tile < 0 || static_cast<std::size_t>(tile) >= BuildMaxTiles || size.x <= 0.0f || size.y <= 0.0f)
-        return;
 
-    const ImVec2 mouse = ImGui::GetIO().MousePos;
-    if (!threeDMode_)
-    {
-        const double mapX = ToMapX(mouse.x, origin.x, size.x);
-        const double mapY = ToMapY(mouse.y, origin.y, size.y);
-        const std::int32_t x = EditorDocument::Snap(
-            static_cast<std::int32_t>(std::lround(mapX)), snap_ ? grid_ : 1);
-        const std::int32_t y = EditorDocument::Snap(
-            static_cast<std::int32_t>(std::lround(mapY)), snap_ ? grid_ : 1);
-        doc_.BeginEdit();
-        const std::int32_t sprite = doc_.AddSprite(x, y, static_cast<std::int16_t>(tile));
-        if (sprite < 0)
-        {
-            doc_.DiscardEdit();
-            Post("Drop the tile inside a sector");
-        } else
-        {
-            Post("Created sprite " + std::to_string(sprite) + " from tile " + std::to_string(tile));
-        }
-        return;
-    }
-
-    BuildGeometry *geometry = doc_.Engine().GetExports().geometry;
-    if (!geometry) return;
-    const double aspect = static_cast<double>(size.x) / size.y;
-    const double horizontalFov = std::clamp(editorCamera3D_.fieldOfView, 30.0, 140.0);
-    const double tanHorizontal = std::tan(horizontalFov * EditorThreeDPi / 360.0);
-    const double tanVertical = tanHorizontal / aspect;
-    const double ndcX = 2.0 * (static_cast<double>(mouse.x - origin.x) / size.x) - 1.0;
-    const double ndcY = 1.0 - 2.0 * (static_cast<double>(mouse.y - origin.y) / size.y);
-    const double horizonShift =
-        1.0 - 2.0 * static_cast<double>(std::clamp(editorCamera3D_.horizon, 0, 200)) / 200.0;
-    const double yaw = static_cast<double>(editorCamera3D_.angle & 2047) *
-        (2.0 * EditorThreeDPi / 2048.0);
-    const BuildVector3 direction{
-        std::cos(yaw) - std::sin(yaw) * ndcX * tanHorizontal,
-        std::sin(yaw) + std::cos(yaw) * ndcX * tanHorizontal,
-        (horizonShift - ndcY) * tanVertical * 16.0
-    };
-    const BuildRayHit hit = EditorThreeDViewUtilities::HitScanMap(
-        *geometry, doc_.World(), editorCamera3D_.position, direction,
-        std::max(1000000.0, editorCamera3D_.farClipPlane), false);
-    if (!hit.hit || hit.type != BuildRayHit::Type::Floor)
-    {
-        Post("Drop tiles onto a visible floor in 3D mode");
-        return;
-    }
-
-    doc_.BeginEdit();
-    const std::int32_t sprite = doc_.AddSprite(
-        static_cast<std::int32_t>(std::lround(hit.position.x)),
-        static_cast<std::int32_t>(std::lround(hit.position.y)),
-        static_cast<std::int16_t>(tile));
-    if (sprite < 0)
-    {
-        doc_.DiscardEdit();
-        Post("The 3D drop position is outside a sector");
-    } else
-    {
-        doc_.World().sprites[static_cast<std::size_t>(sprite)].position.z = hit.position.z;
-        doc_.MarkModified();
-        Post("Created sprite " + std::to_string(sprite) + " from tile " + std::to_string(tile));
-    }
-}
 
 class EditorThreeDViewUtilities final
 {
@@ -172,6 +104,76 @@ public:
 
 };
 
+
+void EditorUi::PlaceDroppedTile(int tile, ImVec2 origin, ImVec2 size)
+{
+    if (tile < 0 || static_cast<std::size_t>(tile) >= BuildMaxTiles || size.x <= 0.0f || size.y <= 0.0f)
+        return;
+
+    const ImVec2 mouse = ImGui::GetIO().MousePos;
+    if (!threeDMode_)
+    {
+        const double mapX = ToMapX(mouse.x, origin.x, size.x);
+        const double mapY = ToMapY(mouse.y, origin.y, size.y);
+        const std::int32_t x = EditorDocument::Snap(
+            static_cast<std::int32_t>(std::lround(mapX)), snap_ ? grid_ : 1);
+        const std::int32_t y = EditorDocument::Snap(
+            static_cast<std::int32_t>(std::lround(mapY)), snap_ ? grid_ : 1);
+        doc_.BeginEdit();
+        const std::int32_t sprite = doc_.AddSprite(x, y, static_cast<std::int16_t>(tile));
+        if (sprite < 0)
+        {
+            doc_.DiscardEdit();
+            Post("Drop the tile inside a sector");
+        } else
+        {
+            Post("Created sprite " + std::to_string(sprite) + " from tile " + std::to_string(tile));
+        }
+        return;
+    }
+
+    BuildGeometry *geometry = doc_.Engine().GetExports().geometry;
+    if (!geometry) return;
+    const double aspect = static_cast<double>(size.x) / size.y;
+    const double horizontalFov = std::clamp(editorCamera3D_.fieldOfView, 30.0, 140.0);
+    const double tanHorizontal = std::tan(horizontalFov * EditorThreeDPi / 360.0);
+    const double tanVertical = tanHorizontal / aspect;
+    const double ndcX = 2.0 * (static_cast<double>(mouse.x - origin.x) / size.x) - 1.0;
+    const double ndcY = 1.0 - 2.0 * (static_cast<double>(mouse.y - origin.y) / size.y);
+    const double horizonShift =
+        1.0 - 2.0 * static_cast<double>(std::clamp(editorCamera3D_.horizon, 0, 200)) / 200.0;
+    const double yaw = static_cast<double>(editorCamera3D_.angle & 2047) *
+        (2.0 * EditorThreeDPi / 2048.0);
+    const BuildVector3 direction{
+        std::cos(yaw) - std::sin(yaw) * ndcX * tanHorizontal,
+        std::sin(yaw) + std::cos(yaw) * ndcX * tanHorizontal,
+        (horizonShift - ndcY) * tanVertical * 16.0
+    };
+    const BuildRayHit hit = EditorThreeDViewUtilities::HitScanMap(
+        *geometry, doc_.World(), editorCamera3D_.position, direction,
+        std::max(1000000.0, editorCamera3D_.farClipPlane), false);
+    if (!hit.hit || hit.type != BuildRayHit::Type::Floor)
+    {
+        Post("Drop tiles onto a visible floor in 3D mode");
+        return;
+    }
+
+    doc_.BeginEdit();
+    const std::int32_t sprite = doc_.AddSprite(
+        static_cast<std::int32_t>(std::lround(hit.position.x)),
+        static_cast<std::int32_t>(std::lround(hit.position.y)),
+        static_cast<std::int16_t>(tile));
+    if (sprite < 0)
+    {
+        doc_.DiscardEdit();
+        Post("The 3D drop position is outside a sector");
+    } else
+    {
+        doc_.World().sprites[static_cast<std::size_t>(sprite)].position.z = hit.position.z;
+        doc_.MarkModified();
+        Post("Created sprite " + std::to_string(sprite) + " from tile " + std::to_string(tile));
+    }
+}
 std::int32_t EditorUi::PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size,
                                         double &viewDepth) const
 {
