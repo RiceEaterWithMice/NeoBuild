@@ -230,6 +230,14 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
             "${BUILD_ENGINE_IMSLUG_ADAPTER_SOURCE}")
         target_sources(imslug PRIVATE "${BUILD_ENGINE_IMSLUG_COMPAT_ADAPTER}")
 
+        foreach(BUILD_ENGINE_IMSLUG_STATIC_TARGET imslug imslug_opengl3
+                imslug_imgui_opengl3_backend imslug_stb)
+            if(TARGET ${BUILD_ENGINE_IMSLUG_STATIC_TARGET})
+                set_target_properties(${BUILD_ENGINE_IMSLUG_STATIC_TARGET}
+                    PROPERTIES POSITION_INDEPENDENT_CODE ON)
+            endif()
+        endforeach()
+
         target_link_libraries(BuildEngineRuntime PRIVATE imslug_opengl3)
 
         set(BUILD_ENGINE_ROBOTO_FONT "${BUILD_ENGINE_IMGUI_DIR}/misc/fonts/Roboto-Medium.ttf")
