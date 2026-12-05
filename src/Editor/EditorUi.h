@@ -187,6 +187,7 @@ private:
     bool showOutput_ = true;
     bool showActorsWindow_ = false;
     bool showSettings_ = false;
+    bool selectMapTab_ = true;
     bool selectGameTab_ = false;
     bool gameTabSelected_ = false;
     bool gameActive_ = false;
