@@ -380,6 +380,11 @@ bool BuildOpenGLRenderer::Initialize(const BuildEngineImports &imports)
 
 void BuildOpenGLRenderer::Shutdown() noexcept
 {
+    if (imports_ && imports_->console)
+        imports_->console->UnregisterCommand("editor_render_stats");
+    editorDiagnosticRequested_ = false;
+    editorDiagnosticPending_ = false;
+
     // GL resources must be released while the host context is current. If the
     // caller shuts down after destroying the context, there is no safe GL call.
     // The host should call Shutdown() before releasing its context.
