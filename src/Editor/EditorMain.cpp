@@ -708,8 +708,10 @@ int main(int argc, char **argv)
                         if (gameSession.IsQuitRequested())
                         {
                             gameSession.Shutdown();
+                            gameEngine.Shutdown();
                             ui.SetGameState(false, "The game module requested to quit");
                             lastGameStatus.clear();
+                            gameHadInputFocus = false;
                             hasGameViewport = false;
                         }
                         ++gameFrameNumber;
