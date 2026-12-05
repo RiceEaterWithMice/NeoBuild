@@ -204,6 +204,32 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
         if(NOT TARGET imslug_opengl3 OR NOT TARGET imslug_imgui_opengl3_backend)
             message(FATAL_ERROR "The local imslug OpenGL3 targets were not created")
         endif()
+
+        set(BUILD_ENGINE_IMSLUG_ADAPTER_SOURCE
+            "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/imslug/imslug_imgui_adapter.cpp")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+            "${BUILD_ENGINE_IMSLUG_ADAPTER_SOURCE}")
+        get_target_property(BUILD_ENGINE_IMSLUG_SOURCES imslug SOURCES)
+        set(BUILD_ENGINE_IMSLUG_FILTERED_SOURCES)
+        foreach(BUILD_ENGINE_IMSLUG_SOURCE IN LISTS BUILD_ENGINE_IMSLUG_SOURCES)
+            get_filename_component(BUILD_ENGINE_IMSLUG_SOURCE_NAME
+                "${BUILD_ENGINE_IMSLUG_SOURCE}" NAME)
+            if(NOT BUILD_ENGINE_IMSLUG_SOURCE_NAME STREQUAL "imslug_imgui_adapter.cpp")
+                list(APPEND BUILD_ENGINE_IMSLUG_FILTERED_SOURCES
+                    "${BUILD_ENGINE_IMSLUG_SOURCE}")
+            endif()
+        endforeach()
+        set_property(TARGET imslug PROPERTY SOURCES
+            "${BUILD_ENGINE_IMSLUG_FILTERED_SOURCES}")
+
+        include("${CMAKE_CURRENT_LIST_DIR}/../cmake/ImSlugImGuiAdapterCompat.cmake")
+        set(BUILD_ENGINE_IMSLUG_COMPAT_ADAPTER
+            "${CMAKE_CURRENT_BINARY_DIR}/imslug_imgui_adapter_compat.cpp")
+        build_engine_prepare_imslug_imgui_adapter(
+            "${BUILD_ENGINE_IMSLUG_COMPAT_ADAPTER}"
+            "${BUILD_ENGINE_IMSLUG_ADAPTER_SOURCE}")
+        target_sources(imslug PRIVATE "${BUILD_ENGINE_IMSLUG_COMPAT_ADAPTER}")
+
         target_link_libraries(BuildEngineRuntime PRIVATE imslug_opengl3)
 
         set(BUILD_ENGINE_ROBOTO_FONT "${BUILD_ENGINE_IMGUI_DIR}/misc/fonts/Roboto-Medium.ttf")
