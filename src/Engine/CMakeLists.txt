@@ -174,7 +174,8 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_draw.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_tables.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp")
-        target_include_directories(BuildEngineImGui PUBLIC "${BUILD_ENGINE_IMGUI_DIR}")
+        target_include_directories(BuildEngineImGui PUBLIC
+            "$<BUILD_INTERFACE:${BUILD_ENGINE_IMGUI_DIR}>")
         if(MSVC)
             target_compile_options(BuildEngineImGui PRIVATE /W0)
         else()
