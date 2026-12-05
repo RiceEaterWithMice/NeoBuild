@@ -191,6 +191,12 @@ std::int32_t EditorUi::PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size
         (2.0 * EditorThreeDPi / 2048.0);
     const double cosineYaw = std::cos(yaw);
     const double sineYaw = std::sin(yaw);
+    if (world.sprites.size() == 1)
+        std::fprintf(stderr, "SPRITE_PICK_PROJ cam=(%.3f,%.3f,%.3f) angle=%d horizon=%d fov=%.3f rect=(%.2f,%.2f %.2fx%.2f) mouse=(%.3f,%.3f) ndc=(%.6f,%.6f) tan=(%.6f,%.6f)\\n",
+            editorCamera3D_.position.x, editorCamera3D_.position.y, editorCamera3D_.position.z,
+            editorCamera3D_.angle, editorCamera3D_.horizon, editorCamera3D_.fieldOfView,
+            origin.x, origin.y, size.x, size.y, mouse.x, mouse.y,
+            ndcX, ndcY, tanHorizontal, tanVertical);
 
     const BuildVector3 rayOrigin{
         editorCamera3D_.position.x / 1024.0,
