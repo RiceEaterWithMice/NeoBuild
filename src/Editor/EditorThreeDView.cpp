@@ -748,7 +748,8 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
                     static_cast<std::int32_t>(std::lround(hit.position.x)),
                     static_cast<std::int32_t>(std::lround(hit.position.y)),
                     editorCamera3D_.angle);
-                doc_.World().camera.position.z = hit.position.z - 8192.0;
+                doc_.World().camera.position.z = hit.position.z +
+                    (hit.type == BuildRayHit::Type::Ceiling ? 8192.0 : -8192.0);
                 doc_.World().camera.sector = hit.sector;
                 doc_.MarkModified();
                 std::string error;
