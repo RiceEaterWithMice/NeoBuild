@@ -1461,6 +1461,7 @@ void EditorUi::DrawGameViewport()
             ImGui::TextDisabled("%s", gameStatus_.c_str());
         }
         ImGui::Separator();
+        ImGui::EndChild();
 
         const ImVec2 origin = ImGui::GetCursorScreenPos();
         ImVec2 size = ImGui::GetContentRegionAvail();
