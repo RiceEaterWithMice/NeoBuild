@@ -1445,7 +1445,7 @@ void EditorUi::DrawGameViewport()
 
     const ImVec2 ControlSize(40.0f, 36.0f);
     constexpr float ControlSpacing = 8.0f;
-    constexpr float ControlWidth = ControlSize.x * 3.0f + ControlSpacing * 2.0f;
+    const float ControlWidth = ControlSize.x * 3.0f + ControlSpacing * 2.0f;
     const ImVec2 controlStart(
         origin.x + (size.x - ControlWidth) * 0.5f,
         origin.y + (size.y - ControlSize.y) * 0.5f);
