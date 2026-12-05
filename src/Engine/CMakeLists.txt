@@ -200,6 +200,12 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
             GIT_TAG e2250b2d01b258a094881365c209ac627776f35a
             GIT_SHALLOW FALSE)
         FetchContent_MakeAvailable(imslug)
+        target_compile_definitions(BuildEngineRuntime PRIVATE IMGUI_IMPL_API=)
+        if(TARGET imslug_imgui_opengl3_backend)
+            target_compile_definitions(imslug_imgui_opengl3_backend PRIVATE IMGUI_IMPL_API=)
+        else()
+            message(FATAL_ERROR "The imslug OpenGL3 Dear ImGui backend target was not created")
+        endif()
         target_link_libraries(BuildEngineRuntime PRIVATE imslug_opengl3 BuildEngineImGui)
 
         set(BUILD_ENGINE_ROBOTO_FONT "${BUILD_ENGINE_IMGUI_DIR}/misc/fonts/Roboto-Medium.ttf")
