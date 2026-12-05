@@ -467,8 +467,9 @@ void EditorUi::InitializeThreeDView()
         const double verticalDistance = distance * std::tan(pitch) / 1024.0;
         const double cameraDistance = std::hypot(horizontalDistance, verticalDistance);
         const double mapDiagonal = std::hypot(spanX, spanY) / 1024.0;
-        editorCamera3D_.farClipPlane = std::clamp(
-            (cameraDistance + mapDiagonal) * 4.0, 10000.0, 10000000.0);
+        if (!cameraClipSettingsLoaded_)
+            editorCamera3D_.farClipPlane = std::clamp(
+                (cameraDistance + mapDiagonal) * 4.0, 10000.0, 10000000.0);
 
         const double gridPadding = 2.0 * std::max(1, grid_);
         threeDGridMinimumX_ = minimumX - gridPadding;
