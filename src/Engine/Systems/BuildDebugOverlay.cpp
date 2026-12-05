@@ -486,7 +486,7 @@ void BuildDebugOverlay::DrawPerformanceWindow()
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     float viewportLeft = 0.0f;
     float viewportTop = 0.0f;
-    if (sharedHostContext_ && imports_ && imports_->world)
+    if (sharedHostContext_ && !ownsRenderer_ && imports_ && imports_->world)
     {
         const BuildViewport &viewport = imports_->world->viewport;
         viewportLeft = static_cast<float>(viewport.x);
@@ -589,10 +589,13 @@ void BuildDebugOverlay::DrawConsoleWindow()
     if (!imports_ || !imports_->console || !imports_->world) return;
 
     const BuildViewport &viewport = imports_->world->viewport;
-    const float width = static_cast<float>(viewport.width);
-    const float height = static_cast<float>(viewport.height);
-    const float viewportLeft = sharedHostContext_ ? static_cast<float>(viewport.x) : 0.0f;
-    const float viewportTop = sharedHostContext_
+    const bool embeddedViewport = sharedHostContext_ && !ownsRenderer_;
+    const float width = embeddedViewport
+        ? static_cast<float>(viewport.width) : ImGui::GetIO().DisplaySize.x;
+    const float height = embeddedViewport
+        ? static_cast<float>(viewport.height) : ImGui::GetIO().DisplaySize.y;
+    const float viewportLeft = embeddedViewport ? static_cast<float>(viewport.x) : 0.0f;
+    const float viewportTop = embeddedViewport
         ? ImGui::GetIO().DisplaySize.y - static_cast<float>(viewport.y + viewport.height)
         : 0.0f;
     const float panelHeight = std::max(180.0f, height * 0.5f);
@@ -776,6 +779,15 @@ int BuildDebugOverlay::InputCallback(ImGuiInputTextCallbackData *data)
 #endif
 
 bool BuildDebugOverlay::IsAvailable() const noexcept { return available_; }
+
+bool BuildDebugOverlay::IsHostFrameOwner() const noexcept
+{
+#if defined(BUILD_ENGINE_HAS_IMGUI)
+    return sharedHostContext_ && ownsRenderer_;
+#else
+    return false;
+#endif
+}
 bool BuildDebugOverlay::IsConsoleOpen() const noexcept { return consoleOpen_; }
 float BuildDebugOverlay::GetConsoleSlide() const noexcept { return consoleSlide_; }
 void BuildDebugOverlay::SetConsoleOpen(bool open) noexcept
