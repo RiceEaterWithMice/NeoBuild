@@ -514,6 +514,7 @@ void EditorUi::DrawViewport()
                 UpdateThreeDViewAspect(aspect);
             DrawThreeDGrid(drawList, origin, size);
             HandleThreeDViewportInput(origin, size, hovered);
+            DrawThreeDSelection(drawList, origin, size);
         } else
         {
             HandleViewportInput(origin, size, hovered);
@@ -876,6 +877,10 @@ void EditorUi::SectorInspector()
 {
     BuildSector &s = doc_.World().sectors[static_cast<std::size_t>(doc_.Selection().sector)];
     ImGui::Text("Sector %d, %u walls", doc_.Selection().sector, s.wallCount);
+    if (doc_.Selection().surface == EditorSelection::Surface::Floor)
+        ImGui::Text("Selected face: Floor");
+    else if (doc_.Selection().surface == EditorSelection::Surface::Ceiling)
+        ImGui::Text("Selected face: Ceiling");
 
     const auto intField = [this](const char *label, auto &field, int minimum, int maximum)
     {
