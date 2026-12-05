@@ -393,7 +393,11 @@ void EditorUi::InitializeThreeDView()
     if (threeDViewInitialized_) return;
     const BuildWorld &world = doc_.World();
     BuildGeometry *geometry = doc_.Engine().GetExports().geometry;
+    const double savedNearClip = editorCamera3D_.nearClipPlane;
+    const double savedFarClip = editorCamera3D_.farClipPlane;
     editorCamera3D_ = world.camera;
+    editorCamera3D_.nearClipPlane = savedNearClip;
+    editorCamera3D_.farClipPlane = savedFarClip;
     editorCamera3D_.sector = -1;
     threeDGridZ_ = 0.0;
     threeDViewAspect_ = 0.0;
@@ -703,7 +707,7 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
         const double pitch = std::atan(horizonOffset * tanVertical);
         const double yaw = static_cast<double>(editorCamera3D_.angle & 2047) *
             (2.0 * EditorThreeDPi / 2048.0);
-        const double distance = threeDZoomStep_ * io.MouseWheel * (io.KeyShift ? 3.0 : 1.0);
+        const double distance = threeDZoomStep_ * cameraZoomSpeed_ * io.MouseWheel * (io.KeyShift ? 3.0 : 1.0);
         editorCamera3D_.position.x += std::cos(yaw) * std::cos(pitch) * distance;
         editorCamera3D_.position.y += std::sin(yaw) * std::cos(pitch) * distance;
         editorCamera3D_.position.z -= std::sin(pitch) * distance * 16.0;
@@ -787,7 +791,7 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
             strafe /= horizontalLength;
         }
 
-        const double speed = 8192.0 * std::clamp(
+        const double speed = cameraMoveSpeed_ * std::clamp(
             static_cast<double>(io.DeltaTime), 0.0, 0.1) * (io.KeyShift ? 3.0 : 1.0);
         BuildCamera candidate = editorCamera3D_;
         candidate.position.x +=
