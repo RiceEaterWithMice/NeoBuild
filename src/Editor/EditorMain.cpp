@@ -304,7 +304,8 @@ int main(int argc, char **argv)
 
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     // The engine uses this host context through its own static ImGui copy.
-    engine.GetExports().debugOverlay->SetHostContext(ImGui::GetCurrentContext());
+    if (engine.GetExports().debugOverlay)
+        engine.GetExports().debugOverlay->SetHostContext(ImGui::GetCurrentContext());
 #endif
     if (!engine.Initialize())
     {
