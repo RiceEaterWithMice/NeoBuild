@@ -602,6 +602,14 @@ static void TestUiSmoke(const fs::path &temporary)
         ImGui_ImplNull_NewFrame();
         ImGui::NewFrame();
         ui.Draw();
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+
+        // Tab selection is applied when the tab bar lays out, so the Game tab
+        // becomes visible on the following frame.
+        ImGui_ImplNull_NewFrame();
+        ImGui::NewFrame();
+        ui.Draw();
         assert(ui.IsGameViewportVisible());
         const auto &gameBounds = ui.GetGameViewportBounds();
         assert(gameBounds[2] > 16.0f && gameBounds[3] > 16.0f);
