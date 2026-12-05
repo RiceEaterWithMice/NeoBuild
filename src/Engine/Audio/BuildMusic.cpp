@@ -1,5 +1,6 @@
 #include "BuildMusic.h"
 #include "BuildFluidSynth.h"
+#include "../Platform/BuildPlatform.h"
 
 #include <algorithm>
 #include <cctype>
@@ -119,8 +120,8 @@ bool BuildMusic::EnableDefaultSoundFont(const std::vector<std::string> &director
         return extension == ".sf2" || extension == ".sf3";
     };
     std::vector<std::string> candidates;
-    if (const char *environment = std::getenv("BUILD_SOUNDFONT"))
-        if (*environment) candidates.emplace_back(environment);
+    const std::string soundFont = BuildPlatform::GetEnvironmentVariable("BUILD_SOUNDFONT");
+    if (!soundFont.empty()) candidates.push_back(soundFont);
     std::vector<std::string> searchDirectories = directories;
     searchDirectories.emplace_back("/usr/share/sounds/sf2");
     searchDirectories.emplace_back("/usr/share/sounds/sf3");
