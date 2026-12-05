@@ -4,6 +4,7 @@
 #include "../Core/BuildInputEvent.h"
 
 #include <cstdint>
+#include <string_view>
 
 class BuildWorld;
 class BuildFileSystem;
