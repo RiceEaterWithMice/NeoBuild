@@ -463,7 +463,10 @@ int main(int argc, char **argv)
                         gameEngine->GetExports().debugOverlay->SetHostContext(ImGui::GetCurrentContext());
 #endif
                     if (gameEngine->GetExports().debugOverlay)
+                    {
                         gameEngine->GetExports().debugOverlay->SetConsoleEnabled(false);
+                        gameEngine->GetExports().debugOverlay->SetPerformanceVisible(false);
+                    }
 
                     if (!gameEngine->GetExports().platform ||
                         !gameEngine->GetExports().platform->AttachExternalWindow(
@@ -873,8 +876,9 @@ int main(int argc, char **argv)
                         const double deltaSeconds =
                             std::chrono::duration<double>(now - lastGameFrameTime).count();
                         lastGameFrameTime = now;
-                        gameSession.Update(deltaSeconds, 1.0 / 60.0, 8,
-                                           gameFrameNumber, ui.IsConsoleOpen());
+                        if (!ui.IsGamePaused())
+                            gameSession.Update(deltaSeconds, 1.0 / 60.0, 8,
+                                               gameFrameNumber, ui.IsConsoleOpen());
                         std::string error;
                         if (!gameSession.Render(deltaSeconds, 1.0 / 60.0,
                                                 gameFrameNumber, &error))

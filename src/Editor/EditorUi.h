@@ -45,6 +45,7 @@ public:
     void LoadSettings(const std::string &settings);
     std::string SaveSettings() const;
     bool IsGameViewportVisible() const noexcept { return gameViewportVisible_; }
+    bool IsGamePaused() const noexcept { return gamePaused_; }
     bool WantsGameInput() const noexcept
     {
         return gameViewportVisible_ && (gameViewportHovered_ || gameViewportFocused_) &&
@@ -169,9 +170,11 @@ private:
     bool showInspector_ = true;
     bool showOutput_ = true;
     bool showActorsWindow_ = false;
+    bool selectMapTab_ = true;
     bool selectGameTab_ = false;
     bool gameTabSelected_ = false;
     bool gameActive_ = false;
+    bool gamePaused_ = false;
     bool gameViewportVisible_ = false;
     bool gameViewportHovered_ = false;
     bool gameViewportFocused_ = false;

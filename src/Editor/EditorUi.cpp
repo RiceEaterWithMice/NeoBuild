@@ -534,8 +534,11 @@ void EditorUi::DrawViewport()
     {
         if (ImGui::BeginTabBar("EditorWorkspaceTabs"))
         {
-            if (ImGui::BeginTabItem("Map"))
+            const ImGuiTabItemFlags mapTabFlags = selectMapTab_
+                ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+            if (ImGui::BeginTabItem("Map", nullptr, mapTabFlags))
             {
+                selectMapTab_ = false;
                 const ImU32 activeTop = IM_COL32(58, 132, 184, 255);
                 const ImU32 activeBottom = IM_COL32(31, 75, 112, 255);
                 const ImU32 idleTop = IM_COL32(72, 77, 87, 255);
@@ -1016,8 +1019,6 @@ void EditorUi::DrawInspector()
             currentTile_ = std::clamp(currentTile_, 0, static_cast<int>(BuildMaxTiles) - 1);
             ImGui::SliderInt("Start angle", &playerAngle_, 0, 2047);
         }
-        if (ImGui::CollapsingHeader("Tile Inspector", ImGuiTreeNodeFlags_DefaultOpen))
-            ImGui::Checkbox("Show empty tiles", &showEmptyTiles_);
         if (sel.sector >= 0 && static_cast<std::size_t>(sel.sector) < doc_.World().sectors.size())
             if (ImGui::CollapsingHeader("Sector", ImGuiTreeNodeFlags_DefaultOpen)) SectorInspector();
         if (sel.wall >= 0 && static_cast<std::size_t>(sel.wall) < doc_.World().walls.size())
@@ -1317,13 +1318,12 @@ void EditorUi::DrawTileBrowser()
         {
             ImGui::TextWrapped(showEmptyTiles_
                 ? "No tiles are loaded. Use File > Game folder..., or start the editor with --game <directory> pointing at a game project folder."
-                : "No drawable tiles are available. Enable Show empty tiles in the Inspector to browse empty ART frames.");
+                : "No drawable tiles are available. Enable Show empty tiles in the Tiles window to browse empty ART frames.");
         } else
         {
             ImGui::Text("%zu drawable tiles, %zu empty frames, %zu shown, current %d",
                 drawableTiles, emptyFrames, valid.size(), currentTile_);
-            if (!showEmptyTiles_)
-                ImGui::TextDisabled("Empty frames are hidden; tile numbers are unchanged");
+            ImGui::Checkbox("Show empty tiles", &showEmptyTiles_);
             ImGui::SetNextItemWidth(100.0f);
             ImGui::InputInt("Go to tile", &tileFilter_, 0, 0);
             ImGui::SameLine();
@@ -1433,36 +1433,37 @@ void EditorUi::DrawGameViewport()
     gameViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
 
     ImGui::BeginChild("GameControls", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
-    ImGui::TextUnformatted("Game module");
-    ImGui::SetNextItemWidth(-118.0f);
-    ImGui::InputText("##GameManifest", gameManifestPath_.data(), gameManifestPath_.size());
-    ImGui::SameLine();
-
-    if (!gameActive_)
+    ImGui::BeginDisabled(gameActive_);
+    if (ImGui::Button("▶##GamePlay", ImVec2(36.0f, 28.0f)))
     {
-        if (ImGui::Button("Load module")) LoadGameModule();
-    } else
-    {
-        if (ImGui::Button("Stop"))
+        if (LoadGameModule())
         {
-            if (stopGame_) stopGame_();
-            gameActive_ = false;
-            gameStatus_ = "Game module stopped";
-        }
-        const BuildWorld &world = doc_.World();
-        const bool hasStartPosition = !world.sectors.empty() &&
-            world.camera.sector >= 0 &&
-            static_cast<std::size_t>(world.camera.sector) < world.sectors.size();
-        ImGui::SameLine();
-        if (hasStartPosition && ImGui::Button("Play from here") && playFromHere_)
-        {
-            std::string error;
-            if (playFromHere_(&error))
-                gameStatus_ = "Playing the edited map";
-            else
-                gameStatus_ = error.empty() ? "Could not start the edited map" : error;
+            gamePaused_ = false;
+            selectGameTab_ = true;
         }
     }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Play");
+
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!gameActive_ || gamePaused_);
+    if (ImGui::Button("Ⅱ##GamePause", ImVec2(36.0f, 28.0f)))
+        gamePaused_ = true;
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Pause");
+
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!gameActive_);
+    if (ImGui::Button("↻##GameRestart", ImVec2(36.0f, 28.0f)))
+    {
+        if (stopGame_) stopGame_();
+        gameActive_ = false;
+        gamePaused_ = false;
+        gameStatus_ = "Restarting game module";
+        if (LoadGameModule()) selectGameTab_ = true;
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Restart");
 
     if (!gameStatus_.empty())
     {
@@ -1517,7 +1518,7 @@ void EditorUi::SetGameManifestPath(const std::filesystem::path &path)
     gameManifestPath_.fill('\0');
     const std::size_t count = std::min(value.size(), gameManifestPath_.size() - 1);
     std::copy_n(value.data(), count, gameManifestPath_.data());
-    if (!path.empty()) selectGameTab_ = true;
+
 }
 
 bool EditorUi::LoadGameModule()
@@ -1539,8 +1540,8 @@ bool EditorUi::LoadGameModule()
     }
 
     gameActive_ = true;
+    gamePaused_ = false;
     gameStatus_ = "Game module loaded";
-    selectGameTab_ = true;
     return true;
 }
 
@@ -1565,6 +1566,7 @@ std::string EditorUi::SaveSettings() const
 void EditorUi::SetGameState(bool active, const std::string &status)
 {
     gameActive_ = active;
+    if (!active) gamePaused_ = false;
     gameStatus_ = status;
 }
 

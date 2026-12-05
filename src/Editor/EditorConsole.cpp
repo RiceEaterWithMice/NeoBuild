@@ -172,10 +172,10 @@ void EditorUi::DrawConsole()
     }
     if (consoleTextBuffer_.empty()) consoleTextBuffer_.push_back('\0');
 
-    if (ImGui::Button("Copy all"))
-        ImGui::SetClipboardText(consoleTextBuffer_.data());
-    ImGui::SameLine();
-    ImGui::TextDisabled("Select text or press Ctrl+A, Ctrl+C");
+    const ImVec4 panelBackground = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, panelBackground);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, panelBackground);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, panelBackground);
 
     ImGui::SetNextItemWidth(-1.0f);
     const float logHeight = std::max(48.0f, ImGui::GetContentRegionAvail().y -
@@ -189,7 +189,7 @@ void EditorUi::DrawConsole()
         ImGui::SetKeyboardFocusHere();
         focusConsoleInput_ = false;
     }
-    ImGui::SetNextItemWidth(-1.0f);
+    ImGui::SetNextItemWidth(-92.0f);
     const ImGuiInputTextFlags inputFlags = ImGuiInputTextFlags_EnterReturnsTrue |
         ImGuiInputTextFlags_CallbackHistory | ImGuiInputTextFlags_CallbackCompletion;
     if (ImGui::InputText("##EditorConsoleInput", consoleInput_.data(), consoleInput_.size(),
@@ -207,6 +207,10 @@ void EditorUi::DrawConsole()
         consoleScrollToBottom_ = true;
         ImGui::SetKeyboardFocusHere(-1);
     }
+    ImGui::SameLine();
+    if (ImGui::Button("Copy all"))
+        ImGui::SetClipboardText(consoleTextBuffer_.data());
+    ImGui::PopStyleColor(3);
 }
 
 void EditorUi::BrowseConsoleHistory(int direction)
