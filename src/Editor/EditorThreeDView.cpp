@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <cstdint>
 #include <limits>
 #include <utility>
@@ -254,19 +253,12 @@ std::int32_t EditorUi::PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size
         const double denominator = dot(normal, rayDirection);
         if (std::abs(denominator) <= 1.0e-10)
         {
-            if (world.sprites.size() == 1)
-                std::fprintf(stderr, "EDITOR_QUAD parallel denom=%.9f normal=(%.5f,%.5f,%.5f) ray=(%.5f,%.5f,%.5f)\\n",
-                    denominator, normal.x, normal.y, normal.z,
-                    rayDirection.x, rayDirection.y, rayDirection.z);
             continue;
         }
 
         const double depth = dot(normal, subtract(first, rayOrigin)) / denominator;
         if (depth <= nearPlane || depth >= bestDepth || depth > farPlane)
         {
-            if (world.sprites.size() == 1)
-                std::fprintf(stderr, "EDITOR_QUAD depth=%.9f near=%.5f far=%.5f best=%.5f\\n",
-                    depth, nearPlane, farPlane, bestDepth);
             continue;
         }
 
@@ -285,9 +277,6 @@ std::int32_t EditorUi::PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size
         const double dv = dot(relative, edgeV);
         const double u = (du * vv - dv * uv) / determinant;
         const double v = (dv * uu - du * uv) / determinant;
-        if (world.sprites.size() == 1)
-            std::fprintf(stderr, "EDITOR_QUAD hit depth=%.9f uv=(%.9f,%.9f) determinant=%.9f first=(%.5f,%.5f,%.5f) hit=(%.5f,%.5f,%.5f)\\n",
-                depth, u, v, determinant, first.x, first.y, first.z, hit.x, hit.y, hit.z);
         if (u < -1.0e-6 || u > 1.0 + 1.0e-6 ||
             v < -1.0e-6 || v > 1.0 + 1.0e-6)
             continue;
@@ -651,17 +640,7 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
 
     EditorGizmos::BeginFrame();
 
-    const BuildCamera cameraBeforeViewGizmo = editorCamera3D_;
-    const bool viewGizmoChanged = EditorGizmos::DrawView(editorCamera3D_, origin, size);
-    if (ImGui::GetIO().MouseClicked[0] && doc_.World().sprites.size() == 1)
-        std::fprintf(stderr, "EDITOR_VIEW_GIZMO changed=%d before=(%.3f,%.3f,%.3f angle=%d horizon=%d) after=(%.3f,%.3f,%.3f angle=%d horizon=%d)\\n",
-            viewGizmoChanged ? 1 : 0,
-            cameraBeforeViewGizmo.position.x, cameraBeforeViewGizmo.position.y,
-            cameraBeforeViewGizmo.position.z, cameraBeforeViewGizmo.angle,
-            cameraBeforeViewGizmo.horizon,
-            editorCamera3D_.position.x, editorCamera3D_.position.y,
-            editorCamera3D_.position.z, editorCamera3D_.angle,
-            editorCamera3D_.horizon);
+    EditorGizmos::DrawView(editorCamera3D_, origin, size);
 
     EditorSelection &selection = doc_.Selection();
     if (selection.sprites.size() == 1)
@@ -711,18 +690,7 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
         (hasSelectedSprite && (EditorGizmos::IsSpriteUsing() || EditorGizmos::IsSpriteOver()));
 
     ImGuiIO &io = ImGui::GetIO();
-    if (io.WantTextInput)
-        std::fprintf(stderr, "EDITOR_WHEEL hovered=%d windowHovered=%d wheel=%.4f wheelH=%.4f wantText=%d mouse=(%.1f,%.1f) rect=(%.1f,%.1f %.1fx%.1f) zoom=%.3f camera=(%.3f,%.3f,%.3f)\\n",
-            hovered ? 1 : 0, ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) ? 1 : 0,
-            io.MouseWheel, io.MouseWheelH, io.WantTextInput ? 1 : 0, io.MousePos.x, io.MousePos.y,
-            origin.x, origin.y, size.x, size.y, threeDZoomStep_,
-            editorCamera3D_.position.x, editorCamera3D_.position.y, editorCamera3D_.position.z);
-    if (io.MouseClicked[0] && doc_.World().sprites.size() == 1)
-        std::fprintf(stderr, "EDITOR_PICK_GATE hovered=%d viewOver=%d viewUsing=%d spriteOver=%d spriteUsing=%d pos=(%.1f,%.1f) rect=(%.1f,%.1f %.1fx%.1f)\\n",
-            hovered ? 1 : 0, EditorGizmos::IsViewOver() ? 1 : 0,
-            EditorGizmos::IsViewUsing() ? 1 : 0, EditorGizmos::IsSpriteOver() ? 1 : 0,
-            EditorGizmos::IsSpriteUsing() ? 1 : 0, io.MousePos.x, io.MousePos.y,
-            origin.x, origin.y, size.x, size.y);
+
     // Wheel zoom belongs to the viewport, even when the pointer is over a
     // selected sprite gizmo. Dragging and clicking still belong to the gizmo.
     if (hovered && std::fabs(io.MouseWheel) > 0.0f)
@@ -867,10 +835,6 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
            hitFromCamera.y * rayDirection.y +
            hitFromCamera.z * rayDirection.z) / rayLengthSquared
         : std::numeric_limits<double>::max();
-    if (io.MouseClicked[0] && doc_.World().sprites.size() == 1)
-        std::fprintf(stderr, "EDITOR_PICK_RESULT sprite=%d spriteDepth=%.9f hitDepth=%.9f hit=%d wall=%d sector=%d point=(%.2f,%.2f,%.2f)\\n",
-            spriteIndex, spriteDepth, hitDepth, hit.hit ? 1 : 0, hit.wall, hit.sector,
-            hit.position.x, hit.position.y, hit.position.z);
     if (spriteIndex >= 0 && spriteDepth <= hitDepth + 0.01)
     {
         selection.sprites.insert(spriteIndex);
