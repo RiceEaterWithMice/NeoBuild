@@ -576,14 +576,33 @@ int main(int argc, char **argv)
         std::array<std::uint32_t, 4> lastGameViewport{};
         bool hasGameViewport = false;
         bool gameHadInputFocus = false;
+        auto lastEditorFrameTime = std::chrono::steady_clock::now();
         while (running)
         {
+            const auto editorFrameTime = std::chrono::steady_clock::now();
+            const double editorDeltaSeconds =
+                std::chrono::duration<double>(editorFrameTime - lastEditorFrameTime).count();
+            lastEditorFrameTime = editorFrameTime;
+            engine.GetExports().debugOverlay->PrepareFrame(editorDeltaSeconds);
             gameSession.BeginInputFrame();
             gameEvents.clear();
             SDL_Event event;
             while (SDL_PollEvent(&event))
             {
                 ImGui_ImplSDL2_ProcessEvent(&event);
+                if (!ui.IsGameViewportVisible())
+                {
+                    BuildInputEvent overlayEvent;
+                    BuildDebugOverlay *editorOverlay = engine.GetExports().debugOverlay;
+                    if (editorOverlay && BuildPlatform::TranslateNativeEvent(&event, overlayEvent))
+                    {
+                        const bool consoleWasOpen = editorOverlay->IsConsoleOpen();
+                        editorOverlay->ProcessEvent(overlayEvent);
+                        if (consoleWasOpen != editorOverlay->IsConsoleOpen() &&
+                            engine.GetExports().platform)
+                            engine.GetExports().platform->SetMouseCapture(false);
+                    }
+                }
                 if (event.type == SDL_QUIT) ui.RequestQuit();
                 if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE &&
                     event.window.windowID == SDL_GetWindowID(window))
