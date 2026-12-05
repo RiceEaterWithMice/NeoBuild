@@ -99,23 +99,7 @@ public:
         return corners;
     }
 
-    static bool ContainsPoint(const std::array<ImVec2, 4> &polygon, ImVec2 point) noexcept
-    {
-        bool inside = false;
-        for (std::size_t index = 0, previous = polygon.size() - 1u;
-             index < polygon.size(); previous = index++)
-        {
-            const ImVec2 &first = polygon[index];
-            const ImVec2 &second = polygon[previous];
-            if ((first.y > point.y) != (second.y > point.y))
-            {
-                const double crossingX = static_cast<double>(second.x - first.x) *
-                    (point.y - first.y) / (second.y - first.y) + first.x;
-                if (point.x < crossingX) inside = !inside;
-            }
-        }
-        return inside;
-    }
+
 };
 
 std::int32_t EditorUi::PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size,
