@@ -432,27 +432,28 @@ static void TestUiSmoke(const fs::path &temporary)
         assert(doc.World().animationClock == animationClock + 1u);
 
         const EditorUi::Tool tools[] = {EditorUi::Tool::Select, EditorUi::Tool::DrawSector, EditorUi::Tool::AddSprite, EditorUi::Tool::PlayerStart};
+        BuildVector3 cameraBeforeZoom;
         for (int frame = 0; frame < 12; ++frame)
         {
             if (frame == 5) ui.SetThreeDMode(false);
             ui.SetTool(tools[frame % 4]);
             ImGui_ImplNull_NewFrame();
-            BuildVector3 cameraBeforeZoom;
             if (frame == 1)
             {
                 const std::array<float, 4> &bounds = ui.GetThreeDViewportBounds();
                 ImGuiIO &io = ImGui::GetIO();
                 io.AddMousePosEvent(bounds[0] + bounds[2] * 0.5f,
                     bounds[1] + bounds[3] * 0.5f);
-                io.AddMouseWheelEvent(0.0f, 1.0f);
                 cameraBeforeZoom = ui.GetThreeDCamera().position;
             }
+            if (frame == 2)
+                ImGui::GetIO().AddMouseWheelEvent(0.0f, 1.0f);
             ImGui::NewFrame();
-            if (frame == 1) ImGui::GetIO().WantTextInput = true;
+            if (frame == 2) ImGui::GetIO().WantTextInput = true;
             ui.Draw();
             if (frame == 0)
                 assert(ui.GetThreeDCamera().horizon < 50);
-            if (frame == 1)
+            if (frame == 2)
             {
                 const BuildVector3 &cameraAfterZoom = ui.GetThreeDCamera().position;
                 const double horizontalMovement = std::hypot(
