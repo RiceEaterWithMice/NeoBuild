@@ -440,22 +440,23 @@ int main(int argc, char **argv)
                         return false;
                     }
 #endif
-                    if (!gameEngine->Initialize())
+                    int drawableWidth = 0;
+                    int drawableHeight = 0;
+                    SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);
+                    if (!gameEngine->GetExports().platform ||
+                        !gameEngine->GetExports().platform->AttachExternalWindow(
+                            window, context,
+                            static_cast<std::uint32_t>(std::max(1, drawableWidth)),
+                            static_cast<std::uint32_t>(std::max(1, drawableHeight))))
                     {
-                        if (error) *error = "The game engine could not initialize";
+                        if (error) *error = "The game engine could not attach to the editor window";
                         gameEngine->Shutdown();
                         return false;
                     }
 
-                    int drawableWidth = 0;
-                    int drawableHeight = 0;
-                    SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);
-                    if (!gameEngine->GetExports().platform->AttachExternalWindow(
-                        window, context,
-                        static_cast<std::uint32_t>(std::max(0, drawableWidth)),
-                        static_cast<std::uint32_t>(std::max(0, drawableHeight))))
+                    if (!gameEngine->Initialize())
                     {
-                        if (error) *error = "The game engine could not attach to the editor window";
+                        if (error) *error = "The game engine could not initialize";
                         gameEngine->Shutdown();
                         return false;
                     }
