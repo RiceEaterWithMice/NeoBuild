@@ -160,7 +160,7 @@ private:
     bool showInspector_ = true;
     bool showOutput_ = true;
     bool showActorsWindow_ = false;
-    bool showGameWindow_ = true;
+    bool showGameWindow_ = false;
     bool gameActive_ = false;
     bool gameViewportVisible_ = false;
     bool gameViewportHovered_ = false;
