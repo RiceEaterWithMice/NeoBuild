@@ -2255,6 +2255,31 @@ bool BuildOpenGLRenderer::EndFrame()
     if (editorDiagnosticPending_ && imports_ && imports_->console)
     {
         const BuildGLCore::DrawStatistics &statistics = gl_->GetDrawStatistics();
+        const std::uint64_t pixelCount = static_cast<std::uint64_t>(viewport_.width) *
+            viewport_.height;
+        std::vector<std::uint8_t> colorPixels(static_cast<std::size_t>(pixelCount) * 4u);
+        std::vector<float> depthPixels(static_cast<std::size_t>(pixelCount));
+        gl_->PixelStorei(GL_PACK_ALIGNMENT, 1);
+        gl_->ReadPixels(viewportOffsetX_, viewportOffsetY_,
+            static_cast<GLsizei>(viewport_.width), static_cast<GLsizei>(viewport_.height),
+            GL_RGBA, GL_UNSIGNED_BYTE, colorPixels.data());
+        gl_->ReadPixels(viewportOffsetX_, viewportOffsetY_,
+            static_cast<GLsizei>(viewport_.width), static_cast<GLsizei>(viewport_.height),
+            GL_DEPTH_COMPONENT, GL_FLOAT, depthPixels.data());
+
+        std::uint64_t coloredPixels = 0;
+        std::uint64_t depthPixelsWritten = 0;
+        for (std::size_t pixel = 0; pixel < depthPixels.size(); ++pixel)
+        {
+            const std::size_t color = pixel * 4u;
+            if (colorPixels[color] > 4 || colorPixels[color + 1u] > 4 ||
+                colorPixels[color + 2u] > 4)
+                ++coloredPixels;
+            if (depthPixels[pixel] >= 0.0f && depthPixels[pixel] < 0.999999f)
+                ++depthPixelsWritten;
+        }
+
+        const GLenum readbackError = gl_->GetError();
         const std::string summary = "3D editor render [" + editorDiagnosticPendingMapName_ +
             "]: sectors " + std::to_string(editorSectorsVisited_) +
             ", surfaces " + std::to_string(editorSurfacesVisited_) +
@@ -2265,6 +2290,11 @@ bool BuildOpenGLRenderer::EndFrame()
             std::to_string(statistics.submittedVertices) +
             ", draw calls " + std::to_string(statistics.drawCalls) +
             ", GPU vertices " + std::to_string(statistics.drawnVertices) +
+            ", colored pixels " + std::to_string(coloredPixels) + "/" +
+            std::to_string(pixelCount) +
+            ", depth pixels " + std::to_string(depthPixelsWritten) + "/" +
+            std::to_string(pixelCount) +
+            ", readback " + (readbackError == GL_NO_ERROR ? std::string("ok") : std::string("GL error")) +
             ", viewport " + std::to_string(viewport_.width) + "x" +
             std::to_string(viewport_.height) +
             ", camera " + std::to_string(static_cast<std::int32_t>(activeCamera_.position.x)) + "," +
@@ -2273,7 +2303,7 @@ bool BuildOpenGLRenderer::EndFrame()
             ", angle " + std::to_string(activeCamera_.angle) +
             ", horizon " + std::to_string(activeCamera_.horizon);
         const bool noGeometry = statistics.drawnVertices == 0 ||
-            statistics.verticesInsideClip == 0;
+            statistics.verticesInsideClip == 0 || depthPixelsWritten == 0;
         imports_->console->AddLog(noGeometry ? BuildConsoleSeverity::Error : BuildConsoleSeverity::Info,
             summary);
         editorDiagnosticMapName_ = editorDiagnosticPendingMapName_;
