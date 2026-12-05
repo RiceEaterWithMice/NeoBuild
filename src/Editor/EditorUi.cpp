@@ -241,7 +241,11 @@ void EditorUi::Draw()
         ImGui::DockBuilderDockWindow("Output", bottom);
         ImGui::DockBuilderFinish(dockspaceId);
     }
+    if (threeDMode_)
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
     ImGui::DockSpaceOverViewport(dockspaceId, main, ImGuiDockNodeFlags_PassthruCentralNode);
+    if (threeDMode_)
+        ImGui::PopStyleColor();
 
     HandleShortcuts();
     DrawMenuBar();
