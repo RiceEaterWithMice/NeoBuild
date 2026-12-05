@@ -95,7 +95,8 @@ static void ScanDirectory(const fs::path &directory, std::size_t depth, std::siz
     seen.push_back(canonical);
 
     EditorDataCandidate candidate;
-    if (EditorDataDiscovery::Inspect(directory, candidate)) found.push_back(candidate);
+    const bool foundProject = EditorDataDiscovery::Inspect(directory, candidate);
+    if (foundProject) found.push_back(candidate);
     if (depth >= maxDepth) return;
 
     // Bounded so scanning a crowded folder such as a home directory stays quick.
@@ -106,6 +107,8 @@ static void ScanDirectory(const fs::path &directory, std::size_t depth, std::siz
     {
         std::error_code typeEc;
         if (!it->is_directory(typeEc) || it->is_symlink(typeEc)) continue;
+        if (foundProject && it->path().lexically_normal() ==
+            candidate.dataDirectory.lexically_normal()) continue;
         ++visited;
         ScanDirectory(it->path(), depth + 1, maxDepth, found, seen);
     }
