@@ -10,6 +10,7 @@
 #include <fstream>
 #include <cstdlib>
 #include <system_error>
+#include <sstream>
 
 namespace fs = std::filesystem;
 
@@ -1622,15 +1623,133 @@ std::string EditorUi::GetGameManifestPath() const
 
 void EditorUi::LoadSettings(const std::string &settings)
 {
-    const std::string key = "showEmptyTiles=";
-    const std::size_t position = settings.find(key);
-    if (position == std::string::npos || position + key.size() >= settings.size()) return;
-    showEmptyTiles_ = settings[position + key.size()] != '0';
+    std::istringstream stream(settings);
+    std::string line;
+    while (std::getline(stream, line))
+    {
+        const std::size_t separator = line.find('=');
+        if (separator == std::string::npos) continue;
+        const std::string key = line.substr(0, separator);
+        const std::string value = line.substr(separator + 1);
+        try
+        {
+            if (key == "showEmptyTiles") showEmptyTiles_ = value != "0";
+            else if (key == "grid") grid_ = std::clamp(std::stoi(value), 1, 8192);
+            else if (key == "cameraNear") editorCamera3D_.nearClipPlane = std::clamp(std::stod(value), 0.001, 1000.0);
+            else if (key == "cameraFar") editorCamera3D_.farClipPlane = std::clamp(std::stod(value), 1.001, 10000000.0);
+            else if (key == "cameraMoveSpeed") cameraMoveSpeed_ = std::clamp(std::stod(value), 1.0, 1000000.0);
+            else if (key == "cameraZoomSpeed") cameraZoomSpeed_ = std::clamp(std::stod(value), 0.1, 10.0);
+            else if (key == "autosaveEnabled") autosaveEnabled_ = value != "0";
+            else if (key == "autosaveFolder") autosaveFolder_ = value;
+        }
+        catch (const std::exception &)
+        {
+        }
+    }
+
+    editorCamera3D_.farClipPlane = std::max(
+        editorCamera3D_.farClipPlane, editorCamera3D_.nearClipPlane + 1.0);
 }
 
 std::string EditorUi::SaveSettings() const
 {
-    return std::string("showEmptyTiles=") + (showEmptyTiles_ ? "1\n" : "0\n");
+    std::string settings;
+    settings += "showEmptyTiles=" + std::string(showEmptyTiles_ ? "1\n" : "0\n");
+    settings += "grid=" + std::to_string(grid_) + "\n";
+    settings += "cameraNear=" + std::to_string(editorCamera3D_.nearClipPlane) + "\n";
+    settings += "cameraFar=" + std::to_string(editorCamera3D_.farClipPlane) + "\n";
+    settings += "cameraMoveSpeed=" + std::to_string(cameraMoveSpeed_) + "\n";
+    settings += "cameraZoomSpeed=" + std::to_string(cameraZoomSpeed_) + "\n";
+    settings += "autosaveEnabled=" + std::string(autosaveEnabled_ ? "1\n" : "0\n");
+    settings += "autosaveFolder=" + autosaveFolder_ + "\n";
+    return settings;
+}
+
+void EditorUi::SetProjectDirectory(const std::filesystem::path &directory)
+{
+    projectDirectory_ = directory;
+    if (autosaveFolder_.empty())
+        autosaveFolder_ = "Autosaves";
+    lastAutosave_ = std::chrono::steady_clock::now();
+}
+
+void EditorUi::DrawSettings()
+{
+    if (!showSettings_) return;
+    ImGui::SetNextWindowSize(ImVec2(460.0f, 430.0f), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Editor Settings", &showSettings_))
+    {
+        if (ImGui::CollapsingHeader("Viewport", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            ImGui::DragScalar("Camera near clip", ImGuiDataType_Double,
+                &editorCamera3D_.nearClipPlane, 0.01f, nullptr, nullptr, "%.3f");
+            editorCamera3D_.nearClipPlane = std::clamp(
+                editorCamera3D_.nearClipPlane, 0.001, 1000.0);
+            ImGui::DragScalar("Camera far clip", ImGuiDataType_Double,
+                &editorCamera3D_.farClipPlane, 16.0f, nullptr, nullptr, "%.1f");
+            editorCamera3D_.farClipPlane = std::clamp(editorCamera3D_.farClipPlane,
+                editorCamera3D_.nearClipPlane + 1.0, 10000000.0);
+            ImGui::InputInt("Grid size", &grid_, 0, 0);
+            grid_ = std::clamp(grid_, 1, 8192);
+            ImGui::DragScalar("Camera move speed", ImGuiDataType_Double,
+                &cameraMoveSpeed_, 32.0f, nullptr, nullptr, "%.0f");
+            cameraMoveSpeed_ = std::clamp(cameraMoveSpeed_, 1.0, 1000000.0);
+            ImGui::DragScalar("Camera zoom speed", ImGuiDataType_Double,
+                &cameraZoomSpeed_, 0.05f, nullptr, nullptr, "%.2f");
+            cameraZoomSpeed_ = std::clamp(cameraZoomSpeed_, 0.1, 10.0);
+        }
+
+        if (ImGui::CollapsingHeader("Autosave", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            ImGui::Checkbox("Enable autosaving", &autosaveEnabled_);
+            char folder[1024]{};
+            std::snprintf(folder, sizeof(folder), "%s", autosaveFolder_.c_str());
+            if (ImGui::InputText("Autosave folder", folder, sizeof(folder)))
+                autosaveFolder_ = folder;
+            ImGui::TextWrapped("Relative folders are resolved from the selected game project folder. Autosaves are written every five minutes while the map has unsaved changes.");
+            if (ImGui::Button("Use project Autosaves folder"))
+                autosaveFolder_ = "Autosaves";
+        }
+    }
+    ImGui::End();
+}
+
+void EditorUi::TryAutosave()
+{
+    if (!autosaveEnabled_ || !doc_.IsDirty() || projectDirectory_.empty() ||
+        autosaveFolder_.empty())
+        return;
+
+    const auto now = std::chrono::steady_clock::now();
+    if (now - lastAutosave_ < std::chrono::minutes(5))
+        return;
+
+    std::filesystem::path directory = std::filesystem::u8path(autosaveFolder_);
+    if (directory.is_relative())
+        directory = projectDirectory_ / directory;
+
+    std::error_code errorCode;
+    std::filesystem::create_directories(directory, errorCode);
+    if (errorCode)
+    {
+        lastAutosave_ = now;
+        Post("Autosave failed: " + errorCode.message());
+        return;
+    }
+
+    std::string name = doc_.GetPath().stem().u8string();
+    if (name.empty() && !doc_.World().mapName.empty())
+        name = doc_.World().mapName;
+    if (name.empty())
+        name = "untitled";
+    const std::filesystem::path autosavePath = directory / (name + ".autosave.map");
+
+    std::string error;
+    if (doc_.SaveCopy(autosavePath, &error))
+        Post("Autosaved " + autosavePath.u8string());
+    else
+        Post("Autosave failed: " + error);
+    lastAutosave_ = now;
 }
 
 void EditorUi::SetGameState(bool active, const std::string &status)
