@@ -136,7 +136,21 @@ void EditorUi::InitializeThreeDView()
     editorCamera3D_.nearClipPlane = std::clamp(editorCamera3D_.nearClipPlane, 0.001, 1000.0);
     editorCamera3D_.farClipPlane = std::clamp(editorCamera3D_.farClipPlane,
         editorCamera3D_.nearClipPlane + 1.0, 10000000.0);
+    if (threeDViewportBounds_[2] > 0.0f && threeDViewportBounds_[3] > 0.0f)
+        UpdateThreeDViewAspect(
+            static_cast<double>(threeDViewportBounds_[2]) / threeDViewportBounds_[3]);
     threeDViewInitialized_ = true;
+}
+
+void EditorUi::UpdateThreeDViewAspect(double aspect)
+{
+    if (aspect <= 0.0) return;
+    const double tanVertical =
+        std::tan(editorCamera3D_.fieldOfView * EditorThreeDPi / 360.0) / aspect;
+    const double pitch = -25.0 * EditorThreeDPi / 180.0;
+    editorCamera3D_.horizon = std::clamp(static_cast<std::int32_t>(std::lround(
+        50.0 * (1.0 + std::tan(pitch) / tanVertical))), 0, 200);
+    threeDViewAspect_ = aspect;
 }
 
 bool EditorUi::ProjectThreeDLine(double x1, double y1, double z1,
