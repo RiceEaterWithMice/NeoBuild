@@ -622,6 +622,12 @@ void BuildDebugOverlay::DrawConsoleWindow()
 
     if (ImGui::Begin("BuildEngine Console", nullptr, flags))
     {
+        const ImVec4 consoleBackground = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, consoleBackground);
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, consoleBackground);
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, consoleBackground);
+        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, consoleBackground);
+
         const ImVec2 origin = ImGui::GetWindowPos();
         ImDrawList *drawList = ImGui::GetWindowDrawList();
         // Red rule along the bottom edge, as in Quake.
@@ -680,6 +686,7 @@ void BuildDebugOverlay::DrawConsoleWindow()
             ExecuteInput();
             ImGui::SetKeyboardFocusHere(-1);
         }
+        ImGui::PopStyleColor(4);
     }
     ImGui::End();
     ImGui::PopStyleVar();
