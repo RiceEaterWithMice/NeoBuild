@@ -372,6 +372,16 @@ static void TestUiSmoke()
         EditorUi ui(doc);
         assert((ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_DockingEnable) != 0);
         ui.SetConsole(engine.GetExports().console);
+        const fs::path recentItemsFile = temporary / "build_editor_recent" / "recent_maps.txt";
+        ui.SetRecentItemsFile(recentItemsFile);
+        ui.RememberRecentItem(temporary / "first.map");
+        ui.RememberRecentItem(temporary / "second.map");
+        {
+            std::ifstream recentItems(recentItemsFile);
+            std::string firstRecentItem;
+            assert(std::getline(recentItems, firstRecentItem));
+            assert(fs::u8path(firstRecentItem) == fs::absolute(temporary / "second.map").lexically_normal());
+        }
         int uploads = 0;
         int releases = 0;
         ui.SetTextureCallbacks(
@@ -416,7 +426,9 @@ static void TestUiSmoke()
         assert(art->GetAnimatedTile(0, 1) == 1);
 
         const std::uint64_t animationClock = doc.World().animationClock;
-        assert(!engine.GetExports().view->RenderEditorFrame());
+        assert(!engine.GetExports().view->RenderEditorFrame(false));
+        assert(doc.World().animationClock == animationClock);
+        assert(!engine.GetExports().view->RenderEditorFrame(true));
         assert(doc.World().animationClock == animationClock + 1u);
 
         const EditorUi::Tool tools[] = {EditorUi::Tool::Select, EditorUi::Tool::DrawSector, EditorUi::Tool::AddSprite, EditorUi::Tool::PlayerStart};
