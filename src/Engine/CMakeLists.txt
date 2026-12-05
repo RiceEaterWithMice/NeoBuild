@@ -180,11 +180,7 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
         target_include_directories(BuildEngineRuntime PUBLIC
             "$<BUILD_INTERFACE:${BUILD_ENGINE_IMGUI_DIR}>")
         target_compile_definitions(BuildEngineRuntime
-            PUBLIC BUILD_ENGINE_HAS_IMGUI=1
-                IMGUI_USER_CONFIG=\"Systems/BuildImGuiConfig.h\"
-                IMGUI_USE_WCHAR32=1
-            PRIVATE BUILD_ENGINE_IMGUI_EXPORTS=1
-            INTERFACE BUILD_ENGINE_IMGUI_IMPORTS=1)
+            PUBLIC BUILD_ENGINE_HAS_IMGUI=1 IMGUI_USE_WCHAR32=1)
         if(MSVC)
             set_source_files_properties(${BUILD_ENGINE_IMGUI_SOURCES} PROPERTIES COMPILE_OPTIONS /w)
         else()
