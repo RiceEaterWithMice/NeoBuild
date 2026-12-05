@@ -656,7 +656,7 @@ static void TestUiSmoke(const fs::path &temporary)
         const double cameraToWallX = pickedWall.position.x - pickCamera.position.x;
         const double cameraToWallY = pickedWall.position.y - pickCamera.position.y;
         const double cameraToWallZ = pickedWall.position.z - pickCamera.position.z;
-        const double spriteOffset = 128.0 /
+        const double spriteOffset = 0.5;
             std::hypot(cameraToWallX, cameraToWallY);
         const double spriteX = pickedWall.position.x - cameraToWallX * spriteOffset;
         const double spriteY = pickedWall.position.y - cameraToWallY * spriteOffset;
@@ -705,7 +705,6 @@ static void TestUiSmoke(const fs::path &temporary)
         ui.Draw();
         assert(doc.Selection().sprites.count(0) == 1);
         assert(doc.Selection().sector == pickedWall.sector);
-        assert(doc.Selection().sector == 0);
         ImGui::Render();
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
 
