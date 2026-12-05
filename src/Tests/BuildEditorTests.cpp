@@ -432,6 +432,14 @@ static void TestUiSmoke(const fs::path &temporary)
         ImGui_ImplNull_NewFrame();
         ImGui::NewFrame();
         ui.Draw();
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+
+        // The Game window is created after Map view, so let ImGui apply the
+        // requested startup focus before checking which dock tab is selected.
+        ImGui_ImplNull_NewFrame();
+        ImGui::NewFrame();
+        ui.Draw();
         const ImGuiWindow *initialMapWindow = ImGui::FindWindowByName("Map view");
         const ImGuiWindow *initialGameWindow = ImGui::FindWindowByName("Game");
         assert(initialMapWindow != nullptr && initialGameWindow != nullptr);
