@@ -17,6 +17,24 @@
 #endif
 
 #if defined(BUILD_ENGINE_HAS_IMGUI)
+class BuildImGuiContextScope final
+{
+public:
+    explicit BuildImGuiContextScope(ImGuiContext *context) noexcept
+        : previousContext_(ImGui::GetCurrentContext())
+    {
+        if (context) ImGui::SetCurrentContext(context);
+    }
+
+    ~BuildImGuiContextScope()
+    {
+        ImGui::SetCurrentContext(previousContext_);
+    }
+
+private:
+    ImGuiContext *previousContext_ = nullptr;
+};
+
 #if defined(__APPLE__)
 static constexpr const char *BuildImGuiGlslVersion = "#version 150";
 #else
@@ -116,7 +134,8 @@ bool BuildDebugOverlay::Initialize(const BuildEngineImports &imports)
         imports.platform->MakeGraphicsContextCurrent())
     {
         IMGUI_CHECKVERSION();
-        ImGui::CreateContext();
+        ImGuiContext *previousContext = ImGui::GetCurrentContext();
+        imguiContext_ = ImGui::CreateContext();
         ImGuiIO &io = ImGui::GetIO();
         io.IniFilename = nullptr;
         io.LogFilename = nullptr;
@@ -132,8 +151,10 @@ bool BuildDebugOverlay::Initialize(const BuildEngineImports &imports)
         }
         else
         {
-            ImGui::DestroyContext();
+            ImGui::DestroyContext(imguiContext_);
+            imguiContext_ = nullptr;
         }
+        ImGui::SetCurrentContext(previousContext);
     }
 #endif
     return true;
@@ -142,10 +163,16 @@ bool BuildDebugOverlay::Initialize(const BuildEngineImports &imports)
 void BuildDebugOverlay::Shutdown() noexcept
 {
 #if defined(BUILD_ENGINE_HAS_IMGUI)
-    if (available_)
+    if (imguiContext_)
     {
-        ImGui_ImplOpenGL3_Shutdown();
-        ImGui::DestroyContext();
+        ImGuiContext *previousContext = ImGui::GetCurrentContext();
+        ImGui::SetCurrentContext(imguiContext_);
+        if (available_) ImGui_ImplOpenGL3_Shutdown();
+        ImGui::DestroyContext(imguiContext_);
+        imguiContext_ = nullptr;
+        if (previousContext == ImGui::GetCurrentContext())
+            previousContext = nullptr;
+        ImGui::SetCurrentContext(previousContext);
     }
 #endif
     available_ = false;
@@ -165,8 +192,9 @@ void BuildDebugOverlay::Shutdown() noexcept
 bool BuildDebugOverlay::ProcessEvent(const BuildInputEvent &event)
 {
 #if defined(BUILD_ENGINE_HAS_IMGUI)
-    if (!available_) return false;
+    if (!available_ || !imguiContext_) return false;
 
+    BuildImGuiContextScope contextScope(imguiContext_);
     ImGuiIO &io = ImGui::GetIO();
     bool consumed = false;
     switch (event.type)
@@ -269,11 +297,12 @@ void BuildDebugOverlay::PrepareFrame(double deltaSeconds) noexcept
 bool BuildDebugOverlay::RenderFrame()
 {
 #if defined(BUILD_ENGINE_HAS_IMGUI)
-    if (!available_ || !imports_ || !imports_->world) return true;
+    if (!available_ || !imguiContext_ || !imports_ || !imports_->world) return true;
 
     if (imports_->platform && !imports_->platform->MakeGraphicsContextCurrent())
         return false;
 
+    BuildImGuiContextScope contextScope(imguiContext_);
     ImGuiIO &io = ImGui::GetIO();
     io.DisplaySize = ImVec2(static_cast<float>(imports_->world->viewport.width),
                             static_cast<float>(imports_->world->viewport.height));
