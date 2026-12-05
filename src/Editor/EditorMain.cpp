@@ -2,6 +2,7 @@
 #include "EditorDataDiscovery.h"
 #include "EditorDocument.h"
 #include "EditorUi.h"
+#include "../Engine/Systems/BuildImGuiStyle.h"
 
 #include <imgui.h>
 #include <imgui_impl_opengl3.h>
@@ -251,7 +252,7 @@ int main(int argc, char **argv)
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = imguiIniPath.empty() ? nullptr : imguiIniPath.c_str();
     ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-    ImGui::StyleColorsDark();
+    BuildSetDarkPastelImGuiStyle();
     ImGui_ImplSDL2_InitForOpenGL(window, context);
     ImGui_ImplOpenGL3_Init("#version 130");
 
@@ -260,6 +261,8 @@ int main(int argc, char **argv)
         EditorDocument document(engine);
         EditorUi ui(document);
         ui.SetConsole(engine.GetExports().console);
+        if (!preferenceDirectory.empty())
+            ui.SetRecentItemsFile(preferenceDirectory / "recent_maps.txt");
         ui.SetTextureCallbacks(
             [](const std::uint8_t *rgba, int w, int h) -> std::uint64_t
             {
@@ -324,6 +327,7 @@ int main(int argc, char **argv)
             if (document.Load(mapPath, &error))
             {
                 ui.Post("Opened " + mapPath.string());
+                ui.RememberRecentItem(mapPath);
                 ui.FitView();
             }
             else ui.Post(error);
@@ -407,7 +411,7 @@ int main(int argc, char **argv)
                     else
                     {
                         view->SetRenderCamera(ui.GetThreeDCamera());
-                        if (!view->RenderEditorFrame())
+                        if (!view->RenderEditorFrame(ui.SimulatesWorld()))
                             renderStatus = "The shared engine renderer failed to draw the 3D world";
                     }
                 }
