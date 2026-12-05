@@ -813,7 +813,7 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
         return;
 
     const std::uint16_t surfaceFlags = ceiling ? sector.ceilingFlags : sector.floorFlags;
-    if ((surfaceFlags & 1u) != 0 && !editorRendering_) return;
+    if ((surfaceFlags & 1u) != 0) return;
 
     const std::vector<std::vector<BuildGLPoint2>> contours =
         BuildGLCollectSectorContours(world, sector);
@@ -1281,7 +1281,7 @@ void BuildOpenGLRenderer::SetScissor(std::int32_t x, std::int32_t y,
 
 void BuildOpenGLRenderer::DrawSpriteShadows(const BuildWorld &world)
 {
-    if (!world.shadowsEnabled || !imports_ || !imports_->geometry ||
+    if (editorRendering_ || !world.shadowsEnabled || !imports_ || !imports_->geometry ||
         !imports_->portalVisibility)
         return;
 
@@ -1718,7 +1718,7 @@ bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera
         restoreViewport();
         return false;
     }
-    if (!allSectorsVisible) DrawParallaxSky(world);
+    DrawParallaxSky(world);
 
     const auto &states = imports_->portalVisibility->GetSectorStates();
     for (std::size_t sectorIndex = 0; sectorIndex < world.sectors.size(); ++sectorIndex)
