@@ -507,6 +507,13 @@ void EditorUi::DrawMenuBar()
     {
         ImGui::MenuItem("Grid", "G", &showGrid_);
         ImGui::MenuItem("Snap to grid", nullptr, &snap_);
+        if (ImGui::BeginMenu("Grid size"))
+        {
+            ImGui::SetNextItemWidth(112.0f);
+            ImGui::InputInt("Map units", &grid_, 0, 0);
+            grid_ = std::clamp(grid_, 1, 8192);
+            ImGui::EndMenu();
+        }
         ImGui::MenuItem("Sprites", nullptr, &showSprites_);
         ImGui::MenuItem("Simulate world", nullptr, &simulateWorld_);
         ImGui::Separator();
@@ -722,8 +729,8 @@ bool EditorUi::DrawFloatingToolbar(ImVec2 origin, ImVec2 size)
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.0f, 6.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f, 4.0f));
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.075f, 0.085f, 0.11f, 0.94f));
-    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.34f, 0.38f, 0.46f, 0.95f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.035f, 0.04f, 0.055f, 0.72f));
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.28f, 0.32f, 0.40f, 0.68f));
     const bool windowVisible = ImGui::Begin("Editor floating toolbar", nullptr, toolbarFlags);
     bool toolbarHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
 
@@ -775,24 +782,7 @@ bool EditorUi::DrawFloatingToolbar(ImVec2 origin, ImVec2 size)
                 [&]() { threeDGizmoOperation_ = 2; });
         }
 
-        ImGui::Separator();
-        if (!threeDMode_)
-            ImGui::Checkbox("Snap", &snap_);
-        ImGui::TextDisabled("Grid size");
-        ImGui::SetNextItemWidth(72.0f);
-        ImGui::InputInt("##GridSize", &grid_, 0, 0);
-        grid_ = std::clamp(grid_, 1, 8192);
-        if (ImGui::Button(ICON_FA_MAGNIFYING_GLASS_PLUS "##FitMap", ImVec2(72.0f, 28.0f)))
-        {
-            if (threeDMode_)
-            {
-                threeDViewInitialized_ = false;
-                InitializeThreeDView();
-            } else
-                fitRequested_ = true;
-        }
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Fit map to window");
+
     }
 
     toolbarHovered = toolbarHovered || ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
@@ -1747,8 +1737,6 @@ void EditorUi::DrawSettings()
                 cameraClipSettingsLoaded_ = true;
             editorCamera3D_.farClipPlane = std::clamp(editorCamera3D_.farClipPlane,
                 editorCamera3D_.nearClipPlane + 1.0, 10000000.0);
-            ImGui::InputInt("Grid size", &grid_, 0, 0);
-            grid_ = std::clamp(grid_, 1, 8192);
             ImGui::DragScalar("Camera move speed", ImGuiDataType_Double,
                 &cameraMoveSpeed_, 32.0f, nullptr, nullptr, "%.0f");
             cameraMoveSpeed_ = std::clamp(cameraMoveSpeed_, 1.0, 1000000.0);
