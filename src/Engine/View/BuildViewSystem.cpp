@@ -196,7 +196,8 @@ bool BuildViewSystem::RenderFrameInternal(bool editorView, bool simulateWorld)
         rendered = imports_->renderer->RenderWorld(world);
     }
     const bool overlays = rendered && imports_->renderer->RenderOverlays(world, overlayCommands_);
-    const bool debugOverlay = overlays && (!imports_->debugOverlay || imports_->debugOverlay->RenderFrame());
+    const bool debugOverlay = overlays && (!imports_->debugOverlay ||
+        imports_->debugOverlay->IsHostFrameOwner() || imports_->debugOverlay->RenderFrame());
     const bool ended = imports_->renderer->EndFrame();
     overlayCommands_.clear();
     if (!rendered || !overlays || !debugOverlay || !ended) return false;
