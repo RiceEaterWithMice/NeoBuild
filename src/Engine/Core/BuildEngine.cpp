@@ -1,5 +1,7 @@
 #include "BuildEngine.h"
-#include "../Systems/BuildImGuiMemory.h"
+#if defined(BUILD_ENGINE_HAS_IMGUI)
+    #include <imgui.h>
+#endif
 #include "../Systems/BuildReliableUdpNetwork.h"
 
 #if defined(BUILD_ENGINE_HAS_OPENGL_RENDERER)
@@ -81,8 +83,10 @@ void BuildEngine::PopulateInterfaces() noexcept
     exports_.animations = &animations_;
     exports_.audio = &audio_;
 #if defined(BUILD_ENGINE_HAS_IMGUI)
-    exports_.imguiAllocate = &BuildImGuiAllocate;
-    exports_.imguiFree = &BuildImGuiFree;
+    ImGui::GetAllocatorFunctions(
+        &exports_.imguiAllocate,
+        &exports_.imguiFree,
+        &exports_.imguiAllocatorUserData);
 #endif
 }
 
