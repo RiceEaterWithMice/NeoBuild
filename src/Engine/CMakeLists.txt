@@ -179,7 +179,7 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
             "$<BUILD_INTERFACE:${BUILD_ENGINE_IMGUI_DIR}>")
         target_compile_definitions(BuildEngineRuntime
             PUBLIC BUILD_ENGINE_HAS_IMGUI=1
-                IMGUI_USER_CONFIG="Systems/BuildImGuiConfig.h"
+                IMGUI_USER_CONFIG=\\\"Systems/BuildImGuiConfig.h\\\"
                 IMGUI_USE_WCHAR32=1
             PRIVATE BUILD_ENGINE_IMGUI_EXPORTS=1
             INTERFACE BUILD_ENGINE_IMGUI_IMPORTS=1)
