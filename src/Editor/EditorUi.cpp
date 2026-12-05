@@ -624,7 +624,9 @@ void EditorUi::DrawViewport()
         }
 
         ImGui::Dummy(size);
-        const bool hovered = ImGui::IsItemHovered();
+        const bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
+            ImGui::IsMouseHoveringRect(origin,
+                ImVec2(origin.x + size.x, origin.y + size.y), true);
         if (ImGui::BeginDragDropTarget())
         {
             if (const ImGuiPayload *payload = ImGui::AcceptDragDropPayload("BUILD_EDITOR_TILE"))
