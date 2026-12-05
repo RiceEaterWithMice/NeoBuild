@@ -634,20 +634,17 @@ static void TestUiSmoke(const fs::path &temporary)
         ImGui_ImplNull_NewFrame();
         ImGui::NewFrame();
         ui.Draw();
+        assert(!ui.IsGameViewportVisible());
         ImGui::Render();
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
 
-        // Tab selection is applied when the tab bar lays out, so the Game tab
-        // becomes visible on the following frame.
+        // Configuring a game manifest must not override the default Map tab.
         ImGui_ImplNull_NewFrame();
         ImGui::NewFrame();
         ui.Draw();
-        assert(ui.IsGameViewportVisible());
-        const ImGuiWindow *gameTabWindow = ImGui::FindWindowByName("Map view");
-        assert(gameTabWindow != nullptr);
-        assert((gameTabWindow->Flags & ImGuiWindowFlags_NoBackground) != 0);
-        const auto &gameBounds = ui.GetGameViewportBounds();
-        assert(gameBounds[2] > 16.0f && gameBounds[3] > 16.0f);
+        assert(!ui.IsGameViewportVisible());
+        const ImGuiWindow *mapTabWindow = ImGui::FindWindowByName("Map view");
+        assert(mapTabWindow != nullptr);
         ImGui::Render();
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
 

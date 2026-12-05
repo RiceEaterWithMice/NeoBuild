@@ -1433,14 +1433,13 @@ void EditorUi::DrawGameViewport()
     gameViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
 
     ImGui::BeginChild("GameControls", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
-    ImGui::BeginDisabled(gameActive_);
+    ImGui::BeginDisabled(gameActive_ && !gamePaused_);
     if (ImGui::Button("▶##GamePlay", ImVec2(36.0f, 28.0f)))
     {
-        if (LoadGameModule())
-        {
+        if (gameActive_)
             gamePaused_ = false;
+        else if (LoadGameModule())
             selectGameTab_ = true;
-        }
     }
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Play");
@@ -1464,6 +1463,23 @@ void EditorUi::DrawGameViewport()
     }
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Restart");
+
+    const BuildWorld &world = doc_.World();
+    const bool hasStartPosition = !world.sectors.empty() &&
+        world.camera.sector >= 0 &&
+        static_cast<std::size_t>(world.camera.sector) < world.sectors.size();
+    if (gameActive_ && hasStartPosition && playFromHere_)
+    {
+        ImGui::SameLine();
+        if (ImGui::Button("Play from here"))
+        {
+            std::string error;
+            if (playFromHere_(&error))
+                gameStatus_ = "Playing the edited map";
+            else
+                gameStatus_ = error.empty() ? "Could not start the edited map" : error;
+        }
+    }
 
     if (!gameStatus_.empty())
     {
