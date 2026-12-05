@@ -176,7 +176,7 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp")
         target_sources(BuildEngineRuntime PRIVATE
             ${BUILD_ENGINE_IMGUI_SOURCES}
-            Systems/BuildImGuiMemory.cpp)
+)
         target_include_directories(BuildEngineRuntime PUBLIC
             "$<BUILD_INTERFACE:${BUILD_ENGINE_IMGUI_DIR}>")
         target_compile_definitions(BuildEngineRuntime
