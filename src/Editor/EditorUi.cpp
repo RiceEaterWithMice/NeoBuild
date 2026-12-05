@@ -717,9 +717,9 @@ void EditorUi::DrawViewport()
 
 bool EditorUi::DrawFloatingToolbar(ImVec2 origin)
 {
-    const float toolbarWidth = threeDMode_ ? 362.0f : 244.0f;
+    const float toolbarHeight = threeDMode_ ? 334.0f : 222.0f;
     ImGui::SetNextWindowPos(ImVec2(origin.x + 10.0f, origin.y + 10.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(toolbarWidth, 46.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(46.0f, toolbarHeight), ImGuiCond_Always);
     const ImGuiWindowFlags toolbarFlags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
@@ -755,31 +755,25 @@ bool EditorUi::DrawFloatingToolbar(ImVec2 origin)
 
         toolButton("Mode2D", ICON_FA_VECTOR_SQUARE, "2D view", !threeDMode_,
             [&]() { SetThreeDMode(false); });
-        ImGui::SameLine();
         toolButton("Mode3D", ICON_FA_CUBE, "3D view", threeDMode_,
             [&]() { SetThreeDMode(true); });
-        ImGui::SameLine();
+        ImGui::Separator();
         toolButton("Select", ICON_FA_ARROW_POINTER, "Select and move", tool_ == Tool::Select,
             [&]() { SetTool(Tool::Select); });
-        ImGui::SameLine();
         toolButton("Sector", ICON_FA_DRAW_POLYGON, "Draw sector (2D)", tool_ == Tool::DrawSector,
             [&]() { SetTool(Tool::DrawSector); });
-        ImGui::SameLine();
         toolButton("Sprite", ICON_FA_CUBES, "Add sprite", tool_ == Tool::AddSprite,
             [&]() { SetTool(Tool::AddSprite); });
-        ImGui::SameLine();
         toolButton("PlayerStart", ICON_FA_FLAG, "Set player start", tool_ == Tool::PlayerStart,
             [&]() { SetTool(Tool::PlayerStart); });
 
         if (threeDMode_)
         {
-            ImGui::SameLine();
+            ImGui::Separator();
             toolButton("Move", ICON_FA_ARROWS_UP_DOWN_LEFT_RIGHT, "Move gizmo", threeDGizmoOperation_ == 0,
                 [&]() { threeDGizmoOperation_ = 0; });
-            ImGui::SameLine();
             toolButton("Rotate", ICON_FA_ROTATE, "Rotate gizmo", threeDGizmoOperation_ == 1,
                 [&]() { threeDGizmoOperation_ = 1; });
-            ImGui::SameLine();
             toolButton("Scale", ICON_FA_EXPAND, "Scale gizmo", threeDGizmoOperation_ == 2,
                 [&]() { threeDGizmoOperation_ = 2; });
         }
