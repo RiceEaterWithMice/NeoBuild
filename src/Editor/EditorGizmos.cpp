@@ -690,8 +690,6 @@ bool EditorGizmos::DrawView(BuildCamera &camera, ImVec2 origin, ImVec2 size)
     Quaternion rotation = CameraRotation(camera, aspect);
     const Vector3 forward = Rotate(rotation, { 0.0f, 0.0f, -1.0f });
     const Vector3 pivot = Add(cameraPosition, Multiply(forward, 4.0f));
-    const Vector3 originalPosition = cameraPosition;
-    const Quaternion originalRotation = rotation;
 
     const ImVec2 rotatePosition(origin.x + size.x - 76.0f, origin.y + 76.0f);
     const ImVec2 dollyPosition(origin.x + size.x - 58.0f, origin.y + 154.0f);
