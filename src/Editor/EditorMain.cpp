@@ -346,10 +346,12 @@ int main(int argc, char **argv)
                 ui.SetRecentItemsFile(projectDirectory / "recent_maps.txt");
                 if (gameManifestPath.empty())
                 {
+                    ui.SetGameManifestPath({});
                     const fs::path manifest = findGameManifest(candidate.directory);
                     if (!manifest.empty()) ui.SetGameManifestPath(manifest);
-                }
-                if (ui.LoadGameModule()) gameManifestPath = fs::u8path(ui.GetGameManifestPath());
+                } else
+                    ui.SetGameManifestPath(gameManifestPath);
+                ui.LoadGameModule();
                 if (!choiceFile.empty()) EditorDataDiscovery::SaveChoice(choiceFile, candidate.directory);
                 return true;
             });
@@ -478,10 +480,12 @@ int main(int argc, char **argv)
                 ui.SetRecentItemsFile(projectDirectory / "recent_maps.txt");
                 if (gameManifestPath.empty())
                 {
+                    ui.SetGameManifestPath({});
                     const fs::path manifest = findGameManifest(candidate.directory);
                     if (!manifest.empty()) ui.SetGameManifestPath(manifest);
-                }
-                if (ui.LoadGameModule()) gameManifestPath = fs::u8path(ui.GetGameManifestPath());
+                } else
+                    ui.SetGameManifestPath(gameManifestPath);
+                ui.LoadGameModule();
                 if (!choiceFile.empty())
                     EditorDataDiscovery::SaveChoice(choiceFile, candidate.directory);
                 return true;
@@ -562,11 +566,10 @@ int main(int argc, char **argv)
             if (gameSession.IsActive() && gameEngine->GetExports().audio)
             {
                 const bool shouldPauseAudio = !ui.IsGameViewportVisible();
-                if (shouldPauseAudio != gameAudioPaused)
+                if (gameEngine->GetExports().audio->IsPaused() != shouldPauseAudio)
                 {
                     if (shouldPauseAudio) gameEngine->GetExports().audio->Pause();
                     else gameEngine->GetExports().audio->Resume();
-                    gameAudioPaused = shouldPauseAudio;
                 }
             }
 
