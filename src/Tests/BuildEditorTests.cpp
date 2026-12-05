@@ -459,7 +459,7 @@ static void TestUiSmoke()
         assert(ui.GetTitle().find("untitled") != std::string::npos);
         assert(ui.GetTitle().find('*') != std::string::npos); // the edits above made it dirty
 
-        // A click at a projected ceiling point must select the face that is rendered there.
+        // A click on visible map geometry must select the wall reached by the camera ray.
         ui.SetThreeDMode(true);
         ui.SetTool(EditorUi::Tool::Select);
         doc.World().sprites.clear();
@@ -499,7 +499,8 @@ static void TestUiSmoke()
         ImGui::NewFrame();
         ui.Draw();
         assert(doc.Selection().sector == 0);
-        assert(doc.Selection().surface == EditorSelection::Surface::Ceiling);
+        assert(doc.Selection().wall >= 0);
+        assert(doc.Selection().surface == EditorSelection::Surface::None);
         ImGui::Render();
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
 
