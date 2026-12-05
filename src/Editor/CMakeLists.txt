@@ -3,6 +3,7 @@ set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/ThirdParty/imgui)
 if(TARGET BuildEngineImGui)
     add_library(BuildEditorImGui INTERFACE)
     target_link_libraries(BuildEditorImGui INTERFACE BuildEngineImGui)
+    target_include_directories(BuildEditorImGui INTERFACE ${IMGUI_DIR}/backends)
 else()
     add_library(BuildEditorImGui STATIC
         ${IMGUI_DIR}/imgui.cpp
