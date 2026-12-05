@@ -510,6 +510,50 @@ static void TestUiSmoke()
         ImGui::Render();
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
 
+        BuildSprite wallSprite;
+        wallSprite.position = { 0.0, 512.0, 0.0 };
+        wallSprite.sector = 0;
+        wallSprite.texture = 1;
+        wallSprite.flags = 16u;
+        wallSprite.angle = 0;
+        wallSprite.xRepeat = 64;
+        wallSprite.yRepeat = 64;
+        doc.World().sprites.push_back(wallSprite);
+        doc.Selection().Clear();
+
+        const double spriteX = 0.0;
+        const double spriteY = 512.0;
+        const double spriteZ = -384.0;
+        const double spriteRelativeX = (spriteX - pickCamera.position.x) / 1024.0;
+        const double spriteRelativeY = (spriteY - pickCamera.position.y) / 1024.0;
+        const double spriteDepth = cosineYaw * spriteRelativeX + sineYaw * spriteRelativeY;
+        const double spriteRight = -sineYaw * spriteRelativeX + cosineYaw * spriteRelativeY;
+        const double spriteUp = -(spriteZ - pickCamera.position.z) / 16384.0;
+        const double spriteNdcX = spriteRight / (spriteDepth * tanHorizontal);
+        const double spriteNdcY = spriteUp / (spriteDepth * tanVertical) + horizonShift;
+        const ImVec2 spritePickPosition(
+            pickBounds[0] + static_cast<float>((spriteNdcX + 1.0) * 0.5 * pickBounds[2]),
+            pickBounds[1] + static_cast<float>((1.0 - spriteNdcY) * 0.5 * pickBounds[3]));
+        assert(spriteDepth > pickCamera.nearClipPlane);
+        assert(spriteNdcX > -1.0 && spriteNdcX < 1.0);
+        assert(spriteNdcY > -1.0 && spriteNdcY < 1.0);
+        ImGui_ImplNull_NewFrame();
+        ImGui::GetIO().AddMousePosEvent(spritePickPosition.x, spritePickPosition.y);
+        ImGui::GetIO().AddMouseButtonEvent(0, true);
+        ImGui::NewFrame();
+        ui.Draw();
+        assert(doc.Selection().sprites.count(0) == 1);
+        assert(doc.Selection().sector == 0);
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+
+        ImGui_ImplNull_NewFrame();
+        ImGui::GetIO().AddMouseButtonEvent(0, false);
+        ImGui::NewFrame();
+        ui.Draw();
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+
         // The inspector must not have altered the document.
         ExpectSound(doc);
 
