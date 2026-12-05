@@ -2,6 +2,7 @@
 #include "EditorDataDiscovery.h"
 #include "EditorDocument.h"
 #include "EditorUi.h"
+#include "IconsFontAwesome6.h"
 #include "../Engine/Systems/BuildImGuiStyle.h"
 #include "../Engine/Runtime/BuildGameSession.h"
 #include "../Engine/Runtime/BuildGameManifest.h"
@@ -25,6 +26,8 @@
 #include <charconv>
 #include <cstdint>
 #include <cmath>
+#include <cstring>
+#include <limits>
 #include <filesystem>
 #include <iostream>
 #include <memory>
@@ -281,9 +284,11 @@ int main(int argc, char **argv)
 #endif
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
-    ImGui::GetIO().IniFilename = nullptr;
-    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    ImGuiIO &editorIo = ImGui::GetIO();
+    editorIo.IniFilename = nullptr;
+    editorIo.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     BuildSetDarkPastelImGuiStyle();
+
     if (!ImGui_ImplSDL2_InitForOpenGL(window, context))
     {
         std::cerr << "BuildEditor: could not initialize the ImGui SDL2 backend\n";
@@ -324,6 +329,59 @@ int main(int argc, char **argv)
         SDL_Quit();
         return 1;
     }
+    char *basePath = SDL_GetBasePath();
+    const fs::path iconFontPath = basePath
+        ? fs::u8path(basePath) / "Fonts" / "fa-solid-900.ttf" : fs::path{};
+    if (basePath) SDL_free(basePath);
+    std::vector<std::uint8_t> iconFontData;
+    if (iconFontPath.empty() || !engine.GetExports().fileSystem ||
+        !engine.GetExports().fileSystem->ReadFile(iconFontPath, iconFontData) ||
+        iconFontData.empty() ||
+        iconFontData.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+    {
+        std::cerr << "BuildEditor: could not read Fonts/fa-solid-900.ttf\n";
+        engine.Shutdown();
+        ImGui_ImplSDL2_Shutdown();
+        ImGui::DestroyContext();
+        SDL_GL_DeleteContext(context);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+
+    void *ownedIconFontData = ImGui::MemAlloc(iconFontData.size());
+    if (!ownedIconFontData)
+    {
+        std::cerr << "BuildEditor: could not allocate the icon font data\n";
+        engine.Shutdown();
+        ImGui_ImplSDL2_Shutdown();
+        ImGui::DestroyContext();
+        SDL_GL_DeleteContext(context);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+    std::memcpy(ownedIconFontData, iconFontData.data(), iconFontData.size());
+    const ImWchar iconRanges[] = { ICON_MIN_FA, ICON_MAX_FA, 0 };
+    ImFontConfig iconFontConfig;
+    iconFontConfig.MergeMode = true;
+    iconFontConfig.PixelSnapH = true;
+    iconFontConfig.GlyphMinAdvanceX = 16.0f;
+    if (!ImGui::GetIO().Fonts->AddFontFromMemoryTTF(
+            ownedIconFontData, static_cast<int>(iconFontData.size()),
+            16.0f, &iconFontConfig, iconRanges))
+    {
+        ImGui::MemFree(ownedIconFontData);
+        std::cerr << "BuildEditor: could not register the Font Awesome icon font\n";
+        engine.Shutdown();
+        ImGui_ImplSDL2_Shutdown();
+        ImGui::DestroyContext();
+        SDL_GL_DeleteContext(context);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+
     if (!engine.GetExports().renderer || !engine.GetExports().view ||
         !engine.GetExports().debugOverlay)
     {

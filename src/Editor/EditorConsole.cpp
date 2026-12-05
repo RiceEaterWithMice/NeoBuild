@@ -207,10 +207,10 @@ void EditorUi::DrawConsole()
         consoleScrollToBottom_ = true;
         ImGui::SetKeyboardFocusHere(-1);
     }
+    ImGui::PopStyleColor(3);
     ImGui::SameLine();
     if (ImGui::Button("Copy all"))
         ImGui::SetClipboardText(consoleTextBuffer_.data());
-    ImGui::PopStyleColor(3);
 }
 
 void EditorUi::BrowseConsoleHistory(int direction)

@@ -35,7 +35,9 @@ add_library(BuildEditorCore STATIC
     EditorGameFolderPicker.cpp
     EditorThreeDView.cpp
     EditorGizmos.cpp)
+set(BUILD_EDITOR_ICON_FONT_HEADER_DIR ${CMAKE_SOURCE_DIR}/ThirdParty/IconFontCppHeaders)
 target_include_directories(BuildEditorCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
+    ${BUILD_EDITOR_ICON_FONT_HEADER_DIR}
     PRIVATE ${IMVIEWGUIZMO_DIR})
 target_link_libraries(BuildEditorCore PUBLIC BuildEngineRuntime BuildEditorImGui BuildEditorImGuizmo)
 
@@ -64,6 +66,16 @@ if(BUILD_EDITOR_CAN_BUILD_EXE)
         target_link_libraries(BuildEditor PRIVATE ${BUILD_ENGINE_SDL2MAIN_TARGET})
     endif()
     target_link_libraries(BuildEditor PRIVATE BuildEditorCore OpenGL::GL)
+    set(BUILD_EDITOR_ICON_FONT "${CMAKE_SOURCE_DIR}/ThirdParty/FontAwesome/fa-solid-900.ttf")
+    if(NOT EXISTS "${BUILD_EDITOR_ICON_FONT}")
+        message(FATAL_ERROR "The Font Awesome icon font required by BuildEditor was not found")
+    endif()
+    add_custom_command(TARGET BuildEditor POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:BuildEditor>/Fonts"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "${BUILD_EDITOR_ICON_FONT}" "$<TARGET_FILE_DIR:BuildEditor>/Fonts/fa-solid-900.ttf"
+        VERBATIM)
+    install(FILES "${BUILD_EDITOR_ICON_FONT}" DESTINATION Fonts)
     set_source_files_properties(
         ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp
         PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/W0,-w>")

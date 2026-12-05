@@ -1,4 +1,5 @@
 #include "EditorUi.h"
+#include "IconsFontAwesome6.h"
 
 #include <imgui_internal.h>
 
@@ -1432,63 +1433,6 @@ void EditorUi::DrawGameViewport()
     gameViewportFocused_ = false;
     gameViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-    ImGui::BeginChild("GameControls", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
-    ImGui::BeginDisabled(gameActive_ && !gamePaused_);
-    if (ImGui::Button("▶##GamePlay", ImVec2(36.0f, 28.0f)))
-    {
-        if (gameActive_)
-            gamePaused_ = false;
-        else if (LoadGameModule())
-            selectGameTab_ = true;
-    }
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Play");
-
-    ImGui::SameLine();
-    ImGui::BeginDisabled(!gameActive_ || gamePaused_);
-    if (ImGui::Button("Ⅱ##GamePause", ImVec2(36.0f, 28.0f)))
-        gamePaused_ = true;
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Pause");
-
-    ImGui::SameLine();
-    ImGui::BeginDisabled(!gameActive_);
-    if (ImGui::Button("↻##GameRestart", ImVec2(36.0f, 28.0f)))
-    {
-        if (stopGame_) stopGame_();
-        gameActive_ = false;
-        gamePaused_ = false;
-        gameStatus_ = "Restarting game module";
-        if (LoadGameModule()) selectGameTab_ = true;
-    }
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Restart");
-
-    const BuildWorld &world = doc_.World();
-    const bool hasStartPosition = !world.sectors.empty() &&
-        world.camera.sector >= 0 &&
-        static_cast<std::size_t>(world.camera.sector) < world.sectors.size();
-    if (gameActive_ && hasStartPosition && playFromHere_)
-    {
-        ImGui::SameLine();
-        if (ImGui::Button("Play from here"))
-        {
-            std::string error;
-            if (playFromHere_(&error))
-                gameStatus_ = "Playing the edited map";
-            else
-                gameStatus_ = error.empty() ? "Could not start the edited map" : error;
-        }
-    }
-
-    if (!gameStatus_.empty())
-    {
-        ImGui::SameLine();
-        ImGui::TextDisabled("%s", gameStatus_.c_str());
-    }
-    ImGui::Separator();
-    ImGui::EndChild();
-
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     ImVec2 size = ImGui::GetContentRegionAvail();
     size.x = std::max(size.x, 16.0f);
@@ -1498,6 +1442,81 @@ void EditorUi::DrawGameViewport()
     gameViewportHovered_ = ImGui::IsItemHovered();
     gameViewportFocused_ = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
     gameViewportVisible_ = size.x > 16.0f && size.y > 16.0f;
+
+    const ImVec2 ControlSize(40.0f, 36.0f);
+    constexpr float ControlSpacing = 8.0f;
+    const float ControlWidth = ControlSize.x * 3.0f + ControlSpacing * 2.0f;
+    const ImVec2 controlStart(
+        origin.x + (size.x - ControlWidth) * 0.5f,
+        origin.y + (size.y - ControlSize.y) * 0.5f);
+    ImGui::SetCursorScreenPos(controlStart);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.0f);
+    ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(35, 42, 54, 225));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(65, 82, 105, 245));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(82, 112, 145, 255));
+
+    ImGui::BeginDisabled(gameActive_);
+    if (ImGui::Button(ICON_FA_PLAY "##GamePlay", ControlSize))
+    {
+        if (LoadGameModule()) selectGameTab_ = true;
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Play");
+
+    ImGui::SameLine(0.0f, ControlSpacing);
+    ImGui::BeginDisabled(!gameActive_ || gamePaused_);
+    if (ImGui::Button(ICON_FA_STOP "##GameStop", ControlSize))
+        gamePaused_ = true;
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Stop simulation");
+
+    ImGui::SameLine(0.0f, ControlSpacing);
+    ImGui::BeginDisabled(!gameActive_ || !gamePaused_);
+    if (ImGui::Button(ICON_FA_FORWARD "##GameResume", ControlSize))
+        gamePaused_ = false;
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Resume");
+
+    ImGui::PopStyleColor(3);
+    ImGui::PopStyleVar();
+    const ImVec2 controlEnd(controlStart.x + ControlWidth,
+                            controlStart.y + ControlSize.y);
+    if (ImGui::IsMouseHoveringRect(controlStart, controlEnd, true))
+    {
+        gameViewportHovered_ = false;
+        gameViewportFocused_ = false;
+    }
+
+    const BuildWorld &world = doc_.World();
+    const bool hasStartPosition = !world.sectors.empty() &&
+        world.camera.sector >= 0 &&
+        static_cast<std::size_t>(world.camera.sector) < world.sectors.size();
+    if (gameActive_ && hasStartPosition && playFromHere_)
+    {
+        ImGui::SetCursorScreenPos(ImVec2(
+            origin.x + (size.x - 120.0f) * 0.5f,
+            controlStart.y + ControlSize.y + 8.0f));
+        if (ImGui::Button("Play from here", ImVec2(120.0f, 26.0f)))
+        {
+            std::string error;
+            if (!playFromHere_(&error))
+                gameStatus_ = error.empty() ? "Could not start the edited map" : error;
+            else
+                gameStatus_.clear();
+        }
+        if (ImGui::IsItemHovered())
+        {
+            gameViewportHovered_ = false;
+            gameViewportFocused_ = false;
+        }
+    }
+
+    if (!gameStatus_.empty() && gameStatus_ != "Game module loaded")
+    {
+        ImGui::GetWindowDrawList()->AddText(
+            ImVec2(origin.x + 12.0f, origin.y + size.y - ImGui::GetTextLineHeight() - 8.0f),
+            IM_COL32(235, 195, 120, 255), gameStatus_.c_str());
+    }
 
     if (!gameActive_)
     {
