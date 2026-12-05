@@ -526,9 +526,9 @@ int main(int argc, char **argv)
                 const bool gameHasInputFocus = ui.WantsGameInput();
                 if (gameHadInputFocus && !gameHasInputFocus)
                 {
-                    gameSession.ClearInputState();
-                    if (gameSession.GetImports().view)
-                        gameSession.GetImports().view->SetMouseCapture(false);
+                    BuildInputEvent focusLost;
+                    focusLost.type = BuildInputEventType::FocusLost;
+                    gameSession.HandleInput(focusLost);
                 }
                 gameHadInputFocus = gameHasInputFocus;
                 const auto &bounds = ui.GetGameViewportBounds();
@@ -711,9 +711,13 @@ int main(int argc, char **argv)
                 }
             } else if (gameSession.IsActive())
             {
-                gameSession.ClearInputState();
-                if (gameSession.GetImports().view)
-                    gameSession.GetImports().view->SetMouseCapture(false);
+                if (gameHadInputFocus)
+                {
+                    BuildInputEvent focusLost;
+                    focusLost.type = BuildInputEventType::FocusLost;
+                    gameSession.HandleInput(focusLost);
+                } else
+                    gameSession.ClearInputState();
                 gameHadInputFocus = false;
                 lastGameFrameTime = std::chrono::steady_clock::now();
             }
