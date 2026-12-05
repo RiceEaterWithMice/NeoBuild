@@ -7,6 +7,7 @@
 #include "../Engine/Runtime/BuildGameManifest.h"
 #include "../Engine/Platform/BuildPlatform.h"
 #include "../Engine/Audio/BuildAudioBackend.h"
+#include "../Engine/Audio/BuildAudio.h"
 
 #include <imgui.h>
 #include <imgui_impl_opengl3.h>
@@ -39,9 +40,9 @@ static void PrintUsage(const char *executable)
         << "Usage: " << executable << " [options] [map]\n\n"
         << "Options:\n"
         << "  --game <dir>        Game folder with tiles000.art or a GRP archive.\n"
-        << "  --module <json>     Game module manifest to load in the Game tab.\n"
         << "                      Without it the editor reuses the last choice or lets you browse.\n"
         << "                      Set BUILD_GAME_DIR to add a search folder.\n"
+        << "  --module <json>     Game module manifest to load in the Game tab.\n"
         << "  --width <pixels>    Window width (default 1440)\n"
         << "  --height <pixels>   Window height (default 900)\n"
         << "  --frames <count>    Exit after a fixed number of frames\n"
@@ -327,7 +328,7 @@ int main(int argc, char **argv)
             });
 
         ui.SetGameCallbacks(
-            [&gameEngine, &gameSession, window, context, &activeGameDataDirectory](
+            [&gameEngine, &gameSession, &ui, window, context, &activeGameDataDirectory](
                 const fs::path &manifestPath, std::string *error)
             {
                 BuildGameManifest manifestLoader;
@@ -375,6 +376,16 @@ int main(int argc, char **argv)
                         gameEngine.Shutdown();
                         return false;
                     }
+                }
+
+                if (gameEngine.GetExports().audio)
+                {
+                    std::string soundFontMessage;
+                    if (gameEngine.GetExports().audio->Music().EnableDefaultSoundFont(
+                        { contentDirectory.u8string() }, &soundFontMessage))
+                        ui.Post("Music: " + soundFontMessage);
+                    else
+                        ui.Post("Music: silent (" + soundFontMessage + ")");
                 }
 
                 return gameSession.Initialize(gameEngine, modulePath, contentDirectory, error);
@@ -692,6 +703,8 @@ int main(int argc, char **argv)
             } else if (gameSession.IsActive())
             {
                 gameSession.ClearInputState();
+                if (gameSession.GetImports().view)
+                    gameSession.GetImports().view->SetMouseCapture(false);
                 lastGameFrameTime = std::chrono::steady_clock::now();
             }
 
