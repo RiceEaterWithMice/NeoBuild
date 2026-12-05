@@ -639,15 +639,22 @@ static void TestDataDiscovery(const fs::path &temporary)
     fs::create_directories(root / "nested" / "game", ec);
     fs::create_directories(root / "empty", ec);
     fs::create_directories(root / "wronggrp", ec);
+    fs::create_directories(root / "project" / "Data", ec);
 
     WriteBytes(root / "loose" / "TILES000.ART", "x");
     WriteBytes(root / "nested" / "game" / "Game.GRP", GroupWithEntry("tiles000.art"));
     WriteBytes(root / "wronggrp" / "other.grp", GroupWithEntry("e1l1.map"));
     WriteBytes(root / "empty" / "readme.txt", "x");
+    WriteBytes(root / "project" / "Data" / "TILES000.ART", "x");
 
     EditorDataCandidate candidate;
     assert(EditorDataDiscovery::Inspect(root / "loose", candidate));
     assert(candidate.archive.empty());
+    assert(candidate.directory == root / "loose");
+    assert(candidate.dataDirectory == root / "loose");
+    assert(EditorDataDiscovery::Inspect(root / "project", candidate));
+    assert(candidate.directory == root / "project");
+    assert(candidate.dataDirectory == root / "project" / "Data");
     assert(EditorDataDiscovery::Inspect(root / "nested" / "game", candidate));
     assert(candidate.archive.filename() == "Game.GRP");
     assert(candidate.label == "Game.GRP");
@@ -658,8 +665,10 @@ static void TestDataDiscovery(const fs::path &temporary)
     // The same folder reached through two roots is reported once, and the
     // depth limit keeps the nested game folder out of a depth-1 scan.
     const auto found = EditorDataDiscovery::Scan({root, root / "loose", root / "does-not-exist"}, 2);
-    assert(found.size() == 2);
-    assert(EditorDataDiscovery::Scan({root}, 1).size() == 1);
+    assert(found.size() == 3);
+    assert(std::count_if(found.begin(), found.end(), [&](const EditorDataCandidate &entry)
+        { return entry.directory == root / "project"; }) == 1);
+    assert(EditorDataDiscovery::Scan({root}, 1).size() == 2);
 
 #if defined(_WIN32)
     _putenv_s("BUILD_GAME_DIR", root.string().c_str());
