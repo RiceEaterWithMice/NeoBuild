@@ -415,9 +415,31 @@ static void TestUiSmoke()
             ui.SetTool(tools[frame % 4]);
             ImGui_ImplNull_NewFrame();
             ImGui::NewFrame();
+            BuildVector3 cameraBeforeZoom;
+            if (frame == 1)
+            {
+                const std::array<float, 4> &bounds = ui.GetThreeDViewportBounds();
+                ImGuiIO &io = ImGui::GetIO();
+                io.MousePos = ImVec2(bounds[0] + bounds[2] * 0.5f,
+                    bounds[1] + bounds[3] * 0.5f);
+                io.MouseWheel = 1.0f;
+                cameraBeforeZoom = ui.GetThreeDCamera().position;
+            }
             ui.Draw();
             if (frame == 0)
                 assert(ui.GetThreeDCamera().horizon < 50);
+            if (frame == 1)
+            {
+                const BuildVector3 &cameraAfterZoom = ui.GetThreeDCamera().position;
+                const double horizontalMovement = std::hypot(
+                    cameraAfterZoom.x - cameraBeforeZoom.x,
+                    cameraAfterZoom.y - cameraBeforeZoom.y);
+                const double verticalMovement = std::fabs(
+                    cameraAfterZoom.z - cameraBeforeZoom.z);
+                assert(horizontalMovement > 0.0);
+                assert(verticalMovement > horizontalMovement);
+                ImGui::GetIO().MouseWheel = 0.0f;
+            }
             ImGui::Render();
             ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
         }
