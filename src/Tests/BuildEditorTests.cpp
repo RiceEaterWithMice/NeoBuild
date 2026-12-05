@@ -372,7 +372,6 @@ static void TestUiSmoke(const fs::path &temporary)
         EditorUi ui(doc);
         assert((ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_DockingEnable) != 0);
         ui.SetConsole(engine.GetExports().console);
-        ui.SetGameManifestPath(temporary / "game.json");
         const fs::path recentItemsFile = temporary / "build_editor_recent" / "recent_maps.txt";
         ui.SetRecentItemsFile(recentItemsFile);
         ui.RememberRecentItem(temporary / "first.map");
@@ -595,6 +594,16 @@ static void TestUiSmoke(const fs::path &temporary)
 
         // The inspector must not have altered the document.
         ExpectSound(doc);
+
+        ui.SetGameManifestPath(temporary / "game.json");
+        ImGui_ImplNull_NewFrame();
+        ImGui::NewFrame();
+        ui.Draw();
+        assert(ui.IsGameViewportVisible());
+        const auto &gameBounds = ui.GetGameViewportBounds();
+        assert(gameBounds[2] > 16.0f && gameBounds[3] > 16.0f);
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
 
         ui.ClearTextures();
         assert(releases == 1);
