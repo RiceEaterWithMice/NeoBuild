@@ -354,37 +354,11 @@ bool BuildOpenGLRenderer::Initialize(const BuildEngineImports &imports)
     }
     viewport_ = imports.world->viewport;
     resourceRevision_ = imports.world->resourceRevision;
-    if (imports.console)
-    {
-        const bool registered = imports.console->RegisterCommand(
-            "editor_render_stats", "Capture fresh 3D editor render diagnostics",
-            [this](const BuildConsole::Arguments &arguments)
-            {
-                if (!imports_ || !imports_->console) return;
-                if (!arguments.empty())
-                {
-                    imports_->console->AddLog(BuildConsoleSeverity::Error,
-                        "Usage: editor_render_stats");
-                    return;
-                }
-                editorDiagnosticRequested_ = true;
-                imports_->console->AddLog(
-                    "3D editor diagnostics will be captured after the next viewport render");
-            });
-        if (!registered)
-            imports.console->AddLog(BuildConsoleSeverity::Warning,
-                "Could not register the editor_render_stats console command");
-    }
     return true;
 }
 
 void BuildOpenGLRenderer::Shutdown() noexcept
 {
-    if (imports_ && imports_->console)
-        imports_->console->UnregisterCommand("editor_render_stats");
-    editorDiagnosticRequested_ = false;
-    editorDiagnosticPending_ = false;
-
     // GL resources must be released while the host context is current. If the
     // caller shuts down after destroying the context, there is no safe GL call.
     // The host should call Shutdown() before releasing its context.
@@ -574,7 +548,6 @@ void BuildOpenGLRenderer::DrawWallSpan(
     const bool textured = tileIndex < BuildMaxTiles &&
         BindTile(tileIndex, paletteIndex, shade);
     if (!textured && !editorRendering_) return;
-    if (editorRendering_) ++editorWallSpansSubmitted_;
 
     const BuildTile *tile = textured && imports_ && imports_->assets
         ? imports_->assets->GetTile(tileIndex) : nullptr;
@@ -838,7 +811,6 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
     if (sector.wallCount < 3 ||
         static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount > world.walls.size())
         return;
-    if (editorRendering_) ++editorSurfacesVisited_;
 
     const std::uint16_t surfaceFlags = ceiling ? sector.ceilingFlags : sector.floorFlags;
     if ((surfaceFlags & 1u) != 0 && !editorRendering_) return;
@@ -846,7 +818,6 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
     const std::vector<std::vector<BuildGLPoint2>> contours =
         BuildGLCollectSectorContours(world, sector);
     if (contours.empty()) return;
-    if (editorRendering_) editorContoursFound_ += contours.size();
 
     const std::int16_t texture = ceiling ? sector.ceilingTexture : sector.floorTexture;
     const std::uint8_t palette = ceiling ? sector.ceilingPalette : sector.floorPalette;
@@ -958,7 +929,6 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
                 gluTessEndContour(tessellator);
             }
             gluTessEndPolygon(tessellator);
-            if (editorRendering_) editorMeshVerticesSubmitted_ += context.submittedVertices;
             gluDeleteTess(tessellator);
             drawEditorOutline();
             return;
@@ -981,7 +951,6 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
         drawEditorOutline();
         return;
     }
-    if (editorRendering_) editorMeshVerticesSubmitted_ += triangles.size() * 3u;
 
     gl_->Begin(GL_TRIANGLES);
     for (const auto &triangle : triangles)
@@ -1743,7 +1712,6 @@ bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera
     for (std::size_t sectorIndex = 0; sectorIndex < world.sectors.size(); ++sectorIndex)
     {
         if (sectorIndex >= states.size() || !states[sectorIndex].visible) continue;
-        if (allSectorsVisible) ++editorSectorsVisited_;
         const auto &clips = imports_->portalVisibility->GetScissorRectangles(sectorIndex);
         for (const BuildPortalScissor &clip : clips)
         {
@@ -2034,27 +2002,8 @@ bool BuildOpenGLRenderer::RenderEditorWorld(const BuildWorld &world)
     if (!frameActive_ || !imports_ || !imports_->geometry || !imports_->portalVisibility)
         return false;
 
-    const bool firstRenderForMap = editorDiagnosticMapName_ != world.mapName;
-    if (imports_->console && (firstRenderForMap || editorDiagnosticRequested_))
-    {
-        editorDiagnosticPending_ = true;
-        editorDiagnosticPendingMapName_ = world.mapName;
-        editorDiagnosticRequested_ = false;
-    }
-
-    // The editor shows map geometry even when a surface has no usable texture.
-    if (editorDiagnosticPending_)
-    {
-        gl_->ResetDrawStatistics();
-        gl_->SetDrawStatisticsEnabled(true);
-    }
     const bool previousEditorState = editorRendering_;
     editorRendering_ = true;
-    editorSectorsVisited_ = 0;
-    editorSurfacesVisited_ = 0;
-    editorContoursFound_ = 0;
-    editorMeshVerticesSubmitted_ = 0;
-    editorWallSpansSubmitted_ = 0;
     const bool rendered = RenderScene(world, world.camera, true, -1, true);
     editorRendering_ = previousEditorState;
     return rendered;
@@ -2284,100 +2233,6 @@ bool BuildOpenGLRenderer::EndFrame()
     if (!frameActive_) return false;
     gl_->Disable(GL_SCISSOR_TEST);
     gl_->Flush();
-    gl_->SetDrawStatisticsEnabled(false);
-
-    if (editorDiagnosticPending_ && imports_ && imports_->console)
-    {
-        const BuildGLCore::DrawStatistics &statistics = gl_->GetDrawStatistics();
-        const std::uint64_t pixelCount = static_cast<std::uint64_t>(viewport_.width) *
-            viewport_.height;
-        std::vector<std::uint8_t> colorPixels(static_cast<std::size_t>(pixelCount) * 4u);
-        std::vector<float> depthPixels(static_cast<std::size_t>(pixelCount));
-        gl_->PixelStorei(GL_PACK_ALIGNMENT, 1);
-        gl_->ReadPixels(viewportOffsetX_, viewportOffsetY_,
-            static_cast<GLsizei>(viewport_.width), static_cast<GLsizei>(viewport_.height),
-            GL_RGBA, GL_UNSIGNED_BYTE, colorPixels.data());
-        gl_->ReadPixels(viewportOffsetX_, viewportOffsetY_,
-            static_cast<GLsizei>(viewport_.width), static_cast<GLsizei>(viewport_.height),
-            GL_DEPTH_COMPONENT, GL_FLOAT, depthPixels.data());
-
-        std::uint64_t coloredPixels = 0;
-        std::uint64_t depthPixelsWritten = 0;
-        std::int32_t colorMinimumX = static_cast<std::int32_t>(viewport_.width);
-        std::int32_t colorMinimumY = static_cast<std::int32_t>(viewport_.height);
-        std::int32_t colorMaximumX = -1;
-        std::int32_t colorMaximumY = -1;
-        std::int32_t depthMinimumX = static_cast<std::int32_t>(viewport_.width);
-        std::int32_t depthMinimumY = static_cast<std::int32_t>(viewport_.height);
-        std::int32_t depthMaximumX = -1;
-        std::int32_t depthMaximumY = -1;
-        float minimumWrittenDepth = 1.0f;
-        float maximumWrittenDepth = 0.0f;
-        for (std::size_t pixel = 0; pixel < depthPixels.size(); ++pixel)
-        {
-            const std::int32_t x = static_cast<std::int32_t>(pixel % viewport_.width);
-            const std::int32_t y = static_cast<std::int32_t>(pixel / viewport_.width);
-            const std::size_t color = pixel * 4u;
-            if (colorPixels[color] > 4 || colorPixels[color + 1u] > 4 ||
-                colorPixels[color + 2u] > 4)
-            {
-                ++coloredPixels;
-                colorMinimumX = std::min(colorMinimumX, x);
-                colorMinimumY = std::min(colorMinimumY, y);
-                colorMaximumX = std::max(colorMaximumX, x);
-                colorMaximumY = std::max(colorMaximumY, y);
-            }
-            if (depthPixels[pixel] >= 0.0f && depthPixels[pixel] < 0.999999f)
-            {
-                ++depthPixelsWritten;
-                depthMinimumX = std::min(depthMinimumX, x);
-                depthMinimumY = std::min(depthMinimumY, y);
-                depthMaximumX = std::max(depthMaximumX, x);
-                depthMaximumY = std::max(depthMaximumY, y);
-                minimumWrittenDepth = std::min(minimumWrittenDepth, depthPixels[pixel]);
-                maximumWrittenDepth = std::max(maximumWrittenDepth, depthPixels[pixel]);
-            }
-        }
-
-        const GLenum readbackError = gl_->GetError();
-        const std::string summary = "3D editor render [" + editorDiagnosticPendingMapName_ +
-            "]: sectors " + std::to_string(editorSectorsVisited_) +
-            ", surfaces " + std::to_string(editorSurfacesVisited_) +
-            ", contours " + std::to_string(editorContoursFound_) +
-            ", mesh vertices " + std::to_string(editorMeshVerticesSubmitted_) +
-            ", wall spans " + std::to_string(editorWallSpansSubmitted_) +
-            ", clip vertices " + std::to_string(statistics.verticesInsideClip) + "/" +
-            std::to_string(statistics.submittedVertices) +
-            ", draw calls " + std::to_string(statistics.drawCalls) +
-            ", GPU vertices " + std::to_string(statistics.drawnVertices) +
-            ", colored pixels " + std::to_string(coloredPixels) + "/" +
-            std::to_string(pixelCount) +
-            ", depth pixels " + std::to_string(depthPixelsWritten) + "/" +
-            std::to_string(pixelCount) +
-            ", color bounds " + std::to_string(colorMinimumX) + "," +
-            std::to_string(colorMinimumY) + ".." + std::to_string(colorMaximumX) + "," +
-            std::to_string(colorMaximumY) +
-            ", depth bounds " + std::to_string(depthMinimumX) + "," +
-            std::to_string(depthMinimumY) + ".." + std::to_string(depthMaximumX) + "," +
-            std::to_string(depthMaximumY) +
-            ", depth range " + std::to_string(minimumWrittenDepth) + ".." +
-            std::to_string(maximumWrittenDepth) +
-            ", readback " + (readbackError == GL_NO_ERROR ? std::string("ok") : std::string("GL error")) +
-            ", viewport " + std::to_string(viewport_.width) + "x" +
-            std::to_string(viewport_.height) +
-            ", camera " + std::to_string(static_cast<std::int32_t>(activeCamera_.position.x)) + "," +
-            std::to_string(static_cast<std::int32_t>(activeCamera_.position.y)) + "," +
-            std::to_string(static_cast<std::int32_t>(activeCamera_.position.z)) +
-            ", angle " + std::to_string(activeCamera_.angle) +
-            ", horizon " + std::to_string(activeCamera_.horizon);
-        const bool noGeometry = statistics.drawnVertices == 0 ||
-            statistics.verticesInsideClip == 0 || depthPixelsWritten == 0;
-        imports_->console->AddLog(noGeometry ? BuildConsoleSeverity::Error : BuildConsoleSeverity::Info,
-            summary);
-        editorDiagnosticMapName_ = editorDiagnosticPendingMapName_;
-        editorDiagnosticPendingMapName_.clear();
-        editorDiagnosticPending_ = false;
-    }
 
     frameActive_ = false;
     return gl_->GetError() == GL_NO_ERROR;
