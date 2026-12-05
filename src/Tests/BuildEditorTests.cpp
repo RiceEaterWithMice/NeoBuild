@@ -419,9 +419,9 @@ static void TestUiSmoke()
             {
                 const std::array<float, 4> &bounds = ui.GetThreeDViewportBounds();
                 ImGuiIO &io = ImGui::GetIO();
-                io.MousePos = ImVec2(bounds[0] + bounds[2] * 0.5f,
+                io.AddMousePosEvent(bounds[0] + bounds[2] * 0.5f,
                     bounds[1] + bounds[3] * 0.5f);
-                io.MouseWheel = 1.0f;
+                io.AddMouseWheelEvent(0.0f, 1.0f);
                 cameraBeforeZoom = ui.GetThreeDCamera().position;
             }
             ImGui::NewFrame();
@@ -439,7 +439,6 @@ static void TestUiSmoke()
                     cameraAfterZoom.z - cameraBeforeZoom.z);
                 assert(horizontalMovement > 0.0);
                 assert(verticalMovement > horizontalMovement);
-                ImGui::GetIO().MouseWheel = 0.0f;
             }
             ImGui::Render();
             ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
