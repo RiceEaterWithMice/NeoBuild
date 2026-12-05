@@ -181,8 +181,7 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
             target_compile_options(BuildEngineImGui PRIVATE -w)
         endif()
         set_target_properties(BuildEngineImGui PROPERTIES
-            POSITION_INDEPENDENT_CODE ON
-            WINDOWS_EXPORT_ALL_SYMBOLS ON)
+            POSITION_INDEPENDENT_CODE ON)
         if(WIN32)
             target_compile_definitions(BuildEngineImGui
                 PRIVATE IMGUI_API=__declspec(dllexport)
