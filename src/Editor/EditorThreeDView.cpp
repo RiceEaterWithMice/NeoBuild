@@ -701,7 +701,7 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
         ? (cosineYaw * (hit.position.x - editorCamera3D_.position.x) +
            sineYaw * (hit.position.y - editorCamera3D_.position.y)) / 1024.0
         : std::numeric_limits<double>::max();
-    if (spriteIndex >= 0 && spriteDepth < hitDepth)
+    if (spriteIndex >= 0 && spriteDepth <= hitDepth + 0.01)
     {
         selection.sprites.insert(spriteIndex);
         selection.wall = -1;
