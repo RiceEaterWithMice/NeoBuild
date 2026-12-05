@@ -1,4 +1,5 @@
 #include "EditorDataDiscovery.h"
+#include "../Engine/Platform/BuildPlatform.h"
 
 #include <algorithm>
 #include <array>
@@ -135,8 +136,8 @@ std::vector<fs::path> EditorDataDiscovery::DefaultRoots(const fs::path &executab
 {
     std::vector<fs::path> roots;
     std::error_code ec;
-    if (const char *configured = std::getenv("BUILD_GAME_DIR"); configured && *configured)
-        roots.push_back(fs::u8path(configured));
+    const std::string configured = BuildPlatform::GetEnvironmentVariable("BUILD_GAME_DIR");
+    if (!configured.empty()) roots.push_back(fs::u8path(configured));
     roots.push_back(fs::current_path(ec));
     const fs::path exeDirectory = fs::absolute(executable, ec).parent_path();
     if (!exeDirectory.empty())
@@ -148,8 +149,8 @@ std::vector<fs::path> EditorDataDiscovery::DefaultRoots(const fs::path &executab
 
     const auto addFromEnvironment = [&roots](const char *variable, const char *suffix)
     {
-        if (const char *value = std::getenv(variable); value && *value)
-            roots.push_back(fs::u8path(value) / suffix);
+        const std::string value = BuildPlatform::GetEnvironmentVariable(variable);
+        if (!value.empty()) roots.push_back(fs::u8path(value) / suffix);
     };
     addFromEnvironment("HOME", ".steam/steam/steamapps/common");
     addFromEnvironment("HOME", ".local/share/Steam/steamapps/common");

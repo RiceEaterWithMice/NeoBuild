@@ -1,5 +1,7 @@
 #include "BuildPlatform.h"
 
+#include <cstdlib>
+
 #if defined(BUILD_ENGINE_HAS_SDL2)
     #define SDL_MAIN_HANDLED
     #include <SDL.h>
@@ -159,6 +161,29 @@ const char *BuildPlatform::GetOperatingSystemName() noexcept
 std::uint32_t BuildPlatform::GetPointerWidth() noexcept
 {
     return static_cast<std::uint32_t>(sizeof(void *) * 8u);
+}
+
+std::string BuildPlatform::GetEnvironmentVariable(const char *name)
+{
+    if (!name || !*name) return {};
+
+#if defined(_MSC_VER)
+    char *value = nullptr;
+    std::size_t valueSize = 0;
+    if (_dupenv_s(&value, &valueSize, name) != 0 || !value)
+    {
+        std::free(value);
+        return {};
+    }
+
+    const std::size_t valueLength = valueSize > 0 ? valueSize - 1 : 0;
+    std::string result(value, valueLength);
+    std::free(value);
+    return result;
+#else
+    const char *value = std::getenv(name);
+    return value ? value : std::string{};
+#endif
 }
 
 BuildPlatform::~BuildPlatform()

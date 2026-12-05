@@ -1,4 +1,5 @@
 #include "EditorUi.h"
+#include "../Engine/Platform/BuildPlatform.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -70,11 +71,15 @@ void EditorUi::DrawGameFolderPicker()
     ImGui::SameLine();
     if (ImGui::Button("Home"))
     {
-        if (const char *home = std::getenv("HOME"))
+        const std::string home = BuildPlatform::GetEnvironmentVariable("HOME");
+        if (!home.empty())
             dialogDirectory_ = fs::u8path(home);
 #if defined(_WIN32)
-        else if (const char *profile = std::getenv("USERPROFILE"))
-            dialogDirectory_ = fs::u8path(profile);
+        else
+        {
+            const std::string profile = BuildPlatform::GetEnvironmentVariable("USERPROFILE");
+            if (!profile.empty()) dialogDirectory_ = fs::u8path(profile);
+        }
 #endif
         updatePath();
     }

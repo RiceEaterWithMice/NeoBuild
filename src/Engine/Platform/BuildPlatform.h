@@ -80,6 +80,7 @@ public:
     static const char *GetArchitectureName() noexcept;
     static const char *GetOperatingSystemName() noexcept;
     static std::uint32_t GetPointerWidth() noexcept;
+    static std::string GetEnvironmentVariable(const char *name);
 
 private:
     std::filesystem::path basePath_;

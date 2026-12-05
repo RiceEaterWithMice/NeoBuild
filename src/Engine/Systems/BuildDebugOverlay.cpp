@@ -71,8 +71,13 @@ static ImFont *BuildLoadRobotoFont(const BuildEngineImports &imports)
         fontData.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
         return nullptr;
 
+    void *ownedFontData = ImGui::MemAlloc(fontData.size());
+    if (!ownedFontData) return nullptr;
+    std::memcpy(ownedFontData, fontData.data(), fontData.size());
+
+    // The font atlas owns this buffer and releases it with the ImGui context.
     return ImSlug::AddFontFromMemoryTTF(
-        fontData.data(), static_cast<int>(fontData.size()), 16.0f);
+        ownedFontData, static_cast<int>(fontData.size()), 16.0f);
 }
 
 static ImGuiKey BuildImGuiKey(BuildKey key) noexcept
@@ -713,13 +718,12 @@ void BuildDebugOverlay::CompleteInput()
 
     if (matches.size() == 1)
     {
-        std::strncpy(commandBuffer_.data(), matches.front().name.c_str(), commandBuffer_.size() - 1);
-        const std::size_t length = std::strlen(commandBuffer_.data());
-        if (length + 1 < commandBuffer_.size())
-        {
-            commandBuffer_[length] = ' ';
-            commandBuffer_[length + 1] = '\0';
-        }
+        commandBuffer_.fill('\0');
+        const std::string &commandName = matches.front().name;
+        const std::size_t copyLength = std::min(commandName.size(), commandBuffer_.size() - 1);
+        std::copy_n(commandName.data(), copyLength, commandBuffer_.data());
+        if (copyLength + 1 < commandBuffer_.size())
+            commandBuffer_[copyLength] = ' ';
     }
     else if (matches.size() > 1)
     {
