@@ -571,6 +571,7 @@ static void TestUiSmoke(const fs::path &temporary)
             spriteHorizonShift;
         const ImVec2 spritePickPosition(
             pickBounds[0] + static_cast<float>((spriteNdcX + 1.0) * 0.5 * pickBounds[2]),
+            pickBounds[1] + static_cast<float>((1.0 - spriteNdcY) * 0.5 * pickBounds[3]));
         assert(spriteDepth > spritePickCamera.nearClipPlane);
         assert(spriteNdcX > -1.0 && spriteNdcX < 1.0);
         assert(spriteNdcY > -1.0 && spriteNdcY < 1.0);
