@@ -224,6 +224,7 @@ private:
     bool threeDMode_ = false;
     bool threeDViewInitialized_ = false;
     BuildCamera editorCamera3D_{};
+    bool cameraClipSettingsLoaded_ = false;
     double threeDGridZ_ = 0.0;
     double threeDGridMinimumX_ = 0.0;
     double threeDGridMaximumX_ = 0.0;
