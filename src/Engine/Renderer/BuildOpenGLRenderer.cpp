@@ -354,6 +354,27 @@ bool BuildOpenGLRenderer::Initialize(const BuildEngineImports &imports)
     }
     viewport_ = imports.world->viewport;
     resourceRevision_ = imports.world->resourceRevision;
+    if (imports.console)
+    {
+        const bool registered = imports.console->RegisterCommand(
+            "editor_render_stats", "Capture fresh 3D editor render diagnostics",
+            [this](const BuildConsole::Arguments &arguments)
+            {
+                if (!imports_ || !imports_->console) return;
+                if (!arguments.empty())
+                {
+                    imports_->console->AddLog(BuildConsoleSeverity::Error,
+                        "Usage: editor_render_stats");
+                    return;
+                }
+                editorDiagnosticRequested_ = true;
+                imports_->console->AddLog(
+                    "3D editor diagnostics will be captured after the next viewport render");
+            });
+        if (!registered)
+            imports.console->AddLog(BuildConsoleSeverity::Warning,
+                "Could not register the editor_render_stats console command");
+    }
     return true;
 }
 
