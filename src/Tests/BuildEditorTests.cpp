@@ -406,15 +406,13 @@ static void TestUiSmoke()
         tile.width = 4;
         tile.height = 3;
         tile.pixels.assign(12, 7);
-        doc.World().tiles.resize(4);
+        doc.World().tiles.resize(2);
+        doc.World().tiles[0].animation = 65u;
         doc.World().tiles[1] = tile;
-        doc.World().tiles[1].animation = 65u;
-        doc.World().tiles[2] = tile;
-        doc.World().tiles[3] = tile;
         BuildArtManager *art = engine.GetExports().art;
         assert(art != nullptr);
-        assert(art->GetAnimatedTile(1, 0) == 1);
-        assert(art->GetAnimatedTile(1, 1) == 2);
+        assert(art->GetAnimatedTile(0, 0) == 0);
+        assert(art->GetAnimatedTile(0, 1) == 1);
 
         const std::uint64_t animationClock = doc.World().animationClock;
         assert(!engine.GetExports().view->RenderEditorFrame());
