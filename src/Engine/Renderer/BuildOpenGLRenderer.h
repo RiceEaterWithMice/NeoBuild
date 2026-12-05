@@ -97,14 +97,5 @@ private:
     std::int32_t activeMirrorWall_ = -1;
     bool reflectedView_ = false;
     bool editorRendering_ = false;
-    std::uint64_t editorSectorsVisited_ = 0;
-    std::uint64_t editorSurfacesVisited_ = 0;
-    std::uint64_t editorContoursFound_ = 0;
-    std::uint64_t editorMeshVerticesSubmitted_ = 0;
-    std::uint64_t editorWallSpansSubmitted_ = 0;
-    std::string editorDiagnosticMapName_;
-    std::string editorDiagnosticPendingMapName_;
-    bool editorDiagnosticRequested_ = false;
-    bool editorDiagnosticPending_ = false;
     bool frameActive_ = false;
 };
