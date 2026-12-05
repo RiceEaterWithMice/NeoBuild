@@ -7,7 +7,8 @@ This document stores durable NeoBuild decisions and working preferences. It is n
 - NeoBuild uses a standalone BuildEngine host and separately loaded game modules. The host owns the process, native window/context, OS event pump, input translation, frame timing and presentation.
 - BuildEngineRuntime owns reusable engine services. Game modules receive services through the versioned BuildGame SDK and the BuildGame_GetAPI entry point.
 - BuildGameSession owns the loaded game module and exposes input, update, viewport and render steps without owning the host loop or presentation. BuildPlatform can attach a borrowed host window/context for embedded rendering; the host remains responsible for its lifetime.
-- The editor's main workspace keeps Map and Game as real tabs in the same docked pane. Do not create a separate floating Game ImGui window.
+- The editor's main workspace docks `Map view` and `Game` as separate windows in the same dock node, making them sibling tabs in one pane. Map view is docked first and selected by default. Do not create a separate floating Game window or a second nested tab bar.
+- Project-local `editor.settings` stores editor viewport, camera, grid and autosave preferences. Autosave writes a separate map copy and must not clear the document's dirty state or replace its working path.
 - The editor selects a game project root, not only its `Data/` directory. Discover loose/GRP assets in the root or `Data/`, load `game.json` from the root, and resolve the game module relative to that manifest.
 - Project-local editor settings (`imgui.ini`, `editor.settings` and recent maps) belong under the selected game root and should use `BuildFileSystem`; only the last-project preference belongs in the user preference directory.
 - Switching away from the Game workspace tab or stopping its simulation pauses the embedded game audio, including music; audio resumes only when the Game tab is visible and simulation is resumed.
