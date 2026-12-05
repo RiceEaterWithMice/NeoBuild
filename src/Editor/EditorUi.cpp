@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <fstream>
 #include <cstdlib>
 #include <system_error>
 
@@ -18,6 +20,19 @@ static constexpr int TileThumbnailSize = 64;
 static ImU32 Color(int r, int g, int b, int a = 255)
 {
     return IM_COL32(r, g, b, a);
+}
+
+static void DrawOutlinedText(ImDrawList *drawList, ImVec2 position, ImU32 color, const char *text)
+{
+    const ImU32 outline = IM_COL32(0, 0, 0, 235);
+    static constexpr ImVec2 offsets[] = {
+        ImVec2(-1.0f, -1.0f), ImVec2(0.0f, -1.0f), ImVec2(1.0f, -1.0f),
+        ImVec2(-1.0f, 0.0f), ImVec2(1.0f, 0.0f),
+        ImVec2(-1.0f, 1.0f), ImVec2(0.0f, 1.0f), ImVec2(1.0f, 1.0f)
+    };
+    for (const ImVec2 &offset : offsets)
+        drawList->AddText(ImVec2(position.x + offset.x, position.y + offset.y), outline, text);
+    drawList->AddText(position, color, text);
 }
 
 static bool FlagBox(const char *label, std::uint16_t &flags, std::uint16_t bit)
@@ -63,6 +78,64 @@ void EditorUi::SetStartDirectory(const fs::path &directory)
 {
     std::error_code ec;
     if (fs::is_directory(directory, ec)) dialogDirectory_ = directory;
+}
+
+void EditorUi::SetRecentItemsFile(const fs::path &file)
+{
+    recentItemsFile_ = file;
+    LoadRecentItems();
+}
+
+void EditorUi::RememberRecentItem(const fs::path &path)
+{
+    AddRecentItem(path);
+}
+
+void EditorUi::LoadRecentItems()
+{
+    recentItems_.clear();
+    if (recentItemsFile_.empty()) return;
+
+    std::ifstream stream(recentItemsFile_);
+    std::string line;
+    while (std::getline(stream, line) && recentItems_.size() < 12)
+    {
+        if (line.empty()) continue;
+        const fs::path path = fs::u8path(line).lexically_normal();
+        if (std::find(recentItems_.begin(), recentItems_.end(), path) == recentItems_.end())
+            recentItems_.push_back(path);
+    }
+}
+
+void EditorUi::SaveRecentItems() const
+{
+    if (recentItemsFile_.empty()) return;
+    std::error_code ec;
+    fs::create_directories(recentItemsFile_.parent_path(), ec);
+    std::ofstream stream(recentItemsFile_, std::ios::trunc);
+    if (!stream) return;
+    for (const fs::path &path : recentItems_)
+        stream << path.u8string() << '\n';
+}
+
+void EditorUi::AddRecentItem(const fs::path &path)
+{
+    if (path.empty()) return;
+    std::error_code ec;
+    fs::path absolute = fs::absolute(path, ec);
+    if (ec) absolute = path;
+    absolute = absolute.lexically_normal();
+    recentItems_.erase(std::remove(recentItems_.begin(), recentItems_.end(), absolute),
+                       recentItems_.end());
+    recentItems_.insert(recentItems_.begin(), absolute);
+    if (recentItems_.size() > 12) recentItems_.resize(12);
+    SaveRecentItems();
+}
+
+void EditorUi::OpenRecentItem(const fs::path &path)
+{
+    pendingOpenPath_ = path;
+    RequestAction(Pending::OpenRecent);
 }
 
 void EditorUi::Post(const std::string &message)
@@ -125,8 +198,11 @@ void EditorUi::DoSave()
 void EditorUi::DoSaveAs(const fs::path &path)
 {
     std::string error;
-    if (doc_.Save(path, &error)) Post("Saved " + path.string());
-    else Post("Save failed: " + error);
+    if (doc_.Save(path, &error))
+    {
+        Post("Saved " + path.string());
+        AddRecentItem(path);
+    } else Post("Save failed: " + error);
     UpdateTitle();
 }
 
@@ -144,6 +220,7 @@ void EditorUi::DoOpen(const fs::path &path)
         playerAngle_ = camera.angle;
         fitRequested_ = true;
         Post("Opened " + path.string());
+        AddRecentItem(path);
         const std::vector<std::string> problems = doc_.Validate();
         if (!problems.empty())
         {
@@ -170,6 +247,13 @@ void EditorUi::RunPending(Pending action)
         dialogMode_ = DialogMode::Open;
         openDialogPopup_ = true;
         break;
+    case Pending::OpenRecent:
+    {
+        const fs::path path = pendingOpenPath_;
+        pendingOpenPath_.clear();
+        DoOpen(path);
+        break;
+    }
     case Pending::Quit:
         quitConfirmed_ = true;
         break;
@@ -252,6 +336,7 @@ void EditorUi::Draw()
     DrawViewport();
     if (showInspector_) DrawInspector();
     if (showTiles_) DrawTileBrowser();
+    if (showActorsWindow_) DrawActorsWindow();
     if (showOutput_) DrawMessages();
     DrawDialogs();
     UpdateTitle();
@@ -314,6 +399,25 @@ void EditorUi::DrawMenuBar()
             dialogName_ = doc_.GetPath().empty() ? std::string("newmap.map") : doc_.GetPath().filename().string();
             openDialogPopup_ = true;
         }
+        if (ImGui::BeginMenu("Recent items", !recentItems_.empty()))
+        {
+            for (std::size_t index = 0; index < recentItems_.size(); ++index)
+            {
+                ImGui::PushID(static_cast<int>(index));
+                const std::string label = recentItems_[index].filename().string();
+                if (ImGui::MenuItem(label.c_str())) OpenRecentItem(recentItems_[index]);
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("%s", recentItems_[index].string().c_str());
+                ImGui::PopID();
+            }
+            ImGui::Separator();
+            if (ImGui::MenuItem("Clear recent items"))
+            {
+                recentItems_.clear();
+                SaveRecentItems();
+            }
+            ImGui::EndMenu();
+        }
         ImGui::Separator();
         if (ImGui::MenuItem("Game folder...", nullptr, false, static_cast<bool>(dataScanner_)))
             PromptForData(dataScanner_());
@@ -362,6 +466,7 @@ void EditorUi::DrawMenuBar()
         ImGui::MenuItem("Grid", "G", &showGrid_);
         ImGui::MenuItem("Snap to grid", nullptr, &snap_);
         ImGui::MenuItem("Sprites", nullptr, &showSprites_);
+        ImGui::MenuItem("Simulate world", nullptr, &simulateWorld_);
         ImGui::Separator();
         if (ImGui::MenuItem("2D mode", "5", !threeDMode_)) SetThreeDMode(false);
         if (ImGui::MenuItem("3D mode", "5", threeDMode_)) SetThreeDMode(true);
@@ -387,6 +492,12 @@ void EditorUi::DrawMenuBar()
     }
     if (ImGui::BeginMenu("Map"))
     {
+        if (ImGui::MenuItem("View actors"))
+        {
+            selectedActorSprite_ = doc_.World().sprites.empty() ? -1 : 0;
+            showActorsWindow_ = true;
+        }
+        ImGui::Separator();
         if (ImGui::MenuItem("Check map"))
         {
             problems_ = doc_.Validate();
@@ -505,6 +616,19 @@ void EditorUi::DrawViewport()
 
         ImGui::Dummy(size);
         const bool hovered = ImGui::IsItemHovered();
+        if (ImGui::BeginDragDropTarget())
+        {
+            if (const ImGuiPayload *payload = ImGui::AcceptDragDropPayload("BUILD_EDITOR_TILE"))
+            {
+                if (payload->DataSize == static_cast<int>(sizeof(int)))
+                {
+                    const int tile = *static_cast<const int *>(payload->Data);
+                    if (tile >= 0 && static_cast<std::size_t>(tile) < BuildMaxTiles)
+                        PlaceDroppedTile(tile, origin, size);
+                }
+            }
+            ImGui::EndDragDropTarget();
+        }
         ImDrawList *drawList = ImGui::GetWindowDrawList();
         drawList->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), true);
         if (threeDMode_)
@@ -533,11 +657,11 @@ void EditorUi::DrawViewport()
                 editorCamera3D_.angle,
                 doc_.World().sectors.size(), doc_.World().walls.size(), doc_.World().sprites.size(),
                 editorCamera3D_.nearClipPlane, editorCamera3D_.farClipPlane);
-            drawList->AddText(ImVec2(origin.x + 8.0f,
+            DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
                 origin.y + size.y - ImGui::GetTextLineHeight() - 6.0f),
                 Color(210, 215, 225), status);
             if (tool_ == Tool::DrawSector)
-                drawList->AddText(ImVec2(origin.x + 8.0f,
+                DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
                     origin.y + size.y - 2.0f * ImGui::GetTextLineHeight() - 8.0f),
                     Color(255, 220, 120), "Sector drawing is available in 2D mode");
         } else
@@ -549,11 +673,11 @@ void EditorUi::DrawViewport()
                 "2D  x %d  y %d  zoom %.3f  sectors %zu  walls %zu  sprites %zu",
                 static_cast<int>(std::lround(mx)), static_cast<int>(std::lround(my)), zoom_,
                 doc_.World().sectors.size(), doc_.World().walls.size(), doc_.World().sprites.size());
-            drawList->AddText(ImVec2(origin.x + 8.0f,
+            DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
                 origin.y + size.y - ImGui::GetTextLineHeight() - 6.0f),
                 Color(200, 200, 200), status);
             if (tool_ == Tool::DrawSector)
-                drawList->AddText(ImVec2(origin.x + 8.0f,
+                DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
                     origin.y + size.y - 2.0f * ImGui::GetTextLineHeight() - 8.0f),
                     Color(255, 220, 120),
                     "Click to add points, click the first point or press Enter to close, Esc/right-click to cancel");
@@ -1134,6 +1258,75 @@ std::uint64_t EditorUi::ThumbnailFor(std::size_t tile)
 }
 
 void EditorUi::DrawTileBrowser()
+
+void EditorUi::DrawActorsWindow()
+{
+    ImGui::SetNextWindowSize(ImVec2(660.0f, 420.0f), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Map actors", &showActorsWindow_))
+    {
+        const auto &sprites = doc_.World().sprites;
+        if (selectedActorSprite_ >= static_cast<std::int32_t>(sprites.size()))
+            selectedActorSprite_ = sprites.empty() ? -1 : 0;
+
+        ImGui::BeginChild("ActorList", ImVec2(270.0f, 0.0f), ImGuiChildFlags_Borders);
+        ImGui::Text("%zu placed sprites", sprites.size());
+        ImGui::Separator();
+        for (std::size_t index = 0; index < sprites.size(); ++index)
+        {
+            const BuildSprite &sprite = sprites[index];
+            char label[128];
+            if (sprite.voxelAsset >= 0)
+                std::snprintf(label, sizeof label, "Sprite %zu  |  Voxel %d", index, sprite.voxelAsset);
+            else
+                std::snprintf(label, sizeof label, "Sprite %zu  |  Tile %d", index, sprite.texture);
+            if (ImGui::Selectable(label, selectedActorSprite_ == static_cast<std::int32_t>(index)))
+                selectedActorSprite_ = static_cast<std::int32_t>(index);
+        }
+        ImGui::EndChild();
+        ImGui::SameLine();
+        ImGui::BeginChild("ActorPreview", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders);
+        if (selectedActorSprite_ >= 0 &&
+            static_cast<std::size_t>(selectedActorSprite_) < sprites.size())
+        {
+            const BuildSprite &sprite = sprites[static_cast<std::size_t>(selectedActorSprite_)];
+            ImGui::Text("Sprite %d", selectedActorSprite_);
+            ImGui::Separator();
+            if (sprite.texture >= 0)
+            {
+                const std::size_t tile = static_cast<std::size_t>(sprite.texture);
+                const std::uint64_t handle = ThumbnailFor(tile);
+                if (tile < doc_.World().tiles.size())
+                {
+                    const BuildTile &source = doc_.World().tiles[tile];
+                    const float scale = std::min(320.0f / std::max(1.0f, static_cast<float>(source.width)),
+                                                 240.0f / std::max(1.0f, static_cast<float>(source.height)));
+                    const ImVec2 previewSize(source.width * scale, source.height * scale);
+                    if (handle != 0) ImGui::Image(ImTextureRef(static_cast<ImTextureID>(handle)), previewSize);
+                    else ImGui::TextDisabled("Tile pixels are unavailable");
+                }
+                ImGui::Text("Tile: %d", sprite.texture);
+                currentTile_ = sprite.texture;
+            } else if (sprite.voxelAsset >= 0)
+            {
+                ImGui::Text("Voxel asset: %d", sprite.voxelAsset);
+            } else
+            {
+                ImGui::TextDisabled("No tile is assigned to this sprite");
+            }
+            ImGui::Separator();
+            ImGui::Text("Sector: %d", sprite.sector);
+            ImGui::Text("Position: %.0f, %.0f, %.0f",
+                sprite.position.x, sprite.position.y, sprite.position.z);
+            ImGui::Text("Angle: %d", sprite.angle & 2047);
+            ImGui::Text("Repeats: %u x %u", sprite.xRepeat, sprite.yRepeat);
+        } else
+        {
+            ImGui::TextDisabled("Select a placed sprite to preview its tile");
+        }
+        ImGui::EndChild();
+    }
+    ImGui::End();
+}
 {
     ImGui::SetNextWindowSize(ImVec2(340.0f, 460.0f), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Tiles", &showTiles_))
@@ -1186,6 +1379,13 @@ void EditorUi::DrawTileBrowser()
                                       imageSize.y + padding.y * 2.0f);
                 const ImVec2 itemPosition = ImGui::GetCursorScreenPos();
                 const bool clicked = ImGui::InvisibleButton("tile", itemSize);
+                if (ImGui::BeginDragDropSource())
+                {
+                    const int payload = static_cast<int>(tile);
+                    ImGui::SetDragDropPayload("BUILD_EDITOR_TILE", &payload, sizeof(payload));
+                    ImGui::Text("Tile %zu", tile);
+                    ImGui::EndDragDropSource();
+                }
                 const ImVec2 imageMin(itemPosition.x + padding.x,
                                        itemPosition.y + padding.y);
                 const ImVec2 imageMax(imageMin.x + imageSize.x,
