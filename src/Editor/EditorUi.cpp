@@ -51,7 +51,7 @@ static bool ParseEditorInteger(const std::string &value, long &number)
     errno = 0;
     char *end = nullptr;
     const long parsed = std::strtol(value.c_str(), &end, 10);
-    if (errno == ERANGE || end == value.c_str() || *end != '\\0') return false;
+    if (errno == ERANGE || end == value.c_str() || *end != '\0') return false;
     number = parsed;
     return true;
 }
@@ -61,7 +61,7 @@ static bool ParseEditorDouble(const std::string &value, double &number)
     errno = 0;
     char *end = nullptr;
     const double parsed = std::strtod(value.c_str(), &end);
-    if (errno == ERANGE || end == value.c_str() || *end != '\\0' || !std::isfinite(parsed))
+    if (errno == ERANGE || end == value.c_str() || *end != '\0' || !std::isfinite(parsed))
         return false;
     number = parsed;
     return true;
