@@ -184,8 +184,8 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
             POSITION_INDEPENDENT_CODE ON)
         if(WIN32)
             target_compile_definitions(BuildEngineImGui
-                PRIVATE IMGUI_API=__declspec(dllexport)
-                INTERFACE IMGUI_API=__declspec(dllimport))
+                PRIVATE BUILD_ENGINE_IMGUI_EXPORTS=1
+                INTERFACE BUILD_ENGINE_IMGUI_IMPORTS=1)
         endif()
         target_compile_definitions(BuildEngineRuntime PUBLIC BUILD_ENGINE_HAS_IMGUI=1)
 
@@ -257,7 +257,11 @@ install(TARGETS BuildEngineRuntime BuildGameSDK
     ARCHIVE DESTINATION lib
     INCLUDES DESTINATION include/BuildEngine)
 if(TARGET BuildEngineImGui)
-    install(TARGETS BuildEngineImGui RUNTIME DESTINATION . LIBRARY DESTINATION . ARCHIVE DESTINATION lib)
+    install(TARGETS BuildEngineImGui
+        EXPORT BuildEngineTargets
+        RUNTIME DESTINATION .
+        LIBRARY DESTINATION .
+        ARCHIVE DESTINATION lib)
 endif()
 set_target_properties(BuildEngineRuntime PROPERTIES INSTALL_RPATH "${BUILD_ENGINE_RELATIVE_RPATH}")
 
