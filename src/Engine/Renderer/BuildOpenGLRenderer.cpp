@@ -2269,14 +2269,40 @@ bool BuildOpenGLRenderer::EndFrame()
 
         std::uint64_t coloredPixels = 0;
         std::uint64_t depthPixelsWritten = 0;
+        std::int32_t colorMinimumX = static_cast<std::int32_t>(viewport_.width);
+        std::int32_t colorMinimumY = static_cast<std::int32_t>(viewport_.height);
+        std::int32_t colorMaximumX = -1;
+        std::int32_t colorMaximumY = -1;
+        std::int32_t depthMinimumX = static_cast<std::int32_t>(viewport_.width);
+        std::int32_t depthMinimumY = static_cast<std::int32_t>(viewport_.height);
+        std::int32_t depthMaximumX = -1;
+        std::int32_t depthMaximumY = -1;
+        float minimumWrittenDepth = 1.0f;
+        float maximumWrittenDepth = 0.0f;
         for (std::size_t pixel = 0; pixel < depthPixels.size(); ++pixel)
         {
+            const std::int32_t x = static_cast<std::int32_t>(pixel % viewport_.width);
+            const std::int32_t y = static_cast<std::int32_t>(pixel / viewport_.width);
             const std::size_t color = pixel * 4u;
             if (colorPixels[color] > 4 || colorPixels[color + 1u] > 4 ||
                 colorPixels[color + 2u] > 4)
+            {
                 ++coloredPixels;
+                colorMinimumX = std::min(colorMinimumX, x);
+                colorMinimumY = std::min(colorMinimumY, y);
+                colorMaximumX = std::max(colorMaximumX, x);
+                colorMaximumY = std::max(colorMaximumY, y);
+            }
             if (depthPixels[pixel] >= 0.0f && depthPixels[pixel] < 0.999999f)
+            {
                 ++depthPixelsWritten;
+                depthMinimumX = std::min(depthMinimumX, x);
+                depthMinimumY = std::min(depthMinimumY, y);
+                depthMaximumX = std::max(depthMaximumX, x);
+                depthMaximumY = std::max(depthMaximumY, y);
+                minimumWrittenDepth = std::min(minimumWrittenDepth, depthPixels[pixel]);
+                maximumWrittenDepth = std::max(maximumWrittenDepth, depthPixels[pixel]);
+            }
         }
 
         const GLenum readbackError = gl_->GetError();
@@ -2294,6 +2320,14 @@ bool BuildOpenGLRenderer::EndFrame()
             std::to_string(pixelCount) +
             ", depth pixels " + std::to_string(depthPixelsWritten) + "/" +
             std::to_string(pixelCount) +
+            ", color bounds " + std::to_string(colorMinimumX) + "," +
+            std::to_string(colorMinimumY) + ".." + std::to_string(colorMaximumX) + "," +
+            std::to_string(colorMaximumY) +
+            ", depth bounds " + std::to_string(depthMinimumX) + "," +
+            std::to_string(depthMinimumY) + ".." + std::to_string(depthMaximumX) + "," +
+            std::to_string(depthMaximumY) +
+            ", depth range " + std::to_string(minimumWrittenDepth) + ".." +
+            std::to_string(maximumWrittenDepth) +
             ", readback " + (readbackError == GL_NO_ERROR ? std::string("ok") : std::string("GL error")) +
             ", viewport " + std::to_string(viewport_.width) + "x" +
             std::to_string(viewport_.height) +
