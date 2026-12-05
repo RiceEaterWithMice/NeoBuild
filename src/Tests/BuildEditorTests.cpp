@@ -394,8 +394,12 @@ static void TestUiSmoke(const fs::path &temporary)
         assert(ui.IsConsoleOpen());
         ImGuiStyle &style = ImGui::GetStyle();
         const ImVec4 originalFrameBackground = style.Colors[ImGuiCol_FrameBg];
+        const ImVec4 originalHoveredBackground = style.Colors[ImGuiCol_FrameBgHovered];
+        const ImVec4 originalActiveBackground = style.Colors[ImGuiCol_FrameBgActive];
         const ImVec4 expectedFrameBackground(0.95f, 0.05f, 0.75f, 1.0f);
         style.Colors[ImGuiCol_FrameBg] = expectedFrameBackground;
+        style.Colors[ImGuiCol_FrameBgHovered] = expectedFrameBackground;
+        style.Colors[ImGuiCol_FrameBgActive] = expectedFrameBackground;
         ImGui_ImplNull_NewFrame();
         ImGui::NewFrame();
         ui.Draw();
@@ -412,6 +416,8 @@ static void TestUiSmoke(const fs::path &temporary)
         assert(usesThemeFrameColor);
         ImGui::Render();
         style.Colors[ImGuiCol_FrameBg] = originalFrameBackground;
+        style.Colors[ImGuiCol_FrameBgHovered] = originalHoveredBackground;
+        style.Colors[ImGuiCol_FrameBgActive] = originalActiveBackground;
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
         ui.ToggleConsole();
         assert(!ui.IsConsoleOpen());
