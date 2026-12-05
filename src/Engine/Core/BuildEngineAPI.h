@@ -99,4 +99,5 @@ struct BuildEngineExports
     BuildAnmPlayer *animations = nullptr;
     ImGuiAllocateFunction imguiAllocate = nullptr;
     ImGuiFreeFunction imguiFree = nullptr;
+    void *imguiAllocatorUserData = nullptr;
 };
