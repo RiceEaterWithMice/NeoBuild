@@ -500,6 +500,7 @@ int main(int argc, char **argv)
         std::array<std::uint32_t, 4> lastGameViewport{};
         bool hasGameViewport = false;
         bool gameHadInputFocus = false;
+        bool gameAudioPaused = false;
         while (running)
         {
             gameSession.BeginInputFrame();
@@ -526,6 +527,17 @@ int main(int argc, char **argv)
             ImGui_ImplSDL2_NewFrame();
             ImGui::NewFrame();
             ui.Draw();
+
+            if (gameSession.IsActive() && gameEngine->GetExports().audio)
+            {
+                const bool shouldPauseAudio = !ui.IsGameViewportVisible();
+                if (shouldPauseAudio != gameAudioPaused)
+                {
+                    if (shouldPauseAudio) gameEngine->GetExports().audio->Pause();
+                    else gameEngine->GetExports().audio->Resume();
+                    gameAudioPaused = shouldPauseAudio;
+                }
+            }
 
             if (gameSession.IsActive())
             {
