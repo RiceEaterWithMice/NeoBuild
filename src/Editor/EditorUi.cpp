@@ -320,6 +320,7 @@ void EditorUi::Draw()
         ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, 0.22f, &left, &center);
         ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, 0.24f, &bottom, &center);
         ImGui::DockBuilderDockWindow("Map view", center);
+        ImGui::DockBuilderDockWindow("Game", center);
         ImGui::DockBuilderDockWindow("Inspector", left);
         ImGui::DockBuilderDockWindow("Tiles", right);
         ImGui::DockBuilderDockWindow("Output", bottom);
@@ -334,6 +335,14 @@ void EditorUi::Draw()
     HandleShortcuts();
     DrawMenuBar();
     DrawViewport();
+    if (showGameWindow_) DrawGameViewport();
+    else
+    {
+        gameViewportVisible_ = false;
+        gameViewportHovered_ = false;
+        gameViewportFocused_ = false;
+        gameViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
+    }
     if (showInspector_) DrawInspector();
     if (showTiles_) DrawTileBrowser();
     if (showActorsWindow_) DrawActorsWindow();
@@ -473,6 +482,7 @@ void EditorUi::DrawMenuBar()
         ImGui::Separator();
         ImGui::MenuItem("Inspector", nullptr, &showInspector_);
         ImGui::MenuItem("Tiles", nullptr, &showTiles_);
+        ImGui::MenuItem("Game", nullptr, &showGameWindow_);
         ImGui::MenuItem("Output", nullptr, &showOutput_);
         ImGui::Separator();
         if (ImGui::MenuItem("Fit map to window", "F"))
@@ -1386,6 +1396,110 @@ void EditorUi::DrawTileBrowser()
         }
     }
     ImGui::End();
+}
+
+void EditorUi::DrawGameViewport()
+{
+    gameViewportVisible_ = false;
+    gameViewportHovered_ = false;
+    gameViewportFocused_ = false;
+    gameViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
+
+    ImGui::SetNextWindowSize(ImVec2(900.0f, 620.0f), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Game", &showGameWindow_, ImGuiWindowFlags_NoBackground))
+    {
+        ImGui::TextUnformatted("Game module");
+        ImGui::SetNextItemWidth(-118.0f);
+        ImGui::InputText("##GameManifest", gameManifestPath_.data(), gameManifestPath_.size());
+        ImGui::SameLine();
+
+        if (!gameActive_)
+        {
+            if (ImGui::Button("Load module") && startGame_)
+            {
+                std::string error;
+                const std::filesystem::path manifestPath =
+                    std::filesystem::u8path(gameManifestPath_.data());
+                if (manifestPath.empty())
+                    error = "Choose a game.json manifest first";
+                else if (startGame_(manifestPath, &error))
+                {
+                    gameActive_ = true;
+                    gameStatus_ = "Game module loaded";
+                }
+                if (!error.empty()) gameStatus_ = error;
+            }
+        } else
+        {
+            if (ImGui::Button("Stop"))
+            {
+                if (stopGame_) stopGame_();
+                gameActive_ = false;
+                gameStatus_ = "Game module stopped";
+            }
+            const BuildWorld &world = doc_.World();
+            const bool hasStartPosition = !world.sectors.empty() &&
+                world.camera.sector >= 0 &&
+                static_cast<std::size_t>(world.camera.sector) < world.sectors.size();
+            ImGui::SameLine();
+            if (hasStartPosition && ImGui::Button("Play from here") && playFromHere_)
+            {
+                std::string error;
+                if (playFromHere_(&error))
+                    gameStatus_ = "Playing the edited map";
+                else
+                    gameStatus_ = error.empty() ? "Could not start the edited map" : error;
+            }
+        }
+
+        if (!gameStatus_.empty())
+        {
+            ImGui::SameLine();
+            ImGui::TextDisabled("%s", gameStatus_.c_str());
+        }
+        ImGui::Separator();
+
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        ImVec2 size = ImGui::GetContentRegionAvail();
+        size.x = std::max(size.x, 16.0f);
+        size.y = std::max(size.y, 16.0f);
+        gameViewportBounds_ = { origin.x, origin.y, size.x, size.y };
+        ImGui::Dummy(size);
+        gameViewportHovered_ = ImGui::IsItemHovered();
+        gameViewportFocused_ = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+        gameViewportVisible_ = size.x > 16.0f && size.y > 16.0f;
+
+        if (!gameActive_)
+        {
+            ImGui::GetWindowDrawList()->AddText(
+                ImVec2(origin.x + 18.0f, origin.y + 18.0f),
+                IM_COL32(190, 195, 205, 255),
+                "Load a game.json manifest to start a separate game session");
+        } else if (!doc_.World().sectors.empty() && doc_.World().camera.sector < 0)
+        {
+            ImGui::GetWindowDrawList()->AddText(
+                ImVec2(origin.x + 18.0f, origin.y + 18.0f),
+                IM_COL32(235, 195, 120, 255),
+                "Set a valid player start in the Map tab to enable Play from here");
+        }
+    }
+    ImGui::End();
+}
+
+void EditorUi::SetGameCallbacks(GameStartCallback start, GameStopCallback stop,
+                                GamePlayFromHereCallback playFromHere)
+{
+    startGame_ = std::move(start);
+    stopGame_ = std::move(stop);
+    playFromHere_ = std::move(playFromHere);
+}
+
+void EditorUi::SetGameManifestPath(const std::filesystem::path &path)
+{
+    gameManifestPath_.fill('\0');
+    const std::string value = path.u8string();
+    const std::size_t count = std::min(value.size(), gameManifestPath_.size() - 1);
+    std::copy_n(value.data(), count, gameManifestPath_.data());
 }
 
 void EditorUi::DrawActorsWindow()
