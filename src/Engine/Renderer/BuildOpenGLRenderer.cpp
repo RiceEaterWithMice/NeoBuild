@@ -223,6 +223,7 @@ struct BuildGLTessContext
 {
     BuildGLCore *gl = nullptr;
     std::deque<BuildGLTessVertex> vertices;
+    std::size_t submittedVertices = 0;
 };
 
 static void CALLBACK BuildGLTessBegin(GLenum primitive, void *polygonData)
@@ -236,6 +237,7 @@ static void CALLBACK BuildGLTessVertexCallback(void *vertexData, void *polygonDa
     const auto *vertex = static_cast<const BuildGLTessVertex *>(vertexData);
     gl->TexCoord2d(vertex->texture[0], vertex->texture[1]);
     gl->Vertex3d(vertex->position[0], vertex->position[1], vertex->position[2]);
+    ++static_cast<BuildGLTessContext *>(polygonData)->submittedVertices;
 }
 
 static void CALLBACK BuildGLTessEnd(void *polygonData)
@@ -930,6 +932,7 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
                 gluTessEndContour(tessellator);
             }
             gluTessEndPolygon(tessellator);
+            if (editorRendering_) editorMeshVerticesSubmitted_ += context.submittedVertices;
             gluDeleteTess(tessellator);
             drawEditorOutline();
             return;
@@ -952,7 +955,7 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
         drawEditorOutline();
         return;
     }
-    if (editorRendering_) editorTrianglesSubmitted_ += triangles.size();
+    if (editorRendering_) editorMeshVerticesSubmitted_ += triangles.size() * 3u;
 
     gl_->Begin(GL_TRIANGLES);
     for (const auto &triangle : triangles)
@@ -2011,7 +2014,7 @@ bool BuildOpenGLRenderer::RenderEditorWorld(const BuildWorld &world)
     editorSectorsVisited_ = 0;
     editorSurfacesVisited_ = 0;
     editorContoursFound_ = 0;
-    editorTrianglesSubmitted_ = 0;
+    editorMeshVerticesSubmitted_ = 0;
     editorWallSpansSubmitted_ = 0;
     const bool rendered = RenderScene(world, world.camera, true, -1, true);
     editorRendering_ = previousEditorState;
@@ -2021,8 +2024,8 @@ bool BuildOpenGLRenderer::RenderEditorWorld(const BuildWorld &world)
         const std::string summary = "3D editor render [" + world.mapName + "]: sectors " +
             std::to_string(editorSectorsVisited_) + ", surfaces " +
             std::to_string(editorSurfacesVisited_) + ", contours " +
-            std::to_string(editorContoursFound_) + ", triangles " +
-            std::to_string(editorTrianglesSubmitted_) + ", wall spans " +
+            std::to_string(editorContoursFound_) + ", mesh vertices " +
+            std::to_string(editorMeshVerticesSubmitted_) + ", wall spans " +
             std::to_string(editorWallSpansSubmitted_);
         const bool noGeometry = editorContoursFound_ == 0 && editorWallSpansSubmitted_ == 0;
         imports_->console->AddLog(noGeometry ? BuildConsoleSeverity::Error : BuildConsoleSeverity::Info,
