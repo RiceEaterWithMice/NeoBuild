@@ -37,5 +37,5 @@ class BUILD_ENGINE_API BuildEditorRenderer
 {
 public:
     virtual ~BuildEditorRenderer() = default;
-    virtual bool RenderEditorWorld(const BuildWorld &world) = 0;
+    virtual bool RenderEditorWorld(const BuildWorld &world, bool simulateWorld) = 0;
 };
