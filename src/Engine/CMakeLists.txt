@@ -169,30 +169,27 @@ endif()
 if(BUILD_ENGINE_ENABLE_IMGUI)
     if(BUILD_ENGINE_ENABLE_OPENGL_RENDERER)
         set(BUILD_ENGINE_IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/imgui")
-        add_library(BuildEngineImGui SHARED
+        set(BUILD_ENGINE_IMGUI_SOURCES
             "${BUILD_ENGINE_IMGUI_DIR}/imgui.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_draw.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_tables.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp")
-        target_include_directories(BuildEngineImGui PUBLIC
+        target_sources(BuildEngineRuntime PRIVATE ${BUILD_ENGINE_IMGUI_SOURCES})
+        target_include_directories(BuildEngineRuntime PUBLIC
             "$<BUILD_INTERFACE:${BUILD_ENGINE_IMGUI_DIR}>")
+        target_compile_definitions(BuildEngineRuntime
+            PUBLIC BUILD_ENGINE_HAS_IMGUI=1
+                IMGUI_USER_CONFIG="Systems/BuildImGuiConfig.h"
+                IMGUI_USE_WCHAR32=1
+            PRIVATE BUILD_ENGINE_IMGUI_EXPORTS=1
+            INTERFACE BUILD_ENGINE_IMGUI_IMPORTS=1)
         if(MSVC)
-            target_compile_options(BuildEngineImGui PRIVATE /W0)
+            set_source_files_properties(${BUILD_ENGINE_IMGUI_SOURCES} PROPERTIES COMPILE_OPTIONS /w)
         else()
-            target_compile_options(BuildEngineImGui PRIVATE -w)
+            set_source_files_properties(${BUILD_ENGINE_IMGUI_SOURCES} PROPERTIES COMPILE_OPTIONS -w)
         endif()
-        set_target_properties(BuildEngineImGui PROPERTIES
-            POSITION_INDEPENDENT_CODE ON)
-        target_compile_definitions(BuildEngineImGui PUBLIC IMGUI_USE_WCHAR32=1)
-        if(WIN32)
-            target_compile_definitions(BuildEngineImGui
-                PRIVATE BUILD_ENGINE_IMGUI_EXPORTS=1
-                INTERFACE BUILD_ENGINE_IMGUI_IMPORTS=1)
-        endif()
-        target_compile_definitions(BuildEngineRuntime PUBLIC BUILD_ENGINE_HAS_IMGUI=1)
 
         set(imgui_DIR "${CMAKE_CURRENT_LIST_DIR}/../cmake")
-        include(FetchContent)
         set(IMSLUG_BUILD_TESTS OFF CACHE BOOL "" FORCE)
         set(IMSLUG_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
         set(IMSLUG_BUILD_C_EXAMPLE OFF CACHE BOOL "" FORCE)
@@ -201,19 +198,20 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
         set(IMSLUG_BACKEND_OPENGL3 ON CACHE BOOL "" FORCE)
         set(IMSLUG_TTF_PARSER ON CACHE BOOL "" FORCE)
         set(IMSLUG_WCHAR32 ON CACHE BOOL "" FORCE)
-        FetchContent_Declare(imslug
-            GIT_REPOSITORY https://github.com/Piratkopia13/imslug.git
-            GIT_TAG e2250b2d01b258a094881365c209ac627776f35a
-            GIT_SHALLOW FALSE)
-        FetchContent_MakeAvailable(imslug)
-        target_compile_definitions(BuildEngineRuntime PRIVATE IMGUI_IMPL_API=)
-        if(TARGET imslug_imgui_opengl3_backend)
-            target_compile_definitions(imslug_imgui_opengl3_backend PRIVATE IMGUI_IMPL_API=)
-            target_compile_definitions(imslug_opengl3 PRIVATE IMGUI_IMPL_API=)
-        else()
-            message(FATAL_ERROR "The imslug OpenGL3 Dear ImGui backend target was not created")
+        add_subdirectory(
+            "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/imslug"
+            "${CMAKE_BINARY_DIR}/ThirdParty/imslug")
+
+        foreach(BUILD_ENGINE_IMSLUG_TARGET imslug imslug_opengl3 imslug_imgui_opengl3_backend)
+            if(TARGET ${BUILD_ENGINE_IMSLUG_TARGET})
+                target_compile_definitions(${BUILD_ENGINE_IMSLUG_TARGET}
+                    PRIVATE BUILD_ENGINE_IMGUI_EXPORTS=1)
+            endif()
+        endforeach()
+        if(NOT TARGET imslug_opengl3 OR NOT TARGET imslug_imgui_opengl3_backend)
+            message(FATAL_ERROR "The local imslug OpenGL3 targets were not created")
         endif()
-        target_link_libraries(BuildEngineRuntime PRIVATE imslug_opengl3 BuildEngineImGui)
+        target_link_libraries(BuildEngineRuntime PRIVATE imslug_opengl3)
 
         set(BUILD_ENGINE_ROBOTO_FONT "${BUILD_ENGINE_IMGUI_DIR}/misc/fonts/Roboto-Medium.ttf")
         if(NOT EXISTS "${BUILD_ENGINE_ROBOTO_FONT}")
@@ -228,15 +226,11 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
         install(FILES "${BUILD_ENGINE_ROBOTO_FONT}" DESTINATION Fonts)
 
         source_group(TREE "${BUILD_ENGINE_IMGUI_DIR}" PREFIX "ThirdParty/ImGui"
-            FILES
-                "${BUILD_ENGINE_IMGUI_DIR}/imgui.cpp"
-                "${BUILD_ENGINE_IMGUI_DIR}/imgui_draw.cpp"
-                "${BUILD_ENGINE_IMGUI_DIR}/imgui_tables.cpp"
-                "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp"
+            FILES ${BUILD_ENGINE_IMGUI_SOURCES}
                 "${BUILD_ENGINE_IMGUI_DIR}/imgui.h"
                 "${BUILD_ENGINE_IMGUI_DIR}/imconfig.h"
                 "${BUILD_ENGINE_IMGUI_DIR}/imgui_internal.h")
-        message(STATUS "Dear ImGui and imslug developer overlay enabled")
+        message(STATUS "Dear ImGui and local imslug developer overlay enabled")
     else()
         message(STATUS "Dear ImGui overlay requested but disabled: enable BUILD_ENGINE_ENABLE_OPENGL_RENDERER")
     endif()
@@ -258,13 +252,6 @@ install(TARGETS BuildEngineRuntime BuildGameSDK
     LIBRARY DESTINATION .
     ARCHIVE DESTINATION lib
     INCLUDES DESTINATION include/BuildEngine)
-if(TARGET BuildEngineImGui)
-    install(TARGETS BuildEngineImGui
-        EXPORT BuildEngineTargets
-        RUNTIME DESTINATION .
-        LIBRARY DESTINATION .
-        ARCHIVE DESTINATION lib)
-endif()
 set_target_properties(BuildEngineRuntime PROPERTIES INSTALL_RPATH "${BUILD_ENGINE_RELATIVE_RPATH}")
 
 if(BUILD_ENGINE_BUILD_HOST)
