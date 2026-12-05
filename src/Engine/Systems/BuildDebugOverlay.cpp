@@ -273,8 +273,8 @@ void BuildDebugOverlay::Shutdown() noexcept
         hostContext_ = nullptr;
         ImGui::SetCurrentContext(previousContext);
     }
-#endif
     hostContext_ = nullptr;
+#endif
     available_ = false;
     consoleOpen_ = false;
     consoleSlide_ = 0.0f;
