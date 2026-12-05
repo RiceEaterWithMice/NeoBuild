@@ -100,7 +100,7 @@ private:
     std::uint64_t editorSectorsVisited_ = 0;
     std::uint64_t editorSurfacesVisited_ = 0;
     std::uint64_t editorContoursFound_ = 0;
-    std::uint64_t editorTrianglesSubmitted_ = 0;
+    std::uint64_t editorMeshVerticesSubmitted_ = 0;
     std::uint64_t editorWallSpansSubmitted_ = 0;
     std::string editorDiagnosticMapName_;
     bool frameActive_ = false;
