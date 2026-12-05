@@ -72,6 +72,7 @@ private:
     void UnregisterConsoleCommands() noexcept;
     void ProcessInput(const BuildInputEvent &event);
     void ActivateNearTag();
+    void ApplyDmoActions(const BuildDmoInput &input);
     bool BeginDmoRecording(const std::string &name, std::string *error = nullptr);
     bool EndDmoRecording(std::string *error = nullptr);
     bool BeginDmoPlayback(const std::string &path, std::string *error = nullptr);

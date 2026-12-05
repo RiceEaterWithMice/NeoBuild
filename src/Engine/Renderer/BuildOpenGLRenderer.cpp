@@ -178,7 +178,21 @@ static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
             const std::size_t current = polygon[index];
             const std::size_t next = polygon[(index + 1) % polygon.size()];
             const double cross = BuildGLCross(points[previous], points[current], points[next]);
-            if ((counterClockwise && cross <= 1.0e-8) || (!counterClockwise && cross >= -1.0e-8))
+            if (std::abs(cross) <= 1.0e-8)
+            {
+                const double dot = (points[current].x - points[previous].x) *
+                        (points[next].x - points[current].x) +
+                    (points[current].y - points[previous].y) *
+                        (points[next].y - points[current].y);
+                if (dot > 0.0)
+                {
+                    polygon.erase(polygon.begin() + static_cast<std::ptrdiff_t>(index));
+                    clipped = true;
+                    break;
+                }
+                continue;
+            }
+            if ((counterClockwise && cross < 0.0) || (!counterClockwise && cross > 0.0))
                 continue;
 
             bool containsPoint = false;
@@ -199,6 +213,24 @@ static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
             clipped = true;
             break;
         }
+        if (!clipped)
+        {
+            // Keep self-touching contours drawable when no clean ear remains.
+            for (std::size_t index = 0; index < polygon.size(); ++index)
+            {
+                const std::size_t previous = polygon[(index + polygon.size() - 1) % polygon.size()];
+                const std::size_t current = polygon[index];
+                const std::size_t next = polygon[(index + 1) % polygon.size()];
+                const double cross = BuildGLCross(points[previous], points[current], points[next]);
+                if ((counterClockwise && cross <= 0.0) || (!counterClockwise && cross >= 0.0))
+                    continue;
+                if (counterClockwise) triangles.push_back({ previous, current, next });
+                else triangles.push_back({ next, current, previous });
+                polygon.erase(polygon.begin() + static_cast<std::ptrdiff_t>(index));
+                clipped = true;
+                break;
+            }
+        }
         if (!clipped) break;
     }
 
@@ -210,6 +242,18 @@ static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
     if (triangles.size() != cleanPoints.size() - 2u)
         triangles.clear();
     return triangles;
+}
+
+// Check that the triangulation covers the polygon instead of leaving a missing wedge.
+static bool BuildGLTrianglesCoverPolygon(
+    const std::vector<BuildGLPoint2> &points,
+    const std::vector<std::array<std::size_t, 3>> &triangles) noexcept
+{
+    double covered = 0.0;
+    for (const auto &triangle : triangles)
+        covered += std::abs(BuildGLCross(points[triangle[0]], points[triangle[1]], points[triangle[2]])) * 0.5;
+    const double expected = std::abs(BuildGLPolygonArea(points));
+    return std::abs(covered - expected) <= expected * 1.0e-4 + 1.0e-6;
 }
 
 #if defined(BUILD_ENGINE_HAS_GLU)
@@ -885,8 +929,16 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
         gl_->PopState();
     };
 
+    std::vector<std::array<std::size_t, 3>> earTriangles;
+    bool earClipUsable = false;
+    if (contours.size() == 1)
+    {
+        earTriangles = BuildGLTriangulate(contours.front());
+        earClipUsable = BuildGLTrianglesCoverPolygon(contours.front(), earTriangles);
+    }
+
 #if defined(BUILD_ENGINE_HAS_GLU)
-    if (contours.size() > 1 || editorRendering_)
+    if (!earClipUsable)
     {
         GLUtesselator *tessellator = gluNewTess();
         if (tessellator)
@@ -945,7 +997,7 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
             return std::abs(BuildGLPolygonArea(left)) < std::abs(BuildGLPolygonArea(right));
         });
     const std::vector<BuildGLPoint2> &points = *largest;
-    const auto triangles = BuildGLTriangulate(points);
+    const auto triangles = contours.size() == 1 ? earTriangles : BuildGLTriangulate(points);
     if (triangles.empty())
     {
         drawEditorOutline();

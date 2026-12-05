@@ -3023,6 +3023,26 @@ static void TestLegacyDmoFiles()
     Require(dmo->GetMode() == BuildDemoSystem::Mode::Idle, "legacy playback ends after its last tic");
     dmo->Stop();
 
+    Require(dmo->BeginPlayback(path.string(), &error) && dmo->GetTicsPerSecond() == 30.0,
+            "legacy playback runs at its own input rate");
+    std::vector<BuildDmoInput> due;
+    Require(dmo->TakePlaybackTics(0.01, due) && due.empty(),
+            "no tic is handed out before its time");
+    Require(dmo->TakePlaybackTics(0.07, due) && due.size() == 2 &&
+                dmo->GetMode() == BuildDemoSystem::Mode::Playback,
+            "whole tics are handed out as time accumulates");
+    Require(dmo->TakePlaybackTics(0.5, due) && due.size() == 15,
+            "a long step is delivered in order without losing tics");
+    std::size_t delivered = 17;
+    while (dmo->GetMode() == BuildDemoSystem::Mode::Playback)
+    {
+        Require(dmo->TakePlaybackTics(0.5, due), "playback continues until the last tic");
+        delivered += due.size();
+    }
+    Require(delivered == 180 && !dmo->TakePlaybackTics(0.5, due),
+            "playback ends exactly after the final tic");
+    dmo->Stop();
+
     BuildDmoHeader legacyHeader;
     legacyHeader.version = BuildDemoSystem::LegacyVersion;
     Require(!dmo->BeginRecording(legacyHeader, &error),

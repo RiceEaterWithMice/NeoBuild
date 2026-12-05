@@ -610,6 +610,50 @@ void Duke3DGame::RegisterConsoleCommands()
             console->AddLog("Could not play DMO: " + error);
     });
 
+    console->RegisterCommand("duke_setpos",
+        "Move the player: duke_setpos <x> <y> [angle 0-2047]",
+        [this, console](const BuildConsole::Arguments &arguments)
+    {
+        const auto parse = [](const std::string &text, std::int32_t &value)
+        {
+            const char *begin = text.data();
+            const char *end = begin + text.size();
+            const auto result = std::from_chars(begin, end, value);
+            return result.ec == std::errc{} && result.ptr == end;
+        };
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+        std::int32_t angle = 0;
+        if (arguments.size() < 2 || arguments.size() > 3 ||
+            !parse(arguments[0], x) || !parse(arguments[1], y) ||
+            (arguments.size() == 3 && (!parse(arguments[2], angle) || angle < 0 || angle > 2047)))
+        {
+            console->AddLog("Usage: duke_setpos <x> <y> [angle 0-2047]");
+            return;
+        }
+        if (!sessionStarted_ || imports_->world->sectors.empty())
+        {
+            console->AddLog("duke_setpos needs a loaded level");
+            return;
+        }
+
+        BuildCamera &camera = imports_->world->camera;
+        const std::int32_t sector = imports_->geometry->FindSector(
+            { static_cast<double>(x), static_cast<double>(y) }, camera.sector);
+        if (sector < 0)
+        {
+            console->AddLog("No sector contains that point");
+            return;
+        }
+        constexpr double EyeHeight = 38.0 * 256.0;
+        camera.position = { static_cast<double>(x), static_cast<double>(y),
+            imports_->geometry->GetFloorZ(sector, x, y) - EyeHeight };
+        camera.sector = sector;
+        if (arguments.size() == 3) camera.angle = angle;
+        imports_->view->SetCamera(camera);
+        console->AddLog("Moved to sector " + std::to_string(sector));
+    });
+
     console->RegisterCommand("duke_give_health", "Restore player health: duke_give_health <amount>",
         [this, console](const BuildConsole::Arguments &arguments)
     {
@@ -670,6 +714,7 @@ void Duke3DGame::UnregisterConsoleCommands() noexcept
     imports_->console->UnregisterCommand("duke_save_slot");
     imports_->console->UnregisterCommand("duke_load_slot");
     imports_->console->UnregisterCommand("duke_status");
+    imports_->console->UnregisterCommand("duke_setpos");
     imports_->console->UnregisterCommand("duke_give_health");
     imports_->console->UnregisterCommand("duke_give_ammo");
 }
@@ -1233,6 +1278,8 @@ void Duke3DGame::UpdateDmoAttract(double deltaSeconds) noexcept
                 (index + 1) % std::size(AttractDemos));
             return;
         }
+        std::cerr << "Duke3D: attract demo " << AttractDemos[index]
+                  << " could not be played: " << error << '\n';
     }
     attractDemoIndex_ = static_cast<std::uint8_t>(
         (attractDemoIndex_ + 1) % std::size(AttractDemos));
@@ -1766,15 +1813,72 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
     }
 }
 
+void Duke3DGame::ApplyDmoActions(const BuildDmoInput &input)
+{
+        const bool fireDown = (input.bits & (1u << 2)) != 0;
+        if (fireDown != dmoFireHeld_)
+        {
+            BuildInputEvent fireEvent;
+            fireEvent.type = fireDown ? BuildInputEventType::MouseButtonDown :
+                BuildInputEventType::MouseButtonUp;
+            fireEvent.mouseButton = 1;
+            weapons_.HandleInput(fireEvent);
+            dmoFireHeld_ = fireDown;
+        }
+
+        const std::uint32_t newActions = input.bits & ~dmoPreviousActionBits_;
+        const std::uint32_t weaponSelection = (input.bits >> 8) & 0x0fu;
+        if (weaponSelection >= 1u &&
+            weaponSelection <= static_cast<std::uint32_t>(Duke3DWeapon::Count) - 1u)
+            weapons_.SelectDmoWeapon(static_cast<Duke3DWeapon>(weaponSelection));
+        if ((newActions & (1u << 12)) != 0)
+            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Steroids);
+        if ((newActions & (1u << 15)) != 0)
+            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::NightVision);
+        if ((newActions & (1u << 16)) != 0)
+            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Medkit);
+        if ((newActions & (1u << 18)) != 0)
+        {
+            imports_->world->camera.horizon = 100;
+            imports_->world->camera.rollDegrees = 0.0;
+            imports_->view->SetCamera(imports_->world->camera);
+        }
+        if ((newActions & (1u << 19)) != 0)
+            weapons_.ToggleHolster();
+        if ((newActions & (1u << 20)) != 0)
+            player_.CycleInventoryItem(true);
+        if ((newActions & (1u << 22)) != 0)
+            weapons_.QuickKick();
+        if ((newActions & (1u << 25)) != 0)
+            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Jetpack);
+        if ((newActions & (1u << 27)) != 0)
+            player_.CycleInventoryItem(false);
+        if ((newActions & (1u << 28)) != 0)
+        {
+            imports_->world->camera.angle =
+                (imports_->world->camera.angle + 1024) & 2047;
+            imports_->view->SetCamera(imports_->world->camera);
+        }
+        if ((newActions & (1u << 29)) != 0)
+            ActivateNearTag();
+        if ((newActions & (1u << 30)) != 0)
+            player_.UseSelectedInventoryItem();
+        dmoPreviousActionBits_ = input.bits;
+}
+
 void Duke3DGame::FixedUpdate(double deltaSeconds)
 {
     if (!imports_ || !initialized_ || !sessionStarted_ || menu_.IsOpen()) return;
     // Relative mouse input is enabled only while the player is in the level.
     imports_->view->SetMouseCapture(true);
     const bool wasPlayingDmo = dmo_->GetMode() == BuildDemoSystem::Mode::Playback;
+    const bool legacyDmo = wasPlayingDmo &&
+        dmo_->GetHeader().version == BuildDemoSystem::LegacyVersion;
     BuildDmoInput dmoInput;
-    const bool hasDmoInput = wasPlayingDmo &&
-        dmo_->AdvancePlaybackTime(deltaSeconds, dmoInput);
+    std::vector<BuildDmoInput> legacyTics;
+    const bool hasDmoInput = legacyDmo
+        ? dmo_->TakePlaybackTics(deltaSeconds, legacyTics)
+        : wasPlayingDmo && dmo_->AdvancePlaybackTime(deltaSeconds, dmoInput);
     if (wasPlayingDmo && !hasDmoInput)
     {
         if (dmo_->GetMode() == BuildDemoSystem::Mode::Idle)
@@ -1812,57 +1916,18 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
     const BuildCamera cameraBefore = imports_->world->camera;
     if (hasDmoInput)
     {
-        player_.ApplyDmoInput(dmoInput, deltaSeconds);
-
-        const bool fireDown = (dmoInput.bits & (1u << 2)) != 0;
-        if (fireDown != dmoFireHeld_)
+        if (legacyDmo)
         {
-            BuildInputEvent fireEvent;
-            fireEvent.type = fireDown ? BuildInputEventType::MouseButtonDown :
-                BuildInputEventType::MouseButtonUp;
-            fireEvent.mouseButton = 1;
-            weapons_.HandleInput(fireEvent);
-            dmoFireHeld_ = fireDown;
-        }
-
-        const std::uint32_t newActions = dmoInput.bits & ~dmoPreviousActionBits_;
-        const std::uint32_t weaponSelection = (dmoInput.bits >> 8) & 0x0fu;
-        if (weaponSelection >= 1u &&
-            weaponSelection <= static_cast<std::uint32_t>(Duke3DWeapon::Count) - 1u)
-            weapons_.SelectDmoWeapon(static_cast<Duke3DWeapon>(weaponSelection));
-        if ((newActions & (1u << 12)) != 0)
-            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Steroids);
-        if ((newActions & (1u << 15)) != 0)
-            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::NightVision);
-        if ((newActions & (1u << 16)) != 0)
-            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Medkit);
-        if ((newActions & (1u << 18)) != 0)
+            for (const BuildDmoInput &tic : legacyTics)
+            {
+                player_.ApplyLegacyDmoTic(tic);
+                ApplyDmoActions(tic);
+            }
+        } else
         {
-            imports_->world->camera.horizon = 100;
-            imports_->world->camera.rollDegrees = 0.0;
-            imports_->view->SetCamera(imports_->world->camera);
+            player_.ApplyDmoInput(dmoInput, deltaSeconds);
+            ApplyDmoActions(dmoInput);
         }
-        if ((newActions & (1u << 19)) != 0)
-            weapons_.ToggleHolster();
-        if ((newActions & (1u << 20)) != 0)
-            player_.CycleInventoryItem(true);
-        if ((newActions & (1u << 22)) != 0)
-            weapons_.QuickKick();
-        if ((newActions & (1u << 25)) != 0)
-            player_.GetMutableState().UseInventoryItem(Duke3DInventoryItem::Jetpack);
-        if ((newActions & (1u << 27)) != 0)
-            player_.CycleInventoryItem(false);
-        if ((newActions & (1u << 28)) != 0)
-        {
-            imports_->world->camera.angle =
-                (imports_->world->camera.angle + 1024) & 2047;
-            imports_->view->SetCamera(imports_->world->camera);
-        }
-        if ((newActions & (1u << 29)) != 0)
-            ActivateNearTag();
-        if ((newActions & (1u << 30)) != 0)
-            player_.UseSelectedInventoryItem();
-        dmoPreviousActionBits_ = dmoInput.bits;
     } else
         player_.FixedUpdate(deltaSeconds);
 

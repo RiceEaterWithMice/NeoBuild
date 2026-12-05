@@ -206,7 +206,9 @@ bool BuildDebugOverlay::ProcessEvent(const BuildInputEvent &event)
         break;
     }
     case BuildInputEventType::TextInput:
-        io.AddInputCharactersUTF8(event.text);
+        // The key that opens the console also produces a text event; keep it out of the command line.
+        if (event.text[0] != '`' && event.text[0] != '~')
+            io.AddInputCharactersUTF8(event.text);
         consumed = consoleOpen_;
         break;
     case BuildInputEventType::MouseMoved:

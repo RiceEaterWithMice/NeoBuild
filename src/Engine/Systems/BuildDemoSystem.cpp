@@ -454,7 +454,7 @@ bool BuildDemoSystem::AdvancePlaybackTime(double deltaSeconds,
         !std::isfinite(deltaSeconds) || deltaSeconds < 0.0)
         return false;
 
-    constexpr double TicDuration = 1.0 / 26.0;
+    const double TicDuration = 1.0 / GetTicsPerSecond();
     input = frames_[playbackPosition_];
     playbackTickTime_ += std::min(deltaSeconds, 0.5);
     while (playbackTickTime_ + 1.0e-9 >= TicDuration)
@@ -467,6 +467,35 @@ bool BuildDemoSystem::AdvancePlaybackTime(double deltaSeconds,
             mode_ = Mode::Idle;
             break;
         }
+    }
+    return true;
+}
+
+double BuildDemoSystem::GetTicsPerSecond() const noexcept
+{
+    // The 1.0/1.1 layout is read at 30 tics per second: the consulted v1.5
+    // source derives its input rate as TICRATE (120) / TICSPERFRAME (4). That
+    // constant has not been confirmed for the 1.0/1.1 files themselves.
+    return header_.version == LegacyVersion ? 30.0 : 26.0;
+}
+
+bool BuildDemoSystem::TakePlaybackTics(double deltaSeconds, std::vector<BuildDmoInput> &tics)
+{
+    tics.clear();
+    if (mode_ != Mode::Playback || !std::isfinite(deltaSeconds) || deltaSeconds < 0.0)
+        return false;
+
+    const double ticDuration = 1.0 / GetTicsPerSecond();
+    playbackTickTime_ += std::min(deltaSeconds, 0.5);
+    while (playbackPosition_ < frames_.size() && playbackTickTime_ + 1.0e-9 >= ticDuration)
+    {
+        playbackTickTime_ = std::max(0.0, playbackTickTime_ - ticDuration);
+        tics.push_back(frames_[playbackPosition_++]);
+    }
+    if (playbackPosition_ >= frames_.size())
+    {
+        playbackTickTime_ = 0.0;
+        mode_ = Mode::Idle;
     }
     return true;
 }
