@@ -64,7 +64,7 @@ public:
                 { center.x - rightX * halfWidth - forwardX * halfHeight, center.y,
                   center.z - rightZ * halfWidth - forwardZ * halfHeight },
                 { center.x + rightX * halfWidth - forwardX * halfHeight, center.y,
-                  center.z + rightZ * halfWidth - forwardZ * halfDepth },
+                  center.z + rightZ * halfWidth - forwardZ * halfHeight },
                 { center.x + rightX * halfWidth + forwardX * halfHeight, center.y,
                   center.z + rightZ * halfWidth + forwardZ * halfHeight },
                 { center.x - rightX * halfWidth + forwardX * halfHeight, center.y,
@@ -117,6 +117,153 @@ public:
         return inside;
     }
 };
+
+std::int32_t EditorUi::PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size) const
+{
+    const BuildWorld &world = doc_.World();
+    BuildArtManager *art = doc_.Engine().GetExports().art;
+    if (!art) return -1;
+
+    const double yaw = static_cast<double>(editorCamera3D_.angle & 2047) *
+        (2.0 * EditorThreeDPi / 2048.0);
+    const double cosineYaw = std::cos(yaw);
+    const double sineYaw = std::sin(yaw);
+    double bestDepth = std::numeric_limits<double>::max();
+    std::int32_t bestSprite = -1;
+
+    for (std::size_t index = 0; index < world.sprites.size(); ++index)
+    {
+        const BuildSprite &sprite = world.sprites[index];
+        if (sprite.sector < 0 || static_cast<std::size_t>(sprite.sector) >= world.sectors.size() ||
+            sprite.texture < 0 || sprite.xRepeat == 0 || sprite.yRepeat == 0 ||
+            (sprite.flags & 0x8000u) != 0 ||
+            static_cast<std::size_t>(sprite.texture) >= world.tiles.size())
+            continue;
+
+        const std::size_t tileIndex = art->GetAnimatedTile(
+            static_cast<std::size_t>(sprite.texture), world.animationClock);
+        if (tileIndex >= world.tiles.size()) continue;
+        const BuildTile &tile = world.tiles[tileIndex];
+        if (tile.width == 0 || tile.height == 0) continue;
+
+        const std::array<BuildVector3, 4> corners =
+            EditorThreeDViewUtilities::SpriteQuad(editorCamera3D_, sprite, tile);
+        std::array<ImVec2, 4> projected{};
+        bool visible = true;
+        for (std::size_t corner = 0; corner < corners.size(); ++corner)
+        {
+            const BuildVector3 &point = corners[corner];
+            if (!ProjectThreeDLine(point.x, point.y, point.z,
+                point.x, point.y, point.z, origin, size, projected[corner], projected[corner]))
+            {
+                visible = false;
+                break;
+            }
+        }
+        if (!visible || !EditorThreeDViewUtilities::ContainsPoint(projected, mouse))
+            continue;
+
+        const double relativeX = (sprite.position.x - editorCamera3D_.position.x) / 1024.0;
+        const double relativeY = (sprite.position.y - editorCamera3D_.position.y) / 1024.0;
+        const double depth = cosineYaw * relativeX + sineYaw * relativeY;
+        if (depth <= editorCamera3D_.nearClipPlane || depth >= bestDepth) continue;
+        bestDepth = depth;
+        bestSprite = static_cast<std::int32_t>(index);
+    }
+    return bestSprite;
+}
+
+void EditorUi::DrawThreeDSelection(ImDrawList *drawList, ImVec2 origin, ImVec2 size)
+{
+    if (!drawList || size.x <= 0.0f || size.y <= 0.0f) return;
+    const BuildWorld &world = doc_.World();
+    const EditorSelection &selection = doc_.Selection();
+    BuildGeometry *geometry = doc_.Engine().GetExports().geometry;
+    BuildArtManager *art = doc_.Engine().GetExports().art;
+    if (!geometry) return;
+
+    const auto drawEdge = [&](double x1, double y1, double z1,
+                              double x2, double y2, double z2,
+                              ImU32 color, float thickness)
+    {
+        ImVec2 screenA;
+        ImVec2 screenB;
+        if (ProjectThreeDLine(x1, y1, z1, x2, y2, z2, origin, size, screenA, screenB))
+            drawList->AddLine(screenA, screenB, color, thickness);
+    };
+
+    if (selection.sector >= 0 &&
+        static_cast<std::size_t>(selection.sector) < world.sectors.size() &&
+        selection.surface != EditorSelection::Surface::None)
+    {
+        const BuildSector &sector = world.sectors[static_cast<std::size_t>(selection.sector)];
+        const std::uint64_t end = static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount;
+        if (end <= world.walls.size())
+        {
+            const ImU32 color = IM_COL32(255, 218, 92, 255);
+            for (std::uint64_t index = sector.firstWall; index < end; ++index)
+            {
+                const BuildWall &wall = world.walls[static_cast<std::size_t>(index)];
+                if (wall.point2 >= world.walls.size()) continue;
+                const BuildWall &next = world.walls[wall.point2];
+                const auto surfaceZ = [&](double x, double y)
+                {
+                    return selection.surface == EditorSelection::Surface::Floor
+                        ? geometry->GetFloorZ(selection.sector, x, y)
+                        : geometry->GetCeilingZ(selection.sector, x, y);
+                };
+                drawEdge(wall.x, wall.y, surfaceZ(wall.x, wall.y),
+                    next.x, next.y, surfaceZ(next.x, next.y), color, 3.0f);
+            }
+        }
+    }
+
+    if (selection.wall >= 0 && static_cast<std::size_t>(selection.wall) < world.walls.size())
+    {
+        const BuildWall &wall = world.walls[static_cast<std::size_t>(selection.wall)];
+        if (wall.point2 < world.walls.size())
+        {
+            const std::int32_t sector = doc_.SectorOfWall(selection.wall);
+            if (sector >= 0)
+            {
+                const BuildWall &next = world.walls[wall.point2];
+                const double top1 = geometry->GetCeilingZ(sector, wall.x, wall.y);
+                const double top2 = geometry->GetCeilingZ(sector, next.x, next.y);
+                const double bottom1 = geometry->GetFloorZ(sector, wall.x, wall.y);
+                const double bottom2 = geometry->GetFloorZ(sector, next.x, next.y);
+                const ImU32 color = IM_COL32(255, 150, 72, 255);
+                drawEdge(wall.x, wall.y, top1, next.x, next.y, top2, color, 3.0f);
+                drawEdge(next.x, next.y, top2, next.x, next.y, bottom2, color, 3.0f);
+                drawEdge(next.x, next.y, bottom2, wall.x, wall.y, bottom1, color, 3.0f);
+                drawEdge(wall.x, wall.y, bottom1, wall.x, wall.y, top1, color, 3.0f);
+            }
+        }
+    }
+
+    if (!selection.sprites.empty() && art)
+    {
+        const ImU32 color = IM_COL32(100, 235, 145, 255);
+        for (const std::int32_t index : selection.sprites)
+        {
+            if (index < 0 || static_cast<std::size_t>(index) >= world.sprites.size()) continue;
+            const BuildSprite &sprite = world.sprites[static_cast<std::size_t>(index)];
+            if (sprite.texture < 0 || static_cast<std::size_t>(sprite.texture) >= world.tiles.size()) continue;
+            const std::size_t tileIndex = art->GetAnimatedTile(
+                static_cast<std::size_t>(sprite.texture), world.animationClock);
+            if (tileIndex >= world.tiles.size()) continue;
+            const BuildTile &tile = world.tiles[tileIndex];
+            if (tile.width == 0 || tile.height == 0) continue;
+            const std::array<BuildVector3, 4> corners =
+                EditorThreeDViewUtilities::SpriteQuad(editorCamera3D_, sprite, tile);
+            for (std::size_t edge = 0; edge < corners.size(); ++edge)
+            {
+                const BuildVector3 &first = corners[edge];
+                const BuildVector3 &second = corners[(edge + 1u) % corners.size()];
+                drawEdge(first.x, first.y, first.z, second.x, second.y, second.z, color, 2.5f);
+            }
+        }
+    }
+}
 
 void EditorUi::SetThreeDMode(bool enabled)
 {
