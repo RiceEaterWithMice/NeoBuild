@@ -23,6 +23,7 @@ else()
     endif()
     set_target_properties(BuildEditorImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
 endif()
+target_compile_definitions(BuildEditorImGui PUBLIC IMGUI_IMPL_API=)
 
 set(IMGUIZMO_DIR ${CMAKE_SOURCE_DIR}/ThirdParty/ImGuizmo)
 add_library(BuildEditorImGuizmo STATIC ${IMGUIZMO_DIR}/ImGuizmo.cpp)
