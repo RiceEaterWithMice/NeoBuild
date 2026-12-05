@@ -154,7 +154,11 @@ void EditorDocument::ClampSelection()
     for (auto it = selection_.sprites.begin(); it != selection_.sprites.end();)
         it = (*it >= spriteCount) ? selection_.sprites.erase(it) : std::next(it);
     if (selection_.wall >= wallCount) selection_.wall = -1;
-    if (selection_.sector >= sectorCount) selection_.sector = -1;
+    if (selection_.sector >= sectorCount)
+    {
+        selection_.sector = -1;
+        selection_.surface = EditorSelection::Surface::None;
+    }
 }
 
 void EditorDocument::BeginEdit()
