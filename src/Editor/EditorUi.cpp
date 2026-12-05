@@ -782,8 +782,6 @@ bool EditorUi::DrawFloatingToolbar(ImVec2 origin, ImVec2 size)
             toolButton("Scale", ICON_FA_EXPAND, "Scale gizmo", threeDGizmoOperation_ == 2,
                 [&]() { threeDGizmoOperation_ = 2; });
         }
-
-
     }
 
     toolbarHovered = toolbarHovered || ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
