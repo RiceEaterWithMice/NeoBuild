@@ -1,7 +1,6 @@
 #include "BuildApplication.h"
 #include "../Systems/BuildConsole.h"
 #include "../Systems/BuildDebugOverlay.h"
-#include "../Systems/BuildAnmPlayer.h"
 #include "../Platform/BuildPlatform.h"
 
 #include <algorithm>
@@ -141,7 +140,7 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
         });
         console->RegisterCommand("version", "Show the engine version", [console](const BuildConsole::Arguments &)
         {
-            console->AddLog("NeoBuild BuildEngine - Engine API 5, Game SDK API 7");
+            console->AddLog("NeoBuild BuildEngine - Engine API 6, Game SDK API 9");
         });
         console->RegisterCommand("platform", "Show the target operating system and CPU architecture", [console](const BuildConsole::Arguments &)
         {
@@ -205,7 +204,6 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
 
     std::vector<BuildInputEvent> events;
     events.reserve(64);
-    double accumulator = 0.0;
     std::uint64_t frameCount = 0;
     const double fixedStep = options.fixedUpdateSeconds;
     const double maximumFrameDelta = 0.25;
@@ -232,14 +230,12 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
             }
             // Escape belongs to the active game. The host only quits for a window-close
             // event or an explicit quit request from the game.
-            if (event.type == BuildInputEventType::WindowResized && view &&
+            if (event.type == BuildInputEventType::WindowResized &&
                 event.width > 0 && event.height > 0)
             {
                 gameSession_.SetViewport(0, 0, static_cast<std::uint32_t>(event.width),
                                          static_cast<std::uint32_t>(event.height));
             }
-            if (event.type == BuildInputEventType::Quit)
-                gameSession_.RequestQuit();
         }
         if (gameSession_.IsQuitRequested()) quitRequested_ = true;
         if (quitRequested_) break;
