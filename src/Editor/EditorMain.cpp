@@ -7,6 +7,7 @@
 #include "../Engine/Runtime/BuildGameManifest.h"
 #include "../Engine/Platform/BuildPlatform.h"
 #include "../Engine/Systems/BuildDebugOverlay.h"
+#include "../Engine/Systems/BuildImGuiMemory.h"
 #include "../Engine/Audio/BuildAudioBackend.h"
 #include "../Engine/Audio/BuildAudio.h"
 #include "../Engine/Resources/BuildFileSystem.h"
@@ -271,6 +272,7 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    ImGui::SetAllocatorFunctions(BuildImGuiAllocate, BuildImGuiFree);
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;
@@ -298,7 +300,8 @@ int main(int argc, char **argv)
     }
 #endif
 
-    // The engine adopts this context and initializes the shared imslug renderer.
+    // The engine uses this host context through its own static ImGui copy.
+    engine.GetExports().debugOverlay->SetHostContext(ImGui::GetCurrentContext());
     if (!engine.Initialize())
     {
         std::cerr << "BuildEditor: shared engine runtime initialization failed\n";
@@ -443,6 +446,9 @@ int main(int argc, char **argv)
                     int drawableWidth = 0;
                     int drawableHeight = 0;
                     SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);
+                    if (gameEngine->GetExports().debugOverlay)
+                        gameEngine->GetExports().debugOverlay->SetHostContext(ImGui::GetCurrentContext());
+
                     if (!gameEngine->GetExports().platform ||
                         !gameEngine->GetExports().platform->AttachExternalWindow(
                             window, context,
