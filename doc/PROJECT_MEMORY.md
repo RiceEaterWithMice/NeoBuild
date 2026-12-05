@@ -8,6 +8,9 @@ This document stores durable NeoBuild decisions and working preferences. It is n
 - BuildEngineRuntime owns reusable engine services. Game modules receive services through the versioned BuildGame SDK and the BuildGame_GetAPI entry point.
 - BuildGameSession owns the loaded game module and exposes input, update, viewport and render steps without owning the host loop or presentation. BuildPlatform can attach a borrowed host window/context for embedded rendering; the host remains responsible for its lifetime.
 - The editor's main workspace keeps Map and Game as real tabs in the same docked pane. Do not create a separate floating Game ImGui window.
+- The editor selects a game project root, not only its `Data/` directory. Discover loose/GRP assets in the root or `Data/`, load `game.json` from the root, and resolve the game module relative to that manifest.
+- Project-local editor settings (`imgui.ini`, `editor.settings` and recent maps) belong under the selected game root and should use `BuildFileSystem`; only the last-project preference belongs in the user preference directory.
+- Switching away from the Game workspace tab pauses the embedded game audio; returning resumes it without stopping the session.
 - Keep engine services and game rules separate. Filesystem, resources, maps, geometry, renderer interfaces, audio, animation and demo facilities belong in the shared engine when they are reusable. Duke3D rules, sound IDs, menus, actors, weapons and map behavior belong in the Duke3D module.
 - Prefer explicit object ownership, clear lifecycle rules and typed import/export structures. Do not recreate the old global BUILD.H API with global state, compatibility wrappers or individual C-function forwarding shims.
 - Preserve the host/game-module and renderer/backend boundaries. A game module must not own the host window or graphics context, and engine code must not accumulate game-specific policy.
