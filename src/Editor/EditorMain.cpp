@@ -626,8 +626,6 @@ int main(int argc, char **argv)
                 std::chrono::duration<double>(editorFrameTime - lastEditorFrameTime).count();
             lastEditorFrameTime = editorFrameTime;
             engine.GetExports().debugOverlay->PrepareFrame(editorDeltaSeconds);
-            if (gameSession.IsActive() && gameEngine->GetExports().debugOverlay)
-                gameEngine->GetExports().debugOverlay->PrepareFrame(editorDeltaSeconds);
             gameSession.BeginInputFrame();
             gameEvents.clear();
             SDL_Event event;
