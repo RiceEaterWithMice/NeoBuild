@@ -160,19 +160,30 @@ namespace ImSlug
             }
         }
 
-        static bool SlugFontSrcContainsGlyph(ImFontAtlas* atlas, ImFontConfig* src, ImWchar codepoint)
+        static constexpr int kSyntheticEllipsisGlyphIndex = -1;
+
+        static int SlugFontSrcGetGlyphIndexFromCodepoint(ImFontAtlas* atlas, ImFontConfig* src, ImWchar codepoint)
         {
             IM_UNUSED(atlas);
             SlugFontSource* source = (SlugFontSource*)src->FontLoaderData;
             if (source == nullptr || source->Magic != kSourceMagic || source->Font == nullptr)
-                return false;
-            if (ImSlugGetGlyphIndex(source->Font, (unsigned int)codepoint) != 0)
-                return true;
-            // We can render the ellipsis from its dots (no bitmap), so claim the
-            // ellipsis codepoints whenever the source has a dot glyph. This keeps
-            // ImFont::EllipsisAutoBake false, so ImGui's texture-compositing
-            // ellipsis path (which needs a packed '.' rect) never runs for us.
-            return IsEllipsisCodepoint(codepoint) && source->DotGlyphIndex != 0;
+                return 0;
+
+            const int glyphIndex = (int)ImSlugGetGlyphIndex(source->Font, (unsigned int)codepoint);
+            if (glyphIndex != 0)
+                return glyphIndex;
+
+            // The ellipsis is built from the dot glyph, so reserve a private
+            // glyph index for it instead of asking ImGui to pack bitmap data.
+            return IsEllipsisCodepoint(codepoint) && source->DotGlyphIndex != 0
+                ? kSyntheticEllipsisGlyphIndex : 0;
+        }
+
+        static bool SlugFontSrcContainsGlyph(ImFontAtlas* atlas, ImFontConfig* src, int glyphIndex)
+        {
+            IM_UNUSED(atlas);
+            IM_UNUSED(src);
+            return glyphIndex != 0;
         }
 
         static bool SlugFontBakedInit(ImFontAtlas* atlas, ImFontConfig* src, ImFontBaked* baked, void* loaderData)
@@ -291,7 +302,7 @@ namespace ImSlug
         }
 
         static bool SlugFontBakedLoadGlyph(ImFontAtlas* atlas, ImFontConfig* src, ImFontBaked* baked, void* loaderData,
-                                           ImWchar codepoint, ImFontGlyph* outGlyph, float* outAdvanceX)
+                                           int glyphIndex, ImFontGlyph* outGlyph, float* outAdvanceX)
         {
             IM_UNUSED(atlas);
             IM_UNUSED(src);
@@ -300,11 +311,10 @@ namespace ImSlug
                 return false;
             ImSlugFont* font = bakedSrc->Source->Font;
 
-            const int glyphIndex = ImSlugGetGlyphIndex(font, (unsigned int)codepoint);
-            const bool synthetic =
-                (glyphIndex == 0) && IsEllipsisCodepoint(codepoint) && bakedSrc->Source->DotGlyphIndex != 0;
-            if (glyphIndex == 0 && !synthetic)
+            const bool synthetic = glyphIndex == kSyntheticEllipsisGlyphIndex;
+            if (glyphIndex == 0 || (glyphIndex < 0 && !synthetic))
                 return false;
+            const ImWchar codepoint = outGlyph ? outGlyph->Codepoint : 0;
 
             ImSlugFontMetrics fontMetrics;
             ImSlugGetFontMetrics(font, baked->Size, &fontMetrics);
@@ -435,6 +445,7 @@ namespace ImSlug
                 loader.LoaderShutdown = nullptr;  // (ImGui asserts on both)
                 loader.FontSrcInit = SlugFontSrcInit;
                 loader.FontSrcDestroy = SlugFontSrcDestroy;
+                loader.FontSrcGetGlyphIndexFromCodepoint = SlugFontSrcGetGlyphIndexFromCodepoint;
                 loader.FontSrcContainsGlyph = SlugFontSrcContainsGlyph;
                 loader.FontBakedInit = SlugFontBakedInit;
                 loader.FontBakedDestroy = SlugFontBakedDestroy;
