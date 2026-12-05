@@ -165,6 +165,7 @@ private:
     bool showOutput_ = true;
     bool showActorsWindow_ = false;
     bool selectGameTab_ = false;
+    bool gameTabSelected_ = false;
     bool gameActive_ = false;
     bool gameViewportVisible_ = false;
     bool gameViewportHovered_ = false;

@@ -325,10 +325,10 @@ void EditorUi::Draw()
         ImGui::DockBuilderDockWindow("Output", bottom);
         ImGui::DockBuilderFinish(dockspaceId);
     }
-    if (threeDMode_)
+    if (threeDMode_ || gameTabSelected_ || selectGameTab_)
         ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
     ImGui::DockSpaceOverViewport(dockspaceId, main, ImGuiDockNodeFlags_PassthruCentralNode);
-    if (threeDMode_)
+    if (threeDMode_ || gameTabSelected_ || selectGameTab_)
         ImGui::PopStyleColor();
 
     HandleShortcuts();
@@ -522,8 +522,9 @@ void EditorUi::DrawViewport()
     threeDViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
     if (threeDMode_ && !threeDViewInitialized_) InitializeThreeDView();
     ImGui::SetNextWindowSize(ImVec2(1100.0f, 720.0f), ImGuiCond_FirstUseEver);
-    const ImGuiWindowFlags viewportFlags = threeDMode_
+    const ImGuiWindowFlags viewportFlags = threeDMode_ || gameTabSelected_ || selectGameTab_
         ? ImGuiWindowFlags_NoBackground : ImGuiWindowFlags_None;
+    bool gameTabSelected = false;
     if (ImGui::Begin("Map view", nullptr, viewportFlags))
     {
         if (ImGui::BeginTabBar("EditorWorkspaceTabs"))
@@ -699,6 +700,7 @@ void EditorUi::DrawViewport()
                 ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
             if (ImGui::BeginTabItem("Game", nullptr, gameTabFlags))
             {
+                gameTabSelected = true;
                 selectGameTab_ = false;
                 DrawGameViewport();
                 ImGui::EndTabItem();
@@ -707,6 +709,7 @@ void EditorUi::DrawViewport()
         }
     }
     ImGui::End();
+    gameTabSelected_ = gameTabSelected;
 }
 void EditorUi::FinishSectorDraft()
 {

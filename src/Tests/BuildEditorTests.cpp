@@ -4,6 +4,7 @@
 #include "../Engine/Geometry/BuildGeometry.h"
 
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <imgui_impl_null.h>
 
 #undef NDEBUG
@@ -453,6 +454,11 @@ static void TestUiSmoke(const fs::path &temporary)
             ImGui::NewFrame();
             if (frame == 2) ImGui::GetIO().WantTextInput = true;
             ui.Draw();
+            assert(!ui.IsGameViewportVisible());
+            const ImGuiWindow *mapViewWindow = ImGui::FindWindowByName("Map view");
+            assert(mapViewWindow != nullptr);
+            if (frame >= 5)
+                assert((mapViewWindow->Flags & ImGuiWindowFlags_NoBackground) == 0);
             if (frame == 0)
                 assert(ui.GetThreeDCamera().horizon < 50);
             if (frame == 1)
@@ -598,6 +604,7 @@ static void TestUiSmoke(const fs::path &temporary)
         // The inspector must not have altered the document.
         ExpectSound(doc);
 
+        assert(!ui.IsThreeDMode());
         ui.SetGameManifestPath(temporary / "game.json");
         ImGui_ImplNull_NewFrame();
         ImGui::NewFrame();
@@ -611,6 +618,9 @@ static void TestUiSmoke(const fs::path &temporary)
         ImGui::NewFrame();
         ui.Draw();
         assert(ui.IsGameViewportVisible());
+        const ImGuiWindow *gameTabWindow = ImGui::FindWindowByName("Map view");
+        assert(gameTabWindow != nullptr);
+        assert((gameTabWindow->Flags & ImGuiWindowFlags_NoBackground) != 0);
         const auto &gameBounds = ui.GetGameViewportBounds();
         assert(gameBounds[2] > 16.0f && gameBounds[3] > 16.0f);
         ImGui::Render();
