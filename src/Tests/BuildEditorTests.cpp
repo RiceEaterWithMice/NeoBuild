@@ -656,7 +656,7 @@ static void TestUiSmoke(const fs::path &temporary)
         const double cameraToWallX = pickedWall.position.x - pickCamera.position.x;
         const double cameraToWallY = pickedWall.position.y - pickCamera.position.y;
         const double cameraToWallZ = pickedWall.position.z - pickCamera.position.z;
-        const double spriteOffset = 0.5;
+        const double spriteOffset = 1024.0 /
             std::hypot(cameraToWallX, cameraToWallY);
         const double spriteX = pickedWall.position.x - cameraToWallX * spriteOffset;
         const double spriteY = pickedWall.position.y - cameraToWallY * spriteOffset;
