@@ -125,6 +125,18 @@ bool EditorDocument::Save(const std::filesystem::path &path, std::string *error)
     return true;
 }
 
+bool EditorDocument::SaveCopy(const std::filesystem::path &path, std::string *error)
+{
+    const std::filesystem::path originalPath = path_;
+    const BuildCamera originalCamera = world_->camera;
+    const bool wasDirty = dirty_;
+    const bool saved = Save(path, error);
+    path_ = originalPath;
+    world_->camera = originalCamera;
+    dirty_ = wasDirty;
+    return saved;
+}
+
 EditorDocument::Snapshot EditorDocument::Capture() const
 {
     Snapshot snapshot;
