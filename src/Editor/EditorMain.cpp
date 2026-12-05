@@ -40,7 +40,7 @@ static void PrintUsage(const char *executable)
         << "BuildEditor - Build map editor\n\n"
         << "Usage: " << executable << " [options] [map]\n\n"
         << "Options:\n"
-        << "  --game <dir>        Game folder with tiles000.art or a GRP archive.\n"
+        << "  --game <dir>        Game project folder containing game.json and Data/.\n"
         << "                      Without it the editor reuses the last choice or lets you browse.\n"
         << "                      Set BUILD_GAME_DIR to add a search folder.\n"
         << "  --module <json>     Game module manifest to load in the Game tab.\n"
