@@ -651,34 +651,32 @@ static void TestUiSmoke(const fs::path &temporary)
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
 
         BuildSprite wallSprite;
-        // Put the sprite just in front of the wall so the click has an
-        // unambiguous sprite hit instead of an equal-depth wall hit.
-        wallSprite.position = { -1.0, 512.0, 0.0 };
-        wallSprite.sector = 0;
+        const double spriteYaw = static_cast<double>(pickCamera.angle & 2047) *
+            (2.0 * 3.14159265358979323846 / 2048.0);
+        const double spriteX = pickedWall.position.x - std::cos(spriteYaw) * 128.0;
+        const double spriteY = pickedWall.position.y - std::sin(spriteYaw) * 128.0;
+        const double spriteZ = pickedWall.position.z;
+        wallSprite.position = {
+            spriteX,
+            spriteY,
+            spriteZ + static_cast<double>(doc.World().tiles[1].height) * 2.0 * 255.0
+        };
+        wallSprite.sector = static_cast<std::int16_t>(pickedWall.sector);
         wallSprite.texture = 1;
-        wallSprite.flags = 16u;
-        wallSprite.angle = 0;
-        wallSprite.xRepeat = 64;
-        wallSprite.yRepeat = 64;
+        wallSprite.flags = 0;
+        wallSprite.angle = static_cast<std::int16_t>(pickCamera.angle);
+        wallSprite.xRepeat = 255;
+        wallSprite.yRepeat = 255;
         doc.World().sprites.push_back(wallSprite);
         doc.Selection().Clear();
 
-        const BuildCamera spritePickCamera = ui.GetThreeDCamera();
-        const double spriteYaw = static_cast<double>(spritePickCamera.angle & 2047) *
-            (2.0 * 3.14159265358979323846 / 2048.0);
-        const double spriteCosineYaw = std::cos(spriteYaw);
-        const double spriteSineYaw = std::sin(spriteYaw);
-        const double spriteX = -1.0;
-        const double spriteY = 512.0;
-        // Wall-aligned sprites use their map position as the bottom edge;
-        // project the center of the rendered quad, not the sprite origin.
-        const double spriteZ = -768.0;
+        const BuildCamera &spritePickCamera = ui.GetThreeDCamera();
         const double spriteRelativeX = (spriteX - spritePickCamera.position.x) / 1024.0;
         const double spriteRelativeY = (spriteY - spritePickCamera.position.y) / 1024.0;
-        const double spriteDepth = spriteCosineYaw * spriteRelativeX +
-            spriteSineYaw * spriteRelativeY;
-        const double spriteRight = -spriteSineYaw * spriteRelativeX +
-            spriteCosineYaw * spriteRelativeY;
+        const double spriteDepth = std::cos(spriteYaw) * spriteRelativeX +
+            std::sin(spriteYaw) * spriteRelativeY;
+        const double spriteRight = -std::sin(spriteYaw) * spriteRelativeX +
+            std::cos(spriteYaw) * spriteRelativeY;
         const double spriteUp = -(spriteZ - spritePickCamera.position.z) / 16384.0;
         const double spriteAspect = static_cast<double>(pickBounds[2]) / pickBounds[3];
         const double spriteTanHorizontal = std::tan(spritePickCamera.fieldOfView *
@@ -701,6 +699,7 @@ static void TestUiSmoke(const fs::path &temporary)
         ImGui::NewFrame();
         ui.Draw();
         assert(doc.Selection().sprites.count(0) == 1);
+        assert(doc.Selection().sector == pickedWall.sector);
         assert(doc.Selection().sector == 0);
         ImGui::Render();
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
