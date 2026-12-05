@@ -11,8 +11,6 @@
 
 static constexpr double EditorThreeDPi = 3.14159265358979323846;
 
-
-
 class EditorThreeDViewUtilities final
 {
 public:
@@ -103,7 +101,6 @@ public:
 
 
 };
-
 
 void EditorUi::PlaceDroppedTile(int tile, ImVec2 origin, ImVec2 size)
 {
