@@ -109,7 +109,7 @@ private:
 
     void DrawMenuBar();
     void DrawViewport();
-    bool DrawFloatingToolbar(ImVec2 origin, ImVec2 size);
+    bool DrawFloatingToolbar(ImVec2 origin);
     void DrawSettings();
     void TryAutosave();
     void DrawGameViewport();
