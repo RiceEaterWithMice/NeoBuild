@@ -39,6 +39,7 @@ public:
     void SetGameCallbacks(GameStartCallback start, GameStopCallback stop,
                           GamePlayFromHereCallback playFromHere);
     void SetGameManifestPath(const std::filesystem::path &path);
+    void SetGameState(bool active, const std::string &status);
     bool IsGameViewportVisible() const noexcept { return gameViewportVisible_; }
     bool WantsGameInput() const noexcept
     {
