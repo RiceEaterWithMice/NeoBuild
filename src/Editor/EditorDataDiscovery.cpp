@@ -52,9 +52,12 @@ static bool GroupHasTiles(const fs::path &archive)
 bool EditorDataDiscovery::Inspect(const fs::path &directory, EditorDataCandidate &candidate)
 {
     std::error_code ec;
-    if (!fs::is_directory(directory, ec)) return false;
+    const fs::path projectDirectory = fs::absolute(directory, ec).lexically_normal();
+    if (ec || !fs::is_directory(projectDirectory, ec)) return false;
 
-    const std::array<fs::path, 2> dataDirectories = { directory, directory / "Data" };
+    const std::array<fs::path, 2> dataDirectories = {
+        projectDirectory, projectDirectory / "Data"
+    };
     for (const fs::path &dataDirectory : dataDirectories)
     {
         std::error_code dataError;
@@ -62,7 +65,7 @@ bool EditorDataDiscovery::Inspect(const fs::path &directory, EditorDataCandidate
 
         if (HasLooseArt(dataDirectory))
         {
-            candidate.directory = directory;
+            candidate.directory = projectDirectory;
             candidate.dataDirectory = dataDirectory;
             candidate.archive.clear();
             candidate.label = dataDirectory == directory ? "loose data files" : "Data (loose files)";
@@ -121,7 +124,9 @@ std::vector<EditorDataCandidate> EditorDataDiscovery::Scan(const std::vector<fs:
     for (const fs::path &root : roots)
     {
         std::error_code ec;
-        if (!root.empty() && fs::is_directory(root, ec)) ScanDirectory(root, 0, maxDepth, found, seen);
+        const fs::path absoluteRoot = fs::absolute(root, ec).lexically_normal();
+        if (!ec && !root.empty() && fs::is_directory(absoluteRoot, ec))
+            ScanDirectory(absoluteRoot, 0, maxDepth, found, seen);
     }
     return found;
 }
