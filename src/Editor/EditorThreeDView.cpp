@@ -651,7 +651,17 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
 
     EditorGizmos::BeginFrame();
 
-    EditorGizmos::DrawView(editorCamera3D_, origin, size);
+    const BuildCamera cameraBeforeViewGizmo = editorCamera3D_;
+    const bool viewGizmoChanged = EditorGizmos::DrawView(editorCamera3D_, origin, size);
+    if (ImGui::GetIO().MouseClicked[0] && doc_.World().sprites.size() == 1)
+        std::fprintf(stderr, "EDITOR_VIEW_GIZMO changed=%d before=(%.3f,%.3f,%.3f angle=%d horizon=%d) after=(%.3f,%.3f,%.3f angle=%d horizon=%d)\\n",
+            viewGizmoChanged ? 1 : 0,
+            cameraBeforeViewGizmo.position.x, cameraBeforeViewGizmo.position.y,
+            cameraBeforeViewGizmo.position.z, cameraBeforeViewGizmo.angle,
+            cameraBeforeViewGizmo.horizon,
+            editorCamera3D_.position.x, editorCamera3D_.position.y,
+            editorCamera3D_.position.z, editorCamera3D_.angle,
+            editorCamera3D_.horizon);
 
     EditorSelection &selection = doc_.Selection();
     if (selection.sprites.size() == 1)
