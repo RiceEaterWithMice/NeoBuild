@@ -46,6 +46,10 @@ public:
     std::string SaveSettings() const;
     bool IsGameViewportVisible() const noexcept { return gameViewportVisible_; }
     bool IsGamePaused() const noexcept { return gamePaused_; }
+    static bool ShouldPauseGameAudio(bool gameViewportVisible, bool gamePaused) noexcept
+    {
+        return !gameViewportVisible || gamePaused;
+    }
     bool WantsGameInput() const noexcept
     {
         return gameViewportVisible_ && (gameViewportHovered_ || gameViewportFocused_) &&
