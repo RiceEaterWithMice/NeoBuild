@@ -493,6 +493,7 @@ int main(int argc, char **argv)
         auto lastGameFrameTime = std::chrono::steady_clock::now();
         std::array<std::uint32_t, 4> lastGameViewport{};
         bool hasGameViewport = false;
+        bool gameHadInputFocus = false;
         while (running)
         {
             gameSession.BeginInputFrame();
@@ -522,6 +523,14 @@ int main(int argc, char **argv)
 
             if (gameSession.IsActive())
             {
+                const bool gameHasInputFocus = ui.WantsGameInput();
+                if (gameHadInputFocus && !gameHasInputFocus)
+                {
+                    gameSession.ClearInputState();
+                    if (gameSession.GetImports().view)
+                        gameSession.GetImports().view->SetMouseCapture(false);
+                }
+                gameHadInputFocus = gameHasInputFocus;
                 const auto &bounds = ui.GetGameViewportBounds();
                 const bool mouseCaptured = SDL_GetRelativeMouseMode() == SDL_TRUE;
                 for (BuildInputEvent gameEvent : gameEvents)
@@ -705,6 +714,7 @@ int main(int argc, char **argv)
                 gameSession.ClearInputState();
                 if (gameSession.GetImports().view)
                     gameSession.GetImports().view->SetMouseCapture(false);
+                gameHadInputFocus = false;
                 lastGameFrameTime = std::chrono::steady_clock::now();
             }
 
