@@ -1002,13 +1002,14 @@ void EditorUi::DrawInspector()
         const EditorSelection &sel = doc_.Selection();
         if (ImGui::CollapsingHeader("Defaults", ImGuiTreeNodeFlags_DefaultOpen))
         {
-            ImGui::Checkbox("Show empty tiles", &showEmptyTiles_);
             ImGui::InputInt("Ceiling Z", &newCeilingZ_, 256, 4096);
             ImGui::InputInt("Floor Z", &newFloorZ_, 256, 4096);
             ImGui::InputInt("Tile", &currentTile_, 1, 16);
             currentTile_ = std::clamp(currentTile_, 0, static_cast<int>(BuildMaxTiles) - 1);
             ImGui::SliderInt("Start angle", &playerAngle_, 0, 2047);
         }
+        if (ImGui::CollapsingHeader("Tile Inspector", ImGuiTreeNodeFlags_DefaultOpen))
+            ImGui::Checkbox("Show empty tiles", &showEmptyTiles_);
         if (sel.sector >= 0 && static_cast<std::size_t>(sel.sector) < doc_.World().sectors.size())
             if (ImGui::CollapsingHeader("Sector", ImGuiTreeNodeFlags_DefaultOpen)) SectorInspector();
         if (sel.wall >= 0 && static_cast<std::size_t>(sel.wall) < doc_.World().walls.size())
@@ -1306,7 +1307,9 @@ void EditorUi::DrawTileBrowser()
 
         if (valid.empty())
         {
-            ImGui::TextWrapped("No tiles are loaded. Use File > Game folder..., or start the editor with --game <directory> pointing at a folder with tiles000.art or a GRP.");
+            ImGui::TextWrapped(showEmptyTiles_
+                ? "No tiles are loaded. Use File > Game folder..., or start the editor with --game <directory> pointing at a game project folder."
+                : "No drawable tiles are available. Enable Show empty tiles in the Inspector to browse empty ART frames.");
         } else
         {
             ImGui::Text("%zu ART entries (%zu drawable, %zu empty frames), current %d",
