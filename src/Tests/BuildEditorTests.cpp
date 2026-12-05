@@ -621,6 +621,16 @@ static void TestUiSmoke(const fs::path &temporary)
 
                 if (nearestHit.hit && nearestHit.wall >= 0)
                 {
+                    const double relativeX =
+                        (nearestHit.position.x - pickCamera.position.x) / 1024.0;
+                    const double relativeY =
+                        (nearestHit.position.y - pickCamera.position.y) / 1024.0;
+                    const double hitDepth =
+                        cosineYaw * relativeX + sineYaw * relativeY;
+                    const double minimumWallDepth = pickCamera.nearClipPlane + 0.2;
+                    if (hitDepth <= minimumWallDepth)
+                        continue;
+
                     pickedWall = nearestHit;
                     pickPosition = ImVec2(
                         pickBounds[0] + static_cast<float>(screenX * pickBounds[2]),
@@ -656,8 +666,12 @@ static void TestUiSmoke(const fs::path &temporary)
         const double cameraToWallX = pickedWall.position.x - pickCamera.position.x;
         const double cameraToWallY = pickedWall.position.y - pickCamera.position.y;
         const double cameraToWallZ = pickedWall.position.z - pickCamera.position.z;
-        const double spriteOffset = 1024.0 /
-            std::hypot(cameraToWallX, cameraToWallY);
+        const double wallDepth =
+            std::cos(spriteYaw) * cameraToWallX / 1024.0 +
+            std::sin(spriteYaw) * cameraToWallY / 1024.0;
+        const double targetSpriteDepth =
+            (wallDepth + pickCamera.nearClipPlane) * 0.5;
+        const double spriteOffset = 1.0 - targetSpriteDepth / wallDepth;
         const double spriteX = pickedWall.position.x - cameraToWallX * spriteOffset;
         const double spriteY = pickedWall.position.y - cameraToWallY * spriteOffset;
         const double spriteZ = pickedWall.position.z - cameraToWallZ * spriteOffset;
