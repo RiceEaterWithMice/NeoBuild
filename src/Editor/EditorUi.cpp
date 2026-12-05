@@ -708,8 +708,9 @@ void EditorUi::DrawViewport()
 
 bool EditorUi::DrawFloatingToolbar(ImVec2 origin, ImVec2 size)
 {
+    const float toolbarHeight = std::min(310.0f, std::max(180.0f, size.y - 20.0f));
     ImGui::SetNextWindowPos(ImVec2(origin.x + 10.0f, origin.y + 10.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(100.0f, 310.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(100.0f, toolbarHeight), ImGuiCond_Always);
     const ImGuiWindowFlags toolbarFlags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
