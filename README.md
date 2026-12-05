@@ -34,7 +34,7 @@ The engine foundation includes:
 - A headless-capable host and an optional SDL2/OpenGL 3.3 core windowed renderer.
 - View/viewport handling, automap and queued 2D overlays.
 - Engine-owned input, timing, audio, console/debug overlay and native single-player DMO service interfaces.
-- A map editor and a separate game-module SDK.
+- A map editor and a separate game-module SDK. The graphical editor uses one host-owned ImGui context and a single imslug OpenGL renderer for editor UI and the embedded Game tab; Roboto-Medium is loaded through the engine filesystem.
 
 This list describes available engine facilities, not original-BUILD compatibility. See ENGINE_PARITY.md for renderer, collision, voxel, audio and networking limits.
 
