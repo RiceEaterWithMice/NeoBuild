@@ -175,6 +175,8 @@ void BuildGLCore::ResetState()
     gl_.BlendFunc(GL_ONE, GL_ZERO);
     gl_.Disable(GL_SCISSOR_TEST);
     gl_.Disable(GL_CULL_FACE);
+    gl_.Disable(GL_POLYGON_OFFSET_FILL);
+    gl_.PolygonOffset(0.0f, 0.0f);
     gl_.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
 }
 
@@ -327,6 +329,11 @@ void BuildGLCore::ApplyDrawState(const DrawState &target)
         gl_.BlendFunc(target.blendSource, target.blendDestination);
     if (target.scissor != state_.scissor) ApplyCapability(GL_SCISSOR_TEST, target.scissor);
     if (target.cullFace != state_.cullFace) ApplyCapability(GL_CULL_FACE, target.cullFace);
+    if (target.polygonOffsetFill != state_.polygonOffsetFill)
+        ApplyCapability(GL_POLYGON_OFFSET_FILL, target.polygonOffsetFill);
+    if (target.polygonOffsetFactor != state_.polygonOffsetFactor ||
+        target.polygonOffsetUnits != state_.polygonOffsetUnits)
+        gl_.PolygonOffset(target.polygonOffsetFactor, target.polygonOffsetUnits);
     state_ = target;
 }
 
@@ -356,6 +363,7 @@ bool *BuildGLCore::CapabilityFlag(DrawState &state, GLenum capability) noexcept
     case GL_TEXTURE_2D: return &state.textured;
     case BGL_ALPHA_TEST: return &state.alphaTest;
     case BGL_CLIP_PLANE0: return &state.clip;
+    case GL_POLYGON_OFFSET_FILL: return &state.polygonOffsetFill;
     default: return nullptr;
     }
 }
@@ -408,6 +416,15 @@ void BuildGLCore::DepthFunc(GLenum function)
     FlushBatch();
     gl_.DepthFunc(function);
     state_.depthFunction = function;
+}
+
+void BuildGLCore::PolygonOffset(GLfloat factor, GLfloat units)
+{
+    if (factor == state_.polygonOffsetFactor && units == state_.polygonOffsetUnits) return;
+    FlushBatch();
+    gl_.PolygonOffset(factor, units);
+    state_.polygonOffsetFactor = factor;
+    state_.polygonOffsetUnits = units;
 }
 
 void BuildGLCore::BlendFunc(GLenum source, GLenum destination)
