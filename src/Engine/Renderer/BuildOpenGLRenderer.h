@@ -28,7 +28,7 @@ public:
     bool Resize(const BuildViewport &viewport) override;
     bool BeginFrame(const BuildWorld &world, const BuildCamera &camera) override;
     bool RenderWorld(const BuildWorld &world) override;
-    bool RenderEditorWorld(const BuildWorld &world) override;
+    bool RenderEditorWorld(const BuildWorld &world, bool simulateWorld) override;
     bool RenderOverlays(const BuildWorld &world,
                         const std::vector<BuildOverlayCommand> &commands) override;
     bool EndFrame() override;
@@ -59,7 +59,7 @@ private:
     bool ConfigureCamera(const BuildCamera &camera, bool reflected);
     bool RenderScene(const BuildWorld &world, const BuildCamera &camera,
                      bool reflected, std::int32_t mirrorWall,
-                     bool allSectorsVisible = false);
+                     bool allSectorsVisible = false, bool drawParallaxSky = true);
     bool EnsureMirrorTexture(std::uint64_t mirrorId, std::uint32_t width,
                              std::uint32_t height);
     bool BuildMirrorPositions(const BuildWorld &world, const BuildMirrorSurface &surface,

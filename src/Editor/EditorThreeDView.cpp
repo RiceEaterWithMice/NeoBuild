@@ -393,7 +393,11 @@ void EditorUi::InitializeThreeDView()
     if (threeDViewInitialized_) return;
     const BuildWorld &world = doc_.World();
     BuildGeometry *geometry = doc_.Engine().GetExports().geometry;
+    const double savedNearClip = editorCamera3D_.nearClipPlane;
+    const double savedFarClip = editorCamera3D_.farClipPlane;
     editorCamera3D_ = world.camera;
+    editorCamera3D_.nearClipPlane = savedNearClip;
+    editorCamera3D_.farClipPlane = savedFarClip;
     editorCamera3D_.sector = -1;
     threeDGridZ_ = 0.0;
     threeDViewAspect_ = 0.0;
@@ -463,8 +467,9 @@ void EditorUi::InitializeThreeDView()
         const double verticalDistance = distance * std::tan(pitch) / 1024.0;
         const double cameraDistance = std::hypot(horizontalDistance, verticalDistance);
         const double mapDiagonal = std::hypot(spanX, spanY) / 1024.0;
-        editorCamera3D_.farClipPlane = std::clamp(
-            (cameraDistance + mapDiagonal) * 4.0, 10000.0, 10000000.0);
+        if (!cameraClipSettingsLoaded_)
+            editorCamera3D_.farClipPlane = std::clamp(
+                (cameraDistance + mapDiagonal) * 4.0, 10000.0, 10000000.0);
 
         const double gridPadding = 2.0 * std::max(1, grid_);
         threeDGridMinimumX_ = minimumX - gridPadding;
@@ -703,13 +708,64 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
         const double pitch = std::atan(horizonOffset * tanVertical);
         const double yaw = static_cast<double>(editorCamera3D_.angle & 2047) *
             (2.0 * EditorThreeDPi / 2048.0);
-        const double distance = threeDZoomStep_ * io.MouseWheel * (io.KeyShift ? 3.0 : 1.0);
+        const double distance = threeDZoomStep_ * cameraZoomSpeed_ * io.MouseWheel * (io.KeyShift ? 3.0 : 1.0);
         editorCamera3D_.position.x += std::cos(yaw) * std::cos(pitch) * distance;
         editorCamera3D_.position.y += std::sin(yaw) * std::cos(pitch) * distance;
         editorCamera3D_.position.z -= std::sin(pitch) * distance * 16.0;
     }
 
     if (gizmoCapturedMouse || !hovered) return;
+
+    const float rightDragThresholdSquared = io.MouseDragThreshold * io.MouseDragThreshold;
+    if (ImGui::IsMouseReleased(ImGuiMouseButton_Right) &&
+        io.MouseDragMaxDistanceSqr[ImGuiMouseButton_Right] < rightDragThresholdSquared)
+    {
+        ImGui::OpenPopup("MapContextMenu");
+    }
+
+    if (ImGui::BeginPopup("MapContextMenu"))
+    {
+        const bool canPlayFromHere = gameActive_ && static_cast<bool>(playFromHere_);
+        if (ImGui::MenuItem("Play from here", nullptr, false, canPlayFromHere))
+        {
+            const double aspect = static_cast<double>(size.x) / size.y;
+            const double horizontalFov = std::clamp(editorCamera3D_.fieldOfView, 30.0, 140.0);
+            const double tanHorizontal = std::tan(horizontalFov * EditorThreeDPi / 360.0);
+            const double tanVertical = tanHorizontal / aspect;
+            const double ndcX = 2.0 * (static_cast<double>(io.MousePos.x - origin.x) / size.x) - 1.0;
+            const double ndcY = 1.0 - 2.0 * (static_cast<double>(io.MousePos.y - origin.y) / size.y);
+            const double horizonShift =
+                1.0 - 2.0 * static_cast<double>(std::clamp(editorCamera3D_.horizon, 0, 200)) / 200.0;
+            const double yaw = static_cast<double>(editorCamera3D_.angle & 2047) *
+                (2.0 * EditorThreeDPi / 2048.0);
+            const BuildVector3 direction{
+                std::cos(yaw) - std::sin(yaw) * ndcX * tanHorizontal,
+                std::sin(yaw) + std::cos(yaw) * ndcX * tanHorizontal,
+                (horizonShift - ndcY) * tanVertical * 16.0
+            };
+            const BuildRayHit hit = EditorThreeDViewUtilities::HitScanMap(
+                *geometry, doc_.World(), editorCamera3D_.position, direction,
+                std::max(1000000.0, editorCamera3D_.farClipPlane), false);
+            if (hit.hit && hit.sector >= 0 &&
+                (hit.type == BuildRayHit::Type::Floor || hit.type == BuildRayHit::Type::Ceiling))
+            {
+                doc_.BeginEdit();
+                doc_.SetPlayerStart(
+                    static_cast<std::int32_t>(std::lround(hit.position.x)),
+                    static_cast<std::int32_t>(std::lround(hit.position.y)),
+                    editorCamera3D_.angle);
+                doc_.World().camera.position.z = hit.position.z +
+                    (hit.type == BuildRayHit::Type::Ceiling ? 8192.0 : -8192.0);
+                doc_.World().camera.sector = hit.sector;
+                doc_.MarkModified();
+                std::string error;
+                if (!playFromHere_(&error))
+                    Post(error.empty() ? "Could not start the edited map" : error);
+            } else
+                Post("Choose a visible floor or ceiling to start the game");
+        }
+        ImGui::EndPopup();
+    }
 
     if (ImGui::IsMouseDragging(ImGuiMouseButton_Right, 0.0f))
     {
@@ -737,7 +793,7 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
             strafe /= horizontalLength;
         }
 
-        const double speed = 8192.0 * std::clamp(
+        const double speed = cameraMoveSpeed_ * std::clamp(
             static_cast<double>(io.DeltaTime), 0.0, 0.1) * (io.KeyShift ? 3.0 : 1.0);
         BuildCamera candidate = editorCamera3D_;
         candidate.position.x +=

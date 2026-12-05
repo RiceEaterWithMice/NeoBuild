@@ -466,6 +466,7 @@ int main(int argc, char **argv)
                 }
                 activeGameDataDirectory = candidate.dataDirectory;
                 projectDirectory = candidate.directory;
+                ui.SetProjectDirectory(projectDirectory);
                 LoadEditorImGuiSettings(engine.GetExports().fileSystem, projectDirectory);
                 std::vector<std::uint8_t> editorSettings;
                 if (engine.GetExports().fileSystem && engine.GetExports().fileSystem->ReadFile(projectDirectory / "editor.settings", editorSettings))
@@ -625,6 +626,7 @@ int main(int argc, char **argv)
                 }
                 activeGameDataDirectory = candidate.dataDirectory;
                 projectDirectory = candidate.directory;
+                ui.SetProjectDirectory(projectDirectory);
                 LoadEditorImGuiSettings(engine.GetExports().fileSystem, projectDirectory);
                 std::vector<std::uint8_t> editorSettings;
                 if (engine.GetExports().fileSystem &&
@@ -1010,9 +1012,10 @@ int main(int argc, char **argv)
         SaveEditorImGuiSettings(engine.GetExports().fileSystem, projectDirectory);
         if (!projectDirectory.empty() && engine.GetExports().fileSystem)
         {
-            const std::string editorSettings = ui.SaveSettings();
-            const std::vector<std::uint8_t> bytes(editorSettings.begin(), editorSettings.end());
-            engine.GetExports().fileSystem->WriteFile(projectDirectory / "editor.settings", bytes);
+            const std::string settings = ui.SaveSettings();
+            const std::vector<std::uint8_t> bytes(settings.begin(), settings.end());
+            if (!engine.GetExports().fileSystem->WriteFile(projectDirectory / "editor.settings", bytes))
+                std::cerr << "BuildEditor: could not save editor.settings in " << projectDirectory << '\n';
         }
         gameSession.Shutdown();
         gameEngine->Shutdown();

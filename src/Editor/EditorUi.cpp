@@ -4,12 +4,14 @@
 #include <imgui_internal.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <cstdlib>
 #include <system_error>
+#include <sstream>
 
 namespace fs = std::filesystem;
 
@@ -41,6 +43,27 @@ static bool FlagBox(const char *label, std::uint16_t &flags, std::uint16_t bit)
     bool on = (flags & bit) != 0;
     if (!ImGui::Checkbox(label, &on)) return false;
     flags = static_cast<std::uint16_t>(on ? (flags | bit) : (flags & ~bit));
+    return true;
+}
+
+static bool ParseEditorInteger(const std::string &value, long &number)
+{
+    errno = 0;
+    char *end = nullptr;
+    const long parsed = std::strtol(value.c_str(), &end, 10);
+    if (errno == ERANGE || end == value.c_str() || *end != '\0') return false;
+    number = parsed;
+    return true;
+}
+
+static bool ParseEditorDouble(const std::string &value, double &number)
+{
+    errno = 0;
+    char *end = nullptr;
+    const double parsed = std::strtod(value.c_str(), &end);
+    if (errno == ERANGE || end == value.c_str() || *end != '\0' || !std::isfinite(parsed))
+        return false;
+    number = parsed;
     return true;
 }
 
@@ -320,6 +343,7 @@ void EditorUi::Draw()
         ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, 0.23f, &right, &center);
         ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, 0.22f, &left, &center);
         ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, 0.24f, &bottom, &center);
+        ImGui::DockBuilderDockWindow("Game", center);
         ImGui::DockBuilderDockWindow("Map view", center);
         ImGui::DockBuilderDockWindow("Inspector", left);
         ImGui::DockBuilderDockWindow("Tiles", right);
@@ -344,6 +368,8 @@ void EditorUi::Draw()
     if (showActorsWindow_) DrawActorsWindow();
     if (showOutput_) DrawMessages();
     DrawDialogs();
+    DrawSettings();
+    TryAutosave();
     UpdateTitle();
 }
 
@@ -471,6 +497,12 @@ void EditorUi::DrawMenuBar()
         if (ImGui::MenuItem("Player start", "4", tool_ == Tool::PlayerStart)) SetTool(Tool::PlayerStart);
         ImGui::EndMenu();
     }
+    if (ImGui::BeginMenu("Settings"))
+    {
+        if (ImGui::MenuItem("Editor settings..."))
+            showSettings_ = true;
+        ImGui::EndMenu();
+    }
     if (ImGui::BeginMenu("View"))
     {
         ImGui::MenuItem("Grid", "G", &showGrid_);
@@ -527,82 +559,16 @@ void EditorUi::DrawViewport()
 {
     threeDViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
     if (threeDMode_ && !threeDViewInitialized_) InitializeThreeDView();
+
     ImGui::SetNextWindowSize(ImVec2(1100.0f, 720.0f), ImGuiCond_FirstUseEver);
-    const ImGuiWindowFlags viewportFlags = threeDMode_ || gameTabSelected_ || selectGameTab_
+    const ImGuiWindowFlags viewportFlags = threeDMode_
         ? ImGuiWindowFlags_NoBackground : ImGuiWindowFlags_None;
-    bool gameTabSelected = false;
-    if (ImGui::Begin("Map view", nullptr, viewportFlags))
+    const bool mapWindowVisible = ImGui::Begin("Map view", nullptr, viewportFlags);
+    ImGuiWindow *activeMapWindow = ImGui::GetCurrentWindow();
+    const bool mapTabVisible = mapWindowVisible &&
+        (!activeMapWindow->DockIsActive || activeMapWindow->DockTabIsVisible);
+    if (mapTabVisible)
     {
-        if (ImGui::BeginTabBar("EditorWorkspaceTabs"))
-        {
-            const ImGuiTabItemFlags mapTabFlags = selectMapTab_
-                ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
-            if (ImGui::BeginTabItem("Map", nullptr, mapTabFlags))
-            {
-                selectMapTab_ = false;
-                const ImU32 activeTop = IM_COL32(58, 132, 184, 255);
-                const ImU32 activeBottom = IM_COL32(31, 75, 112, 255);
-                const ImU32 idleTop = IM_COL32(72, 77, 87, 255);
-                const ImU32 idleBottom = IM_COL32(44, 48, 56, 255);
-                const ImU32 textColor = IM_COL32(245, 247, 250, 255);
-
-                ImGui::BeginGroup();
-                if (ImGui::ColoredButtonV1("2D", ImVec2(42.0f, 24.0f), textColor,
-                    threeDMode_ ? idleTop : activeTop, threeDMode_ ? idleBottom : activeBottom))
-                    SetThreeDMode(false);
-                ImGui::SameLine();
-                if (ImGui::ColoredButtonV1("3D", ImVec2(42.0f, 24.0f), textColor,
-                    threeDMode_ ? activeTop : idleTop, threeDMode_ ? activeBottom : idleBottom))
-                    SetThreeDMode(true);
-                ImGui::SameLine();
-
-                const struct { const char *label; Tool tool; } tools[] = {
-                    {"Select", Tool::Select}, {"Sector", Tool::DrawSector},
-                    {"Sprite", Tool::AddSprite}, {"Start", Tool::PlayerStart}
-                };
-                for (const auto &entry : tools)
-                {
-                    const bool active = tool_ == entry.tool;
-                    if (ImGui::ColoredButtonV1(entry.label, ImVec2(62.0f, 24.0f), textColor,
-                        active ? activeTop : idleTop, active ? activeBottom : idleBottom))
-                        SetTool(entry.tool);
-                    ImGui::SameLine();
-                }
-
-                if (threeDMode_)
-                {
-                    const char *modeLabels[] = { "Move##gizmo", "Rotate##gizmo", "Scale##gizmo" };
-                    for (int mode = 0; mode < 3; ++mode)
-                    {
-                        const bool active = threeDGizmoOperation_ == mode;
-                        if (ImGui::ColoredButtonV1(modeLabels[mode], ImVec2(64.0f, 24.0f),
-                            textColor, active ? activeTop : idleTop, active ? activeBottom : idleBottom))
-                            threeDGizmoOperation_ = mode;
-                        ImGui::SameLine();
-                    }
-
-                    ImGui::SetNextItemWidth(88.0f);
-                    ImGui::DragScalar("Near", ImGuiDataType_Double, &editorCamera3D_.nearClipPlane,
-                        0.01f, nullptr, nullptr, "%.3f");
-                    ImGui::SameLine();
-                    ImGui::SetNextItemWidth(104.0f);
-                    ImGui::DragScalar("Far", ImGuiDataType_Double, &editorCamera3D_.farClipPlane,
-                        16.0f, nullptr, nullptr, "%.1f");
-                    editorCamera3D_.nearClipPlane =
-                        std::clamp(editorCamera3D_.nearClipPlane, 0.001, 1000.0);
-                    editorCamera3D_.farClipPlane = std::clamp(editorCamera3D_.farClipPlane,
-                        editorCamera3D_.nearClipPlane + 1.0, 10000000.0);
-                } else
-                {
-                    ImGui::Checkbox("Snap", &snap_);
-                    ImGui::SameLine();
-                }
-
-                ImGui::SetNextItemWidth(90.0f);
-                ImGui::InputInt("Grid", &grid_, 0, 0);
-                grid_ = std::clamp(grid_, 1, 8192);
-                ImGui::EndGroup();
-                ImGui::Separator();
 
                 const ImVec2 origin = ImGui::GetCursorScreenPos();
                 ImVec2 size = ImGui::GetContentRegionAvail();
@@ -634,9 +600,6 @@ void EditorUi::DrawViewport()
                 }
 
                 ImGui::Dummy(size);
-                const bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
-                    ImGui::IsMouseHoveringRect(origin,
-                        ImVec2(origin.x + size.x, origin.y + size.y), true);
                 if (ImGui::BeginDragDropTarget())
                 {
                     if (const ImGuiPayload *payload = ImGui::AcceptDragDropPayload("BUILD_EDITOR_TILE"))
@@ -650,6 +613,11 @@ void EditorUi::DrawViewport()
                     }
                     ImGui::EndDragDropTarget();
                 }
+                const bool toolbarHovered = DrawFloatingToolbar(origin, size);
+                const bool hovered = !toolbarHovered &&
+                    ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
+                    ImGui::IsMouseHoveringRect(origin,
+                        ImVec2(origin.x + size.x, origin.y + size.y), true);
                 ImDrawList *drawList = ImGui::GetWindowDrawList();
                 drawList->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), true);
                 if (threeDMode_)
@@ -703,23 +671,137 @@ void EditorUi::DrawViewport()
                             Color(255, 220, 120),
                             "Click to add points, click the first point or press Enter to close, Esc/right-click to cancel");
                 }
-                ImGui::EndTabItem();
-            }
-            const ImGuiTabItemFlags gameTabFlags = selectGameTab_
-                ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
-            if (ImGui::BeginTabItem("Game", nullptr, gameTabFlags))
-            {
-                gameTabSelected = true;
-                selectGameTab_ = false;
-                DrawGameViewport();
-                ImGui::EndTabItem();
-            }
-            ImGui::EndTabBar();
-        }
+            
     }
     ImGui::End();
-    gameTabSelected_ = gameTabSelected;
+
+    ImGuiWindow *mapWindow = ImGui::FindWindowByName("Map view");
+    if (mapWindow && mapWindow->DockId != 0)
+        ImGui::SetNextWindowDockID(mapWindow->DockId, ImGuiCond_FirstUseEver);
+    if (selectGameTab_)
+    {
+        ImGui::SetNextWindowFocus();
+        selectGameTab_ = false;
+    }
+    ImGui::SetNextWindowSize(ImVec2(1100.0f, 720.0f), ImGuiCond_FirstUseEver);
+    const bool gameWindowVisible = ImGui::Begin("Game", nullptr, ImGuiWindowFlags_NoBackground);
+    ImGuiWindow *gameWindow = ImGui::GetCurrentWindow();
+    const bool gameTabVisible = gameWindowVisible &&
+        (!gameWindow->DockIsActive || gameWindow->DockTabIsVisible);
+    gameTabSelected_ = gameTabVisible;
+    if (gameTabVisible)
+        DrawGameViewport();
+    else
+    {
+        gameViewportVisible_ = false;
+        gameViewportHovered_ = false;
+        gameViewportFocused_ = false;
+        gameViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
+    }
+    ImGui::End();
+
+    if (selectMapTab_)
+    {
+        ImGui::SetWindowFocus("Map view");
+        selectMapTab_ = false;
+    }
 }
+
+bool EditorUi::DrawFloatingToolbar(ImVec2 origin, ImVec2 size)
+{
+    const float toolbarHeight = std::min(310.0f, std::max(180.0f, size.y - 20.0f));
+    ImGui::SetNextWindowPos(ImVec2(origin.x + 10.0f, origin.y + 10.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(100.0f, toolbarHeight), ImGuiCond_Always);
+    const ImGuiWindowFlags toolbarFlags =
+        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
+        ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
+        ImGuiWindowFlags_NoFocusOnAppearing;
+
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.0f, 6.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f, 4.0f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.075f, 0.085f, 0.11f, 0.94f));
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.34f, 0.38f, 0.46f, 0.95f));
+    const bool windowVisible = ImGui::Begin("Editor floating toolbar", nullptr, toolbarFlags);
+    bool toolbarHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
+
+    if (windowVisible)
+    {
+        const auto toolButton = [&](const char *id, const char *glyph,
+                                    const char *description, bool active,
+                                    auto action)
+        {
+            ImGui::PushID(id);
+            if (active)
+                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.18f, 0.39f, 0.59f, 1.0f));
+            if (ImGui::Button(glyph, ImVec2(34.0f, 30.0f)))
+                action();
+            if (active)
+                ImGui::PopStyleColor();
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", description);
+            ImGui::PopID();
+        };
+
+        toolButton("Mode2D", ICON_FA_VECTOR_SQUARE, "2D view", !threeDMode_,
+            [&]() { SetThreeDMode(false); });
+        ImGui::SameLine();
+        toolButton("Mode3D", ICON_FA_CUBE, "3D view", threeDMode_,
+            [&]() { SetThreeDMode(true); });
+
+        ImGui::Separator();
+        toolButton("Select", ICON_FA_ARROW_POINTER, "Select and move", tool_ == Tool::Select,
+            [&]() { SetTool(Tool::Select); });
+        ImGui::SameLine();
+        toolButton("Sector", ICON_FA_DRAW_POLYGON, "Draw sector (2D)", tool_ == Tool::DrawSector,
+            [&]() { SetTool(Tool::DrawSector); });
+        toolButton("Sprite", ICON_FA_CUBES, "Add sprite", tool_ == Tool::AddSprite,
+            [&]() { SetTool(Tool::AddSprite); });
+        ImGui::SameLine();
+        toolButton("PlayerStart", ICON_FA_FLAG, "Set player start", tool_ == Tool::PlayerStart,
+            [&]() { SetTool(Tool::PlayerStart); });
+
+        if (threeDMode_)
+        {
+            ImGui::Separator();
+            toolButton("Move", ICON_FA_ARROWS_UP_DOWN_LEFT_RIGHT, "Move gizmo", threeDGizmoOperation_ == 0,
+                [&]() { threeDGizmoOperation_ = 0; });
+            ImGui::SameLine();
+            toolButton("Rotate", ICON_FA_ROTATE, "Rotate gizmo", threeDGizmoOperation_ == 1,
+                [&]() { threeDGizmoOperation_ = 1; });
+            toolButton("Scale", ICON_FA_EXPAND, "Scale gizmo", threeDGizmoOperation_ == 2,
+                [&]() { threeDGizmoOperation_ = 2; });
+        }
+
+        ImGui::Separator();
+        if (!threeDMode_)
+            ImGui::Checkbox("Snap", &snap_);
+        ImGui::TextDisabled("Grid size");
+        ImGui::SetNextItemWidth(72.0f);
+        ImGui::InputInt("##GridSize", &grid_, 0, 0);
+        grid_ = std::clamp(grid_, 1, 8192);
+        if (ImGui::Button(ICON_FA_MAGNIFYING_GLASS_PLUS "##FitMap", ImVec2(72.0f, 28.0f)))
+        {
+            if (threeDMode_)
+            {
+                threeDViewInitialized_ = false;
+                InitializeThreeDView();
+            } else
+                fitRequested_ = true;
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Fit map to window");
+    }
+
+    toolbarHovered = toolbarHovered || ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
+    ImGui::End();
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(3);
+    return toolbarHovered;
+}
+
 void EditorUi::FinishSectorDraft()
 {
     if (draft_.size() < 3)
@@ -754,7 +836,7 @@ void EditorUi::HandleViewportInput(ImVec2 origin, ImVec2 size, bool hovered)
 
     if (hovered && io.MouseWheel != 0.0f)
     {
-        const double factor = std::pow(1.15, static_cast<double>(io.MouseWheel));
+        const double factor = std::pow(1.15, static_cast<double>(io.MouseWheel) * cameraZoomSpeed_);
         const double newZoom = std::clamp(zoom_ * factor, 0.002, 2.0);
         // Keep the point under the cursor fixed.
         centerX_ = mapX - (mapX - centerX_) * zoom_ / newZoom;
@@ -1588,15 +1670,149 @@ std::string EditorUi::GetGameManifestPath() const
 
 void EditorUi::LoadSettings(const std::string &settings)
 {
-    const std::string key = "showEmptyTiles=";
-    const std::size_t position = settings.find(key);
-    if (position == std::string::npos || position + key.size() >= settings.size()) return;
-    showEmptyTiles_ = settings[position + key.size()] != '0';
+    std::istringstream stream(settings);
+    std::string line;
+    while (std::getline(stream, line))
+    {
+        const std::size_t separator = line.find('=');
+        if (separator == std::string::npos) continue;
+        const std::string key = line.substr(0, separator);
+        const std::string value = line.substr(separator + 1);
+        long integer = 0;
+        double number = 0.0;
+
+        if (key == "showEmptyTiles") showEmptyTiles_ = value != "0";
+        else if (key == "grid" && ParseEditorInteger(value, integer))
+            grid_ = static_cast<int>(std::clamp(integer, 1L, 8192L));
+        else if (key == "cameraNear" && ParseEditorDouble(value, number))
+        {
+            editorCamera3D_.nearClipPlane = std::clamp(number, 0.001, 1000.0);
+            cameraClipSettingsLoaded_ = true;
+        } else if (key == "cameraFar" && ParseEditorDouble(value, number))
+        {
+            editorCamera3D_.farClipPlane = std::clamp(number, 1.001, 10000000.0);
+            cameraClipSettingsLoaded_ = true;
+        } else if (key == "cameraMoveSpeed" && ParseEditorDouble(value, number))
+            cameraMoveSpeed_ = std::clamp(number, 1.0, 1000000.0);
+        else if (key == "cameraZoomSpeed" && ParseEditorDouble(value, number))
+            cameraZoomSpeed_ = std::clamp(number, 0.1, 10.0);
+        else if (key == "autosaveEnabled") autosaveEnabled_ = value != "0";
+        else if (key == "autosaveIntervalMinutes" && ParseEditorInteger(value, integer))
+            autosaveIntervalMinutes_ = static_cast<int>(std::clamp(integer, 1L, 60L));
+        else if (key == "autosaveFolder") autosaveFolder_ = value;
+    }
+
+    editorCamera3D_.farClipPlane = std::max(
+        editorCamera3D_.farClipPlane, editorCamera3D_.nearClipPlane + 1.0);
 }
 
 std::string EditorUi::SaveSettings() const
 {
-    return std::string("showEmptyTiles=") + (showEmptyTiles_ ? "1\n" : "0\n");
+    std::string settings;
+    settings += "showEmptyTiles=" + std::string(showEmptyTiles_ ? "1\n" : "0\n");
+    settings += "grid=" + std::to_string(grid_) + "\n";
+    settings += "cameraNear=" + std::to_string(editorCamera3D_.nearClipPlane) + "\n";
+    settings += "cameraFar=" + std::to_string(editorCamera3D_.farClipPlane) + "\n";
+    settings += "cameraMoveSpeed=" + std::to_string(cameraMoveSpeed_) + "\n";
+    settings += "cameraZoomSpeed=" + std::to_string(cameraZoomSpeed_) + "\n";
+    settings += "autosaveEnabled=" + std::string(autosaveEnabled_ ? "1\n" : "0\n");
+    settings += "autosaveIntervalMinutes=" + std::to_string(autosaveIntervalMinutes_) + "\n";
+    settings += "autosaveFolder=" + autosaveFolder_ + "\n";
+    return settings;
+}
+
+void EditorUi::SetProjectDirectory(const std::filesystem::path &directory)
+{
+    if (projectDirectory_ != directory)
+        autosaveFolder_ = "Autosaves";
+    projectDirectory_ = directory;
+    lastAutosave_ = std::chrono::steady_clock::now();
+}
+
+void EditorUi::DrawSettings()
+{
+    if (!showSettings_) return;
+    ImGui::SetNextWindowSize(ImVec2(460.0f, 430.0f), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Editor Settings", &showSettings_))
+    {
+        if (ImGui::CollapsingHeader("Viewport", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            if (ImGui::DragScalar("Camera near clip", ImGuiDataType_Double,
+                &editorCamera3D_.nearClipPlane, 0.01f, nullptr, nullptr, "%.3f"))
+                cameraClipSettingsLoaded_ = true;
+            editorCamera3D_.nearClipPlane = std::clamp(
+                editorCamera3D_.nearClipPlane, 0.001, 1000.0);
+            if (ImGui::DragScalar("Camera far clip", ImGuiDataType_Double,
+                &editorCamera3D_.farClipPlane, 16.0f, nullptr, nullptr, "%.1f"))
+                cameraClipSettingsLoaded_ = true;
+            editorCamera3D_.farClipPlane = std::clamp(editorCamera3D_.farClipPlane,
+                editorCamera3D_.nearClipPlane + 1.0, 10000000.0);
+            ImGui::InputInt("Grid size", &grid_, 0, 0);
+            grid_ = std::clamp(grid_, 1, 8192);
+            ImGui::DragScalar("Camera move speed", ImGuiDataType_Double,
+                &cameraMoveSpeed_, 32.0f, nullptr, nullptr, "%.0f");
+            cameraMoveSpeed_ = std::clamp(cameraMoveSpeed_, 1.0, 1000000.0);
+            ImGui::DragScalar("Camera zoom speed", ImGuiDataType_Double,
+                &cameraZoomSpeed_, 0.05f, nullptr, nullptr, "%.2f");
+            cameraZoomSpeed_ = std::clamp(cameraZoomSpeed_, 0.1, 10.0);
+        }
+
+        if (ImGui::CollapsingHeader("Autosave", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            ImGui::Checkbox("Enable autosaving", &autosaveEnabled_);
+            ImGui::SliderInt("Autosave interval (minutes)", &autosaveIntervalMinutes_, 1, 60);
+            char folder[1024]{};
+            std::snprintf(folder, sizeof(folder), "%s", autosaveFolder_.c_str());
+            if (ImGui::InputText("Autosave folder", folder, sizeof(folder)))
+                autosaveFolder_ = folder;
+            ImGui::TextWrapped("Relative folders are resolved from the selected game project folder. Autosaves are written every five minutes while the map has unsaved changes.");
+            if (ImGui::Button("Use project Autosaves folder"))
+                autosaveFolder_ = "Autosaves";
+        }
+    }
+    ImGui::End();
+}
+
+void EditorUi::TryAutosave()
+{
+    if (!autosaveEnabled_ || !doc_.IsDirty() || autosaveFolder_.empty())
+        return;
+
+    const auto now = std::chrono::steady_clock::now();
+    if (now - lastAutosave_ < std::chrono::minutes(autosaveIntervalMinutes_))
+        return;
+
+    std::filesystem::path directory = std::filesystem::u8path(autosaveFolder_);
+    if (directory.is_relative())
+    {
+        const std::filesystem::path baseDirectory = projectDirectory_.empty()
+            ? (doc_.GetPath().empty() ? std::filesystem::current_path() : doc_.GetPath().parent_path())
+            : projectDirectory_;
+        directory = baseDirectory / directory;
+    }
+
+    std::error_code errorCode;
+    std::filesystem::create_directories(directory, errorCode);
+    if (errorCode)
+    {
+        lastAutosave_ = now;
+        Post("Autosave failed: " + errorCode.message());
+        return;
+    }
+
+    std::string name = doc_.GetPath().stem().u8string();
+    if (name.empty() && !doc_.World().mapName.empty())
+        name = doc_.World().mapName;
+    if (name.empty())
+        name = "untitled";
+    const std::filesystem::path autosavePath = directory / (name + ".autosave.map");
+
+    std::string error;
+    if (doc_.SaveCopy(autosavePath, &error))
+        Post("Autosaved " + autosavePath.u8string());
+    else
+        Post("Autosave failed: " + error);
+    lastAutosave_ = now;
 }
 
 void EditorUi::SetGameState(bool active, const std::string &status)

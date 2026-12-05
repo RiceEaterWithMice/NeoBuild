@@ -7,6 +7,7 @@
 #include <imgui.h>
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -44,6 +45,7 @@ public:
     void SetGameState(bool active, const std::string &status);
     void LoadSettings(const std::string &settings);
     std::string SaveSettings() const;
+    void SetProjectDirectory(const std::filesystem::path &directory);
     bool IsGameViewportVisible() const noexcept { return gameViewportVisible_; }
     bool IsGamePaused() const noexcept { return gamePaused_; }
     static bool ShouldPauseGameAudio(bool gameViewportVisible, bool gamePaused) noexcept
@@ -92,7 +94,13 @@ public:
     void SetTool(Tool tool);
     void ClearTextures();
     // Centers and zooms the view on the whole map at the next frame.
-    void FitView() noexcept { fitRequested_ = true; }
+    void FitView() noexcept
+    {
+        if (threeDMode_)
+            threeDViewInitialized_ = false;
+        else
+            fitRequested_ = true;
+    }
     const std::string &GetTitle() const noexcept { return windowTitle_; }
 
 private:
@@ -101,6 +109,9 @@ private:
 
     void DrawMenuBar();
     void DrawViewport();
+    bool DrawFloatingToolbar(ImVec2 origin, ImVec2 size);
+    void DrawSettings();
+    void TryAutosave();
     void DrawGameViewport();
     void DrawInspector();
     void DrawTileBrowser();
@@ -167,6 +178,13 @@ private:
     double centerY_ = 0.0;
     double zoom_ = 0.05; // pixels per map unit
     int grid_ = 512;
+    double cameraMoveSpeed_ = 8192.0;
+    double cameraZoomSpeed_ = 1.0;
+    bool autosaveEnabled_ = true;
+    int autosaveIntervalMinutes_ = 5;
+    std::string autosaveFolder_ = "Autosaves";
+    std::filesystem::path projectDirectory_;
+    std::chrono::steady_clock::time_point lastAutosave_ = std::chrono::steady_clock::now();
     bool snap_ = true;
     bool showGrid_ = true;
     bool showSprites_ = true;
@@ -174,6 +192,7 @@ private:
     bool showInspector_ = true;
     bool showOutput_ = true;
     bool showActorsWindow_ = false;
+    bool showSettings_ = false;
     bool selectMapTab_ = true;
     bool selectGameTab_ = false;
     bool gameTabSelected_ = false;
@@ -213,6 +232,7 @@ private:
     bool threeDMode_ = false;
     bool threeDViewInitialized_ = false;
     BuildCamera editorCamera3D_{};
+    bool cameraClipSettingsLoaded_ = false;
     double threeDGridZ_ = 0.0;
     double threeDGridMinimumX_ = 0.0;
     double threeDGridMaximumX_ = 0.0;

@@ -277,6 +277,20 @@ static void TestSaveLoad(const fs::path &directory)
     assert(!doc.IsDirty());
     assert(doc.GetPath() == path);
 
+    const BuildCamera originalCamera = doc.World().camera;
+    const fs::path autosavePath = directory / "editor_roundtrip.autosave.map";
+    doc.MarkModified();
+    assert(doc.SaveCopy(autosavePath, &error));
+    assert(fs::exists(autosavePath));
+    assert(fs::file_size(autosavePath) == fs::file_size(path));
+    assert(doc.IsDirty());
+    assert(doc.GetPath() == path);
+    assert(doc.World().camera.position.x == originalCamera.position.x);
+    assert(doc.World().camera.position.y == originalCamera.position.y);
+    assert(doc.World().camera.position.z == originalCamera.position.z);
+    assert(doc.World().camera.sector == originalCamera.sector);
+    fs::remove(autosavePath);
+
     doc.New();
     assert(doc.World().sectors.empty() && doc.GetPath().empty());
     assert(doc.Load(path, &error));
@@ -386,9 +400,28 @@ static void TestUiSmoke(const fs::path &temporary)
     ImGui_ImplNull_Init();
     {
         EditorUi ui(doc);
+        ui.SetProjectDirectory(temporary);
         ui.LoadSettings("showEmptyTiles=0\n");
-        assert(ui.SaveSettings() == "showEmptyTiles=0\n");
-        ui.LoadSettings("showEmptyTiles=1\n");
+        assert(ui.SaveSettings().find("showEmptyTiles=0\n") != std::string::npos);
+        ui.LoadSettings(
+            "showEmptyTiles=1\n"
+            "grid=384\n"
+            "cameraNear=0.25\n"
+            "cameraFar=131072\n"
+            "cameraMoveSpeed=5000\n"
+            "cameraZoomSpeed=2.5\n"
+            "autosaveEnabled=0\n"
+            "autosaveIntervalMinutes=12\n"
+            "autosaveFolder=EditorSaves\n");
+        const std::string savedSettings = ui.SaveSettings();
+        assert(savedSettings.find("grid=384\n") != std::string::npos);
+        assert(savedSettings.find("cameraNear=0.250000\n") != std::string::npos);
+        assert(savedSettings.find("cameraFar=131072.000000\n") != std::string::npos);
+        assert(savedSettings.find("cameraMoveSpeed=5000.000000\n") != std::string::npos);
+        assert(savedSettings.find("cameraZoomSpeed=2.500000\n") != std::string::npos);
+        assert(savedSettings.find("autosaveEnabled=0\n") != std::string::npos);
+        assert(savedSettings.find("autosaveIntervalMinutes=12\n") != std::string::npos);
+        assert(savedSettings.find("autosaveFolder=EditorSaves\n") != std::string::npos);
         assert((ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_DockingEnable) != 0);
         ui.SetConsole(engine.GetExports().console);
         BuildConsole gameConsole;
@@ -399,6 +432,22 @@ static void TestUiSmoke(const fs::path &temporary)
         ImGui_ImplNull_NewFrame();
         ImGui::NewFrame();
         ui.Draw();
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+
+        // The Game window is created after Map view, so let ImGui apply the
+        // requested startup focus before checking which dock tab is selected.
+        ImGui_ImplNull_NewFrame();
+        ImGui::NewFrame();
+        ui.Draw();
+        const ImGuiWindow *initialMapWindow = ImGui::FindWindowByName("Map view");
+        const ImGuiWindow *initialGameWindow = ImGui::FindWindowByName("Game");
+        assert(initialMapWindow != nullptr && initialGameWindow != nullptr);
+        assert(initialMapWindow->DockId != 0);
+        assert(initialGameWindow->DockId == initialMapWindow->DockId);
+        assert(initialMapWindow->DockTabIsVisible);
+        assert(!initialGameWindow->DockTabIsVisible);
+        assert(!ui.IsGameViewportVisible());
         ImGui::Render();
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
         ui.ToggleConsole();
@@ -436,6 +485,8 @@ static void TestUiSmoke(const fs::path &temporary)
         ui.SetThreeDMode(true);
         assert(ui.IsThreeDMode());
         assert(ui.GetThreeDCamera().sector == -1);
+        assert(std::fabs(ui.GetThreeDCamera().nearClipPlane - 0.25) < 1.0e-9);
+        assert(std::fabs(ui.GetThreeDCamera().farClipPlane - 131072.0) < 1.0e-9);
         assert(ui.GetThreeDCamera().position.z < doc.World().sectors[0].ceilingZ - 10000.0);
         assert(ui.GetThreeDCamera().position.z > doc.World().sectors[0].ceilingZ - 30000.0);
         assert(engine.GetExports().console->ExecuteLine("map_check"));
@@ -510,14 +561,14 @@ static void TestUiSmoke(const fs::path &temporary)
         assert(ui.GetTitle().find("untitled") != std::string::npos);
         assert(ui.GetTitle().find('*') != std::string::npos); // the edits above made it dirty
 
-        // A click on visible map geometry must select the wall reached by the camera ray.
+        // Find a wall that is actually visible from the current editor camera.
         ui.SetThreeDMode(true);
         ui.SetTool(EditorUi::Tool::Select);
         doc.World().sprites.clear();
         doc.Selection().Clear();
 
-        // The 3D toolbar adds controls above the canvas. Let ImGui lay out that
-        // toolbar before using the viewport bounds to calculate synthetic clicks.
+        // Restore the fitted camera after the earlier zoom interaction test.
+        ui.FitView();
         ImGui_ImplNull_NewFrame();
         ImGui::NewFrame();
         ui.Draw();
@@ -528,38 +579,58 @@ static void TestUiSmoke(const fs::path &temporary)
         assert(geometry != nullptr);
         const BuildCamera pickCamera = ui.GetThreeDCamera();
         const std::array<float, 4> pickBounds = ui.GetThreeDViewportBounds();
-        const double pickYaw = static_cast<double>(pickCamera.angle & 2047) *
-            (2.0 * 3.14159265358979323846 / 2048.0);
-        const double cosineYaw = std::cos(pickYaw);
-        const double sineYaw = std::sin(pickYaw);
-        const double targetX = 512.0;
-        const double targetY = 512.0;
-        const double targetZ = geometry->GetCeilingZ(0, targetX, targetY);
-        const double relativeX = (targetX - pickCamera.position.x) / 1024.0;
-        const double relativeY = (targetY - pickCamera.position.y) / 1024.0;
-        const double depth = cosineYaw * relativeX + sineYaw * relativeY;
-        const double right = -sineYaw * relativeX + cosineYaw * relativeY;
-        const double up = -(targetZ - pickCamera.position.z) / 16384.0;
         const double aspect = static_cast<double>(pickBounds[2]) / pickBounds[3];
         const double tanHorizontal = std::tan(pickCamera.fieldOfView *
             3.14159265358979323846 / 360.0);
         const double tanVertical = tanHorizontal / aspect;
         const double horizonShift = 1.0 - 2.0 *
             static_cast<double>(pickCamera.horizon) / 200.0;
-        const double ndcX = right / (depth * tanHorizontal);
-        const double ndcY = up / (depth * tanVertical) + horizonShift;
+        const double pickYaw = static_cast<double>(pickCamera.angle & 2047) *
+            (2.0 * 3.14159265358979323846 / 2048.0);
+        const double cosineYaw = std::cos(pickYaw);
+        const double sineYaw = std::sin(pickYaw);
+        const double maximumDistance = std::max(1000000.0, pickCamera.farClipPlane);
+
+        // Target the middle of the sector's left wall instead of searching
+        // for whichever wall happens to be visible from the current camera.
+        const BuildVector3 wallTarget{ 0.0, 512.0, 0.0 };
+        const double relativeX = (wallTarget.x - pickCamera.position.x) / 1024.0;
+        const double relativeY = (wallTarget.y - pickCamera.position.y) / 1024.0;
+        const double relativeZ = (wallTarget.z - pickCamera.position.z) / 16384.0;
+        const double wallDepth = cosineYaw * relativeX + sineYaw * relativeY;
+        const double wallRight = -sineYaw * relativeX + cosineYaw * relativeY;
+        const double wallUp = -relativeZ;
+        const double wallNdcX = wallRight / (wallDepth * tanHorizontal);
+        const double wallNdcY = wallUp / (wallDepth * tanVertical) + horizonShift;
+        assert(wallDepth > pickCamera.nearClipPlane + 1.0);
+        assert(wallNdcX > -0.8 && wallNdcX < 0.8);
+        assert(wallNdcY > -0.8 && wallNdcY < 0.8);
+
+        const double screenX = (wallNdcX + 1.0) * 0.5;
+        const double screenY = (1.0 - wallNdcY) * 0.5;
+        const BuildVector3 pickDirection{
+            cosineYaw - sineYaw * wallNdcX * tanHorizontal,
+            sineYaw + cosineYaw * wallNdcX * tanHorizontal,
+            (horizonShift - wallNdcY) * tanVertical * 16.0
+        };
+        const BuildRayHit pickedWall = geometry->HitScan(
+            pickCamera.position, 0, pickDirection, maximumDistance, false);
+        assert(pickedWall.hit);
+        assert(pickedWall.sector == 0);
+        assert(pickedWall.wall == 3);
+        assert(std::fabs(pickedWall.position.x - wallTarget.x) < 0.01);
+        assert(std::fabs(pickedWall.position.y - wallTarget.y) < 0.01);
+        assert(std::fabs(pickedWall.position.z - wallTarget.z) < 0.01);
         const ImVec2 pickPosition(
-            pickBounds[0] + static_cast<float>((ndcX + 1.0) * 0.5 * pickBounds[2]),
-            pickBounds[1] + static_cast<float>((1.0 - ndcY) * 0.5 * pickBounds[3]));
-        assert(depth > pickCamera.nearClipPlane);
-        assert(ndcX > -1.0 && ndcX < 1.0 && ndcY > -1.0 && ndcY < 1.0);
+            pickBounds[0] + static_cast<float>(screenX * pickBounds[2]),
+            pickBounds[1] + static_cast<float>(screenY * pickBounds[3]));
         ImGui_ImplNull_NewFrame();
         ImGui::GetIO().AddMousePosEvent(pickPosition.x, pickPosition.y);
         ImGui::GetIO().AddMouseButtonEvent(0, true);
         ImGui::NewFrame();
         ui.Draw();
-        assert(doc.Selection().sector == 0);
-        assert(doc.Selection().wall >= 0);
+        assert(doc.Selection().sector == pickedWall.sector);
+        assert(doc.Selection().wall == pickedWall.wall);
         assert(doc.Selection().surface == EditorSelection::Surface::None);
         ImGui::Render();
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
@@ -572,53 +643,80 @@ static void TestUiSmoke(const fs::path &temporary)
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
 
         BuildSprite wallSprite;
-        wallSprite.position = { 0.0, 512.0, 0.0 };
-        wallSprite.sector = 0;
+        // Place the sprite on the camera side of the wall, within boundary tolerance.
+        const BuildVector3 spriteCenter{
+            -32.0, wallTarget.y, wallTarget.z
+        };
+        const double spriteX = spriteCenter.x;
+        const double spriteY = spriteCenter.y;
+        const double spriteCenterZ = spriteCenter.z;
+        wallSprite.position = {
+            spriteX,
+            spriteY,
+            spriteCenterZ + static_cast<double>(doc.World().tiles[1].height) * 2.0 * 255.0
+        };
+        wallSprite.sector = static_cast<std::int16_t>(pickedWall.sector);
         wallSprite.texture = 1;
-        wallSprite.flags = 16u;
-        wallSprite.angle = 0;
-        wallSprite.xRepeat = 64;
-        wallSprite.yRepeat = 64;
+        wallSprite.flags = 0;
+        wallSprite.angle = static_cast<std::int16_t>(pickCamera.angle);
+        wallSprite.xRepeat = 255;
+        wallSprite.yRepeat = 255;
         doc.World().sprites.push_back(wallSprite);
         doc.Selection().Clear();
 
-        const BuildCamera spritePickCamera = ui.GetThreeDCamera();
-        const double spriteYaw = static_cast<double>(spritePickCamera.angle & 2047) *
-            (2.0 * 3.14159265358979323846 / 2048.0);
-        const double spriteCosineYaw = std::cos(spriteYaw);
-        const double spriteSineYaw = std::sin(spriteYaw);
-        const double spriteX = 0.0;
-        const double spriteY = 512.0;
-        const double spriteZ = -384.0;
+        const BuildCamera &spritePickCamera = ui.GetThreeDCamera();
         const double spriteRelativeX = (spriteX - spritePickCamera.position.x) / 1024.0;
         const double spriteRelativeY = (spriteY - spritePickCamera.position.y) / 1024.0;
-        const double spriteDepth = spriteCosineYaw * spriteRelativeX +
-            spriteSineYaw * spriteRelativeY;
-        const double spriteRight = -spriteSineYaw * spriteRelativeX +
-            spriteCosineYaw * spriteRelativeY;
-        const double spriteUp = -(spriteZ - spritePickCamera.position.z) / 16384.0;
-        const double spriteAspect = static_cast<double>(pickBounds[2]) / pickBounds[3];
-        const double spriteTanHorizontal = std::tan(spritePickCamera.fieldOfView *
-            3.14159265358979323846 / 360.0);
-        const double spriteTanVertical = spriteTanHorizontal / spriteAspect;
-        const double spriteHorizonShift = 1.0 -
-            2.0 * static_cast<double>(spritePickCamera.horizon) / 200.0;
-        const double spriteNdcX = spriteRight / (spriteDepth * spriteTanHorizontal);
-        const double spriteNdcY = spriteUp / (spriteDepth * spriteTanVertical) +
-            spriteHorizonShift;
+        const double spriteDepth = cosineYaw * spriteRelativeX +
+            sineYaw * spriteRelativeY;
+        const double spriteRight = -sineYaw * spriteRelativeX +
+            cosineYaw * spriteRelativeY;
+        const double spriteUp = -(spriteCenterZ - spritePickCamera.position.z) / 16384.0;
+        const double spriteNdcX = spriteRight / (spriteDepth * tanHorizontal);
+        const double spriteNdcY = spriteUp / (spriteDepth * tanVertical) + horizonShift;
         const ImVec2 spritePickPosition(
             pickBounds[0] + static_cast<float>((spriteNdcX + 1.0) * 0.5 * pickBounds[2]),
             pickBounds[1] + static_cast<float>((1.0 - spriteNdcY) * 0.5 * pickBounds[3]));
         assert(spriteDepth > spritePickCamera.nearClipPlane);
         assert(spriteNdcX > -1.0 && spriteNdcX < 1.0);
         assert(spriteNdcY > -1.0 && spriteNdcY < 1.0);
+
+        const BuildVector3 spritePickDirection{
+            cosineYaw - sineYaw * spriteNdcX * tanHorizontal,
+            sineYaw + cosineYaw * spriteNdcX * tanHorizontal,
+            (horizonShift - spriteNdcY) * tanVertical * 16.0
+        };
+        const BuildRayHit spriteWallHit = geometry->HitScan(
+            spritePickCamera.position, pickedWall.sector,
+            spritePickDirection, maximumDistance, false);
+        assert(spriteWallHit.hit);
+        assert(spriteWallHit.wall == pickedWall.wall);
+        const BuildVector3 wallFromCamera{
+            (spriteWallHit.position.x - spritePickCamera.position.x) / 1024.0,
+            -(spriteWallHit.position.z - spritePickCamera.position.z) / 16384.0,
+            (spriteWallHit.position.y - spritePickCamera.position.y) / 1024.0
+        };
+        const BuildVector3 spriteRayDirection{
+            cosineYaw - sineYaw * spriteNdcX * tanHorizontal,
+            (spriteNdcY - horizonShift) * tanVertical,
+            sineYaw + cosineYaw * spriteNdcX * tanHorizontal
+        };
+        const double spriteRayLengthSquared =
+            spriteRayDirection.x * spriteRayDirection.x +
+            spriteRayDirection.y * spriteRayDirection.y +
+            spriteRayDirection.z * spriteRayDirection.z;
+        const double spriteWallDepth =
+            (wallFromCamera.x * spriteRayDirection.x +
+             wallFromCamera.y * spriteRayDirection.y +
+             wallFromCamera.z * spriteRayDirection.z) / spriteRayLengthSquared;
+        assert(spriteDepth < spriteWallDepth - 0.01);
         ImGui_ImplNull_NewFrame();
         ImGui::GetIO().AddMousePosEvent(spritePickPosition.x, spritePickPosition.y);
         ImGui::GetIO().AddMouseButtonEvent(0, true);
         ImGui::NewFrame();
         ui.Draw();
         assert(doc.Selection().sprites.count(0) == 1);
-        assert(doc.Selection().sector == 0);
+        assert(doc.Selection().sector == pickedWall.sector);
         ImGui::Render();
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
 
