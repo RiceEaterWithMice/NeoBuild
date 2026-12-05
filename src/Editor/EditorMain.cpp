@@ -7,7 +7,6 @@
 #include "../Engine/Runtime/BuildGameManifest.h"
 #include "../Engine/Platform/BuildPlatform.h"
 #include "../Engine/Systems/BuildDebugOverlay.h"
-#include "../Engine/Systems/BuildImGuiMemory.h"
 #include "../Engine/Audio/BuildAudioBackend.h"
 #include "../Engine/Audio/BuildAudio.h"
 #include "../Engine/Resources/BuildFileSystem.h"
@@ -273,7 +272,9 @@ int main(int argc, char **argv)
     }
 
 #if defined(BUILD_ENGINE_HAS_IMGUI)
-    ImGui::SetAllocatorFunctions(BuildImGuiAllocate, BuildImGuiFree);
+    const BuildEngineExports &engineExports = engine.GetExports();
+    if (engineExports.imguiAllocate && engineExports.imguiFree)
+        ImGui::SetAllocatorFunctions(engineExports.imguiAllocate, engineExports.imguiFree);
 #endif
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
