@@ -188,6 +188,7 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
         endif()
 
         set(imgui_DIR "${CMAKE_CURRENT_LIST_DIR}/../cmake")
+        set(IMSLUG_IMGUI_DIR "" CACHE PATH "Use the engine-owned Dear ImGui core" FORCE)
         set(IMSLUG_BUILD_TESTS OFF CACHE BOOL "" FORCE)
         set(IMSLUG_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
         set(IMSLUG_BUILD_C_EXAMPLE OFF CACHE BOOL "" FORCE)
