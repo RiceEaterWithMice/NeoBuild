@@ -90,6 +90,8 @@ static double BuildGLPolygonArea(const std::vector<BuildGLPoint2> &points) noexc
     return area * 0.5;
 }
 
+// Strict interior test. Points on an ear edge or coinciding with an ear corner
+// (common with collinear sector walls and hole bridges) must not block the ear.
 static bool BuildGLPointInTriangle(const BuildGLPoint2 &point,
                                    const BuildGLPoint2 &a,
                                    const BuildGLPoint2 &b,
@@ -99,9 +101,9 @@ static bool BuildGLPointInTriangle(const BuildGLPoint2 &point,
     const double ab = BuildGLCross(a, b, point);
     const double bc = BuildGLCross(b, c, point);
     const double ca = BuildGLCross(c, a, point);
-    const bool hasNegative = ab < -epsilon || bc < -epsilon || ca < -epsilon;
-    const bool hasPositive = ab > epsilon || bc > epsilon || ca > epsilon;
-    return !(hasNegative && hasPositive);
+    const bool allPositive = ab > epsilon && bc > epsilon && ca > epsilon;
+    const bool allNegative = ab < -epsilon && bc < -epsilon && ca < -epsilon;
+    return allPositive || allNegative;
 }
 
 static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
@@ -120,6 +122,25 @@ static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
         polygon[index] = index;
     const bool counterClockwise = BuildGLPolygonArea(points) > 0.0;
 
+    // Drop corners that add no area (collinear points and zero-width spikes) up
+    // front so they cannot stall the clipper.
+    for (bool removed = true; removed && polygon.size() > 3;)
+    {
+        removed = false;
+        for (std::size_t index = 0; index < polygon.size(); ++index)
+        {
+            const std::size_t previous = polygon[(index + polygon.size() - 1) % polygon.size()];
+            const std::size_t current = polygon[index];
+            const std::size_t next = polygon[(index + 1) % polygon.size()];
+            if (std::abs(BuildGLCross(points[previous], points[current], points[next])) <= 1.0e-8)
+            {
+                polygon.erase(polygon.begin() + static_cast<std::ptrdiff_t>(index));
+                removed = true;
+                break;
+            }
+        }
+    }
+
     std::size_t safety = 0;
     while (polygon.size() > 3 && safety++ < points.size() * points.size())
     {
@@ -130,7 +151,23 @@ static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
             const std::size_t current = polygon[index];
             const std::size_t next = polygon[(index + 1) % polygon.size()];
             const double cross = BuildGLCross(points[previous], points[current], points[next]);
-            if ((counterClockwise && cross <= 1.0e-8) || (!counterClockwise && cross >= -1.0e-8))
+            if (std::abs(cross) <= 1.0e-8)
+            {
+                // A collinear corner adds no area; drop it so it cannot stall the
+                // clipper. A reversing spike is left for the other corners.
+                const double dot = (points[current].x - points[previous].x) *
+                        (points[next].x - points[current].x) +
+                    (points[current].y - points[previous].y) *
+                        (points[next].y - points[current].y);
+                if (dot > 0.0)
+                {
+                    polygon.erase(polygon.begin() + static_cast<std::ptrdiff_t>(index));
+                    clipped = true;
+                    break;
+                }
+                continue;
+            }
+            if ((counterClockwise && cross < 0.0) || (!counterClockwise && cross > 0.0))
                 continue;
 
             bool containsPoint = false;
@@ -151,6 +188,25 @@ static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
             clipped = true;
             break;
         }
+        if (!clipped)
+        {
+            // No clean ear remains (self-touching outline). Clip the first convex
+            // corner anyway so the rest of the surface is still drawn.
+            for (std::size_t index = 0; index < polygon.size(); ++index)
+            {
+                const std::size_t previous = polygon[(index + polygon.size() - 1) % polygon.size()];
+                const std::size_t current = polygon[index];
+                const std::size_t next = polygon[(index + 1) % polygon.size()];
+                const double cross = BuildGLCross(points[previous], points[current], points[next]);
+                if ((counterClockwise && cross <= 0.0) || (!counterClockwise && cross >= 0.0))
+                    continue;
+                if (counterClockwise) triangles.push_back({ previous, current, next });
+                else triangles.push_back({ next, current, previous });
+                polygon.erase(polygon.begin() + static_cast<std::ptrdiff_t>(index));
+                clipped = true;
+                break;
+            }
+        }
         if (!clipped) break;
     }
 
@@ -160,6 +216,20 @@ static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
         else triangles.push_back({ polygon[2], polygon[1], polygon[0] });
     }
     return triangles;
+}
+
+// True when the triangles cover the outline exactly. Outlines that touch
+// themselves (sectors wrapped around another sector) fail this and need the
+// tessellator instead of ear clipping.
+static bool BuildGLTrianglesCoverPolygon(
+    const std::vector<BuildGLPoint2> &points,
+    const std::vector<std::array<std::size_t, 3>> &triangles) noexcept
+{
+    double covered = 0.0;
+    for (const auto &triangle : triangles)
+        covered += std::abs(BuildGLCross(points[triangle[0]], points[triangle[1]], points[triangle[2]])) * 0.5;
+    const double expected = std::abs(BuildGLPolygonArea(points));
+    return std::abs(covered - expected) <= expected * 1.0e-4 + 1.0e-6;
 }
 
 #if defined(BUILD_ENGINE_HAS_GLU)
@@ -833,8 +903,16 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
         gl_->PopState();
     };
 
+    std::vector<std::array<std::size_t, 3>> earTriangles;
+    bool earClipUsable = false;
+    if (contours.size() == 1)
+    {
+        earTriangles = BuildGLTriangulate(contours.front());
+        earClipUsable = BuildGLTrianglesCoverPolygon(contours.front(), earTriangles);
+    }
+
 #if defined(BUILD_ENGINE_HAS_GLU)
-    if (contours.size() > 1)
+    if (!earClipUsable)
     {
         GLUtesselator *tessellator = gluNewTess();
         if (tessellator)
@@ -893,7 +971,7 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
             return std::abs(BuildGLPolygonArea(left)) < std::abs(BuildGLPolygonArea(right));
         });
     const std::vector<BuildGLPoint2> &points = *largest;
-    const auto triangles = BuildGLTriangulate(points);
+    const auto triangles = contours.size() == 1 ? earTriangles : BuildGLTriangulate(points);
     if (triangles.empty()) return;
 
     gl_->Begin(GL_TRIANGLES);
