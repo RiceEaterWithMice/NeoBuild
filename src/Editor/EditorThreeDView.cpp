@@ -92,9 +92,9 @@ public:
 
         for (BuildVector3 &corner : corners)
         {
-            corner.x *= 1024.0;
-            corner.y *= 1024.0;
-            corner.z *= -16384.0;
+            const double glY = corner.y;
+            const double glZ = corner.z;
+            corner = { corner.x * 1024.0, glZ * 1024.0, -glY * 16384.0 };
         }
         return corners;
     }
@@ -124,13 +124,56 @@ std::int32_t EditorUi::PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size
     viewDepth = std::numeric_limits<double>::max();
     const BuildWorld &world = doc_.World();
     BuildArtManager *art = doc_.Engine().GetExports().art;
-    if (!art) return -1;
+    if (!art || size.x <= 0.0f || size.y <= 0.0f) return -1;
 
+    const double aspect = static_cast<double>(size.x) / size.y;
+    const double horizontalFov = std::clamp(editorCamera3D_.fieldOfView, 30.0, 140.0);
+    const double tanHorizontal = std::tan(horizontalFov * EditorThreeDPi / 360.0);
+    const double tanVertical = tanHorizontal / aspect;
+    const double ndcX = 2.0 * (static_cast<double>(mouse.x - origin.x) / size.x) - 1.0;
+    const double ndcY = 1.0 - 2.0 * (static_cast<double>(mouse.y - origin.y) / size.y);
+    const double horizonShift =
+        1.0 - 2.0 * static_cast<double>(std::clamp(editorCamera3D_.horizon, 0, 200)) / 200.0;
     const double yaw = static_cast<double>(editorCamera3D_.angle & 2047) *
         (2.0 * EditorThreeDPi / 2048.0);
     const double cosineYaw = std::cos(yaw);
     const double sineYaw = std::sin(yaw);
-    double bestDepth = std::numeric_limits<double>::max();
+
+    const BuildVector3 rayOrigin{
+        editorCamera3D_.position.x / 1024.0,
+        -editorCamera3D_.position.z / 16384.0,
+        editorCamera3D_.position.y / 1024.0
+    };
+    const BuildVector3 rayDirection{
+        cosineYaw - sineYaw * ndcX * tanHorizontal,
+        (ndcY - horizonShift) * tanVertical,
+        sineYaw + cosineYaw * ndcX * tanHorizontal
+    };
+    const auto toRenderSpace = [](const BuildVector3 &point)
+    {
+        return BuildVector3{ point.x / 1024.0, -point.z / 16384.0, point.y / 1024.0 };
+    };
+    const auto subtract = [](const BuildVector3 &first, const BuildVector3 &second)
+    {
+        return BuildVector3{ first.x - second.x, first.y - second.y, first.z - second.z };
+    };
+    const auto dot = [](const BuildVector3 &first, const BuildVector3 &second)
+    {
+        return first.x * second.x + first.y * second.y + first.z * second.z;
+    };
+    const auto cross = [](const BuildVector3 &first, const BuildVector3 &second)
+    {
+        return BuildVector3{
+            first.y * second.z - first.z * second.y,
+            first.z * second.x - first.x * second.z,
+            first.x * second.y - first.y * second.x
+        };
+    };
+
+    const double nearPlane = std::clamp(editorCamera3D_.nearClipPlane, 0.001, 1000.0);
+    const double farPlane = std::clamp(editorCamera3D_.farClipPlane,
+        nearPlane + 1.0, 10000000.0);
+    double bestDepth = farPlane;
     std::int32_t bestSprite = -1;
 
     for (std::size_t index = 0; index < world.sprites.size(); ++index)
@@ -150,29 +193,39 @@ std::int32_t EditorUi::PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size
 
         const std::array<BuildVector3, 4> corners =
             EditorThreeDViewUtilities::SpriteQuad(editorCamera3D_, sprite, tile);
-        std::array<ImVec2, 4> projected{};
-        bool visible = true;
-        for (std::size_t corner = 0; corner < corners.size(); ++corner)
-        {
-            const BuildVector3 &point = corners[corner];
-            ImVec2 unused;
-            if (!ProjectThreeDLine(point.x, point.y, point.z,
-                point.x, point.y, point.z, origin, size, projected[corner], unused))
-            {
-                visible = false;
-                break;
-            }
-        }
-        if (!visible || !EditorThreeDViewUtilities::ContainsPoint(projected, mouse))
+        const BuildVector3 first = toRenderSpace(corners[0]);
+        const BuildVector3 edgeU = subtract(toRenderSpace(corners[1]), first);
+        const BuildVector3 edgeV = subtract(toRenderSpace(corners[3]), first);
+        const BuildVector3 normal = cross(edgeU, edgeV);
+        const double denominator = dot(normal, rayDirection);
+        if (std::abs(denominator) <= 1.0e-10) continue;
+
+        const double depth = dot(normal, subtract(first, rayOrigin)) / denominator;
+        if (depth <= nearPlane || depth >= bestDepth || depth > farPlane) continue;
+
+        const BuildVector3 hit = {
+            rayOrigin.x + rayDirection.x * depth,
+            rayOrigin.y + rayDirection.y * depth,
+            rayOrigin.z + rayDirection.z * depth
+        };
+        const BuildVector3 relative = subtract(hit, first);
+        const double uu = dot(edgeU, edgeU);
+        const double uv = dot(edgeU, edgeV);
+        const double vv = dot(edgeV, edgeV);
+        const double determinant = uu * vv - uv * uv;
+        if (std::abs(determinant) <= 1.0e-12) continue;
+        const double du = dot(relative, edgeU);
+        const double dv = dot(relative, edgeV);
+        const double u = (du * vv - dv * uv) / determinant;
+        const double v = (dv * uu - du * uv) / determinant;
+        if (u < -1.0e-6 || u > 1.0 + 1.0e-6 ||
+            v < -1.0e-6 || v > 1.0 + 1.0e-6)
             continue;
 
-        const double relativeX = (sprite.position.x - editorCamera3D_.position.x) / 1024.0;
-        const double relativeY = (sprite.position.y - editorCamera3D_.position.y) / 1024.0;
-        const double depth = cosineYaw * relativeX + sineYaw * relativeY;
-        if (depth <= editorCamera3D_.nearClipPlane || depth >= bestDepth) continue;
         bestDepth = depth;
         bestSprite = static_cast<std::int32_t>(index);
     }
+
     viewDepth = bestDepth;
     return bestSprite;
 }
