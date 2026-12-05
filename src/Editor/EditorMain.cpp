@@ -672,8 +672,10 @@ int main(int argc, char **argv)
             ImGui_ImplSDL2_NewFrame();
             ImGui::NewFrame();
             ui.Draw();
-            engine.GetExports().debugOverlay->SetPerformanceVisible(!ui.IsGameViewportVisible());
-            engine.GetExports().debugOverlay->RenderFrame();
+            const bool gameViewportVisible = ui.IsGameViewportVisible();
+            engine.GetExports().debugOverlay->SetPerformanceVisible(!gameViewportVisible);
+            if (!gameViewportVisible)
+                engine.GetExports().debugOverlay->RenderFrame();
 
             if (gameSession.IsActive() && gameEngine->GetExports().audio)
             {
