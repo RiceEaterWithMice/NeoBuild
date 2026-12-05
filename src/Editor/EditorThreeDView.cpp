@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <limits>
 #include <utility>
@@ -684,6 +685,12 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
         (hasSelectedSprite && (EditorGizmos::IsSpriteUsing() || EditorGizmos::IsSpriteOver()));
 
     ImGuiIO &io = ImGui::GetIO();
+    if (io.MouseClicked[0] && doc_.World().sprites.size() == 1)
+        std::fprintf(stderr, "EDITOR_PICK_GATE hovered=%d viewOver=%d viewUsing=%d spriteOver=%d spriteUsing=%d pos=(%.1f,%.1f) rect=(%.1f,%.1f %.1fx%.1f)\\n",
+            hovered ? 1 : 0, EditorGizmos::IsViewOver() ? 1 : 0,
+            EditorGizmos::IsViewUsing() ? 1 : 0, EditorGizmos::IsSpriteOver() ? 1 : 0,
+            EditorGizmos::IsSpriteUsing() ? 1 : 0, io.MousePos.x, io.MousePos.y,
+            origin.x, origin.y, size.x, size.y);
     // Wheel zoom belongs to the viewport, even when the pointer is over a
     // selected sprite gizmo. Dragging and clicking still belong to the gizmo.
     if (hovered && std::fabs(io.MouseWheel) > 0.0f)
@@ -828,6 +835,10 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
            hitFromCamera.y * rayDirection.y +
            hitFromCamera.z * rayDirection.z) / rayLengthSquared
         : std::numeric_limits<double>::max();
+    if (io.MouseClicked[0] && doc_.World().sprites.size() == 1)
+        std::fprintf(stderr, "EDITOR_PICK_RESULT sprite=%d spriteDepth=%.9f hitDepth=%.9f hit=%d wall=%d sector=%d point=(%.2f,%.2f,%.2f)\\n",
+            spriteIndex, spriteDepth, hitDepth, hit.hit ? 1 : 0, hit.wall, hit.sector,
+            hit.position.x, hit.position.y, hit.position.z);
     if (spriteIndex >= 0 && spriteDepth <= hitDepth + 0.01)
     {
         selection.sprites.insert(spriteIndex);
