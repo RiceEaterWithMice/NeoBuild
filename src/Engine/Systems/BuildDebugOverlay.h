@@ -21,6 +21,7 @@ class BUILD_ENGINE_API BuildDebugOverlay final : public BuildModule
 public:
     bool Initialize(const BuildEngineImports &imports) override;
     void Shutdown() noexcept override;
+    void SetHostContext(ImGuiContext *context) noexcept;
 
     // Returns true when the event belongs to the overlay and should not reach
     // the active game module.
@@ -45,6 +46,7 @@ private:
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     static int InputCallback(ImGuiInputTextCallbackData *data);
     ImGuiContext *imguiContext_ = nullptr;
+    ImGuiContext *hostContext_ = nullptr;
     bool ownsImGuiContext_ = false;
     bool ownsRenderer_ = false;
     bool sharedHostContext_ = false;
