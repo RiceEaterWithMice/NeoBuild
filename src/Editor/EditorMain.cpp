@@ -472,12 +472,15 @@ int main(int argc, char **argv)
         std::string lastPostedGameStatus;
         std::string lastTitle;
         std::uint64_t gameFrameNumber = 0;
+        std::vector<BuildInputEvent> gameEvents;
+        gameEvents.reserve(64);
         auto lastGameFrameTime = std::chrono::steady_clock::now();
         std::array<std::uint32_t, 4> lastGameViewport{};
         bool hasGameViewport = false;
         while (running)
         {
             gameSession.BeginInputFrame();
+            gameEvents.clear();
             SDL_Event event;
             while (SDL_PollEvent(&event))
             {
@@ -491,23 +494,7 @@ int main(int argc, char **argv)
                 {
                     BuildInputEvent gameEvent;
                     if (BuildPlatform::TranslateNativeEvent(&event, gameEvent))
-                    {
-                        const bool focusEvent =
-                            gameEvent.type == BuildInputEventType::FocusLost ||
-                            gameEvent.type == BuildInputEventType::FocusGained;
-                        if (ui.WantsGameInput() || focusEvent)
-                        {
-                            const auto &bounds = ui.GetGameViewportBounds();
-                            if (gameEvent.type == BuildInputEventType::MouseMoved ||
-                                gameEvent.type == BuildInputEventType::MouseButtonDown ||
-                                gameEvent.type == BuildInputEventType::MouseButtonUp)
-                            {
-                                gameEvent.mouseX -= static_cast<std::int32_t>(std::lround(bounds[0]));
-                                gameEvent.mouseY -= static_cast<std::int32_t>(std::lround(bounds[1]));
-                            }
-                            gameSession.HandleInput(gameEvent);
-                        }
-                    }
+                        gameEvents.push_back(gameEvent);
                 }
             }
             if (ui.WantsQuit()) break;
@@ -516,6 +503,48 @@ int main(int argc, char **argv)
             ImGui_ImplSDL2_NewFrame();
             ImGui::NewFrame();
             ui.Draw();
+
+            if (gameSession.IsActive())
+            {
+                const auto &bounds = ui.GetGameViewportBounds();
+                const bool mouseCaptured = SDL_GetRelativeMouseMode() == SDL_TRUE;
+                for (BuildInputEvent gameEvent : gameEvents)
+                {
+                    const bool focusEvent =
+                        gameEvent.type == BuildInputEventType::FocusLost ||
+                        gameEvent.type == BuildInputEventType::FocusGained;
+                    bool routeEvent = focusEvent || ui.WantsGameInput();
+                    const bool mouseEvent =
+                        gameEvent.type == BuildInputEventType::MouseMoved ||
+                        gameEvent.type == BuildInputEventType::MouseButtonDown ||
+                        gameEvent.type == BuildInputEventType::MouseButtonUp ||
+                        gameEvent.type == BuildInputEventType::MouseWheel;
+                    if (mouseEvent && !mouseCaptured && routeEvent)
+                    {
+                        int mouseX = gameEvent.mouseX;
+                        int mouseY = gameEvent.mouseY;
+                        if (gameEvent.type == BuildInputEventType::MouseWheel)
+                            SDL_GetMouseState(&mouseX, &mouseY);
+                        routeEvent = mouseX >= bounds[0] && mouseX < bounds[0] + bounds[2] &&
+                            mouseY >= bounds[1] && mouseY < bounds[1] + bounds[3];
+                    }
+                    if (!routeEvent) continue;
+
+                    if (mouseEvent)
+                    {
+                        if (mouseCaptured)
+                        {
+                            gameEvent.mouseX = static_cast<std::int32_t>(std::lround(bounds[2] * 0.5f));
+                            gameEvent.mouseY = static_cast<std::int32_t>(std::lround(bounds[3] * 0.5f));
+                        } else
+                        {
+                            gameEvent.mouseX -= static_cast<std::int32_t>(std::lround(bounds[0]));
+                            gameEvent.mouseY -= static_cast<std::int32_t>(std::lround(bounds[1]));
+                        }
+                    }
+                    gameSession.HandleInput(gameEvent);
+                }
+            }
 
             if (ui.GetTitle() != lastTitle)
             {
