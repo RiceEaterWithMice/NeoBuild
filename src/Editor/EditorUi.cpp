@@ -1264,15 +1264,29 @@ void EditorUi::DrawTileBrowser()
     {
         const BuildWorld &world = doc_.World();
         std::vector<std::size_t> valid;
-        for (std::size_t i = 0; i < world.tiles.size(); ++i)
-            if (world.tiles[i].width > 0 && world.tiles[i].height > 0) valid.push_back(i);
+        std::size_t drawableTiles = 0;
+        std::size_t emptyFrames = 0;
+        const std::size_t tileCount = std::max(world.tiles.size(), world.artTiles.size());
+        for (std::size_t i = 0; i < tileCount; ++i)
+        {
+            const bool archiveEntry = i < world.artTiles.size() && world.artTiles[i].valid;
+            const bool drawable = i < world.tiles.size() &&
+                world.tiles[i].width > 0 && world.tiles[i].height > 0 &&
+                world.tiles[i].pixels.size() >=
+                    static_cast<std::size_t>(world.tiles[i].width) * world.tiles[i].height;
+            if (!archiveEntry && !drawable) continue;
+            valid.push_back(i);
+            if (drawable) ++drawableTiles;
+            else ++emptyFrames;
+        }
 
         if (valid.empty())
         {
             ImGui::TextWrapped("No tiles are loaded. Use File > Game folder..., or start the editor with --game <directory> pointing at a folder with tiles000.art or a GRP.");
         } else
         {
-            ImGui::Text("%zu tiles, current %d", valid.size(), currentTile_);
+            ImGui::Text("%zu ART entries (%zu drawable, %zu empty frames), current %d",
+                valid.size(), drawableTiles, emptyFrames, currentTile_);
             ImGui::SetNextItemWidth(100.0f);
             ImGui::InputInt("Go to tile", &tileFilter_, 0, 0);
             ImGui::SameLine();
@@ -1298,19 +1312,28 @@ void EditorUi::DrawTileBrowser()
             for (std::size_t n = static_cast<std::size_t>(tilePage_); n < end; ++n)
             {
                 const std::size_t tile = valid[n];
-                const BuildTile &sourceTile = world.tiles[tile];
+                const BuildTile *sourceTile = tile < world.tiles.size() ? &world.tiles[tile] : nullptr;
+                const bool drawable = sourceTile && sourceTile->width > 0 &&
+                    sourceTile->height > 0 && sourceTile->pixels.size() >=
+                    static_cast<std::size_t>(sourceTile->width) * sourceTile->height;
+                const BuildArtTileInfo *archiveInfo = tile < world.artTiles.size()
+                    ? &world.artTiles[tile] : nullptr;
                 ImGui::PushID(static_cast<int>(tile));
-                const float scale = std::min(static_cast<float>(TileThumbnailSize) / static_cast<float>(sourceTile.width),
-                                             static_cast<float>(TileThumbnailSize) / static_cast<float>(sourceTile.height));
+                const float scale = drawable
+                    ? std::min(static_cast<float>(TileThumbnailSize) / static_cast<float>(sourceTile->width),
+                               static_cast<float>(TileThumbnailSize) / static_cast<float>(sourceTile->height))
+                    : 1.0f;
                 const ImVec2 imageSize(
-                    std::max(1.0f, static_cast<float>(sourceTile.width) * std::min(scale, 1.0f)),
-                    std::max(1.0f, static_cast<float>(sourceTile.height) * std::min(scale, 1.0f)));
+                    drawable ? std::max(1.0f, static_cast<float>(sourceTile->width) * std::min(scale, 1.0f))
+                             : static_cast<float>(TileThumbnailSize),
+                    drawable ? std::max(1.0f, static_cast<float>(sourceTile->height) * std::min(scale, 1.0f))
+                             : static_cast<float>(TileThumbnailSize));
                 const ImVec2 padding = ImGui::GetStyle().FramePadding;
                 const ImVec2 itemSize(imageSize.x + padding.x * 2.0f,
                                       imageSize.y + padding.y * 2.0f);
                 const ImVec2 itemPosition = ImGui::GetCursorScreenPos();
                 const bool clicked = ImGui::InvisibleButton("tile", itemSize);
-                if (ImGui::BeginDragDropSource())
+                if (drawable && ImGui::BeginDragDropSource())
                 {
                     const int payload = static_cast<int>(tile);
                     ImGui::SetDragDropPayload("BUILD_EDITOR_TILE", &payload, sizeof(payload));
@@ -1326,16 +1349,35 @@ void EditorUi::DrawTileBrowser()
                     ImGui::GetWindowDrawList()->AddImage(
                         ImTextureRef(static_cast<ImTextureID>(handle)), imageMin, imageMax);
                 else
-                    ImGui::GetWindowDrawList()->AddText(
-                        ImVec2(imageMin.x + 4.0f, imageMin.y + 4.0f),
-                        ImGui::GetColorU32(ImGuiCol_Text), "?");
+                {
+                    ImDrawList *drawList = ImGui::GetWindowDrawList();
+                    drawList->AddRectFilled(imageMin, imageMax, IM_COL32(35, 39, 47, 255));
+                    drawList->AddText(ImVec2(imageMin.x + 8.0f, imageMin.y + 24.0f),
+                        IM_COL32(190, 195, 205, 255), drawable ? "NO PREVIEW" : "EMPTY");
+                }
+                char tileLabel[32];
+                std::snprintf(tileLabel, sizeof tileLabel, "%zu", tile);
+                ImGui::GetWindowDrawList()->AddText(
+                    ImVec2(imageMin.x + 2.0f, imageMax.y - ImGui::GetTextLineHeight()),
+                    IM_COL32(235, 235, 240, 255), tileLabel);
 
                 if (currentTile_ == static_cast<int>(tile))
                     ImGui::GetWindowDrawList()->AddRect(imageMin, imageMax,
                         IM_COL32(245, 205, 92, 255), 0.0f, 0, 2.0f);
                 if (clicked) currentTile_ = static_cast<int>(tile);
                 if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Tile %zu (%ux%u)", tile, sourceTile.width, sourceTile.height);
+                {
+                    if (archiveInfo && archiveInfo->valid)
+                        ImGui::SetTooltip("Tile %zu | ART archive %d | %dx%d | animation 0x%08X%s",
+                            tile, static_cast<int>(archiveInfo->archive),
+                            static_cast<int>(archiveInfo->width), static_cast<int>(archiveInfo->height),
+                            archiveInfo->animation, drawable ? "" : " | empty frame");
+                    else
+                        ImGui::SetTooltip("Tile %zu (%ux%u)%s", tile,
+                            drawable ? sourceTile->width : 0u,
+                            drawable ? sourceTile->height : 0u,
+                            drawable ? "" : " | no pixel data");
+                }
                 ImGui::PopID();
                 if (++column < tileColumns_) ImGui::SameLine();
                 else column = 0;
