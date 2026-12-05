@@ -67,7 +67,7 @@ if(BUILD_EDITOR_CAN_BUILD_EXE)
     set_source_files_properties(
         ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp
         PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/W0,-w>")
-    if(NOT BUILD_EDITOR_USES_ENGINE_IMGUI)
+    if(NOT (BUILD_ENGINE_ENABLE_IMGUI AND BUILD_ENGINE_ENABLE_OPENGL_RENDERER))
         set_source_files_properties(
             ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
             PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/W0,-w>")
