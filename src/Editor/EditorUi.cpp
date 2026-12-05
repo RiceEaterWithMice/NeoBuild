@@ -674,6 +674,7 @@ void EditorUi::DrawViewport()
 
 bool EditorUi::DrawFloatingToolbar(ImVec2 origin, ImVec2 size)
 {
+    (void)size;
     const ImVec2 savedCursor = ImGui::GetCursorScreenPos();
     ImGui::SetCursorScreenPos(ImVec2(origin.x + 10.0f, origin.y + 10.0f));
 
@@ -1675,9 +1676,9 @@ std::string EditorUi::SaveSettings() const
 
 void EditorUi::SetProjectDirectory(const std::filesystem::path &directory)
 {
-    projectDirectory_ = directory;
-    if (autosaveFolder_.empty())
+    if (projectDirectory_ != directory)
         autosaveFolder_ = "Autosaves";
+    projectDirectory_ = directory;
     lastAutosave_ = std::chrono::steady_clock::now();
 }
 
@@ -1724,8 +1725,7 @@ void EditorUi::DrawSettings()
 
 void EditorUi::TryAutosave()
 {
-    if (!autosaveEnabled_ || !doc_.IsDirty() || projectDirectory_.empty() ||
-        autosaveFolder_.empty())
+    if (!autosaveEnabled_ || !doc_.IsDirty() || autosaveFolder_.empty())
         return;
 
     const auto now = std::chrono::steady_clock::now();
@@ -1734,7 +1734,12 @@ void EditorUi::TryAutosave()
 
     std::filesystem::path directory = std::filesystem::u8path(autosaveFolder_);
     if (directory.is_relative())
-        directory = projectDirectory_ / directory;
+    {
+        const std::filesystem::path baseDirectory = projectDirectory_.empty()
+            ? (doc_.GetPath().empty() ? std::filesystem::current_path() : doc_.GetPath().parent_path())
+            : projectDirectory_;
+        directory = baseDirectory / directory;
+    }
 
     std::error_code errorCode;
     std::filesystem::create_directories(directory, errorCode);
