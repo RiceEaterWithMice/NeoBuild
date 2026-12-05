@@ -1015,13 +1015,7 @@ int main(int argc, char **argv)
             const std::string settings = ui.SaveSettings();
             const std::vector<std::uint8_t> bytes(settings.begin(), settings.end());
             if (!engine.GetExports().fileSystem->WriteFile(projectDirectory / "editor.settings", bytes))
-                std::cerr << "BuildEditor: could not save editor.settings in " << projectDirectory << '\\n';
-        }
-        if (!projectDirectory.empty() && engine.GetExports().fileSystem)
-        {
-            const std::string editorSettings = ui.SaveSettings();
-            const std::vector<std::uint8_t> bytes(editorSettings.begin(), editorSettings.end());
-            engine.GetExports().fileSystem->WriteFile(projectDirectory / "editor.settings", bytes);
+                std::cerr << "BuildEditor: could not save editor.settings in " << projectDirectory << '\n';
         }
         gameSession.Shutdown();
         gameEngine->Shutdown();
