@@ -300,6 +300,7 @@ bool BuildDebugOverlay::ProcessEvent(const BuildInputEvent &event)
     BuildImGuiContextScope contextScope(imguiContext_);
     if (sharedHostContext_)
     {
+        if (!consoleEnabled_) return false;
         bool consumed = false;
         if (event.type == BuildInputEventType::KeyDown && !event.repeat)
         {
@@ -343,7 +344,7 @@ bool BuildDebugOverlay::ProcessEvent(const BuildInputEvent &event)
         // Some keyboard layouts report the key as text rather than the Grave enum.
         const bool graveKey = event.key == BuildKey::Grave ||
             event.keyCode == 96 || event.keyCode == 126;
-        if (pressed && !event.repeat && graveKey)
+        if (consoleEnabled_ && pressed && !event.repeat && graveKey)
         {
             ToggleConsole();
             focusCommandInput_ = consoleOpen_;
@@ -441,7 +442,7 @@ bool BuildDebugOverlay::RenderFrame()
     }
 
     if (showPerformance_) DrawPerformanceWindow();
-    if (consoleOpen_ || consoleSlide_ > 0.0f) DrawConsoleWindow();
+    if (consoleEnabled_ && (consoleOpen_ || consoleSlide_ > 0.0f)) DrawConsoleWindow();
 
     if (!sharedHostContext_)
     {
@@ -806,10 +807,20 @@ bool BuildDebugOverlay::IsHostFrameOwner() const noexcept
 }
 bool BuildDebugOverlay::IsConsoleOpen() const noexcept { return consoleOpen_; }
 float BuildDebugOverlay::GetConsoleSlide() const noexcept { return consoleSlide_; }
+void BuildDebugOverlay::SetConsoleEnabled(bool enabled) noexcept
+{
+    consoleEnabled_ = enabled;
+    if (!enabled)
+    {
+        consoleOpen_ = false;
+        focusCommandInput_ = false;
+        consoleSlide_ = 0.0f;
+    }
+}
 void BuildDebugOverlay::SetConsoleOpen(bool open) noexcept
 {
-    consoleOpen_ = open;
-    focusCommandInput_ = open;
+    consoleOpen_ = consoleEnabled_ && open;
+    focusCommandInput_ = consoleOpen_;
 }
 void BuildDebugOverlay::ToggleConsole() noexcept { SetConsoleOpen(!consoleOpen_); }
 bool BuildDebugOverlay::IsPerformanceVisible() const noexcept { return showPerformance_; }

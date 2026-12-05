@@ -349,6 +349,11 @@ void EditorUi::Draw()
 void EditorUi::HandleShortcuts()
 {
     ImGuiIO &io = ImGui::GetIO();
+    if (IsConsoleOpen() && ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+    {
+        ToggleConsole();
+        return;
+    }
     if (io.WantTextInput) return;
     const bool ctrl = io.KeyCtrl;
     if (ctrl && ImGui::IsKeyPressed(ImGuiKey_Z, false))
@@ -1754,8 +1759,13 @@ void EditorUi::DrawMessages()
     {
         if (ImGui::BeginTabBar("OutputTabs"))
         {
-            if (ImGui::BeginTabItem("Messages"))
+            const bool selectingMessages = selectMessagesTab_;
+            const bool selectingConsole = selectConsoleTab_;
+            const ImGuiTabItemFlags messagesFlags = selectingMessages
+                ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+            if (ImGui::BeginTabItem("Messages", nullptr, messagesFlags))
             {
+                if (!selectingConsole) consoleTabSelected_ = false;
                 ImGui::BeginChild("MessageLines", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None);
                 for (const std::string &message : messages_)
                     ImGui::TextUnformatted(message.c_str());
@@ -1764,11 +1774,16 @@ void EditorUi::DrawMessages()
                 ImGui::EndChild();
                 ImGui::EndTabItem();
             }
-            if (ImGui::BeginTabItem("Console"))
+            const ImGuiTabItemFlags consoleFlags = selectingConsole
+                ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+            if (ImGui::BeginTabItem("Console", nullptr, consoleFlags))
             {
+                if (!selectingMessages) consoleTabSelected_ = true;
                 DrawConsole();
                 ImGui::EndTabItem();
             }
+            selectMessagesTab_ = false;
+            selectConsoleTab_ = false;
             ImGui::EndTabBar();
         }
     }

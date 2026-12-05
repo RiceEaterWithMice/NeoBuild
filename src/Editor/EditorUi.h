@@ -48,7 +48,7 @@ public:
     bool WantsGameInput() const noexcept
     {
         return gameViewportVisible_ && (gameViewportHovered_ || gameViewportFocused_) &&
-            !ImGui::GetIO().WantTextInput;
+            !ImGui::GetIO().WantTextInput && !IsConsoleOpen();
     }
     const std::array<float, 4> &GetGameViewportBounds() const noexcept
     {
@@ -65,6 +65,9 @@ public:
     bool SimulatesWorld() const noexcept { return simulateWorld_; }
     void Post(const std::string &message);
     void SetConsole(BuildConsole *console);
+    void SetAdditionalConsole(BuildConsole *console);
+    void ToggleConsole() noexcept;
+    bool IsConsoleOpen() const noexcept { return showOutput_ && consoleTabSelected_; }
     void SetThreeDMode(bool enabled);
     bool IsThreeDMode() const noexcept { return threeDMode_; }
     const BuildCamera &GetThreeDCamera() const noexcept { return editorCamera3D_; }
@@ -99,6 +102,8 @@ private:
     void DrawActorsWindow();
     void DrawMessages();
     void DrawConsole();
+    std::vector<BuildConsoleCommand> GetConsoleCommands() const;
+    void ExecuteConsoleCommand(const std::string &command);
     void DrawGameFolderPicker();
     void DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size);
     void HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovered);
@@ -213,15 +218,20 @@ private:
     bool gizmoEditStarted_ = false;
 
     BuildConsole *console_ = nullptr;
+    BuildConsole *additionalConsole_ = nullptr;
     std::array<char, 512> consoleInput_{};
     std::vector<std::string> consoleHistory_;
     std::size_t consoleHistoryIndex_ = 0;
     std::vector<BuildConsoleEntry> consoleLogCache_;
     std::vector<char> consoleTextBuffer_;
     std::uint64_t consoleLogRevision_ = 0;
+    std::uint64_t additionalConsoleLogRevision_ = 0;
     std::vector<std::string> registeredConsoleCommands_;
     bool consoleScrollToBottom_ = true;
     bool focusConsoleInput_ = false;
+    bool consoleTabSelected_ = false;
+    bool selectConsoleTab_ = false;
+    bool selectMessagesTab_ = false;
 
     std::uint32_t lastEditedItem_ = 0;
 

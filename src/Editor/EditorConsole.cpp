@@ -1,6 +1,7 @@
 #include "EditorUi.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 
 void EditorUi::SetConsole(BuildConsole *console)
@@ -11,18 +12,25 @@ void EditorUi::SetConsole(BuildConsole *console)
             console_->UnregisterCommand(name);
     registeredConsoleCommands_.clear();
     console_ = console;
+    consoleLogRevision_ = 0;
+    consoleTextBuffer_.clear();
     if (!console_) return;
 
-    if (console_->RegisterCommand("help", "List available editor console commands",
-        [console](const BuildConsole::Arguments &)
+    if (console_->RegisterCommand("help", "List available console commands",
+        [this, console](const BuildConsole::Arguments &)
         {
-            for (const BuildConsoleCommand &command : console->GetCommands())
+            for (const BuildConsoleCommand &command : GetConsoleCommands())
                 console->AddLog(command.name + " - " + command.description);
         }))
         registeredConsoleCommands_.push_back("help");
 
-    if (console_->RegisterCommand("clear", "Clear the console output",
-        [console](const BuildConsole::Arguments &) { console->ClearLog(); }))
+    if (console_->RegisterCommand("clear", "Clear both console logs",
+        [this, console](const BuildConsole::Arguments &)
+        {
+            console->ClearLog();
+            if (additionalConsole_ && additionalConsole_ != console)
+                additionalConsole_->ClearLog();
+        }))
         registeredConsoleCommands_.push_back("clear");
 
     if (console_->RegisterCommand("map_check", "Validate the current map",
@@ -40,22 +48,124 @@ void EditorUi::SetConsole(BuildConsole *console)
     console_->AddLog("Editor console ready. Type 'help' for commands.");
 }
 
+void EditorUi::SetAdditionalConsole(BuildConsole *console)
+{
+    additionalConsole_ = console == console_ ? nullptr : console;
+    consoleLogRevision_ = 0;
+    additionalConsoleLogRevision_ = 0;
+    consoleTextBuffer_.clear();
+}
+
+void EditorUi::ToggleConsole() noexcept
+{
+    if (IsConsoleOpen())
+    {
+        consoleTabSelected_ = false;
+        selectConsoleTab_ = false;
+        selectMessagesTab_ = true;
+        focusConsoleInput_ = false;
+        return;
+    }
+
+    showOutput_ = true;
+    consoleTabSelected_ = true;
+    selectMessagesTab_ = false;
+    selectConsoleTab_ = true;
+    focusConsoleInput_ = true;
+}
+
+std::vector<BuildConsoleCommand> EditorUi::GetConsoleCommands() const
+{
+    std::vector<BuildConsoleCommand> commands =
+        console_ ? console_->GetCommands() : std::vector<BuildConsoleCommand>{};
+    if (additionalConsole_ && additionalConsole_ != console_)
+    {
+        for (const BuildConsoleCommand &command : additionalConsole_->GetCommands())
+        {
+            const bool alreadyPresent = std::any_of(commands.begin(), commands.end(),
+                [&command](const BuildConsoleCommand &existing)
+                {
+                    return existing.name == command.name;
+                });
+            if (!alreadyPresent) commands.push_back(command);
+        }
+    }
+    std::sort(commands.begin(), commands.end(),
+        [](const BuildConsoleCommand &left, const BuildConsoleCommand &right)
+        {
+            return left.name < right.name;
+        });
+    return commands;
+}
+
+void EditorUi::ExecuteConsoleCommand(const std::string &command)
+{
+    const auto first = std::find_if_not(command.begin(), command.end(),
+        [](unsigned char character) { return std::isspace(character) != 0; });
+    if (first == command.end())
+    {
+        if (console_) console_->ExecuteLine(command);
+        else if (additionalConsole_) additionalConsole_->ExecuteLine(command);
+        return;
+    }
+
+    const auto last = std::find_if(first, command.end(),
+        [](unsigned char character) { return std::isspace(character) != 0; });
+    std::string name(first, last);
+    std::transform(name.begin(), name.end(), name.begin(),
+        [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
+
+    const auto hasCommand = [&name](BuildConsole *source)
+    {
+        if (!source) return false;
+        const std::vector<BuildConsoleCommand> commands = source->GetCommands();
+        return std::any_of(commands.begin(), commands.end(),
+            [&name](const BuildConsoleCommand &entry) { return entry.name == name; });
+    };
+
+    if (hasCommand(console_)) console_->ExecuteLine(command);
+    else if (hasCommand(additionalConsole_)) additionalConsole_->ExecuteLine(command);
+    else if (console_) console_->ExecuteLine(command);
+    else if (additionalConsole_) additionalConsole_->ExecuteLine(command);
+}
+
 void EditorUi::DrawConsole()
 {
-    if (!console_)
+    if (!console_ && !additionalConsole_)
     {
         ImGui::TextUnformatted("The engine console is not available.");
         return;
     }
-    if (consoleLogRevision_ != console_->GetLogRevision())
+
+    const std::uint64_t primaryRevision = console_ ? console_->GetLogRevision() : 0;
+    const std::uint64_t additionalRevision =
+        additionalConsole_ && additionalConsole_ != console_
+            ? additionalConsole_->GetLogRevision() : 0;
+    if (consoleLogRevision_ != primaryRevision ||
+        additionalConsoleLogRevision_ != additionalRevision)
     {
-        consoleLogRevision_ = console_->GetLogRevision();
-        consoleLogCache_ = console_->GetLogEntries();
+        consoleLogRevision_ = primaryRevision;
+        additionalConsoleLogRevision_ = additionalRevision;
         std::string text;
-        for (const BuildConsoleEntry &entry : consoleLogCache_)
+        if (console_)
         {
-            text += entry.text;
-            text.push_back('\n');
+            consoleLogCache_ = console_->GetLogEntries();
+            for (const BuildConsoleEntry &entry : consoleLogCache_)
+            {
+                text += entry.text;
+                text.push_back('\n');
+            }
+        }
+        if (additionalConsole_ && additionalConsole_ != console_)
+        {
+            const std::vector<BuildConsoleEntry> additionalEntries =
+                additionalConsole_->GetLogEntries();
+            for (const BuildConsoleEntry &entry : additionalEntries)
+            {
+                text += "[Game] ";
+                text += entry.text;
+                text.push_back('\n');
+            }
         }
         consoleTextBuffer_.assign(text.begin(), text.end());
         consoleTextBuffer_.push_back('\0');
@@ -85,13 +195,13 @@ void EditorUi::DrawConsole()
     if (ImGui::InputText("##EditorConsoleInput", consoleInput_.data(), consoleInput_.size(),
         inputFlags, ConsoleInputCallback, this))
     {
-        const std::string command(consoleInput_.data());
-        if (!command.empty())
+        const std::string line(consoleInput_.data());
+        if (!line.empty())
         {
-            if (consoleHistory_.empty() || consoleHistory_.back() != command)
-                consoleHistory_.push_back(command);
+            if (consoleHistory_.empty() || consoleHistory_.back() != line)
+                consoleHistory_.push_back(line);
             consoleHistoryIndex_ = consoleHistory_.size();
-            console_->ExecuteLine(command);
+            ExecuteConsoleCommand(line);
         }
         consoleInput_.fill('\0');
         consoleScrollToBottom_ = true;
@@ -132,10 +242,10 @@ int EditorUi::ConsoleInputCallback(ImGuiInputTextCallbackData *data)
         data->InsertChars(0, ui->consoleInput_.data());
     } else if (data->EventFlag == ImGuiInputTextFlags_CallbackCompletion)
     {
-        if (!ui->console_) return 0;
+        if (!ui->console_ && !ui->additionalConsole_) return 0;
         const std::string prefix(ui->consoleInput_.data());
         std::vector<BuildConsoleCommand> matches;
-        for (const BuildConsoleCommand &command : ui->console_->GetCommands())
+        for (const BuildConsoleCommand &command : ui->GetConsoleCommands())
             if (command.name.size() >= prefix.size() &&
                 command.name.compare(0, prefix.size(), prefix) == 0)
                 matches.push_back(command);

@@ -23,6 +23,7 @@ public:
     bool Initialize(const BuildEngineImports &imports) override;
     void Shutdown() noexcept override;
     void SetHostContext(ImGuiContext *context) noexcept;
+    void SetConsoleEnabled(bool enabled) noexcept;
 
     // Returns true when the event belongs to the overlay and should not reach
     // the active game module.
@@ -67,6 +68,7 @@ private:
     double frameDeltaSeconds_ = 1.0 / 60.0;
     float currentFps_ = 60.0f;
     bool available_ = false;
+    bool consoleEnabled_ = true;
     bool consoleOpen_ = false;
     bool showPerformance_ = true;
     bool focusCommandInput_ = false;

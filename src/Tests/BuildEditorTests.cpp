@@ -2,6 +2,7 @@
 #include "EditorUi.h"
 #include "../Engine/Assets/BuildArtManager.h"
 #include "../Engine/Geometry/BuildGeometry.h"
+#include "../Engine/Systems/BuildDebugOverlay.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -364,6 +365,16 @@ static void TestUiSmoke(const fs::path &temporary)
     cameraDefaults.farClipPlane = 131072.0;
     assert(cameraDefaults.nearClipPlane < cameraDefaults.farClipPlane);
     EditorDocument doc(engine);
+    BuildDebugOverlay *debugOverlay = engine.GetExports().debugOverlay;
+    assert(debugOverlay != nullptr);
+    debugOverlay->SetConsoleOpen(true);
+    assert(debugOverlay->IsConsoleOpen());
+    debugOverlay->SetConsoleEnabled(false);
+    assert(!debugOverlay->IsConsoleOpen());
+    debugOverlay->SetConsoleOpen(true);
+    assert(!debugOverlay->IsConsoleOpen());
+    debugOverlay->SetConsoleEnabled(true);
+    debugOverlay->SetConsoleOpen(false);
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -376,6 +387,19 @@ static void TestUiSmoke(const fs::path &temporary)
         ui.LoadSettings("showEmptyTiles=1\n");
         assert((ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_DockingEnable) != 0);
         ui.SetConsole(engine.GetExports().console);
+        BuildConsole gameConsole;
+        gameConsole.AddLog("Game console test entry");
+        ui.SetAdditionalConsole(&gameConsole);
+        ui.ToggleConsole();
+        assert(ui.IsConsoleOpen());
+        ImGui_ImplNull_NewFrame();
+        ImGui::NewFrame();
+        ui.Draw();
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+        ui.ToggleConsole();
+        assert(!ui.IsConsoleOpen());
+
         const fs::path recentItemsFile = temporary / "build_editor_recent" / "recent_maps.txt";
         ui.SetRecentItemsFile(recentItemsFile);
         ui.RememberRecentItem(temporary / "first.map");
