@@ -621,7 +621,7 @@ void EditorUi::DrawViewport()
                     }
                     ImGui::EndDragDropTarget();
                 }
-                const bool toolbarHovered = DrawFloatingToolbar(origin, size);
+                const bool toolbarHovered = DrawFloatingToolbar(origin);
                 const bool hovered = !toolbarHovered &&
                     ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
                     ImGui::IsMouseHoveringRect(origin,
@@ -715,7 +715,7 @@ void EditorUi::DrawViewport()
     }
 }
 
-bool EditorUi::DrawFloatingToolbar(ImVec2 origin, ImVec2 size)
+bool EditorUi::DrawFloatingToolbar(ImVec2 origin)
 {
     const float toolbarWidth = threeDMode_ ? 362.0f : 244.0f;
     ImGui::SetNextWindowPos(ImVec2(origin.x + 10.0f, origin.y + 10.0f), ImGuiCond_Always);
