@@ -337,11 +337,22 @@ int main(int argc, char **argv)
                 const EditorDataCandidate &candidate, std::string *error)
             {
                 if (!LoadGameData(engine, candidate, error)) return false;
+                if (projectDirectory != candidate.directory)
+                {
+                    SaveEditorImGuiSettings(engine.GetExports().fileSystem, projectDirectory);
+                    if (!projectDirectory.empty() && engine.GetExports().fileSystem)
+                    {
+                        const std::string previousSettings = ui.SaveSettings();
+                        const std::vector<std::uint8_t> previousBytes(previousSettings.begin(), previousSettings.end());
+                        engine.GetExports().fileSystem->WriteFile(projectDirectory / "editor.settings", previousBytes);
+                    }
+                    ui.SetGameManifestPath({});
+                }
                 activeGameDataDirectory = candidate.dataDirectory;
                 projectDirectory = candidate.directory;
                 LoadEditorImGuiSettings(engine.GetExports().fileSystem, projectDirectory);
                 std::vector<std::uint8_t> editorSettings;
-                if (engine.GetExports().fileSystem->ReadFile(projectDirectory / "editor.settings", editorSettings))
+                if (engine.GetExports().fileSystem && engine.GetExports().fileSystem->ReadFile(projectDirectory / "editor.settings", editorSettings))
                     ui.LoadSettings(std::string(editorSettings.begin(), editorSettings.end()));
                 ui.SetRecentItemsFile(projectDirectory / "recent_maps.txt");
                 if (gameManifestPath.empty())
@@ -474,6 +485,17 @@ int main(int argc, char **argv)
             if (EditorDataDiscovery::Inspect(directory, candidate) &&
                 LoadGameData(engine, candidate, &error))
             {
+                if (projectDirectory != candidate.directory)
+                {
+                    SaveEditorImGuiSettings(engine.GetExports().fileSystem, projectDirectory);
+                    if (!projectDirectory.empty() && engine.GetExports().fileSystem)
+                    {
+                        const std::string previousSettings = ui.SaveSettings();
+                        const std::vector<std::uint8_t> previousBytes(previousSettings.begin(), previousSettings.end());
+                        engine.GetExports().fileSystem->WriteFile(projectDirectory / "editor.settings", previousBytes);
+                    }
+                    ui.SetGameManifestPath({});
+                }
                 activeGameDataDirectory = candidate.dataDirectory;
                 projectDirectory = candidate.directory;
                 LoadEditorImGuiSettings(engine.GetExports().fileSystem, projectDirectory);
@@ -535,7 +557,6 @@ int main(int argc, char **argv)
         std::array<std::uint32_t, 4> lastGameViewport{};
         bool hasGameViewport = false;
         bool gameHadInputFocus = false;
-        bool gameAudioPaused = false;
         while (running)
         {
             gameSession.BeginInputFrame();
