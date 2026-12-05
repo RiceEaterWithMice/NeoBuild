@@ -355,18 +355,7 @@ void Duke3DPlayerController::ApplyDmoInput(const BuildDmoInput &input,
     constexpr double DmoTicsPerSecond = 26.0;
     const double ticScale = step * DmoTicsPerSecond;
 
-    const bool jumpDown = (input.bits & (1u << 0)) != 0;
-    const bool wasJumpDown = IsDown(BuildKey::Space);
-    keysDown_[static_cast<std::size_t>(BuildKey::Space)] = jumpDown;
-    keysDown_[static_cast<std::size_t>(BuildKey::LeftControl)] =
-        (input.bits & (1u << 1)) != 0;
-    keysDown_[static_cast<std::size_t>(BuildKey::LeftShift)] =
-        (input.bits & (1u << 5)) != 0;
-    keysDown_[static_cast<std::size_t>(BuildKey::PageUp)] =
-        (input.bits & ((1u << 3) | (1u << 13))) != 0;
-    keysDown_[static_cast<std::size_t>(BuildKey::PageDown)] =
-        (input.bits & ((1u << 4) | (1u << 14))) != 0;
-    jumpRequested_ = jumpDown && !wasJumpDown;
+    ApplyDmoActionKeys(input.bits);
 
     BuildCamera &camera = imports_->world->camera;
     camera.angle = (camera.angle + static_cast<std::int32_t>(
@@ -394,6 +383,51 @@ void Duke3DPlayerController::ApplyDmoInput(const BuildDmoInput &input,
     state_.UpdateTimedEffects(step);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
     UpdateVerticalMovement(step);
+    UpdatePlayerSprite();
+    imports_->view->SetCamera(camera);
+}
+
+void Duke3DPlayerController::ApplyDmoActionKeys(std::uint32_t bits)
+{
+    const bool jumpDown = (bits & (1u << 0)) != 0;
+    const bool wasJumpDown = IsDown(BuildKey::Space);
+    keysDown_[static_cast<std::size_t>(BuildKey::Space)] = jumpDown;
+    keysDown_[static_cast<std::size_t>(BuildKey::LeftControl)] = (bits & (1u << 1)) != 0;
+    keysDown_[static_cast<std::size_t>(BuildKey::LeftShift)] = (bits & (1u << 5)) != 0;
+    keysDown_[static_cast<std::size_t>(BuildKey::PageUp)] =
+        (bits & ((1u << 3) | (1u << 13))) != 0;
+    keysDown_[static_cast<std::size_t>(BuildKey::PageDown)] =
+        (bits & ((1u << 4) | (1u << 14))) != 0;
+    jumpRequested_ = jumpDown && !wasJumpDown;
+}
+
+void Duke3DPlayerController::ApplyLegacyDmoTic(const BuildDmoInput &input)
+{
+    if (!imports_ || !imports_->world || !imports_->geometry || !imports_->view)
+        return;
+    if (state_.GetHealth() <= 0)
+    {
+        ClearInputState();
+        return;
+    }
+
+    ApplyDmoActionKeys(input.bits);
+
+    BuildCamera &camera = imports_->world->camera;
+
+    // Turning is the recorded value doubled per tic, reduced by an eighth
+    // under water. Vertical look only follows the recording at half strength.
+    std::int32_t turn = static_cast<std::int32_t>(input.angle) * 2;
+    if (underwater_) turn -= turn >> 3;
+    camera.angle = (camera.angle + turn) & 2047;
+    camera.horizon = std::clamp(camera.horizon + (static_cast<std::int32_t>(input.horizon) >> 1),
+                                20, 180);
+
+    state_.UpdateTimedEffects(PlayerPhysicsTicSeconds);
+    damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - PlayerPhysicsTicSeconds);
+    UpdateVerticalMovement(PlayerPhysicsTicSeconds);
+    if (state_.GetHealth() > 0 && !IsHorizontalMovementSuppressed())
+        ApplyHorizontalThrust(input.forward, input.sideways);
     UpdatePlayerSprite();
     imports_->view->SetCamera(camera);
 }
@@ -605,20 +639,7 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
 {
     BuildCamera &camera = imports_->world->camera;
 
-    if (state_.GetHealth() <= 0)
-    {
-        horizontalVelocityX_ = 0;
-        horizontalVelocityY_ = 0;
-        return;
-    }
-
-    if (hardLandingCounter_ > 0)
-    {
-        horizontalVelocityX_ = 0;
-        horizontalVelocityY_ = 0;
-        --hardLandingCounter_;
-        return;
-    }
+    if (IsHorizontalMovementSuppressed()) return;
 
     std::int32_t forward = 0;
     std::int32_t sideways = 0;
@@ -659,14 +680,40 @@ void Duke3DPlayerController::UpdateHorizontalMovement(double deltaSeconds)
     const std::int64_t sideY = ShiftRightArithmetic(
         static_cast<std::int64_t>(sideways) * cosine, 9);
 
+    ApplyHorizontalThrust(forwardX + sideX, forwardY + sideY);
+}
+
+bool Duke3DPlayerController::IsHorizontalMovementSuppressed()
+{
+    if (state_.GetHealth() <= 0)
+    {
+        horizontalVelocityX_ = 0;
+        horizontalVelocityY_ = 0;
+        return true;
+    }
+
+    if (hardLandingCounter_ > 0)
+    {
+        horizontalVelocityX_ = 0;
+        horizontalVelocityY_ = 0;
+        --hardLandingCounter_;
+        return true;
+    }
+    return false;
+}
+
+void Duke3DPlayerController::ApplyHorizontalThrust(std::int64_t inputX, std::int64_t inputY)
+{
+    BuildCamera &camera = imports_->world->camera;
+
     const std::int64_t steroidScale =
         state_.HasSteroidsActive() && !state_.HasJetpackActive() ? 2 : 1;
     const double movementScale = traversalSpeedScale_ *
         static_cast<double>(steroidScale);
     horizontalVelocityX_ += static_cast<std::int64_t>(std::llround(
-        static_cast<double>(forwardX + sideX) * PlayerMovementTicScale * movementScale));
+        static_cast<double>(inputX) * PlayerMovementTicScale * movementScale));
     horizontalVelocityY_ += static_cast<std::int64_t>(std::llround(
-        static_cast<double>(forwardY + sideY) * PlayerMovementTicScale * movementScale));
+        static_cast<double>(inputY) * PlayerMovementTicScale * movementScale));
 
     std::int64_t friction = PlayerBaseFriction;
     const bool crouchPressed = IsDown(BuildKey::LeftControl) ||
