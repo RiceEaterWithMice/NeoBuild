@@ -42,7 +42,8 @@ bool BuildLzwCompression::Decompress(const std::vector<std::uint8_t> &source,
 }
 
 bool BuildLzwCompression::DecodeBlock(const std::uint8_t *source, std::size_t sourceSize,
-                                      std::vector<std::uint8_t> &destination) const
+                                      std::vector<std::uint8_t> &destination,
+                                      Format format) const
 {
     if (!source || sourceSize < BuildLzwHeaderSize)
         return false;
@@ -73,8 +74,9 @@ bool BuildLzwCompression::DecodeBlock(const std::uint8_t *source, std::size_t so
     std::size_t currentString = 256;
     std::size_t bitPosition = 32;
     std::size_t outputPosition = 0;
-    unsigned int bitWidth = 8;
-    std::size_t nextWidthAt = 256;
+    const bool early = format == Format::Early;
+    unsigned int bitWidth = early ? 9 : 8;
+    std::size_t nextWidthAt = early ? 512 : 256;
     stringCount = std::min(stringCount, BuildLzwDictionaryCapacity);
 
     const auto getBits = [source, sourceSize](std::size_t offset, unsigned int count) noexcept
@@ -95,7 +97,7 @@ bool BuildLzwCompression::DecodeBlock(const std::uint8_t *source, std::size_t so
     {
         std::size_t code = getBits(bitPosition, bitWidth) & (nextWidthAt - 1u);
         bitPosition += bitWidth;
-        if ((code & ((nextWidthAt >> 1u) - 1u)) >
+        if (!early && (code & ((nextWidthAt >> 1u) - 1u)) >
             ((currentString - 1u) & ((nextWidthAt >> 1u) - 1u)))
         {
             code &= (nextWidthAt >> 1u) - 1u;
@@ -126,7 +128,7 @@ bool BuildLzwCompression::DecodeBlock(const std::uint8_t *source, std::size_t so
         firstCharacter[currentString - 1u] = static_cast<std::int16_t>(first);
         firstCharacter[currentString] = static_cast<std::int16_t>(first);
         ++currentString;
-        if (currentString > nextWidthAt)
+        if (early ? currentString >= nextWidthAt : currentString > nextWidthAt)
         {
             ++bitWidth;
             nextWidthAt <<= 1u;
@@ -192,7 +194,8 @@ bool BuildLzwCompression::CompressRecords(const std::vector<std::uint8_t> &recor
 bool BuildLzwCompression::DecompressRecords(const std::vector<std::uint8_t> &source,
                                             std::size_t recordSize,
                                             std::size_t recordCount,
-                                            std::vector<std::uint8_t> &records) const
+                                            std::vector<std::uint8_t> &records,
+                                            Format format) const
 {
     records.clear();
     if (recordSize == 0 || recordCount == 0)
@@ -220,7 +223,7 @@ bool BuildLzwCompression::DecompressRecords(const std::vector<std::uint8_t> &sou
             return false;
 
         std::vector<std::uint8_t> block;
-        if (!DecodeBlock(source.data() + cursor, encodedSize, block)) return false;
+        if (!DecodeBlock(source.data() + cursor, encodedSize, block, format)) return false;
         cursor += encodedSize;
         if (block.empty() || block.size() > totalSize - delta.size() ||
             block.size() % recordSize != 0)

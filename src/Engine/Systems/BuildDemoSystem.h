@@ -50,6 +50,10 @@ public:
 
     static constexpr std::uint8_t SharewareVersion = 27;
     static constexpr std::uint8_t AtomicVersion = 116;
+    // The 1.0/1.1 shareware demos have no version byte. A header with this
+    // value was read from that layout and can only be played, not recorded.
+    static constexpr std::uint8_t LegacyVersion = 0;
+    static constexpr std::size_t LegacyRecordSize = 10;
     static constexpr std::size_t RecordSize = 12;
     static constexpr std::size_t RecordsPerBatch = 2520;
     static constexpr std::size_t MaximumFrames = 1000000;

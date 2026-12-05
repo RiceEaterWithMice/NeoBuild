@@ -16,6 +16,7 @@ constexpr std::size_t PlayerNameBytes = 16u * 32u;
 constexpr std::size_t BoardNameBytes = 128u;
 constexpr std::size_t HeaderSizeWithoutAimMode = 674u;
 constexpr std::size_t SinglePlayerHeaderSize = HeaderSizeWithoutAimMode + 1u;
+constexpr std::size_t LegacyHeaderSize = 9u;
 constexpr std::uint16_t MaximumEncodedBlockSize =
     static_cast<std::uint16_t>(BuildLzwCompression::MaximumEncodedBlockSize);
 
@@ -182,6 +183,65 @@ bool ReadHeader(const std::vector<std::uint8_t> &bytes, std::uint32_t &frameCoun
     return true;
 }
 
+// The 1.0/1.1 header is tic count, episode, level, skill and a 16-bit player
+// count. Byte 4 is the episode index there, so it cannot collide with the
+// version bytes 27 and 116 of the later layouts.
+bool IsLegacyLayout(const std::vector<std::uint8_t> &bytes)
+{
+    return bytes.size() >= LegacyHeaderSize &&
+        bytes[4] != BuildDemoSystem::SharewareVersion &&
+        bytes[4] != BuildDemoSystem::AtomicVersion && bytes[4] <= 3u;
+}
+
+bool ReadLegacyHeader(const std::vector<std::uint8_t> &bytes, std::uint32_t &frameCount,
+                      BuildDmoHeader &header, std::string *error)
+{
+    frameCount = ReadU32(bytes.data());
+    header = {};
+    header.version = BuildDemoSystem::LegacyVersion;
+    header.volumeNumber = bytes[4];
+    header.levelNumber = bytes[5];
+    header.playerSkill = bytes[6];
+    header.playerCount = ReadU16(bytes.data() + 7);
+    if (!BuildDemoSystem::ValidateHeader(header, error)) return false;
+    if (frameCount > BuildDemoSystem::MaximumFrames)
+    {
+        if (error) *error = "DMO frame count exceeds the supported limit";
+        return false;
+    }
+    return true;
+}
+
+bool ReadLegacyFrames(const std::vector<std::uint8_t> &bytes, std::uint32_t frameCount,
+                      std::vector<BuildDmoInput> &frames, std::string *error)
+{
+    const std::vector<std::uint8_t> body(
+        bytes.begin() + static_cast<std::ptrdiff_t>(LegacyHeaderSize), bytes.end());
+    std::vector<std::uint8_t> records;
+    BuildLzwCompression compression;
+    if (!compression.DecompressRecords(body, BuildDemoSystem::LegacyRecordSize, frameCount,
+                                       records, BuildLzwCompression::Format::Early))
+    {
+        if (error) *error = "legacy DMO input blocks are truncated, malformed or do not match the tic count";
+        return false;
+    }
+
+    frames.clear();
+    frames.reserve(frameCount);
+    for (std::size_t index = 0; index < frameCount; ++index)
+    {
+        const std::uint8_t *record = records.data() + index * BuildDemoSystem::LegacyRecordSize;
+        BuildDmoInput input;
+        input.angle = ReadI8(record[0]);
+        input.horizon = ReadI8(record[1]);
+        input.forward = ReadI16(ReadU16(record + 2));
+        input.sideways = ReadI16(ReadU16(record + 4));
+        input.bits = ReadU32(record + 6);
+        frames.push_back(input);
+    }
+    return true;
+}
+
 bool ExtractEncodedBatch(const std::vector<std::uint8_t> &source,
                          std::size_t &cursor, std::size_t expectedOutputBytes,
                          std::vector<std::uint8_t> &encoded)
@@ -234,7 +294,8 @@ bool BuildDemoSystem::ValidateHeader(const BuildDmoHeader &header,
         if (error) *error = message;
         return false;
     };
-    if ((header.version != AtomicVersion && header.version != SharewareVersion) ||
+    if ((header.version != AtomicVersion && header.version != SharewareVersion &&
+         header.version != LegacyVersion) ||
         header.volumeNumber > 3 || header.levelNumber > 10 || header.playerSkill > 3)
         return fail("DMO version, episode, level or skill is outside the supported game ranges");
     if (header.playerCount != 1)
@@ -293,6 +354,11 @@ bool BuildDemoSystem::BeginRecording(const BuildDmoHeader &header,
         return false;
     }
     if (!ValidateHeader(header, error)) return false;
+    if (header.version == LegacyVersion)
+    {
+        if (error) *error = "the 1.0/1.1 DMO layout is playback only";
+        return false;
+    }
     header_ = header;
     frames_.clear();
     playbackPosition_ = 0;
@@ -462,7 +528,7 @@ bool BuildDemoSystem::BeginPlayback(const std::string &path, std::string *error)
 
     std::vector<std::uint8_t> bytes;
     if (!imports_->fileSystem->ReadFile(path, bytes) ||
-        bytes.size() < SinglePlayerHeaderSize || bytes.size() > MaximumFileSize)
+        bytes.size() < LegacyHeaderSize || bytes.size() > MaximumFileSize)
     {
         if (error) *error = "DMO file could not be read or has an invalid size";
         return false;
@@ -470,11 +536,28 @@ bool BuildDemoSystem::BeginPlayback(const std::string &path, std::string *error)
 
     std::uint32_t frameCount = 0;
     BuildDmoHeader parsedHeader;
-    if (!ReadHeader(bytes, frameCount, parsedHeader, error)) return false;
+    const bool legacy = IsLegacyLayout(bytes);
+    if (!(legacy ? ReadLegacyHeader(bytes, frameCount, parsedHeader, error)
+                 : ReadHeader(bytes, frameCount, parsedHeader, error)))
+        return false;
     if (frameCount == 0)
     {
         if (error) *error = "DMO file contains no recorded tics";
         return false;
+    }
+
+    if (legacy)
+    {
+        std::vector<BuildDmoInput> legacyFrames;
+        if (!ReadLegacyFrames(bytes, frameCount, legacyFrames, error)) return false;
+        header_ = std::move(parsedHeader);
+        frames_ = std::move(legacyFrames);
+        playbackPosition_ = 0;
+        recordingTickTime_ = 0.0;
+        playbackTickTime_ = 0.0;
+        mode_ = Mode::Playback;
+        if (error) error->clear();
+        return true;
     }
 
     std::vector<BuildDmoInput> loadedFrames;
