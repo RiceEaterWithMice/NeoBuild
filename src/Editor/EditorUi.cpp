@@ -1644,8 +1644,16 @@ void EditorUi::LoadSettings(const std::string &settings)
         {
             if (key == "showEmptyTiles") showEmptyTiles_ = value != "0";
             else if (key == "grid") grid_ = std::clamp(std::stoi(value), 1, 8192);
-            else if (key == "cameraNear") editorCamera3D_.nearClipPlane = std::clamp(std::stod(value), 0.001, 1000.0);
-            else if (key == "cameraFar") editorCamera3D_.farClipPlane = std::clamp(std::stod(value), 1.001, 10000000.0);
+            else if (key == "cameraNear")
+            {
+                editorCamera3D_.nearClipPlane = std::clamp(std::stod(value), 0.001, 1000.0);
+                cameraClipSettingsLoaded_ = true;
+            }
+            else if (key == "cameraFar")
+            {
+                editorCamera3D_.farClipPlane = std::clamp(std::stod(value), 1.001, 10000000.0);
+                cameraClipSettingsLoaded_ = true;
+            }
             else if (key == "cameraMoveSpeed") cameraMoveSpeed_ = std::clamp(std::stod(value), 1.0, 1000000.0);
             else if (key == "cameraZoomSpeed") cameraZoomSpeed_ = std::clamp(std::stod(value), 0.1, 10.0);
             else if (key == "autosaveEnabled") autosaveEnabled_ = value != "0";
@@ -1690,12 +1698,14 @@ void EditorUi::DrawSettings()
     {
         if (ImGui::CollapsingHeader("Viewport", ImGuiTreeNodeFlags_DefaultOpen))
         {
-            ImGui::DragScalar("Camera near clip", ImGuiDataType_Double,
-                &editorCamera3D_.nearClipPlane, 0.01f, nullptr, nullptr, "%.3f");
+            if (ImGui::DragScalar("Camera near clip", ImGuiDataType_Double,
+                &editorCamera3D_.nearClipPlane, 0.01f, nullptr, nullptr, "%.3f"))
+                cameraClipSettingsLoaded_ = true;
             editorCamera3D_.nearClipPlane = std::clamp(
                 editorCamera3D_.nearClipPlane, 0.001, 1000.0);
-            ImGui::DragScalar("Camera far clip", ImGuiDataType_Double,
-                &editorCamera3D_.farClipPlane, 16.0f, nullptr, nullptr, "%.1f");
+            if (ImGui::DragScalar("Camera far clip", ImGuiDataType_Double,
+                &editorCamera3D_.farClipPlane, 16.0f, nullptr, nullptr, "%.1f"))
+                cameraClipSettingsLoaded_ = true;
             editorCamera3D_.farClipPlane = std::clamp(editorCamera3D_.farClipPlane,
                 editorCamera3D_.nearClipPlane + 1.0, 10000000.0);
             ImGui::InputInt("Grid size", &grid_, 0, 0);
