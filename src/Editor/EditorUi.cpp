@@ -1002,6 +1002,7 @@ void EditorUi::DrawInspector()
         const EditorSelection &sel = doc_.Selection();
         if (ImGui::CollapsingHeader("Defaults", ImGuiTreeNodeFlags_DefaultOpen))
         {
+            ImGui::Checkbox("Show empty tiles", &showEmptyTiles_);
             ImGui::InputInt("Ceiling Z", &newCeilingZ_, 256, 4096);
             ImGui::InputInt("Floor Z", &newFloorZ_, 256, 4096);
             ImGui::InputInt("Tile", &currentTile_, 1, 16);
@@ -1297,6 +1298,7 @@ void EditorUi::DrawTileBrowser()
                 world.tiles[i].pixels.size() >=
                     static_cast<std::size_t>(world.tiles[i].width) * world.tiles[i].height;
             if (!archiveEntry && !drawable) continue;
+            if (!showEmptyTiles_ && !drawable) continue;
             valid.push_back(i);
             if (drawable) ++drawableTiles;
             else ++emptyFrames;
@@ -1309,6 +1311,8 @@ void EditorUi::DrawTileBrowser()
         {
             ImGui::Text("%zu ART entries (%zu drawable, %zu empty frames), current %d",
                 valid.size(), drawableTiles, emptyFrames, currentTile_);
+            if (!showEmptyTiles_)
+                ImGui::TextDisabled("Empty frames are hidden; tile numbers are unchanged");
             ImGui::SetNextItemWidth(100.0f);
             ImGui::InputInt("Go to tile", &tileFilter_, 0, 0);
             ImGui::SameLine();
