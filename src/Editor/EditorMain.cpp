@@ -655,9 +655,11 @@ int main(int argc, char **argv)
                         routeEvent = mouseX >= bounds[0] && mouseX < bounds[0] + bounds[2] &&
                             mouseY >= bounds[1] && mouseY < bounds[1] + bounds[3];
                     }
-                    if (!routeEvent) continue;
+                    BuildDebugOverlay *gameOverlay = gameEngine->GetExports().debugOverlay;
+                    const bool consoleWasOpen = gameOverlay && gameOverlay->IsConsoleOpen();
+                    if (!routeEvent && !consoleWasOpen) continue;
 
-                    if (mouseEvent)
+                    if (routeEvent && mouseEvent)
                     {
                         if (mouseCaptured)
                         {
@@ -669,8 +671,6 @@ int main(int argc, char **argv)
                             gameEvent.mouseY -= static_cast<std::int32_t>(std::lround(bounds[1]));
                         }
                     }
-                    BuildDebugOverlay *gameOverlay = gameEngine->GetExports().debugOverlay;
-                    const bool consoleWasOpen = gameOverlay && gameOverlay->IsConsoleOpen();
                     const bool overlayConsumed = gameOverlay && gameOverlay->ProcessEvent(gameEvent);
                     const bool consoleIsOpen = gameOverlay && gameOverlay->IsConsoleOpen();
                     if (consoleWasOpen != consoleIsOpen)
