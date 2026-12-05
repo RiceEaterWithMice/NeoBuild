@@ -4,6 +4,7 @@
 #include <imgui_internal.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -42,6 +43,27 @@ static bool FlagBox(const char *label, std::uint16_t &flags, std::uint16_t bit)
     bool on = (flags & bit) != 0;
     if (!ImGui::Checkbox(label, &on)) return false;
     flags = static_cast<std::uint16_t>(on ? (flags | bit) : (flags & ~bit));
+    return true;
+}
+
+static bool ParseEditorInteger(const std::string &value, long &number)
+{
+    errno = 0;
+    char *end = nullptr;
+    const long parsed = std::strtol(value.c_str(), &end, 10);
+    if (errno == ERANGE || end == value.c_str() || *end != '\\0') return false;
+    number = parsed;
+    return true;
+}
+
+static bool ParseEditorDouble(const std::string &value, double &number)
+{
+    errno = 0;
+    char *end = nullptr;
+    const double parsed = std::strtod(value.c_str(), &end);
+    if (errno == ERANGE || end == value.c_str() || *end != '\\0' || !std::isfinite(parsed))
+        return false;
+    number = parsed;
     return true;
 }
 
@@ -1647,29 +1669,28 @@ void EditorUi::LoadSettings(const std::string &settings)
         if (separator == std::string::npos) continue;
         const std::string key = line.substr(0, separator);
         const std::string value = line.substr(separator + 1);
-        try
+        long integer = 0;
+        double number = 0.0;
+
+        if (key == "showEmptyTiles") showEmptyTiles_ = value != "0";
+        else if (key == "grid" && ParseEditorInteger(value, integer))
+            grid_ = static_cast<int>(std::clamp(integer, 1L, 8192L));
+        else if (key == "cameraNear" && ParseEditorDouble(value, number))
         {
-            if (key == "showEmptyTiles") showEmptyTiles_ = value != "0";
-            else if (key == "grid") grid_ = std::clamp(std::stoi(value), 1, 8192);
-            else if (key == "cameraNear")
-            {
-                editorCamera3D_.nearClipPlane = std::clamp(std::stod(value), 0.001, 1000.0);
-                cameraClipSettingsLoaded_ = true;
-            }
-            else if (key == "cameraFar")
-            {
-                editorCamera3D_.farClipPlane = std::clamp(std::stod(value), 1.001, 10000000.0);
-                cameraClipSettingsLoaded_ = true;
-            }
-            else if (key == "cameraMoveSpeed") cameraMoveSpeed_ = std::clamp(std::stod(value), 1.0, 1000000.0);
-            else if (key == "cameraZoomSpeed") cameraZoomSpeed_ = std::clamp(std::stod(value), 0.1, 10.0);
-            else if (key == "autosaveEnabled") autosaveEnabled_ = value != "0";
-            else if (key == "autosaveIntervalMinutes") autosaveIntervalMinutes_ = std::clamp(std::stoi(value), 1, 60);
-            else if (key == "autosaveFolder") autosaveFolder_ = value;
-        }
-        catch (const std::exception &)
+            editorCamera3D_.nearClipPlane = std::clamp(number, 0.001, 1000.0);
+            cameraClipSettingsLoaded_ = true;
+        } else if (key == "cameraFar" && ParseEditorDouble(value, number))
         {
-        }
+            editorCamera3D_.farClipPlane = std::clamp(number, 1.001, 10000000.0);
+            cameraClipSettingsLoaded_ = true;
+        } else if (key == "cameraMoveSpeed" && ParseEditorDouble(value, number))
+            cameraMoveSpeed_ = std::clamp(number, 1.0, 1000000.0);
+        else if (key == "cameraZoomSpeed" && ParseEditorDouble(value, number))
+            cameraZoomSpeed_ = std::clamp(number, 0.1, 10.0);
+        else if (key == "autosaveEnabled") autosaveEnabled_ = value != "0";
+        else if (key == "autosaveIntervalMinutes" && ParseEditorInteger(value, integer))
+            autosaveIntervalMinutes_ = static_cast<int>(std::clamp(integer, 1L, 60L));
+        else if (key == "autosaveFolder") autosaveFolder_ = value;
     }
 
     editorCamera3D_.farClipPlane = std::max(
