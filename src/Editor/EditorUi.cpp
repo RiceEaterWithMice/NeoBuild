@@ -346,6 +346,8 @@ void EditorUi::Draw()
     if (showActorsWindow_) DrawActorsWindow();
     if (showOutput_) DrawMessages();
     DrawDialogs();
+    DrawSettings();
+    TryAutosave();
     UpdateTitle();
 }
 
@@ -471,6 +473,12 @@ void EditorUi::DrawMenuBar()
         if (ImGui::MenuItem("Draw sector", "2", tool_ == Tool::DrawSector)) SetTool(Tool::DrawSector);
         if (ImGui::MenuItem("Add sprite", "3", tool_ == Tool::AddSprite)) SetTool(Tool::AddSprite);
         if (ImGui::MenuItem("Player start", "4", tool_ == Tool::PlayerStart)) SetTool(Tool::PlayerStart);
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Settings"))
+    {
+        if (ImGui::MenuItem("Editor settings..."))
+            showSettings_ = true;
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("View"))
