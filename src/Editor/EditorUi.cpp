@@ -593,6 +593,7 @@ void EditorUi::DrawViewport()
         grid_ = std::clamp(grid_, 1, 8192);
         ImGui::EndGroup();
         ImGui::Separator();
+        ImGui::EndChild();
 
         const ImVec2 origin = ImGui::GetCursorScreenPos();
         ImVec2 size = ImGui::GetContentRegionAvail();
@@ -1409,6 +1410,7 @@ void EditorUi::DrawGameViewport()
     ImGui::SetNextWindowSize(ImVec2(900.0f, 620.0f), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Game", &showGameWindow_, ImGuiWindowFlags_NoBackground))
     {
+        ImGui::BeginChild("GameControls", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
         ImGui::TextUnformatted("Game module");
         ImGui::SetNextItemWidth(-118.0f);
         ImGui::InputText("##GameManifest", gameManifestPath_.data(), gameManifestPath_.size());
