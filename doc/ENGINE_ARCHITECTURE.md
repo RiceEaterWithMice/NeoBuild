@@ -8,7 +8,7 @@
 
 During initialization, a stable `BuildEngineImports` structure is populated with typed C++ object pointers and passed to each module. `BuildEngineExports` publishes the engine-owned modules to the host. These tables are not function-pointer dispatch tables. Their pointers remain valid only while the owning engine is alive and initialized; `Shutdown()` shuts modules down in reverse order and clears the published pointers.
 
-No `BUILD.H` bridge, C ABI forwarding function, singleton or global engine state is provided. A host that needs multiple worlds creates multiple `BuildEngine` instances.
+No `BUILD.H` bridge, C ABI forwarding function, singleton or global engine state is provided. A host that needs multiple worlds creates multiple `BuildEngine` instances. `BuildWorld` contains large fixed-size palette tables, so secondary engine instances should use heap ownership (for example, `std::unique_ptr`) instead of additional stack-local `BuildEngine` objects, especially in 32-bit hosts.
 
 ## Module relationships
 
