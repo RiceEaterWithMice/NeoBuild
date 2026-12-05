@@ -252,10 +252,23 @@ std::int32_t EditorUi::PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size
         const BuildVector3 edgeV = subtract(toRenderSpace(corners[3]), first);
         const BuildVector3 normal = cross(edgeU, edgeV);
         const double denominator = dot(normal, rayDirection);
-        if (std::abs(denominator) <= 1.0e-10) continue;
+        if (std::abs(denominator) <= 1.0e-10)
+        {
+            if (world.sprites.size() == 1)
+                std::fprintf(stderr, "EDITOR_QUAD parallel denom=%.9f normal=(%.5f,%.5f,%.5f) ray=(%.5f,%.5f,%.5f)\\n",
+                    denominator, normal.x, normal.y, normal.z,
+                    rayDirection.x, rayDirection.y, rayDirection.z);
+            continue;
+        }
 
         const double depth = dot(normal, subtract(first, rayOrigin)) / denominator;
-        if (depth <= nearPlane || depth >= bestDepth || depth > farPlane) continue;
+        if (depth <= nearPlane || depth >= bestDepth || depth > farPlane)
+        {
+            if (world.sprites.size() == 1)
+                std::fprintf(stderr, "EDITOR_QUAD depth=%.9f near=%.5f far=%.5f best=%.5f\\n",
+                    depth, nearPlane, farPlane, bestDepth);
+            continue;
+        }
 
         const BuildVector3 hit = {
             rayOrigin.x + rayDirection.x * depth,
@@ -272,6 +285,9 @@ std::int32_t EditorUi::PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size
         const double dv = dot(relative, edgeV);
         const double u = (du * vv - dv * uv) / determinant;
         const double v = (dv * uu - du * uv) / determinant;
+        if (world.sprites.size() == 1)
+            std::fprintf(stderr, "EDITOR_QUAD hit depth=%.9f uv=(%.9f,%.9f) determinant=%.9f first=(%.5f,%.5f,%.5f) hit=(%.5f,%.5f,%.5f)\\n",
+                depth, u, v, determinant, first.x, first.y, first.z, hit.x, hit.y, hit.z);
         if (u < -1.0e-6 || u > 1.0 + 1.0e-6 ||
             v < -1.0e-6 || v > 1.0 + 1.0e-6)
             continue;
