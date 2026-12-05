@@ -365,6 +365,10 @@ static void TestUiSmoke(const fs::path &temporary)
     cameraDefaults.farClipPlane = 131072.0;
     assert(cameraDefaults.nearClipPlane < cameraDefaults.farClipPlane);
     EditorDocument doc(engine);
+    assert(EditorUi::ShouldPauseGameAudio(false, false));
+    assert(EditorUi::ShouldPauseGameAudio(true, true));
+    assert(!EditorUi::ShouldPauseGameAudio(true, false));
+
     BuildDebugOverlay *debugOverlay = engine.GetExports().debugOverlay;
     assert(debugOverlay != nullptr);
     debugOverlay->SetConsoleOpen(true);

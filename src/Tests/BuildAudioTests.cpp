@@ -429,6 +429,20 @@ static void TestMusic()
     assert(music.IsUsingSoundFont() == hasSoundFont);
     assert(music.Play(song.data(), song.size(), false, &error));
     assert(music.IsPlaying());
+
+    BuildAudio gameAudio;
+    assert(gameAudio.Initialize(SharedEngine().GetImports()));
+    BuildMusic &gameMusic = gameAudio.Music();
+    assert(gameMusic.IsSynthAvailable());
+    assert(gameMusic.Play(song.data(), song.size(), true, &error));
+    gameAudio.Pause();
+    assert(gameAudio.IsPaused());
+    assert(gameMusic.IsPaused());
+    gameAudio.Resume();
+    assert(!gameAudio.IsPaused());
+    assert(!gameMusic.IsPaused());
+    gameAudio.Shutdown();
+
     const float firstPeak = RenderPeak(music, 11025);
     assert(hasSoundFont ? firstPeak > 0.01f : firstPeak == 0.0f);
     assert(music.GetPositionMilliseconds() >= 240 && music.GetPositionMilliseconds() <= 260);

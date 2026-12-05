@@ -756,7 +756,8 @@ int main(int argc, char **argv)
 
             if (gameSession.IsActive() && gameEngine->GetExports().audio)
             {
-                const bool shouldPauseAudio = !ui.IsGameViewportVisible();
+                const bool shouldPauseAudio = EditorUi::ShouldPauseGameAudio(
+                    ui.IsGameViewportVisible(), ui.IsGamePaused());
                 if (gameEngine->GetExports().audio->IsPaused() != shouldPauseAudio)
                 {
                     if (shouldPauseAudio) gameEngine->GetExports().audio->Pause();
