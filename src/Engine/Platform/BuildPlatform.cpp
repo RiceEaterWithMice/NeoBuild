@@ -253,6 +253,9 @@ bool BuildPlatform::CreateWindow(const BuildWindowOptions &options, std::string 
 
     window_ = window;
     graphicsContext_ = context;
+    ownsWindow_ = true;
+    ownsGraphicsContext_ = true;
+    ownsTextInput_ = true;
     if (SDL_GL_MakeCurrent(window, context) != 0)
     {
         if (error) *error = SDL_GetError();
@@ -276,22 +279,42 @@ bool BuildPlatform::CreateWindow(const BuildWindowOptions &options, std::string 
 #endif
 }
 
+bool BuildPlatform::AttachExternalWindow(void *window, void *graphicsContext,
+                                         std::uint32_t width, std::uint32_t height) noexcept
+{
+    if (!window || !graphicsContext || width == 0 || height == 0 ||
+        window_ || graphicsContext_)
+        return false;
+
+    window_ = window;
+    graphicsContext_ = graphicsContext;
+    windowWidth_ = width;
+    windowHeight_ = height;
+    headless_ = false;
+    running_ = true;
+    hasFocus_ = true;
+    mouseCaptured_ = false;
+    ownsWindow_ = false;
+    ownsGraphicsContext_ = false;
+    ownsTextInput_ = false;
+    return true;
+}
+
 void BuildPlatform::DestroyWindow() noexcept
 {
 #if defined(BUILD_ENGINE_HAS_SDL2)
     if (mouseCaptured_ && window_) SetMouseCapture(false);
     mouseCaptured_ = false;
-    if (window_ || graphicsContext_ || ownsSdl_) SDL_StopTextInput();
-    if (graphicsContext_)
-    {
+    if (ownsTextInput_) SDL_StopTextInput();
+    if (graphicsContext_ && ownsGraphicsContext_)
         SDL_GL_DeleteContext(static_cast<SDL_GLContext>(graphicsContext_));
-        graphicsContext_ = nullptr;
-    }
-    if (window_)
-    {
+    if (window_ && ownsWindow_)
         SDL_DestroyWindow(static_cast<SDL_Window *>(window_));
-        window_ = nullptr;
-    }
+    graphicsContext_ = nullptr;
+    window_ = nullptr;
+    ownsWindow_ = false;
+    ownsGraphicsContext_ = false;
+    ownsTextInput_ = false;
     if (ownsSdl_)
     {
         SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_TIMER);
@@ -300,12 +323,88 @@ void BuildPlatform::DestroyWindow() noexcept
 #else
     window_ = nullptr;
     graphicsContext_ = nullptr;
+    ownsWindow_ = false;
+    ownsGraphicsContext_ = false;
+    ownsTextInput_ = false;
 #endif
     running_ = false;
     headless_ = true;
     hasFocus_ = false;
     windowWidth_ = 0;
     windowHeight_ = 0;
+}
+
+bool BuildPlatform::TranslateNativeEvent(const void *nativeEvent,
+                                          BuildInputEvent &event) noexcept
+{
+#if defined(BUILD_ENGINE_HAS_SDL2)
+    if (!nativeEvent) return false;
+    const SDL_Event &source = *static_cast<const SDL_Event *>(nativeEvent);
+    event = {};
+    event.timestamp = source.common.timestamp;
+
+    switch (source.type)
+    {
+    case SDL_QUIT:
+        event.type = BuildInputEventType::Quit;
+        break;
+    case SDL_WINDOWEVENT:
+        if (source.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
+            event.type = BuildInputEventType::FocusLost;
+        else if (source.window.event == SDL_WINDOWEVENT_FOCUS_GAINED)
+            event.type = BuildInputEventType::FocusGained;
+        else if (source.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
+                 source.window.event == SDL_WINDOWEVENT_RESIZED)
+        {
+            event.type = BuildInputEventType::WindowResized;
+            event.width = source.window.data1;
+            event.height = source.window.data2;
+        }
+        break;
+    case SDL_KEYDOWN:
+    case SDL_KEYUP:
+        event.type = source.type == SDL_KEYDOWN
+            ? BuildInputEventType::KeyDown : BuildInputEventType::KeyUp;
+        event.keyCode = source.key.keysym.sym;
+        event.key = TranslateSDLKey(source.key.keysym.scancode);
+        event.scanCode = static_cast<std::int32_t>(source.key.keysym.scancode);
+        event.repeat = source.key.repeat != 0;
+        break;
+    case SDL_TEXTINPUT:
+        event.type = BuildInputEventType::TextInput;
+        for (std::size_t index = 0; index + 1 < sizeof(event.text) &&
+             source.text.text[index] != '\0'; ++index)
+            event.text[index] = source.text.text[index];
+        break;
+    case SDL_MOUSEMOTION:
+        event.type = BuildInputEventType::MouseMoved;
+        event.mouseX = source.motion.x;
+        event.mouseY = source.motion.y;
+        event.deltaX = source.motion.xrel;
+        event.deltaY = source.motion.yrel;
+        break;
+    case SDL_MOUSEBUTTONDOWN:
+    case SDL_MOUSEBUTTONUP:
+        event.type = source.type == SDL_MOUSEBUTTONDOWN
+            ? BuildInputEventType::MouseButtonDown : BuildInputEventType::MouseButtonUp;
+        event.mouseButton = source.button.button;
+        event.mouseX = source.button.x;
+        event.mouseY = source.button.y;
+        break;
+    case SDL_MOUSEWHEEL:
+        event.type = BuildInputEventType::MouseWheel;
+        event.wheelX = source.wheel.x;
+        event.wheelY = source.wheel.y;
+        break;
+    default:
+        break;
+    }
+    return event.type != BuildInputEventType::None;
+#else
+    (void)nativeEvent;
+    (void)event;
+    return false;
+#endif
 }
 
 bool BuildPlatform::PollEvents(std::vector<BuildInputEvent> &events)
