@@ -351,7 +351,7 @@ static void TestWholeMapVisibility()
     }
 }
 
-static void TestUiSmoke()
+static void TestUiSmoke(const fs::path &temporary)
 {
     BuildEngine engine;
     assert(engine.ConfigureRenderer(nullptr));
@@ -663,7 +663,7 @@ int RunBuildEditorTests()
     TestSaveLoad(temporary);
     TestFixtureMap(fixtures);
     TestWholeMapVisibility();
-    TestUiSmoke();
+    TestUiSmoke(temporary);
     TestDataDiscovery(temporary);
 
     std::cout << "BuildEditor tests passed\n";
