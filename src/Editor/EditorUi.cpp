@@ -1504,68 +1504,184 @@ void EditorUi::SetGameManifestPath(const std::filesystem::path &path)
 
 void EditorUi::DrawActorsWindow()
 {
-    ImGui::SetNextWindowSize(ImVec2(660.0f, 420.0f), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Map actors", &showActorsWindow_))
+    ImGui::SetNextWindowSize(ImVec2(760.0f, 470.0f), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("View actors", &showActorsWindow_))
     {
-        const auto &sprites = doc_.World().sprites;
-        if (selectedActorSprite_ >= static_cast<std::int32_t>(sprites.size()))
-            selectedActorSprite_ = sprites.empty() ? -1 : 0;
+        if (ImGui::BeginTabBar("ViewActorsTabs"))
+        {
+            if (ImGui::BeginTabItem("Placed sprites"))
+            {
+                const auto &sprites = doc_.World().sprites;
+                if (selectedActorSprite_ >= static_cast<std::int32_t>(sprites.size()))
+                    selectedActorSprite_ = sprites.empty() ? -1 : 0;
 
-        ImGui::BeginChild("ActorList", ImVec2(270.0f, 0.0f), ImGuiChildFlags_Borders);
-        ImGui::Text("%zu placed sprites", sprites.size());
-        ImGui::Separator();
-        for (std::size_t index = 0; index < sprites.size(); ++index)
-        {
-            const BuildSprite &sprite = sprites[index];
-            char label[128];
-            if (sprite.voxelAsset >= 0)
-                std::snprintf(label, sizeof label, "Sprite %zu  |  Voxel %d", index, sprite.voxelAsset);
-            else
-                std::snprintf(label, sizeof label, "Sprite %zu  |  Tile %d", index, sprite.texture);
-            if (ImGui::Selectable(label, selectedActorSprite_ == static_cast<std::int32_t>(index)))
-                selectedActorSprite_ = static_cast<std::int32_t>(index);
-        }
-        ImGui::EndChild();
-        ImGui::SameLine();
-        ImGui::BeginChild("ActorPreview", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders);
-        if (selectedActorSprite_ >= 0 &&
-            static_cast<std::size_t>(selectedActorSprite_) < sprites.size())
-        {
-            const BuildSprite &sprite = sprites[static_cast<std::size_t>(selectedActorSprite_)];
-            ImGui::Text("Sprite %d", selectedActorSprite_);
-            ImGui::Separator();
-            if (sprite.texture >= 0)
-            {
-                const std::size_t tile = static_cast<std::size_t>(sprite.texture);
-                const std::uint64_t handle = ThumbnailFor(tile);
-                if (tile < doc_.World().tiles.size())
+                ImGui::BeginChild("ActorList", ImVec2(270.0f, 0.0f), ImGuiChildFlags_Borders);
+                ImGui::Text("%zu placed sprites", sprites.size());
+                ImGui::Separator();
+                for (std::size_t index = 0; index < sprites.size(); ++index)
                 {
-                    const BuildTile &source = doc_.World().tiles[tile];
-                    const float scale = std::min(320.0f / std::max(1.0f, static_cast<float>(source.width)),
-                                                 240.0f / std::max(1.0f, static_cast<float>(source.height)));
-                    const ImVec2 previewSize(source.width * scale, source.height * scale);
-                    if (handle != 0) ImGui::Image(ImTextureRef(static_cast<ImTextureID>(handle)), previewSize);
-                    else ImGui::TextDisabled("Tile pixels are unavailable");
+                    const BuildSprite &sprite = sprites[index];
+                    char label[128];
+                    if (sprite.voxelAsset >= 0)
+                        std::snprintf(label, sizeof label, "Sprite %zu  |  Voxel %d", index, sprite.voxelAsset);
+                    else
+                        std::snprintf(label, sizeof label, "Sprite %zu  |  Tile %d", index, sprite.texture);
+                    if (ImGui::Selectable(label, selectedActorSprite_ == static_cast<std::int32_t>(index)))
+                        selectedActorSprite_ = static_cast<std::int32_t>(index);
                 }
-                ImGui::Text("Tile: %d", sprite.texture);
-            } else if (sprite.voxelAsset >= 0)
-            {
-                ImGui::Text("Voxel asset: %d", sprite.voxelAsset);
-            } else
-            {
-                ImGui::TextDisabled("No tile is assigned to this sprite");
+                ImGui::EndChild();
+                ImGui::SameLine();
+                ImGui::BeginChild("ActorPreview", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders);
+                if (selectedActorSprite_ >= 0 &&
+                    static_cast<std::size_t>(selectedActorSprite_) < sprites.size())
+                {
+                    const BuildSprite &sprite = sprites[static_cast<std::size_t>(selectedActorSprite_)];
+                    ImGui::Text("Sprite %d", selectedActorSprite_);
+                    ImGui::Separator();
+                    if (sprite.texture >= 0)
+                    {
+                        const std::size_t tile = static_cast<std::size_t>(sprite.texture);
+                        const std::uint64_t handle = ThumbnailFor(tile);
+                        if (tile < doc_.World().tiles.size())
+                        {
+                            const BuildTile &source = doc_.World().tiles[tile];
+                            if (source.width > 0 && source.height > 0)
+                            {
+                                const float scale = std::min(
+                                    320.0f / static_cast<float>(source.width),
+                                    240.0f / static_cast<float>(source.height));
+                                const ImVec2 previewSize(source.width * scale, source.height * scale);
+                                if (handle != 0)
+                                    ImGui::Image(ImTextureRef(static_cast<ImTextureID>(handle)), previewSize);
+                                else
+                                    ImGui::TextDisabled("Tile pixels are unavailable");
+                            } else
+                                ImGui::TextDisabled("The assigned ART tile is an empty frame");
+                        }
+                        ImGui::Text("Tile: %d", sprite.texture);
+                    } else if (sprite.voxelAsset >= 0)
+                    {
+                        ImGui::Text("Voxel asset: %d", sprite.voxelAsset);
+                    } else
+                    {
+                        ImGui::TextDisabled("No tile is assigned to this sprite");
+                    }
+                    ImGui::Separator();
+                    ImGui::Text("Sector: %d", sprite.sector);
+                    ImGui::Text("Position: %.0f, %.0f, %.0f",
+                        sprite.position.x, sprite.position.y, sprite.position.z);
+                    ImGui::Text("Angle: %d", sprite.angle & 2047);
+                    ImGui::Text("Repeats: %u x %u", sprite.xRepeat, sprite.yRepeat);
+                } else
+                {
+                    ImGui::TextDisabled("Select a placed sprite to preview its tile");
+                }
+                ImGui::EndChild();
+                ImGui::EndTabItem();
             }
-            ImGui::Separator();
-            ImGui::Text("Sector: %d", sprite.sector);
-            ImGui::Text("Position: %.0f, %.0f, %.0f",
-                sprite.position.x, sprite.position.y, sprite.position.z);
-            ImGui::Text("Angle: %d", sprite.angle & 2047);
-            ImGui::Text("Repeats: %u x %u", sprite.xRepeat, sprite.yRepeat);
-        } else
-        {
-            ImGui::TextDisabled("Select a placed sprite to preview its tile");
+
+            if (ImGui::BeginTabItem("ART archive"))
+            {
+                const BuildWorld &world = doc_.World();
+                std::vector<std::size_t> entries;
+                const std::size_t tileCount = std::max(world.tiles.size(), world.artTiles.size());
+                entries.reserve(tileCount);
+                for (std::size_t tile = 0; tile < tileCount; ++tile)
+                {
+                    const bool hasArchiveEntry = tile < world.artTiles.size() &&
+                        world.artTiles[tile].valid;
+                    const bool hasPixels = tile < world.tiles.size() &&
+                        world.tiles[tile].width > 0 && world.tiles[tile].height > 0 &&
+                        world.tiles[tile].pixels.size() >=
+                            static_cast<std::size_t>(world.tiles[tile].width) * world.tiles[tile].height;
+                    if (hasArchiveEntry || hasPixels)
+                        entries.push_back(tile);
+                }
+
+                std::size_t drawableCount = 0;
+                for (const std::size_t tile : entries)
+                    if (tile < world.tiles.size() && world.tiles[tile].width > 0 &&
+                        world.tiles[tile].height > 0)
+                        ++drawableCount;
+
+                ImGui::Text("%zu ART entries, %zu with pixels, %zu empty frames",
+                    entries.size(), drawableCount, entries.size() - drawableCount);
+                ImGui::SetNextItemWidth(110.0f);
+                ImGui::InputInt("Find tile", &tileFilter_, 0, 0);
+                ImGui::SameLine();
+                if (ImGui::Button("Go##ActorTile"))
+                    currentTile_ = std::clamp(tileFilter_, 0,
+                        static_cast<int>(BuildMaxTiles - 1));
+
+                ImGui::BeginChild("ArtEntryList", ImVec2(270.0f, 0.0f), ImGuiChildFlags_Borders);
+                for (const std::size_t tile : entries)
+                {
+                    ImGui::PushID(static_cast<int>(tile));
+                    const bool selected = currentTile_ == static_cast<int>(tile);
+                    char label[96];
+                    const BuildArtTileInfo *info = tile < world.artTiles.size()
+                        ? &world.artTiles[tile] : nullptr;
+                    const bool drawable = tile < world.tiles.size() &&
+                        world.tiles[tile].width > 0 && world.tiles[tile].height > 0;
+                    if (info && info->valid)
+                        std::snprintf(label, sizeof label, "%zu  |  ART %u%s",
+                            tile, static_cast<unsigned int>(info->archive),
+                            drawable ? "" : "  (empty)");
+                    else
+                        std::snprintf(label, sizeof label, "%zu%s", tile,
+                            drawable ? "" : "  (empty)");
+                    if (ImGui::Selectable(label, selected))
+                        currentTile_ = static_cast<int>(tile);
+                    ImGui::PopID();
+                }
+                ImGui::EndChild();
+                ImGui::SameLine();
+                ImGui::BeginChild("ArtEntryPreview", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders);
+
+                if (currentTile_ >= 0 && static_cast<std::size_t>(currentTile_) < tileCount)
+                {
+                    const std::size_t tile = static_cast<std::size_t>(currentTile_);
+                    const BuildTile *source = tile < world.tiles.size() ? &world.tiles[tile] : nullptr;
+                    const BuildArtTileInfo *info = tile < world.artTiles.size()
+                        ? &world.artTiles[tile] : nullptr;
+                    ImGui::Text("ART tile %d", currentTile_);
+                    if (info && info->valid)
+                    {
+                        ImGui::Text("Archive: %u", static_cast<unsigned int>(info->archive));
+                        ImGui::Text("Dimensions: %u x %u",
+                            static_cast<unsigned int>(info->width),
+                            static_cast<unsigned int>(info->height));
+                        ImGui::Text("Animation: 0x%08X", info->animation);
+                        ImGui::Text("Animation frames: %u", info->animation & 63u);
+                    }
+                    ImGui::Separator();
+                    const std::uint64_t handle = ThumbnailFor(tile);
+                    if (source && source->width > 0 && source->height > 0)
+                    {
+                        const float scale = std::min(
+                            360.0f / static_cast<float>(source->width),
+                            280.0f / static_cast<float>(source->height));
+                        const ImVec2 previewSize(source->width * scale, source->height * scale);
+                        if (handle != 0)
+                            ImGui::Image(ImTextureRef(static_cast<ImTextureID>(handle)), previewSize);
+                        else
+                            ImGui::TextDisabled("Tile pixels are unavailable");
+                    } else
+                    {
+                        ImGui::TextDisabled("This ART entry has no pixel frame to display");
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::Button("Use for new sprites"))
+                        currentTile_ = static_cast<int>(tile);
+                } else
+                {
+                    ImGui::TextDisabled("Select an ART entry to inspect its archive metadata");
+                }
+                ImGui::EndChild();
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
         }
-        ImGui::EndChild();
     }
     ImGui::End();
 }
