@@ -66,6 +66,12 @@ public:
     bool RecordFrame(const BuildDmoInput &input);
     bool RecordTimeStep(double deltaSeconds, const BuildDmoInput &sample);
     bool AdvancePlaybackTime(double deltaSeconds, BuildDmoInput &input) noexcept;
+    // Appends every whole tic that falls due within deltaSeconds, so a caller
+    // can run one simulation step per recorded tic. Returns false when no
+    // playback is active. Playback ends once the last tic has been handed out.
+    bool TakePlaybackTics(double deltaSeconds, std::vector<BuildDmoInput> &tics);
+    // Recorded input rate of the loaded or recording stream.
+    double GetTicsPerSecond() const noexcept;
     bool EndRecording(const std::string &path, std::string *error = nullptr);
 
     bool BeginPlayback(const std::string &path, std::string *error = nullptr);

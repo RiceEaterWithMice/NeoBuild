@@ -22,6 +22,10 @@ public:
     void FixedUpdate(double deltaSeconds);
     std::uint32_t GetDmoActionBits(bool firing) const noexcept;
     void ApplyDmoInput(const BuildDmoInput &input, double deltaSeconds);
+    // Runs one 1.0/1.1 demo tic: the recorded forward and sideways values are
+    // the original world-frame movement input and go through the same thrust
+    // and friction model as live play.
+    void ApplyLegacyDmoTic(const BuildDmoInput &input);
     void SetMovementOptions(bool alwaysRun, double mouseSensitivity,
                             bool invertMouse, std::uint8_t screenTilting = 1) noexcept;
     void SetTraversalProfile(const Duke3DTraversalProfile &profile) noexcept;
@@ -48,6 +52,9 @@ private:
     bool IsDown(BuildKey key) const noexcept;
     void UpdateLook(double deltaSeconds);
     void UpdateHorizontalMovement(double deltaSeconds);
+    void ApplyDmoActionKeys(std::uint32_t bits);
+    bool IsHorizontalMovementSuppressed();
+    void ApplyHorizontalThrust(std::int64_t inputX, std::int64_t inputY);
     void UpdateVerticalMovement(double deltaSeconds);
     bool IsOnSpriteBridge(const BuildVerticalRange &range) const noexcept;
     bool IsShallowWaterSurface(const BuildVerticalRange &range,
