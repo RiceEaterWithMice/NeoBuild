@@ -58,6 +58,7 @@ public:
     void New();
     bool Load(const std::filesystem::path &path, std::string *error = nullptr);
     bool Save(const std::filesystem::path &path, std::string *error = nullptr);
+    bool SaveCopy(const std::filesystem::path &path, std::string *error = nullptr);
     bool IsDirty() const noexcept { return dirty_; }
     void MarkModified() noexcept { dirty_ = true; }
     const std::filesystem::path &GetPath() const noexcept { return path_; }
