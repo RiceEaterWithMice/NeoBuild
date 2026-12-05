@@ -444,7 +444,6 @@ static void TestUiSmoke(const fs::path &temporary)
                 ImGuiIO &io = ImGui::GetIO();
                 io.AddMousePosEvent(bounds[0] + bounds[2] * 0.5f,
                     bounds[1] + bounds[3] * 0.5f);
-                cameraBeforeZoom = ui.GetThreeDCamera().position;
             }
             if (frame == 2)
                 ImGui::GetIO().AddMouseWheelEvent(0.0f, 1.0f);
@@ -453,6 +452,8 @@ static void TestUiSmoke(const fs::path &temporary)
             ui.Draw();
             if (frame == 0)
                 assert(ui.GetThreeDCamera().horizon < 50);
+            if (frame == 1)
+                cameraBeforeZoom = ui.GetThreeDCamera().position;
             if (frame == 2)
             {
                 const BuildVector3 &cameraAfterZoom = ui.GetThreeDCamera().position;
