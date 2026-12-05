@@ -39,6 +39,9 @@ public:
     bool WantsQuit() const noexcept { return quitConfirmed_; }
     void RequestQuit();
     void SetStartDirectory(const std::filesystem::path &directory);
+    void SetRecentItemsFile(const std::filesystem::path &file);
+    void RememberRecentItem(const std::filesystem::path &path);
+    bool SimulatesWorld() const noexcept { return simulateWorld_; }
     void Post(const std::string &message);
     void SetConsole(BuildConsole *console);
     void SetThreeDMode(bool enabled);
@@ -64,13 +67,14 @@ public:
     const std::string &GetTitle() const noexcept { return windowTitle_; }
 
 private:
-    enum class Pending { None, New, Open, Quit };
+    enum class Pending { None, New, Open, OpenRecent, Quit };
     enum class DialogMode { None, Open, SaveAs };
 
     void DrawMenuBar();
     void DrawViewport();
     void DrawInspector();
     void DrawTileBrowser();
+    void DrawActorsWindow();
     void DrawMessages();
     void DrawConsole();
     void DrawGameFolderPicker();
@@ -105,6 +109,11 @@ private:
     void DoSave();
     void DoSaveAs(const std::filesystem::path &path);
     void DoOpen(const std::filesystem::path &path);
+    void OpenRecentItem(const std::filesystem::path &path);
+    void LoadRecentItems();
+    void SaveRecentItems() const;
+    void AddRecentItem(const std::filesystem::path &path);
+    void PlaceDroppedTile(int tile, ImVec2 origin, ImVec2 size);
     void UpdateTitle();
 
     // Coordinate transforms. Map y grows downward, like Build's own 2D mode.
@@ -132,6 +141,9 @@ private:
     bool showTiles_ = true;
     bool showInspector_ = true;
     bool showOutput_ = true;
+    bool showActorsWindow_ = false;
+    bool simulateWorld_ = true;
+    std::int32_t selectedActorSprite_ = -1;
 
     std::vector<EditorPoint> draft_;
     bool fitRequested_ = false;
@@ -186,6 +198,9 @@ private:
     bool openDialogPopup_ = false;
     std::filesystem::path dialogDirectory_;
     std::string dialogName_;
+    std::filesystem::path recentItemsFile_;
+    std::filesystem::path pendingOpenPath_;
+    std::vector<std::filesystem::path> recentItems_;
 
     DataScanner dataScanner_;
     DataLoader dataLoader_;
