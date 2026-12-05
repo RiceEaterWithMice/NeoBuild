@@ -54,24 +54,33 @@ bool EditorDataDiscovery::Inspect(const fs::path &directory, EditorDataCandidate
     std::error_code ec;
     if (!fs::is_directory(directory, ec)) return false;
 
-    if (HasLooseArt(directory))
+    const std::array<fs::path, 2> dataDirectories = { directory, directory / "Data" };
+    for (const fs::path &dataDirectory : dataDirectories)
     {
-        candidate.directory = directory;
-        candidate.archive.clear();
-        candidate.label = "loose data files";
-        return true;
-    }
+        std::error_code dataError;
+        if (!fs::is_directory(dataDirectory, dataError)) continue;
 
-    fs::directory_iterator it(directory, fs::directory_options::skip_permission_denied, ec);
-    for (const fs::directory_iterator end; !ec && it != end; it.increment(ec))
-    {
-        if (Lower(it->path().extension().string()) != ".grp") continue;
-        std::error_code fileEc;
-        if (!it->is_regular_file(fileEc) || !GroupHasTiles(it->path())) continue;
-        candidate.directory = directory;
-        candidate.archive = it->path();
-        candidate.label = it->path().filename().string();
-        return true;
+        if (HasLooseArt(dataDirectory))
+        {
+            candidate.directory = directory;
+            candidate.dataDirectory = dataDirectory;
+            candidate.archive.clear();
+            candidate.label = dataDirectory == directory ? "loose data files" : "Data (loose files)";
+            return true;
+        }
+
+        fs::directory_iterator it(dataDirectory, fs::directory_options::skip_permission_denied, dataError);
+        for (const fs::directory_iterator end; !dataError && it != end; it.increment(dataError))
+        {
+            if (Lower(it->path().extension().string()) != ".grp") continue;
+            std::error_code fileEc;
+            if (!it->is_regular_file(fileEc) || !GroupHasTiles(it->path())) continue;
+            candidate.directory = directory;
+            candidate.dataDirectory = dataDirectory;
+            candidate.archive = it->path();
+            candidate.label = it->path().filename().string();
+            return true;
+        }
     }
     return false;
 }
