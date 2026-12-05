@@ -415,11 +415,7 @@ int main(int argc, char **argv)
                 if (!renderStatus.empty())
                 {
                     if (renderStatus != lastThreeDStatus)
-                    {
                         ui.Post(renderStatus);
-                        if (console)
-                            console->AddLog(BuildConsoleSeverity::Error, renderStatus);
-                    }
                     lastThreeDStatus = renderStatus;
                 } else if (!lastThreeDStatus.empty())
                 {
