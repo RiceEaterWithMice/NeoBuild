@@ -172,11 +172,6 @@ void EditorUi::DrawConsole()
     }
     if (consoleTextBuffer_.empty()) consoleTextBuffer_.push_back('\0');
 
-    const ImVec4 panelBackground = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, panelBackground);
-    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, panelBackground);
-    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, panelBackground);
-
     ImGui::SetNextItemWidth(-1.0f);
     const float logHeight = std::max(48.0f, ImGui::GetContentRegionAvail().y -
         ImGui::GetFrameHeightWithSpacing() - 6.0f);
@@ -207,7 +202,6 @@ void EditorUi::DrawConsole()
         consoleScrollToBottom_ = true;
         ImGui::SetKeyboardFocusHere(-1);
     }
-    ImGui::PopStyleColor(3);
     ImGui::SameLine();
     if (ImGui::Button("Copy all"))
         ImGui::SetClipboardText(consoleTextBuffer_.data());
