@@ -169,17 +169,46 @@ endif()
 if(BUILD_ENGINE_ENABLE_IMGUI)
     if(BUILD_ENGINE_ENABLE_OPENGL_RENDERER)
         set(BUILD_ENGINE_IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/imgui")
-        add_library(BuildEngineImGui STATIC
+        add_library(BuildEngineImGui SHARED
             "${BUILD_ENGINE_IMGUI_DIR}/imgui.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_draw.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_tables.cpp"
-            "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp"
-            "${BUILD_ENGINE_IMGUI_DIR}/backends/imgui_impl_opengl3.cpp")
+            "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp")
         target_include_directories(BuildEngineImGui PUBLIC "${BUILD_ENGINE_IMGUI_DIR}")
-        target_link_libraries(BuildEngineImGui PUBLIC OpenGL::GL)
-        set_target_properties(BuildEngineImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
+        set_target_properties(BuildEngineImGui PROPERTIES
+            POSITION_INDEPENDENT_CODE ON
+            WINDOWS_EXPORT_ALL_SYMBOLS ON)
         target_compile_definitions(BuildEngineRuntime PUBLIC BUILD_ENGINE_HAS_IMGUI=1)
-        target_link_libraries(BuildEngineRuntime PRIVATE BuildEngineImGui)
+
+        set(imgui_DIR "${CMAKE_CURRENT_LIST_DIR}/../cmake")
+        include(FetchContent)
+        set(IMSLUG_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+        set(IMSLUG_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+        set(IMSLUG_BUILD_C_EXAMPLE OFF CACHE BOOL "" FORCE)
+        set(IMSLUG_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+        set(IMSLUG_BACKEND_VULKAN OFF CACHE BOOL "" FORCE)
+        set(IMSLUG_BACKEND_OPENGL3 ON CACHE BOOL "" FORCE)
+        set(IMSLUG_TTF_PARSER ON CACHE BOOL "" FORCE)
+        set(IMSLUG_WCHAR32 OFF CACHE BOOL "" FORCE)
+        FetchContent_Declare(imslug
+            GIT_REPOSITORY https://github.com/Piratkopia13/imslug.git
+            GIT_TAG e2250b2d01b258a094881365c209ac627776f35a
+            GIT_SHALLOW FALSE)
+        FetchContent_MakeAvailable(imslug)
+        target_link_libraries(BuildEngineRuntime PRIVATE imslug_opengl3 BuildEngineImGui)
+
+        set(BUILD_ENGINE_ROBOTO_FONT "${BUILD_ENGINE_IMGUI_DIR}/misc/fonts/Roboto-Medium.ttf")
+        if(NOT EXISTS "${BUILD_ENGINE_ROBOTO_FONT}")
+            message(FATAL_ERROR "The Roboto font required by the ImGui host was not found")
+        endif()
+        add_custom_command(TARGET BuildEngineRuntime POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:BuildEngineRuntime>/Fonts"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${BUILD_ENGINE_ROBOTO_FONT}"
+                "$<TARGET_FILE_DIR:BuildEngineRuntime>/Fonts/Roboto-Medium.ttf"
+            VERBATIM)
+        install(FILES "${BUILD_ENGINE_ROBOTO_FONT}" DESTINATION Fonts)
+
         source_group(TREE "${BUILD_ENGINE_IMGUI_DIR}" PREFIX "ThirdParty/ImGui"
             FILES
                 "${BUILD_ENGINE_IMGUI_DIR}/imgui.cpp"
@@ -188,10 +217,8 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
                 "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp"
                 "${BUILD_ENGINE_IMGUI_DIR}/imgui.h"
                 "${BUILD_ENGINE_IMGUI_DIR}/imconfig.h"
-                "${BUILD_ENGINE_IMGUI_DIR}/imgui_internal.h"
-                "${BUILD_ENGINE_IMGUI_DIR}/backends/imgui_impl_opengl3.cpp"
-                "${BUILD_ENGINE_IMGUI_DIR}/backends/imgui_impl_opengl3.h")
-        message(STATUS "Dear ImGui developer overlay enabled (OpenGL3 backend)")
+                "${BUILD_ENGINE_IMGUI_DIR}/imgui_internal.h")
+        message(STATUS "Dear ImGui and imslug developer overlay enabled")
     else()
         message(STATUS "Dear ImGui overlay requested but disabled: enable BUILD_ENGINE_ENABLE_OPENGL_RENDERER")
     endif()
@@ -213,6 +240,9 @@ install(TARGETS BuildEngineRuntime BuildGameSDK
     LIBRARY DESTINATION .
     ARCHIVE DESTINATION lib
     INCLUDES DESTINATION include/BuildEngine)
+if(TARGET BuildEngineImGui)
+    install(TARGETS BuildEngineImGui RUNTIME DESTINATION . LIBRARY DESTINATION . ARCHIVE DESTINATION lib)
+endif()
 set_target_properties(BuildEngineRuntime PROPERTIES INSTALL_RPATH "${BUILD_ENGINE_RELATIVE_RPATH}")
 
 if(BUILD_ENGINE_BUILD_HOST)
