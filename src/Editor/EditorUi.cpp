@@ -1258,8 +1258,6 @@ std::uint64_t EditorUi::ThumbnailFor(std::size_t tile)
 }
 
 void EditorUi::DrawTileBrowser()
-
-
 {
     ImGui::SetNextWindowSize(ImVec2(340.0f, 460.0f), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Tiles", &showTiles_))
@@ -1394,7 +1392,6 @@ void EditorUi::DrawActorsWindow()
                     else ImGui::TextDisabled("Tile pixels are unavailable");
                 }
                 ImGui::Text("Tile: %d", sprite.texture);
-                currentTile_ = sprite.texture;
             } else if (sprite.voxelAsset >= 0)
             {
                 ImGui::Text("Voxel asset: %d", sprite.voxelAsset);
