@@ -25,6 +25,9 @@ public:
     // Uploads RGBA8 pixels and returns an opaque texture handle (0 = failure).
     using TextureUploader = std::function<std::uint64_t(const std::uint8_t *rgba, int width, int height)>;
     using TextureReleaser = std::function<void(std::uint64_t handle)>;
+    using GameStartCallback = std::function<bool(const std::filesystem::path &, std::string *)>;
+    using GameStopCallback = std::function<void()>;
+    using GamePlayFromHereCallback = std::function<bool(std::string *)>;
 
     explicit EditorUi(EditorDocument &document);
     ~EditorUi();
@@ -33,6 +36,19 @@ public:
     EditorUi &operator=(const EditorUi &) = delete;
 
     void SetTextureCallbacks(TextureUploader upload, TextureReleaser release);
+    void SetGameCallbacks(GameStartCallback start, GameStopCallback stop,
+                          GamePlayFromHereCallback playFromHere);
+    void SetGameManifestPath(const std::filesystem::path &path);
+    bool IsGameViewportVisible() const noexcept { return gameViewportVisible_; }
+    bool WantsGameInput() const noexcept
+    {
+        return gameViewportVisible_ && (gameViewportHovered_ || gameViewportFocused_) &&
+            !ImGui::GetIO().WantTextInput;
+    }
+    const std::array<float, 4> &GetGameViewportBounds() const noexcept
+    {
+        return gameViewportBounds_;
+    }
     // Call between ImGui::NewFrame() and ImGui::Render().
     void Draw();
 
@@ -72,6 +88,7 @@ private:
 
     void DrawMenuBar();
     void DrawViewport();
+    void DrawGameViewport();
     void DrawInspector();
     void DrawTileBrowser();
     void DrawActorsWindow();
@@ -142,6 +159,17 @@ private:
     bool showInspector_ = true;
     bool showOutput_ = true;
     bool showActorsWindow_ = false;
+    bool showGameWindow_ = true;
+    bool gameActive_ = false;
+    bool gameViewportVisible_ = false;
+    bool gameViewportHovered_ = false;
+    bool gameViewportFocused_ = false;
+    std::array<char, 1024> gameManifestPath_{};
+    std::array<float, 4> gameViewportBounds_{ 0.0f, 0.0f, 0.0f, 0.0f };
+    std::string gameStatus_;
+    GameStartCallback startGame_;
+    GameStopCallback stopGame_;
+    GamePlayFromHereCallback playFromHere_;
     bool simulateWorld_ = true;
     std::int32_t selectedActorSprite_ = -1;
 
