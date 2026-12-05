@@ -28,7 +28,7 @@ public:
     bool Resize(const BuildViewport &viewport) override;
     bool BeginFrame(const BuildWorld &world, const BuildCamera &camera) override;
     bool RenderWorld(const BuildWorld &world) override;
-    bool RenderEditorWorld(const BuildWorld &world) override;
+    bool RenderEditorWorld(const BuildWorld &world, bool simulateWorld) override;
     bool RenderOverlays(const BuildWorld &world,
                         const std::vector<BuildOverlayCommand> &commands) override;
     bool EndFrame() override;
