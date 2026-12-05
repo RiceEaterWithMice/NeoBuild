@@ -1,7 +1,6 @@
 #include "BuildDebugOverlay.h"
 
 #include "BuildConsole.h"
-#include "BuildImGuiStyle.h"
 #include "../Core/BuildEngineAPI.h"
 #include "../Core/BuildWorld.h"
 #include "../Platform/BuildPlatform.h"
@@ -12,6 +11,7 @@
 #include <string_view>
 
 #if defined(BUILD_ENGINE_HAS_IMGUI)
+    #include "BuildImGuiStyle.h"
     #include <imgui.h>
     #include <backends/imgui_impl_opengl3.h>
 #endif
