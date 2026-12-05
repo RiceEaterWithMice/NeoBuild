@@ -4,16 +4,25 @@
 #include "../Core/BuildEngineAPI.h"
 #include "../Core/BuildWorld.h"
 #include "../Platform/BuildPlatform.h"
+#include "../Resources/BuildFileSystem.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <filesystem>
+#include <limits>
 #include <string_view>
+#include <vector>
 
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     #include "BuildImGuiStyle.h"
     #include <imgui.h>
     #include <backends/imgui_impl_opengl3.h>
+    #include <imslug.h>
+    #include <imslug_impl_opengl3.h>
+    #if defined(BUILD_ENGINE_HAS_SDL2)
+        #include <SDL.h>
+    #endif
 #endif
 
 #if defined(BUILD_ENGINE_HAS_IMGUI)
@@ -40,6 +49,31 @@ static constexpr const char *BuildImGuiGlslVersion = "#version 150";
 #else
 static constexpr const char *BuildImGuiGlslVersion = "#version 330 core";
 #endif
+
+static ImFont *BuildLoadRobotoFont(const BuildEngineImports &imports)
+{
+    if (!imports.fileSystem) return nullptr;
+
+    std::filesystem::path fontPath;
+#if defined(BUILD_ENGINE_HAS_SDL2)
+    if (char *basePath = SDL_GetBasePath())
+    {
+        fontPath = std::filesystem::u8path(basePath) / "Fonts" / "Roboto-Medium.ttf";
+        SDL_free(basePath);
+    }
+#endif
+    if (fontPath.empty() && imports.platform)
+        fontPath = imports.platform->ResolvePath("Fonts/Roboto-Medium.ttf");
+    if (fontPath.empty()) return nullptr;
+
+    std::vector<std::uint8_t> fontData;
+    if (!imports.fileSystem->ReadFile(fontPath, fontData) || fontData.empty() ||
+        fontData.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return nullptr;
+
+    return ImSlug::AddFontFromMemoryTTF(
+        fontData.data(), static_cast<int>(fontData.size()), 16.0f);
+}
 
 static ImGuiKey BuildImGuiKey(BuildKey key) noexcept
 {
@@ -135,26 +169,76 @@ bool BuildDebugOverlay::Initialize(const BuildEngineImports &imports)
     {
         IMGUI_CHECKVERSION();
         ImGuiContext *previousContext = ImGui::GetCurrentContext();
-        imguiContext_ = ImGui::CreateContext();
-        ImGuiIO &io = ImGui::GetIO();
-        io.IniFilename = nullptr;
-        io.LogFilename = nullptr;
-        io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-        io.BackendPlatformName = "BuildEngine";
-        BuildSetDarkPastelImGuiStyle();
+        ownsImGuiContext_ = previousContext == nullptr;
+        imguiContext_ = ownsImGuiContext_ ? ImGui::CreateContext() : previousContext;
+        sharedHostContext_ = !ownsImGuiContext_;
+        ImGui::SetCurrentContext(imguiContext_);
 
-        if (ImGui_ImplOpenGL3_Init(BuildImGuiGlslVersion))
+        if (!imguiContext_)
         {
+            ImGui::SetCurrentContext(previousContext);
+            BuildModule::Shutdown();
+            return false;
+        }
+
+        ImGuiIO &io = ImGui::GetIO();
+        if (ownsImGuiContext_)
+        {
+            io.IniFilename = nullptr;
+            io.LogFilename = nullptr;
+            io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+            io.BackendPlatformName = "BuildEngine";
+            BuildSetDarkPastelImGuiStyle();
+        }
+
+        if (io.BackendRendererUserData)
+        {
+            available_ = io.BackendRendererName &&
+                std::strcmp(io.BackendRendererName, "imgui_impl_opengl3") == 0 &&
+                ImSlug::IsRegistered(io.FontDefault);
+            if (!available_ && imports.console)
+                imports.console->AddLog("Error: the shared ImGui context is not using the BuildEngine imslug renderer");
+        } else
+        {
+            const bool rendererReady = ImGui_ImplOpenGL3_Init(BuildImGuiGlslVersion);
+            const bool slugReady = rendererReady && ImSlug::Init();
+            const bool slugRendererReady = slugReady &&
+                ImSlug_ImplOpenGL3_Init(BuildImGuiGlslVersion);
+            ImFont *roboto = slugRendererReady ? BuildLoadRobotoFont(imports) : nullptr;
+
+            if (!rendererReady || !slugReady || !slugRendererReady || !roboto)
+            {
+                if (slugRendererReady) ImSlug_ImplOpenGL3_Shutdown();
+                if (slugReady) ImSlug::Shutdown();
+                if (rendererReady) ImGui_ImplOpenGL3_Shutdown();
+                if (ownsImGuiContext_) ImGui::DestroyContext(imguiContext_);
+                imguiContext_ = nullptr;
+                ownsImGuiContext_ = false;
+                sharedHostContext_ = false;
+                ImGui::SetCurrentContext(previousContext);
+                if (imports.console)
+                    imports.console->AddLog("Error: could not initialize imslug with Fonts/Roboto-Medium.ttf");
+                BuildModule::Shutdown();
+                return false;
+            }
+
+            io.FontDefault = roboto;
+            ownsRenderer_ = true;
             available_ = true;
             if (imports.console)
-                imports.console->AddLog("Dear ImGui developer overlay initialized");
+                imports.console->AddLog("imslug developer overlay initialized with Roboto");
         }
-        else
-        {
-            ImGui::DestroyContext(imguiContext_);
-            imguiContext_ = nullptr;
-        }
+
         ImGui::SetCurrentContext(previousContext);
+        if (!available_)
+        {
+            if (ownsImGuiContext_) ImGui::DestroyContext(imguiContext_);
+            imguiContext_ = nullptr;
+            ownsImGuiContext_ = false;
+            sharedHostContext_ = false;
+            BuildModule::Shutdown();
+            return false;
+        }
     }
 #endif
     return true;
@@ -165,13 +249,21 @@ void BuildDebugOverlay::Shutdown() noexcept
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     if (imguiContext_)
     {
-        ImGuiContext *context = imguiContext_;
         ImGuiContext *previousContext = ImGui::GetCurrentContext();
-        ImGui::SetCurrentContext(context);
-        if (available_) ImGui_ImplOpenGL3_Shutdown();
-        ImGui::DestroyContext(context);
+        ImGui::SetCurrentContext(imguiContext_);
+        if (ownsRenderer_)
+        {
+            ImSlug_ImplOpenGL3_Shutdown();
+            ImSlug::Shutdown();
+            ImGui_ImplOpenGL3_Shutdown();
+        }
+        if (ownsImGuiContext_)
+            ImGui::DestroyContext(imguiContext_);
         imguiContext_ = nullptr;
-        if (previousContext == context) previousContext = nullptr;
+        ownsImGuiContext_ = false;
+        ownsRenderer_ = false;
+        sharedHostContext_ = false;
+        if (previousContext == imguiContext_) previousContext = nullptr;
         ImGui::SetCurrentContext(previousContext);
     }
 #endif
@@ -183,7 +275,7 @@ void BuildDebugOverlay::Shutdown() noexcept
     fpsHistory_.fill(0.0f);
     fpsHistoryIndex_ = 0;
     fpsHistoryCount_ = 0;
-    commandBuffer_.fill('\0');
+    commandBuffer_.fill('\\0');
     commandHistory_.clear();
     commandHistoryIndex_ = 0;
     BuildModule::Shutdown();
@@ -195,6 +287,30 @@ bool BuildDebugOverlay::ProcessEvent(const BuildInputEvent &event)
     if (!available_ || !imguiContext_) return false;
 
     BuildImGuiContextScope contextScope(imguiContext_);
+    if (sharedHostContext_)
+    {
+        bool consumed = false;
+        if (event.type == BuildInputEventType::KeyDown && !event.repeat)
+        {
+            const bool graveKey = event.key == BuildKey::Grave ||
+                event.keyCode == 96 || event.keyCode == 126;
+            if (graveKey)
+            {
+                ToggleConsole();
+                focusCommandInput_ = consoleOpen_;
+                consumed = true;
+            } else if (consoleOpen_ && event.key == BuildKey::Escape)
+            {
+                SetConsoleOpen(false);
+                consumed = true;
+            }
+        }
+        if (consoleOpen_ && event.type != BuildInputEventType::FocusLost &&
+            event.type != BuildInputEventType::FocusGained)
+            consumed = true;
+        return consumed;
+    }
+
     ImGuiIO &io = ImGui::GetIO();
     bool consumed = false;
     switch (event.type)
@@ -298,35 +414,83 @@ bool BuildDebugOverlay::RenderFrame()
 {
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     if (!available_ || !imguiContext_ || !imports_ || !imports_->world) return true;
-
     if (imports_->platform && !imports_->platform->MakeGraphicsContextCurrent())
         return false;
 
     BuildImGuiContextScope contextScope(imguiContext_);
-    ImGuiIO &io = ImGui::GetIO();
-    io.DisplaySize = ImVec2(static_cast<float>(imports_->world->viewport.width),
-                            static_cast<float>(imports_->world->viewport.height));
-    io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
-    io.DeltaTime = static_cast<float>(frameDeltaSeconds_);
-
-    ImGui_ImplOpenGL3_NewFrame();
-    ImGui::NewFrame();
+    if (!sharedHostContext_)
+    {
+        ImGuiIO &io = ImGui::GetIO();
+        io.DisplaySize = ImVec2(static_cast<float>(imports_->world->viewport.width),
+                                static_cast<float>(imports_->world->viewport.height));
+        io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+        io.DeltaTime = static_cast<float>(frameDeltaSeconds_);
+        ImGui_ImplOpenGL3_NewFrame();
+        ImGui::NewFrame();
+    }
 
     if (showPerformance_) DrawPerformanceWindow();
     if (consoleOpen_ || consoleSlide_ > 0.0f) DrawConsoleWindow();
 
-    ImGui::Render();
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    if (!sharedHostContext_)
+    {
+        ImGui::Render();
+        if (!ImSlug_ImplOpenGL3_UploadPools()) return false;
+        ImSlug_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    }
 #else
     (void)this;
 #endif
     return true;
 }
 
+bool BuildDebugOverlay::BeginHostFrame()
+{
+#if defined(BUILD_ENGINE_HAS_IMGUI)
+    if (!available_ || !sharedHostContext_ || !ownsRenderer_ || !imguiContext_)
+        return false;
+    if (imports_ && imports_->platform &&
+        !imports_->platform->MakeGraphicsContextCurrent())
+        return false;
+    BuildImGuiContextScope contextScope(imguiContext_);
+    ImGui_ImplOpenGL3_NewFrame();
+    return true;
+#else
+    return false;
+#endif
+}
+
+bool BuildDebugOverlay::RenderHostFrame()
+{
+#if defined(BUILD_ENGINE_HAS_IMGUI)
+    if (!available_ || !sharedHostContext_ || !ownsRenderer_ || !imguiContext_)
+        return false;
+    if (imports_ && imports_->platform &&
+        !imports_->platform->MakeGraphicsContextCurrent())
+        return false;
+    BuildImGuiContextScope contextScope(imguiContext_);
+    ImGui::Render();
+    if (!ImSlug_ImplOpenGL3_UploadPools()) return false;
+    ImSlug_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    return true;
+#else
+    return false;
+#endif
+}
+
 void BuildDebugOverlay::DrawPerformanceWindow()
 {
 #if defined(BUILD_ENGINE_HAS_IMGUI)
-    ImGui::SetNextWindowPos(ImVec2(12.0f, 12.0f), ImGuiCond_Always);
+    float viewportLeft = 0.0f;
+    float viewportTop = 0.0f;
+    if (sharedHostContext_ && imports_ && imports_->world)
+    {
+        const BuildViewport &viewport = imports_->world->viewport;
+        viewportLeft = static_cast<float>(viewport.x);
+        viewportTop = ImGui::GetIO().DisplaySize.y -
+            static_cast<float>(viewport.y + viewport.height);
+    }
+    ImGui::SetNextWindowPos(ImVec2(viewportLeft + 12.0f, viewportTop + 12.0f), ImGuiCond_Always);
     ImGui::SetNextWindowBgAlpha(0.45f);
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration |
         ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
@@ -421,13 +585,19 @@ void BuildDebugOverlay::DrawConsoleWindow()
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     if (!imports_ || !imports_->console || !imports_->world) return;
 
-    const float width = static_cast<float>(imports_->world->viewport.width);
-    const float height = static_cast<float>(imports_->world->viewport.height);
+    const BuildViewport &viewport = imports_->world->viewport;
+    const float width = static_cast<float>(viewport.width);
+    const float height = static_cast<float>(viewport.height);
+    const float viewportLeft = sharedHostContext_ ? static_cast<float>(viewport.x) : 0.0f;
+    const float viewportTop = sharedHostContext_
+        ? ImGui::GetIO().DisplaySize.y - static_cast<float>(viewport.y + viewport.height)
+        : 0.0f;
     const float panelHeight = std::max(180.0f, height * 0.5f);
     // Ease out so the panel decelerates as it lands.
     const float remaining = 1.0f - consoleSlide_;
     const float eased = 1.0f - remaining * remaining * remaining;
-    ImGui::SetNextWindowPos(ImVec2(0.0f, -panelHeight * (1.0f - eased)), ImGuiCond_Always);
+    ImGui::SetNextWindowPos(
+        ImVec2(viewportLeft, viewportTop - panelHeight * (1.0f - eased)), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(width, panelHeight), ImGuiCond_Always);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar |
