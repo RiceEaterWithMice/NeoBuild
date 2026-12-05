@@ -611,6 +611,23 @@ void Duke3DGame::RegisterConsoleCommands()
             console->AddLog("Could not play DMO: " + error);
     });
 
+    console->RegisterCommand("duke_map",
+        "Start a new game on a map: duke_map <name, for example E3L1>",
+        [this, console](const BuildConsole::Arguments &arguments)
+    {
+        if (arguments.size() != 1 || arguments[0].empty())
+        {
+            console->AddLog("Usage: duke_map <name>");
+            return;
+        }
+        std::string name = arguments[0];
+        for (char &letter : name)
+            letter = static_cast<char>(std::toupper(static_cast<unsigned char>(letter)));
+        if (name.size() < 4 || name.compare(name.size() - 4, 4, ".MAP") != 0) name += ".MAP";
+        QueueMapStart(name, true, false);
+        console->AddLog("Starting " + name);
+    });
+
     console->RegisterCommand("duke_setpos",
         "Move the player: duke_setpos <x> <y> [angle 0-2047]",
         [this, console](const BuildConsole::Arguments &arguments)
@@ -716,6 +733,7 @@ void Duke3DGame::UnregisterConsoleCommands() noexcept
     imports_->console->UnregisterCommand("duke_load_slot");
     imports_->console->UnregisterCommand("duke_status");
     imports_->console->UnregisterCommand("duke_setpos");
+    imports_->console->UnregisterCommand("duke_map");
     imports_->console->UnregisterCommand("duke_give_health");
     imports_->console->UnregisterCommand("duke_give_ammo");
 }
