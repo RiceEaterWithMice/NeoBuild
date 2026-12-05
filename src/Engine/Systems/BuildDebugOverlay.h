@@ -31,6 +31,7 @@ public:
     bool RenderHostFrame();
 
     bool IsAvailable() const noexcept;
+    bool IsHostFrameOwner() const noexcept;
     bool IsConsoleOpen() const noexcept;
     // 0 when fully hidden, 1 when fully dropped down.
     float GetConsoleSlide() const noexcept;
