@@ -59,7 +59,7 @@ private:
     bool ConfigureCamera(const BuildCamera &camera, bool reflected);
     bool RenderScene(const BuildWorld &world, const BuildCamera &camera,
                      bool reflected, std::int32_t mirrorWall,
-                     bool allSectorsVisible = false);
+                     bool allSectorsVisible = false, bool drawParallaxSky = true);
     bool EnsureMirrorTexture(std::uint64_t mirrorId, std::uint32_t width,
                              std::uint32_t height);
     bool BuildMirrorPositions(const BuildWorld &world, const BuildMirrorSurface &surface,
