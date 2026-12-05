@@ -2,7 +2,7 @@
     "id": "duke3d",
     "name": "Duke3D",
     "version": "2.2.0",
-    "apiVersion": 8,
+    "apiVersion": 9,
     "module": "Duke3DGame@CMAKE_SHARED_LIBRARY_SUFFIX@",
     "contentDirectory": "Data"
 }
