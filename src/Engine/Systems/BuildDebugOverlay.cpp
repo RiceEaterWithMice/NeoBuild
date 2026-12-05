@@ -203,12 +203,12 @@ bool BuildDebugOverlay::Initialize(const BuildEngineImports &imports)
             const bool rendererReady = ImGui_ImplOpenGL3_Init(BuildImGuiGlslVersion);
             const bool slugReady = rendererReady && ImSlug::Init();
             const bool slugRendererReady = slugReady &&
-                ImSlug_ImplOpenGL3_Init(BuildImGuiGlslVersion);
+                ImSlug::ImSlug_ImplOpenGL3_Init(BuildImGuiGlslVersion);
             ImFont *roboto = slugRendererReady ? BuildLoadRobotoFont(imports) : nullptr;
 
             if (!rendererReady || !slugReady || !slugRendererReady || !roboto)
             {
-                if (slugRendererReady) ImSlug_ImplOpenGL3_Shutdown();
+                if (slugRendererReady) ImSlug::ImSlug_ImplOpenGL3_Shutdown();
                 if (slugReady) ImSlug::Shutdown();
                 if (rendererReady) ImGui_ImplOpenGL3_Shutdown();
                 if (ownsImGuiContext_) ImGui::DestroyContext(imguiContext_);
@@ -254,7 +254,7 @@ void BuildDebugOverlay::Shutdown() noexcept
         ImGui::SetCurrentContext(context);
         if (ownsRenderer_)
         {
-            ImSlug_ImplOpenGL3_Shutdown();
+            ImSlug::ImSlug_ImplOpenGL3_Shutdown();
             ImSlug::Shutdown();
             ImGui_ImplOpenGL3_Shutdown();
         }
@@ -278,7 +278,7 @@ void BuildDebugOverlay::Shutdown() noexcept
     fpsHistory_.fill(0.0f);
     fpsHistoryIndex_ = 0;
     fpsHistoryCount_ = 0;
-    commandBuffer_.fill('\\0');
+    commandBuffer_.fill('\0');
     commandHistory_.clear();
     commandHistoryIndex_ = 0;
     BuildModule::Shutdown();
@@ -438,8 +438,8 @@ bool BuildDebugOverlay::RenderFrame()
     if (!sharedHostContext_)
     {
         ImGui::Render();
-        if (!ImSlug_ImplOpenGL3_UploadPools()) return false;
-        ImSlug_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        if (!ImSlug::ImSlug_ImplOpenGL3_UploadPools()) return false;
+        ImSlug::ImSlug_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     }
 #else
     (void)this;
@@ -473,8 +473,8 @@ bool BuildDebugOverlay::RenderHostFrame()
         return false;
     BuildImGuiContextScope contextScope(imguiContext_);
     ImGui::Render();
-    if (!ImSlug_ImplOpenGL3_UploadPools()) return false;
-    ImSlug_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    if (!ImSlug::ImSlug_ImplOpenGL3_UploadPools()) return false;
+    ImSlug::ImSlug_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     return true;
 #else
     return false;
