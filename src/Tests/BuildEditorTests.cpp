@@ -414,7 +414,6 @@ static void TestUiSmoke()
             if (frame == 5) ui.SetThreeDMode(false);
             ui.SetTool(tools[frame % 4]);
             ImGui_ImplNull_NewFrame();
-            ImGui::NewFrame();
             BuildVector3 cameraBeforeZoom;
             if (frame == 1)
             {
@@ -423,9 +422,10 @@ static void TestUiSmoke()
                 io.MousePos = ImVec2(bounds[0] + bounds[2] * 0.5f,
                     bounds[1] + bounds[3] * 0.5f);
                 io.MouseWheel = 1.0f;
-                io.WantTextInput = true;
                 cameraBeforeZoom = ui.GetThreeDCamera().position;
             }
+            ImGui::NewFrame();
+            if (frame == 1) ImGui::GetIO().WantTextInput = true;
             ui.Draw();
             if (frame == 0)
                 assert(ui.GetThreeDCamera().horizon < 50);
