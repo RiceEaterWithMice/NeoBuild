@@ -12,6 +12,7 @@
 #include <vector>
 
 #if defined(BUILD_ENGINE_HAS_IMGUI)
+struct ImGuiContext;
 struct ImGuiInputTextCallbackData;
 #endif
 
@@ -40,6 +41,7 @@ public:
 private:
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     static int InputCallback(ImGuiInputTextCallbackData *data);
+    ImGuiContext *imguiContext_ = nullptr;
 #endif
     void DrawPerformanceWindow();
     void DrawConsoleWindow();
