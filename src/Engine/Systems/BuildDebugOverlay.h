@@ -27,6 +27,8 @@ public:
     bool ProcessEvent(const BuildInputEvent &event);
     void PrepareFrame(double deltaSeconds) noexcept;
     bool RenderFrame();
+    bool BeginHostFrame();
+    bool RenderHostFrame();
 
     bool IsAvailable() const noexcept;
     bool IsConsoleOpen() const noexcept;
@@ -42,6 +44,9 @@ private:
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     static int InputCallback(ImGuiInputTextCallbackData *data);
     ImGuiContext *imguiContext_ = nullptr;
+    bool ownsImGuiContext_ = false;
+    bool ownsRenderer_ = false;
+    bool sharedHostContext_ = false;
 #endif
     void DrawPerformanceWindow();
     void DrawConsoleWindow();
