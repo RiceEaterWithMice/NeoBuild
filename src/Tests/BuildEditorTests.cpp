@@ -370,6 +370,9 @@ static void TestUiSmoke(const fs::path &temporary)
     ImGui_ImplNull_Init();
     {
         EditorUi ui(doc);
+        ui.LoadSettings("showEmptyTiles=0\n");
+        assert(ui.SaveSettings() == "showEmptyTiles=0\n");
+        ui.LoadSettings("showEmptyTiles=1\n");
         assert((ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_DockingEnable) != 0);
         ui.SetConsole(engine.GetExports().console);
         const fs::path recentItemsFile = temporary / "build_editor_recent" / "recent_maps.txt";
