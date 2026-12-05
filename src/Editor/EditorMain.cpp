@@ -269,6 +269,18 @@ int main(int argc, char **argv)
         SDL_Quit();
         return 1;
     }
+#if !defined(BUILD_ENGINE_HAS_IMGUI)
+    if (!ImGui_ImplOpenGL3_Init("#version 130"))
+    {
+        std::cerr << "BuildEditor: could not initialize the ImGui OpenGL3 backend\n";
+        ImGui_ImplSDL2_Shutdown();
+        ImGui::DestroyContext();
+        SDL_GL_DeleteContext(context);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+#endif
 
     // The engine adopts this context and initializes the shared imslug renderer.
     if (!engine.Initialize())
@@ -901,6 +913,9 @@ int main(int argc, char **argv)
     }
 
     engine.Shutdown();
+#if !defined(BUILD_ENGINE_HAS_IMGUI)
+    ImGui_ImplOpenGL3_Shutdown();
+#endif
     ImGui_ImplSDL2_Shutdown();
     ImGui::DestroyContext();
     SDL_GL_DeleteContext(context);
