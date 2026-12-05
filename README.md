@@ -10,7 +10,7 @@ NeoBuild is a cross-platform C++17 engine project built around a modernized BUIL
 |---|---|---|
 | `BuildEngineRuntime` | Shared engine library: world, resources, geometry, systems, view, renderer interfaces and audio | Active engine foundation |
 | `BuildEngine` | Standalone host executable; loads one game module through a manifest or module path | Implemented host/module lifecycle |
-| `BuildGameSDK` | Restricted C++ SDK for independently built game modules | Versioned API; current API version is 9 |
+| `BuildGameSDK` | Restricted C++ SDK for independently built game modules | Version 9 (engine import API version 6) |
 | `BuildEditor` | BUILD map editor with a separate editor UI and SDL2/OpenGL host | Active development |
 | Duke3D module | Independently implemented Duke Nukem 3D game module | Partial gameplay/presentation port; major parity gaps remain |
 | KenBuild module | Separately loaded KenBuild example/port | Partial gameplay port |
