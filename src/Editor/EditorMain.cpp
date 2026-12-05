@@ -311,6 +311,8 @@ int main(int argc, char **argv)
     if (engine.GetExports().debugOverlay)
         engine.GetExports().debugOverlay->SetHostContext(ImGui::GetCurrentContext());
 #endif
+    if (engine.GetExports().debugOverlay)
+        engine.GetExports().debugOverlay->SetConsoleEnabled(false);
     if (!engine.Initialize())
     {
         std::cerr << "BuildEditor: shared engine runtime initialization failed\n";
@@ -354,6 +356,7 @@ int main(int argc, char **argv)
         if (!gameManifestPath.empty())
             ui.SetGameManifestPath(gameManifestPath);
         ui.SetConsole(engine.GetExports().console);
+        ui.SetAdditionalConsole(gameEngine->GetExports().console);
         if (!preferenceDirectory.empty())
             ui.SetRecentItemsFile(preferenceDirectory / "recent_maps.txt");
         ui.SetTextureCallbacks(
@@ -459,6 +462,8 @@ int main(int argc, char **argv)
                     if (gameEngine->GetExports().debugOverlay)
                         gameEngine->GetExports().debugOverlay->SetHostContext(ImGui::GetCurrentContext());
 #endif
+                    if (gameEngine->GetExports().debugOverlay)
+                        gameEngine->GetExports().debugOverlay->SetConsoleEnabled(false);
 
                     if (!gameEngine->GetExports().platform ||
                         !gameEngine->GetExports().platform->AttachExternalWindow(
@@ -622,6 +627,7 @@ int main(int argc, char **argv)
         std::array<std::uint32_t, 4> lastGameViewport{};
         bool hasGameViewport = false;
         bool gameHadInputFocus = false;
+        bool skipConsoleToggleText = false;
         while (running)
         {
             gameSession.BeginInputFrame();
@@ -629,6 +635,34 @@ int main(int argc, char **argv)
             SDL_Event event;
             while (SDL_PollEvent(&event))
             {
+                const bool graveKey =
+                    (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) &&
+                    event.key.keysym.scancode == SDL_SCANCODE_GRAVE;
+                if (event.type == SDL_KEYDOWN && graveKey && !event.key.repeat &&
+                    (!ImGui::GetIO().WantTextInput || ui.IsConsoleOpen()))
+                {
+                    const bool consoleWasOpen = ui.IsConsoleOpen();
+                    ui.ToggleConsole();
+                    if (gameSession.IsActive() && consoleWasOpen != ui.IsConsoleOpen())
+                    {
+                        gameSession.ClearInputState();
+                        if (gameEngine->GetExports().platform)
+                            gameEngine->GetExports().platform->SetMouseCapture(false);
+                    }
+                    skipConsoleToggleText = true;
+                    continue;
+                }
+                if (event.type == SDL_KEYUP && graveKey && skipConsoleToggleText)
+                {
+                    skipConsoleToggleText = false;
+                    continue;
+                }
+                if (event.type == SDL_TEXTINPUT && skipConsoleToggleText)
+                {
+                    skipConsoleToggleText = false;
+                    continue;
+                }
+
                 ImGui_ImplSDL2_ProcessEvent(&event);
                 if (event.type == SDL_QUIT) ui.RequestQuit();
                 if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE &&
@@ -686,7 +720,8 @@ int main(int argc, char **argv)
                     const bool focusEvent =
                         gameEvent.type == BuildInputEventType::FocusLost ||
                         gameEvent.type == BuildInputEventType::FocusGained;
-                    bool routeEvent = focusEvent || ui.WantsGameInput();
+                    bool routeEvent = focusEvent ||
+                        (ui.WantsGameInput() && !ui.IsConsoleOpen());
                     const bool mouseEvent =
                         gameEvent.type == BuildInputEventType::MouseMoved ||
                         gameEvent.type == BuildInputEventType::MouseButtonDown ||
@@ -701,9 +736,7 @@ int main(int argc, char **argv)
                         routeEvent = mouseX >= bounds[0] && mouseX < bounds[0] + bounds[2] &&
                             mouseY >= bounds[1] && mouseY < bounds[1] + bounds[3];
                     }
-                    BuildDebugOverlay *gameOverlay = gameEngine->GetExports().debugOverlay;
-                    const bool consoleWasOpen = gameOverlay && gameOverlay->IsConsoleOpen();
-                    if (!routeEvent && !consoleWasOpen) continue;
+                    if (!routeEvent) continue;
 
                     if (routeEvent && mouseEvent)
                     {
@@ -717,16 +750,7 @@ int main(int argc, char **argv)
                             gameEvent.mouseY -= static_cast<std::int32_t>(std::lround(bounds[1]));
                         }
                     }
-                    const bool overlayConsumed = gameOverlay && gameOverlay->ProcessEvent(gameEvent);
-                    const bool consoleIsOpen = gameOverlay && gameOverlay->IsConsoleOpen();
-                    if (consoleWasOpen != consoleIsOpen)
-                    {
-                        gameSession.ClearInputState();
-                        if (gameEngine->GetExports().platform)
-                            gameEngine->GetExports().platform->SetMouseCapture(false);
-                    }
-                    if (!routeEvent && !overlayConsumed) continue;
-                    gameSession.HandleInput(gameEvent, overlayConsumed);
+                    gameSession.HandleInput(gameEvent);
                 }
             }
 
@@ -849,10 +873,8 @@ int main(int argc, char **argv)
                         const double deltaSeconds =
                             std::chrono::duration<double>(now - lastGameFrameTime).count();
                         lastGameFrameTime = now;
-                        const BuildDebugOverlay *gameOverlay = gameEngine->GetExports().debugOverlay;
                         gameSession.Update(deltaSeconds, 1.0 / 60.0, 8,
-                                           gameFrameNumber,
-                                           gameOverlay && gameOverlay->IsConsoleOpen());
+                                           gameFrameNumber, ui.IsConsoleOpen());
                         std::string error;
                         if (!gameSession.Render(deltaSeconds, 1.0 / 60.0,
                                                 gameFrameNumber, &error))
