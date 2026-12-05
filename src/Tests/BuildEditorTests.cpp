@@ -478,6 +478,15 @@ static void TestUiSmoke(const fs::path &temporary)
         ui.SetTool(EditorUi::Tool::Select);
         doc.World().sprites.clear();
         doc.Selection().Clear();
+
+        // The 3D toolbar adds controls above the canvas. Let ImGui lay out that
+        // toolbar before using the viewport bounds to calculate synthetic clicks.
+        ImGui_ImplNull_NewFrame();
+        ImGui::NewFrame();
+        ui.Draw();
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+
         BuildGeometry *geometry = engine.GetExports().geometry;
         assert(geometry != nullptr);
         const BuildCamera pickCamera = ui.GetThreeDCamera();
