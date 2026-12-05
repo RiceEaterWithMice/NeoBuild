@@ -1479,6 +1479,10 @@ void EditorUi::DrawGameViewport()
 
     ImGui::PopStyleColor(3);
     ImGui::PopStyleVar();
+    const ImVec2 controlEnd(controlStart.x + ControlWidth,
+                            controlStart.y + ControlSize.y);
+    if (ImGui::IsMouseHoveringRect(controlStart, controlEnd, true))
+        gameViewportHovered_ = false;
 
     const BuildWorld &world = doc_.World();
     const bool hasStartPosition = !world.sectors.empty() &&
@@ -1497,6 +1501,7 @@ void EditorUi::DrawGameViewport()
             else
                 gameStatus_.clear();
         }
+        if (ImGui::IsItemHovered()) gameViewportHovered_ = false;
     }
 
     if (!gameStatus_.empty() && gameStatus_ != "Game module loaded")
