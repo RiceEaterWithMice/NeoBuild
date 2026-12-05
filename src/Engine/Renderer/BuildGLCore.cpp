@@ -549,21 +549,24 @@ void BuildGLCore::Begin(GLenum mode)
 
 void BuildGLCore::Vertex(float x, float y, float z)
 {
-    const double position[4] = { x, y, z, 1.0 };
-    double eye[4] = {};
-    double clip[4] = {};
-    for (std::size_t row = 0; row < 4; ++row)
-        for (std::size_t column = 0; column < 4; ++column)
-            eye[row] += modelView_[column * 4 + row] * position[column];
-    for (std::size_t row = 0; row < 4; ++row)
-        for (std::size_t column = 0; column < 4; ++column)
-            clip[row] += projection_[column * 4 + row] * eye[column];
+    if (drawStatisticsEnabled_)
+    {
+        const double position[4] = { x, y, z, 1.0 };
+        double eye[4] = {};
+        double clip[4] = {};
+        for (std::size_t row = 0; row < 4; ++row)
+            for (std::size_t column = 0; column < 4; ++column)
+                eye[row] += modelView_[column * 4 + row] * position[column];
+        for (std::size_t row = 0; row < 4; ++row)
+            for (std::size_t column = 0; column < 4; ++column)
+                clip[row] += projection_[column * 4 + row] * eye[column];
 
-    ++drawStatistics_.submittedVertices;
-    if (clip[3] > 0.0 && clip[0] >= -clip[3] && clip[0] <= clip[3] &&
-        clip[1] >= -clip[3] && clip[1] <= clip[3] &&
-        clip[2] >= -clip[3] && clip[2] <= clip[3])
-        ++drawStatistics_.verticesInsideClip;
+        ++drawStatistics_.submittedVertices;
+        if (clip[3] > 0.0 && clip[0] >= -clip[3] && clip[0] <= clip[3] &&
+            clip[1] >= -clip[3] && clip[1] <= clip[3] &&
+            clip[2] >= -clip[3] && clip[2] <= clip[3])
+            ++drawStatistics_.verticesInsideClip;
+    }
 
     Vertex3 vertex{ x, y, z, u_, v_, { color_[0], color_[1], color_[2], color_[3] } };
     primitive_.push_back(vertex);
@@ -652,7 +655,10 @@ void BuildGLCore::FlushBatch()
     gl_.BindTexture(GL_TEXTURE_2D, state_.texture);
     gl_.BindSampler(0, samplers_[static_cast<std::size_t>(state_.sampler)]);
     gl_.DrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(batch_.size()));
-    ++drawStatistics_.drawCalls;
-    drawStatistics_.drawnVertices += batch_.size();
+    if (drawStatisticsEnabled_)
+    {
+        ++drawStatistics_.drawCalls;
+        drawStatistics_.drawnVertices += batch_.size();
+    }
     batch_.clear();
 }

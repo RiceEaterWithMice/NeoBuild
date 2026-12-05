@@ -2010,6 +2010,7 @@ bool BuildOpenGLRenderer::RenderEditorWorld(const BuildWorld &world)
 
     // The editor shows map geometry even when a surface has no usable texture.
     gl_->ResetDrawStatistics();
+    gl_->SetDrawStatisticsEnabled(true);
     const bool previousEditorState = editorRendering_;
     editorRendering_ = true;
     editorSectorsVisited_ = 0;
@@ -2249,6 +2250,7 @@ bool BuildOpenGLRenderer::EndFrame()
     if (!frameActive_) return false;
     gl_->Disable(GL_SCISSOR_TEST);
     gl_->Flush();
+    gl_->SetDrawStatisticsEnabled(false);
 
     if (editorDiagnosticPending_ && imports_ && imports_->console)
     {

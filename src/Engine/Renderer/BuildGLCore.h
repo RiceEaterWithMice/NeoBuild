@@ -53,6 +53,7 @@ public:
     void Shutdown() noexcept;
     bool IsReady() const noexcept { return ready_; }
     void ResetDrawStatistics() noexcept { drawStatistics_ = {}; }
+    void SetDrawStatisticsEnabled(bool enabled) noexcept { drawStatisticsEnabled_ = enabled; }
     const DrawStatistics &GetDrawStatistics() const noexcept { return drawStatistics_; }
 
     // Pass-through calls that also keep the cached state consistent.
@@ -193,6 +194,7 @@ private:
     std::vector<Vertex3> batch_;
     std::vector<Vertex3> primitive_;
     DrawStatistics drawStatistics_;
+    bool drawStatisticsEnabled_ = false;
     GLenum primitiveMode_ = 0;
     std::uint8_t color_[4] = { 255, 255, 255, 255 };
     float u_ = 0.0f;
