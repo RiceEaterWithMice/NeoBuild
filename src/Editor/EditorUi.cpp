@@ -319,8 +319,8 @@ void EditorUi::Draw()
         ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, 0.23f, &right, &center);
         ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, 0.22f, &left, &center);
         ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, 0.24f, &bottom, &center);
-        ImGui::DockBuilderDockWindow("Map view", center);
         ImGui::DockBuilderDockWindow("Game", center);
+        ImGui::DockBuilderDockWindow("Map view", center);
         ImGui::DockBuilderDockWindow("Inspector", left);
         ImGui::DockBuilderDockWindow("Tiles", right);
         ImGui::DockBuilderDockWindow("Output", bottom);
@@ -1502,6 +1502,12 @@ void EditorUi::SetGameManifestPath(const std::filesystem::path &path)
     std::copy_n(value.data(), count, gameManifestPath_.data());
 }
 
+void EditorUi::SetGameState(bool active, const std::string &status)
+{
+    gameActive_ = active;
+    gameStatus_ = status;
+}
+
 void EditorUi::DrawActorsWindow()
 {
     ImGui::SetNextWindowSize(ImVec2(760.0f, 470.0f), ImGuiCond_FirstUseEver);
@@ -1670,9 +1676,6 @@ void EditorUi::DrawActorsWindow()
                     {
                         ImGui::TextDisabled("This ART entry has no pixel frame to display");
                     }
-                    ImGui::SameLine();
-                    if (ImGui::Button("Use for new sprites"))
-                        currentTile_ = static_cast<int>(tile);
                 } else
                 {
                     ImGui::TextDisabled("Select an ART entry to inspect its archive metadata");
