@@ -183,6 +183,7 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
         endif()
         set_target_properties(BuildEngineImGui PROPERTIES
             POSITION_INDEPENDENT_CODE ON)
+        target_compile_definitions(BuildEngineImGui PUBLIC IMGUI_USE_WCHAR32=1)
         if(WIN32)
             target_compile_definitions(BuildEngineImGui
                 PRIVATE BUILD_ENGINE_IMGUI_EXPORTS=1
@@ -199,7 +200,7 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
         set(IMSLUG_BACKEND_VULKAN OFF CACHE BOOL "" FORCE)
         set(IMSLUG_BACKEND_OPENGL3 ON CACHE BOOL "" FORCE)
         set(IMSLUG_TTF_PARSER ON CACHE BOOL "" FORCE)
-        set(IMSLUG_WCHAR32 OFF CACHE BOOL "" FORCE)
+        set(IMSLUG_WCHAR32 ON CACHE BOOL "" FORCE)
         FetchContent_Declare(imslug
             GIT_REPOSITORY https://github.com/Piratkopia13/imslug.git
             GIT_TAG e2250b2d01b258a094881365c209ac627776f35a
