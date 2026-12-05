@@ -393,6 +393,7 @@ static void TestUiSmoke()
         assert(ui.IsThreeDMode());
         assert(ui.GetThreeDCamera().sector == -1);
         assert(ui.GetThreeDCamera().position.z < doc.World().sectors[0].ceilingZ - 10000.0);
+        assert(ui.GetThreeDCamera().position.z > doc.World().sectors[0].ceilingZ - 30000.0);
         assert(engine.GetExports().console->ExecuteLine("map_check"));
         doc.Selection().sector = 0;
         doc.Selection().wall = 0;

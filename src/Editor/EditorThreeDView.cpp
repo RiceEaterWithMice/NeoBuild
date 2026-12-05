@@ -94,7 +94,7 @@ void EditorUi::InitializeThreeDView()
         const double spanY = std::max(maximumY - minimumY, 4096.0);
         const double heightInMapUnits = std::max(0.0, maximumFloor - minimumCeiling) / 16.0;
         const double extent = std::max({ spanX, spanY, heightInMapUnits, 4096.0 });
-        const double distance = extent * 1.5;
+        const double distance = extent * 0.72;
         const double yaw = EditorThreeDPi * 0.25;
         constexpr double pitch = 25.0 * EditorThreeDPi / 180.0;
 
@@ -120,6 +120,7 @@ void EditorUi::InitializeThreeDView()
         threeDGridMinimumY_ = minimumY - gridPadding;
         threeDGridMaximumY_ = maximumY + gridPadding;
         threeDGridZ_ = maximumFloor + 64.0;
+        threeDZoomStep_ = std::max(extent * 0.08, 1024.0);
     } else
     {
         const double fallbackExtent = std::max(1, grid_) * 24.0;
@@ -128,6 +129,7 @@ void EditorUi::InitializeThreeDView()
         threeDGridMinimumY_ = editorCamera3D_.position.y - fallbackExtent;
         threeDGridMaximumY_ = editorCamera3D_.position.y + fallbackExtent;
         threeDGridZ_ = editorCamera3D_.position.z + 16384.0 * 2.0;
+        threeDZoomStep_ = std::max(1, grid_) * 8.0;
     }
 
     editorCamera3D_.fieldOfView = 90.0;
@@ -327,6 +329,22 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
         editorCamera3D_.horizon = std::clamp(
             editorCamera3D_.horizon - static_cast<std::int32_t>(std::lround(io.MouseDelta.y * 0.6f)),
             0, 200);
+    }
+
+    if (!io.WantTextInput && std::fabs(io.MouseWheel) > 0.0f)
+    {
+        const double aspect = static_cast<double>(size.x) / size.y;
+        const double tanVertical =
+            std::tan(editorCamera3D_.fieldOfView * EditorThreeDPi / 360.0) / aspect;
+        const double horizonOffset =
+            2.0 * static_cast<double>(std::clamp(editorCamera3D_.horizon, 0, 200)) / 200.0 - 1.0;
+        const double pitch = std::atan(horizonOffset * tanVertical);
+        const double yaw = static_cast<double>(editorCamera3D_.angle & 2047) *
+            (2.0 * EditorThreeDPi / 2048.0);
+        const double distance = threeDZoomStep_ * io.MouseWheel * (io.KeyShift ? 3.0 : 1.0);
+        editorCamera3D_.position.x += std::cos(yaw) * std::cos(pitch) * distance;
+        editorCamera3D_.position.y += std::sin(yaw) * std::cos(pitch) * distance;
+        editorCamera3D_.position.z -= std::sin(pitch) * distance;
     }
 
     if (!io.WantTextInput)

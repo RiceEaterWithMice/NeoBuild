@@ -527,7 +527,7 @@ void EditorUi::DrawViewport()
         if (threeDMode_)
         {
             std::snprintf(status, sizeof status,
-                "3D  x %d  y %d  z %d  angle %d  | sectors %zu walls %zu sprites %zu  | clip %.3f..%.1f",
+                "3D  x %d  y %d  z %d  angle %d  | sectors %zu walls %zu sprites %zu  | wheel zoom | clip %.3f..%.1f",
                 static_cast<int>(std::lround(editorCamera3D_.position.x)),
                 static_cast<int>(std::lround(editorCamera3D_.position.y)),
                 static_cast<int>(std::lround(editorCamera3D_.position.z)),

@@ -156,6 +156,7 @@ private:
     double threeDGridMinimumY_ = 0.0;
     double threeDGridMaximumY_ = 0.0;
     double threeDViewAspect_ = 0.0;
+    double threeDZoomStep_ = 8192.0;
     std::array<float, 4> threeDViewportBounds_{ 0.0f, 0.0f, 0.0f, 0.0f };
     int threeDGizmoOperation_ = 0;
     bool gizmoEditStarted_ = false;
