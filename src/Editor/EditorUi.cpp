@@ -137,6 +137,7 @@ void EditorUi::DoOpen(const fs::path &path)
     {
         draft_.clear();
         threeDViewInitialized_ = false;
+        if (threeDMode_) InitializeThreeDView();
         const BuildCamera &camera = doc_.World().camera;
         centerX_ = camera.position.x;
         centerY_ = camera.position.y;
@@ -506,14 +507,7 @@ void EditorUi::DrawViewport()
         {
             const double aspect = static_cast<double>(size.x) / size.y;
             if (std::fabs(aspect - threeDViewAspect_) > 0.001)
-            {
-                const double tanVertical =
-                    std::tan(editorCamera3D_.fieldOfView * 3.14159265358979323846 / 360.0) / aspect;
-                const double pitch = -25.0 * 3.14159265358979323846 / 180.0;
-                editorCamera3D_.horizon = std::clamp(static_cast<std::int32_t>(std::lround(
-                    50.0 * (1.0 + std::tan(pitch) / tanVertical))), 0, 200);
-                threeDViewAspect_ = aspect;
-            }
+                UpdateThreeDViewAspect(aspect);
             DrawThreeDGrid(drawList, origin, size);
             HandleThreeDViewportInput(origin, size, hovered);
         } else
