@@ -1,31 +1,18 @@
 set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/ThirdParty/imgui)
-set(BUILD_EDITOR_USES_ENGINE_IMGUI OFF)
-
-if(BUILD_ENGINE_ENABLE_IMGUI AND BUILD_ENGINE_ENABLE_OPENGL_RENDERER)
-    set(BUILD_EDITOR_USES_ENGINE_IMGUI ON)
-    add_library(BuildEditorImGui STATIC
-        ${IMGUI_DIR}/backends/imgui_impl_null.cpp)
-    target_include_directories(BuildEditorImGui PUBLIC
-        ${IMGUI_DIR} ${IMGUI_DIR}/backends)
-    target_link_libraries(BuildEditorImGui PUBLIC BuildEngineRuntime)
-    set_target_properties(BuildEditorImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
+add_library(BuildEditorImGui STATIC
+    ${IMGUI_DIR}/imgui.cpp
+    ${IMGUI_DIR}/imgui_draw.cpp
+    ${IMGUI_DIR}/imgui_tables.cpp
+    ${IMGUI_DIR}/imgui_widgets.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_null.cpp)
+target_include_directories(BuildEditorImGui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
+target_compile_definitions(BuildEditorImGui PUBLIC IMGUI_USE_WCHAR32=1 IMGUI_IMPL_API=)
+if(MSVC)
+    target_compile_options(BuildEditorImGui PRIVATE /W0)
 else()
-    add_library(BuildEditorImGui STATIC
-        ${IMGUI_DIR}/imgui.cpp
-        ${IMGUI_DIR}/imgui_draw.cpp
-        ${IMGUI_DIR}/imgui_tables.cpp
-        ${IMGUI_DIR}/imgui_widgets.cpp
-        ${IMGUI_DIR}/backends/imgui_impl_null.cpp)
-    target_include_directories(BuildEditorImGui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
-
-    if(MSVC)
-        target_compile_options(BuildEditorImGui PRIVATE /W0)
-    else()
-        target_compile_options(BuildEditorImGui PRIVATE -w)
-    endif()
-    set_target_properties(BuildEditorImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_compile_options(BuildEditorImGui PRIVATE -w)
 endif()
-target_compile_definitions(BuildEditorImGui PUBLIC IMGUI_IMPL_API=)
+set_target_properties(BuildEditorImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 set(IMGUIZMO_DIR ${CMAKE_SOURCE_DIR}/ThirdParty/ImGuizmo)
 add_library(BuildEditorImGuizmo STATIC ${IMGUIZMO_DIR}/ImGuizmo.cpp)
@@ -63,7 +50,7 @@ endif()
 if(BUILD_EDITOR_CAN_BUILD_EXE)
     set(BUILD_EDITOR_SOURCES EditorMain.cpp
         ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp)
-    if(NOT BUILD_EDITOR_USES_ENGINE_IMGUI)
+    if(NOT (BUILD_ENGINE_ENABLE_IMGUI AND BUILD_ENGINE_ENABLE_OPENGL_RENDERER))
         list(APPEND BUILD_EDITOR_SOURCES ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp)
     endif()
     add_executable(BuildEditor ${BUILD_EDITOR_SOURCES})
