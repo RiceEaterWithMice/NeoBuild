@@ -480,7 +480,7 @@ static void TestUiSmoke(const fs::path &temporary)
         doc.Selection().Clear();
         BuildGeometry *geometry = engine.GetExports().geometry;
         assert(geometry != nullptr);
-        const BuildCamera &pickCamera = ui.GetThreeDCamera();
+        const BuildCamera pickCamera = ui.GetThreeDCamera();
         const std::array<float, 4> pickBounds = ui.GetThreeDViewportBounds();
         const double pickYaw = static_cast<double>(pickCamera.angle & 2047) *
             (2.0 * 3.14159265358979323846 / 2048.0);
@@ -536,24 +536,34 @@ static void TestUiSmoke(const fs::path &temporary)
         doc.World().sprites.push_back(wallSprite);
         doc.Selection().Clear();
 
+        const BuildCamera spritePickCamera = ui.GetThreeDCamera();
+        const double spriteYaw = static_cast<double>(spritePickCamera.angle & 2047) *
+            (2.0 * 3.14159265358979323846 / 2048.0);
+        const double spriteCosineYaw = std::cos(spriteYaw);
+        const double spriteSineYaw = std::sin(spriteYaw);
         const double spriteX = 0.0;
         const double spriteY = 512.0;
         const double spriteZ = -384.0;
-        const double spriteRelativeX = (spriteX - pickCamera.position.x) / 1024.0;
-        const double spriteRelativeY = (spriteY - pickCamera.position.y) / 1024.0;
-        const double spriteDepth = cosineYaw * spriteRelativeX + sineYaw * spriteRelativeY;
-        const double spriteRight = -sineYaw * spriteRelativeX + cosineYaw * spriteRelativeY;
-        const double spriteUp = -(spriteZ - pickCamera.position.z) / 16384.0;
-        const double spriteNdcX = spriteRight / (spriteDepth * tanHorizontal);
-        const double spriteNdcY = spriteUp / (spriteDepth * tanVertical) + horizonShift;
+        const double spriteRelativeX = (spriteX - spritePickCamera.position.x) / 1024.0;
+        const double spriteRelativeY = (spriteY - spritePickCamera.position.y) / 1024.0;
+        const double spriteDepth = spriteCosineYaw * spriteRelativeX +
+            spriteSineYaw * spriteRelativeY;
+        const double spriteRight = -spriteSineYaw * spriteRelativeX +
+            spriteCosineYaw * spriteRelativeY;
+        const double spriteUp = -(spriteZ - spritePickCamera.position.z) / 16384.0;
+        const double spriteAspect = static_cast<double>(pickBounds[2]) / pickBounds[3];
+        const double spriteTanHorizontal = std::tan(spritePickCamera.fieldOfView *
+            3.14159265358979323846 / 360.0);
+        const double spriteTanVertical = spriteTanHorizontal / spriteAspect;
+        const double spriteHorizonShift = 1.0 -
+            2.0 * static_cast<double>(spritePickCamera.horizon) / 200.0;
+        const double spriteNdcX = spriteRight / (spriteDepth * spriteTanHorizontal);
+        const double spriteNdcY = spriteUp / (spriteDepth * spriteTanVertical) +
+            spriteHorizonShift;
         const ImVec2 spritePickPosition(
             pickBounds[0] + static_cast<float>((spriteNdcX + 1.0) * 0.5 * pickBounds[2]),
             pickBounds[1] + static_cast<float>((1.0 - spriteNdcY) * 0.5 * pickBounds[3]));
-        std::fprintf(stderr, "EDITOR_TEST_SPRITE_CAMERA pos=(%.3f,%.3f,%.3f) angle=%d horizon=%d target=(%.3f,%.3f,%.3f) screen=(%.3f,%.3f)\\n",
-            pickCamera.position.x, pickCamera.position.y, pickCamera.position.z,
-            pickCamera.angle, pickCamera.horizon, spriteX, spriteY, spriteZ,
-            spritePickPosition.x, spritePickPosition.y);
-        assert(spriteDepth > pickCamera.nearClipPlane);
+        assert(spriteDepth > spritePickCamera.nearClipPlane);
         assert(spriteNdcX > -1.0 && spriteNdcX < 1.0);
         assert(spriteNdcY > -1.0 && spriteNdcY < 1.0);
         ImGui_ImplNull_NewFrame();
