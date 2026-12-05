@@ -344,7 +344,7 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
         const double distance = threeDZoomStep_ * io.MouseWheel * (io.KeyShift ? 3.0 : 1.0);
         editorCamera3D_.position.x += std::cos(yaw) * std::cos(pitch) * distance;
         editorCamera3D_.position.y += std::sin(yaw) * std::cos(pitch) * distance;
-        editorCamera3D_.position.z -= std::sin(pitch) * distance;
+        editorCamera3D_.position.z -= std::sin(pitch) * distance * 16.0;
     }
 
     if (!io.WantTextInput)
