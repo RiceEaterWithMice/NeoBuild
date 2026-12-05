@@ -1429,20 +1429,7 @@ void EditorUi::DrawGameViewport()
 
     if (!gameActive_)
     {
-        if (ImGui::Button("Load module") && startGame_)
-        {
-            std::string error;
-            const std::filesystem::path manifestPath =
-                std::filesystem::u8path(gameManifestPath_.data());
-            if (manifestPath.empty())
-                error = "Choose a game.json manifest first";
-            else if (startGame_(manifestPath, &error))
-            {
-                gameActive_ = true;
-                gameStatus_ = "Game module loaded";
-            }
-            if (!error.empty()) gameStatus_ = error;
-        }
+        if (ImGui::Button("Load module")) LoadGameModule();
     } else
     {
         if (ImGui::Button("Stop"))
@@ -1513,6 +1500,35 @@ void EditorUi::SetGameManifestPath(const std::filesystem::path &path)
     const std::size_t count = std::min(value.size(), gameManifestPath_.size() - 1);
     std::copy_n(value.data(), count, gameManifestPath_.data());
     if (!path.empty()) selectGameTab_ = true;
+}
+
+bool EditorUi::LoadGameModule()
+{
+    if (gameActive_) return true;
+    const std::filesystem::path manifestPath =
+        std::filesystem::u8path(gameManifestPath_.data());
+    if (manifestPath.empty() || !startGame_)
+    {
+        gameStatus_ = "Choose a game.json manifest first";
+        return false;
+    }
+
+    std::string error;
+    if (!startGame_(manifestPath, &error))
+    {
+        gameStatus_ = error.empty() ? "Could not load the game module" : error;
+        return false;
+    }
+
+    gameActive_ = true;
+    gameStatus_ = "Game module loaded";
+    selectGameTab_ = true;
+    return true;
+}
+
+std::string EditorUi::GetGameManifestPath() const
+{
+    return std::string(gameManifestPath_.data());
 }
 
 void EditorUi::SetGameState(bool active, const std::string &status)
