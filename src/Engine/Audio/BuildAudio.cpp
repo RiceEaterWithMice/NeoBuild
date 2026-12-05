@@ -63,6 +63,7 @@ bool BuildAudio::Initialize(const BuildEngineImports &imports)
     }
 
     deviceOpen_ = false;
+    paused_ = false;
     deviceError_.clear();
     if (!backend_) backend_ = std::make_unique<BuildNullAudioBackend>();
 
@@ -101,6 +102,7 @@ void BuildAudio::Shutdown() noexcept
         reverbPosition_ = 0;
     }
     finishedCallback_ = nullptr;
+    paused_ = false;
     music_.Shutdown();
     BuildModule::Shutdown();
 }
@@ -307,6 +309,32 @@ void BuildAudio::StopAll()
 {
     std::lock_guard<std::mutex> lock(mutex_);
     for (Voice &voice : voices_) BeginStopLocked(voice);
+}
+
+void BuildAudio::Pause()
+{
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (paused_) return;
+        paused_ = true;
+    }
+    music_.Pause();
+}
+
+void BuildAudio::Resume()
+{
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!paused_) return;
+        paused_ = false;
+    }
+    music_.Resume();
+}
+
+bool BuildAudio::IsPaused() const
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return paused_;
 }
 
 bool BuildAudio::IsActive(BuildVoiceHandle handle) const
@@ -600,7 +628,7 @@ void BuildAudio::Render(float *interleavedStereo, std::uint32_t frames)
 
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (initialized_)
+        if (initialized_ && !paused_)
         {
             RenderVoicesLocked(interleavedStereo, frames);
             ApplyReverbLocked(interleavedStereo, frames);
