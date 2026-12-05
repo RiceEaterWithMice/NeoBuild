@@ -343,8 +343,8 @@ void EditorUi::Draw()
         ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, 0.23f, &right, &center);
         ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, 0.22f, &left, &center);
         ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, 0.24f, &bottom, &center);
-        ImGui::DockBuilderDockWindow("Map view", center);
         ImGui::DockBuilderDockWindow("Game", center);
+        ImGui::DockBuilderDockWindow("Map view", center);
         ImGui::DockBuilderDockWindow("Inspector", left);
         ImGui::DockBuilderDockWindow("Tiles", right);
         ImGui::DockBuilderDockWindow("Output", bottom);
@@ -560,6 +560,11 @@ void EditorUi::DrawViewport()
     threeDViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
     if (threeDMode_ && !threeDViewInitialized_) InitializeThreeDView();
 
+    if (selectMapTab_)
+    {
+        ImGui::SetNextWindowFocus();
+        selectMapTab_ = false;
+    }
     ImGui::SetNextWindowSize(ImVec2(1100.0f, 720.0f), ImGuiCond_FirstUseEver);
     const ImGuiWindowFlags viewportFlags = threeDMode_
         ? ImGuiWindowFlags_NoBackground : ImGuiWindowFlags_None;
@@ -703,21 +708,24 @@ void EditorUi::DrawViewport()
 
 bool EditorUi::DrawFloatingToolbar(ImVec2 origin, ImVec2 size)
 {
-    (void)size;
-    const ImVec2 savedCursor = ImGui::GetCursorScreenPos();
-    ImGui::SetCursorScreenPos(ImVec2(origin.x + 10.0f, origin.y + 10.0f));
+    ImGui::SetNextWindowPos(ImVec2(origin.x + 10.0f, origin.y + 10.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(100.0f, 310.0f), ImGuiCond_Always);
+    const ImGuiWindowFlags toolbarFlags =
+        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
+        ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
+        ImGuiWindowFlags_NoFocusOnAppearing;
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.0f, 6.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f, 4.0f));
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.075f, 0.085f, 0.11f, 0.94f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.075f, 0.085f, 0.11f, 0.94f));
     ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.34f, 0.38f, 0.46f, 0.95f));
-    const bool childVisible = ImGui::BeginChild("EditorFloatingToolbar",
-        ImVec2(88.0f, 270.0f), ImGuiChildFlags_Borders,
-        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    const bool windowVisible = ImGui::Begin("Editor floating toolbar", nullptr, toolbarFlags);
     bool toolbarHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
 
-    if (childVisible)
+    if (windowVisible)
     {
         const auto toolButton = [&](const char *id, const char *glyph,
                                     const char *description, bool active,
@@ -786,10 +794,9 @@ bool EditorUi::DrawFloatingToolbar(ImVec2 origin, ImVec2 size)
     }
 
     toolbarHovered = toolbarHovered || ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
-    ImGui::EndChild();
+    ImGui::End();
     ImGui::PopStyleColor(2);
     ImGui::PopStyleVar(3);
-    ImGui::SetCursorScreenPos(savedCursor);
     return toolbarHovered;
 }
 
