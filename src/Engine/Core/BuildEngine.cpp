@@ -1,4 +1,5 @@
 #include "BuildEngine.h"
+#include "../Systems/BuildImGuiMemory.h"
 #include "../Systems/BuildReliableUdpNetwork.h"
 
 #if defined(BUILD_ENGINE_HAS_OPENGL_RENDERER)
@@ -79,6 +80,10 @@ void BuildEngine::PopulateInterfaces() noexcept
     exports_.debugOverlay = &debugOverlay_;
     exports_.animations = &animations_;
     exports_.audio = &audio_;
+#if defined(BUILD_ENGINE_HAS_IMGUI)
+    exports_.imguiAllocate = &BuildImGuiAllocate;
+    exports_.imguiFree = &BuildImGuiFree;
+#endif
 }
 
 void BuildEngine::ClearInterfaces() noexcept
