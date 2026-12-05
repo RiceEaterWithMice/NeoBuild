@@ -699,9 +699,9 @@ bool EditorGizmos::DrawView(BuildCamera &camera, ImVec2 origin, ImVec2 size)
     const bool rotated = ImViewGuizmo::Rotate(cameraPosition, rotation, pivot, rotatePosition);
     const bool dolly = ImViewGuizmo::Dolly(cameraPosition, rotation, dollyPosition);
     const bool panned = ImViewGuizmo::Pan(cameraPosition, rotation, panPosition);
-    const bool changed = rotated || dolly || panned ||
-        LengthSquared(Subtract(cameraPosition, originalPosition)) > 1.0e-10f ||
-        std::fabs(ImViewGuizmo::GizmoMath::dot(rotation, originalRotation) - 1.0f) > 1.0e-7f;
+    // The gizmo reports real input or animation changes. Avoid treating tiny
+    // quaternion round-trip differences as camera movement on every idle frame.
+    const bool changed = rotated || dolly || panned;
     if (changed)
         ApplyCameraRotation(camera, cameraPosition, rotation, aspect);
     return changed;
