@@ -645,7 +645,7 @@ static void TestUiSmoke(const fs::path &temporary)
         BuildSprite wallSprite;
         // Keep the sprite just inside the sector, within the editor's boundary tolerance.
         const BuildVector3 spriteCenter{
-            wallTarget.x + 8.0, wallTarget.y, wallTarget.z
+            32.0, 384.0, wallTarget.z
         };
         const double spriteX = spriteCenter.x;
         const double spriteY = spriteCenter.y;
@@ -678,9 +678,38 @@ static void TestUiSmoke(const fs::path &temporary)
             pickBounds[0] + static_cast<float>((spriteNdcX + 1.0) * 0.5 * pickBounds[2]),
             pickBounds[1] + static_cast<float>((1.0 - spriteNdcY) * 0.5 * pickBounds[3]));
         assert(spriteDepth > spritePickCamera.nearClipPlane);
-        assert(spriteDepth <= wallDepth + 0.01);
         assert(spriteNdcX > -1.0 && spriteNdcX < 1.0);
         assert(spriteNdcY > -1.0 && spriteNdcY < 1.0);
+
+        const BuildVector3 spritePickDirection{
+            cosineYaw - sineYaw * spriteNdcX * tanHorizontal,
+            sineYaw + cosineYaw * spriteNdcX * tanHorizontal,
+            (horizonShift - spriteNdcY) * tanVertical * 16.0
+        };
+        const BuildRayHit spriteWallHit = geometry->HitScan(
+            spritePickCamera.position, pickedWall.sector,
+            spritePickDirection, maximumDistance, false);
+        assert(spriteWallHit.hit);
+        assert(spriteWallHit.wall == pickedWall.wall);
+        const BuildVector3 wallFromCamera{
+            (spriteWallHit.position.x - spritePickCamera.position.x) / 1024.0,
+            -(spriteWallHit.position.z - spritePickCamera.position.z) / 16384.0,
+            (spriteWallHit.position.y - spritePickCamera.position.y) / 1024.0
+        };
+        const BuildVector3 spriteRayDirection{
+            cosineYaw - sineYaw * spriteNdcX * tanHorizontal,
+            (spriteNdcY - horizonShift) * tanVertical,
+            sineYaw + cosineYaw * spriteNdcX * tanHorizontal
+        };
+        const double spriteRayLengthSquared =
+            spriteRayDirection.x * spriteRayDirection.x +
+            spriteRayDirection.y * spriteRayDirection.y +
+            spriteRayDirection.z * spriteRayDirection.z;
+        const double spriteWallDepth =
+            (wallFromCamera.x * spriteRayDirection.x +
+             wallFromCamera.y * spriteRayDirection.y +
+             wallFromCamera.z * spriteRayDirection.z) / spriteRayLengthSquared;
+        assert(spriteDepth < spriteWallDepth - 0.01);
         ImGui_ImplNull_NewFrame();
         ImGui::GetIO().AddMousePosEvent(spritePickPosition.x, spritePickPosition.y);
         ImGui::GetIO().AddMouseButtonEvent(0, true);
