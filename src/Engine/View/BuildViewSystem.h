@@ -22,7 +22,7 @@ public:
     const BuildCamera &GetCamera() const noexcept override;
     void SetRenderCamera(const BuildCamera &camera) override;
     bool RenderFrame();
-    bool RenderEditorFrame();
+    bool RenderEditorFrame(bool simulateWorld = true);
 
     bool DrawLine(float x1, float y1, float x2, float y2, std::uint8_t paletteColor,
                   float lineWidth = 1.0f) override;
@@ -44,7 +44,7 @@ public:
     bool CaptureScreenshot(const std::filesystem::path &path);
 
 private:
-    bool RenderFrameInternal(bool editorView);
+    bool RenderFrameInternal(bool editorView, bool simulateWorld);
     bool AddClippedLine(float x1, float y1, float x2, float y2,
                         const BuildAutomapOptions &clip, std::uint8_t color);
 
