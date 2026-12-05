@@ -42,6 +42,8 @@ public:
     bool LoadGameModule();
     std::string GetGameManifestPath() const;
     void SetGameState(bool active, const std::string &status);
+    void LoadSettings(const std::string &settings);
+    std::string SaveSettings() const;
     bool IsGameViewportVisible() const noexcept { return gameViewportVisible_; }
     bool WantsGameInput() const noexcept
     {
