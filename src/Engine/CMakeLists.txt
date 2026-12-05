@@ -31,6 +31,7 @@ set(RUNTIME_SOURCES
     Audio/BuildFluidSynth.cpp
     Audio/BuildMusic.cpp
     Runtime/BuildGameModule.cpp
+    Runtime/BuildGameSession.cpp
     Runtime/BuildGameManifest.cpp
     Runtime/BuildApplication.cpp)
 file(GLOB_RECURSE RUNTIME_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
@@ -168,29 +169,93 @@ endif()
 if(BUILD_ENGINE_ENABLE_IMGUI)
     if(BUILD_ENGINE_ENABLE_OPENGL_RENDERER)
         set(BUILD_ENGINE_IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/imgui")
-        add_library(BuildEngineImGui STATIC
+        set(BUILD_ENGINE_IMGUI_SOURCES
             "${BUILD_ENGINE_IMGUI_DIR}/imgui.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_draw.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_tables.cpp"
-            "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp"
-            "${BUILD_ENGINE_IMGUI_DIR}/backends/imgui_impl_opengl3.cpp")
-        target_include_directories(BuildEngineImGui PUBLIC "${BUILD_ENGINE_IMGUI_DIR}")
-        target_link_libraries(BuildEngineImGui PUBLIC OpenGL::GL)
-        set_target_properties(BuildEngineImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
-        target_compile_definitions(BuildEngineRuntime PUBLIC BUILD_ENGINE_HAS_IMGUI=1)
-        target_link_libraries(BuildEngineRuntime PRIVATE BuildEngineImGui)
+            "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp")
+        target_sources(BuildEngineRuntime PRIVATE ${BUILD_ENGINE_IMGUI_SOURCES})
+        target_include_directories(BuildEngineRuntime PUBLIC
+            "$<BUILD_INTERFACE:${BUILD_ENGINE_IMGUI_DIR}>")
+        target_compile_definitions(BuildEngineRuntime
+            PUBLIC BUILD_ENGINE_HAS_IMGUI=1 IMGUI_USE_WCHAR32=1)
+        if(MSVC)
+            set_source_files_properties(${BUILD_ENGINE_IMGUI_SOURCES} PROPERTIES COMPILE_OPTIONS /w)
+        else()
+            set_source_files_properties(${BUILD_ENGINE_IMGUI_SOURCES} PROPERTIES COMPILE_OPTIONS -w)
+        endif()
+
+        set(imgui_DIR "${CMAKE_CURRENT_LIST_DIR}/../cmake")
+        set(IMSLUG_IMGUI_DIR "" CACHE PATH "Use the engine-owned Dear ImGui core" FORCE)
+        set(IMSLUG_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+        set(IMSLUG_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+        set(IMSLUG_BUILD_C_EXAMPLE OFF CACHE BOOL "" FORCE)
+        set(IMSLUG_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+        set(IMSLUG_BACKEND_VULKAN OFF CACHE BOOL "" FORCE)
+        set(IMSLUG_BACKEND_OPENGL3 ON CACHE BOOL "" FORCE)
+        set(IMSLUG_TTF_PARSER ON CACHE BOOL "" FORCE)
+        set(IMSLUG_WCHAR32 ON CACHE BOOL "" FORCE)
+        add_subdirectory(
+            "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/imslug"
+            "${CMAKE_BINARY_DIR}/ThirdParty/imslug")
+
+        if(NOT TARGET imslug_opengl3 OR NOT TARGET imslug_imgui_opengl3_backend)
+            message(FATAL_ERROR "The local imslug OpenGL3 targets were not created")
+        endif()
+
+        set(BUILD_ENGINE_IMSLUG_ADAPTER_SOURCE
+            "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/imslug/imslug_imgui_adapter.cpp")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+            "${BUILD_ENGINE_IMSLUG_ADAPTER_SOURCE}")
+        get_target_property(BUILD_ENGINE_IMSLUG_SOURCES imslug SOURCES)
+        set(BUILD_ENGINE_IMSLUG_FILTERED_SOURCES)
+        foreach(BUILD_ENGINE_IMSLUG_SOURCE IN LISTS BUILD_ENGINE_IMSLUG_SOURCES)
+            get_filename_component(BUILD_ENGINE_IMSLUG_SOURCE_NAME
+                "${BUILD_ENGINE_IMSLUG_SOURCE}" NAME)
+            if(NOT BUILD_ENGINE_IMSLUG_SOURCE_NAME STREQUAL "imslug_imgui_adapter.cpp")
+                list(APPEND BUILD_ENGINE_IMSLUG_FILTERED_SOURCES
+                    "${BUILD_ENGINE_IMSLUG_SOURCE}")
+            endif()
+        endforeach()
+        set_property(TARGET imslug PROPERTY SOURCES
+            "${BUILD_ENGINE_IMSLUG_FILTERED_SOURCES}")
+
+        include("${CMAKE_CURRENT_LIST_DIR}/../cmake/ImSlugImGuiAdapterCompat.cmake")
+        set(BUILD_ENGINE_IMSLUG_COMPAT_ADAPTER
+            "${CMAKE_CURRENT_BINARY_DIR}/imslug_imgui_adapter_compat.cpp")
+        build_engine_prepare_imslug_imgui_adapter(
+            "${BUILD_ENGINE_IMSLUG_COMPAT_ADAPTER}"
+            "${BUILD_ENGINE_IMSLUG_ADAPTER_SOURCE}")
+        target_sources(imslug PRIVATE "${BUILD_ENGINE_IMSLUG_COMPAT_ADAPTER}")
+
+        foreach(BUILD_ENGINE_IMSLUG_STATIC_TARGET imslug imslug_opengl3
+                imslug_imgui_opengl3_backend imslug_stb)
+            if(TARGET ${BUILD_ENGINE_IMSLUG_STATIC_TARGET})
+                set_target_properties(${BUILD_ENGINE_IMSLUG_STATIC_TARGET}
+                    PROPERTIES POSITION_INDEPENDENT_CODE ON)
+            endif()
+        endforeach()
+
+        target_link_libraries(BuildEngineRuntime PRIVATE imslug_opengl3)
+
+        set(BUILD_ENGINE_ROBOTO_FONT "${BUILD_ENGINE_IMGUI_DIR}/misc/fonts/Roboto-Medium.ttf")
+        if(NOT EXISTS "${BUILD_ENGINE_ROBOTO_FONT}")
+            message(FATAL_ERROR "The Roboto font required by the ImGui host was not found")
+        endif()
+        add_custom_command(TARGET BuildEngineRuntime POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:BuildEngineRuntime>/Fonts"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${BUILD_ENGINE_ROBOTO_FONT}"
+                "$<TARGET_FILE_DIR:BuildEngineRuntime>/Fonts/Roboto-Medium.ttf"
+            VERBATIM)
+        install(FILES "${BUILD_ENGINE_ROBOTO_FONT}" DESTINATION Fonts)
+
         source_group(TREE "${BUILD_ENGINE_IMGUI_DIR}" PREFIX "ThirdParty/ImGui"
-            FILES
-                "${BUILD_ENGINE_IMGUI_DIR}/imgui.cpp"
-                "${BUILD_ENGINE_IMGUI_DIR}/imgui_draw.cpp"
-                "${BUILD_ENGINE_IMGUI_DIR}/imgui_tables.cpp"
-                "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp"
+            FILES ${BUILD_ENGINE_IMGUI_SOURCES}
                 "${BUILD_ENGINE_IMGUI_DIR}/imgui.h"
                 "${BUILD_ENGINE_IMGUI_DIR}/imconfig.h"
-                "${BUILD_ENGINE_IMGUI_DIR}/imgui_internal.h"
-                "${BUILD_ENGINE_IMGUI_DIR}/backends/imgui_impl_opengl3.cpp"
-                "${BUILD_ENGINE_IMGUI_DIR}/backends/imgui_impl_opengl3.h")
-        message(STATUS "Dear ImGui developer overlay enabled (OpenGL3 backend)")
+                "${BUILD_ENGINE_IMGUI_DIR}/imgui_internal.h")
+        message(STATUS "Dear ImGui and local imslug developer overlay enabled")
     else()
         message(STATUS "Dear ImGui overlay requested but disabled: enable BUILD_ENGINE_ENABLE_OPENGL_RENDERER")
     endif()

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 class BuildEngine;
@@ -28,7 +29,7 @@ class BuildDebugOverlay;
 class BuildDemoSystem;
 class BuildAnmPlayer;
 
-inline constexpr std::uint32_t BuildEngineApiVersion = 6;
+inline constexpr std::uint32_t BuildEngineApiVersion = 7;
 
 // Imports are dependencies made available to a module during initialization.
 // They are object pointers, not dispatch tables or C function pointers.
@@ -67,6 +68,9 @@ struct BuildEngineImports
 // BuildEngine instance is alive. The pointers are invalidated by Shutdown().
 struct BuildEngineExports
 {
+    using ImGuiAllocateFunction = void *(*)(std::size_t size, void *userData);
+    using ImGuiFreeFunction = void (*)(void *memory, void *userData);
+
     std::uint32_t version = BuildEngineApiVersion;
     BuildEngine *engine = nullptr;
     BuildWorld *world = nullptr;
@@ -93,4 +97,7 @@ struct BuildEngineExports
     BuildConsole *console = nullptr;
     BuildDebugOverlay *debugOverlay = nullptr;
     BuildAnmPlayer *animations = nullptr;
+    ImGuiAllocateFunction imguiAllocate = nullptr;
+    ImGuiFreeFunction imguiFree = nullptr;
+    void *imguiAllocatorUserData = nullptr;
 };

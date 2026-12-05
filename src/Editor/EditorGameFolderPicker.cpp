@@ -25,7 +25,7 @@ void EditorUi::DrawGameFolderPicker()
     if (!ImGui::BeginPopupModal("Browse game folder", &open))
         return;
 
-    ImGui::TextUnformatted("Choose a folder with TILES000.ART or a GRP archive.");
+    ImGui::TextUnformatted("Choose a game folder. Assets can be in this folder or its Data subfolder.");
     const auto updatePath = [this]()
     {
         const std::string currentPath = dialogDirectory_.string();
@@ -109,7 +109,7 @@ void EditorUi::DrawGameFolderPicker()
         EditorDataCandidate candidate;
         std::string error;
         if (!EditorDataDiscovery::Inspect(dialogDirectory_, candidate))
-            error = "No TILES000.ART or GRP archive was found in " + dialogDirectory_.string();
+            error = "No TILES000.ART or GRP archive was found in this folder or its Data subfolder: " + dialogDirectory_.string();
         else if (!dataLoader_ || !dataLoader_(candidate, &error))
         {
             if (error.empty())

@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <fstream>
 #include <cstdlib>
 #include <system_error>
 
@@ -18,6 +20,19 @@ static constexpr int TileThumbnailSize = 64;
 static ImU32 Color(int r, int g, int b, int a = 255)
 {
     return IM_COL32(r, g, b, a);
+}
+
+static void DrawOutlinedText(ImDrawList *drawList, ImVec2 position, ImU32 color, const char *text)
+{
+    const ImU32 outline = IM_COL32(0, 0, 0, 235);
+    static constexpr ImVec2 offsets[] = {
+        ImVec2(-1.0f, -1.0f), ImVec2(0.0f, -1.0f), ImVec2(1.0f, -1.0f),
+        ImVec2(-1.0f, 0.0f), ImVec2(1.0f, 0.0f),
+        ImVec2(-1.0f, 1.0f), ImVec2(0.0f, 1.0f), ImVec2(1.0f, 1.0f)
+    };
+    for (const ImVec2 &offset : offsets)
+        drawList->AddText(ImVec2(position.x + offset.x, position.y + offset.y), outline, text);
+    drawList->AddText(position, color, text);
 }
 
 static bool FlagBox(const char *label, std::uint16_t &flags, std::uint16_t bit)
@@ -63,6 +78,64 @@ void EditorUi::SetStartDirectory(const fs::path &directory)
 {
     std::error_code ec;
     if (fs::is_directory(directory, ec)) dialogDirectory_ = directory;
+}
+
+void EditorUi::SetRecentItemsFile(const fs::path &file)
+{
+    recentItemsFile_ = file;
+    LoadRecentItems();
+}
+
+void EditorUi::RememberRecentItem(const fs::path &path)
+{
+    AddRecentItem(path);
+}
+
+void EditorUi::LoadRecentItems()
+{
+    recentItems_.clear();
+    if (recentItemsFile_.empty()) return;
+
+    std::ifstream stream(recentItemsFile_);
+    std::string line;
+    while (std::getline(stream, line) && recentItems_.size() < 12)
+    {
+        if (line.empty()) continue;
+        const fs::path path = fs::u8path(line).lexically_normal();
+        if (std::find(recentItems_.begin(), recentItems_.end(), path) == recentItems_.end())
+            recentItems_.push_back(path);
+    }
+}
+
+void EditorUi::SaveRecentItems() const
+{
+    if (recentItemsFile_.empty()) return;
+    std::error_code ec;
+    fs::create_directories(recentItemsFile_.parent_path(), ec);
+    std::ofstream stream(recentItemsFile_, std::ios::trunc);
+    if (!stream) return;
+    for (const fs::path &path : recentItems_)
+        stream << path.u8string() << '\n';
+}
+
+void EditorUi::AddRecentItem(const fs::path &path)
+{
+    if (path.empty()) return;
+    std::error_code ec;
+    fs::path absolute = fs::absolute(path, ec);
+    if (ec) absolute = path;
+    absolute = absolute.lexically_normal();
+    recentItems_.erase(std::remove(recentItems_.begin(), recentItems_.end(), absolute),
+                       recentItems_.end());
+    recentItems_.insert(recentItems_.begin(), absolute);
+    if (recentItems_.size() > 12) recentItems_.resize(12);
+    SaveRecentItems();
+}
+
+void EditorUi::OpenRecentItem(const fs::path &path)
+{
+    pendingOpenPath_ = path;
+    RequestAction(Pending::OpenRecent);
 }
 
 void EditorUi::Post(const std::string &message)
@@ -125,8 +198,11 @@ void EditorUi::DoSave()
 void EditorUi::DoSaveAs(const fs::path &path)
 {
     std::string error;
-    if (doc_.Save(path, &error)) Post("Saved " + path.string());
-    else Post("Save failed: " + error);
+    if (doc_.Save(path, &error))
+    {
+        Post("Saved " + path.string());
+        AddRecentItem(path);
+    } else Post("Save failed: " + error);
     UpdateTitle();
 }
 
@@ -137,12 +213,14 @@ void EditorUi::DoOpen(const fs::path &path)
     {
         draft_.clear();
         threeDViewInitialized_ = false;
+        if (threeDMode_) InitializeThreeDView();
         const BuildCamera &camera = doc_.World().camera;
         centerX_ = camera.position.x;
         centerY_ = camera.position.y;
         playerAngle_ = camera.angle;
         fitRequested_ = true;
         Post("Opened " + path.string());
+        AddRecentItem(path);
         const std::vector<std::string> problems = doc_.Validate();
         if (!problems.empty())
         {
@@ -169,6 +247,13 @@ void EditorUi::RunPending(Pending action)
         dialogMode_ = DialogMode::Open;
         openDialogPopup_ = true;
         break;
+    case Pending::OpenRecent:
+    {
+        const fs::path path = pendingOpenPath_;
+        pendingOpenPath_.clear();
+        DoOpen(path);
+        break;
+    }
     case Pending::Quit:
         quitConfirmed_ = true;
         break;
@@ -240,13 +325,22 @@ void EditorUi::Draw()
         ImGui::DockBuilderDockWindow("Output", bottom);
         ImGui::DockBuilderFinish(dockspaceId);
     }
+    if (threeDMode_)
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
     ImGui::DockSpaceOverViewport(dockspaceId, main, ImGuiDockNodeFlags_PassthruCentralNode);
+    if (threeDMode_)
+        ImGui::PopStyleColor();
 
     HandleShortcuts();
     DrawMenuBar();
+    gameViewportVisible_ = false;
+    gameViewportHovered_ = false;
+    gameViewportFocused_ = false;
+    gameViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
     DrawViewport();
     if (showInspector_) DrawInspector();
     if (showTiles_) DrawTileBrowser();
+    if (showActorsWindow_) DrawActorsWindow();
     if (showOutput_) DrawMessages();
     DrawDialogs();
     UpdateTitle();
@@ -309,6 +403,25 @@ void EditorUi::DrawMenuBar()
             dialogName_ = doc_.GetPath().empty() ? std::string("newmap.map") : doc_.GetPath().filename().string();
             openDialogPopup_ = true;
         }
+        if (ImGui::BeginMenu("Recent items", !recentItems_.empty()))
+        {
+            for (std::size_t index = 0; index < recentItems_.size(); ++index)
+            {
+                ImGui::PushID(static_cast<int>(index));
+                const std::string label = recentItems_[index].filename().string();
+                if (ImGui::MenuItem(label.c_str())) OpenRecentItem(recentItems_[index]);
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("%s", recentItems_[index].string().c_str());
+                ImGui::PopID();
+            }
+            ImGui::Separator();
+            if (ImGui::MenuItem("Clear recent items"))
+            {
+                recentItems_.clear();
+                SaveRecentItems();
+            }
+            ImGui::EndMenu();
+        }
         ImGui::Separator();
         if (ImGui::MenuItem("Game folder...", nullptr, false, static_cast<bool>(dataScanner_)))
             PromptForData(dataScanner_());
@@ -357,12 +470,14 @@ void EditorUi::DrawMenuBar()
         ImGui::MenuItem("Grid", "G", &showGrid_);
         ImGui::MenuItem("Snap to grid", nullptr, &snap_);
         ImGui::MenuItem("Sprites", nullptr, &showSprites_);
+        ImGui::MenuItem("Simulate world", nullptr, &simulateWorld_);
         ImGui::Separator();
         if (ImGui::MenuItem("2D mode", "5", !threeDMode_)) SetThreeDMode(false);
         if (ImGui::MenuItem("3D mode", "5", threeDMode_)) SetThreeDMode(true);
         ImGui::Separator();
         ImGui::MenuItem("Inspector", nullptr, &showInspector_);
         ImGui::MenuItem("Tiles", nullptr, &showTiles_);
+        if (ImGui::MenuItem("Game")) selectGameTab_ = true;
         ImGui::MenuItem("Output", nullptr, &showOutput_);
         ImGui::Separator();
         if (ImGui::MenuItem("Fit map to window", "F"))
@@ -382,6 +497,12 @@ void EditorUi::DrawMenuBar()
     }
     if (ImGui::BeginMenu("Map"))
     {
+        if (ImGui::MenuItem("View actors"))
+        {
+            selectedActorSprite_ = doc_.World().sprites.empty() ? -1 : 0;
+            showActorsWindow_ = true;
+        }
+        ImGui::Separator();
         if (ImGui::MenuItem("Check map"))
         {
             problems_ = doc_.Validate();
@@ -405,164 +526,188 @@ void EditorUi::DrawViewport()
         ? ImGuiWindowFlags_NoBackground : ImGuiWindowFlags_None;
     if (ImGui::Begin("Map view", nullptr, viewportFlags))
     {
-        const ImU32 activeTop = IM_COL32(58, 132, 184, 255);
-        const ImU32 activeBottom = IM_COL32(31, 75, 112, 255);
-        const ImU32 idleTop = IM_COL32(72, 77, 87, 255);
-        const ImU32 idleBottom = IM_COL32(44, 48, 56, 255);
-        const ImU32 textColor = IM_COL32(245, 247, 250, 255);
-
-        ImGui::BeginGroup();
-        if (ImGui::ColoredButtonV1("2D", ImVec2(42.0f, 24.0f), textColor,
-            threeDMode_ ? idleTop : activeTop, threeDMode_ ? idleBottom : activeBottom))
-            SetThreeDMode(false);
-        ImGui::SameLine();
-        if (ImGui::ColoredButtonV1("3D", ImVec2(42.0f, 24.0f), textColor,
-            threeDMode_ ? activeTop : idleTop, threeDMode_ ? activeBottom : idleBottom))
-            SetThreeDMode(true);
-        ImGui::SameLine();
-
-        const struct { const char *label; Tool tool; } tools[] = {
-            {"Select", Tool::Select}, {"Sector", Tool::DrawSector},
-            {"Sprite", Tool::AddSprite}, {"Start", Tool::PlayerStart}
-        };
-        for (const auto &entry : tools)
+        if (ImGui::BeginTabBar("EditorWorkspaceTabs"))
         {
-            const bool active = tool_ == entry.tool;
-            if (ImGui::ColoredButtonV1(entry.label, ImVec2(62.0f, 24.0f), textColor,
-                active ? activeTop : idleTop, active ? activeBottom : idleBottom))
-                SetTool(entry.tool);
-            ImGui::SameLine();
-        }
-
-        if (threeDMode_)
-        {
-            const char *modeLabels[] = { "Move##gizmo", "Rotate##gizmo", "Scale##gizmo" };
-            for (int mode = 0; mode < 3; ++mode)
+            if (ImGui::BeginTabItem("Map"))
             {
-                const bool active = threeDGizmoOperation_ == mode;
-                if (ImGui::ColoredButtonV1(modeLabels[mode], ImVec2(64.0f, 24.0f),
-                    textColor, active ? activeTop : idleTop, active ? activeBottom : idleBottom))
-                    threeDGizmoOperation_ = mode;
+                const ImU32 activeTop = IM_COL32(58, 132, 184, 255);
+                const ImU32 activeBottom = IM_COL32(31, 75, 112, 255);
+                const ImU32 idleTop = IM_COL32(72, 77, 87, 255);
+                const ImU32 idleBottom = IM_COL32(44, 48, 56, 255);
+                const ImU32 textColor = IM_COL32(245, 247, 250, 255);
+
+                ImGui::BeginGroup();
+                if (ImGui::ColoredButtonV1("2D", ImVec2(42.0f, 24.0f), textColor,
+                    threeDMode_ ? idleTop : activeTop, threeDMode_ ? idleBottom : activeBottom))
+                    SetThreeDMode(false);
                 ImGui::SameLine();
-            }
+                if (ImGui::ColoredButtonV1("3D", ImVec2(42.0f, 24.0f), textColor,
+                    threeDMode_ ? activeTop : idleTop, threeDMode_ ? activeBottom : idleBottom))
+                    SetThreeDMode(true);
+                ImGui::SameLine();
 
-            ImGui::SetNextItemWidth(88.0f);
-            ImGui::DragScalar("Near", ImGuiDataType_Double, &editorCamera3D_.nearClipPlane,
-                0.01f, nullptr, nullptr, "%.3f");
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(104.0f);
-            ImGui::DragScalar("Far", ImGuiDataType_Double, &editorCamera3D_.farClipPlane,
-                16.0f, nullptr, nullptr, "%.1f");
-            editorCamera3D_.nearClipPlane =
-                std::clamp(editorCamera3D_.nearClipPlane, 0.001, 1000.0);
-            editorCamera3D_.farClipPlane = std::clamp(editorCamera3D_.farClipPlane,
-                editorCamera3D_.nearClipPlane + 1.0, 10000000.0);
-        } else
-        {
-            ImGui::Checkbox("Snap", &snap_);
-            ImGui::SameLine();
-        }
-
-        ImGui::SetNextItemWidth(90.0f);
-        ImGui::InputInt("Grid", &grid_, 0, 0);
-        grid_ = std::clamp(grid_, 1, 8192);
-        ImGui::EndGroup();
-        ImGui::Separator();
-
-        const ImVec2 origin = ImGui::GetCursorScreenPos();
-        ImVec2 size = ImGui::GetContentRegionAvail();
-        size.x = std::max(size.x, 16.0f);
-        size.y = std::max(size.y, 16.0f);
-        threeDViewportBounds_ = { origin.x, origin.y, size.x, size.y };
-
-        if (!threeDMode_ && fitRequested_)
-        {
-            fitRequested_ = false;
-            const BuildWorld &world = doc_.World();
-            if (!world.walls.empty())
-            {
-                double minX = world.walls[0].x, maxX = minX, minY = world.walls[0].y, maxY = minY;
-                for (const BuildWall &wall : world.walls)
+                const struct { const char *label; Tool tool; } tools[] = {
+                    {"Select", Tool::Select}, {"Sector", Tool::DrawSector},
+                    {"Sprite", Tool::AddSprite}, {"Start", Tool::PlayerStart}
+                };
+                for (const auto &entry : tools)
                 {
-                    minX = std::min<double>(minX, wall.x);
-                    maxX = std::max<double>(maxX, wall.x);
-                    minY = std::min<double>(minY, wall.y);
-                    maxY = std::max<double>(maxY, wall.y);
+                    const bool active = tool_ == entry.tool;
+                    if (ImGui::ColoredButtonV1(entry.label, ImVec2(62.0f, 24.0f), textColor,
+                        active ? activeTop : idleTop, active ? activeBottom : idleBottom))
+                        SetTool(entry.tool);
+                    ImGui::SameLine();
                 }
-                centerX_ = (minX + maxX) * 0.5;
-                centerY_ = (minY + maxY) * 0.5;
-                const double spanX = std::max(maxX - minX, 1024.0);
-                const double spanY = std::max(maxY - minY, 1024.0);
-                zoom_ = std::clamp(std::min(static_cast<double>(size.x) / spanX,
-                    static_cast<double>(size.y) / spanY) * 0.9, 0.002, 2.0);
-            }
-        }
 
-        ImGui::Dummy(size);
-        const bool hovered = ImGui::IsItemHovered();
-        ImDrawList *drawList = ImGui::GetWindowDrawList();
-        drawList->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), true);
-        if (threeDMode_)
-        {
-            const double aspect = static_cast<double>(size.x) / size.y;
-            if (std::fabs(aspect - threeDViewAspect_) > 0.001)
+                if (threeDMode_)
+                {
+                    const char *modeLabels[] = { "Move##gizmo", "Rotate##gizmo", "Scale##gizmo" };
+                    for (int mode = 0; mode < 3; ++mode)
+                    {
+                        const bool active = threeDGizmoOperation_ == mode;
+                        if (ImGui::ColoredButtonV1(modeLabels[mode], ImVec2(64.0f, 24.0f),
+                            textColor, active ? activeTop : idleTop, active ? activeBottom : idleBottom))
+                            threeDGizmoOperation_ = mode;
+                        ImGui::SameLine();
+                    }
+
+                    ImGui::SetNextItemWidth(88.0f);
+                    ImGui::DragScalar("Near", ImGuiDataType_Double, &editorCamera3D_.nearClipPlane,
+                        0.01f, nullptr, nullptr, "%.3f");
+                    ImGui::SameLine();
+                    ImGui::SetNextItemWidth(104.0f);
+                    ImGui::DragScalar("Far", ImGuiDataType_Double, &editorCamera3D_.farClipPlane,
+                        16.0f, nullptr, nullptr, "%.1f");
+                    editorCamera3D_.nearClipPlane =
+                        std::clamp(editorCamera3D_.nearClipPlane, 0.001, 1000.0);
+                    editorCamera3D_.farClipPlane = std::clamp(editorCamera3D_.farClipPlane,
+                        editorCamera3D_.nearClipPlane + 1.0, 10000000.0);
+                } else
+                {
+                    ImGui::Checkbox("Snap", &snap_);
+                    ImGui::SameLine();
+                }
+
+                ImGui::SetNextItemWidth(90.0f);
+                ImGui::InputInt("Grid", &grid_, 0, 0);
+                grid_ = std::clamp(grid_, 1, 8192);
+                ImGui::EndGroup();
+                ImGui::Separator();
+
+                const ImVec2 origin = ImGui::GetCursorScreenPos();
+                ImVec2 size = ImGui::GetContentRegionAvail();
+                size.x = std::max(size.x, 16.0f);
+                size.y = std::max(size.y, 16.0f);
+                threeDViewportBounds_ = { origin.x, origin.y, size.x, size.y };
+
+                if (!threeDMode_ && fitRequested_)
+                {
+                    fitRequested_ = false;
+                    const BuildWorld &world = doc_.World();
+                    if (!world.walls.empty())
+                    {
+                        double minX = world.walls[0].x, maxX = minX, minY = world.walls[0].y, maxY = minY;
+                        for (const BuildWall &wall : world.walls)
+                        {
+                            minX = std::min<double>(minX, wall.x);
+                            maxX = std::max<double>(maxX, wall.x);
+                            minY = std::min<double>(minY, wall.y);
+                            maxY = std::max<double>(maxY, wall.y);
+                        }
+                        centerX_ = (minX + maxX) * 0.5;
+                        centerY_ = (minY + maxY) * 0.5;
+                        const double spanX = std::max(maxX - minX, 1024.0);
+                        const double spanY = std::max(maxY - minY, 1024.0);
+                        zoom_ = std::clamp(std::min(static_cast<double>(size.x) / spanX,
+                            static_cast<double>(size.y) / spanY) * 0.9, 0.002, 2.0);
+                    }
+                }
+
+                ImGui::Dummy(size);
+                const bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
+                    ImGui::IsMouseHoveringRect(origin,
+                        ImVec2(origin.x + size.x, origin.y + size.y), true);
+                if (ImGui::BeginDragDropTarget())
+                {
+                    if (const ImGuiPayload *payload = ImGui::AcceptDragDropPayload("BUILD_EDITOR_TILE"))
+                    {
+                        if (payload->DataSize == static_cast<int>(sizeof(int)))
+                        {
+                            const int tile = *static_cast<const int *>(payload->Data);
+                            if (tile >= 0 && static_cast<std::size_t>(tile) < BuildMaxTiles)
+                                PlaceDroppedTile(tile, origin, size);
+                        }
+                    }
+                    ImGui::EndDragDropTarget();
+                }
+                ImDrawList *drawList = ImGui::GetWindowDrawList();
+                drawList->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), true);
+                if (threeDMode_)
+                {
+                    const double aspect = static_cast<double>(size.x) / size.y;
+                    if (std::fabs(aspect - threeDViewAspect_) > 0.001)
+                        UpdateThreeDViewAspect(aspect);
+                    DrawThreeDGrid(drawList, origin, size);
+                    HandleThreeDViewportInput(origin, size, hovered);
+                    DrawThreeDSelection(drawList, origin, size);
+                } else
+                {
+                    HandleViewportInput(origin, size, hovered);
+                    DrawGridAndGeometry(drawList, origin, size);
+                }
+                drawList->PopClipRect();
+
+                char status[360];
+                if (threeDMode_)
+                {
+                    std::snprintf(status, sizeof status,
+                        "3D  x %d  y %d  z %d  angle %d  | sectors %zu walls %zu sprites %zu  | wheel zoom | clip %.3f..%.1f",
+                        static_cast<int>(std::lround(editorCamera3D_.position.x)),
+                        static_cast<int>(std::lround(editorCamera3D_.position.y)),
+                        static_cast<int>(std::lround(editorCamera3D_.position.z)),
+                        editorCamera3D_.angle,
+                        doc_.World().sectors.size(), doc_.World().walls.size(), doc_.World().sprites.size(),
+                        editorCamera3D_.nearClipPlane, editorCamera3D_.farClipPlane);
+                    DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
+                        origin.y + size.y - ImGui::GetTextLineHeight() - 6.0f),
+                        Color(210, 215, 225), status);
+                    if (tool_ == Tool::DrawSector)
+                        DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
+                            origin.y + size.y - 2.0f * ImGui::GetTextLineHeight() - 8.0f),
+                            Color(255, 220, 120), "Sector drawing is available in 2D mode");
+                } else
+                {
+                    const ImVec2 mouse = ImGui::GetIO().MousePos;
+                    const double mx = ToMapX(mouse.x, origin.x, size.x);
+                    const double my = ToMapY(mouse.y, origin.y, size.y);
+                    std::snprintf(status, sizeof status,
+                        "2D  x %d  y %d  zoom %.3f  sectors %zu  walls %zu  sprites %zu",
+                        static_cast<int>(std::lround(mx)), static_cast<int>(std::lround(my)), zoom_,
+                        doc_.World().sectors.size(), doc_.World().walls.size(), doc_.World().sprites.size());
+                    DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
+                        origin.y + size.y - ImGui::GetTextLineHeight() - 6.0f),
+                        Color(200, 200, 200), status);
+                    if (tool_ == Tool::DrawSector)
+                        DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
+                            origin.y + size.y - 2.0f * ImGui::GetTextLineHeight() - 8.0f),
+                            Color(255, 220, 120),
+                            "Click to add points, click the first point or press Enter to close, Esc/right-click to cancel");
+                }
+                ImGui::EndTabItem();
+            }
+            const ImGuiTabItemFlags gameTabFlags = selectGameTab_
+                ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+            if (ImGui::BeginTabItem("Game", nullptr, gameTabFlags))
             {
-                const double tanVertical =
-                    std::tan(editorCamera3D_.fieldOfView * 3.14159265358979323846 / 360.0) / aspect;
-                const double pitch = -25.0 * 3.14159265358979323846 / 180.0;
-                editorCamera3D_.horizon = std::clamp(static_cast<std::int32_t>(std::lround(
-                    50.0 * (1.0 + std::tan(pitch) / tanVertical))), 0, 200);
-                threeDViewAspect_ = aspect;
+                selectGameTab_ = false;
+                DrawGameViewport();
+                ImGui::EndTabItem();
             }
-            DrawThreeDGrid(drawList, origin, size);
-            HandleThreeDViewportInput(origin, size, hovered);
-        } else
-        {
-            HandleViewportInput(origin, size, hovered);
-            DrawGridAndGeometry(drawList, origin, size);
-        }
-        drawList->PopClipRect();
-
-        char status[360];
-        if (threeDMode_)
-        {
-            std::snprintf(status, sizeof status,
-                "3D  x %d  y %d  z %d  angle %d  | sectors %zu walls %zu sprites %zu  | clip %.3f..%.1f",
-                static_cast<int>(std::lround(editorCamera3D_.position.x)),
-                static_cast<int>(std::lround(editorCamera3D_.position.y)),
-                static_cast<int>(std::lround(editorCamera3D_.position.z)),
-                editorCamera3D_.angle,
-                doc_.World().sectors.size(), doc_.World().walls.size(), doc_.World().sprites.size(),
-                editorCamera3D_.nearClipPlane, editorCamera3D_.farClipPlane);
-            drawList->AddText(ImVec2(origin.x + 8.0f,
-                origin.y + size.y - ImGui::GetTextLineHeight() - 6.0f),
-                Color(210, 215, 225), status);
-            if (tool_ == Tool::DrawSector)
-                drawList->AddText(ImVec2(origin.x + 8.0f,
-                    origin.y + size.y - 2.0f * ImGui::GetTextLineHeight() - 8.0f),
-                    Color(255, 220, 120), "Sector drawing is available in 2D mode");
-        } else
-        {
-            const ImVec2 mouse = ImGui::GetIO().MousePos;
-            const double mx = ToMapX(mouse.x, origin.x, size.x);
-            const double my = ToMapY(mouse.y, origin.y, size.y);
-            std::snprintf(status, sizeof status,
-                "2D  x %d  y %d  zoom %.3f  sectors %zu  walls %zu  sprites %zu",
-                static_cast<int>(std::lround(mx)), static_cast<int>(std::lround(my)), zoom_,
-                doc_.World().sectors.size(), doc_.World().walls.size(), doc_.World().sprites.size());
-            drawList->AddText(ImVec2(origin.x + 8.0f,
-                origin.y + size.y - ImGui::GetTextLineHeight() - 6.0f),
-                Color(200, 200, 200), status);
-            if (tool_ == Tool::DrawSector)
-                drawList->AddText(ImVec2(origin.x + 8.0f,
-                    origin.y + size.y - 2.0f * ImGui::GetTextLineHeight() - 8.0f),
-                    Color(255, 220, 120),
-                    "Click to add points, click the first point or press Enter to close, Esc/right-click to cancel");
+            ImGui::EndTabBar();
         }
     }
     ImGui::End();
 }
-
 void EditorUi::FinishSectorDraft()
 {
     if (draft_.size() < 3)
@@ -863,6 +1008,8 @@ void EditorUi::DrawInspector()
             currentTile_ = std::clamp(currentTile_, 0, static_cast<int>(BuildMaxTiles) - 1);
             ImGui::SliderInt("Start angle", &playerAngle_, 0, 2047);
         }
+        if (ImGui::CollapsingHeader("Tile Inspector", ImGuiTreeNodeFlags_DefaultOpen))
+            ImGui::Checkbox("Show empty tiles", &showEmptyTiles_);
         if (sel.sector >= 0 && static_cast<std::size_t>(sel.sector) < doc_.World().sectors.size())
             if (ImGui::CollapsingHeader("Sector", ImGuiTreeNodeFlags_DefaultOpen)) SectorInspector();
         if (sel.wall >= 0 && static_cast<std::size_t>(sel.wall) < doc_.World().walls.size())
@@ -878,6 +1025,10 @@ void EditorUi::SectorInspector()
 {
     BuildSector &s = doc_.World().sectors[static_cast<std::size_t>(doc_.Selection().sector)];
     ImGui::Text("Sector %d, %u walls", doc_.Selection().sector, s.wallCount);
+    if (doc_.Selection().surface == EditorSelection::Surface::Floor)
+        ImGui::Text("Selected face: Floor");
+    else if (doc_.Selection().surface == EditorSelection::Surface::Ceiling)
+        ImGui::Text("Selected face: Ceiling");
 
     const auto intField = [this](const char *label, auto &field, int minimum, int maximum)
     {
@@ -1137,15 +1288,34 @@ void EditorUi::DrawTileBrowser()
     {
         const BuildWorld &world = doc_.World();
         std::vector<std::size_t> valid;
-        for (std::size_t i = 0; i < world.tiles.size(); ++i)
-            if (world.tiles[i].width > 0 && world.tiles[i].height > 0) valid.push_back(i);
+        std::size_t drawableTiles = 0;
+        std::size_t emptyFrames = 0;
+        const std::size_t tileCount = std::max(world.tiles.size(), world.artTiles.size());
+        for (std::size_t i = 0; i < tileCount; ++i)
+        {
+            const bool archiveEntry = i < world.artTiles.size() && world.artTiles[i].valid;
+            const bool drawable = i < world.tiles.size() &&
+                world.tiles[i].width > 0 && world.tiles[i].height > 0 &&
+                world.tiles[i].pixels.size() >=
+                    static_cast<std::size_t>(world.tiles[i].width) * world.tiles[i].height;
+            if (!archiveEntry && !drawable) continue;
+            if (drawable) ++drawableTiles;
+            else ++emptyFrames;
+            if (!showEmptyTiles_ && !drawable) continue;
+            valid.push_back(i);
+        }
 
         if (valid.empty())
         {
-            ImGui::TextWrapped("No tiles are loaded. Use File > Game folder..., or start the editor with --game <directory> pointing at a folder with tiles000.art or a GRP.");
+            ImGui::TextWrapped(showEmptyTiles_
+                ? "No tiles are loaded. Use File > Game folder..., or start the editor with --game <directory> pointing at a game project folder."
+                : "No drawable tiles are available. Enable Show empty tiles in the Inspector to browse empty ART frames.");
         } else
         {
-            ImGui::Text("%zu tiles, current %d", valid.size(), currentTile_);
+            ImGui::Text("%zu drawable tiles, %zu empty frames, %zu shown, current %d",
+                drawableTiles, emptyFrames, valid.size(), currentTile_);
+            if (!showEmptyTiles_)
+                ImGui::TextDisabled("Empty frames are hidden; tile numbers are unchanged");
             ImGui::SetNextItemWidth(100.0f);
             ImGui::InputInt("Go to tile", &tileFilter_, 0, 0);
             ImGui::SameLine();
@@ -1171,18 +1341,34 @@ void EditorUi::DrawTileBrowser()
             for (std::size_t n = static_cast<std::size_t>(tilePage_); n < end; ++n)
             {
                 const std::size_t tile = valid[n];
-                const BuildTile &sourceTile = world.tiles[tile];
+                const BuildTile *sourceTile = tile < world.tiles.size() ? &world.tiles[tile] : nullptr;
+                const bool drawable = sourceTile && sourceTile->width > 0 &&
+                    sourceTile->height > 0 && sourceTile->pixels.size() >=
+                    static_cast<std::size_t>(sourceTile->width) * sourceTile->height;
+                const BuildArtTileInfo *archiveInfo = tile < world.artTiles.size()
+                    ? &world.artTiles[tile] : nullptr;
                 ImGui::PushID(static_cast<int>(tile));
-                const float scale = std::min(static_cast<float>(TileThumbnailSize) / static_cast<float>(sourceTile.width),
-                                             static_cast<float>(TileThumbnailSize) / static_cast<float>(sourceTile.height));
+                const float scale = drawable
+                    ? std::min(static_cast<float>(TileThumbnailSize) / static_cast<float>(sourceTile->width),
+                               static_cast<float>(TileThumbnailSize) / static_cast<float>(sourceTile->height))
+                    : 1.0f;
                 const ImVec2 imageSize(
-                    std::max(1.0f, static_cast<float>(sourceTile.width) * std::min(scale, 1.0f)),
-                    std::max(1.0f, static_cast<float>(sourceTile.height) * std::min(scale, 1.0f)));
+                    drawable ? std::max(1.0f, static_cast<float>(sourceTile->width) * std::min(scale, 1.0f))
+                             : static_cast<float>(TileThumbnailSize),
+                    drawable ? std::max(1.0f, static_cast<float>(sourceTile->height) * std::min(scale, 1.0f))
+                             : static_cast<float>(TileThumbnailSize));
                 const ImVec2 padding = ImGui::GetStyle().FramePadding;
                 const ImVec2 itemSize(imageSize.x + padding.x * 2.0f,
                                       imageSize.y + padding.y * 2.0f);
                 const ImVec2 itemPosition = ImGui::GetCursorScreenPos();
                 const bool clicked = ImGui::InvisibleButton("tile", itemSize);
+                if (drawable && ImGui::BeginDragDropSource())
+                {
+                    const int payload = static_cast<int>(tile);
+                    ImGui::SetDragDropPayload("BUILD_EDITOR_TILE", &payload, sizeof(payload));
+                    ImGui::Text("Tile %zu", tile);
+                    ImGui::EndDragDropSource();
+                }
                 const ImVec2 imageMin(itemPosition.x + padding.x,
                                        itemPosition.y + padding.y);
                 const ImVec2 imageMax(imageMin.x + imageSize.x,
@@ -1192,21 +1378,364 @@ void EditorUi::DrawTileBrowser()
                     ImGui::GetWindowDrawList()->AddImage(
                         ImTextureRef(static_cast<ImTextureID>(handle)), imageMin, imageMax);
                 else
-                    ImGui::GetWindowDrawList()->AddText(
-                        ImVec2(imageMin.x + 4.0f, imageMin.y + 4.0f),
-                        ImGui::GetColorU32(ImGuiCol_Text), "?");
+                {
+                    ImDrawList *drawList = ImGui::GetWindowDrawList();
+                    drawList->AddRectFilled(imageMin, imageMax, IM_COL32(35, 39, 47, 255));
+                    drawList->AddText(ImVec2(imageMin.x + 8.0f, imageMin.y + 24.0f),
+                        IM_COL32(190, 195, 205, 255), drawable ? "NO PREVIEW" : "EMPTY");
+                }
+                char tileLabel[32];
+                std::snprintf(tileLabel, sizeof tileLabel, "%zu", tile);
+                ImGui::GetWindowDrawList()->AddText(
+                    ImVec2(imageMin.x + 2.0f, imageMax.y - ImGui::GetTextLineHeight()),
+                    IM_COL32(235, 235, 240, 255), tileLabel);
 
                 if (currentTile_ == static_cast<int>(tile))
                     ImGui::GetWindowDrawList()->AddRect(imageMin, imageMax,
                         IM_COL32(245, 205, 92, 255), 0.0f, 0, 2.0f);
                 if (clicked) currentTile_ = static_cast<int>(tile);
                 if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Tile %zu (%ux%u)", tile, sourceTile.width, sourceTile.height);
+                {
+                    if (archiveInfo && archiveInfo->valid)
+                        ImGui::SetTooltip("Tile %zu | ART archive %d | %dx%d | animation 0x%08X%s",
+                            tile, static_cast<int>(archiveInfo->archive),
+                            static_cast<int>(archiveInfo->width), static_cast<int>(archiveInfo->height),
+                            archiveInfo->animation, drawable ? "" : " | empty frame");
+                    else
+                        ImGui::SetTooltip("Tile %zu (%ux%u)%s", tile,
+                            drawable ? sourceTile->width : 0u,
+                            drawable ? sourceTile->height : 0u,
+                            drawable ? "" : " | no pixel data");
+                }
                 ImGui::PopID();
                 if (++column < tileColumns_) ImGui::SameLine();
                 else column = 0;
             }
             ImGui::EndChild();
+        }
+    }
+    ImGui::End();
+}
+
+void EditorUi::DrawGameViewport()
+{
+    gameViewportVisible_ = false;
+    gameViewportHovered_ = false;
+    gameViewportFocused_ = false;
+    gameViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
+
+    ImGui::BeginChild("GameControls", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
+    ImGui::TextUnformatted("Game module");
+    ImGui::SetNextItemWidth(-118.0f);
+    ImGui::InputText("##GameManifest", gameManifestPath_.data(), gameManifestPath_.size());
+    ImGui::SameLine();
+
+    if (!gameActive_)
+    {
+        if (ImGui::Button("Load module")) LoadGameModule();
+    } else
+    {
+        if (ImGui::Button("Stop"))
+        {
+            if (stopGame_) stopGame_();
+            gameActive_ = false;
+            gameStatus_ = "Game module stopped";
+        }
+        const BuildWorld &world = doc_.World();
+        const bool hasStartPosition = !world.sectors.empty() &&
+            world.camera.sector >= 0 &&
+            static_cast<std::size_t>(world.camera.sector) < world.sectors.size();
+        ImGui::SameLine();
+        if (hasStartPosition && ImGui::Button("Play from here") && playFromHere_)
+        {
+            std::string error;
+            if (playFromHere_(&error))
+                gameStatus_ = "Playing the edited map";
+            else
+                gameStatus_ = error.empty() ? "Could not start the edited map" : error;
+        }
+    }
+
+    if (!gameStatus_.empty())
+    {
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", gameStatus_.c_str());
+    }
+    ImGui::Separator();
+    ImGui::EndChild();
+
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    ImVec2 size = ImGui::GetContentRegionAvail();
+    size.x = std::max(size.x, 16.0f);
+    size.y = std::max(size.y, 16.0f);
+    gameViewportBounds_ = { origin.x, origin.y, size.x, size.y };
+    ImGui::Dummy(size);
+    gameViewportHovered_ = ImGui::IsItemHovered();
+    gameViewportFocused_ = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+    gameViewportVisible_ = size.x > 16.0f && size.y > 16.0f;
+
+    if (!gameActive_)
+    {
+        ImGui::GetWindowDrawList()->AddText(
+            ImVec2(origin.x + 18.0f, origin.y + 18.0f),
+            IM_COL32(190, 195, 205, 255),
+            "Load a game.json manifest to start a separate game session");
+    } else if (!doc_.World().sectors.empty() && doc_.World().camera.sector < 0)
+    {
+        ImGui::GetWindowDrawList()->AddText(
+            ImVec2(origin.x + 18.0f, origin.y + 18.0f),
+            IM_COL32(235, 195, 120, 255),
+            "Set a valid player start in the Map tab to enable Play from here");
+    }
+}
+void EditorUi::SetGameCallbacks(GameStartCallback start, GameStopCallback stop,
+                                GamePlayFromHereCallback playFromHere)
+{
+    startGame_ = std::move(start);
+    stopGame_ = std::move(stop);
+    playFromHere_ = std::move(playFromHere);
+}
+
+void EditorUi::SetGameManifestPath(const std::filesystem::path &path)
+{
+    const std::string value = path.u8string();
+    if (gameActive_ && std::string(gameManifestPath_.data()) != value)
+    {
+        if (stopGame_) stopGame_();
+        gameActive_ = false;
+        gameStatus_ = "Game module stopped";
+    }
+
+    gameManifestPath_.fill('\0');
+    const std::size_t count = std::min(value.size(), gameManifestPath_.size() - 1);
+    std::copy_n(value.data(), count, gameManifestPath_.data());
+    if (!path.empty()) selectGameTab_ = true;
+}
+
+bool EditorUi::LoadGameModule()
+{
+    if (gameActive_) return true;
+    const std::filesystem::path manifestPath =
+        std::filesystem::u8path(gameManifestPath_.data());
+    if (manifestPath.empty() || !startGame_)
+    {
+        gameStatus_ = "Choose a game.json manifest first";
+        return false;
+    }
+
+    std::string error;
+    if (!startGame_(manifestPath, &error))
+    {
+        gameStatus_ = error.empty() ? "Could not load the game module" : error;
+        return false;
+    }
+
+    gameActive_ = true;
+    gameStatus_ = "Game module loaded";
+    selectGameTab_ = true;
+    return true;
+}
+
+std::string EditorUi::GetGameManifestPath() const
+{
+    return std::string(gameManifestPath_.data());
+}
+
+void EditorUi::LoadSettings(const std::string &settings)
+{
+    const std::string key = "showEmptyTiles=";
+    const std::size_t position = settings.find(key);
+    if (position == std::string::npos || position + key.size() >= settings.size()) return;
+    showEmptyTiles_ = settings[position + key.size()] != '0';
+}
+
+std::string EditorUi::SaveSettings() const
+{
+    return std::string("showEmptyTiles=") + (showEmptyTiles_ ? "1\n" : "0\n");
+}
+
+void EditorUi::SetGameState(bool active, const std::string &status)
+{
+    gameActive_ = active;
+    gameStatus_ = status;
+}
+
+void EditorUi::DrawActorsWindow()
+{
+    ImGui::SetNextWindowSize(ImVec2(760.0f, 470.0f), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("View actors", &showActorsWindow_))
+    {
+        if (ImGui::BeginTabBar("ViewActorsTabs"))
+        {
+            if (ImGui::BeginTabItem("Placed sprites"))
+            {
+                const auto &sprites = doc_.World().sprites;
+                if (selectedActorSprite_ >= static_cast<std::int32_t>(sprites.size()))
+                    selectedActorSprite_ = sprites.empty() ? -1 : 0;
+
+                ImGui::BeginChild("ActorList", ImVec2(270.0f, 0.0f), ImGuiChildFlags_Borders);
+                ImGui::Text("%zu placed sprites", sprites.size());
+                ImGui::Separator();
+                for (std::size_t index = 0; index < sprites.size(); ++index)
+                {
+                    const BuildSprite &sprite = sprites[index];
+                    char label[128];
+                    if (sprite.voxelAsset >= 0)
+                        std::snprintf(label, sizeof label, "Sprite %zu  |  Voxel %d", index, sprite.voxelAsset);
+                    else
+                        std::snprintf(label, sizeof label, "Sprite %zu  |  Tile %d", index, sprite.texture);
+                    if (ImGui::Selectable(label, selectedActorSprite_ == static_cast<std::int32_t>(index)))
+                        selectedActorSprite_ = static_cast<std::int32_t>(index);
+                }
+                ImGui::EndChild();
+                ImGui::SameLine();
+                ImGui::BeginChild("ActorPreview", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders);
+                if (selectedActorSprite_ >= 0 &&
+                    static_cast<std::size_t>(selectedActorSprite_) < sprites.size())
+                {
+                    const BuildSprite &sprite = sprites[static_cast<std::size_t>(selectedActorSprite_)];
+                    ImGui::Text("Sprite %d", selectedActorSprite_);
+                    ImGui::Separator();
+                    if (sprite.texture >= 0)
+                    {
+                        const std::size_t tile = static_cast<std::size_t>(sprite.texture);
+                        const std::uint64_t handle = ThumbnailFor(tile);
+                        if (tile < doc_.World().tiles.size())
+                        {
+                            const BuildTile &source = doc_.World().tiles[tile];
+                            if (source.width > 0 && source.height > 0)
+                            {
+                                const float scale = std::min(
+                                    320.0f / static_cast<float>(source.width),
+                                    240.0f / static_cast<float>(source.height));
+                                const ImVec2 previewSize(source.width * scale, source.height * scale);
+                                if (handle != 0)
+                                    ImGui::Image(ImTextureRef(static_cast<ImTextureID>(handle)), previewSize);
+                                else
+                                    ImGui::TextDisabled("Tile pixels are unavailable");
+                            } else
+                                ImGui::TextDisabled("The assigned ART tile is an empty frame");
+                        }
+                        ImGui::Text("Tile: %d", sprite.texture);
+                    } else if (sprite.voxelAsset >= 0)
+                    {
+                        ImGui::Text("Voxel asset: %d", sprite.voxelAsset);
+                    } else
+                    {
+                        ImGui::TextDisabled("No tile is assigned to this sprite");
+                    }
+                    ImGui::Separator();
+                    ImGui::Text("Sector: %d", sprite.sector);
+                    ImGui::Text("Position: %.0f, %.0f, %.0f",
+                        sprite.position.x, sprite.position.y, sprite.position.z);
+                    ImGui::Text("Angle: %d", sprite.angle & 2047);
+                    ImGui::Text("Repeats: %u x %u", sprite.xRepeat, sprite.yRepeat);
+                } else
+                {
+                    ImGui::TextDisabled("Select a placed sprite to preview its tile");
+                }
+                ImGui::EndChild();
+                ImGui::EndTabItem();
+            }
+
+            if (ImGui::BeginTabItem("ART archive"))
+            {
+                const BuildWorld &world = doc_.World();
+                std::vector<std::size_t> entries;
+                const std::size_t tileCount = std::max(world.tiles.size(), world.artTiles.size());
+                entries.reserve(tileCount);
+                for (std::size_t tile = 0; tile < tileCount; ++tile)
+                {
+                    const bool hasArchiveEntry = tile < world.artTiles.size() &&
+                        world.artTiles[tile].valid;
+                    const bool hasPixels = tile < world.tiles.size() &&
+                        world.tiles[tile].width > 0 && world.tiles[tile].height > 0 &&
+                        world.tiles[tile].pixels.size() >=
+                            static_cast<std::size_t>(world.tiles[tile].width) * world.tiles[tile].height;
+                    if (hasArchiveEntry || hasPixels)
+                        entries.push_back(tile);
+                }
+
+                std::size_t drawableCount = 0;
+                for (const std::size_t tile : entries)
+                    if (tile < world.tiles.size() && world.tiles[tile].width > 0 &&
+                        world.tiles[tile].height > 0)
+                        ++drawableCount;
+
+                ImGui::Text("%zu ART entries, %zu with pixels, %zu empty frames",
+                    entries.size(), drawableCount, entries.size() - drawableCount);
+                ImGui::SetNextItemWidth(110.0f);
+                ImGui::InputInt("Find tile", &tileFilter_, 0, 0);
+                ImGui::SameLine();
+                if (ImGui::Button("Go##ActorTile"))
+                    currentTile_ = std::clamp(tileFilter_, 0,
+                        static_cast<int>(BuildMaxTiles - 1));
+
+                ImGui::BeginChild("ArtEntryList", ImVec2(270.0f, 0.0f), ImGuiChildFlags_Borders);
+                for (const std::size_t tile : entries)
+                {
+                    ImGui::PushID(static_cast<int>(tile));
+                    const bool selected = currentTile_ == static_cast<int>(tile);
+                    char label[96];
+                    const BuildArtTileInfo *info = tile < world.artTiles.size()
+                        ? &world.artTiles[tile] : nullptr;
+                    const bool drawable = tile < world.tiles.size() &&
+                        world.tiles[tile].width > 0 && world.tiles[tile].height > 0;
+                    if (info && info->valid)
+                        std::snprintf(label, sizeof label, "%zu  |  ART %u%s",
+                            tile, static_cast<unsigned int>(info->archive),
+                            drawable ? "" : "  (empty)");
+                    else
+                        std::snprintf(label, sizeof label, "%zu%s", tile,
+                            drawable ? "" : "  (empty)");
+                    if (ImGui::Selectable(label, selected))
+                        currentTile_ = static_cast<int>(tile);
+                    ImGui::PopID();
+                }
+                ImGui::EndChild();
+                ImGui::SameLine();
+                ImGui::BeginChild("ArtEntryPreview", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders);
+
+                if (currentTile_ >= 0 && static_cast<std::size_t>(currentTile_) < tileCount)
+                {
+                    const std::size_t tile = static_cast<std::size_t>(currentTile_);
+                    const BuildTile *source = tile < world.tiles.size() ? &world.tiles[tile] : nullptr;
+                    const BuildArtTileInfo *info = tile < world.artTiles.size()
+                        ? &world.artTiles[tile] : nullptr;
+                    ImGui::Text("ART tile %d", currentTile_);
+                    if (info && info->valid)
+                    {
+                        ImGui::Text("Archive: %u", static_cast<unsigned int>(info->archive));
+                        ImGui::Text("Dimensions: %u x %u",
+                            static_cast<unsigned int>(info->width),
+                            static_cast<unsigned int>(info->height));
+                        ImGui::Text("Animation: 0x%08X", info->animation);
+                        ImGui::Text("Animation frames: %u", info->animation & 63u);
+                    }
+                    ImGui::Separator();
+                    const std::uint64_t handle = ThumbnailFor(tile);
+                    if (source && source->width > 0 && source->height > 0)
+                    {
+                        const float scale = std::min(
+                            360.0f / static_cast<float>(source->width),
+                            280.0f / static_cast<float>(source->height));
+                        const ImVec2 previewSize(source->width * scale, source->height * scale);
+                        if (handle != 0)
+                            ImGui::Image(ImTextureRef(static_cast<ImTextureID>(handle)), previewSize);
+                        else
+                            ImGui::TextDisabled("Tile pixels are unavailable");
+                    } else
+                    {
+                        ImGui::TextDisabled("This ART entry has no pixel frame to display");
+                    }
+                } else
+                {
+                    ImGui::TextDisabled("Select an ART entry to inspect its archive metadata");
+                }
+                ImGui::EndChild();
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
         }
     }
     ImGui::End();

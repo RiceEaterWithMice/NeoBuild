@@ -153,18 +153,20 @@ const BuildCamera &BuildViewSystem::GetCamera() const noexcept
 
 bool BuildViewSystem::RenderFrame()
 {
-    return RenderFrameInternal(false);
+    return RenderFrameInternal(false, true);
 }
 
-bool BuildViewSystem::RenderEditorFrame()
+bool BuildViewSystem::RenderEditorFrame(bool simulateWorld)
 {
-    return RenderFrameInternal(true);
+    return RenderFrameInternal(true, simulateWorld);
 }
 
-bool BuildViewSystem::RenderFrameInternal(bool editorView)
+bool BuildViewSystem::RenderFrameInternal(bool editorView, bool simulateWorld)
 {
-    if (!imports_ || !imports_->world || !imports_->renderer) return false;
+    if (!imports_ || !imports_->world) return false;
     BuildWorld &world = *imports_->world;
+    if (editorView && simulateWorld) ++world.animationClock;
+    if (!imports_->renderer) return false;
 
     // The renderer reads world.camera, so swap the override in for the frame and restore after.
     struct CameraOverride
@@ -194,12 +196,13 @@ bool BuildViewSystem::RenderFrameInternal(bool editorView)
         rendered = imports_->renderer->RenderWorld(world);
     }
     const bool overlays = rendered && imports_->renderer->RenderOverlays(world, overlayCommands_);
-    const bool debugOverlay = overlays && (!imports_->debugOverlay || imports_->debugOverlay->RenderFrame());
+    const bool debugOverlay = overlays && (!imports_->debugOverlay ||
+        imports_->debugOverlay->IsHostFrameOwner() || imports_->debugOverlay->RenderFrame());
     const bool ended = imports_->renderer->EndFrame();
     overlayCommands_.clear();
     if (!rendered || !overlays || !debugOverlay || !ended) return false;
     ++world.frameNumber;
-    ++world.animationClock;
+    if (!editorView) ++world.animationClock;
     if (imports_->timer) imports_->timer->Pump();
     return true;
 }

@@ -51,27 +51,28 @@ void EditorUi::DrawConsole()
     {
         consoleLogRevision_ = console_->GetLogRevision();
         consoleLogCache_ = console_->GetLogEntries();
+        std::string text;
+        for (const BuildConsoleEntry &entry : consoleLogCache_)
+        {
+            text += entry.text;
+            text.push_back('\n');
+        }
+        consoleTextBuffer_.assign(text.begin(), text.end());
+        consoleTextBuffer_.push_back('\0');
     }
+    if (consoleTextBuffer_.empty()) consoleTextBuffer_.push_back('\0');
 
-    ImGui::BeginChild("ConsoleOutput", ImVec2(0.0f, -ImGui::GetFrameHeightWithSpacing() - 6.0f),
-        ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
-    const bool wasAtBottom =
-        ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f;
-    for (const BuildConsoleEntry &entry : consoleLogCache_)
-    {
-        ImVec4 color(0.86f, 0.86f, 0.88f, 1.0f);
-        if (entry.severity == BuildConsoleSeverity::Warning)
-            color = ImVec4(1.0f, 0.82f, 0.32f, 1.0f);
-        else if (entry.severity == BuildConsoleSeverity::Error)
-            color = ImVec4(1.0f, 0.38f, 0.38f, 1.0f);
-        else if (entry.severity == BuildConsoleSeverity::Command)
-            color = ImVec4(0.52f, 0.82f, 1.0f, 1.0f);
-        ImGui::TextColored(color, "%s", entry.text.c_str());
-    }
-    if (consoleScrollToBottom_ || wasAtBottom)
-        ImGui::SetScrollHereY(1.0f);
-    consoleScrollToBottom_ = false;
-    ImGui::EndChild();
+    if (ImGui::Button("Copy all"))
+        ImGui::SetClipboardText(consoleTextBuffer_.data());
+    ImGui::SameLine();
+    ImGui::TextDisabled("Select text or press Ctrl+A, Ctrl+C");
+
+    ImGui::SetNextItemWidth(-1.0f);
+    const float logHeight = std::max(48.0f, ImGui::GetContentRegionAvail().y -
+        ImGui::GetFrameHeightWithSpacing() - 6.0f);
+    ImGui::InputTextMultiline("##ConsoleOutput", consoleTextBuffer_.data(),
+        consoleTextBuffer_.size(), ImVec2(0.0f, logHeight),
+        ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
 
     if (focusConsoleInput_)
     {

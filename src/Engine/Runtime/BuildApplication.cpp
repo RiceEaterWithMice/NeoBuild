@@ -1,7 +1,6 @@
 #include "BuildApplication.h"
 #include "../Systems/BuildConsole.h"
 #include "../Systems/BuildDebugOverlay.h"
-#include "../Systems/BuildAnmPlayer.h"
 #include "../Platform/BuildPlatform.h"
 
 #include <algorithm>
@@ -141,7 +140,7 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
         });
         console->RegisterCommand("version", "Show the engine version", [console](const BuildConsole::Arguments &)
         {
-            console->AddLog("NeoBuild BuildEngine - Engine API 5, Game SDK API 7");
+            console->AddLog("NeoBuild BuildEngine - Engine API 6, Game SDK API 9");
         });
         console->RegisterCommand("platform", "Show the target operating system and CPU architecture", [console](const BuildConsole::Arguments &)
         {
@@ -173,17 +172,15 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
         console->AddLog("BuildEngine console ready. Press ~ to open it or type 'help'.");
     }
 
-    if (!gameModule_.Load(modulePath, engine_.GetImports(), error))
+    if (!gameSession_.Initialize(engine_, modulePath, contentDirectory, error))
     {
         engine_.Shutdown();
         return false;
     }
 
-    if (gameModule_.GetGame() && exports.world)
-        gameModule_.GetGame()->OnResize(exports.world->viewport.width, exports.world->viewport.height);
-    if (gameModule_.GetName())
-        std::cout << "Loaded game module: " << gameModule_.GetName()
-                  << " " << (gameModule_.GetVersion() ? gameModule_.GetVersion() : "") << '\n';
+    if (gameSession_.GetName())
+        std::cout << "Loaded game module: " << gameSession_.GetName()
+                  << " " << (gameSession_.GetVersion() ? gameSession_.GetVersion() : "") << '\n';
 
     initialized_ = true;
     quitRequested_ = false;
@@ -193,16 +190,11 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
 int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::string *error)
 {
     const BuildEngineImports &engineImports = engine_.GetImports();
-    const BuildGameImports &imports = gameModule_.GetImports();
+    const BuildGameImports &imports = gameSession_.GetImports();
     BuildPlatform &platform = *engineImports.platform;
-    BuildGame &game = *gameModule_.GetGame();
     BuildInputSystem *input = imports.input;
-    BuildViewSystem *view = engineImports.view;
-    BuildRenderer *renderer = engineImports.renderer;
     BuildTimer *timer = imports.timer;
-    BuildAudio *audio = imports.audio;
     BuildDebugOverlay *debugOverlay = engineImports.debugOverlay;
-    BuildAnmPlayer *animations = engineImports.animations;
 
     if (platform.IsHeadless() && options.maximumFrames == 0)
     {
@@ -212,14 +204,13 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
 
     std::vector<BuildInputEvent> events;
     events.reserve(64);
-    double accumulator = 0.0;
     std::uint64_t frameCount = 0;
     const double fixedStep = options.fixedUpdateSeconds;
     const double maximumFrameDelta = 0.25;
 
     while (!quitRequested_ && platform.IsRunning())
     {
-        if (input) input->ResetFrameState();
+        gameSession_.BeginInputFrame();
         if (!platform.PollEvents(events)) break;
 
         for (const BuildInputEvent &event : events)
@@ -227,10 +218,10 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
             const bool consoleWasOpen = debugOverlay && debugOverlay->IsConsoleOpen();
             const bool overlayConsumed = debugOverlay && debugOverlay->ProcessEvent(event);
             const bool consoleIsOpen = debugOverlay && debugOverlay->IsConsoleOpen();
-            if (input && consoleWasOpen != consoleIsOpen) input->ClearState();
+            if (consoleWasOpen != consoleIsOpen) gameSession_.ClearInputState();
             if (consoleWasOpen != consoleIsOpen)
                 platform.SetMouseCapture(false);
-            if (input && !overlayConsumed) input->ProcessEvent(event);
+            gameSession_.HandleInput(event, overlayConsumed);
 
             if (event.type == BuildInputEventType::Quit)
             {
@@ -239,75 +230,25 @@ int BuildApplication::RunMainLoop(const BuildApplicationOptions &options, std::s
             }
             // Escape belongs to the active game. The host only quits for a window-close
             // event or an explicit quit request from the game.
-            if (event.type == BuildInputEventType::WindowResized && view &&
+            if (event.type == BuildInputEventType::WindowResized &&
                 event.width > 0 && event.height > 0)
             {
-                view->SetViewport(static_cast<std::uint32_t>(event.width),
-                                  static_cast<std::uint32_t>(event.height));
-                game.OnResize(static_cast<std::uint32_t>(event.width),
-                              static_cast<std::uint32_t>(event.height));
+                gameSession_.SetViewport(0, 0, static_cast<std::uint32_t>(event.width),
+                                         static_cast<std::uint32_t>(event.height));
             }
-            // Window focus events must reach the game even while the console owns input.
-            if (!overlayConsumed || event.type == BuildInputEventType::FocusLost ||
-                event.type == BuildInputEventType::FocusGained)
-                game.HandleInput(event);
         }
+        if (gameSession_.IsQuitRequested()) quitRequested_ = true;
         if (quitRequested_) break;
 
         double deltaSeconds = timer ? timer->GetDeltaSeconds() : fixedStep;
         if (!std::isfinite(deltaSeconds) || deltaSeconds < 0.0) deltaSeconds = 0.0;
         deltaSeconds = std::min(deltaSeconds, maximumFrameDelta);
         const bool consoleOpen = debugOverlay && debugOverlay->IsConsoleOpen();
-        if (debugOverlay) debugOverlay->PrepareFrame(deltaSeconds);
-
-        if (consoleOpen)
-        {
-            // The console takes keyboard and mouse control while it is open.
-            accumulator = 0.0;
-        }
-        else
-        {
-            // Active engine cinematics advance before game code observes their frame/state.
-            if (animations) animations->Update(deltaSeconds);
-            accumulator += deltaSeconds;
-
-            std::uint32_t fixedSteps = 0;
-            while (accumulator >= fixedStep && fixedSteps < options.maximumCatchUpSteps)
-            {
-                game.FixedUpdate(fixedStep);
-                accumulator -= fixedStep;
-                ++fixedSteps;
-            }
-            if (fixedSteps == options.maximumCatchUpSteps && accumulator >= fixedStep)
-                accumulator = std::fmod(accumulator, fixedStep);
-
-            game.Update(deltaSeconds);
-        }
-        if (audio) audio->Update();
-
-        BuildGameFrameContext frame;
-        frame.engine = &imports;
-        frame.deltaSeconds = deltaSeconds;
-        frame.fixedDeltaSeconds = fixedStep;
-        frame.interpolation = accumulator / fixedStep;
-        frame.frameNumber = frameCount;
-        frame.quitRequested = &quitRequested_;
-        game.Render(frame);
-        if (animations && animations->IsPlaying()) animations->Render();
-
-        if (renderer && view)
-        {
-            if (!view->RenderFrame())
-            {
-                if (error) *error = "Renderer failed while drawing frame " + std::to_string(frameCount);
-                return 2;
-            }
-        } else
-        {
-            if (view) view->ClearOverlay();
-            if (timer) timer->Pump();
-            if (imports.world) ++imports.world->frameNumber;
-        }
+        gameSession_.Update(deltaSeconds, fixedStep, options.maximumCatchUpSteps,
+                            frameCount, consoleOpen);
+        if (!gameSession_.Render(deltaSeconds, fixedStep, frameCount, error))
+            return 2;
+        if (gameSession_.IsQuitRequested()) quitRequested_ = true;
 
         if (!platform.Present())
         {
@@ -340,12 +281,13 @@ bool BuildApplication::Run(const BuildApplicationOptions &options, std::string *
 void BuildApplication::RequestQuit() noexcept
 {
     quitRequested_ = true;
+    gameSession_.RequestQuit();
     if (engine_.GetExports().platform) engine_.GetExports().platform->RequestQuit();
 }
 
 void BuildApplication::Shutdown() noexcept
 {
-    if (!initialized_ && !gameModule_.IsLoaded())
+    if (!initialized_ && !gameSession_.IsActive())
     {
         // The platform window may have been created before engine initialization.
         if (engine_.GetExports().platform)
@@ -354,7 +296,7 @@ void BuildApplication::Shutdown() noexcept
     }
 
     // Keep the graphics context alive while the game and renderer release resources.
-    gameModule_.Unload();
+    gameSession_.Shutdown();
     engine_.Shutdown();
     initialized_ = false;
     quitRequested_ = false;
@@ -362,4 +304,4 @@ void BuildApplication::Shutdown() noexcept
 
 BuildEngine &BuildApplication::GetEngine() noexcept { return engine_; }
 const BuildEngine &BuildApplication::GetEngine() const noexcept { return engine_; }
-BuildGame *BuildApplication::GetGame() noexcept { return gameModule_.GetGame(); }
+BuildGame *BuildApplication::GetGame() noexcept { return gameSession_.GetGame(); }

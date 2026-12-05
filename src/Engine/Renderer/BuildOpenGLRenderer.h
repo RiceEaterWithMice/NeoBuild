@@ -8,6 +8,7 @@
 #include <array>
 #include <memory>
 #include <unordered_map>
+#include <string>
 #include <vector>
 
 struct BuildMirrorSurface;

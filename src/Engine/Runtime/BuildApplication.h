@@ -1,6 +1,6 @@
 #pragma once
 
-#include "BuildGameModule.h"
+#include "BuildGameSession.h"
 #include "BuildGameManifest.h"
 #include "../Core/BuildEngine.h"
 #include "../Platform/BuildPlatform.h"
@@ -45,7 +45,7 @@ private:
     void Shutdown() noexcept;
 
     BuildEngine engine_;
-    BuildGameModule gameModule_;
+    BuildGameSession gameSession_;
     bool initialized_ = false;
     bool quitRequested_ = false;
 };

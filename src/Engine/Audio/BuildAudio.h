@@ -79,6 +79,9 @@ public:
     BuildVoiceHandle Play(BuildSoundId id, const BuildVoiceParams &params = {});
     bool Stop(BuildVoiceHandle handle);
     void StopAll();
+    void Pause();
+    void Resume();
+    bool IsPaused() const;
     bool IsActive(BuildVoiceHandle handle) const;
     std::uint32_t GetActiveVoiceCount() const;
     // A limit of zero disables playback. Lowering the limit fades out the
@@ -156,6 +159,7 @@ private:
     std::string deviceError_;
     std::uint32_t mixRate_ = 44100;
     bool deviceOpen_ = false;
+    bool paused_ = false;
 
     mutable std::mutex mutex_;
     std::vector<std::shared_ptr<const BuildSound>> sounds_;

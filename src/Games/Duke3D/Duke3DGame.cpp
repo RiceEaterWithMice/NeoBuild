@@ -971,6 +971,17 @@ bool Duke3DGame::StartMap(const std::string &mapName)
     return true;
 }
 
+bool Duke3DGame::StartEditorMap(std::string_view mapPath)
+{
+    if (!imports_ || !initialized_ || mapPath.empty()) return false;
+    if (!StartMap(std::string(mapPath))) return false;
+
+    menu_.Close();
+    menuMessage_.clear();
+    if (imports_->view) imports_->view->SetMouseCapture(true);
+    return true;
+}
+
 void Duke3DGame::QueueMapStart(const std::string &mapName,
                               bool resetGameFlow, bool completeRespawn)
 {

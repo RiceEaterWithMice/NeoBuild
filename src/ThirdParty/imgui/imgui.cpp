@@ -3979,6 +3979,7 @@ const char* ImGui::GetStyleColorName(ImGuiCol idx)
     case ImGuiCol_Text: return "Text";
     case ImGuiCol_TextDisabled: return "TextDisabled";
     case ImGuiCol_WindowBg: return "WindowBg";
+    case ImGuiCol_WindowBorderSelected: return "WindowBorderSelected";
     case ImGuiCol_ChildBg: return "ChildBg";
     case ImGuiCol_PopupBg: return "PopupBg";
     case ImGuiCol_Border: return "Border";
@@ -7867,6 +7868,25 @@ void ImGui::RenderWindowDecorations(ImGuiWindow* window, const ImRect& title_bar
         // Borders (for dock node host they will be rendered over after the tab bar)
         if (handle_borders_and_resize_grips && !window->DockNodeAsHost)
             RenderWindowOuterBorders(window);
+        if (window->WindowBorderSize > 0.0f)
+        {
+            bool selected = false;
+            if (!(flags & (ImGuiWindowFlags_ChildMenu | ImGuiWindowFlags_Popup)))
+            {
+                selected = !(flags & (ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_MenuBar)) &&
+                    g.WindowsFocusOrder.Size > 0 && g.WindowsFocusOrder.back() == window;
+            }
+            else
+            {
+                selected = g.OpenPopupStack.Size > 0 && g.WindowsFocusOrder.Size > 0 &&
+                    g.OpenPopupStack.back().Window == window &&
+                    g.WindowsFocusOrder.back() == window->RootWindow;
+            }
+            selected = selected && (!window->DockIsActive || window->DockNode->IsFocused);
+            if (selected)
+                window->DrawList->AddRect(window->Pos, window->Pos + window->Size,
+                    GetColorU32(ImGuiCol_WindowBorderSelected), window_rounding, window->WindowBorderSize);
+        }
     }
     window->DC.NavLayerCurrent = ImGuiNavLayer_Main;
 }

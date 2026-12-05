@@ -1,5 +1,7 @@
 #include "EditorDocument.h"
 #include "EditorUi.h"
+#include "../Engine/Assets/BuildArtManager.h"
+#include "../Engine/Geometry/BuildGeometry.h"
 
 #include <imgui.h>
 #include <imgui_impl_null.h>
@@ -349,7 +351,7 @@ static void TestWholeMapVisibility()
     }
 }
 
-static void TestUiSmoke()
+static void TestUiSmoke(const fs::path &temporary)
 {
     BuildEngine engine;
     assert(engine.ConfigureRenderer(nullptr));
@@ -368,8 +370,21 @@ static void TestUiSmoke()
     ImGui_ImplNull_Init();
     {
         EditorUi ui(doc);
+        ui.LoadSettings("showEmptyTiles=0\n");
+        assert(ui.SaveSettings() == "showEmptyTiles=0\n");
+        ui.LoadSettings("showEmptyTiles=1\n");
         assert((ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_DockingEnable) != 0);
         ui.SetConsole(engine.GetExports().console);
+        const fs::path recentItemsFile = temporary / "build_editor_recent" / "recent_maps.txt";
+        ui.SetRecentItemsFile(recentItemsFile);
+        ui.RememberRecentItem(temporary / "first.map");
+        ui.RememberRecentItem(temporary / "second.map");
+        {
+            std::ifstream recentItems(recentItemsFile);
+            std::string firstRecentItem;
+            assert(std::getline(recentItems, firstRecentItem));
+            assert(fs::u8path(firstRecentItem) == fs::absolute(temporary / "second.map").lexically_normal());
+        }
         int uploads = 0;
         int releases = 0;
         ui.SetTextureCallbacks(
@@ -393,6 +408,7 @@ static void TestUiSmoke()
         assert(ui.IsThreeDMode());
         assert(ui.GetThreeDCamera().sector == -1);
         assert(ui.GetThreeDCamera().position.z < doc.World().sectors[0].ceilingZ - 10000.0);
+        assert(ui.GetThreeDCamera().position.z > doc.World().sectors[0].ceilingZ - 30000.0);
         assert(engine.GetExports().console->ExecuteLine("map_check"));
         doc.Selection().sector = 0;
         doc.Selection().wall = 0;
@@ -404,19 +420,54 @@ static void TestUiSmoke()
         tile.width = 4;
         tile.height = 3;
         tile.pixels.assign(12, 7);
-        doc.World().tiles.resize(3);
-        doc.World().tiles[2] = tile;
+        doc.World().tiles.resize(2);
+        doc.World().tiles[0].animation = 65u;
+        doc.World().tiles[1] = tile;
+        BuildArtManager *art = engine.GetExports().art;
+        assert(art != nullptr);
+        assert(art->GetAnimatedTile(0, 0) == 0);
+        assert(art->GetAnimatedTile(0, 1) == 1);
+
+        const std::uint64_t animationClock = doc.World().animationClock;
+        assert(!engine.GetExports().view->RenderEditorFrame(false));
+        assert(doc.World().animationClock == animationClock);
+        assert(!engine.GetExports().view->RenderEditorFrame(true));
+        assert(doc.World().animationClock == animationClock + 1u);
 
         const EditorUi::Tool tools[] = {EditorUi::Tool::Select, EditorUi::Tool::DrawSector, EditorUi::Tool::AddSprite, EditorUi::Tool::PlayerStart};
+        BuildVector3 cameraBeforeZoom;
         for (int frame = 0; frame < 12; ++frame)
         {
             if (frame == 5) ui.SetThreeDMode(false);
             ui.SetTool(tools[frame % 4]);
             ImGui_ImplNull_NewFrame();
+            if (frame == 1)
+            {
+                const std::array<float, 4> &bounds = ui.GetThreeDViewportBounds();
+                ImGuiIO &io = ImGui::GetIO();
+                io.AddMousePosEvent(bounds[0] + bounds[2] * 0.5f,
+                    bounds[1] + bounds[3] * 0.5f);
+            }
+            if (frame == 2)
+                ImGui::GetIO().AddMouseWheelEvent(0.0f, 1.0f);
             ImGui::NewFrame();
+            if (frame == 2) ImGui::GetIO().WantTextInput = true;
             ui.Draw();
             if (frame == 0)
                 assert(ui.GetThreeDCamera().horizon < 50);
+            if (frame == 1)
+                cameraBeforeZoom = ui.GetThreeDCamera().position;
+            if (frame == 2)
+            {
+                const BuildVector3 &cameraAfterZoom = ui.GetThreeDCamera().position;
+                const double horizontalMovement = std::hypot(
+                    cameraAfterZoom.x - cameraBeforeZoom.x,
+                    cameraAfterZoom.y - cameraBeforeZoom.y);
+                const double verticalMovement = std::fabs(
+                    cameraAfterZoom.z - cameraBeforeZoom.z);
+                assert(horizontalMovement > 0.0);
+                assert(verticalMovement > horizontalMovement);
+            }
             ImGui::Render();
             ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
         }
@@ -425,8 +476,145 @@ static void TestUiSmoke()
         assert(ui.GetTitle().find("untitled") != std::string::npos);
         assert(ui.GetTitle().find('*') != std::string::npos); // the edits above made it dirty
 
+        // A click on visible map geometry must select the wall reached by the camera ray.
+        ui.SetThreeDMode(true);
+        ui.SetTool(EditorUi::Tool::Select);
+        doc.World().sprites.clear();
+        doc.Selection().Clear();
+
+        // The 3D toolbar adds controls above the canvas. Let ImGui lay out that
+        // toolbar before using the viewport bounds to calculate synthetic clicks.
+        ImGui_ImplNull_NewFrame();
+        ImGui::NewFrame();
+        ui.Draw();
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+
+        BuildGeometry *geometry = engine.GetExports().geometry;
+        assert(geometry != nullptr);
+        const BuildCamera pickCamera = ui.GetThreeDCamera();
+        const std::array<float, 4> pickBounds = ui.GetThreeDViewportBounds();
+        const double pickYaw = static_cast<double>(pickCamera.angle & 2047) *
+            (2.0 * 3.14159265358979323846 / 2048.0);
+        const double cosineYaw = std::cos(pickYaw);
+        const double sineYaw = std::sin(pickYaw);
+        const double targetX = 512.0;
+        const double targetY = 512.0;
+        const double targetZ = geometry->GetCeilingZ(0, targetX, targetY);
+        const double relativeX = (targetX - pickCamera.position.x) / 1024.0;
+        const double relativeY = (targetY - pickCamera.position.y) / 1024.0;
+        const double depth = cosineYaw * relativeX + sineYaw * relativeY;
+        const double right = -sineYaw * relativeX + cosineYaw * relativeY;
+        const double up = -(targetZ - pickCamera.position.z) / 16384.0;
+        const double aspect = static_cast<double>(pickBounds[2]) / pickBounds[3];
+        const double tanHorizontal = std::tan(pickCamera.fieldOfView *
+            3.14159265358979323846 / 360.0);
+        const double tanVertical = tanHorizontal / aspect;
+        const double horizonShift = 1.0 - 2.0 *
+            static_cast<double>(pickCamera.horizon) / 200.0;
+        const double ndcX = right / (depth * tanHorizontal);
+        const double ndcY = up / (depth * tanVertical) + horizonShift;
+        const ImVec2 pickPosition(
+            pickBounds[0] + static_cast<float>((ndcX + 1.0) * 0.5 * pickBounds[2]),
+            pickBounds[1] + static_cast<float>((1.0 - ndcY) * 0.5 * pickBounds[3]));
+        assert(depth > pickCamera.nearClipPlane);
+        assert(ndcX > -1.0 && ndcX < 1.0 && ndcY > -1.0 && ndcY < 1.0);
+        ImGui_ImplNull_NewFrame();
+        ImGui::GetIO().AddMousePosEvent(pickPosition.x, pickPosition.y);
+        ImGui::GetIO().AddMouseButtonEvent(0, true);
+        ImGui::NewFrame();
+        ui.Draw();
+        assert(doc.Selection().sector == 0);
+        assert(doc.Selection().wall >= 0);
+        assert(doc.Selection().surface == EditorSelection::Surface::None);
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+
+        ImGui_ImplNull_NewFrame();
+        ImGui::GetIO().AddMouseButtonEvent(0, false);
+        ImGui::NewFrame();
+        ui.Draw();
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+
+        BuildSprite wallSprite;
+        wallSprite.position = { 0.0, 512.0, 0.0 };
+        wallSprite.sector = 0;
+        wallSprite.texture = 1;
+        wallSprite.flags = 16u;
+        wallSprite.angle = 0;
+        wallSprite.xRepeat = 64;
+        wallSprite.yRepeat = 64;
+        doc.World().sprites.push_back(wallSprite);
+        doc.Selection().Clear();
+
+        const BuildCamera spritePickCamera = ui.GetThreeDCamera();
+        const double spriteYaw = static_cast<double>(spritePickCamera.angle & 2047) *
+            (2.0 * 3.14159265358979323846 / 2048.0);
+        const double spriteCosineYaw = std::cos(spriteYaw);
+        const double spriteSineYaw = std::sin(spriteYaw);
+        const double spriteX = 0.0;
+        const double spriteY = 512.0;
+        const double spriteZ = -384.0;
+        const double spriteRelativeX = (spriteX - spritePickCamera.position.x) / 1024.0;
+        const double spriteRelativeY = (spriteY - spritePickCamera.position.y) / 1024.0;
+        const double spriteDepth = spriteCosineYaw * spriteRelativeX +
+            spriteSineYaw * spriteRelativeY;
+        const double spriteRight = -spriteSineYaw * spriteRelativeX +
+            spriteCosineYaw * spriteRelativeY;
+        const double spriteUp = -(spriteZ - spritePickCamera.position.z) / 16384.0;
+        const double spriteAspect = static_cast<double>(pickBounds[2]) / pickBounds[3];
+        const double spriteTanHorizontal = std::tan(spritePickCamera.fieldOfView *
+            3.14159265358979323846 / 360.0);
+        const double spriteTanVertical = spriteTanHorizontal / spriteAspect;
+        const double spriteHorizonShift = 1.0 -
+            2.0 * static_cast<double>(spritePickCamera.horizon) / 200.0;
+        const double spriteNdcX = spriteRight / (spriteDepth * spriteTanHorizontal);
+        const double spriteNdcY = spriteUp / (spriteDepth * spriteTanVertical) +
+            spriteHorizonShift;
+        const ImVec2 spritePickPosition(
+            pickBounds[0] + static_cast<float>((spriteNdcX + 1.0) * 0.5 * pickBounds[2]),
+            pickBounds[1] + static_cast<float>((1.0 - spriteNdcY) * 0.5 * pickBounds[3]));
+        assert(spriteDepth > spritePickCamera.nearClipPlane);
+        assert(spriteNdcX > -1.0 && spriteNdcX < 1.0);
+        assert(spriteNdcY > -1.0 && spriteNdcY < 1.0);
+        ImGui_ImplNull_NewFrame();
+        ImGui::GetIO().AddMousePosEvent(spritePickPosition.x, spritePickPosition.y);
+        ImGui::GetIO().AddMouseButtonEvent(0, true);
+        ImGui::NewFrame();
+        ui.Draw();
+        assert(doc.Selection().sprites.count(0) == 1);
+        assert(doc.Selection().sector == 0);
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+
+        ImGui_ImplNull_NewFrame();
+        ImGui::GetIO().AddMouseButtonEvent(0, false);
+        ImGui::NewFrame();
+        ui.Draw();
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+
         // The inspector must not have altered the document.
         ExpectSound(doc);
+
+        ui.SetGameManifestPath(temporary / "game.json");
+        ImGui_ImplNull_NewFrame();
+        ImGui::NewFrame();
+        ui.Draw();
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+
+        // Tab selection is applied when the tab bar lays out, so the Game tab
+        // becomes visible on the following frame.
+        ImGui_ImplNull_NewFrame();
+        ImGui::NewFrame();
+        ui.Draw();
+        assert(ui.IsGameViewportVisible());
+        const auto &gameBounds = ui.GetGameViewportBounds();
+        assert(gameBounds[2] > 16.0f && gameBounds[3] > 16.0f);
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
 
         ui.ClearTextures();
         assert(releases == 1);
@@ -462,15 +650,22 @@ static void TestDataDiscovery(const fs::path &temporary)
     fs::create_directories(root / "nested" / "game", ec);
     fs::create_directories(root / "empty", ec);
     fs::create_directories(root / "wronggrp", ec);
+    fs::create_directories(root / "project" / "Data", ec);
 
     WriteBytes(root / "loose" / "TILES000.ART", "x");
     WriteBytes(root / "nested" / "game" / "Game.GRP", GroupWithEntry("tiles000.art"));
     WriteBytes(root / "wronggrp" / "other.grp", GroupWithEntry("e1l1.map"));
     WriteBytes(root / "empty" / "readme.txt", "x");
+    WriteBytes(root / "project" / "Data" / "TILES000.ART", "x");
 
     EditorDataCandidate candidate;
     assert(EditorDataDiscovery::Inspect(root / "loose", candidate));
     assert(candidate.archive.empty());
+    assert(candidate.directory == root / "loose");
+    assert(candidate.dataDirectory == root / "loose");
+    assert(EditorDataDiscovery::Inspect(root / "project", candidate));
+    assert(candidate.directory == root / "project");
+    assert(candidate.dataDirectory == root / "project" / "Data");
     assert(EditorDataDiscovery::Inspect(root / "nested" / "game", candidate));
     assert(candidate.archive.filename() == "Game.GRP");
     assert(candidate.label == "Game.GRP");
@@ -481,8 +676,10 @@ static void TestDataDiscovery(const fs::path &temporary)
     // The same folder reached through two roots is reported once, and the
     // depth limit keeps the nested game folder out of a depth-1 scan.
     const auto found = EditorDataDiscovery::Scan({root, root / "loose", root / "does-not-exist"}, 2);
-    assert(found.size() == 2);
-    assert(EditorDataDiscovery::Scan({root}, 1).size() == 1);
+    assert(found.size() == 3);
+    assert(std::count_if(found.begin(), found.end(), [&](const EditorDataCandidate &entry)
+        { return entry.directory == root / "project"; }) == 1);
+    assert(EditorDataDiscovery::Scan({root}, 1).size() == 2);
 
 #if defined(_WIN32)
     _putenv_s("BUILD_GAME_DIR", root.string().c_str());
@@ -521,7 +718,7 @@ int RunBuildEditorTests()
     TestSaveLoad(temporary);
     TestFixtureMap(fixtures);
     TestWholeMapVisibility();
-    TestUiSmoke();
+    TestUiSmoke(temporary);
     TestDataDiscovery(temporary);
 
     std::cout << "BuildEditor tests passed\n";

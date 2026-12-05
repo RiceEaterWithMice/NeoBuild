@@ -284,6 +284,21 @@ static void TestMixer()
     assert(finishedCount == 1 && finishedData == 7);
     assert(audio.GetActiveVoiceCount() == 0);
 
+    // Pausing the game freezes active effects without stopping their voices.
+    const BuildSoundId pauseId = audio.AddSound(ConstantSound(2000, 16384));
+    const BuildVoiceHandle pausedVoice = audio.Play(pauseId);
+    audio.Render(out.data(), 64);
+    audio.Pause();
+    assert(audio.IsPaused() && audio.IsActive(pausedVoice));
+    audio.Render(out.data(), 128);
+    for (int i = 0; i < 128 * 2; ++i) assert(out[static_cast<std::size_t>(i)] == 0.0f);
+    audio.Resume();
+    assert(!audio.IsPaused() && audio.IsActive(pausedVoice));
+    audio.Render(out.data(), 64);
+    assert(Near(out[0], 0.5f));
+    audio.StopAll();
+    audio.Render(out.data(), 1024);
+
     // Voice limit and priority stealing (limit is 2).
     params = BuildVoiceParams{};
     params.priority = 0;

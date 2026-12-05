@@ -2,7 +2,7 @@
     "id": "kenbuild",
     "name": "KenBuild",
     "version": "0.1.0",
-    "apiVersion": 8,
+    "apiVersion": 9,
     "module": "KenBuildGame@CMAKE_SHARED_LIBRARY_SUFFIX@",
     "contentDirectory": "Data"
 }

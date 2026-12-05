@@ -52,26 +52,38 @@ static bool GroupHasTiles(const fs::path &archive)
 bool EditorDataDiscovery::Inspect(const fs::path &directory, EditorDataCandidate &candidate)
 {
     std::error_code ec;
-    if (!fs::is_directory(directory, ec)) return false;
+    const fs::path projectDirectory = fs::absolute(directory, ec).lexically_normal();
+    if (ec || !fs::is_directory(projectDirectory, ec)) return false;
 
-    if (HasLooseArt(directory))
+    const std::array<fs::path, 2> dataDirectories = {
+        projectDirectory, projectDirectory / "Data"
+    };
+    for (const fs::path &dataDirectory : dataDirectories)
     {
-        candidate.directory = directory;
-        candidate.archive.clear();
-        candidate.label = "loose data files";
-        return true;
-    }
+        std::error_code dataError;
+        if (!fs::is_directory(dataDirectory, dataError)) continue;
 
-    fs::directory_iterator it(directory, fs::directory_options::skip_permission_denied, ec);
-    for (const fs::directory_iterator end; !ec && it != end; it.increment(ec))
-    {
-        if (Lower(it->path().extension().string()) != ".grp") continue;
-        std::error_code fileEc;
-        if (!it->is_regular_file(fileEc) || !GroupHasTiles(it->path())) continue;
-        candidate.directory = directory;
-        candidate.archive = it->path();
-        candidate.label = it->path().filename().string();
-        return true;
+        if (HasLooseArt(dataDirectory))
+        {
+            candidate.directory = projectDirectory;
+            candidate.dataDirectory = dataDirectory;
+            candidate.archive.clear();
+            candidate.label = dataDirectory == directory ? "loose data files" : "Data (loose files)";
+            return true;
+        }
+
+        fs::directory_iterator it(dataDirectory, fs::directory_options::skip_permission_denied, dataError);
+        for (const fs::directory_iterator end; !dataError && it != end; it.increment(dataError))
+        {
+            if (Lower(it->path().extension().string()) != ".grp") continue;
+            std::error_code fileEc;
+            if (!it->is_regular_file(fileEc) || !GroupHasTiles(it->path())) continue;
+            candidate.directory = directory;
+            candidate.dataDirectory = dataDirectory;
+            candidate.archive = it->path();
+            candidate.label = it->path().filename().string();
+            return true;
+        }
     }
     return false;
 }
@@ -86,7 +98,8 @@ static void ScanDirectory(const fs::path &directory, std::size_t depth, std::siz
     seen.push_back(canonical);
 
     EditorDataCandidate candidate;
-    if (EditorDataDiscovery::Inspect(directory, candidate)) found.push_back(candidate);
+    const bool foundProject = EditorDataDiscovery::Inspect(directory, candidate);
+    if (foundProject) found.push_back(candidate);
     if (depth >= maxDepth) return;
 
     // Bounded so scanning a crowded folder such as a home directory stays quick.
@@ -97,6 +110,8 @@ static void ScanDirectory(const fs::path &directory, std::size_t depth, std::siz
     {
         std::error_code typeEc;
         if (!it->is_directory(typeEc) || it->is_symlink(typeEc)) continue;
+        if (foundProject && it->path().lexically_normal() ==
+            candidate.dataDirectory.lexically_normal()) continue;
         ++visited;
         ScanDirectory(it->path(), depth + 1, maxDepth, found, seen);
     }
@@ -109,7 +124,9 @@ std::vector<EditorDataCandidate> EditorDataDiscovery::Scan(const std::vector<fs:
     for (const fs::path &root : roots)
     {
         std::error_code ec;
-        if (!root.empty() && fs::is_directory(root, ec)) ScanDirectory(root, 0, maxDepth, found, seen);
+        const fs::path absoluteRoot = fs::absolute(root, ec).lexically_normal();
+        if (!ec && !root.empty() && fs::is_directory(absoluteRoot, ec))
+            ScanDirectory(absoluteRoot, 0, maxDepth, found, seen);
     }
     return found;
 }

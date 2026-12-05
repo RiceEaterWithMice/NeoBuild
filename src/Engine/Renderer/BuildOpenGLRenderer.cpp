@@ -90,8 +90,6 @@ static double BuildGLPolygonArea(const std::vector<BuildGLPoint2> &points) noexc
     return area * 0.5;
 }
 
-// Strict interior test. Points on an ear edge or coinciding with an ear corner
-// (common with collinear sector walls and hole bridges) must not block the ear.
 static bool BuildGLPointInTriangle(const BuildGLPoint2 &point,
                                    const BuildGLPoint2 &a,
                                    const BuildGLPoint2 &b,
@@ -101,9 +99,8 @@ static bool BuildGLPointInTriangle(const BuildGLPoint2 &point,
     const double ab = BuildGLCross(a, b, point);
     const double bc = BuildGLCross(b, c, point);
     const double ca = BuildGLCross(c, a, point);
-    const bool allPositive = ab > epsilon && bc > epsilon && ca > epsilon;
-    const bool allNegative = ab < -epsilon && bc < -epsilon && ca < -epsilon;
-    return allPositive || allNegative;
+    return (ab > epsilon && bc > epsilon && ca > epsilon) ||
+        (ab < -epsilon && bc < -epsilon && ca < -epsilon);
 }
 
 static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
@@ -111,38 +108,68 @@ static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
 {
     std::vector<std::array<std::size_t, 3>> triangles;
     if (points.size() < 3) return triangles;
-    if (points.size() == 3)
+
+    std::vector<std::size_t> polygon;
+    polygon.reserve(points.size());
+    for (std::size_t index = 0; index < points.size(); ++index)
     {
-        triangles.push_back({ 0, 1, 2 });
-        return triangles;
+        if (!polygon.empty())
+        {
+            const BuildGLPoint2 &previous = points[polygon.back()];
+            if (std::abs(previous.x - points[index].x) < 1.0e-8 &&
+                std::abs(previous.y - points[index].y) < 1.0e-8)
+                continue;
+        }
+        polygon.push_back(index);
+    }
+    if (polygon.size() > 2)
+    {
+        const BuildGLPoint2 &first = points[polygon.front()];
+        const BuildGLPoint2 &last = points[polygon.back()];
+        if (std::abs(first.x - last.x) < 1.0e-8 &&
+            std::abs(first.y - last.y) < 1.0e-8)
+            polygon.pop_back();
     }
 
-    std::vector<std::size_t> polygon(points.size());
-    for (std::size_t index = 0; index < polygon.size(); ++index)
-        polygon[index] = index;
-    const bool counterClockwise = BuildGLPolygonArea(points) > 0.0;
-
-    // Drop corners that add no area (collinear points and zero-width spikes) up
-    // front so they cannot stall the clipper.
-    for (bool removed = true; removed && polygon.size() > 3;)
+    bool removed = true;
+    while (removed && polygon.size() > 3)
     {
         removed = false;
         for (std::size_t index = 0; index < polygon.size(); ++index)
         {
-            const std::size_t previous = polygon[(index + polygon.size() - 1) % polygon.size()];
-            const std::size_t current = polygon[index];
-            const std::size_t next = polygon[(index + 1) % polygon.size()];
-            if (std::abs(BuildGLCross(points[previous], points[current], points[next])) <= 1.0e-8)
-            {
-                polygon.erase(polygon.begin() + static_cast<std::ptrdiff_t>(index));
-                removed = true;
-                break;
-            }
+            const BuildGLPoint2 &previous = points[polygon[(index + polygon.size() - 1) % polygon.size()]];
+            const BuildGLPoint2 &current = points[polygon[index]];
+            const BuildGLPoint2 &next = points[polygon[(index + 1) % polygon.size()]];
+            if (std::abs(BuildGLCross(previous, current, next)) > 1.0e-8)
+                continue;
+            const double previousX = current.x - previous.x;
+            const double previousY = current.y - previous.y;
+            const double nextX = current.x - next.x;
+            const double nextY = current.y - next.y;
+            if (previousX * nextX + previousY * nextY > 1.0e-8)
+                continue;
+            polygon.erase(polygon.begin() + static_cast<std::ptrdiff_t>(index));
+            removed = true;
+            break;
         }
     }
 
+    if (polygon.size() < 3) return triangles;
+    std::vector<BuildGLPoint2> cleanPoints;
+    cleanPoints.reserve(polygon.size());
+    for (const std::size_t index : polygon)
+        cleanPoints.push_back(points[index]);
+    const double area = BuildGLPolygonArea(cleanPoints);
+    if (std::abs(area) < 1.0e-8) return triangles;
+    if (polygon.size() == 3)
+    {
+        triangles.push_back({ polygon[0], polygon[1], polygon[2] });
+        return triangles;
+    }
+
+    const bool counterClockwise = area > 0.0;
     std::size_t safety = 0;
-    while (polygon.size() > 3 && safety++ < points.size() * points.size())
+    while (polygon.size() > 3 && safety++ < polygon.size() * polygon.size())
     {
         bool clipped = false;
         for (std::size_t index = 0; index < polygon.size(); ++index)
@@ -153,8 +180,6 @@ static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
             const double cross = BuildGLCross(points[previous], points[current], points[next]);
             if (std::abs(cross) <= 1.0e-8)
             {
-                // A collinear corner adds no area; drop it so it cannot stall the
-                // clipper. A reversing spike is left for the other corners.
                 const double dot = (points[current].x - points[previous].x) *
                         (points[next].x - points[current].x) +
                     (points[current].y - points[previous].y) *
@@ -190,8 +215,7 @@ static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
         }
         if (!clipped)
         {
-            // No clean ear remains (self-touching outline). Clip the first convex
-            // corner anyway so the rest of the surface is still drawn.
+            // Keep self-touching contours drawable when no clean ear remains.
             for (std::size_t index = 0; index < polygon.size(); ++index)
             {
                 const std::size_t previous = polygon[(index + polygon.size() - 1) % polygon.size()];
@@ -215,12 +239,12 @@ static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
         if (counterClockwise) triangles.push_back({ polygon[0], polygon[1], polygon[2] });
         else triangles.push_back({ polygon[2], polygon[1], polygon[0] });
     }
+    if (triangles.size() != cleanPoints.size() - 2u)
+        triangles.clear();
     return triangles;
 }
 
-// True when the triangles cover the outline exactly. Outlines that touch
-// themselves (sectors wrapped around another sector) fail this and need the
-// tessellator instead of ear clipping.
+// Check that the triangulation covers the polygon instead of leaving a missing wedge.
 static bool BuildGLTrianglesCoverPolygon(
     const std::vector<BuildGLPoint2> &points,
     const std::vector<std::array<std::size_t, 3>> &triangles) noexcept
@@ -243,6 +267,7 @@ struct BuildGLTessContext
 {
     BuildGLCore *gl = nullptr;
     std::deque<BuildGLTessVertex> vertices;
+    std::size_t submittedVertices = 0;
 };
 
 static void CALLBACK BuildGLTessBegin(GLenum primitive, void *polygonData)
@@ -256,6 +281,7 @@ static void CALLBACK BuildGLTessVertexCallback(void *vertexData, void *polygonDa
     const auto *vertex = static_cast<const BuildGLTessVertex *>(vertexData);
     gl->TexCoord2d(vertex->texture[0], vertex->texture[1]);
     gl->Vertex3d(vertex->position[0], vertex->position[1], vertex->position[2]);
+    ++static_cast<BuildGLTessContext *>(polygonData)->submittedVertices;
 }
 
 static void CALLBACK BuildGLTessEnd(void *polygonData)
@@ -831,7 +857,7 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
         return;
 
     const std::uint16_t surfaceFlags = ceiling ? sector.ceilingFlags : sector.floorFlags;
-    if ((surfaceFlags & 1u) != 0 && !editorRendering_) return;
+    if ((surfaceFlags & 1u) != 0) return;
 
     const std::vector<std::vector<BuildGLPoint2>> contours =
         BuildGLCollectSectorContours(world, sector);
@@ -972,7 +998,11 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
         });
     const std::vector<BuildGLPoint2> &points = *largest;
     const auto triangles = contours.size() == 1 ? earTriangles : BuildGLTriangulate(points);
-    if (triangles.empty()) return;
+    if (triangles.empty())
+    {
+        drawEditorOutline();
+        return;
+    }
 
     gl_->Begin(GL_TRIANGLES);
     for (const auto &triangle : triangles)
@@ -1303,7 +1333,7 @@ void BuildOpenGLRenderer::SetScissor(std::int32_t x, std::int32_t y,
 
 void BuildOpenGLRenderer::DrawSpriteShadows(const BuildWorld &world)
 {
-    if (!world.shadowsEnabled || !imports_ || !imports_->geometry ||
+    if (editorRendering_ || !world.shadowsEnabled || !imports_ || !imports_->geometry ||
         !imports_->portalVisibility)
         return;
 
@@ -1447,6 +1477,12 @@ void BuildOpenGLRenderer::DrawSprites(const BuildWorld &world)
         const bool translucent = (sprite.flags & 2u) != 0;
         const float shade = BuildGLShadeMultiplier(imports_, sprite.shade);
         gl_->Color4f(shade, shade, shade, translucent ? 0.55f : 1.0f);
+        const bool wallAligned = alignment == 16;
+        if (wallAligned)
+        {
+            gl_->Enable(GL_POLYGON_OFFSET_FILL);
+            gl_->PolygonOffset(-1.0f, -1.0f);
+        }
 
         if (alignment == 32)
         {
@@ -1509,6 +1545,12 @@ void BuildOpenGLRenderer::DrawSprites(const BuildWorld &world)
                 gl_->TexCoord2f(u0, v1); gl_->Vertex3d(center.x - rightX * halfWidth, centerY - halfHeight, center.z - rightZ * halfWidth);
                 gl_->End();
             }
+        }
+
+        if (wallAligned)
+        {
+            gl_->Disable(GL_POLYGON_OFFSET_FILL);
+            gl_->PolygonOffset(0.0f, 0.0f);
         }
     }
 
@@ -1728,7 +1770,7 @@ bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera
         restoreViewport();
         return false;
     }
-    if (!allSectorsVisible) DrawParallaxSky(world);
+    DrawParallaxSky(world);
 
     const auto &states = imports_->portalVisibility->GetSectorStates();
     for (std::size_t sectorIndex = 0; sectorIndex < world.sectors.size(); ++sectorIndex)
@@ -2024,7 +2066,6 @@ bool BuildOpenGLRenderer::RenderEditorWorld(const BuildWorld &world)
     if (!frameActive_ || !imports_ || !imports_->geometry || !imports_->portalVisibility)
         return false;
 
-    // The editor shows map geometry even when a surface has no usable texture.
     const bool previousEditorState = editorRendering_;
     editorRendering_ = true;
     const bool rendered = RenderScene(world, world.camera, true, -1, true);
@@ -2256,6 +2297,7 @@ bool BuildOpenGLRenderer::EndFrame()
     if (!frameActive_) return false;
     gl_->Disable(GL_SCISSOR_TEST);
     gl_->Flush();
+
     frameActive_ = false;
     return gl_->GetError() == GL_NO_ERROR;
 }

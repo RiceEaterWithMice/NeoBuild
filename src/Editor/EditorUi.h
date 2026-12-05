@@ -25,6 +25,9 @@ public:
     // Uploads RGBA8 pixels and returns an opaque texture handle (0 = failure).
     using TextureUploader = std::function<std::uint64_t(const std::uint8_t *rgba, int width, int height)>;
     using TextureReleaser = std::function<void(std::uint64_t handle)>;
+    using GameStartCallback = std::function<bool(const std::filesystem::path &, std::string *)>;
+    using GameStopCallback = std::function<void()>;
+    using GamePlayFromHereCallback = std::function<bool(std::string *)>;
 
     explicit EditorUi(EditorDocument &document);
     ~EditorUi();
@@ -33,12 +36,33 @@ public:
     EditorUi &operator=(const EditorUi &) = delete;
 
     void SetTextureCallbacks(TextureUploader upload, TextureReleaser release);
+    void SetGameCallbacks(GameStartCallback start, GameStopCallback stop,
+                          GamePlayFromHereCallback playFromHere);
+    void SetGameManifestPath(const std::filesystem::path &path);
+    bool LoadGameModule();
+    std::string GetGameManifestPath() const;
+    void SetGameState(bool active, const std::string &status);
+    void LoadSettings(const std::string &settings);
+    std::string SaveSettings() const;
+    bool IsGameViewportVisible() const noexcept { return gameViewportVisible_; }
+    bool WantsGameInput() const noexcept
+    {
+        return gameViewportVisible_ && (gameViewportHovered_ || gameViewportFocused_) &&
+            !ImGui::GetIO().WantTextInput;
+    }
+    const std::array<float, 4> &GetGameViewportBounds() const noexcept
+    {
+        return gameViewportBounds_;
+    }
     // Call between ImGui::NewFrame() and ImGui::Render().
     void Draw();
 
     bool WantsQuit() const noexcept { return quitConfirmed_; }
     void RequestQuit();
     void SetStartDirectory(const std::filesystem::path &directory);
+    void SetRecentItemsFile(const std::filesystem::path &file);
+    void RememberRecentItem(const std::filesystem::path &path);
+    bool SimulatesWorld() const noexcept { return simulateWorld_; }
     void Post(const std::string &message);
     void SetConsole(BuildConsole *console);
     void SetThreeDMode(bool enabled);
@@ -64,19 +88,25 @@ public:
     const std::string &GetTitle() const noexcept { return windowTitle_; }
 
 private:
-    enum class Pending { None, New, Open, Quit };
+    enum class Pending { None, New, Open, OpenRecent, Quit };
     enum class DialogMode { None, Open, SaveAs };
 
     void DrawMenuBar();
     void DrawViewport();
+    void DrawGameViewport();
     void DrawInspector();
     void DrawTileBrowser();
+    void DrawActorsWindow();
     void DrawMessages();
     void DrawConsole();
     void DrawGameFolderPicker();
     void DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size);
     void HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovered);
+    void DrawThreeDSelection(ImDrawList *drawList, ImVec2 origin, ImVec2 size);
+    std::int32_t PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size,
+                                  double &viewDepth) const;
     void InitializeThreeDView();
+    void UpdateThreeDViewAspect(double aspect);
     bool ProjectThreeDLine(double x1, double y1, double z1, double x2, double y2, double z2,
                            ImVec2 origin, ImVec2 size, ImVec2 &screenA,
                            ImVec2 &screenB) const noexcept;
@@ -101,6 +131,11 @@ private:
     void DoSave();
     void DoSaveAs(const std::filesystem::path &path);
     void DoOpen(const std::filesystem::path &path);
+    void OpenRecentItem(const std::filesystem::path &path);
+    void LoadRecentItems();
+    void SaveRecentItems() const;
+    void AddRecentItem(const std::filesystem::path &path);
+    void PlaceDroppedTile(int tile, ImVec2 origin, ImVec2 size);
     void UpdateTitle();
 
     // Coordinate transforms. Map y grows downward, like Build's own 2D mode.
@@ -128,6 +163,20 @@ private:
     bool showTiles_ = true;
     bool showInspector_ = true;
     bool showOutput_ = true;
+    bool showActorsWindow_ = false;
+    bool selectGameTab_ = false;
+    bool gameActive_ = false;
+    bool gameViewportVisible_ = false;
+    bool gameViewportHovered_ = false;
+    bool gameViewportFocused_ = false;
+    std::array<char, 1024> gameManifestPath_{};
+    std::array<float, 4> gameViewportBounds_{ 0.0f, 0.0f, 0.0f, 0.0f };
+    std::string gameStatus_;
+    GameStartCallback startGame_;
+    GameStopCallback stopGame_;
+    GamePlayFromHereCallback playFromHere_;
+    bool simulateWorld_ = true;
+    std::int32_t selectedActorSprite_ = -1;
 
     std::vector<EditorPoint> draft_;
     bool fitRequested_ = false;
@@ -145,6 +194,7 @@ private:
     int tileColumns_ = 4;
     int tileFilter_ = 0;
     int tilePage_ = 0;
+    bool showEmptyTiles_ = true;
     int playerAngle_ = 0;
 
     bool threeDMode_ = false;
@@ -156,6 +206,7 @@ private:
     double threeDGridMinimumY_ = 0.0;
     double threeDGridMaximumY_ = 0.0;
     double threeDViewAspect_ = 0.0;
+    double threeDZoomStep_ = 8192.0;
     std::array<float, 4> threeDViewportBounds_{ 0.0f, 0.0f, 0.0f, 0.0f };
     int threeDGizmoOperation_ = 0;
     bool gizmoEditStarted_ = false;
@@ -165,6 +216,7 @@ private:
     std::vector<std::string> consoleHistory_;
     std::size_t consoleHistoryIndex_ = 0;
     std::vector<BuildConsoleEntry> consoleLogCache_;
+    std::vector<char> consoleTextBuffer_;
     std::uint64_t consoleLogRevision_ = 0;
     std::vector<std::string> registeredConsoleCommands_;
     bool consoleScrollToBottom_ = true;
@@ -180,6 +232,9 @@ private:
     bool openDialogPopup_ = false;
     std::filesystem::path dialogDirectory_;
     std::string dialogName_;
+    std::filesystem::path recentItemsFile_;
+    std::filesystem::path pendingOpenPath_;
+    std::vector<std::filesystem::path> recentItems_;
 
     DataScanner dataScanner_;
     DataLoader dataLoader_;

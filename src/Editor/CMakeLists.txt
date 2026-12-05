@@ -1,5 +1,4 @@
 set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/ThirdParty/imgui)
-
 add_library(BuildEditorImGui STATIC
     ${IMGUI_DIR}/imgui.cpp
     ${IMGUI_DIR}/imgui_draw.cpp
@@ -7,7 +6,7 @@ add_library(BuildEditorImGui STATIC
     ${IMGUI_DIR}/imgui_widgets.cpp
     ${IMGUI_DIR}/backends/imgui_impl_null.cpp)
 target_include_directories(BuildEditorImGui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
-
+target_compile_definitions(BuildEditorImGui PUBLIC IMGUI_USE_WCHAR32=1 IMGUI_IMPL_API=)
 if(MSVC)
     target_compile_options(BuildEditorImGui PRIVATE /W0)
 else()
@@ -49,9 +48,12 @@ if(BUILD_ENGINE_SDL2_FOUND AND BUILD_ENGINE_BUILD_EDITOR AND BUILD_ENGINE_ENABLE
 endif()
 
 if(BUILD_EDITOR_CAN_BUILD_EXE)
-    add_executable(BuildEditor EditorMain.cpp
-        ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp
-        ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp)
+    set(BUILD_EDITOR_SOURCES EditorMain.cpp
+        ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp)
+    if(NOT (BUILD_ENGINE_ENABLE_IMGUI AND BUILD_ENGINE_ENABLE_OPENGL_RENDERER))
+        list(APPEND BUILD_EDITOR_SOURCES ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp)
+    endif()
+    add_executable(BuildEditor ${BUILD_EDITOR_SOURCES})
     if(BUILD_ENGINE_SDL2_TARGET)
         target_link_libraries(BuildEditor PRIVATE ${BUILD_ENGINE_SDL2_TARGET})
     else()
@@ -62,11 +64,14 @@ if(BUILD_EDITOR_CAN_BUILD_EXE)
         target_link_libraries(BuildEditor PRIVATE ${BUILD_ENGINE_SDL2MAIN_TARGET})
     endif()
     target_link_libraries(BuildEditor PRIVATE BuildEditorCore OpenGL::GL)
-
     set_source_files_properties(
         ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp
-        ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
         PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/W0,-w>")
+    if(NOT (BUILD_ENGINE_ENABLE_IMGUI AND BUILD_ENGINE_ENABLE_OPENGL_RENDERER))
+        set_source_files_properties(
+            ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
+            PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/W0,-w>")
+    endif()
     set_target_properties(BuildEditor PROPERTIES INSTALL_RPATH "${BUILD_ENGINE_RELATIVE_RPATH}")
 elseif(BUILD_ENGINE_BUILD_EDITOR)
     message(STATUS "SDL2 or the OpenGL renderer is unavailable; BuildEditor executable skipped (BuildEditorCore still builds)")

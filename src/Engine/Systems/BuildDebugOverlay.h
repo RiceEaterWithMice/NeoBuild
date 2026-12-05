@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+struct ImGuiContext;
+
 #if defined(BUILD_ENGINE_HAS_IMGUI)
 struct ImGuiInputTextCallbackData;
 #endif
@@ -20,14 +22,18 @@ class BUILD_ENGINE_API BuildDebugOverlay final : public BuildModule
 public:
     bool Initialize(const BuildEngineImports &imports) override;
     void Shutdown() noexcept override;
+    void SetHostContext(ImGuiContext *context) noexcept;
 
     // Returns true when the event belongs to the overlay and should not reach
     // the active game module.
     bool ProcessEvent(const BuildInputEvent &event);
     void PrepareFrame(double deltaSeconds) noexcept;
     bool RenderFrame();
+    bool BeginHostFrame();
+    bool RenderHostFrame();
 
     bool IsAvailable() const noexcept;
+    bool IsHostFrameOwner() const noexcept;
     bool IsConsoleOpen() const noexcept;
     // 0 when fully hidden, 1 when fully dropped down.
     float GetConsoleSlide() const noexcept;
@@ -40,6 +46,11 @@ public:
 private:
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     static int InputCallback(ImGuiInputTextCallbackData *data);
+    ImGuiContext *imguiContext_ = nullptr;
+    ImGuiContext *hostContext_ = nullptr;
+    bool ownsImGuiContext_ = false;
+    bool ownsRenderer_ = false;
+    bool sharedHostContext_ = false;
 #endif
     void DrawPerformanceWindow();
     void DrawConsoleWindow();
