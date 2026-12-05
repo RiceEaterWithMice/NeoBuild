@@ -535,70 +535,6 @@ void EditorUi::DrawViewport()
     if (ImGui::Begin("Map view", nullptr, viewportFlags))
     {
 
-                const ImU32 activeTop = IM_COL32(58, 132, 184, 255);
-                const ImU32 activeBottom = IM_COL32(31, 75, 112, 255);
-                const ImU32 idleTop = IM_COL32(72, 77, 87, 255);
-                const ImU32 idleBottom = IM_COL32(44, 48, 56, 255);
-                const ImU32 textColor = IM_COL32(245, 247, 250, 255);
-
-                ImGui::BeginGroup();
-                if (ImGui::ColoredButtonV1("2D", ImVec2(42.0f, 24.0f), textColor,
-                    threeDMode_ ? idleTop : activeTop, threeDMode_ ? idleBottom : activeBottom))
-                    SetThreeDMode(false);
-                ImGui::SameLine();
-                if (ImGui::ColoredButtonV1("3D", ImVec2(42.0f, 24.0f), textColor,
-                    threeDMode_ ? activeTop : idleTop, threeDMode_ ? activeBottom : idleBottom))
-                    SetThreeDMode(true);
-                ImGui::SameLine();
-
-                const struct { const char *label; Tool tool; } tools[] = {
-                    {"Select", Tool::Select}, {"Sector", Tool::DrawSector},
-                    {"Sprite", Tool::AddSprite}, {"Start", Tool::PlayerStart}
-                };
-                for (const auto &entry : tools)
-                {
-                    const bool active = tool_ == entry.tool;
-                    if (ImGui::ColoredButtonV1(entry.label, ImVec2(62.0f, 24.0f), textColor,
-                        active ? activeTop : idleTop, active ? activeBottom : idleBottom))
-                        SetTool(entry.tool);
-                    ImGui::SameLine();
-                }
-
-                if (threeDMode_)
-                {
-                    const char *modeLabels[] = { "Move##gizmo", "Rotate##gizmo", "Scale##gizmo" };
-                    for (int mode = 0; mode < 3; ++mode)
-                    {
-                        const bool active = threeDGizmoOperation_ == mode;
-                        if (ImGui::ColoredButtonV1(modeLabels[mode], ImVec2(64.0f, 24.0f),
-                            textColor, active ? activeTop : idleTop, active ? activeBottom : idleBottom))
-                            threeDGizmoOperation_ = mode;
-                        ImGui::SameLine();
-                    }
-
-                    ImGui::SetNextItemWidth(88.0f);
-                    ImGui::DragScalar("Near", ImGuiDataType_Double, &editorCamera3D_.nearClipPlane,
-                        0.01f, nullptr, nullptr, "%.3f");
-                    ImGui::SameLine();
-                    ImGui::SetNextItemWidth(104.0f);
-                    ImGui::DragScalar("Far", ImGuiDataType_Double, &editorCamera3D_.farClipPlane,
-                        16.0f, nullptr, nullptr, "%.1f");
-                    editorCamera3D_.nearClipPlane =
-                        std::clamp(editorCamera3D_.nearClipPlane, 0.001, 1000.0);
-                    editorCamera3D_.farClipPlane = std::clamp(editorCamera3D_.farClipPlane,
-                        editorCamera3D_.nearClipPlane + 1.0, 10000000.0);
-                } else
-                {
-                    ImGui::Checkbox("Snap", &snap_);
-                    ImGui::SameLine();
-                }
-
-                ImGui::SetNextItemWidth(90.0f);
-                ImGui::InputInt("Grid", &grid_, 0, 0);
-                grid_ = std::clamp(grid_, 1, 8192);
-                ImGui::EndGroup();
-                ImGui::Separator();
-
                 const ImVec2 origin = ImGui::GetCursorScreenPos();
                 ImVec2 size = ImGui::GetContentRegionAvail();
                 size.x = std::max(size.x, 16.0f);
@@ -629,7 +565,9 @@ void EditorUi::DrawViewport()
                 }
 
                 ImGui::Dummy(size);
-                const bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
+                const bool toolbarHovered = DrawFloatingToolbar(origin, size);
+                const bool hovered = !toolbarHovered &&
+                    ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
                     ImGui::IsMouseHoveringRect(origin,
                         ImVec2(origin.x + size.x, origin.y + size.y), true);
                 if (ImGui::BeginDragDropTarget())
@@ -724,6 +662,98 @@ void EditorUi::DrawViewport()
     }
     ImGui::End();
 }
+
+bool EditorUi::DrawFloatingToolbar(ImVec2 origin, ImVec2 size)
+{
+    const ImVec2 savedCursor = ImGui::GetCursorScreenPos();
+    ImGui::SetCursorScreenPos(ImVec2(origin.x + 10.0f, origin.y + 10.0f));
+
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.0f, 6.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f, 4.0f));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.075f, 0.085f, 0.11f, 0.94f));
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.34f, 0.38f, 0.46f, 0.95f));
+    const bool childVisible = ImGui::BeginChild("EditorFloatingToolbar",
+        ImVec2(88.0f, 270.0f), ImGuiChildFlags_Borders,
+        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    bool toolbarHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
+
+    if (childVisible)
+    {
+        const auto toolButton = [&](const char *id, const char *glyph,
+                                    const char *description, bool active,
+                                    auto action)
+        {
+            ImGui::PushID(id);
+            if (active)
+                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.18f, 0.39f, 0.59f, 1.0f));
+            if (ImGui::Button(glyph, ImVec2(34.0f, 30.0f)))
+                action();
+            if (active)
+                ImGui::PopStyleColor();
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", description);
+            ImGui::PopID();
+        };
+
+        toolButton("Mode2D", ICON_FA_VECTOR_SQUARE, "2D view", !threeDMode_,
+            [&]() { SetThreeDMode(false); });
+        ImGui::SameLine();
+        toolButton("Mode3D", ICON_FA_CUBE, "3D view", threeDMode_,
+            [&]() { SetThreeDMode(true); });
+
+        ImGui::Separator();
+        toolButton("Select", ICON_FA_ARROW_POINTER, "Select and move", tool_ == Tool::Select,
+            [&]() { SetTool(Tool::Select); });
+        ImGui::SameLine();
+        toolButton("Sector", ICON_FA_DRAW_POLYGON, "Draw sector (2D)", tool_ == Tool::DrawSector,
+            [&]() { SetTool(Tool::DrawSector); });
+        toolButton("Sprite", ICON_FA_CUBES, "Add sprite", tool_ == Tool::AddSprite,
+            [&]() { SetTool(Tool::AddSprite); });
+        ImGui::SameLine();
+        toolButton("PlayerStart", ICON_FA_FLAG, "Set player start", tool_ == Tool::PlayerStart,
+            [&]() { SetTool(Tool::PlayerStart); });
+
+        if (threeDMode_)
+        {
+            ImGui::Separator();
+            toolButton("Move", ICON_FA_ARROWS_UP_DOWN_LEFT_RIGHT, "Move gizmo", threeDGizmoOperation_ == 0,
+                [&]() { threeDGizmoOperation_ = 0; });
+            ImGui::SameLine();
+            toolButton("Rotate", ICON_FA_ROTATE, "Rotate gizmo", threeDGizmoOperation_ == 1,
+                [&]() { threeDGizmoOperation_ = 1; });
+            toolButton("Scale", ICON_FA_EXPAND, "Scale gizmo", threeDGizmoOperation_ == 2,
+                [&]() { threeDGizmoOperation_ = 2; });
+        }
+
+        ImGui::Separator();
+        if (!threeDMode_)
+            ImGui::Checkbox("Snap", &snap_);
+        ImGui::TextDisabled("Grid size");
+        ImGui::SetNextItemWidth(72.0f);
+        ImGui::InputInt("##GridSize", &grid_, 0, 0);
+        grid_ = std::clamp(grid_, 1, 8192);
+        if (ImGui::Button(ICON_FA_MAGNIFYING_GLASS_PLUS "##FitMap", ImVec2(72.0f, 28.0f)))
+        {
+            if (threeDMode_)
+            {
+                threeDViewInitialized_ = false;
+                InitializeThreeDView();
+            } else
+                fitRequested_ = true;
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Fit map to window");
+    }
+
+    toolbarHovered = toolbarHovered || ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
+    ImGui::EndChild();
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(3);
+    ImGui::SetCursorScreenPos(savedCursor);
+    return toolbarHovered;
+}
+
 void EditorUi::FinishSectorDraft()
 {
     if (draft_.size() < 3)
