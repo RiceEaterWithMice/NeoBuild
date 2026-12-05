@@ -2027,7 +2027,7 @@ bool BuildOpenGLRenderer::RenderEditorWorld(const BuildWorld &world)
             std::to_string(editorContoursFound_) + ", mesh vertices " +
             std::to_string(editorMeshVerticesSubmitted_) + ", wall spans " +
             std::to_string(editorWallSpansSubmitted_);
-        const bool noGeometry = editorContoursFound_ == 0 && editorWallSpansSubmitted_ == 0;
+        const bool noGeometry = editorMeshVerticesSubmitted_ == 0 && editorWallSpansSubmitted_ == 0;
         imports_->console->AddLog(noGeometry ? BuildConsoleSeverity::Error : BuildConsoleSeverity::Info,
             summary);
         editorDiagnosticMapName_ = world.mapName;
