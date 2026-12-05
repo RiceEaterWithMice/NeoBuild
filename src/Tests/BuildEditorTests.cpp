@@ -1,5 +1,6 @@
 #include "EditorDocument.h"
 #include "EditorUi.h"
+#include "../Engine/Assets/BuildArtManager.h"
 
 #include <imgui.h>
 #include <imgui_impl_null.h>
@@ -405,8 +406,19 @@ static void TestUiSmoke()
         tile.width = 4;
         tile.height = 3;
         tile.pixels.assign(12, 7);
-        doc.World().tiles.resize(3);
+        doc.World().tiles.resize(4);
+        doc.World().tiles[1] = tile;
+        doc.World().tiles[1].animation = 65u;
         doc.World().tiles[2] = tile;
+        doc.World().tiles[3] = tile;
+        BuildArtManager *art = engine.GetExports().art;
+        assert(art != nullptr);
+        assert(art->GetAnimatedTile(1, 0) == 1);
+        assert(art->GetAnimatedTile(1, 1) == 2);
+
+        const std::uint64_t animationClock = doc.World().animationClock;
+        assert(!engine.GetExports().view->RenderEditorFrame());
+        assert(doc.World().animationClock == animationClock + 1u);
 
         const EditorUi::Tool tools[] = {EditorUi::Tool::Select, EditorUi::Tool::DrawSector, EditorUi::Tool::AddSprite, EditorUi::Tool::PlayerStart};
         for (int frame = 0; frame < 12; ++frame)
