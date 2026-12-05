@@ -1417,7 +1417,7 @@ void EditorUi::DrawGameViewport()
     gameViewportFocused_ = false;
     gameViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-ImGui::BeginChild("GameControls", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
+    ImGui::BeginChild("GameControls", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
     ImGui::TextUnformatted("Game module");
     ImGui::SetNextItemWidth(-118.0f);
     ImGui::InputText("##GameManifest", gameManifestPath_.data(), gameManifestPath_.size());
