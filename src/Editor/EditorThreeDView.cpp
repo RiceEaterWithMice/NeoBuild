@@ -676,21 +676,16 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
     if (gizmoEditStarted_ && !EditorGizmos::IsSpriteUsing())
         gizmoEditStarted_ = false;
 
+    const bool hasSelectedSprite = selection.sprites.size() == 1 &&
+        *selection.sprites.begin() >= 0 &&
+        static_cast<std::size_t>(*selection.sprites.begin()) < doc_.World().sprites.size();
     const bool gizmoCapturedMouse = EditorGizmos::IsViewUsing() ||
-        EditorGizmos::IsViewOver() || EditorGizmos::IsSpriteUsing() ||
-        EditorGizmos::IsSpriteOver();
-    if (gizmoCapturedMouse || !hovered) return;
+        EditorGizmos::IsViewOver() ||
+        (hasSelectedSprite && (EditorGizmos::IsSpriteUsing() || EditorGizmos::IsSpriteOver()));
 
     ImGuiIO &io = ImGui::GetIO();
-    if (ImGui::IsMouseDragging(ImGuiMouseButton_Right, 0.0f))
-    {
-        editorCamera3D_.angle =
-            (editorCamera3D_.angle + static_cast<std::int32_t>(std::lround(io.MouseDelta.x * 3.0f))) & 2047;
-        editorCamera3D_.horizon = std::clamp(
-            editorCamera3D_.horizon - static_cast<std::int32_t>(std::lround(io.MouseDelta.y * 0.6f)),
-            0, 200);
-    }
-
+    // Wheel zoom belongs to the viewport, even when the pointer is over a
+    // selected sprite gizmo. Dragging and clicking still belong to the gizmo.
     if (hovered && std::fabs(io.MouseWheel) > 0.0f)
     {
         const double aspect = static_cast<double>(size.x) / size.y;
@@ -705,6 +700,17 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
         editorCamera3D_.position.x += std::cos(yaw) * std::cos(pitch) * distance;
         editorCamera3D_.position.y += std::sin(yaw) * std::cos(pitch) * distance;
         editorCamera3D_.position.z -= std::sin(pitch) * distance * 16.0;
+    }
+
+    if (gizmoCapturedMouse || !hovered) return;
+
+    if (ImGui::IsMouseDragging(ImGuiMouseButton_Right, 0.0f))
+    {
+        editorCamera3D_.angle =
+            (editorCamera3D_.angle + static_cast<std::int32_t>(std::lround(io.MouseDelta.x * 3.0f))) & 2047;
+        editorCamera3D_.horizon = std::clamp(
+            editorCamera3D_.horizon - static_cast<std::int32_t>(std::lround(io.MouseDelta.y * 0.6f)),
+            0, 200);
     }
 
     if (!io.WantTextInput)
