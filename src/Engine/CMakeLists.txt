@@ -175,6 +175,11 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_tables.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp")
         target_include_directories(BuildEngineImGui PUBLIC "${BUILD_ENGINE_IMGUI_DIR}")
+        if(MSVC)
+            target_compile_options(BuildEngineImGui PRIVATE /W0)
+        else()
+            target_compile_options(BuildEngineImGui PRIVATE -w)
+        endif()
         set_target_properties(BuildEngineImGui PROPERTIES
             POSITION_INDEPENDENT_CODE ON
             WINDOWS_EXPORT_ALL_SYMBOLS ON)
