@@ -4,7 +4,7 @@
 // imgui_internal.h. It implements:
 //
 //   1. the custom `const ImFontLoader` installed on Slug font sources
-//      (ImFontConfig::FontLoader), adapted for Dear ImGui v1.93.1's glyph-index callbacks:
+//      (ImFontConfig::FontLoader), verified against Dear ImGui v1.92.9b:
 //        - FontSrcInit/Destroy: own an ImSlugFont (our copy of the bytes);
 //        - FontSrcContainsGlyph: cmap lookup + the synthetic ellipsis;
 //        - FontBakedInit: Ascent/Descent with the stb loader's exact formulas;
@@ -160,30 +160,19 @@ namespace ImSlug
             }
         }
 
-        static constexpr int kSyntheticEllipsisGlyphIndex = -1;
-
-        static int SlugFontSrcGetGlyphIndexFromCodepoint(ImFontAtlas* atlas, ImFontConfig* src, ImWchar codepoint)
+        static bool SlugFontSrcContainsGlyph(ImFontAtlas* atlas, ImFontConfig* src, ImWchar codepoint)
         {
             IM_UNUSED(atlas);
             SlugFontSource* source = (SlugFontSource*)src->FontLoaderData;
             if (source == nullptr || source->Magic != kSourceMagic || source->Font == nullptr)
-                return 0;
-
-            const int glyphIndex = (int)ImSlugGetGlyphIndex(source->Font, (unsigned int)codepoint);
-            if (glyphIndex != 0)
-                return glyphIndex;
-
-            // The ellipsis is built from the dot glyph, so reserve a private
-            // glyph index for it instead of asking ImGui to pack bitmap data.
-            return IsEllipsisCodepoint(codepoint) && source->DotGlyphIndex != 0
-                ? kSyntheticEllipsisGlyphIndex : 0;
-        }
-
-        static bool SlugFontSrcContainsGlyph(ImFontAtlas* atlas, ImFontConfig* src, int glyphIndex)
-        {
-            IM_UNUSED(atlas);
-            IM_UNUSED(src);
-            return glyphIndex != 0;
+                return false;
+            if (ImSlugGetGlyphIndex(source->Font, (unsigned int)codepoint) != 0)
+                return true;
+            // We can render the ellipsis from its dots (no bitmap), so claim the
+            // ellipsis codepoints whenever the source has a dot glyph. This keeps
+            // ImFont::EllipsisAutoBake false, so ImGui's texture-compositing
+            // ellipsis path (which needs a packed '.' rect) never runs for us.
+            return IsEllipsisCodepoint(codepoint) && source->DotGlyphIndex != 0;
         }
 
         static bool SlugFontBakedInit(ImFontAtlas* atlas, ImFontConfig* src, ImFontBaked* baked, void* loaderData)
@@ -302,7 +291,7 @@ namespace ImSlug
         }
 
         static bool SlugFontBakedLoadGlyph(ImFontAtlas* atlas, ImFontConfig* src, ImFontBaked* baked, void* loaderData,
-                                           int glyphIndex, ImFontGlyph* outGlyph, float* outAdvanceX)
+                                           ImWchar codepoint, ImFontGlyph* outGlyph, float* outAdvanceX)
         {
             IM_UNUSED(atlas);
             IM_UNUSED(src);
@@ -311,10 +300,11 @@ namespace ImSlug
                 return false;
             ImSlugFont* font = bakedSrc->Source->Font;
 
-            const bool synthetic = glyphIndex == kSyntheticEllipsisGlyphIndex;
-            if (glyphIndex == 0 || (glyphIndex < 0 && !synthetic))
+            const int glyphIndex = ImSlugGetGlyphIndex(font, (unsigned int)codepoint);
+            const bool synthetic =
+                (glyphIndex == 0) && IsEllipsisCodepoint(codepoint) && bakedSrc->Source->DotGlyphIndex != 0;
+            if (glyphIndex == 0 && !synthetic)
                 return false;
-            const ImWchar codepoint = outGlyph ? outGlyph->Codepoint : 0;
 
             ImSlugFontMetrics fontMetrics;
             ImSlugGetFontMetrics(font, baked->Size, &fontMetrics);
@@ -398,7 +388,7 @@ namespace ImSlug
             outGlyph->Y0 = metrics.Y0;
             outGlyph->X1 = metrics.X1;
             outGlyph->Y1 = metrics.Y1;
-            // Colored glyphs: Dear ImGui 1.93.1 RenderText/RenderChar force
+            // Colored glyphs: the pinned v1.92.9b RenderText/RenderChar force
             // RGB=255 (col | ~IM_COL32_A_MASK) and keep the alpha, so ImGui's
             // tint can no longer recolor them - exactly the semantic the color
             // path needs (our layer colors are authoritative, a tint only
@@ -445,7 +435,6 @@ namespace ImSlug
                 loader.LoaderShutdown = nullptr;  // (ImGui asserts on both)
                 loader.FontSrcInit = SlugFontSrcInit;
                 loader.FontSrcDestroy = SlugFontSrcDestroy;
-                loader.FontSrcGetGlyphIndexFromCodepoint = SlugFontSrcGetGlyphIndexFromCodepoint;
                 loader.FontSrcContainsGlyph = SlugFontSrcContainsGlyph;
                 loader.FontBakedInit = SlugFontBakedInit;
                 loader.FontBakedDestroy = SlugFontBakedDestroy;
