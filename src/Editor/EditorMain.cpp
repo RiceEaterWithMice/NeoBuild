@@ -2,6 +2,7 @@
 #include "EditorDataDiscovery.h"
 #include "EditorDocument.h"
 #include "EditorUi.h"
+#include "IconsFontAwesome6.h"
 #include "../Engine/Systems/BuildImGuiStyle.h"
 #include "../Engine/Runtime/BuildGameSession.h"
 #include "../Engine/Runtime/BuildGameManifest.h"
@@ -286,26 +287,6 @@ int main(int argc, char **argv)
     editorIo.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     BuildSetDarkPastelImGuiStyle();
 
-    char *basePath = SDL_GetBasePath();
-    const fs::path iconFontPath = basePath
-        ? fs::u8path(basePath) / "Fonts" / "fa-solid-900.ttf" : fs::path{};
-    if (basePath) SDL_free(basePath);
-    const ImWchar iconRanges[] = { ICON_MIN_FA, ICON_MAX_FA, 0 };
-    ImFontConfig iconFontConfig;
-    iconFontConfig.MergeMode = true;
-    iconFontConfig.PixelSnapH = true;
-    iconFontConfig.GlyphMinAdvanceX = 16.0f;
-    if (iconFontPath.empty() ||
-        !editorIo.Fonts->AddFontFromFileTTF(iconFontPath.string().c_str(),
-            16.0f, &iconFontConfig, iconRanges))
-    {
-        std::cerr << "BuildEditor: could not load Fonts/fa-solid-900.ttf\n";
-        ImGui::DestroyContext();
-        SDL_GL_DeleteContext(context);
-        SDL_DestroyWindow(window);
-        SDL_Quit();
-        return 1;
-    }
     if (!ImGui_ImplSDL2_InitForOpenGL(window, context))
     {
         std::cerr << "BuildEditor: could not initialize the ImGui SDL2 backend\n";
@@ -346,6 +327,29 @@ int main(int argc, char **argv)
         SDL_Quit();
         return 1;
     }
+    char *basePath = SDL_GetBasePath();
+    const fs::path iconFontPath = basePath
+        ? fs::u8path(basePath) / "Fonts" / "fa-solid-900.ttf" : fs::path{};
+    if (basePath) SDL_free(basePath);
+    const ImWchar iconRanges[] = { ICON_MIN_FA, ICON_MAX_FA, 0 };
+    ImFontConfig iconFontConfig;
+    iconFontConfig.MergeMode = true;
+    iconFontConfig.PixelSnapH = true;
+    iconFontConfig.GlyphMinAdvanceX = 16.0f;
+    if (iconFontPath.empty() ||
+        !ImGui::GetIO().Fonts->AddFontFromFileTTF(iconFontPath.string().c_str(),
+            16.0f, &iconFontConfig, iconRanges))
+    {
+        std::cerr << "BuildEditor: could not load Fonts/fa-solid-900.ttf\n";
+        engine.Shutdown();
+        ImGui_ImplSDL2_Shutdown();
+        ImGui::DestroyContext();
+        SDL_GL_DeleteContext(context);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+
     if (!engine.GetExports().renderer || !engine.GetExports().view ||
         !engine.GetExports().debugOverlay)
     {

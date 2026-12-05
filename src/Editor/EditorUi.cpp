@@ -1443,7 +1443,7 @@ void EditorUi::DrawGameViewport()
     gameViewportFocused_ = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
     gameViewportVisible_ = size.x > 16.0f && size.y > 16.0f;
 
-    constexpr ImVec2 ControlSize(40.0f, 36.0f);
+    const ImVec2 ControlSize(40.0f, 36.0f);
     constexpr float ControlSpacing = 8.0f;
     constexpr float ControlWidth = ControlSize.x * 3.0f + ControlSpacing * 2.0f;
     const ImVec2 controlStart(
