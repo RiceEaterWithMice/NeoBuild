@@ -1425,6 +1425,12 @@ void BuildOpenGLRenderer::DrawSprites(const BuildWorld &world)
         const bool translucent = (sprite.flags & 2u) != 0;
         const float shade = BuildGLShadeMultiplier(imports_, sprite.shade);
         gl_->Color4f(shade, shade, shade, translucent ? 0.55f : 1.0f);
+        const bool wallAligned = alignment == 16;
+        if (wallAligned)
+        {
+            gl_->Enable(GL_POLYGON_OFFSET_FILL);
+            gl_->PolygonOffset(-1.0f, -1.0f);
+        }
 
         if (alignment == 32)
         {
@@ -1487,6 +1493,12 @@ void BuildOpenGLRenderer::DrawSprites(const BuildWorld &world)
                 gl_->TexCoord2f(u0, v1); gl_->Vertex3d(center.x - rightX * halfWidth, centerY - halfHeight, center.z - rightZ * halfWidth);
                 gl_->End();
             }
+        }
+
+        if (wallAligned)
+        {
+            gl_->Disable(GL_POLYGON_OFFSET_FILL);
+            gl_->PolygonOffset(0.0f, 0.0f);
         }
     }
 
