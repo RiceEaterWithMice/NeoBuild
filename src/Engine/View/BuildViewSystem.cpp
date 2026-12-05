@@ -153,19 +153,19 @@ const BuildCamera &BuildViewSystem::GetCamera() const noexcept
 
 bool BuildViewSystem::RenderFrame()
 {
-    return RenderFrameInternal(false);
+    return RenderFrameInternal(false, true);
 }
 
-bool BuildViewSystem::RenderEditorFrame()
+bool BuildViewSystem::RenderEditorFrame(bool simulateWorld)
 {
-    return RenderFrameInternal(true);
+    return RenderFrameInternal(true, simulateWorld);
 }
 
-bool BuildViewSystem::RenderFrameInternal(bool editorView)
+bool BuildViewSystem::RenderFrameInternal(bool editorView, bool simulateWorld)
 {
     if (!imports_ || !imports_->world) return false;
     BuildWorld &world = *imports_->world;
-    if (editorView) ++world.animationClock;
+    if (editorView && simulateWorld) ++world.animationClock;
     if (!imports_->renderer) return false;
 
     // The renderer reads world.camera, so swap the override in for the frame and restore after.
