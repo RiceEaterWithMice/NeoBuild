@@ -127,7 +127,7 @@ static void SaveEditorImGuiSettings(BuildFileSystem *fileSystem, const fs::path 
     if (!settings || size == 0) return;
     const std::vector<std::uint8_t> bytes(settings, settings + size);
     if (!fileSystem->WriteFile(projectDirectory / "imgui.ini", bytes))
-        std::cerr << "BuildEditor: could not save imgui.ini in " << projectDirectory << '\\n';
+        std::cerr << "BuildEditor: could not save imgui.ini in " << projectDirectory << '\n';
 }
 
 static bool SaveScreenshot(const fs::path &path, int width, int height)
