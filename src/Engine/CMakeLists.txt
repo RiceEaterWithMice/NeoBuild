@@ -203,6 +203,40 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
             message(FATAL_ERROR "The local imslug OpenGL3 targets were not created")
         endif()
 
+        if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+            set(BUILD_ENGINE_IMSLUG_OPENGL3_BACKEND_SOURCE
+                "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/imslug/backends/imslug_impl_opengl3.cpp")
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+                "${BUILD_ENGINE_IMSLUG_OPENGL3_BACKEND_SOURCE}")
+            include("${CMAKE_CURRENT_LIST_DIR}/../cmake/ImSlugOpenGL3Win32Compat.cmake")
+            set(BUILD_ENGINE_IMSLUG_OPENGL3_COMPAT_SOURCE
+                "${CMAKE_CURRENT_BINARY_DIR}/imslug_impl_opengl3_win32.cpp")
+            build_engine_prepare_imslug_opengl3_win32_compat(
+                "${BUILD_ENGINE_IMSLUG_OPENGL3_COMPAT_SOURCE}"
+                "${BUILD_ENGINE_IMSLUG_OPENGL3_BACKEND_SOURCE}")
+
+            get_target_property(BUILD_ENGINE_IMSLUG_OPENGL3_SOURCES imslug_opengl3 SOURCES)
+            set(BUILD_ENGINE_IMSLUG_OPENGL3_COMPAT_SOURCES)
+            set(BUILD_ENGINE_IMSLUG_OPENGL3_SOURCE_REPLACED OFF)
+            foreach(BUILD_ENGINE_IMSLUG_OPENGL3_SOURCE IN LISTS BUILD_ENGINE_IMSLUG_OPENGL3_SOURCES)
+                get_filename_component(BUILD_ENGINE_IMSLUG_OPENGL3_SOURCE_NAME
+                    "${BUILD_ENGINE_IMSLUG_OPENGL3_SOURCE}" NAME)
+                if(BUILD_ENGINE_IMSLUG_OPENGL3_SOURCE_NAME STREQUAL "imslug_impl_opengl3.cpp")
+                    list(APPEND BUILD_ENGINE_IMSLUG_OPENGL3_COMPAT_SOURCES
+                        "${BUILD_ENGINE_IMSLUG_OPENGL3_COMPAT_SOURCE}")
+                    set(BUILD_ENGINE_IMSLUG_OPENGL3_SOURCE_REPLACED ON)
+                else()
+                    list(APPEND BUILD_ENGINE_IMSLUG_OPENGL3_COMPAT_SOURCES
+                        "${BUILD_ENGINE_IMSLUG_OPENGL3_SOURCE}")
+                endif()
+            endforeach()
+            if(NOT BUILD_ENGINE_IMSLUG_OPENGL3_SOURCE_REPLACED)
+                message(FATAL_ERROR "The imslug OpenGL3 source could not be replaced with its Win32-compatible copy")
+            endif()
+            set_property(TARGET imslug_opengl3 PROPERTY SOURCES
+                "${BUILD_ENGINE_IMSLUG_OPENGL3_COMPAT_SOURCES}")
+        endif()
+
         set(BUILD_ENGINE_IMSLUG_ADAPTER_SOURCE
             "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/imslug/imslug_imgui_adapter.cpp")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
