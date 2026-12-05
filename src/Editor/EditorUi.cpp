@@ -541,7 +541,11 @@ void EditorUi::DrawViewport()
     ImGui::SetNextWindowSize(ImVec2(1100.0f, 720.0f), ImGuiCond_FirstUseEver);
     const ImGuiWindowFlags viewportFlags = threeDMode_
         ? ImGuiWindowFlags_NoBackground : ImGuiWindowFlags_None;
-    if (ImGui::Begin("Map view", nullptr, viewportFlags))
+    const bool mapWindowVisible = ImGui::Begin("Map view", nullptr, viewportFlags);
+    ImGuiWindow *activeMapWindow = ImGui::GetCurrentWindow();
+    const bool mapTabVisible = mapWindowVisible &&
+        (!activeMapWindow->DockIsActive || activeMapWindow->DockTabIsVisible);
+    if (mapTabVisible)
     {
 
                 const ImVec2 origin = ImGui::GetCursorScreenPos();
