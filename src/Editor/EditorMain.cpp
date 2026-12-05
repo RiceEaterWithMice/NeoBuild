@@ -469,6 +469,7 @@ int main(int argc, char **argv)
         bool running = true;
         std::string lastThreeDStatus;
         std::string lastGameStatus;
+        std::string lastPostedGameStatus;
         std::string lastTitle;
         std::uint64_t gameFrameNumber = 0;
         auto lastGameFrameTime = std::chrono::steady_clock::now();
@@ -644,6 +645,13 @@ int main(int argc, char **argv)
                                 ? "The game renderer failed" : error;
                         else
                             lastGameStatus.clear();
+                        if (gameSession.IsQuitRequested())
+                        {
+                            gameSession.Shutdown();
+                            ui.SetGameState(false, "The game module requested to quit");
+                            lastGameStatus.clear();
+                            hasGameViewport = false;
+                        }
                         ++gameFrameNumber;
                     }
                 }
@@ -653,7 +661,6 @@ int main(int argc, char **argv)
                 lastGameFrameTime = std::chrono::steady_clock::now();
             }
 
-            static std::string lastPostedGameStatus;
             if (lastGameStatus != lastPostedGameStatus)
             {
                 if (!lastGameStatus.empty()) ui.Post(lastGameStatus);
