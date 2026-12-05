@@ -372,6 +372,7 @@ static void TestUiSmoke(const fs::path &temporary)
         EditorUi ui(doc);
         assert((ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_DockingEnable) != 0);
         ui.SetConsole(engine.GetExports().console);
+        ui.SetGameManifestPath(temporary / "game.json");
         const fs::path recentItemsFile = temporary / "build_editor_recent" / "recent_maps.txt";
         ui.SetRecentItemsFile(recentItemsFile);
         ui.RememberRecentItem(temporary / "first.map");
