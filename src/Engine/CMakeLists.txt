@@ -31,6 +31,7 @@ set(RUNTIME_SOURCES
     Audio/BuildFluidSynth.cpp
     Audio/BuildMusic.cpp
     Runtime/BuildGameModule.cpp
+    Runtime/BuildGameSession.cpp
     Runtime/BuildGameManifest.cpp
     Runtime/BuildApplication.cpp)
 file(GLOB_RECURSE RUNTIME_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
