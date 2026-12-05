@@ -560,11 +560,6 @@ void EditorUi::DrawViewport()
     threeDViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
     if (threeDMode_ && !threeDViewInitialized_) InitializeThreeDView();
 
-    if (selectMapTab_)
-    {
-        ImGui::SetNextWindowFocus();
-        selectMapTab_ = false;
-    }
     ImGui::SetNextWindowSize(ImVec2(1100.0f, 720.0f), ImGuiCond_FirstUseEver);
     const ImGuiWindowFlags viewportFlags = threeDMode_
         ? ImGuiWindowFlags_NoBackground : ImGuiWindowFlags_None;
@@ -704,6 +699,12 @@ void EditorUi::DrawViewport()
         gameViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
     }
     ImGui::End();
+
+    if (selectMapTab_)
+    {
+        ImGui::SetWindowFocus("Map view");
+        selectMapTab_ = false;
+    }
 }
 
 bool EditorUi::DrawFloatingToolbar(ImVec2 origin, ImVec2 size)
