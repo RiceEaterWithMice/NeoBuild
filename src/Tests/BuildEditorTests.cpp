@@ -561,7 +561,7 @@ static void TestUiSmoke(const fs::path &temporary)
         assert(ui.GetTitle().find("untitled") != std::string::npos);
         assert(ui.GetTitle().find('*') != std::string::npos); // the edits above made it dirty
 
-        // A click on visible map geometry must select the wall reached by the camera ray.
+        // Find a wall that is actually visible from the current editor camera.
         ui.SetThreeDMode(true);
         ui.SetTool(EditorUi::Tool::Select);
         doc.World().sprites.clear();
@@ -579,45 +579,66 @@ static void TestUiSmoke(const fs::path &temporary)
         assert(geometry != nullptr);
         const BuildCamera pickCamera = ui.GetThreeDCamera();
         const std::array<float, 4> pickBounds = ui.GetThreeDViewportBounds();
-        const double pickYaw = static_cast<double>(pickCamera.angle & 2047) *
-            (2.0 * 3.14159265358979323846 / 2048.0);
-        const double cosineYaw = std::cos(pickYaw);
-        const double sineYaw = std::sin(pickYaw);
-        const double targetX = 512.0;
-        const double targetY = 512.0;
-        const double targetZ = geometry->GetCeilingZ(0, targetX, targetY);
-        const double relativeX = (targetX - pickCamera.position.x) / 1024.0;
-        const double relativeY = (targetY - pickCamera.position.y) / 1024.0;
-        const double depth = cosineYaw * relativeX + sineYaw * relativeY;
-        const double right = -sineYaw * relativeX + cosineYaw * relativeY;
-        const double up = -(targetZ - pickCamera.position.z) / 16384.0;
         const double aspect = static_cast<double>(pickBounds[2]) / pickBounds[3];
         const double tanHorizontal = std::tan(pickCamera.fieldOfView *
             3.14159265358979323846 / 360.0);
         const double tanVertical = tanHorizontal / aspect;
         const double horizonShift = 1.0 - 2.0 *
             static_cast<double>(pickCamera.horizon) / 200.0;
-        const double ndcX = right / (depth * tanHorizontal);
-        const double ndcY = up / (depth * tanVertical) + horizonShift;
-        const ImVec2 pickPosition(
-            pickBounds[0] + static_cast<float>((ndcX + 1.0) * 0.5 * pickBounds[2]),
-            pickBounds[1] + static_cast<float>((1.0 - ndcY) * 0.5 * pickBounds[3]));
-        assert(depth > pickCamera.nearClipPlane);
-        if (!(ndcX > -1.0 && ndcX < 1.0 && ndcY > -1.0 && ndcY < 1.0))
-            std::fprintf(stderr,
-                "3D pick outside viewport: bounds %.1f %.1f %.1f %.1f camera %.2f %.2f %.2f angle %d horizon %d fov %.2f target %.2f %.2f %.2f depth %.4f ndc %.4f %.4f aspect %.4f\\n",
-                pickBounds[0], pickBounds[1], pickBounds[2], pickBounds[3],
-                pickCamera.position.x, pickCamera.position.y, pickCamera.position.z,
-                pickCamera.angle, pickCamera.horizon, pickCamera.fieldOfView,
-                targetX, targetY, targetZ, depth, ndcX, ndcY, aspect);
-        assert(ndcX > -1.0 && ndcX < 1.0 && ndcY > -1.0 && ndcY < 1.0);
+        const double pickYaw = static_cast<double>(pickCamera.angle & 2047) *
+            (2.0 * 3.14159265358979323846 / 2048.0);
+        const double cosineYaw = std::cos(pickYaw);
+        const double sineYaw = std::sin(pickYaw);
+        const double maximumDistance = std::max(1000000.0, pickCamera.farClipPlane);
+        BuildRayHit pickedWall;
+        ImVec2 pickPosition{};
+
+        // Avoid the floating toolbar and view gizmo while searching the viewport.
+        for (int row = 2; row <= 12 && !pickedWall.hit; ++row)
+        {
+            const double screenY = static_cast<double>(row) / 20.0;
+            const double ndcY = 1.0 - 2.0 * screenY;
+            for (int column = 4; column <= 16; ++column)
+            {
+                const double screenX = static_cast<double>(column) / 20.0;
+                const double ndcX = 2.0 * screenX - 1.0;
+                const BuildVector3 direction{
+                    cosineYaw - sineYaw * ndcX * tanHorizontal,
+                    sineYaw + cosineYaw * ndcX * tanHorizontal,
+                    (horizonShift - ndcY) * tanVertical * 16.0
+                };
+
+                BuildRayHit nearestHit;
+                for (std::size_t sector = 0; sector < doc.World().sectors.size(); ++sector)
+                {
+                    const BuildRayHit candidate = geometry->HitScan(
+                        pickCamera.position, static_cast<std::int32_t>(sector),
+                        direction, maximumDistance, false);
+                    if (candidate.hit &&
+                        (!nearestHit.hit || candidate.distance < nearestHit.distance))
+                        nearestHit = candidate;
+                }
+
+                if (nearestHit.hit && nearestHit.wall >= 0)
+                {
+                    pickedWall = nearestHit;
+                    pickPosition = ImVec2(
+                        pickBounds[0] + static_cast<float>(screenX * pickBounds[2]),
+                        pickBounds[1] + static_cast<float>(screenY * pickBounds[3]));
+                    break;
+                }
+            }
+        }
+
+        assert(pickedWall.hit);
+        assert(pickedWall.wall >= 0);
         ImGui_ImplNull_NewFrame();
         ImGui::GetIO().AddMousePosEvent(pickPosition.x, pickPosition.y);
         ImGui::GetIO().AddMouseButtonEvent(0, true);
         ImGui::NewFrame();
         ui.Draw();
-        assert(doc.Selection().sector == 0);
-        assert(doc.Selection().wall >= 0);
+        assert(doc.Selection().sector == pickedWall.sector);
+        assert(doc.Selection().wall == pickedWall.wall);
         assert(doc.Selection().surface == EditorSelection::Surface::None);
         ImGui::Render();
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
