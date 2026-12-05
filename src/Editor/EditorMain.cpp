@@ -340,6 +340,9 @@ int main(int argc, char **argv)
                 activeGameDataDirectory = candidate.dataDirectory;
                 projectDirectory = candidate.directory;
                 LoadEditorImGuiSettings(engine.GetExports().fileSystem, projectDirectory);
+                std::vector<std::uint8_t> editorSettings;
+                if (engine.GetExports().fileSystem->ReadFile(projectDirectory / "editor.settings", editorSettings))
+                    ui.LoadSettings(std::string(editorSettings.begin(), editorSettings.end()));
                 ui.SetRecentItemsFile(projectDirectory / "recent_maps.txt");
                 if (gameManifestPath.empty())
                 {
@@ -792,6 +795,12 @@ int main(int argc, char **argv)
             SDL_GL_SwapWindow(window);
         }
         SaveEditorImGuiSettings(engine.GetExports().fileSystem, projectDirectory);
+        if (!projectDirectory.empty() && engine.GetExports().fileSystem)
+        {
+            const std::string editorSettings = ui.SaveSettings();
+            const std::vector<std::uint8_t> bytes(editorSettings.begin(), editorSettings.end());
+            engine.GetExports().fileSystem->WriteFile(projectDirectory / "editor.settings", bytes);
+        }
         gameSession.Shutdown();
         gameEngine->Shutdown();
         ui.ClearTextures();
