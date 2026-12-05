@@ -1,5 +1,6 @@
 #include "EditorUi.h"
 #include "EditorGizmos.h"
+#include "../Engine/Assets/BuildArtManager.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,17 +16,105 @@ class EditorThreeDViewUtilities final
 public:
     static BuildRayHit HitScanMap(BuildGeometry &geometry, const BuildWorld &world,
                                   const BuildVector3 &origin, const BuildVector3 &direction,
-                                  double maximumDistance)
+                                  double maximumDistance, bool testSprites)
     {
         BuildRayHit nearest;
         for (std::size_t sector = 0; sector < world.sectors.size(); ++sector)
         {
             const BuildRayHit candidate = geometry.HitScan(origin,
-                static_cast<std::int32_t>(sector), direction, maximumDistance, true);
+                static_cast<std::int32_t>(sector), direction, maximumDistance, testSprites);
             if (candidate.hit && (!nearest.hit || candidate.distance < nearest.distance))
                 nearest = candidate;
         }
         return nearest;
+    }
+
+    static std::array<BuildVector3, 4> SpriteQuad(
+        const BuildCamera &camera, const BuildSprite &sprite, const BuildTile &tile)
+    {
+        const double width = static_cast<double>(tile.width) * sprite.xRepeat / 4096.0;
+        const double height = static_cast<double>(tile.height) * sprite.yRepeat / 4096.0;
+        const double halfWidth = width * 0.5;
+        const double halfHeight = height * 0.5;
+        const std::int8_t animationXOffset = static_cast<std::int8_t>((tile.animation >> 8u) & 255u);
+        const std::int8_t animationYOffset = static_cast<std::int8_t>((tile.animation >> 16u) & 255u);
+        const double xOffset = static_cast<double>(animationXOffset + sprite.xOffset) *
+            sprite.xRepeat / 4096.0;
+        const double yOffset = static_cast<double>(animationYOffset + sprite.yOffset) *
+            sprite.yRepeat / 4096.0;
+        BuildVector3 center{
+            sprite.position.x / 1024.0,
+            -sprite.position.z / 16384.0,
+            sprite.position.y / 1024.0
+        };
+        std::array<BuildVector3, 4> corners{};
+
+        const int alignment = sprite.flags & 48u;
+        if (alignment == 32)
+        {
+            const double angle = static_cast<double>(sprite.angle & 2047) *
+                (2.0 * EditorThreeDPi / 2048.0);
+            const double rightX = std::cos(angle);
+            const double rightZ = std::sin(angle);
+            const double forwardX = -std::sin(angle);
+            const double forwardZ = std::cos(angle);
+            center.x += rightX * xOffset + forwardX * yOffset;
+            center.z += rightZ * xOffset + forwardZ * yOffset;
+            corners = {{
+                { center.x - rightX * halfWidth - forwardX * halfHeight, center.y,
+                  center.z - rightZ * halfWidth - forwardZ * halfHeight },
+                { center.x + rightX * halfWidth - forwardX * halfHeight, center.y,
+                  center.z + rightZ * halfWidth - forwardZ * halfDepth },
+                { center.x + rightX * halfWidth + forwardX * halfHeight, center.y,
+                  center.z + rightZ * halfWidth + forwardZ * halfHeight },
+                { center.x - rightX * halfWidth + forwardX * halfHeight, center.y,
+                  center.z - rightZ * halfWidth + forwardZ * halfHeight }
+            }};
+        } else
+        {
+            const double angle = static_cast<double>(
+                (alignment == 16 ? sprite.angle : camera.angle) & 2047) *
+                (2.0 * EditorThreeDPi / 2048.0);
+            const double rightX = -std::sin(angle);
+            const double rightZ = std::cos(angle);
+            center.x += rightX * xOffset;
+            center.z += rightZ * xOffset;
+            center.y += yOffset;
+            const double centerY = (sprite.flags & 128u) != 0
+                ? center.y : center.y + halfHeight;
+            corners = {{
+                { center.x - rightX * halfWidth, centerY + halfHeight, center.z - rightZ * halfWidth },
+                { center.x + rightX * halfWidth, centerY + halfHeight, center.z + rightZ * halfWidth },
+                { center.x + rightX * halfWidth, centerY - halfHeight, center.z + rightZ * halfWidth },
+                { center.x - rightX * halfWidth, centerY - halfHeight, center.z - rightZ * halfWidth }
+            }};
+        }
+
+        for (BuildVector3 &corner : corners)
+        {
+            corner.x *= 1024.0;
+            corner.y *= 1024.0;
+            corner.z *= -16384.0;
+        }
+        return corners;
+    }
+
+    static bool ContainsPoint(const std::array<ImVec2, 4> &polygon, ImVec2 point) noexcept
+    {
+        bool inside = false;
+        for (std::size_t index = 0, previous = polygon.size() - 1u;
+             index < polygon.size(); previous = index++)
+        {
+            const ImVec2 &first = polygon[index];
+            const ImVec2 &second = polygon[previous];
+            if ((first.y > point.y) != (second.y > point.y))
+            {
+                const double crossingX = static_cast<double>(second.x - first.x) *
+                    (point.y - first.y) / (second.y - first.y) + first.x;
+                if (point.x < crossingX) inside = !inside;
+            }
+        }
+        return inside;
     }
 };
 
@@ -248,11 +337,12 @@ void EditorUi::DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size)
     const double lineStride = std::max(1.0, std::ceil(span / (baseSpacing * 128.0)));
     const double spacing = baseSpacing * lineStride;
 
-    const auto drawGridLine = [&](const BuildVector2 &start, const BuildVector2 &end, bool major)
+    const auto drawGridLine = [&](const BuildVector2 &start, const BuildVector2 &end,
+                                  bool major, bool axis = false)
     {
-        const ImU32 color = major ? IM_COL32(105, 120, 140, 165) :
-            IM_COL32(65, 78, 96, 105);
-        const float thickness = major ? 1.4f : 1.0f;
+        const ImU32 color = axis ? IM_COL32(190, 132, 82, 210) :
+            major ? IM_COL32(105, 120, 140, 165) : IM_COL32(65, 78, 96, 105);
+        const float thickness = axis ? 1.8f : major ? 1.4f : 1.0f;
         ImVec2 screenA;
         ImVec2 screenB;
         if (ProjectThreeDLine(start.x, start.y, threeDGridZ_,
@@ -273,11 +363,10 @@ void EditorUi::DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size)
         drawGridLine({ left, y }, { right, y }, major);
     }
 
-    const ImVec2 center(origin.x + size.x * 0.5f, origin.y + size.y * 0.5f);
-    drawList->AddLine(ImVec2(center.x - 7.0f, center.y),
-        ImVec2(center.x + 7.0f, center.y), IM_COL32(255, 220, 90, 255), 1.5f);
-    drawList->AddLine(ImVec2(center.x, center.y - 7.0f),
-        ImVec2(center.x, center.y + 7.0f), IM_COL32(255, 220, 90, 255), 1.5f);
+    const double centerX = (left + right) * 0.5;
+    const double centerY = (top + bottom) * 0.5;
+    drawGridLine({ centerX, top }, { centerX, bottom }, true, true);
+    drawGridLine({ left, centerY }, { right, centerY }, true, true);
 }
 
 void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovered)
@@ -403,26 +492,20 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
     const double tanVertical = tanHorizontal / aspect;
     const double ndcX = 2.0 * (static_cast<double>(io.MousePos.x - origin.x) / size.x) - 1.0;
     const double ndcY = 1.0 - 2.0 * (static_cast<double>(io.MousePos.y - origin.y) / size.y);
-    const double horizonOffset =
-        2.0 * static_cast<double>(std::clamp(editorCamera3D_.horizon, 0, 200)) / 200.0 - 1.0;
-    const double pitch = std::atan(horizonOffset * tanVertical);
+    const double horizonShift =
+        1.0 - 2.0 * static_cast<double>(std::clamp(editorCamera3D_.horizon, 0, 200)) / 200.0;
     const double yaw = static_cast<double>(editorCamera3D_.angle & 2047) *
         (2.0 * EditorThreeDPi / 2048.0);
     const double cosineYaw = std::cos(yaw);
     const double sineYaw = std::sin(yaw);
-    const double cosinePitch = std::cos(pitch);
-    const double sinePitch = std::sin(pitch);
-    const BuildVector3 forward{ cosineYaw * cosinePitch, sineYaw * cosinePitch, -sinePitch };
-    const BuildVector3 right{ -sineYaw, cosineYaw, 0.0 };
-    const BuildVector3 up{ -cosineYaw * sinePitch, -sineYaw * sinePitch, -cosinePitch };
     const BuildVector3 direction{
-        forward.x + right.x * ndcX * tanHorizontal + up.x * ndcY * tanVertical,
-        forward.y + right.y * ndcX * tanHorizontal + up.y * ndcY * tanVertical,
-        forward.z + up.z * ndcY * tanVertical
+        cosineYaw - sineYaw * ndcX * tanHorizontal,
+        sineYaw + cosineYaw * ndcX * tanHorizontal,
+        (horizonShift - ndcY) * tanVertical * 16.0
     };
     const BuildRayHit hit = EditorThreeDViewUtilities::HitScanMap(
         *geometry, doc_.World(), editorCamera3D_.position, direction,
-        std::max(1000000.0, editorCamera3D_.farClipPlane));
+        std::max(1000000.0, editorCamera3D_.farClipPlane), false);
     if (tool_ == Tool::AddSprite)
     {
         if (!hit.hit || hit.type != BuildRayHit::Type::Floor)
@@ -461,18 +544,34 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
     }
 
     if (!io.KeyShift) selection.Clear();
+    const std::int32_t spriteIndex = PickThreeDSprite(io.MousePos, origin, size);
+    if (spriteIndex >= 0)
+    {
+        selection.sprites.insert(spriteIndex);
+        selection.wall = -1;
+        selection.sector = doc_.World().sprites[static_cast<std::size_t>(spriteIndex)].sector;
+        selection.surface = EditorSelection::Surface::None;
+        return;
+    }
     if (!hit.hit) return;
     if (hit.sprite >= 0)
     {
         selection.sprites.insert(hit.sprite);
         selection.sector = hit.sector;
+        selection.surface = EditorSelection::Surface::None;
     } else if (hit.wall >= 0)
     {
         selection.wall = hit.wall;
         selection.sector = hit.sector;
+        selection.surface = EditorSelection::Surface::None;
     } else
     {
+        selection.wall = -1;
         selection.sector = hit.sector;
+        selection.surface = hit.type == BuildRayHit::Type::Floor
+            ? EditorSelection::Surface::Floor
+            : hit.type == BuildRayHit::Type::Ceiling
+                ? EditorSelection::Surface::Ceiling : EditorSelection::Surface::None;
     }
 }
 
