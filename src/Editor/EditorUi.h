@@ -190,6 +190,7 @@ private:
     int tileColumns_ = 4;
     int tileFilter_ = 0;
     int tilePage_ = 0;
+    bool showEmptyTiles_ = true;
     int playerAngle_ = 0;
 
     bool threeDMode_ = false;
