@@ -1500,6 +1500,7 @@ void EditorUi::SetGameManifestPath(const std::filesystem::path &path)
     const std::string value = path.u8string();
     const std::size_t count = std::min(value.size(), gameManifestPath_.size() - 1);
     std::copy_n(value.data(), count, gameManifestPath_.data());
+    if (!path.empty()) showGameWindow_ = true;
 }
 
 void EditorUi::SetGameState(bool active, const std::string &status)
