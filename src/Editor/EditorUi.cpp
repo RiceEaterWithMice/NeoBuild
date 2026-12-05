@@ -593,7 +593,6 @@ void EditorUi::DrawViewport()
         grid_ = std::clamp(grid_, 1, 8192);
         ImGui::EndGroup();
         ImGui::Separator();
-        ImGui::EndChild();
 
         const ImVec2 origin = ImGui::GetCursorScreenPos();
         ImVec2 size = ImGui::GetContentRegionAvail();
