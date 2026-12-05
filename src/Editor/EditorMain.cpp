@@ -273,7 +273,7 @@ int main(int argc, char **argv)
 
     int exitCode = 0;
     {
-        BuildEngine gameEngine;
+        auto gameEngine = std::make_unique<BuildEngine>();
         BuildGameSession gameSession;
         EditorDocument document(engine);
         EditorUi ui(document);
@@ -348,57 +348,57 @@ int main(int argc, char **argv)
                     ? (manifestDirectory / manifest.contentDirectory).lexically_normal()
                     : activeGameDataDirectory;
 
-                if (!gameEngine.IsInitialized())
+                if (!gameEngine->IsInitialized())
                 {
 #if defined(BUILD_ENGINE_HAS_SDL2)
-                    if (!gameEngine.ConfigureAudioBackend(std::make_unique<BuildSdlAudioBackend>()))
+                    if (!gameEngine->ConfigureAudioBackend(std::make_unique<BuildSdlAudioBackend>()))
                     {
                         if (error) *error = "Could not configure game audio";
                         return false;
                     }
 #endif
-                    if (!gameEngine.Initialize())
+                    if (!gameEngine->Initialize())
                     {
                         if (error) *error = "The game engine could not initialize";
-                        gameEngine.Shutdown();
+                        gameEngine->Shutdown();
                         return false;
                     }
 
                     int drawableWidth = 0;
                     int drawableHeight = 0;
                     SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);
-                    if (!gameEngine.GetExports().platform->AttachExternalWindow(
+                    if (!gameEngine->GetExports().platform->AttachExternalWindow(
                         window, context,
                         static_cast<std::uint32_t>(std::max(0, drawableWidth)),
                         static_cast<std::uint32_t>(std::max(0, drawableHeight))))
                     {
                         if (error) *error = "The game engine could not attach to the editor window";
-                        gameEngine.Shutdown();
+                        gameEngine->Shutdown();
                         return false;
                     }
                 }
 
-                if (gameEngine.GetExports().audio)
+                if (gameEngine->GetExports().audio)
                 {
                     std::string soundFontMessage;
-                    if (gameEngine.GetExports().audio->Music().EnableDefaultSoundFont(
+                    if (gameEngine->GetExports().audio->Music().EnableDefaultSoundFont(
                         { contentDirectory.u8string() }, &soundFontMessage))
                         ui.Post("Music: " + soundFontMessage);
                     else
                         ui.Post("Music: silent (" + soundFontMessage + ")");
                 }
 
-                if (gameSession.Initialize(gameEngine, modulePath, contentDirectory, error))
+                if (gameSession.Initialize(*gameEngine, modulePath, contentDirectory, error))
                     return true;
 
                 gameSession.Shutdown();
-                gameEngine.Shutdown();
+                gameEngine->Shutdown();
                 return false;
             },
             [&gameEngine, &gameSession]()
             {
                 gameSession.Shutdown();
-                gameEngine.Shutdown();
+                gameEngine->Shutdown();
             },
             [&gameSession, &engine, &document](std::string *error)
             {
@@ -708,7 +708,7 @@ int main(int argc, char **argv)
                         if (gameSession.IsQuitRequested())
                         {
                             gameSession.Shutdown();
-                            gameEngine.Shutdown();
+                            gameEngine->Shutdown();
                             ui.SetGameState(false, "The game module requested to quit");
                             lastGameStatus.clear();
                             gameHadInputFocus = false;
@@ -752,7 +752,7 @@ int main(int argc, char **argv)
             SDL_GL_SwapWindow(window);
         }
         gameSession.Shutdown();
-        gameEngine.Shutdown();
+        gameEngine->Shutdown();
         ui.ClearTextures();
     }
 
