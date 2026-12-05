@@ -2034,9 +2034,20 @@ bool BuildOpenGLRenderer::RenderEditorWorld(const BuildWorld &world)
     if (!frameActive_ || !imports_ || !imports_->geometry || !imports_->portalVisibility)
         return false;
 
+    const bool firstRenderForMap = editorDiagnosticMapName_ != world.mapName;
+    if (imports_->console && (firstRenderForMap || editorDiagnosticRequested_))
+    {
+        editorDiagnosticPending_ = true;
+        editorDiagnosticPendingMapName_ = world.mapName;
+        editorDiagnosticRequested_ = false;
+    }
+
     // The editor shows map geometry even when a surface has no usable texture.
-    gl_->ResetDrawStatistics();
-    gl_->SetDrawStatisticsEnabled(true);
+    if (editorDiagnosticPending_)
+    {
+        gl_->ResetDrawStatistics();
+        gl_->SetDrawStatisticsEnabled(true);
+    }
     const bool previousEditorState = editorRendering_;
     editorRendering_ = true;
     editorSectorsVisited_ = 0;
@@ -2046,9 +2057,6 @@ bool BuildOpenGLRenderer::RenderEditorWorld(const BuildWorld &world)
     editorWallSpansSubmitted_ = 0;
     const bool rendered = RenderScene(world, world.camera, true, -1, true);
     editorRendering_ = previousEditorState;
-
-    editorDiagnosticPending_ = imports_->console && editorDiagnosticMapName_ != world.mapName;
-    if (editorDiagnosticPending_) editorDiagnosticPendingMapName_ = world.mapName;
     return rendered;
 }
 
