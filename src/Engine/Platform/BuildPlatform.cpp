@@ -176,7 +176,8 @@ std::string BuildPlatform::GetEnvironmentVariable(const char *name)
         return {};
     }
 
-    std::string result(value);
+    const std::size_t valueLength = valueSize > 0 ? valueSize - 1 : 0;
+    std::string result(value, valueLength);
     std::free(value);
     return result;
 #else

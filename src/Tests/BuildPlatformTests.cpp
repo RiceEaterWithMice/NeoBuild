@@ -8,17 +8,18 @@
 int RunBuildPlatformTests()
 {
     constexpr const char *environmentName = "NEOBUILD_PLATFORM_TEST_ENV";
+    const std::string environmentValue(512, 'n');
 #if defined(_WIN32)
-    if (_putenv_s(environmentName, "neobuild-test-value") != 0)
+    if (_putenv_s(environmentName, environmentValue.c_str()) != 0)
 #else
-    if (setenv(environmentName, "neobuild-test-value", 1) != 0)
+    if (setenv(environmentName, environmentValue.c_str(), 1) != 0)
 #endif
     {
         std::cerr << "Could not set the platform environment test value\n";
         return 5;
     }
 
-    if (BuildPlatform::GetEnvironmentVariable(environmentName) != "neobuild-test-value")
+    if (BuildPlatform::GetEnvironmentVariable(environmentName) != environmentValue)
     {
         std::cerr << "BuildPlatform did not read the environment value correctly\n";
         return 6;
