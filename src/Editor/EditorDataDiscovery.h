@@ -10,7 +10,9 @@
 struct EditorDataCandidate
 {
     std::filesystem::path directory;
-    // Empty when the files are loose in the directory.
+    // The Data subfolder, or directory itself when assets are stored at the root.
+    std::filesystem::path dataDirectory;
+    // Empty when the files are loose in the data directory.
     std::filesystem::path archive;
     // Short description for the selection prompt, for example "DUKE3D.GRP".
     std::string label;
