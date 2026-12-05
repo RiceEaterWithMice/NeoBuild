@@ -392,10 +392,26 @@ static void TestUiSmoke(const fs::path &temporary)
         ui.SetAdditionalConsole(&gameConsole);
         ui.ToggleConsole();
         assert(ui.IsConsoleOpen());
+        ImGuiStyle &style = ImGui::GetStyle();
+        const ImVec4 originalFrameBackground = style.Colors[ImGuiCol_FrameBg];
+        const ImVec4 expectedFrameBackground(0.95f, 0.05f, 0.75f, 1.0f);
+        style.Colors[ImGuiCol_FrameBg] = expectedFrameBackground;
         ImGui_ImplNull_NewFrame();
         ImGui::NewFrame();
         ui.Draw();
+        const ImGuiWindow *outputWindow = ImGui::FindWindowByName("Output");
+        assert(outputWindow != nullptr);
+        const ImU32 expectedFrameColor = ImGui::GetColorU32(expectedFrameBackground);
+        const bool usesThemeFrameColor = std::any_of(
+            outputWindow->DrawList->VtxBuffer.begin(),
+            outputWindow->DrawList->VtxBuffer.end(),
+            [expectedFrameColor](const ImDrawVert &vertex)
+            {
+                return vertex.col == expectedFrameColor;
+            });
+        assert(usesThemeFrameColor);
         ImGui::Render();
+        style.Colors[ImGuiCol_FrameBg] = originalFrameBackground;
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
         ui.ToggleConsole();
         assert(!ui.IsConsoleOpen());
