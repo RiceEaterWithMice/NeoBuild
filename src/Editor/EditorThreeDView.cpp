@@ -716,8 +716,9 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
 
     if (gizmoCapturedMouse || !hovered) return;
 
+    const float rightDragThresholdSquared = io.MouseDragThreshold * io.MouseDragThreshold;
     if (ImGui::IsMouseReleased(ImGuiMouseButton_Right) &&
-        !ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Right))
+        io.MouseDragMaxDistanceSqr[ImGuiMouseButton_Right] < rightDragThresholdSquared)
     {
         ImGui::OpenPopup("MapContextMenu");
     }
