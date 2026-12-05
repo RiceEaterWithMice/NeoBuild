@@ -118,8 +118,10 @@ public:
     }
 };
 
-std::int32_t EditorUi::PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size) const
+std::int32_t EditorUi::PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size,
+                                        double &viewDepth) const
 {
+    viewDepth = std::numeric_limits<double>::max();
     const BuildWorld &world = doc_.World();
     BuildArtManager *art = doc_.Engine().GetExports().art;
     if (!art) return -1;
@@ -171,6 +173,7 @@ std::int32_t EditorUi::PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size
         bestDepth = depth;
         bestSprite = static_cast<std::int32_t>(index);
     }
+    viewDepth = bestDepth;
     return bestSprite;
 }
 
@@ -692,8 +695,13 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
     }
 
     if (!io.KeyShift) selection.Clear();
-    const std::int32_t spriteIndex = PickThreeDSprite(io.MousePos, origin, size);
-    if (spriteIndex >= 0)
+    double spriteDepth = std::numeric_limits<double>::max();
+    const std::int32_t spriteIndex = PickThreeDSprite(io.MousePos, origin, size, spriteDepth);
+    const double hitDepth = hit.hit
+        ? (cosineYaw * (hit.position.x - editorCamera3D_.position.x) +
+           sineYaw * (hit.position.y - editorCamera3D_.position.y)) / 1024.0
+        : std::numeric_limits<double>::max();
+    if (spriteIndex >= 0 && spriteDepth < hitDepth)
     {
         selection.sprites.insert(spriteIndex);
         selection.wall = -1;
