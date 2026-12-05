@@ -165,6 +165,7 @@ private:
     std::vector<std::string> consoleHistory_;
     std::size_t consoleHistoryIndex_ = 0;
     std::vector<BuildConsoleEntry> consoleLogCache_;
+    std::vector<char> consoleTextBuffer_;
     std::uint64_t consoleLogRevision_ = 0;
     std::vector<std::string> registeredConsoleCommands_;
     bool consoleScrollToBottom_ = true;

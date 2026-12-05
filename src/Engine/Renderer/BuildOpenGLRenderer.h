@@ -103,5 +103,7 @@ private:
     std::uint64_t editorMeshVerticesSubmitted_ = 0;
     std::uint64_t editorWallSpansSubmitted_ = 0;
     std::string editorDiagnosticMapName_;
+    std::string editorDiagnosticPendingMapName_;
+    bool editorDiagnosticPending_ = false;
     bool frameActive_ = false;
 };

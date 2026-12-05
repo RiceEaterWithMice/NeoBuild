@@ -2009,6 +2009,7 @@ bool BuildOpenGLRenderer::RenderEditorWorld(const BuildWorld &world)
         return false;
 
     // The editor shows map geometry even when a surface has no usable texture.
+    gl_->ResetDrawStatistics();
     const bool previousEditorState = editorRendering_;
     editorRendering_ = true;
     editorSectorsVisited_ = 0;
@@ -2019,19 +2020,8 @@ bool BuildOpenGLRenderer::RenderEditorWorld(const BuildWorld &world)
     const bool rendered = RenderScene(world, world.camera, true, -1, true);
     editorRendering_ = previousEditorState;
 
-    if (imports_->console && editorDiagnosticMapName_ != world.mapName)
-    {
-        const std::string summary = "3D editor render [" + world.mapName + "]: sectors " +
-            std::to_string(editorSectorsVisited_) + ", surfaces " +
-            std::to_string(editorSurfacesVisited_) + ", contours " +
-            std::to_string(editorContoursFound_) + ", mesh vertices " +
-            std::to_string(editorMeshVerticesSubmitted_) + ", wall spans " +
-            std::to_string(editorWallSpansSubmitted_);
-        const bool noGeometry = editorMeshVerticesSubmitted_ == 0 && editorWallSpansSubmitted_ == 0;
-        imports_->console->AddLog(noGeometry ? BuildConsoleSeverity::Error : BuildConsoleSeverity::Info,
-            summary);
-        editorDiagnosticMapName_ = world.mapName;
-    }
+    editorDiagnosticPending_ = imports_->console && editorDiagnosticMapName_ != world.mapName;
+    if (editorDiagnosticPending_) editorDiagnosticPendingMapName_ = world.mapName;
     return rendered;
 }
 
@@ -2259,6 +2249,36 @@ bool BuildOpenGLRenderer::EndFrame()
     if (!frameActive_) return false;
     gl_->Disable(GL_SCISSOR_TEST);
     gl_->Flush();
+
+    if (editorDiagnosticPending_ && imports_ && imports_->console)
+    {
+        const BuildGLCore::DrawStatistics &statistics = gl_->GetDrawStatistics();
+        const std::string summary = "3D editor render [" + editorDiagnosticPendingMapName_ +
+            "]: sectors " + std::to_string(editorSectorsVisited_) +
+            ", surfaces " + std::to_string(editorSurfacesVisited_) +
+            ", contours " + std::to_string(editorContoursFound_) +
+            ", mesh vertices " + std::to_string(editorMeshVerticesSubmitted_) +
+            ", wall spans " + std::to_string(editorWallSpansSubmitted_) +
+            ", clip vertices " + std::to_string(statistics.verticesInsideClip) + "/" +
+            std::to_string(statistics.submittedVertices) +
+            ", draw calls " + std::to_string(statistics.drawCalls) +
+            ", GPU vertices " + std::to_string(statistics.drawnVertices) +
+            ", viewport " + std::to_string(viewport_.width) + "x" +
+            std::to_string(viewport_.height) +
+            ", camera " + std::to_string(static_cast<std::int32_t>(activeCamera_.position.x)) + "," +
+            std::to_string(static_cast<std::int32_t>(activeCamera_.position.y)) + "," +
+            std::to_string(static_cast<std::int32_t>(activeCamera_.position.z)) +
+            ", angle " + std::to_string(activeCamera_.angle) +
+            ", horizon " + std::to_string(activeCamera_.horizon);
+        const bool noGeometry = statistics.drawnVertices == 0 ||
+            statistics.verticesInsideClip == 0;
+        imports_->console->AddLog(noGeometry ? BuildConsoleSeverity::Error : BuildConsoleSeverity::Info,
+            summary);
+        editorDiagnosticMapName_ = editorDiagnosticPendingMapName_;
+        editorDiagnosticPendingMapName_.clear();
+        editorDiagnosticPending_ = false;
+    }
+
     frameActive_ = false;
     return gl_->GetError() == GL_NO_ERROR;
 }

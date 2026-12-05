@@ -35,6 +35,14 @@ public:
         NearestClamp
     };
 
+    struct DrawStatistics
+    {
+        std::uint64_t submittedVertices = 0;
+        std::uint64_t verticesInsideClip = 0;
+        std::uint64_t drawCalls = 0;
+        std::uint64_t drawnVertices = 0;
+    };
+
     BuildGLCore() = default;
     BuildGLCore(const BuildGLCore &) = delete;
     BuildGLCore &operator=(const BuildGLCore &) = delete;
@@ -44,6 +52,8 @@ public:
     bool Initialize(std::string *error);
     void Shutdown() noexcept;
     bool IsReady() const noexcept { return ready_; }
+    void ResetDrawStatistics() noexcept { drawStatistics_ = {}; }
+    const DrawStatistics &GetDrawStatistics() const noexcept { return drawStatistics_; }
 
     // Pass-through calls that also keep the cached state consistent.
     void Viewport(GLint x, GLint y, GLsizei width, GLsizei height);
@@ -182,6 +192,7 @@ private:
 
     std::vector<Vertex3> batch_;
     std::vector<Vertex3> primitive_;
+    DrawStatistics drawStatistics_;
     GLenum primitiveMode_ = 0;
     std::uint8_t color_[4] = { 255, 255, 255, 255 };
     float u_ = 0.0f;
