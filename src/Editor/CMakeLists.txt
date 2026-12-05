@@ -1,19 +1,24 @@
 set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/ThirdParty/imgui)
 
-add_library(BuildEditorImGui STATIC
-    ${IMGUI_DIR}/imgui.cpp
-    ${IMGUI_DIR}/imgui_draw.cpp
-    ${IMGUI_DIR}/imgui_tables.cpp
-    ${IMGUI_DIR}/imgui_widgets.cpp
-    ${IMGUI_DIR}/backends/imgui_impl_null.cpp)
-target_include_directories(BuildEditorImGui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
-
-if(MSVC)
-    target_compile_options(BuildEditorImGui PRIVATE /W0)
+if(TARGET BuildEngineImGui)
+    add_library(BuildEditorImGui INTERFACE)
+    target_link_libraries(BuildEditorImGui INTERFACE BuildEngineImGui)
 else()
-    target_compile_options(BuildEditorImGui PRIVATE -w)
+    add_library(BuildEditorImGui STATIC
+        ${IMGUI_DIR}/imgui.cpp
+        ${IMGUI_DIR}/imgui_draw.cpp
+        ${IMGUI_DIR}/imgui_tables.cpp
+        ${IMGUI_DIR}/imgui_widgets.cpp
+        ${IMGUI_DIR}/backends/imgui_impl_null.cpp)
+    target_include_directories(BuildEditorImGui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
+
+    if(MSVC)
+        target_compile_options(BuildEditorImGui PRIVATE /W0)
+    else()
+        target_compile_options(BuildEditorImGui PRIVATE -w)
+    endif()
+    set_target_properties(BuildEditorImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
 endif()
-set_target_properties(BuildEditorImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 set(IMGUIZMO_DIR ${CMAKE_SOURCE_DIR}/ThirdParty/ImGuizmo)
 add_library(BuildEditorImGuizmo STATIC ${IMGUIZMO_DIR}/ImGuizmo.cpp)
@@ -49,9 +54,12 @@ if(BUILD_ENGINE_SDL2_FOUND AND BUILD_ENGINE_BUILD_EDITOR AND BUILD_ENGINE_ENABLE
 endif()
 
 if(BUILD_EDITOR_CAN_BUILD_EXE)
-    add_executable(BuildEditor EditorMain.cpp
-        ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp
-        ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp)
+    set(BUILD_EDITOR_SOURCES EditorMain.cpp
+        ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp)
+    if(NOT TARGET BuildEngineImGui)
+        list(APPEND BUILD_EDITOR_SOURCES ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp)
+    endif()
+    add_executable(BuildEditor ${BUILD_EDITOR_SOURCES})
     if(BUILD_ENGINE_SDL2_TARGET)
         target_link_libraries(BuildEditor PRIVATE ${BUILD_ENGINE_SDL2_TARGET})
     else()
@@ -62,11 +70,18 @@ if(BUILD_EDITOR_CAN_BUILD_EXE)
         target_link_libraries(BuildEditor PRIVATE ${BUILD_ENGINE_SDL2MAIN_TARGET})
     endif()
     target_link_libraries(BuildEditor PRIVATE BuildEditorCore OpenGL::GL)
+    if(TARGET BuildEngineImGui)
+        target_link_libraries(BuildEditor PRIVATE BuildEngineImGui)
+    endif()
 
     set_source_files_properties(
         ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp
-        ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
         PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/W0,-w>")
+    if(NOT TARGET BuildEngineImGui)
+        set_source_files_properties(
+            ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
+            PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/W0,-w>")
+    endif()
     set_target_properties(BuildEditor PROPERTIES INSTALL_RPATH "${BUILD_ENGINE_RELATIVE_RPATH}")
 elseif(BUILD_ENGINE_BUILD_EDITOR)
     message(STATUS "SDL2 or the OpenGL renderer is unavailable; BuildEditor executable skipped (BuildEditorCore still builds)")
