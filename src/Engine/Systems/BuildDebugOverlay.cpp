@@ -5,6 +5,7 @@
 #include "../Core/BuildWorld.h"
 #include "../Platform/BuildPlatform.h"
 #include "../Resources/BuildFileSystem.h"
+#include "BuildImGuiMemory.h"
 
 #include <algorithm>
 #include <cmath>
@@ -167,10 +168,12 @@ bool BuildDebugOverlay::Initialize(const BuildEngineImports &imports)
     if (imports.platform && imports.platform->HasWindow() && imports.renderer &&
         imports.platform->MakeGraphicsContextCurrent())
     {
+        ImGui::SetAllocatorFunctions(BuildImGuiAllocate, BuildImGuiFree);
         IMGUI_CHECKVERSION();
         ImGuiContext *previousContext = ImGui::GetCurrentContext();
-        ownsImGuiContext_ = previousContext == nullptr;
-        imguiContext_ = ownsImGuiContext_ ? ImGui::CreateContext() : previousContext;
+        ownsImGuiContext_ = hostContext_ == nullptr && previousContext == nullptr;
+        imguiContext_ = hostContext_ ? hostContext_ :
+            (ownsImGuiContext_ ? ImGui::CreateContext() : previousContext);
         sharedHostContext_ = !ownsImGuiContext_;
         ImGui::SetCurrentContext(imguiContext_);
 
@@ -267,6 +270,7 @@ void BuildDebugOverlay::Shutdown() noexcept
         ownsImGuiContext_ = false;
         ownsRenderer_ = false;
         sharedHostContext_ = false;
+        hostContext_ = nullptr;
         ImGui::SetCurrentContext(previousContext);
     }
 #endif
@@ -777,6 +781,15 @@ int BuildDebugOverlay::InputCallback(ImGuiInputTextCallbackData *data)
     return 0;
 }
 #endif
+
+void BuildDebugOverlay::SetHostContext(ImGuiContext *context) noexcept
+{
+#if defined(BUILD_ENGINE_HAS_IMGUI)
+    hostContext_ = context;
+#else
+    (void)context;
+#endif
+}
 
 bool BuildDebugOverlay::IsAvailable() const noexcept { return available_; }
 
