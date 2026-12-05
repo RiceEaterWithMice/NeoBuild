@@ -701,10 +701,10 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
         (hasSelectedSprite && (EditorGizmos::IsSpriteUsing() || EditorGizmos::IsSpriteOver()));
 
     ImGuiIO &io = ImGui::GetIO();
-    if (std::fabs(io.MouseWheel) > 0.0f)
-        std::fprintf(stderr, "EDITOR_WHEEL hovered=%d windowHovered=%d wheel=%.4f wantText=%d mouse=(%.1f,%.1f) rect=(%.1f,%.1f %.1fx%.1f) zoom=%.3f camera=(%.3f,%.3f,%.3f)\\n",
+    if (io.WantTextInput)
+        std::fprintf(stderr, "EDITOR_WHEEL hovered=%d windowHovered=%d wheel=%.4f wheelH=%.4f wantText=%d mouse=(%.1f,%.1f) rect=(%.1f,%.1f %.1fx%.1f) zoom=%.3f camera=(%.3f,%.3f,%.3f)\\n",
             hovered ? 1 : 0, ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) ? 1 : 0,
-            io.MouseWheel, io.WantTextInput ? 1 : 0, io.MousePos.x, io.MousePos.y,
+            io.MouseWheel, io.MouseWheelH, io.WantTextInput ? 1 : 0, io.MousePos.x, io.MousePos.y,
             origin.x, origin.y, size.x, size.y, threeDZoomStep_,
             editorCamera3D_.position.x, editorCamera3D_.position.y, editorCamera3D_.position.z);
     if (io.MouseClicked[0] && doc_.World().sprites.size() == 1)
