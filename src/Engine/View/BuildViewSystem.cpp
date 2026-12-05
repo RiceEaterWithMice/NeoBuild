@@ -189,7 +189,7 @@ bool BuildViewSystem::RenderFrameInternal(bool editorView, bool simulateWorld)
     {
         BuildEditorRenderer *editorRenderer = dynamic_cast<BuildEditorRenderer *>(imports_->renderer);
         rendered = editorRenderer
-            ? editorRenderer->RenderEditorWorld(world)
+            ? editorRenderer->RenderEditorWorld(world, simulateWorld)
             : imports_->renderer->RenderWorld(world);
     } else
     {
