@@ -398,10 +398,15 @@ int main(int argc, char **argv)
                 if (filename.extension().empty()) filename += ".map";
 
                 std::error_code directoryError;
-                const fs::path playDirectory = fs::temp_directory_path(directoryError) /
-                    "NeoBuildEditorPlay";
-                if (directoryError || !fs::create_directories(playDirectory, directoryError) &&
-                    directoryError)
+                const fs::path temporaryDirectory = fs::temp_directory_path(directoryError);
+                if (directoryError)
+                {
+                    if (error) *error = "Could not find the temporary folder for Play from here";
+                    return false;
+                }
+                const fs::path playDirectory = temporaryDirectory / "NeoBuildEditorPlay";
+                fs::create_directories(playDirectory, directoryError);
+                if (directoryError)
                 {
                     if (error) *error = "Could not create the temporary Play from here folder";
                     return false;
