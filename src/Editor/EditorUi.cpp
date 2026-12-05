@@ -1531,6 +1531,19 @@ std::string EditorUi::GetGameManifestPath() const
     return std::string(gameManifestPath_.data());
 }
 
+void EditorUi::LoadSettings(const std::string &settings)
+{
+    const std::string key = "showEmptyTiles=";
+    const std::size_t position = settings.find(key);
+    if (position == std::string::npos || position + key.size() >= settings.size()) return;
+    showEmptyTiles_ = settings[position + key.size()] != '0';
+}
+
+std::string EditorUi::SaveSettings() const
+{
+    return std::string("showEmptyTiles=") + (showEmptyTiles_ ? "1\n" : "0\n");
+}
+
 void EditorUi::SetGameState(bool active, const std::string &status)
 {
     gameActive_ = active;
