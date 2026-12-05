@@ -76,6 +76,8 @@ private:
     void DrawGameFolderPicker();
     void DrawThreeDGrid(ImDrawList *drawList, ImVec2 origin, ImVec2 size);
     void HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovered);
+    void DrawThreeDSelection(ImDrawList *drawList, ImVec2 origin, ImVec2 size);
+    std::int32_t PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size) const;
     void InitializeThreeDView();
     void UpdateThreeDViewAspect(double aspect);
     bool ProjectThreeDLine(double x1, double y1, double z1, double x2, double y2, double z2,
