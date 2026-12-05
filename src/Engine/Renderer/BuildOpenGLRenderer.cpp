@@ -1696,7 +1696,7 @@ bool BuildOpenGLRenderer::ConfigureMirrorClipPlane(const BuildWorld &world,
 
 bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera &camera,
                                       bool reflected, std::int32_t mirrorWall,
-                                      bool allSectorsVisible)
+                                      bool allSectorsVisible, bool drawParallaxSky)
 {
     const BuildViewport fullViewport = viewport_;
     const std::int32_t fullOffsetX = viewportOffsetX_;
@@ -1770,7 +1770,7 @@ bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera
         restoreViewport();
         return false;
     }
-    DrawParallaxSky(world);
+    if (drawParallaxSky) DrawParallaxSky(world);
 
     const auto &states = imports_->portalVisibility->GetSectorStates();
     for (std::size_t sectorIndex = 0; sectorIndex < world.sectors.size(); ++sectorIndex)
@@ -2061,14 +2061,14 @@ bool BuildOpenGLRenderer::RenderWorld(const BuildWorld &world)
     return gl_->GetError() == GL_NO_ERROR;
 }
 
-bool BuildOpenGLRenderer::RenderEditorWorld(const BuildWorld &world)
+bool BuildOpenGLRenderer::RenderEditorWorld(const BuildWorld &world, bool simulateWorld)
 {
     if (!frameActive_ || !imports_ || !imports_->geometry || !imports_->portalVisibility)
         return false;
 
     const bool previousEditorState = editorRendering_;
     editorRendering_ = true;
-    const bool rendered = RenderScene(world, world.camera, true, -1, true);
+    const bool rendered = RenderScene(world, world.camera, true, -1, true, simulateWorld);
     editorRendering_ = previousEditorState;
     return rendered;
 }
