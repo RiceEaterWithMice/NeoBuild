@@ -574,11 +574,6 @@ void EditorUi::DrawViewport()
                 }
 
                 ImGui::Dummy(size);
-                const bool toolbarHovered = DrawFloatingToolbar(origin, size);
-                const bool hovered = !toolbarHovered &&
-                    ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
-                    ImGui::IsMouseHoveringRect(origin,
-                        ImVec2(origin.x + size.x, origin.y + size.y), true);
                 if (ImGui::BeginDragDropTarget())
                 {
                     if (const ImGuiPayload *payload = ImGui::AcceptDragDropPayload("BUILD_EDITOR_TILE"))
@@ -592,6 +587,11 @@ void EditorUi::DrawViewport()
                     }
                     ImGui::EndDragDropTarget();
                 }
+                const bool toolbarHovered = DrawFloatingToolbar(origin, size);
+                const bool hovered = !toolbarHovered &&
+                    ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
+                    ImGui::IsMouseHoveringRect(origin,
+                        ImVec2(origin.x + size.x, origin.y + size.y), true);
                 ImDrawList *drawList = ImGui::GetWindowDrawList();
                 drawList->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), true);
                 if (threeDMode_)
@@ -798,7 +798,7 @@ void EditorUi::HandleViewportInput(ImVec2 origin, ImVec2 size, bool hovered)
 
     if (hovered && io.MouseWheel != 0.0f)
     {
-        const double factor = std::pow(1.15, static_cast<double>(io.MouseWheel));
+        const double factor = std::pow(1.15, static_cast<double>(io.MouseWheel) * cameraZoomSpeed_);
         const double newZoom = std::clamp(zoom_ * factor, 0.002, 2.0);
         // Keep the point under the cursor fixed.
         centerX_ = mapX - (mapX - centerX_) * zoom_ / newZoom;
