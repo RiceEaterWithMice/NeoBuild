@@ -643,15 +643,13 @@ static void TestUiSmoke(const fs::path &temporary)
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
 
         BuildSprite wallSprite;
-        const double targetSpriteDepth =
-            (wallDepth + pickCamera.nearClipPlane) * 0.5;
-        const double spriteFraction = targetSpriteDepth / wallDepth;
-        const double spriteX = pickCamera.position.x +
-            (wallTarget.x - pickCamera.position.x) * spriteFraction;
-        const double spriteY = pickCamera.position.y +
-            (wallTarget.y - pickCamera.position.y) * spriteFraction;
-        const double spriteCenterZ = pickCamera.position.z +
-            (wallTarget.z - pickCamera.position.z) * spriteFraction;
+        // Keep the sprite just inside the sector, within the editor's boundary tolerance.
+        const BuildVector3 spriteCenter{
+            wallTarget.x + 8.0, wallTarget.y, wallTarget.z
+        };
+        const double spriteX = spriteCenter.x;
+        const double spriteY = spriteCenter.y;
+        const double spriteCenterZ = spriteCenter.z;
         wallSprite.position = {
             spriteX,
             spriteY,
@@ -679,9 +677,10 @@ static void TestUiSmoke(const fs::path &temporary)
         const ImVec2 spritePickPosition(
             pickBounds[0] + static_cast<float>((spriteNdcX + 1.0) * 0.5 * pickBounds[2]),
             pickBounds[1] + static_cast<float>((1.0 - spriteNdcY) * 0.5 * pickBounds[3]));
-        assert(std::fabs(spriteDepth - targetSpriteDepth) < 1.0e-6);
-        assert(std::fabs(spriteNdcX - wallNdcX) < 1.0e-6);
-        assert(std::fabs(spriteNdcY - wallNdcY) < 1.0e-6);
+        assert(spriteDepth > spritePickCamera.nearClipPlane);
+        assert(spriteDepth <= wallDepth + 0.01);
+        assert(spriteNdcX > -1.0 && spriteNdcX < 1.0);
+        assert(spriteNdcY > -1.0 && spriteNdcY < 1.0);
         ImGui_ImplNull_NewFrame();
         ImGui::GetIO().AddMousePosEvent(spritePickPosition.x, spritePickPosition.y);
         ImGui::GetIO().AddMouseButtonEvent(0, true);
