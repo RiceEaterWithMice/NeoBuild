@@ -530,169 +530,169 @@ void EditorUi::DrawViewport()
         {
             if (ImGui::BeginTabItem("Map"))
             {
-        const ImU32 activeTop = IM_COL32(58, 132, 184, 255);
-        const ImU32 activeBottom = IM_COL32(31, 75, 112, 255);
-        const ImU32 idleTop = IM_COL32(72, 77, 87, 255);
-        const ImU32 idleBottom = IM_COL32(44, 48, 56, 255);
-        const ImU32 textColor = IM_COL32(245, 247, 250, 255);
+                const ImU32 activeTop = IM_COL32(58, 132, 184, 255);
+                const ImU32 activeBottom = IM_COL32(31, 75, 112, 255);
+                const ImU32 idleTop = IM_COL32(72, 77, 87, 255);
+                const ImU32 idleBottom = IM_COL32(44, 48, 56, 255);
+                const ImU32 textColor = IM_COL32(245, 247, 250, 255);
 
-        ImGui::BeginGroup();
-        if (ImGui::ColoredButtonV1("2D", ImVec2(42.0f, 24.0f), textColor,
-            threeDMode_ ? idleTop : activeTop, threeDMode_ ? idleBottom : activeBottom))
-            SetThreeDMode(false);
-        ImGui::SameLine();
-        if (ImGui::ColoredButtonV1("3D", ImVec2(42.0f, 24.0f), textColor,
-            threeDMode_ ? activeTop : idleTop, threeDMode_ ? activeBottom : idleBottom))
-            SetThreeDMode(true);
-        ImGui::SameLine();
-
-        const struct { const char *label; Tool tool; } tools[] = {
-            {"Select", Tool::Select}, {"Sector", Tool::DrawSector},
-            {"Sprite", Tool::AddSprite}, {"Start", Tool::PlayerStart}
-        };
-        for (const auto &entry : tools)
-        {
-            const bool active = tool_ == entry.tool;
-            if (ImGui::ColoredButtonV1(entry.label, ImVec2(62.0f, 24.0f), textColor,
-                active ? activeTop : idleTop, active ? activeBottom : idleBottom))
-                SetTool(entry.tool);
-            ImGui::SameLine();
-        }
-
-        if (threeDMode_)
-        {
-            const char *modeLabels[] = { "Move##gizmo", "Rotate##gizmo", "Scale##gizmo" };
-            for (int mode = 0; mode < 3; ++mode)
-            {
-                const bool active = threeDGizmoOperation_ == mode;
-                if (ImGui::ColoredButtonV1(modeLabels[mode], ImVec2(64.0f, 24.0f),
-                    textColor, active ? activeTop : idleTop, active ? activeBottom : idleBottom))
-                    threeDGizmoOperation_ = mode;
+                ImGui::BeginGroup();
+                if (ImGui::ColoredButtonV1("2D", ImVec2(42.0f, 24.0f), textColor,
+                    threeDMode_ ? idleTop : activeTop, threeDMode_ ? idleBottom : activeBottom))
+                    SetThreeDMode(false);
                 ImGui::SameLine();
-            }
+                if (ImGui::ColoredButtonV1("3D", ImVec2(42.0f, 24.0f), textColor,
+                    threeDMode_ ? activeTop : idleTop, threeDMode_ ? activeBottom : idleBottom))
+                    SetThreeDMode(true);
+                ImGui::SameLine();
 
-            ImGui::SetNextItemWidth(88.0f);
-            ImGui::DragScalar("Near", ImGuiDataType_Double, &editorCamera3D_.nearClipPlane,
-                0.01f, nullptr, nullptr, "%.3f");
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(104.0f);
-            ImGui::DragScalar("Far", ImGuiDataType_Double, &editorCamera3D_.farClipPlane,
-                16.0f, nullptr, nullptr, "%.1f");
-            editorCamera3D_.nearClipPlane =
-                std::clamp(editorCamera3D_.nearClipPlane, 0.001, 1000.0);
-            editorCamera3D_.farClipPlane = std::clamp(editorCamera3D_.farClipPlane,
-                editorCamera3D_.nearClipPlane + 1.0, 10000000.0);
-        } else
-        {
-            ImGui::Checkbox("Snap", &snap_);
-            ImGui::SameLine();
-        }
-
-        ImGui::SetNextItemWidth(90.0f);
-        ImGui::InputInt("Grid", &grid_, 0, 0);
-        grid_ = std::clamp(grid_, 1, 8192);
-        ImGui::EndGroup();
-        ImGui::Separator();
-
-        const ImVec2 origin = ImGui::GetCursorScreenPos();
-        ImVec2 size = ImGui::GetContentRegionAvail();
-        size.x = std::max(size.x, 16.0f);
-        size.y = std::max(size.y, 16.0f);
-        threeDViewportBounds_ = { origin.x, origin.y, size.x, size.y };
-
-        if (!threeDMode_ && fitRequested_)
-        {
-            fitRequested_ = false;
-            const BuildWorld &world = doc_.World();
-            if (!world.walls.empty())
-            {
-                double minX = world.walls[0].x, maxX = minX, minY = world.walls[0].y, maxY = minY;
-                for (const BuildWall &wall : world.walls)
+                const struct { const char *label; Tool tool; } tools[] = {
+                    {"Select", Tool::Select}, {"Sector", Tool::DrawSector},
+                    {"Sprite", Tool::AddSprite}, {"Start", Tool::PlayerStart}
+                };
+                for (const auto &entry : tools)
                 {
-                    minX = std::min<double>(minX, wall.x);
-                    maxX = std::max<double>(maxX, wall.x);
-                    minY = std::min<double>(minY, wall.y);
-                    maxY = std::max<double>(maxY, wall.y);
+                    const bool active = tool_ == entry.tool;
+                    if (ImGui::ColoredButtonV1(entry.label, ImVec2(62.0f, 24.0f), textColor,
+                        active ? activeTop : idleTop, active ? activeBottom : idleBottom))
+                        SetTool(entry.tool);
+                    ImGui::SameLine();
                 }
-                centerX_ = (minX + maxX) * 0.5;
-                centerY_ = (minY + maxY) * 0.5;
-                const double spanX = std::max(maxX - minX, 1024.0);
-                const double spanY = std::max(maxY - minY, 1024.0);
-                zoom_ = std::clamp(std::min(static_cast<double>(size.x) / spanX,
-                    static_cast<double>(size.y) / spanY) * 0.9, 0.002, 2.0);
-            }
-        }
 
-        ImGui::Dummy(size);
-        const bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
-            ImGui::IsMouseHoveringRect(origin,
-                ImVec2(origin.x + size.x, origin.y + size.y), true);
-        if (ImGui::BeginDragDropTarget())
-        {
-            if (const ImGuiPayload *payload = ImGui::AcceptDragDropPayload("BUILD_EDITOR_TILE"))
-            {
-                if (payload->DataSize == static_cast<int>(sizeof(int)))
+                if (threeDMode_)
                 {
-                    const int tile = *static_cast<const int *>(payload->Data);
-                    if (tile >= 0 && static_cast<std::size_t>(tile) < BuildMaxTiles)
-                        PlaceDroppedTile(tile, origin, size);
-                }
-            }
-            ImGui::EndDragDropTarget();
-        }
-        ImDrawList *drawList = ImGui::GetWindowDrawList();
-        drawList->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), true);
-        if (threeDMode_)
-        {
-            const double aspect = static_cast<double>(size.x) / size.y;
-            if (std::fabs(aspect - threeDViewAspect_) > 0.001)
-                UpdateThreeDViewAspect(aspect);
-            DrawThreeDGrid(drawList, origin, size);
-            HandleThreeDViewportInput(origin, size, hovered);
-            DrawThreeDSelection(drawList, origin, size);
-        } else
-        {
-            HandleViewportInput(origin, size, hovered);
-            DrawGridAndGeometry(drawList, origin, size);
-        }
-        drawList->PopClipRect();
+                    const char *modeLabels[] = { "Move##gizmo", "Rotate##gizmo", "Scale##gizmo" };
+                    for (int mode = 0; mode < 3; ++mode)
+                    {
+                        const bool active = threeDGizmoOperation_ == mode;
+                        if (ImGui::ColoredButtonV1(modeLabels[mode], ImVec2(64.0f, 24.0f),
+                            textColor, active ? activeTop : idleTop, active ? activeBottom : idleBottom))
+                            threeDGizmoOperation_ = mode;
+                        ImGui::SameLine();
+                    }
 
-        char status[360];
-        if (threeDMode_)
-        {
-            std::snprintf(status, sizeof status,
-                "3D  x %d  y %d  z %d  angle %d  | sectors %zu walls %zu sprites %zu  | wheel zoom | clip %.3f..%.1f",
-                static_cast<int>(std::lround(editorCamera3D_.position.x)),
-                static_cast<int>(std::lround(editorCamera3D_.position.y)),
-                static_cast<int>(std::lround(editorCamera3D_.position.z)),
-                editorCamera3D_.angle,
-                doc_.World().sectors.size(), doc_.World().walls.size(), doc_.World().sprites.size(),
-                editorCamera3D_.nearClipPlane, editorCamera3D_.farClipPlane);
-            DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
-                origin.y + size.y - ImGui::GetTextLineHeight() - 6.0f),
-                Color(210, 215, 225), status);
-            if (tool_ == Tool::DrawSector)
-                DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
-                    origin.y + size.y - 2.0f * ImGui::GetTextLineHeight() - 8.0f),
-                    Color(255, 220, 120), "Sector drawing is available in 2D mode");
-        } else
-        {
-            const ImVec2 mouse = ImGui::GetIO().MousePos;
-            const double mx = ToMapX(mouse.x, origin.x, size.x);
-            const double my = ToMapY(mouse.y, origin.y, size.y);
-            std::snprintf(status, sizeof status,
-                "2D  x %d  y %d  zoom %.3f  sectors %zu  walls %zu  sprites %zu",
-                static_cast<int>(std::lround(mx)), static_cast<int>(std::lround(my)), zoom_,
-                doc_.World().sectors.size(), doc_.World().walls.size(), doc_.World().sprites.size());
-            DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
-                origin.y + size.y - ImGui::GetTextLineHeight() - 6.0f),
-                Color(200, 200, 200), status);
-            if (tool_ == Tool::DrawSector)
-                DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
-                    origin.y + size.y - 2.0f * ImGui::GetTextLineHeight() - 8.0f),
-                    Color(255, 220, 120),
-                    "Click to add points, click the first point or press Enter to close, Esc/right-click to cancel");
-        }
+                    ImGui::SetNextItemWidth(88.0f);
+                    ImGui::DragScalar("Near", ImGuiDataType_Double, &editorCamera3D_.nearClipPlane,
+                        0.01f, nullptr, nullptr, "%.3f");
+                    ImGui::SameLine();
+                    ImGui::SetNextItemWidth(104.0f);
+                    ImGui::DragScalar("Far", ImGuiDataType_Double, &editorCamera3D_.farClipPlane,
+                        16.0f, nullptr, nullptr, "%.1f");
+                    editorCamera3D_.nearClipPlane =
+                        std::clamp(editorCamera3D_.nearClipPlane, 0.001, 1000.0);
+                    editorCamera3D_.farClipPlane = std::clamp(editorCamera3D_.farClipPlane,
+                        editorCamera3D_.nearClipPlane + 1.0, 10000000.0);
+                } else
+                {
+                    ImGui::Checkbox("Snap", &snap_);
+                    ImGui::SameLine();
+                }
+
+                ImGui::SetNextItemWidth(90.0f);
+                ImGui::InputInt("Grid", &grid_, 0, 0);
+                grid_ = std::clamp(grid_, 1, 8192);
+                ImGui::EndGroup();
+                ImGui::Separator();
+
+                const ImVec2 origin = ImGui::GetCursorScreenPos();
+                ImVec2 size = ImGui::GetContentRegionAvail();
+                size.x = std::max(size.x, 16.0f);
+                size.y = std::max(size.y, 16.0f);
+                threeDViewportBounds_ = { origin.x, origin.y, size.x, size.y };
+
+                if (!threeDMode_ && fitRequested_)
+                {
+                    fitRequested_ = false;
+                    const BuildWorld &world = doc_.World();
+                    if (!world.walls.empty())
+                    {
+                        double minX = world.walls[0].x, maxX = minX, minY = world.walls[0].y, maxY = minY;
+                        for (const BuildWall &wall : world.walls)
+                        {
+                            minX = std::min<double>(minX, wall.x);
+                            maxX = std::max<double>(maxX, wall.x);
+                            minY = std::min<double>(minY, wall.y);
+                            maxY = std::max<double>(maxY, wall.y);
+                        }
+                        centerX_ = (minX + maxX) * 0.5;
+                        centerY_ = (minY + maxY) * 0.5;
+                        const double spanX = std::max(maxX - minX, 1024.0);
+                        const double spanY = std::max(maxY - minY, 1024.0);
+                        zoom_ = std::clamp(std::min(static_cast<double>(size.x) / spanX,
+                            static_cast<double>(size.y) / spanY) * 0.9, 0.002, 2.0);
+                    }
+                }
+
+                ImGui::Dummy(size);
+                const bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
+                    ImGui::IsMouseHoveringRect(origin,
+                        ImVec2(origin.x + size.x, origin.y + size.y), true);
+                if (ImGui::BeginDragDropTarget())
+                {
+                    if (const ImGuiPayload *payload = ImGui::AcceptDragDropPayload("BUILD_EDITOR_TILE"))
+                    {
+                        if (payload->DataSize == static_cast<int>(sizeof(int)))
+                        {
+                            const int tile = *static_cast<const int *>(payload->Data);
+                            if (tile >= 0 && static_cast<std::size_t>(tile) < BuildMaxTiles)
+                                PlaceDroppedTile(tile, origin, size);
+                        }
+                    }
+                    ImGui::EndDragDropTarget();
+                }
+                ImDrawList *drawList = ImGui::GetWindowDrawList();
+                drawList->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), true);
+                if (threeDMode_)
+                {
+                    const double aspect = static_cast<double>(size.x) / size.y;
+                    if (std::fabs(aspect - threeDViewAspect_) > 0.001)
+                        UpdateThreeDViewAspect(aspect);
+                    DrawThreeDGrid(drawList, origin, size);
+                    HandleThreeDViewportInput(origin, size, hovered);
+                    DrawThreeDSelection(drawList, origin, size);
+                } else
+                {
+                    HandleViewportInput(origin, size, hovered);
+                    DrawGridAndGeometry(drawList, origin, size);
+                }
+                drawList->PopClipRect();
+
+                char status[360];
+                if (threeDMode_)
+                {
+                    std::snprintf(status, sizeof status,
+                        "3D  x %d  y %d  z %d  angle %d  | sectors %zu walls %zu sprites %zu  | wheel zoom | clip %.3f..%.1f",
+                        static_cast<int>(std::lround(editorCamera3D_.position.x)),
+                        static_cast<int>(std::lround(editorCamera3D_.position.y)),
+                        static_cast<int>(std::lround(editorCamera3D_.position.z)),
+                        editorCamera3D_.angle,
+                        doc_.World().sectors.size(), doc_.World().walls.size(), doc_.World().sprites.size(),
+                        editorCamera3D_.nearClipPlane, editorCamera3D_.farClipPlane);
+                    DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
+                        origin.y + size.y - ImGui::GetTextLineHeight() - 6.0f),
+                        Color(210, 215, 225), status);
+                    if (tool_ == Tool::DrawSector)
+                        DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
+                            origin.y + size.y - 2.0f * ImGui::GetTextLineHeight() - 8.0f),
+                            Color(255, 220, 120), "Sector drawing is available in 2D mode");
+                } else
+                {
+                    const ImVec2 mouse = ImGui::GetIO().MousePos;
+                    const double mx = ToMapX(mouse.x, origin.x, size.x);
+                    const double my = ToMapY(mouse.y, origin.y, size.y);
+                    std::snprintf(status, sizeof status,
+                        "2D  x %d  y %d  zoom %.3f  sectors %zu  walls %zu  sprites %zu",
+                        static_cast<int>(std::lround(mx)), static_cast<int>(std::lround(my)), zoom_,
+                        doc_.World().sectors.size(), doc_.World().walls.size(), doc_.World().sprites.size());
+                    DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
+                        origin.y + size.y - ImGui::GetTextLineHeight() - 6.0f),
+                        Color(200, 200, 200), status);
+                    if (tool_ == Tool::DrawSector)
+                        DrawOutlinedText(drawList, ImVec2(origin.x + 8.0f,
+                            origin.y + size.y - 2.0f * ImGui::GetTextLineHeight() - 8.0f),
+                            Color(255, 220, 120),
+                            "Click to add points, click the first point or press Enter to close, Esc/right-click to cancel");
+                }
                 ImGui::EndTabItem();
             }
             const ImGuiTabItemFlags gameTabFlags = selectGameTab_
@@ -1417,82 +1417,82 @@ void EditorUi::DrawGameViewport()
     gameViewportFocused_ = false;
     gameViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-    ImGui::BeginChild("GameControls", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
-        ImGui::TextUnformatted("Game module");
-        ImGui::SetNextItemWidth(-118.0f);
-        ImGui::InputText("##GameManifest", gameManifestPath_.data(), gameManifestPath_.size());
+ImGui::BeginChild("GameControls", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
+    ImGui::TextUnformatted("Game module");
+    ImGui::SetNextItemWidth(-118.0f);
+    ImGui::InputText("##GameManifest", gameManifestPath_.data(), gameManifestPath_.size());
+    ImGui::SameLine();
+
+    if (!gameActive_)
+    {
+        if (ImGui::Button("Load module") && startGame_)
+        {
+            std::string error;
+            const std::filesystem::path manifestPath =
+                std::filesystem::u8path(gameManifestPath_.data());
+            if (manifestPath.empty())
+                error = "Choose a game.json manifest first";
+            else if (startGame_(manifestPath, &error))
+            {
+                gameActive_ = true;
+                gameStatus_ = "Game module loaded";
+            }
+            if (!error.empty()) gameStatus_ = error;
+        }
+    } else
+    {
+        if (ImGui::Button("Stop"))
+        {
+            if (stopGame_) stopGame_();
+            gameActive_ = false;
+            gameStatus_ = "Game module stopped";
+        }
+        const BuildWorld &world = doc_.World();
+        const bool hasStartPosition = !world.sectors.empty() &&
+            world.camera.sector >= 0 &&
+            static_cast<std::size_t>(world.camera.sector) < world.sectors.size();
         ImGui::SameLine();
-
-        if (!gameActive_)
+        if (hasStartPosition && ImGui::Button("Play from here") && playFromHere_)
         {
-            if (ImGui::Button("Load module") && startGame_)
-            {
-                std::string error;
-                const std::filesystem::path manifestPath =
-                    std::filesystem::u8path(gameManifestPath_.data());
-                if (manifestPath.empty())
-                    error = "Choose a game.json manifest first";
-                else if (startGame_(manifestPath, &error))
-                {
-                    gameActive_ = true;
-                    gameStatus_ = "Game module loaded";
-                }
-                if (!error.empty()) gameStatus_ = error;
-            }
-        } else
-        {
-            if (ImGui::Button("Stop"))
-            {
-                if (stopGame_) stopGame_();
-                gameActive_ = false;
-                gameStatus_ = "Game module stopped";
-            }
-            const BuildWorld &world = doc_.World();
-            const bool hasStartPosition = !world.sectors.empty() &&
-                world.camera.sector >= 0 &&
-                static_cast<std::size_t>(world.camera.sector) < world.sectors.size();
-            ImGui::SameLine();
-            if (hasStartPosition && ImGui::Button("Play from here") && playFromHere_)
-            {
-                std::string error;
-                if (playFromHere_(&error))
-                    gameStatus_ = "Playing the edited map";
-                else
-                    gameStatus_ = error.empty() ? "Could not start the edited map" : error;
-            }
+            std::string error;
+            if (playFromHere_(&error))
+                gameStatus_ = "Playing the edited map";
+            else
+                gameStatus_ = error.empty() ? "Could not start the edited map" : error;
         }
+    }
 
-        if (!gameStatus_.empty())
-        {
-            ImGui::SameLine();
-            ImGui::TextDisabled("%s", gameStatus_.c_str());
-        }
-        ImGui::Separator();
-        ImGui::EndChild();
+    if (!gameStatus_.empty())
+    {
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", gameStatus_.c_str());
+    }
+    ImGui::Separator();
+    ImGui::EndChild();
 
-        const ImVec2 origin = ImGui::GetCursorScreenPos();
-        ImVec2 size = ImGui::GetContentRegionAvail();
-        size.x = std::max(size.x, 16.0f);
-        size.y = std::max(size.y, 16.0f);
-        gameViewportBounds_ = { origin.x, origin.y, size.x, size.y };
-        ImGui::Dummy(size);
-        gameViewportHovered_ = ImGui::IsItemHovered();
-        gameViewportFocused_ = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
-        gameViewportVisible_ = size.x > 16.0f && size.y > 16.0f;
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    ImVec2 size = ImGui::GetContentRegionAvail();
+    size.x = std::max(size.x, 16.0f);
+    size.y = std::max(size.y, 16.0f);
+    gameViewportBounds_ = { origin.x, origin.y, size.x, size.y };
+    ImGui::Dummy(size);
+    gameViewportHovered_ = ImGui::IsItemHovered();
+    gameViewportFocused_ = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+    gameViewportVisible_ = size.x > 16.0f && size.y > 16.0f;
 
-        if (!gameActive_)
-        {
-            ImGui::GetWindowDrawList()->AddText(
-                ImVec2(origin.x + 18.0f, origin.y + 18.0f),
-                IM_COL32(190, 195, 205, 255),
-                "Load a game.json manifest to start a separate game session");
-        } else if (!doc_.World().sectors.empty() && doc_.World().camera.sector < 0)
-        {
-            ImGui::GetWindowDrawList()->AddText(
-                ImVec2(origin.x + 18.0f, origin.y + 18.0f),
-                IM_COL32(235, 195, 120, 255),
-                "Set a valid player start in the Map tab to enable Play from here");
-        }
+    if (!gameActive_)
+    {
+        ImGui::GetWindowDrawList()->AddText(
+            ImVec2(origin.x + 18.0f, origin.y + 18.0f),
+            IM_COL32(190, 195, 205, 255),
+            "Load a game.json manifest to start a separate game session");
+    } else if (!doc_.World().sectors.empty() && doc_.World().camera.sector < 0)
+    {
+        ImGui::GetWindowDrawList()->AddText(
+            ImVec2(origin.x + 18.0f, origin.y + 18.0f),
+            IM_COL32(235, 195, 120, 255),
+            "Set a valid player start in the Map tab to enable Play from here");
+    }
 }
 void EditorUi::SetGameCallbacks(GameStartCallback start, GameStopCallback stop,
                                 GamePlayFromHereCallback playFromHere)
