@@ -659,8 +659,11 @@ void EditorUi::DrawViewport()
     }
     ImGui::SetNextWindowSize(ImVec2(1100.0f, 720.0f), ImGuiCond_FirstUseEver);
     const bool gameWindowVisible = ImGui::Begin("Game", nullptr, ImGuiWindowFlags_NoBackground);
-    gameTabSelected_ = gameWindowVisible;
-    if (gameWindowVisible)
+    ImGuiWindow *gameWindow = ImGui::GetCurrentWindow();
+    const bool gameTabVisible = gameWindowVisible &&
+        (!gameWindow->DockIsActive || gameWindow->DockTabIsVisible);
+    gameTabSelected_ = gameTabVisible;
+    if (gameTabVisible)
         DrawGameViewport();
     else
     {
@@ -1657,6 +1660,7 @@ void EditorUi::LoadSettings(const std::string &settings)
             else if (key == "cameraMoveSpeed") cameraMoveSpeed_ = std::clamp(std::stod(value), 1.0, 1000000.0);
             else if (key == "cameraZoomSpeed") cameraZoomSpeed_ = std::clamp(std::stod(value), 0.1, 10.0);
             else if (key == "autosaveEnabled") autosaveEnabled_ = value != "0";
+            else if (key == "autosaveIntervalMinutes") autosaveIntervalMinutes_ = std::clamp(std::stoi(value), 1, 60);
             else if (key == "autosaveFolder") autosaveFolder_ = value;
         }
         catch (const std::exception &)
@@ -1678,6 +1682,7 @@ std::string EditorUi::SaveSettings() const
     settings += "cameraMoveSpeed=" + std::to_string(cameraMoveSpeed_) + "\n";
     settings += "cameraZoomSpeed=" + std::to_string(cameraZoomSpeed_) + "\n";
     settings += "autosaveEnabled=" + std::string(autosaveEnabled_ ? "1\n" : "0\n");
+    settings += "autosaveIntervalMinutes=" + std::to_string(autosaveIntervalMinutes_) + "\n";
     settings += "autosaveFolder=" + autosaveFolder_ + "\n";
     return settings;
 }
@@ -1721,6 +1726,7 @@ void EditorUi::DrawSettings()
         if (ImGui::CollapsingHeader("Autosave", ImGuiTreeNodeFlags_DefaultOpen))
         {
             ImGui::Checkbox("Enable autosaving", &autosaveEnabled_);
+            ImGui::SliderInt("Autosave interval (minutes)", &autosaveIntervalMinutes_, 1, 60);
             char folder[1024]{};
             std::snprintf(folder, sizeof(folder), "%s", autosaveFolder_.c_str());
             if (ImGui::InputText("Autosave folder", folder, sizeof(folder)))
@@ -1739,7 +1745,7 @@ void EditorUi::TryAutosave()
         return;
 
     const auto now = std::chrono::steady_clock::now();
-    if (now - lastAutosave_ < std::chrono::minutes(5))
+    if (now - lastAutosave_ < std::chrono::minutes(autosaveIntervalMinutes_))
         return;
 
     std::filesystem::path directory = std::filesystem::u8path(autosaveFolder_);
