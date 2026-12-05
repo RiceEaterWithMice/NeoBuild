@@ -563,6 +563,12 @@ static void TestUiSmoke(const fs::path &temporary)
         const ImVec2 spritePickPosition(
             pickBounds[0] + static_cast<float>((spriteNdcX + 1.0) * 0.5 * pickBounds[2]),
             pickBounds[1] + static_cast<float>((1.0 - spriteNdcY) * 0.5 * pickBounds[3]));
+        std::fprintf(stderr, "SPRITE_TEST_PROJ pos=(%.3f,%.3f,%.3f) angle=%d horizon=%d fov=%.3f bounds=(%.2f,%.2f %.2fx%.2f) ndc=(%.6f,%.6f) tan=(%.6f,%.6f) screen=(%.3f,%.3f)\\n",
+            spritePickCamera.position.x, spritePickCamera.position.y, spritePickCamera.position.z,
+            spritePickCamera.angle, spritePickCamera.horizon, spritePickCamera.fieldOfView,
+            pickBounds[0], pickBounds[1], pickBounds[2], pickBounds[3],
+            spriteNdcX, spriteNdcY, spriteTanHorizontal, spriteTanVertical,
+            spritePickPosition.x, spritePickPosition.y);
         assert(spriteDepth > spritePickCamera.nearClipPlane);
         assert(spriteNdcX > -1.0 && spriteNdcX < 1.0);
         assert(spriteNdcY > -1.0 && spriteNdcY < 1.0);
