@@ -651,7 +651,9 @@ static void TestUiSmoke(const fs::path &temporary)
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
 
         BuildSprite wallSprite;
-        wallSprite.position = { 0.0, 512.0, 0.0 };
+        // Keep the sprite just inside the sector, in front of the entry wall.
+        // Placing it on the wall itself makes the sprite and wall share a depth.
+        wallSprite.position = { 64.0, 64.0, 0.0 };
         wallSprite.sector = 0;
         wallSprite.texture = 1;
         wallSprite.flags = 16u;
@@ -666,8 +668,8 @@ static void TestUiSmoke(const fs::path &temporary)
             (2.0 * 3.14159265358979323846 / 2048.0);
         const double spriteCosineYaw = std::cos(spriteYaw);
         const double spriteSineYaw = std::sin(spriteYaw);
-        const double spriteX = 0.0;
-        const double spriteY = 512.0;
+        const double spriteX = 64.0;
+        const double spriteY = 64.0;
         const double spriteZ = -384.0;
         const double spriteRelativeX = (spriteX - spritePickCamera.position.x) / 1024.0;
         const double spriteRelativeY = (spriteY - spritePickCamera.position.y) / 1024.0;
