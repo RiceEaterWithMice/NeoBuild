@@ -1,6 +1,7 @@
 #include "EditorDocument.h"
 #include "EditorUi.h"
 #include "../Engine/Assets/BuildArtManager.h"
+#include "../Engine/Geometry/BuildGeometry.h"
 
 #include <imgui.h>
 #include <imgui_impl_null.h>
@@ -457,6 +458,57 @@ static void TestUiSmoke()
         assert(!ui.WantsQuit());
         assert(ui.GetTitle().find("untitled") != std::string::npos);
         assert(ui.GetTitle().find('*') != std::string::npos); // the edits above made it dirty
+
+        // A click at a projected ceiling point must select the face that is rendered there.
+        ui.SetThreeDMode(true);
+        ui.SetTool(EditorUi::Tool::Select);
+        doc.World().sprites.clear();
+        doc.Selection().Clear();
+        BuildGeometry *geometry = engine.GetExports().geometry;
+        assert(geometry != nullptr);
+        const BuildCamera &pickCamera = ui.GetThreeDCamera();
+        const std::array<float, 4> pickBounds = ui.GetThreeDViewportBounds();
+        const double pickYaw = static_cast<double>(pickCamera.angle & 2047) *
+            (2.0 * 3.14159265358979323846 / 2048.0);
+        const double cosineYaw = std::cos(pickYaw);
+        const double sineYaw = std::sin(pickYaw);
+        const double targetX = 512.0;
+        const double targetY = 512.0;
+        const double targetZ = geometry->GetCeilingZ(0, targetX, targetY);
+        const double relativeX = (targetX - pickCamera.position.x) / 1024.0;
+        const double relativeY = (targetY - pickCamera.position.y) / 1024.0;
+        const double depth = cosineYaw * relativeX + sineYaw * relativeY;
+        const double right = -sineYaw * relativeX + cosineYaw * relativeY;
+        const double up = -(targetZ - pickCamera.position.z) / 16384.0;
+        const double aspect = static_cast<double>(pickBounds[2]) / pickBounds[3];
+        const double tanHorizontal = std::tan(pickCamera.fieldOfView *
+            3.14159265358979323846 / 360.0);
+        const double tanVertical = tanHorizontal / aspect;
+        const double horizonShift = 1.0 - 2.0 *
+            static_cast<double>(pickCamera.horizon) / 200.0;
+        const double ndcX = right / (depth * tanHorizontal);
+        const double ndcY = up / (depth * tanVertical) + horizonShift;
+        const ImVec2 pickPosition(
+            pickBounds[0] + static_cast<float>((ndcX + 1.0) * 0.5 * pickBounds[2]),
+            pickBounds[1] + static_cast<float>((1.0 - ndcY) * 0.5 * pickBounds[3]));
+        assert(depth > pickCamera.nearClipPlane);
+        assert(ndcX > -1.0 && ndcX < 1.0 && ndcY > -1.0 && ndcY < 1.0);
+        ImGui_ImplNull_NewFrame();
+        ImGui::GetIO().AddMousePosEvent(pickPosition.x, pickPosition.y);
+        ImGui::GetIO().AddMouseButtonEvent(0, true);
+        ImGui::NewFrame();
+        ui.Draw();
+        assert(doc.Selection().sector == 0);
+        assert(doc.Selection().surface == EditorSelection::Surface::Ceiling);
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+
+        ImGui_ImplNull_NewFrame();
+        ImGui::GetIO().AddMouseButtonEvent(0, false);
+        ImGui::NewFrame();
+        ui.Draw();
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
 
         // The inspector must not have altered the document.
         ExpectSound(doc);
