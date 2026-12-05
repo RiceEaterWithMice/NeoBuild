@@ -643,6 +643,7 @@ int main(int argc, char **argv)
             ImGui::NewFrame();
             ui.Draw();
             engine.GetExports().debugOverlay->SetPerformanceVisible(!ui.IsGameViewportVisible());
+            engine.GetExports().debugOverlay->RenderFrame();
 
             if (gameSession.IsActive() && gameEngine->GetExports().audio)
             {
