@@ -281,9 +281,31 @@ int main(int argc, char **argv)
 #endif
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
-    ImGui::GetIO().IniFilename = nullptr;
-    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    ImGuiIO &editorIo = ImGui::GetIO();
+    editorIo.IniFilename = nullptr;
+    editorIo.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     BuildSetDarkPastelImGuiStyle();
+
+    char *basePath = SDL_GetBasePath();
+    const fs::path iconFontPath = basePath
+        ? fs::u8path(basePath) / "Fonts" / "fa-solid-900.ttf" : fs::path{};
+    if (basePath) SDL_free(basePath);
+    const ImWchar iconRanges[] = { ICON_MIN_FA, ICON_MAX_FA, 0 };
+    ImFontConfig iconFontConfig;
+    iconFontConfig.MergeMode = true;
+    iconFontConfig.PixelSnapH = true;
+    iconFontConfig.GlyphMinAdvanceX = 16.0f;
+    if (iconFontPath.empty() ||
+        !editorIo.Fonts->AddFontFromFileTTF(iconFontPath.string().c_str(),
+            16.0f, &iconFontConfig, iconRanges))
+    {
+        std::cerr << "BuildEditor: could not load Fonts/fa-solid-900.ttf\n";
+        ImGui::DestroyContext();
+        SDL_GL_DeleteContext(context);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
     if (!ImGui_ImplSDL2_InitForOpenGL(window, context))
     {
         std::cerr << "BuildEditor: could not initialize the ImGui SDL2 backend\n";
