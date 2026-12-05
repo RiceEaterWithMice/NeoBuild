@@ -26,7 +26,7 @@ class BuildConsole;
 class BuildDemoSystem;
 class BuildAnmPlayer;
 
-inline constexpr std::uint32_t BuildGameApiVersion = 8;
+inline constexpr std::uint32_t BuildGameApiVersion = 9;
 
 // Restricted game-facing imports. Native platform handles, window creation and
 // the renderer backend are intentionally not exposed to game modules.
@@ -109,6 +109,14 @@ public:
     {
         (void)width;
         (void)height;
+    }
+
+    // Games that can start an arbitrary editor map may override this. The path
+    // is absolute and points to a temporary BUILD v7 map saved by the editor.
+    virtual bool StartEditorMap(std::string_view mapPath)
+    {
+        (void)mapPath;
+        return false;
     }
 };
 
