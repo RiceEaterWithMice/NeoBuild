@@ -643,9 +643,9 @@ static void TestUiSmoke(const fs::path &temporary)
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
 
         BuildSprite wallSprite;
-        // Keep the sprite just inside the sector, within the editor's boundary tolerance.
+        // Place the sprite on the camera side of the wall, within boundary tolerance.
         const BuildVector3 spriteCenter{
-            32.0, 384.0, wallTarget.z
+            -32.0, wallTarget.y, wallTarget.z
         };
         const double spriteX = spriteCenter.x;
         const double spriteY = spriteCenter.y;
