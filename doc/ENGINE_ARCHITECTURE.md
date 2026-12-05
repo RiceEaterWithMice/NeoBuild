@@ -91,7 +91,7 @@ The published KVX format description specifies that the low six bits of each sla
 
 The public engine API is C++17 and uses fixed-width integer types for serialized map records. The game-facing SDK uses `BuildGameImports`, not the complete host `BuildEngineImports` table. The legacy `BUILD.H` global arrays and C function surface are intentionally not part of this project. C++ sources contain no anonymous namespace blocks and no `extern "C"` compatibility exports.
 
-The current shared engine import API is version 6 and the game-module SDK is version 8. The versions were advanced when `BuildCamera` gained near/far clip-plane settings, because the camera is stored inside the public world data shared with game modules. Modules must be rebuilt against the matching headers and manifests.
+The current shared engine import API is version 6 and the game-module SDK is version 9. The versions were advanced when `BuildCamera` gained near/far clip-plane settings, because the camera is stored inside the public world data shared with game modules. Modules must be rebuilt against the matching headers and manifests.
 
 The editor renderer uses the complete sector list, with editor-specific surface triangulation and flat materials when ART textures are unavailable. The BuildGL polygon triangulator removes duplicate and collinear boundary points and does not reject ears solely because another boundary vertex lies on an ear edge. Failed triangulation still emits the sector contour outline, and the first render of each map reports sector, surface, contour, mesh-vertex and wall-span submission counts to the engine console.
 
