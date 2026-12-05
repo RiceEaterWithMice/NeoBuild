@@ -174,7 +174,9 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_draw.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_tables.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp")
-        target_sources(BuildEngineRuntime PRIVATE ${BUILD_ENGINE_IMGUI_SOURCES})
+        target_sources(BuildEngineRuntime PRIVATE
+            ${BUILD_ENGINE_IMGUI_SOURCES}
+            Systems/BuildImGuiMemory.cpp)
         target_include_directories(BuildEngineRuntime PUBLIC
             "$<BUILD_INTERFACE:${BUILD_ENGINE_IMGUI_DIR}>")
         target_compile_definitions(BuildEngineRuntime
@@ -202,12 +204,6 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
             "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/imslug"
             "${CMAKE_BINARY_DIR}/ThirdParty/imslug")
 
-        foreach(BUILD_ENGINE_IMSLUG_TARGET imslug imslug_opengl3 imslug_imgui_opengl3_backend)
-            if(TARGET ${BUILD_ENGINE_IMSLUG_TARGET})
-                target_compile_definitions(${BUILD_ENGINE_IMSLUG_TARGET}
-                    PRIVATE BUILD_ENGINE_IMGUI_EXPORTS=1)
-            endif()
-        endforeach()
         if(NOT TARGET imslug_opengl3 OR NOT TARGET imslug_imgui_opengl3_backend)
             message(FATAL_ERROR "The local imslug OpenGL3 targets were not created")
         endif()
