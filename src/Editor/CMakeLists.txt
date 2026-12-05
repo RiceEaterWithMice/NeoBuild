@@ -1,9 +1,12 @@
 set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/ThirdParty/imgui)
 
 if(TARGET BuildEngineImGui)
-    add_library(BuildEditorImGui INTERFACE)
-    target_link_libraries(BuildEditorImGui INTERFACE BuildEngineImGui)
-    target_include_directories(BuildEditorImGui INTERFACE ${IMGUI_DIR}/backends)
+    add_library(BuildEditorImGui STATIC
+        ${IMGUI_DIR}/backends/imgui_impl_null.cpp)
+    target_include_directories(BuildEditorImGui PUBLIC
+        ${IMGUI_DIR} ${IMGUI_DIR}/backends)
+    target_link_libraries(BuildEditorImGui PUBLIC BuildEngineImGui)
+    set_target_properties(BuildEditorImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
 else()
     add_library(BuildEditorImGui STATIC
         ${IMGUI_DIR}/imgui.cpp
