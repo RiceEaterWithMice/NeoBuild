@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+#include <system_error>
 
 BuildGameSession::~BuildGameSession()
 {
@@ -112,7 +113,10 @@ void BuildGameSession::Update(double deltaSeconds, double fixedUpdateSeconds,
                               std::uint32_t maximumCatchUpSteps,
                               std::uint64_t frameNumber, bool consoleOpen)
 {
-    if (!initialized_ || !engine_ || !gameModule_.GetGame()) return;
+    if (!initialized_ || !engine_ || !gameModule_.GetGame() ||
+        !std::isfinite(fixedUpdateSeconds) || fixedUpdateSeconds <= 0.0 ||
+        maximumCatchUpSteps == 0)
+        return;
     if (!std::isfinite(deltaSeconds) || deltaSeconds < 0.0) deltaSeconds = 0.0;
     deltaSeconds = std::min(deltaSeconds, 0.25);
 
@@ -156,6 +160,11 @@ bool BuildGameSession::Render(double deltaSeconds, double fixedUpdateSeconds,
                               std::uint64_t frameNumber, std::string *error)
 {
     if (!initialized_ || !engine_ || !gameModule_.GetGame()) return false;
+    if (!std::isfinite(fixedUpdateSeconds) || fixedUpdateSeconds <= 0.0)
+    {
+        if (error) *error = "The game session requires a positive fixed-update interval";
+        return false;
+    }
 
     const BuildEngineImports &engineImports = engine_->GetImports();
     const BuildGameImports &imports = gameModule_.GetImports();
@@ -206,7 +215,15 @@ bool BuildGameSession::PlayFromEditorMap(const std::filesystem::path &mapPath,
         return false;
     }
 
-    const std::string path = std::filesystem::absolute(mapPath).lexically_normal().string();
+    std::error_code pathError;
+    const std::filesystem::path absolutePath =
+        std::filesystem::absolute(mapPath, pathError).lexically_normal();
+    if (pathError)
+    {
+        if (error) *error = "Could not resolve the edited map path";
+        return false;
+    }
+    const std::string path = absolutePath.u8string();
     if (!gameModule_.GetGame()->StartEditorMap(path))
     {
         if (error) *error = std::string(gameModule_.GetName() ? gameModule_.GetName() : "The game") +
