@@ -163,8 +163,10 @@ bool BuildViewSystem::RenderEditorFrame()
 
 bool BuildViewSystem::RenderFrameInternal(bool editorView)
 {
-    if (!imports_ || !imports_->world || !imports_->renderer) return false;
+    if (!imports_ || !imports_->world) return false;
     BuildWorld &world = *imports_->world;
+    if (editorView) ++world.animationClock;
+    if (!imports_->renderer) return false;
 
     // The renderer reads world.camera, so swap the override in for the frame and restore after.
     struct CameraOverride
@@ -199,7 +201,7 @@ bool BuildViewSystem::RenderFrameInternal(bool editorView)
     overlayCommands_.clear();
     if (!rendered || !overlays || !debugOverlay || !ended) return false;
     ++world.frameNumber;
-    ++world.animationClock;
+    if (!editorView) ++world.animationClock;
     if (imports_->timer) imports_->timer->Pump();
     return true;
 }
