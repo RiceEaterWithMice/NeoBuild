@@ -153,8 +153,9 @@ std::int32_t EditorUi::PickThreeDSprite(ImVec2 mouse, ImVec2 origin, ImVec2 size
         for (std::size_t corner = 0; corner < corners.size(); ++corner)
         {
             const BuildVector3 &point = corners[corner];
+            ImVec2 unused;
             if (!ProjectThreeDLine(point.x, point.y, point.z,
-                point.x, point.y, point.z, origin, size, projected[corner], projected[corner]))
+                point.x, point.y, point.z, origin, size, projected[corner], unused))
             {
                 visible = false;
                 break;
