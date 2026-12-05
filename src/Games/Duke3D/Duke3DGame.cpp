@@ -610,6 +610,50 @@ void Duke3DGame::RegisterConsoleCommands()
             console->AddLog("Could not play DMO: " + error);
     });
 
+    console->RegisterCommand("duke_setpos",
+        "Move the player: duke_setpos <x> <y> [angle 0-2047]",
+        [this, console](const BuildConsole::Arguments &arguments)
+    {
+        const auto parse = [](const std::string &text, std::int32_t &value)
+        {
+            const char *begin = text.data();
+            const char *end = begin + text.size();
+            const auto result = std::from_chars(begin, end, value);
+            return result.ec == std::errc{} && result.ptr == end;
+        };
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+        std::int32_t angle = 0;
+        if (arguments.size() < 2 || arguments.size() > 3 ||
+            !parse(arguments[0], x) || !parse(arguments[1], y) ||
+            (arguments.size() == 3 && (!parse(arguments[2], angle) || angle < 0 || angle > 2047)))
+        {
+            console->AddLog("Usage: duke_setpos <x> <y> [angle 0-2047]");
+            return;
+        }
+        if (!sessionStarted_ || imports_->world->sectors.empty())
+        {
+            console->AddLog("duke_setpos needs a loaded level");
+            return;
+        }
+
+        BuildCamera &camera = imports_->world->camera;
+        const std::int32_t sector = imports_->geometry->FindSector(
+            { static_cast<double>(x), static_cast<double>(y) }, camera.sector);
+        if (sector < 0)
+        {
+            console->AddLog("No sector contains that point");
+            return;
+        }
+        constexpr double EyeHeight = 38.0 * 256.0;
+        camera.position = { static_cast<double>(x), static_cast<double>(y),
+            imports_->geometry->GetFloorZ(sector, x, y) - EyeHeight };
+        camera.sector = sector;
+        if (arguments.size() == 3) camera.angle = angle;
+        imports_->view->SetCamera(camera);
+        console->AddLog("Moved to sector " + std::to_string(sector));
+    });
+
     console->RegisterCommand("duke_give_health", "Restore player health: duke_give_health <amount>",
         [this, console](const BuildConsole::Arguments &arguments)
     {
@@ -670,6 +714,7 @@ void Duke3DGame::UnregisterConsoleCommands() noexcept
     imports_->console->UnregisterCommand("duke_save_slot");
     imports_->console->UnregisterCommand("duke_load_slot");
     imports_->console->UnregisterCommand("duke_status");
+    imports_->console->UnregisterCommand("duke_setpos");
     imports_->console->UnregisterCommand("duke_give_health");
     imports_->console->UnregisterCommand("duke_give_ammo");
 }
