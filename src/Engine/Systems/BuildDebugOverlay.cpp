@@ -71,8 +71,13 @@ static ImFont *BuildLoadRobotoFont(const BuildEngineImports &imports)
         fontData.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
         return nullptr;
 
+    void *ownedFontData = ImGui::MemAlloc(fontData.size());
+    if (!ownedFontData) return nullptr;
+    std::memcpy(ownedFontData, fontData.data(), fontData.size());
+
+    // The font atlas owns this buffer and releases it with the ImGui context.
     return ImSlug::AddFontFromMemoryTTF(
-        fontData.data(), static_cast<int>(fontData.size()), 16.0f);
+        ownedFontData, static_cast<int>(fontData.size()), 16.0f);
 }
 
 static ImGuiKey BuildImGuiKey(BuildKey key) noexcept
