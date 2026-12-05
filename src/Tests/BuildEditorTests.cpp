@@ -670,7 +670,9 @@ static void TestUiSmoke(const fs::path &temporary)
         const double spriteSineYaw = std::sin(spriteYaw);
         const double spriteX = -1.0;
         const double spriteY = 512.0;
-        const double spriteZ = -384.0;
+        // Wall-aligned sprites use their map position as the bottom edge;
+        // project the center of the rendered quad, not the sprite origin.
+        const double spriteZ = -768.0;
         const double spriteRelativeX = (spriteX - spritePickCamera.position.x) / 1024.0;
         const double spriteRelativeY = (spriteY - spritePickCamera.position.y) / 1024.0;
         const double spriteDepth = spriteCosineYaw * spriteRelativeX +
