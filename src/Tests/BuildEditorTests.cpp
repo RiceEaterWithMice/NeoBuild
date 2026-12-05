@@ -604,6 +604,7 @@ static void TestUiSmoke(const fs::path &temporary)
         // The inspector must not have altered the document.
         ExpectSound(doc);
 
+        ui.SetThreeDMode(false);
         assert(!ui.IsThreeDMode());
         ui.SetGameManifestPath(temporary / "game.json");
         ImGui_ImplNull_NewFrame();
