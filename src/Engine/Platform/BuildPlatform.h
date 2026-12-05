@@ -51,7 +51,10 @@ public:
     void Shutdown() noexcept override;
 
     bool CreateWindow(const BuildWindowOptions &options, std::string *error = nullptr);
+    bool AttachExternalWindow(void *window, void *graphicsContext,
+                              std::uint32_t width, std::uint32_t height) noexcept;
     void DestroyWindow() noexcept;
+    static bool TranslateNativeEvent(const void *nativeEvent, BuildInputEvent &event) noexcept;
     bool PollEvents(std::vector<BuildInputEvent> &events);
     bool Present();
     bool MakeGraphicsContextCurrent();
@@ -89,6 +92,9 @@ private:
     bool running_ = false;
     bool mouseCaptured_ = false;
     bool hasFocus_ = true;
+    bool ownsWindow_ = false;
+    bool ownsGraphicsContext_ = false;
+    bool ownsTextInput_ = false;
 #if defined(BUILD_ENGINE_HAS_SDL2)
     bool ownsSdl_ = false;
 #endif
