@@ -175,6 +175,7 @@ private:
     double cameraMoveSpeed_ = 8192.0;
     double cameraZoomSpeed_ = 1.0;
     bool autosaveEnabled_ = true;
+    int autosaveIntervalMinutes_ = 5;
     std::string autosaveFolder_ = "Autosaves";
     std::filesystem::path projectDirectory_;
     std::chrono::steady_clock::time_point lastAutosave_ = std::chrono::steady_clock::now();
