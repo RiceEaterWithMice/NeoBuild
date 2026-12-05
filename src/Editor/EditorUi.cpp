@@ -424,30 +424,31 @@ void EditorUi::HandleShortcuts()
 void EditorUi::DrawMenuBar()
 {
     if (!ImGui::BeginMainMenuBar()) return;
-    if (ImGui::BeginMenu("File"))
+    if (ImGui::BeginMenu(ICON_FA_FILE_LINES " File"))
     {
-        if (ImGui::MenuItem("New", "Ctrl+N")) RequestAction(Pending::New);
-        if (ImGui::MenuItem("Open...", "Ctrl+O")) RequestAction(Pending::Open);
-        if (ImGui::MenuItem("Save", "Ctrl+S")) DoSave();
-        if (ImGui::MenuItem("Save As..."))
+        if (ImGui::MenuItem(ICON_FA_FILE_CIRCLE_PLUS " New", "Ctrl+N")) RequestAction(Pending::New);
+        if (ImGui::MenuItem(ICON_FA_FOLDER_OPEN " Open...", "Ctrl+O")) RequestAction(Pending::Open);
+        if (ImGui::MenuItem(ICON_FA_FLOPPY_DISK " Save", "Ctrl+S")) DoSave();
+        if (ImGui::MenuItem(ICON_FA_FILE_PEN " Save As..."))
         {
             dialogMode_ = DialogMode::SaveAs;
             dialogName_ = doc_.GetPath().empty() ? std::string("newmap.map") : doc_.GetPath().filename().string();
             openDialogPopup_ = true;
         }
-        if (ImGui::BeginMenu("Recent items", !recentItems_.empty()))
+        if (ImGui::BeginMenu(ICON_FA_CLOCK_ROTATE_LEFT " Recent items", !recentItems_.empty()))
         {
             for (std::size_t index = 0; index < recentItems_.size(); ++index)
             {
                 ImGui::PushID(static_cast<int>(index));
-                const std::string label = recentItems_[index].filename().string();
+                const std::string label = std::string(ICON_FA_FILE " ") +
+                    recentItems_[index].filename().string();
                 if (ImGui::MenuItem(label.c_str())) OpenRecentItem(recentItems_[index]);
                 if (ImGui::IsItemHovered())
                     ImGui::SetTooltip("%s", recentItems_[index].string().c_str());
                 ImGui::PopID();
             }
             ImGui::Separator();
-            if (ImGui::MenuItem("Clear recent items"))
+            if (ImGui::MenuItem(ICON_FA_TRASH " Clear recent items"))
             {
                 recentItems_.clear();
                 SaveRecentItems();
@@ -455,18 +456,18 @@ void EditorUi::DrawMenuBar()
             ImGui::EndMenu();
         }
         ImGui::Separator();
-        if (ImGui::MenuItem("Game folder...", nullptr, false, static_cast<bool>(dataScanner_)))
+        if (ImGui::MenuItem(ICON_FA_FOLDER_OPEN " Game folder...", nullptr, false, static_cast<bool>(dataScanner_)))
             PromptForData(dataScanner_());
         ImGui::Separator();
-        if (ImGui::MenuItem("Quit")) RequestQuit();
+        if (ImGui::MenuItem(ICON_FA_POWER_OFF " Quit")) RequestQuit();
         ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("Edit"))
+    if (ImGui::BeginMenu(ICON_FA_PEN_TO_SQUARE " Edit"))
     {
-        if (ImGui::MenuItem("Undo", "Ctrl+Z", false, doc_.CanUndo())) doc_.Undo();
-        if (ImGui::MenuItem("Redo", "Ctrl+Y", false, doc_.CanRedo())) doc_.Redo();
+        if (ImGui::MenuItem(ICON_FA_ARROW_ROTATE_LEFT " Undo", "Ctrl+Z", false, doc_.CanUndo())) doc_.Undo();
+        if (ImGui::MenuItem(ICON_FA_ARROW_ROTATE_RIGHT " Redo", "Ctrl+Y", false, doc_.CanRedo())) doc_.Redo();
         ImGui::Separator();
-        if (ImGui::MenuItem("Delete selection", "Del", false, !doc_.Selection().Empty()))
+        if (ImGui::MenuItem(ICON_FA_TRASH " Delete selection", "Del", false, !doc_.Selection().Empty()))
         {
             const EditorSelection &sel = doc_.Selection();
             if (!sel.sprites.empty())
@@ -480,7 +481,7 @@ void EditorUi::DrawMenuBar()
                 doc_.DeleteSector(sel.sector);
             }
         }
-        if (ImGui::MenuItem("Join coincident walls"))
+        if (ImGui::MenuItem(ICON_FA_LINK " Join coincident walls"))
         {
             doc_.BeginEdit();
             const std::int32_t links = doc_.LinkCoincidentWalls();
@@ -489,43 +490,43 @@ void EditorUi::DrawMenuBar()
         }
         ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("Tool"))
+    if (ImGui::BeginMenu(ICON_FA_TOOLBOX " Tool"))
     {
-        if (ImGui::MenuItem("Select / move", "1", tool_ == Tool::Select)) SetTool(Tool::Select);
-        if (ImGui::MenuItem("Draw sector", "2", tool_ == Tool::DrawSector)) SetTool(Tool::DrawSector);
-        if (ImGui::MenuItem("Add sprite", "3", tool_ == Tool::AddSprite)) SetTool(Tool::AddSprite);
-        if (ImGui::MenuItem("Player start", "4", tool_ == Tool::PlayerStart)) SetTool(Tool::PlayerStart);
+        if (ImGui::MenuItem(ICON_FA_ARROW_POINTER " Select / move", "1", tool_ == Tool::Select)) SetTool(Tool::Select);
+        if (ImGui::MenuItem(ICON_FA_DRAW_POLYGON " Draw sector", "2", tool_ == Tool::DrawSector)) SetTool(Tool::DrawSector);
+        if (ImGui::MenuItem(ICON_FA_CUBES " Add sprite", "3", tool_ == Tool::AddSprite)) SetTool(Tool::AddSprite);
+        if (ImGui::MenuItem(ICON_FA_FLAG " Player start", "4", tool_ == Tool::PlayerStart)) SetTool(Tool::PlayerStart);
         ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("Settings"))
+    if (ImGui::BeginMenu(ICON_FA_GEAR " Settings"))
     {
-        if (ImGui::MenuItem("Editor settings..."))
+        if (ImGui::MenuItem(ICON_FA_SLIDERS " Editor settings..."))
             showSettings_ = true;
         ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("View"))
+    if (ImGui::BeginMenu(ICON_FA_EYE " View"))
     {
-        ImGui::MenuItem("Grid", "G", &showGrid_);
-        ImGui::MenuItem("Snap to grid", nullptr, &snap_);
-        if (ImGui::BeginMenu("Grid size"))
+        ImGui::MenuItem(ICON_FA_TABLE_CELLS " Grid", "G", &showGrid_);
+        ImGui::MenuItem(ICON_FA_MAGNET " Snap to grid", nullptr, &snap_);
+        if (ImGui::BeginMenu(ICON_FA_RULER_COMBINED " Grid size"))
         {
             ImGui::SetNextItemWidth(112.0f);
             ImGui::InputInt("Map units", &grid_, 0, 0);
             grid_ = std::clamp(grid_, 1, 8192);
             ImGui::EndMenu();
         }
-        ImGui::MenuItem("Sprites", nullptr, &showSprites_);
-        ImGui::MenuItem("Simulate world", nullptr, &simulateWorld_);
+        ImGui::MenuItem(ICON_FA_CUBES " Sprites", nullptr, &showSprites_);
+        ImGui::MenuItem(ICON_FA_PLAY " Simulate world", nullptr, &simulateWorld_);
         ImGui::Separator();
-        if (ImGui::MenuItem("2D mode", "5", !threeDMode_)) SetThreeDMode(false);
-        if (ImGui::MenuItem("3D mode", "5", threeDMode_)) SetThreeDMode(true);
+        if (ImGui::MenuItem(ICON_FA_VECTOR_SQUARE " 2D mode", "5", !threeDMode_)) SetThreeDMode(false);
+        if (ImGui::MenuItem(ICON_FA_CUBE " 3D mode", "5", threeDMode_)) SetThreeDMode(true);
         ImGui::Separator();
-        ImGui::MenuItem("Inspector", nullptr, &showInspector_);
-        ImGui::MenuItem("Tiles", nullptr, &showTiles_);
-        if (ImGui::MenuItem("Game")) selectGameTab_ = true;
-        ImGui::MenuItem("Output", nullptr, &showOutput_);
+        ImGui::MenuItem(ICON_FA_SLIDERS " Inspector", nullptr, &showInspector_);
+        ImGui::MenuItem(ICON_FA_IMAGES " Tiles", nullptr, &showTiles_);
+        if (ImGui::MenuItem(ICON_FA_GAMEPAD " Game")) selectGameTab_ = true;
+        ImGui::MenuItem(ICON_FA_TERMINAL " Output", nullptr, &showOutput_);
         ImGui::Separator();
-        if (ImGui::MenuItem("Fit map to window", "F"))
+        if (ImGui::MenuItem(ICON_FA_CROP_SIMPLE " Fit map to window", "F"))
         {
             if (threeDMode_)
             {
@@ -533,22 +534,22 @@ void EditorUi::DrawMenuBar()
                 InitializeThreeDView();
             } else fitRequested_ = true;
         }
-        if (ImGui::MenuItem("Reset view"))
+        if (ImGui::MenuItem(ICON_FA_ARROWS_ROTATE " Reset view"))
         {
             centerX_ = centerY_ = 0.0;
             zoom_ = 0.05;
         }
         ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("Map"))
+    if (ImGui::BeginMenu(ICON_FA_MAP " Map"))
     {
-        if (ImGui::MenuItem("View actors"))
+        if (ImGui::MenuItem(ICON_FA_LIST " View actors"))
         {
             selectedActorSprite_ = doc_.World().sprites.empty() ? -1 : 0;
             showActorsWindow_ = true;
         }
         ImGui::Separator();
-        if (ImGui::MenuItem("Check map"))
+        if (ImGui::MenuItem(ICON_FA_CIRCLE_CHECK " Check map"))
         {
             problems_ = doc_.Validate();
             showProblems_ = true;
@@ -620,7 +621,7 @@ void EditorUi::DrawViewport()
                     }
                     ImGui::EndDragDropTarget();
                 }
-                const bool toolbarHovered = DrawFloatingToolbar(origin, size);
+                const bool toolbarHovered = DrawFloatingToolbar(origin);
                 const bool hovered = !toolbarHovered &&
                     ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
                     ImGui::IsMouseHoveringRect(origin,
@@ -714,12 +715,11 @@ void EditorUi::DrawViewport()
     }
 }
 
-bool EditorUi::DrawFloatingToolbar(ImVec2 origin, ImVec2 size)
+bool EditorUi::DrawFloatingToolbar(ImVec2 origin)
 {
-    const float toolbarHeight = std::min(threeDMode_ ? 310.0f : 150.0f,
-        std::max(threeDMode_ ? 180.0f : 125.0f, size.y - 20.0f));
+    const float toolbarWidth = threeDMode_ ? 362.0f : 244.0f;
     ImGui::SetNextWindowPos(ImVec2(origin.x + 10.0f, origin.y + 10.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(100.0f, toolbarHeight), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(toolbarWidth, 46.0f), ImGuiCond_Always);
     const ImGuiWindowFlags toolbarFlags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
@@ -730,8 +730,8 @@ bool EditorUi::DrawFloatingToolbar(ImVec2 origin, ImVec2 size)
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.0f, 6.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f, 4.0f));
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.035f, 0.04f, 0.055f, 0.72f));
-    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.28f, 0.32f, 0.40f, 0.68f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.035f, 0.04f, 0.055f, 0.50f));
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.28f, 0.32f, 0.40f, 0.45f));
     const bool windowVisible = ImGui::Begin("Editor floating toolbar", nullptr, toolbarFlags);
     bool toolbarHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
 
@@ -758,13 +758,13 @@ bool EditorUi::DrawFloatingToolbar(ImVec2 origin, ImVec2 size)
         ImGui::SameLine();
         toolButton("Mode3D", ICON_FA_CUBE, "3D view", threeDMode_,
             [&]() { SetThreeDMode(true); });
-
-        ImGui::Separator();
+        ImGui::SameLine();
         toolButton("Select", ICON_FA_ARROW_POINTER, "Select and move", tool_ == Tool::Select,
             [&]() { SetTool(Tool::Select); });
         ImGui::SameLine();
         toolButton("Sector", ICON_FA_DRAW_POLYGON, "Draw sector (2D)", tool_ == Tool::DrawSector,
             [&]() { SetTool(Tool::DrawSector); });
+        ImGui::SameLine();
         toolButton("Sprite", ICON_FA_CUBES, "Add sprite", tool_ == Tool::AddSprite,
             [&]() { SetTool(Tool::AddSprite); });
         ImGui::SameLine();
@@ -773,12 +773,13 @@ bool EditorUi::DrawFloatingToolbar(ImVec2 origin, ImVec2 size)
 
         if (threeDMode_)
         {
-            ImGui::Separator();
+            ImGui::SameLine();
             toolButton("Move", ICON_FA_ARROWS_UP_DOWN_LEFT_RIGHT, "Move gizmo", threeDGizmoOperation_ == 0,
                 [&]() { threeDGizmoOperation_ = 0; });
             ImGui::SameLine();
             toolButton("Rotate", ICON_FA_ROTATE, "Rotate gizmo", threeDGizmoOperation_ == 1,
                 [&]() { threeDGizmoOperation_ = 1; });
+            ImGui::SameLine();
             toolButton("Scale", ICON_FA_EXPAND, "Scale gizmo", threeDGizmoOperation_ == 2,
                 [&]() { threeDGizmoOperation_ = 2; });
         }
@@ -1369,8 +1370,6 @@ void EditorUi::DrawTileBrowser()
     {
         const BuildWorld &world = doc_.World();
         std::vector<std::size_t> valid;
-        std::size_t drawableTiles = 0;
-        std::size_t emptyFrames = 0;
         const std::size_t tileCount = std::max(world.tiles.size(), world.artTiles.size());
         for (std::size_t i = 0; i < tileCount; ++i)
         {
@@ -1380,8 +1379,6 @@ void EditorUi::DrawTileBrowser()
                 world.tiles[i].pixels.size() >=
                     static_cast<std::size_t>(world.tiles[i].width) * world.tiles[i].height;
             if (!archiveEntry && !drawable) continue;
-            if (drawable) ++drawableTiles;
-            else ++emptyFrames;
             if (!showEmptyTiles_ && !drawable) continue;
             valid.push_back(i);
         }
@@ -1393,25 +1390,35 @@ void EditorUi::DrawTileBrowser()
                 : "No drawable tiles are available. Enable Show empty tiles in the Tiles window to browse empty ART frames.");
         } else
         {
-            ImGui::Text("%zu drawable tiles, %zu empty frames, %zu shown, current %d",
-                drawableTiles, emptyFrames, valid.size(), currentTile_);
             ImGui::Checkbox("Show empty tiles", &showEmptyTiles_);
-            ImGui::SetNextItemWidth(100.0f);
-            ImGui::InputInt("Go to tile", &tileFilter_, 0, 0);
+            const int perPage = 120;
+            const int maxPage = std::max(0, static_cast<int>(valid.size()) - 1);
+            tilePage_ = std::clamp(tilePage_, 0, maxPage);
+
+            ImGui::TextUnformatted("Go to tile");
             ImGui::SameLine();
-            if (ImGui::Button("Go"))
+            ImGui::SetNextItemWidth(64.0f);
+            ImGui::InputInt("##GoToTile", &tileFilter_, 0, 0);
+            ImGui::SameLine();
+            if (ImGui::Button(ICON_FA_MAGNIFYING_GLASS "##GoToTileButton", ImVec2(24.0f, 0.0f)))
             {
                 const auto at = std::lower_bound(valid.begin(), valid.end(), static_cast<std::size_t>(std::max(0, tileFilter_)));
                 tilePage_ = static_cast<int>(at - valid.begin());
             }
-            const int perPage = 120;
-            const int maxPage = std::max(0, static_cast<int>(valid.size()) - 1);
-            tilePage_ = std::clamp(tilePage_, 0, maxPage);
-            if (ImGui::Button("<<")) tilePage_ = std::max(0, tilePage_ - perPage);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Go to tile");
             ImGui::SameLine();
-            if (ImGui::Button(">>")) tilePage_ = std::min(maxPage, tilePage_ + perPage);
+            if (ImGui::Button(ICON_FA_CHEVRON_LEFT "##PreviousTilePage", ImVec2(24.0f, 0.0f)))
+                tilePage_ = std::max(0, tilePage_ - perPage);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Previous page");
             ImGui::SameLine();
-            ImGui::Text("showing from #%zu", valid[static_cast<std::size_t>(tilePage_)]);
+            if (ImGui::Button(ICON_FA_CHEVRON_RIGHT "##NextTilePage", ImVec2(24.0f, 0.0f)))
+                tilePage_ = std::min(maxPage, tilePage_ + perPage);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Next page");
+            ImGui::SameLine();
+            ImGui::TextDisabled("showing from #%zu", valid[static_cast<std::size_t>(tilePage_)]);
 
             const float cell = static_cast<float>(TileThumbnailSize) + ImGui::GetStyle().ItemSpacing.x;
             tileColumns_ = std::max(1, static_cast<int>(ImGui::GetContentRegionAvail().x / cell));
@@ -1722,7 +1729,7 @@ void EditorUi::DrawSettings()
 {
     if (!showSettings_) return;
     ImGui::SetNextWindowSize(ImVec2(460.0f, 430.0f), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Editor Settings", &showSettings_))
+    if (ImGui::Begin("Editor Settings", &showSettings_, ImGuiWindowFlags_NoDocking))
     {
         if (ImGui::CollapsingHeader("Viewport", ImGuiTreeNodeFlags_DefaultOpen))
         {
@@ -1747,14 +1754,15 @@ void EditorUi::DrawSettings()
         if (ImGui::CollapsingHeader("Autosave", ImGuiTreeNodeFlags_DefaultOpen))
         {
             ImGui::Checkbox("Enable autosaving", &autosaveEnabled_);
+            ImGui::SameLine();
+            if (ImGui::Button(ICON_FA_FOLDER_OPEN " Use project Autosaves folder"))
+                autosaveFolder_ = "Autosaves";
             ImGui::SliderInt("Autosave interval (minutes)", &autosaveIntervalMinutes_, 1, 60);
             char folder[1024]{};
             std::snprintf(folder, sizeof(folder), "%s", autosaveFolder_.c_str());
             if (ImGui::InputText("Autosave folder", folder, sizeof(folder)))
                 autosaveFolder_ = folder;
             ImGui::TextWrapped("Relative folders are resolved from the selected game project folder. Autosaves are written every five minutes while the map has unsaved changes.");
-            if (ImGui::Button("Use project Autosaves folder"))
-                autosaveFolder_ = "Autosaves";
         }
     }
     ImGui::End();
@@ -1812,7 +1820,7 @@ void EditorUi::SetGameState(bool active, const std::string &status)
 void EditorUi::DrawActorsWindow()
 {
     ImGui::SetNextWindowSize(ImVec2(760.0f, 470.0f), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("View actors", &showActorsWindow_))
+    if (ImGui::Begin("View actors", &showActorsWindow_, ImGuiWindowFlags_NoDocking))
     {
         if (ImGui::BeginTabBar("ViewActorsTabs"))
         {
@@ -2033,7 +2041,7 @@ void EditorUi::DrawMessages()
     if (showProblems_)
     {
         ImGui::SetNextWindowSize(ImVec2(480.0f, 260.0f), ImGuiCond_FirstUseEver);
-        if (ImGui::Begin("Map check", &showProblems_))
+        if (ImGui::Begin("Map check", &showProblems_, ImGuiWindowFlags_NoDocking))
         {
             if (problems_.empty()) ImGui::TextUnformatted("No problems found.");
             for (const std::string &problem : problems_)
@@ -2067,7 +2075,8 @@ void EditorUi::DrawDataPrompt()
     }
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     bool open = true;
-    if (!ImGui::BeginPopupModal("Select game folder", &open, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    if (!ImGui::BeginPopupModal("Select game folder", &open,
+        ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking)) return;
 
     if (dataCandidates_.empty())
     {
@@ -2128,7 +2137,8 @@ void EditorUi::DrawDialogs()
         ImGui::OpenPopup("Unsaved changes");
         openUnsavedPopup_ = false;
     }
-    if (ImGui::BeginPopupModal("Unsaved changes", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    if (ImGui::BeginPopupModal("Unsaved changes", nullptr,
+        ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking))
     {
         ImGui::TextUnformatted("The map has unsaved changes.");
         if (ImGui::Button("Save"))
@@ -2167,7 +2177,7 @@ void EditorUi::DrawDialogs()
     }
     ImGui::SetNextWindowSize(ImVec2(520.0f, 420.0f), ImGuiCond_Appearing);
     bool open = true;
-    if (ImGui::BeginPopupModal("File", &open))
+    if (ImGui::BeginPopupModal("File", &open, ImGuiWindowFlags_NoDocking))
     {
         const bool saving = dialogMode_ == DialogMode::SaveAs;
         ImGui::TextUnformatted(saving ? "Save map as" : "Open map");
