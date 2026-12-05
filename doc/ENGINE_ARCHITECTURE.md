@@ -52,7 +52,7 @@ BuildEngine
 - `BuildMirrorSystem`: mirror wall registrations, reflectivity, resolution scale, enabled state and sidedness.
 - `BuildVoxelSystem`: KVX decoded mip/slab data, embedded voxel palettes and generated surface meshes. It prevents removal of assets still referenced by live sprites; `Clear()` resets sprite attachments before releasing assets.
 - `BuildOpenGLRenderer`: GL texture objects, per-mirror reflection textures, active mirror-pass state and draw passes. The host owns the GL context, window and buffer swap.
-- `BuildViewSystem`: camera/viewport orchestration and queued overlay commands. A viewport carries its framebuffer origin and size, so embedded tools such as the editor can render into a docked panel without drawing over neighbouring UI. Screenshot encoding uses renderer readback.
+- `BuildViewSystem`: camera/viewport orchestration and queued overlay commands. A viewport carries its framebuffer origin and size, so embedded tools such as the editor can render into a docked panel without drawing over neighbouring UI. Screenshot encoding uses renderer readback. `BuildDebugOverlay` owns a separate ImGui context and restores the previously active context after input, rendering and shutdown, so embedded engine instances do not nest frames inside the host editor's ImGui frame.
 - `BuildCache`, `BuildTimer`, `BuildReliableUdpNetwork`: their own cache entries, scheduled events, socket/peer/reliability state.
 
 `BuildWorld::resourceRevision` advances when tile/palette resources change. The GL renderer invalidates its cached tile textures on the next frame while the host context is current. Mirror textures are allocated per active registered surface and released when the surface is removed or the mirror list becomes empty on the next render.
