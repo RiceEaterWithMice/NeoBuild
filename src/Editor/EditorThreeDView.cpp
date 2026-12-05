@@ -809,9 +809,24 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
     if (!io.KeyShift) selection.Clear();
     double spriteDepth = std::numeric_limits<double>::max();
     const std::int32_t spriteIndex = PickThreeDSprite(io.MousePos, origin, size, spriteDepth);
-    const double hitDepth = hit.hit
-        ? (cosineYaw * (hit.position.x - editorCamera3D_.position.x) +
-           sineYaw * (hit.position.y - editorCamera3D_.position.y)) / 1024.0
+    const BuildVector3 rayDirection{
+        cosineYaw - sineYaw * ndcX * tanHorizontal,
+        (ndcY - horizonShift) * tanVertical,
+        sineYaw + cosineYaw * ndcX * tanHorizontal
+    };
+    const BuildVector3 hitFromCamera{
+        (hit.position.x - editorCamera3D_.position.x) / 1024.0,
+        -(hit.position.z - editorCamera3D_.position.z) / 16384.0,
+        (hit.position.y - editorCamera3D_.position.y) / 1024.0
+    };
+    const double rayLengthSquared =
+        rayDirection.x * rayDirection.x +
+        rayDirection.y * rayDirection.y +
+        rayDirection.z * rayDirection.z;
+    const double hitDepth = hit.hit && rayLengthSquared > 0.0
+        ? (hitFromCamera.x * rayDirection.x +
+           hitFromCamera.y * rayDirection.y +
+           hitFromCamera.z * rayDirection.z) / rayLengthSquared
         : std::numeric_limits<double>::max();
     if (spriteIndex >= 0 && spriteDepth <= hitDepth + 0.01)
     {
