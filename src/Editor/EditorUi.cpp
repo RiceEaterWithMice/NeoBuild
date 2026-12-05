@@ -321,6 +321,7 @@ void EditorUi::Draw()
         ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, 0.22f, &left, &center);
         ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, 0.24f, &bottom, &center);
         ImGui::DockBuilderDockWindow("Map view", center);
+        ImGui::DockBuilderDockWindow("Game", center);
         ImGui::DockBuilderDockWindow("Inspector", left);
         ImGui::DockBuilderDockWindow("Tiles", right);
         ImGui::DockBuilderDockWindow("Output", bottom);
@@ -527,19 +528,13 @@ void EditorUi::DrawViewport()
 {
     threeDViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
     if (threeDMode_ && !threeDViewInitialized_) InitializeThreeDView();
+
     ImGui::SetNextWindowSize(ImVec2(1100.0f, 720.0f), ImGuiCond_FirstUseEver);
-    const ImGuiWindowFlags viewportFlags = threeDMode_ || gameTabSelected_ || selectGameTab_
+    const ImGuiWindowFlags viewportFlags = threeDMode_
         ? ImGuiWindowFlags_NoBackground : ImGuiWindowFlags_None;
-    bool gameTabSelected = false;
     if (ImGui::Begin("Map view", nullptr, viewportFlags))
     {
-        if (ImGui::BeginTabBar("EditorWorkspaceTabs"))
-        {
-            const ImGuiTabItemFlags mapTabFlags = selectMapTab_
-                ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
-            if (ImGui::BeginTabItem("Map", nullptr, mapTabFlags))
-            {
-                selectMapTab_ = false;
+
                 const ImU32 activeTop = IM_COL32(58, 132, 184, 255);
                 const ImU32 activeBottom = IM_COL32(31, 75, 112, 255);
                 const ImU32 idleTop = IM_COL32(72, 77, 87, 255);
@@ -703,22 +698,31 @@ void EditorUi::DrawViewport()
                             Color(255, 220, 120),
                             "Click to add points, click the first point or press Enter to close, Esc/right-click to cancel");
                 }
-                ImGui::EndTabItem();
-            }
-            const ImGuiTabItemFlags gameTabFlags = selectGameTab_
-                ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
-            if (ImGui::BeginTabItem("Game", nullptr, gameTabFlags))
-            {
-                gameTabSelected = true;
-                selectGameTab_ = false;
-                DrawGameViewport();
-                ImGui::EndTabItem();
-            }
-            ImGui::EndTabBar();
-        }
+            
     }
     ImGui::End();
-    gameTabSelected_ = gameTabSelected;
+
+    ImGuiWindow *mapWindow = ImGui::FindWindowByName("Map view");
+    if (mapWindow && mapWindow->DockId != 0)
+        ImGui::SetNextWindowDockID(mapWindow->DockId, ImGuiCond_FirstUseEver);
+    if (selectGameTab_)
+    {
+        ImGui::SetNextWindowFocus();
+        selectGameTab_ = false;
+    }
+    ImGui::SetNextWindowSize(ImVec2(1100.0f, 720.0f), ImGuiCond_FirstUseEver);
+    const bool gameWindowVisible = ImGui::Begin("Game", nullptr, ImGuiWindowFlags_NoBackground);
+    gameTabSelected_ = gameWindowVisible;
+    if (gameWindowVisible)
+        DrawGameViewport();
+    else
+    {
+        gameViewportVisible_ = false;
+        gameViewportHovered_ = false;
+        gameViewportFocused_ = false;
+        gameViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
+    }
+    ImGui::End();
 }
 void EditorUi::FinishSectorDraft()
 {
