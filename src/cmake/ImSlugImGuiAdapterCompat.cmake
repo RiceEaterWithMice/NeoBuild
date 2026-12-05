@@ -1,5 +1,6 @@
 function(build_engine_prepare_imslug_imgui_adapter output_path source_path)
-    file(READ "\${source_path}" adapter_source)
+    file(READ "${source_path}" adapter_source)
+    string(REPLACE "\r\n" "\n" adapter_source "${adapter_source}")
 
     set(old_contains [=[
         static bool SlugFontSrcContainsGlyph(ImFontAtlas* atlas, ImFontConfig* src, ImWchar codepoint)
@@ -42,11 +43,11 @@ function(build_engine_prepare_imslug_imgui_adapter output_path source_path)
             return glyphIndex != 0;
         }
 ]=])
-    string(FIND "\${adapter_source}" "\${old_contains}" contains_position)
+    string(FIND "${adapter_source}" "${old_contains}" contains_position)
     if(contains_position EQUAL -1)
         message(FATAL_ERROR "The local imslug adapter no longer matches the Dear ImGui 1.93 compatibility patch")
     endif()
-    string(REPLACE "\${old_contains}" "\${new_contains}" adapter_source "\${adapter_source}")
+    string(REPLACE "${old_contains}" "${new_contains}" adapter_source "${adapter_source}")
 
     set(old_baked [=[
         static bool SlugFontBakedLoadGlyph(ImFontAtlas* atlas, ImFontConfig* src, ImFontBaked* baked, void* loaderData,
@@ -81,11 +82,11 @@ function(build_engine_prepare_imslug_imgui_adapter output_path source_path)
                 return false;
             const ImWchar codepoint = outGlyph ? outGlyph->Codepoint : 0;
 ]=])
-    string(FIND "\${adapter_source}" "\${old_baked}" baked_position)
+    string(FIND "${adapter_source}" "${old_baked}" baked_position)
     if(baked_position EQUAL -1)
         message(FATAL_ERROR "The local imslug glyph loader no longer matches the Dear ImGui 1.93 compatibility patch")
     endif()
-    string(REPLACE "\${old_baked}" "\${new_baked}" adapter_source "\${adapter_source}")
+    string(REPLACE "${old_baked}" "${new_baked}" adapter_source "${adapter_source}")
 
     set(old_registration [=[
                 loader.FontSrcInit = SlugFontSrcInit;
@@ -98,14 +99,14 @@ function(build_engine_prepare_imslug_imgui_adapter output_path source_path)
                 loader.FontSrcGetGlyphIndexFromCodepoint = SlugFontSrcGetGlyphIndexFromCodepoint;
                 loader.FontSrcContainsGlyph = SlugFontSrcContainsGlyph;
 ]=])
-    string(FIND "\${adapter_source}" "\${old_registration}" registration_position)
+    string(FIND "${adapter_source}" "${old_registration}" registration_position)
     if(registration_position EQUAL -1)
         message(FATAL_ERROR "The local imslug font loader registration no longer matches the Dear ImGui 1.93 compatibility patch")
     endif()
-    string(REPLACE "\${old_registration}" "\${new_registration}" adapter_source "\${adapter_source}")
+    string(REPLACE "${old_registration}" "${new_registration}" adapter_source "${adapter_source}")
 
-    string(REPLACE "verified against Dear ImGui v1.92.9b:" "adapted for Dear ImGui v1.93.1's glyph-index callbacks:" adapter_source "\${adapter_source}")
-    string(REPLACE "the pinned v1.92.9b RenderText/RenderChar" "Dear ImGui 1.93.1 RenderText/RenderChar" adapter_source "\${adapter_source}")
+    string(REPLACE "verified against Dear ImGui v1.92.9b:" "adapted for Dear ImGui v1.93.1's glyph-index callbacks:" adapter_source "${adapter_source}")
+    string(REPLACE "the pinned v1.92.9b RenderText/RenderChar" "Dear ImGui 1.93.1 RenderText/RenderChar" adapter_source "${adapter_source}")
 
-    file(WRITE "\${output_path}" "\${adapter_source}")
+    file(WRITE "${output_path}" "${adapter_source}")
 endfunction()
