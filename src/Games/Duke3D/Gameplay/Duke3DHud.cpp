@@ -183,7 +183,7 @@ void Duke3DHud::Render(const BuildGameImports &imports,
         options.showGrid = true;
         options.showSprites = true;
         options.showPlayerDirection = true;
-        options.respectVisibility = false;
+        options.respectVisibility = true;
         view.DrawAutomap(options);
     }
 

@@ -431,6 +431,7 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
     gameFlow_.Reset();
     sessionStarted_ = false;
     showAutomap_ = false;
+    automap_.Reset();
     menuMessage_.clear();
 
     std::vector<std::pair<std::string, std::string>> episodes;
@@ -956,6 +957,7 @@ bool Duke3DGame::StartMap(const std::string &mapName)
     episode_.BeginLevel(imports_->world->mapName);
     scripts_.TriggerMapStart();
     showAutomap_ = false;
+    automap_.Reset();
     sessionStarted_ = true;
     if (settings_.recordingDemo && dmo_->GetMode() == BuildDemoSystem::Mode::Idle)
     {
@@ -1425,6 +1427,7 @@ void Duke3DGame::Shutdown() noexcept
     dmo_ = nullptr;
     imports_ = nullptr;
     showAutomap_ = false;
+    automap_.Reset();
     requestQuit_ = false;
     sessionStarted_ = false;
     menuMessage_.clear();
@@ -2040,8 +2043,12 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
     }
 
     if (sessionStarted_)
+    {
+        if (imports_->world)
+            automap_.Update(*imports_->world, imports_->world->camera.sector);
         hud_.Render(*imports_, player_.GetState(), showAutomap_, scripts_.GetMessage(),
                     &weapons_, player_.GetDamageFlashAlpha(), player_.GetDamageFlashColor());
+    }
 
     if (menu_.IsOpen())
     {
