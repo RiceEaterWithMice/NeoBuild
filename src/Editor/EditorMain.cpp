@@ -499,6 +499,10 @@ int main(int argc, char **argv)
                 activeGameDataDirectory = candidate.dataDirectory;
                 projectDirectory = candidate.directory;
                 LoadEditorImGuiSettings(engine.GetExports().fileSystem, projectDirectory);
+                std::vector<std::uint8_t> editorSettings;
+                if (engine.GetExports().fileSystem &&
+                    engine.GetExports().fileSystem->ReadFile(projectDirectory / "editor.settings", editorSettings))
+                    ui.LoadSettings(std::string(editorSettings.begin(), editorSettings.end()));
                 ui.SetRecentItemsFile(projectDirectory / "recent_maps.txt");
                 if (gameManifestPath.empty())
                 {
