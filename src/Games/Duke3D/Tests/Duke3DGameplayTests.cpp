@@ -1,5 +1,6 @@
 #include "../Duke3DPlayerState.h"
 #include "../Gameplay/Duke3DActorSystem.h"
+#include "../Gameplay/Duke3DAutomapDiscovery.h"
 #include "../Gameplay/Duke3DPickupSystem.h"
 #include "../Gameplay/Duke3DPlayerController.h"
 #include "../Gameplay/Duke3DTraversalSystem.h"
@@ -2974,6 +2975,62 @@ static std::vector<std::uint8_t> LegacyDmoFixtureBody()
     return body;
 }
 
+static void TestAutomapDiscovery()
+{
+    // Three sectors in a row: 0 - 1 - 2, joined by portal walls.
+    BuildWorld world;
+    for (int index = 0; index < 3; ++index)
+    {
+        BuildSector sector;
+        sector.firstWall = static_cast<std::uint32_t>(index * 2);
+        sector.wallCount = 2;
+        sector.ceilingZ = -8192;
+        sector.floorZ = 0;
+        world.sectors.push_back(sector);
+    }
+    world.walls.resize(6);
+    for (std::uint32_t wall = 0; wall < 6; ++wall)
+        world.walls[wall].point2 = wall ^ 1u;
+    // Wall 1 <-> 2 joins sectors 0 and 1; wall 3 <-> 4 joins sectors 1 and 2.
+    world.walls[1].nextWall = 2; world.walls[1].nextSector = 1;
+    world.walls[2].nextWall = 1; world.walls[2].nextSector = 0;
+    world.walls[3].nextWall = 4; world.walls[3].nextSector = 2;
+    world.walls[4].nextWall = 3; world.walls[4].nextSector = 1;
+    world.sprites.resize(2);
+    world.sprites[0].sector = 0;
+    world.sprites[1].sector = 2;
+
+    Duke3DAutomapDiscovery discovery;
+    discovery.Update(world, 0);
+    Require(discovery.IsSectorSeen(0) && discovery.IsSectorSeen(1) && !discovery.IsSectorSeen(2),
+            "Automap discovery should reveal the player's sector and its open neighbors only");
+    Require(world.automapWallVisibility.size() == 6 && world.automapWallVisibility[4] == 1 &&
+            world.automapWallVisibility[5] == 0,
+            "Automap discovery should publish wall visibility for revealed sectors");
+    Require(world.automapSpriteVisibility[0] == 1 && world.automapSpriteVisibility[1] == 0,
+            "Automap discovery should hide sprites in unexplored sectors");
+
+    discovery.Update(world, 1);
+    Require(discovery.IsSectorSeen(2), "Walking into sector 1 should reveal sector 2");
+
+    // A blocking flag or the hidden lotag keeps a neighbor unrevealed.
+    Duke3DAutomapDiscovery blocked;
+    world.walls[1].flags = 1;
+    blocked.Update(world, 0);
+    Require(!blocked.IsSectorSeen(1), "Blocking portal walls should not reveal the neighbor");
+    world.walls[1].flags = 0;
+    world.sectors[1].lotag = 32767;
+    blocked.Reset();
+    blocked.Update(world, 0);
+    Require(!blocked.IsSectorSeen(1), "Sectors with lotag 32767 should not be revealed");
+    world.sectors[1].lotag = 0;
+
+    discovery.Reset();
+    discovery.RevealAll(world);
+    Require(discovery.IsSectorSeen(2) && world.automapWallVisibility[5] == 1,
+            "RevealAll should show the whole map");
+}
+
 static void TestLegacyDmoFiles()
 {
     BuildEngine engine;
@@ -3777,6 +3834,7 @@ int RunDuke3DGameplayTests()
     TestWeaponVisualDefinitions();
     TestAtomicDmoFiles();
     TestLegacyDmoFiles();
+    TestAutomapDiscovery();
     TestSaveSlots();
     TestSaveAndLoad();
     std::cout << "Duke3D gameplay tests passed\n";

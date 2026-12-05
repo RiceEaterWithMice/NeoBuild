@@ -15,7 +15,8 @@ set(DUKE3D_GAMEPLAY_SOURCES
     Gameplay/Duke3DScriptRuntime.cpp
     Gameplay/Duke3DMapEventSystem.cpp
     Gameplay/Duke3DSaveSystem.cpp
-    Gameplay/Duke3DSaveSlots.cpp)
+    Gameplay/Duke3DSaveSlots.cpp
+    Gameplay/Duke3DAutomapDiscovery.cpp)
 
 set(DUKE3D_SOURCES
     Duke3DGame.cpp

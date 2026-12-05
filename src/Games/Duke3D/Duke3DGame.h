@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Gameplay/Duke3DActorSystem.h"
+#include "Gameplay/Duke3DAutomapDiscovery.h"
 #include "Gameplay/Duke3DHud.h"
 #include "Gameplay/Duke3DPickupSystem.h"
 #include "Gameplay/Duke3DWeaponSystem.h"
@@ -104,6 +105,7 @@ private:
     bool logoAnimationPlayed_ = false;
     Duke3DSoundBank sounds_;
     Duke3DHud hud_;
+    Duke3DAutomapDiscovery automap_;
     std::size_t observedKillCount_ = 0;
     std::size_t observedPickupCount_ = 0;
     std::string startingMap_ = "E1L1.MAP";
