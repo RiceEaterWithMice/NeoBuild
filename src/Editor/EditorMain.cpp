@@ -5,6 +5,7 @@
 #include "../Engine/Systems/BuildImGuiStyle.h"
 #include "../Engine/Runtime/BuildGameSession.h"
 #include "../Engine/Runtime/BuildGameManifest.h"
+#include "../Engine/Platform/BuildPlatform.h"
 #include "../Engine/Audio/BuildAudioBackend.h"
 
 #include <imgui.h>
@@ -23,6 +24,7 @@
 #include <iostream>
 #include <memory>
 #include <chrono>
+#include <array>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -310,7 +312,7 @@ int main(int argc, char **argv)
         };
         ui.SetDataCallbacks(
             [&argv]() { return EditorDataDiscovery::Scan(EditorDataDiscovery::DefaultRoots(argv[0])); },
-            [&engine, &ui, &activeGameDataDirectory, choiceFile, &findGameManifest](
+            [&engine, &ui, &activeGameDataDirectory, &gameManifestPath, choiceFile, &findGameManifest](
                 const EditorDataCandidate &candidate, std::string *error)
             {
                 if (!LoadGameData(engine, candidate, error)) return false;
@@ -651,8 +653,12 @@ int main(int argc, char **argv)
                 lastGameFrameTime = std::chrono::steady_clock::now();
             }
 
-            if (!lastGameStatus.empty())
-                ui.Post(lastGameStatus);
+            static std::string lastPostedGameStatus;
+            if (lastGameStatus != lastPostedGameStatus)
+            {
+                if (!lastGameStatus.empty()) ui.Post(lastGameStatus);
+                lastPostedGameStatus = lastGameStatus;
+            }
 
             ImGui::Render();
             ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
