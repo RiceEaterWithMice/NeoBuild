@@ -109,6 +109,26 @@ static bool LoadGameData(BuildEngine &engine, const EditorDataCandidate &candida
     return true;
 }
 
+static void LoadEditorImGuiSettings(BuildFileSystem *fileSystem, const fs::path &projectDirectory)
+{
+    if (!fileSystem || projectDirectory.empty()) return;
+    std::vector<std::uint8_t> settings;
+    if (fileSystem->ReadFile(projectDirectory / "imgui.ini", settings) && !settings.empty())
+        ImGui::LoadIniSettingsFromMemory(
+            reinterpret_cast<const char *>(settings.data()), settings.size());
+}
+
+static void SaveEditorImGuiSettings(BuildFileSystem *fileSystem, const fs::path &projectDirectory)
+{
+    if (!fileSystem || projectDirectory.empty()) return;
+    std::size_t size = 0;
+    const char *settings = ImGui::SaveIniSettingsToMemory(&size);
+    if (!settings || size == 0) return;
+    const std::vector<std::uint8_t> bytes(settings, settings + size);
+    if (!fileSystem->WriteFile(projectDirectory / "imgui.ini", bytes))
+        std::cerr << "BuildEditor: could not save imgui.ini in " << projectDirectory << '\\n';
+}
+
 static bool SaveScreenshot(const fs::path &path, int width, int height)
 {
     std::vector<std::uint8_t> pixels(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4u);
@@ -255,17 +275,15 @@ int main(int argc, char **argv)
         engine.GetExports().console->AddLog("Warning: standard output could not be captured");
 
     fs::path preferenceDirectory;
-    std::string imguiIniPath;
     if (char *preferences = SDL_GetPrefPath("BuildEngine", "BuildEditor"))
     {
         preferenceDirectory = fs::u8path(preferences);
-        imguiIniPath = (preferenceDirectory / "editor.ini").string();
         SDL_free(preferences);
     }
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
-    ImGui::GetIO().IniFilename = imguiIniPath.empty() ? nullptr : imguiIniPath.c_str();
+    ImGui::GetIO().IniFilename = nullptr;
     ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     BuildSetDarkPastelImGuiStyle();
     ImGui_ImplSDL2_InitForOpenGL(window, context);
@@ -304,6 +322,7 @@ int main(int argc, char **argv)
         const fs::path choiceFile = preferenceDirectory.empty()
             ? fs::path() : preferenceDirectory / "game_dir.txt";
         fs::path activeGameDataDirectory;
+        fs::path projectDirectory;
         const auto findGameManifest = [](const fs::path &directory)
         {
             if (directory.empty()) return fs::path{};
@@ -313,11 +332,14 @@ int main(int argc, char **argv)
         };
         ui.SetDataCallbacks(
             [&argv]() { return EditorDataDiscovery::Scan(EditorDataDiscovery::DefaultRoots(argv[0])); },
-            [&engine, &ui, &activeGameDataDirectory, &gameManifestPath, choiceFile, &findGameManifest](
+            [&engine, &ui, &activeGameDataDirectory, &projectDirectory, &gameManifestPath, choiceFile, &findGameManifest](
                 const EditorDataCandidate &candidate, std::string *error)
             {
                 if (!LoadGameData(engine, candidate, error)) return false;
                 activeGameDataDirectory = candidate.dataDirectory;
+                projectDirectory = candidate.directory;
+                LoadEditorImGuiSettings(engine.GetExports().fileSystem, projectDirectory);
+                ui.SetRecentItemsFile(projectDirectory / "recent_maps.txt");
                 if (gameManifestPath.empty())
                 {
                     const fs::path manifest = findGameManifest(candidate.directory);
@@ -765,6 +787,7 @@ int main(int argc, char **argv)
             }
             SDL_GL_SwapWindow(window);
         }
+        SaveEditorImGuiSettings(engine.GetExports().fileSystem, projectDirectory);
         gameSession.Shutdown();
         gameEngine->Shutdown();
         ui.ClearTextures();
