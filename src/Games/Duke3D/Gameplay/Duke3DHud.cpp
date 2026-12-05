@@ -14,8 +14,13 @@ constexpr std::uint32_t BottomStatusBarTile = 2462;
 constexpr std::uint32_t DigitalNumberTile = 2472;
 // The bottom bar is 34 pixels tall in the 320x200 layout.
 constexpr float StatusBarTop = 166.0f;
-constexpr float SmallDigitScale = 0.6f;
 constexpr std::uint32_t CrosshairTile = 2523;
+// Small 3x5 digit font; the two tiles after the digits are the colon after a
+// weapon slot number and the slash before the maximum.
+constexpr std::uint32_t ThreeByFiveTile = 3010;
+constexpr std::int8_t WeaponShadeNormal = 12;
+constexpr std::int8_t WeaponShadeCurrent = -7;
+constexpr std::int8_t WeaponShadeMissing = 21;
 
 float GetUiScale(const BuildWorld &world) noexcept
 {
@@ -89,6 +94,43 @@ void DrawNumber(BuildGameView &view, BuildAssetManager *assets,
         view.DrawRotatedTile(tileIndex, 0, -16, positionX + width * 0.5f,
                              y, width, height, 0.0f);
         positionX += width + scale;
+    }
+}
+
+// Draws a tile centered on a position in 320x200 space, the way the original
+// status bar places its small glyphs (its row patches span the glyph centers).
+void DrawGlyph(BuildGameView &view, BuildAssetManager *assets, std::uint32_t tileIndex,
+               float offsetX, float offsetY, float scale, float x, float y,
+               std::uint8_t palette, std::int8_t shade)
+{
+    const BuildTile *tile = assets ? assets->GetTile(tileIndex) : nullptr;
+    if (!tile || tile->width == 0 || tile->height == 0)
+        throw std::runtime_error("Duke3D HUD is missing required ART tile " +
+                                 std::to_string(tileIndex));
+    const float width = static_cast<float>(tile->width) * scale;
+    const float height = static_cast<float>(tile->height) * scale;
+    view.DrawRotatedTile(tileIndex, palette, shade,
+                         offsetX + x * scale, offsetY + y * scale, width, height, 0.0f);
+}
+
+// One weapon cell: slot number, colon and the ammunition count right-aligned in
+// a three-digit field. The original also prints a slash and the maximum; the
+// player model has no per-weapon maximum yet, so it is left out.
+void DrawWeaponCell(BuildGameView &view, BuildAssetManager *assets,
+                    float offsetX, float offsetY, float scale,
+                    int slot, float x, float y, std::int32_t amount, std::int8_t shade)
+{
+    DrawGlyph(view, assets, ThreeByFiveTile + static_cast<std::uint32_t>(slot), offsetX,
+              offsetY, scale, x - 7.0f, y, 7, static_cast<std::int8_t>(shade - 10));
+    DrawGlyph(view, assets, ThreeByFiveTile + 10, offsetX, offsetY, scale, x - 3.0f, y, 0, shade);
+
+    const std::string digits = std::to_string(std::clamp(amount, 0, 999));
+    float digitX = x + 8.0f - 4.0f * static_cast<float>(digits.size() - 1);
+    for (char digit : digits)
+    {
+        DrawGlyph(view, assets, ThreeByFiveTile + static_cast<std::uint32_t>(digit - '0'),
+                  offsetX, offsetY, scale, digitX, y, 0, shade);
+        digitX += 4.0f;
     }
 }
 }
@@ -187,18 +229,37 @@ void Duke3DHud::Render(const BuildGameImports &imports,
     number(player.GetArmor(), 63.0f, mainRow, 1.0f);
     number(player.GetCurrentAmmo(), 207.0f, mainRow, 1.0f);
 
-    // The weapons box lists the ammunition of every weapon family in three
-    // columns of small digits.
-    constexpr float columnX[3] = { 103.0f, 137.0f, 171.0f };
-    const float rowY[3] = { StatusBarTop + 14.0f, StatusBarTop + 21.0f, StatusBarTop + 28.0f };
-    constexpr int rowsInColumn[3] = { 2, 3, 3 };
-    const Duke3DAmmo families[3][3] = {
-        { Duke3DAmmo::Bullets, Duke3DAmmo::Shells, Duke3DAmmo::Bullets },
-        { Duke3DAmmo::Rockets, Duke3DAmmo::PipeBombs, Duke3DAmmo::ShrinkerCells },
-        { Duke3DAmmo::DevastatorRounds, Duke3DAmmo::TripMines, Duke3DAmmo::FreezerCells } };
-    for (int column = 0; column < 3; ++column)
-        for (int row = 0; row < rowsInColumn[column]; ++row)
-            number(player.GetAmmo(families[column][row]), columnX[column], rowY[row], SmallDigitScale);
+    // The weapons box is a 3x3 grid. Cells are dimmed when the weapon is not
+    // owned and brightened for the weapon in hand, as in the original.
+    struct WeaponCell { Duke3DWeapon weapon; Duke3DAmmo ammo; float x; float y; };
+    const Duke3DWeapon current = player.GetCurrentWeapon();
+    const bool showExpander = current == Duke3DWeapon::Expander;
+    const WeaponCell cells[] = {
+        { Duke3DWeapon::Pistol, Duke3DAmmo::Bullets, 96.0f, 182.0f },
+        { Duke3DWeapon::Shotgun, Duke3DAmmo::Shells, 96.0f, 188.0f },
+        { Duke3DWeapon::Chaingun, Duke3DAmmo::Bullets, 96.0f, 194.0f },
+        { Duke3DWeapon::RPG, Duke3DAmmo::Rockets, 135.0f, 182.0f },
+        { Duke3DWeapon::PipeBomb, Duke3DAmmo::PipeBombs, 135.0f, 188.0f },
+        { showExpander ? Duke3DWeapon::Expander : Duke3DWeapon::Shrinker,
+          showExpander ? Duke3DAmmo::ExpanderCells : Duke3DAmmo::ShrinkerCells, 135.0f, 194.0f },
+        { Duke3DWeapon::Devastator, Duke3DAmmo::DevastatorRounds, 166.0f, 182.0f },
+        { Duke3DWeapon::TripMine, Duke3DAmmo::TripMines, 166.0f, 188.0f },
+        { Duke3DWeapon::FreezeRay, Duke3DAmmo::FreezerCells, 166.0f, 194.0f } };
+    for (const WeaponCell &cell : cells)
+    {
+        const bool owned = player.OwnsWeapon(cell.weapon);
+        const bool isCurrent = current == cell.weapon;
+        std::int8_t shade = WeaponShadeNormal;
+        if (isCurrent) shade = WeaponShadeCurrent;
+        else if (!owned || (cell.weapon == Duke3DWeapon::PipeBomb &&
+                            player.GetAmmo(cell.ammo) == 0)) shade = WeaponShadeMissing;
+        // Slot keys are one more than the weapon index, with the freeze ray on 0.
+        const int slot = cell.weapon == Duke3DWeapon::FreezeRay ? 0 :
+            cell.weapon == Duke3DWeapon::Expander ? 7 :
+            static_cast<int>(cell.weapon) + 1;
+        DrawWeaponCell(view, assets, offsetX, offsetY, scale, slot, cell.x, cell.y,
+                       player.GetAmmo(cell.ammo), shade);
+    }
 
     // Small icons for the carried items fit three to a box.
     float inventoryX = 239.0f;
@@ -230,8 +291,4 @@ void Duke3DHud::Render(const BuildGameImports &imports,
 
     if (!message.empty())
         view.DrawText(12.0f, 12.0f, message, 31, false);
-
-    view.DrawText(12.0f, offsetY + (StatusBarTop - 3.0f) * scale,
-        "LIVES " + std::to_string(player.GetLives()) +
-        "   SCORE " + std::to_string(player.GetScore()), 31, true);
 }
