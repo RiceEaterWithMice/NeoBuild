@@ -1,6 +1,7 @@
 #include "BuildDebugOverlay.h"
 
 #include "BuildConsole.h"
+#include "BuildImGuiStyle.h"
 #include "../Core/BuildEngineAPI.h"
 #include "../Core/BuildWorld.h"
 #include "../Platform/BuildPlatform.h"
@@ -121,7 +122,7 @@ bool BuildDebugOverlay::Initialize(const BuildEngineImports &imports)
         io.LogFilename = nullptr;
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
         io.BackendPlatformName = "BuildEngine";
-        ImGui::StyleColorsDark();
+        BuildSetDarkPastelImGuiStyle();
 
         if (ImGui_ImplOpenGL3_Init(BuildImGuiGlslVersion))
         {
@@ -397,11 +398,6 @@ void BuildDebugOverlay::DrawConsoleWindow()
     const float eased = 1.0f - remaining * remaining * remaining;
     ImGui::SetNextWindowPos(ImVec2(0.0f, -panelHeight * (1.0f - eased)), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(width, panelHeight), ImGuiCond_Always);
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.03f, 0.03f, 0.06f, 0.94f));
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-    ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar |
         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
@@ -471,7 +467,6 @@ void BuildDebugOverlay::DrawConsoleWindow()
     }
     ImGui::End();
     ImGui::PopStyleVar();
-    ImGui::PopStyleColor(5);
 #endif
 }
 
