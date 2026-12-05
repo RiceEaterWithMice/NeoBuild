@@ -96,14 +96,14 @@ static bool LoadGameData(BuildEngine &engine, const EditorDataCandidate &candida
         }
         return true;
     }
-    if (const fs::path tables = FindFile(candidate.directory, "tables.dat"); !tables.empty())
+    if (const fs::path tables = FindFile(candidate.dataDirectory, "tables.dat"); !tables.empty())
         exports.assets->LoadTables(tables);
-    if (const fs::path palette = FindFile(candidate.directory, "palette.dat"); !palette.empty())
+    if (const fs::path palette = FindFile(candidate.dataDirectory, "palette.dat"); !palette.empty())
         exports.palette->LoadPaletteData(palette);
-    const fs::path art = FindFile(candidate.directory, "tiles000.art");
+    const fs::path art = FindFile(candidate.dataDirectory, "tiles000.art");
     if (art.empty() || !exports.art->LoadArchives(art))
     {
-        if (error) *error = "could not load TILES000.ART from " + candidate.directory.string();
+        if (error) *error = "could not load TILES000.ART from " + candidate.dataDirectory.string();
         return false;
     }
     return true;
@@ -317,12 +317,13 @@ int main(int argc, char **argv)
                 const EditorDataCandidate &candidate, std::string *error)
             {
                 if (!LoadGameData(engine, candidate, error)) return false;
-                activeGameDataDirectory = candidate.directory;
+                activeGameDataDirectory = candidate.dataDirectory;
                 if (gameManifestPath.empty())
                 {
                     const fs::path manifest = findGameManifest(candidate.directory);
                     if (!manifest.empty()) ui.SetGameManifestPath(manifest);
                 }
+                if (ui.LoadGameModule()) gameManifestPath = fs::u8path(ui.GetGameManifestPath());
                 if (!choiceFile.empty()) EditorDataDiscovery::SaveChoice(choiceFile, candidate.directory);
                 return true;
             });
@@ -451,6 +452,7 @@ int main(int argc, char **argv)
                     const fs::path manifest = findGameManifest(candidate.directory);
                     if (!manifest.empty()) ui.SetGameManifestPath(manifest);
                 }
+                if (ui.LoadGameModule()) gameManifestPath = fs::u8path(ui.GetGameManifestPath());
                 if (!choiceFile.empty())
                     EditorDataDiscovery::SaveChoice(choiceFile, candidate.directory);
                 return true;
