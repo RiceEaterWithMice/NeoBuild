@@ -8,6 +8,7 @@
 #include "../Engine/Platform/BuildPlatform.h"
 #include "../Engine/Audio/BuildAudioBackend.h"
 #include "../Engine/Audio/BuildAudio.h"
+#include "../Engine/Resources/BuildFileSystem.h"
 
 #include <imgui.h>
 #include <imgui_impl_opengl3.h>
@@ -468,7 +469,10 @@ int main(int argc, char **argv)
             if (EditorDataDiscovery::Inspect(directory, candidate) &&
                 LoadGameData(engine, candidate, &error))
             {
-                activeGameDataDirectory = candidate.directory;
+                activeGameDataDirectory = candidate.dataDirectory;
+                projectDirectory = candidate.directory;
+                LoadEditorImGuiSettings(engine.GetExports().fileSystem, projectDirectory);
+                ui.SetRecentItemsFile(projectDirectory / "recent_maps.txt");
                 if (gameManifestPath.empty())
                 {
                     const fs::path manifest = findGameManifest(candidate.directory);
