@@ -6,6 +6,7 @@ This document stores durable NeoBuild decisions and working preferences. It is n
 
 - NeoBuild uses a standalone BuildEngine host and separately loaded game modules. The host owns the process, native window/context, OS event pump, input translation, frame timing and presentation.
 - BuildEngineRuntime owns reusable engine services. Game modules receive services through the versioned BuildGame SDK and the BuildGame_GetAPI entry point.
+- BuildGameSession owns the loaded game module and exposes input, update, viewport and render steps without owning the host loop or presentation. BuildPlatform can attach a borrowed host window/context for embedded rendering; the host remains responsible for its lifetime.
 - Keep engine services and game rules separate. Filesystem, resources, maps, geometry, renderer interfaces, audio, animation and demo facilities belong in the shared engine when they are reusable. Duke3D rules, sound IDs, menus, actors, weapons and map behavior belong in the Duke3D module.
 - Prefer explicit object ownership, clear lifecycle rules and typed import/export structures. Do not recreate the old global BUILD.H API with global state, compatibility wrappers or individual C-function forwarding shims.
 - Preserve the host/game-module and renderer/backend boundaries. A game module must not own the host window or graphics context, and engine code must not accumulate game-specific policy.
