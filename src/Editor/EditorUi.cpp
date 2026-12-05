@@ -1299,10 +1299,10 @@ void EditorUi::DrawTileBrowser()
                 world.tiles[i].pixels.size() >=
                     static_cast<std::size_t>(world.tiles[i].width) * world.tiles[i].height;
             if (!archiveEntry && !drawable) continue;
-            if (!showEmptyTiles_ && !drawable) continue;
-            valid.push_back(i);
             if (drawable) ++drawableTiles;
             else ++emptyFrames;
+            if (!showEmptyTiles_ && !drawable) continue;
+            valid.push_back(i);
         }
 
         if (valid.empty())
@@ -1312,8 +1312,8 @@ void EditorUi::DrawTileBrowser()
                 : "No drawable tiles are available. Enable Show empty tiles in the Inspector to browse empty ART frames.");
         } else
         {
-            ImGui::Text("%zu ART entries (%zu drawable, %zu empty frames), current %d",
-                valid.size(), drawableTiles, emptyFrames, currentTile_);
+            ImGui::Text("%zu drawable tiles, %zu empty frames, %zu shown, current %d",
+                drawableTiles, emptyFrames, valid.size(), currentTile_);
             if (!showEmptyTiles_)
                 ImGui::TextDisabled("Empty frames are hidden; tile numbers are unchanged");
             ImGui::SetNextItemWidth(100.0f);
