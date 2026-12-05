@@ -45,6 +45,7 @@ public:
     void Update(double deltaSeconds) override;
     void Render(const BuildGameFrameContext &context) override;
     void OnResize(std::uint32_t width, std::uint32_t height) override;
+    bool StartEditorMap(std::string_view mapPath) override;
 
     bool SaveGame(const std::string &path, std::string *error = nullptr) const;
     bool LoadGame(const std::string &path, std::string *error = nullptr);
