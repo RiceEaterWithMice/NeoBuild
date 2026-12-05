@@ -52,8 +52,17 @@ public:
 
     void HandleInput(const BuildInputEvent &event) override
     {
-        if (!imports_ || (event.type != BuildInputEventType::KeyDown &&
-                          event.type != BuildInputEventType::KeyUp)) return;
+        if (!imports_) return;
+        if (event.type == BuildInputEventType::FocusLost)
+        {
+            moveForward_ = false;
+            moveBackward_ = false;
+            turnLeft_ = false;
+            turnRight_ = false;
+            return;
+        }
+        if (event.type != BuildInputEventType::KeyDown &&
+            event.type != BuildInputEventType::KeyUp) return;
         const bool pressed = event.type == BuildInputEventType::KeyDown;
         if (event.keyCode == 'w' || event.keyCode == 'W') moveForward_ = pressed;
         if (event.keyCode == 's' || event.keyCode == 'S') moveBackward_ = pressed;
