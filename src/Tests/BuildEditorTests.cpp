@@ -437,6 +437,8 @@ static void TestUiSmoke(const fs::path &temporary)
         assert(initialMapWindow != nullptr && initialGameWindow != nullptr);
         assert(initialMapWindow->DockId != 0);
         assert(initialGameWindow->DockId == initialMapWindow->DockId);
+        assert(initialMapWindow->DockTabIsVisible);
+        assert(!initialGameWindow->DockTabIsVisible);
         assert(!ui.IsGameViewportVisible());
         ImGui::Render();
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
@@ -557,8 +559,8 @@ static void TestUiSmoke(const fs::path &temporary)
         doc.World().sprites.clear();
         doc.Selection().Clear();
 
-        // The 3D toolbar adds controls above the canvas. Let ImGui lay out that
-        // toolbar before using the viewport bounds to calculate synthetic clicks.
+        // Let the floating toolbar and map viewport settle before calculating
+        // synthetic clicks from the current viewport bounds.
         ImGui_ImplNull_NewFrame();
         ImGui::NewFrame();
         ui.Draw();
