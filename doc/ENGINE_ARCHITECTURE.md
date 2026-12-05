@@ -93,6 +93,8 @@ The public engine API is C++17 and uses fixed-width integer types for serialized
 
 The current shared engine import API is version 6 and the game-module SDK is version 8. The versions were advanced when `BuildCamera` gained near/far clip-plane settings, because the camera is stored inside the public world data shared with game modules. Modules must be rebuilt against the matching headers and manifests.
 
+The editor renderer uses the complete sector list, with editor-specific surface triangulation and flat materials when ART textures are unavailable. The BuildGL polygon triangulator removes duplicate and collinear boundary points and does not reject ears solely because another boundary vertex lies on an ear edge. Failed triangulation still emits the sector contour outline, and the first render of each map reports sector, surface, contour, triangle and wall-span submission counts to the engine console.
+
 The core target does not depend on OpenGL. `BUILD_ENGINE_ENABLE_OPENGL_RENDERER=ON` adds the optional OpenGL 3.3 core backend, which loads its entry points through the vendored glad loader (`BuildEngineGlad`) and links `OpenGL::GL` for headers; `OpenGL::GLU` is linked when available for multi-contour tessellation. Without GLU, nested holes are not supported by the fallback triangulator.
 
 

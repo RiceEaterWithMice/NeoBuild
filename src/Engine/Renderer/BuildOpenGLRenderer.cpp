@@ -99,9 +99,8 @@ static bool BuildGLPointInTriangle(const BuildGLPoint2 &point,
     const double ab = BuildGLCross(a, b, point);
     const double bc = BuildGLCross(b, c, point);
     const double ca = BuildGLCross(c, a, point);
-    const bool hasNegative = ab < -epsilon || bc < -epsilon || ca < -epsilon;
-    const bool hasPositive = ab > epsilon || bc > epsilon || ca > epsilon;
-    return !(hasNegative && hasPositive);
+    return (ab > epsilon && bc > epsilon && ca > epsilon) ||
+        (ab < -epsilon && bc < -epsilon && ca < -epsilon);
 }
 
 static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
@@ -109,19 +108,68 @@ static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
 {
     std::vector<std::array<std::size_t, 3>> triangles;
     if (points.size() < 3) return triangles;
-    if (points.size() == 3)
+
+    std::vector<std::size_t> polygon;
+    polygon.reserve(points.size());
+    for (std::size_t index = 0; index < points.size(); ++index)
     {
-        triangles.push_back({ 0, 1, 2 });
+        if (!polygon.empty())
+        {
+            const BuildGLPoint2 &previous = points[polygon.back()];
+            if (std::abs(previous.x - points[index].x) < 1.0e-8 &&
+                std::abs(previous.y - points[index].y) < 1.0e-8)
+                continue;
+        }
+        polygon.push_back(index);
+    }
+    if (polygon.size() > 2)
+    {
+        const BuildGLPoint2 &first = points[polygon.front()];
+        const BuildGLPoint2 &last = points[polygon.back()];
+        if (std::abs(first.x - last.x) < 1.0e-8 &&
+            std::abs(first.y - last.y) < 1.0e-8)
+            polygon.pop_back();
+    }
+
+    bool removed = true;
+    while (removed && polygon.size() > 3)
+    {
+        removed = false;
+        for (std::size_t index = 0; index < polygon.size(); ++index)
+        {
+            const BuildGLPoint2 &previous = points[polygon[(index + polygon.size() - 1) % polygon.size()]];
+            const BuildGLPoint2 &current = points[polygon[index]];
+            const BuildGLPoint2 &next = points[polygon[(index + 1) % polygon.size()]];
+            if (std::abs(BuildGLCross(previous, current, next)) > 1.0e-8)
+                continue;
+            const double previousX = current.x - previous.x;
+            const double previousY = current.y - previous.y;
+            const double nextX = current.x - next.x;
+            const double nextY = current.y - next.y;
+            if (previousX * nextX + previousY * nextY > 1.0e-8)
+                continue;
+            polygon.erase(polygon.begin() + static_cast<std::ptrdiff_t>(index));
+            removed = true;
+            break;
+        }
+    }
+
+    if (polygon.size() < 3) return triangles;
+    std::vector<BuildGLPoint2> cleanPoints;
+    cleanPoints.reserve(polygon.size());
+    for (const std::size_t index : polygon)
+        cleanPoints.push_back(points[index]);
+    const double area = BuildGLPolygonArea(cleanPoints);
+    if (std::abs(area) < 1.0e-8) return triangles;
+    if (polygon.size() == 3)
+    {
+        triangles.push_back({ polygon[0], polygon[1], polygon[2] });
         return triangles;
     }
 
-    std::vector<std::size_t> polygon(points.size());
-    for (std::size_t index = 0; index < polygon.size(); ++index)
-        polygon[index] = index;
-    const bool counterClockwise = BuildGLPolygonArea(points) > 0.0;
-
+    const bool counterClockwise = area > 0.0;
     std::size_t safety = 0;
-    while (polygon.size() > 3 && safety++ < points.size() * points.size())
+    while (polygon.size() > 3 && safety++ < polygon.size() * polygon.size())
     {
         bool clipped = false;
         for (std::size_t index = 0; index < polygon.size(); ++index)
@@ -159,6 +207,8 @@ static std::vector<std::array<std::size_t, 3>> BuildGLTriangulate(
         if (counterClockwise) triangles.push_back({ polygon[0], polygon[1], polygon[2] });
         else triangles.push_back({ polygon[2], polygon[1], polygon[0] });
     }
+    if (triangles.size() != cleanPoints.size() - 2u)
+        triangles.clear();
     return triangles;
 }
 
@@ -496,6 +546,7 @@ void BuildOpenGLRenderer::DrawWallSpan(
     const bool textured = tileIndex < BuildMaxTiles &&
         BindTile(tileIndex, paletteIndex, shade);
     if (!textured && !editorRendering_) return;
+    if (editorRendering_) ++editorWallSpansSubmitted_;
 
     const BuildTile *tile = textured && imports_ && imports_->assets
         ? imports_->assets->GetTile(tileIndex) : nullptr;
@@ -759,6 +810,7 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
     if (sector.wallCount < 3 ||
         static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount > world.walls.size())
         return;
+    if (editorRendering_) ++editorSurfacesVisited_;
 
     const std::uint16_t surfaceFlags = ceiling ? sector.ceilingFlags : sector.floorFlags;
     if ((surfaceFlags & 1u) != 0 && !editorRendering_) return;
@@ -766,6 +818,7 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
     const std::vector<std::vector<BuildGLPoint2>> contours =
         BuildGLCollectSectorContours(world, sector);
     if (contours.empty()) return;
+    if (editorRendering_) editorContoursFound_ += contours.size();
 
     const std::int16_t texture = ceiling ? sector.ceilingTexture : sector.floorTexture;
     const std::uint8_t palette = ceiling ? sector.ceilingPalette : sector.floorPalette;
@@ -834,7 +887,7 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
     };
 
 #if defined(BUILD_ENGINE_HAS_GLU)
-    if (contours.size() > 1)
+    if (contours.size() > 1 || editorRendering_)
     {
         GLUtesselator *tessellator = gluNewTess();
         if (tessellator)
@@ -894,7 +947,12 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
         });
     const std::vector<BuildGLPoint2> &points = *largest;
     const auto triangles = BuildGLTriangulate(points);
-    if (triangles.empty()) return;
+    if (triangles.empty())
+    {
+        drawEditorOutline();
+        return;
+    }
+    if (editorRendering_) editorTrianglesSubmitted_ += triangles.size();
 
     gl_->Begin(GL_TRIANGLES);
     for (const auto &triangle : triangles)
@@ -1656,6 +1714,7 @@ bool BuildOpenGLRenderer::RenderScene(const BuildWorld &world, const BuildCamera
     for (std::size_t sectorIndex = 0; sectorIndex < world.sectors.size(); ++sectorIndex)
     {
         if (sectorIndex >= states.size() || !states[sectorIndex].visible) continue;
+        if (allSectorsVisible) ++editorSectorsVisited_;
         const auto &clips = imports_->portalVisibility->GetScissorRectangles(sectorIndex);
         for (const BuildPortalScissor &clip : clips)
         {
@@ -1949,8 +2008,27 @@ bool BuildOpenGLRenderer::RenderEditorWorld(const BuildWorld &world)
     // The editor shows map geometry even when a surface has no usable texture.
     const bool previousEditorState = editorRendering_;
     editorRendering_ = true;
+    editorSectorsVisited_ = 0;
+    editorSurfacesVisited_ = 0;
+    editorContoursFound_ = 0;
+    editorTrianglesSubmitted_ = 0;
+    editorWallSpansSubmitted_ = 0;
     const bool rendered = RenderScene(world, world.camera, true, -1, true);
     editorRendering_ = previousEditorState;
+
+    if (imports_->console && editorDiagnosticMapName_ != world.mapName)
+    {
+        const std::string summary = "3D editor render [" + world.mapName + "]: sectors " +
+            std::to_string(editorSectorsVisited_) + ", surfaces " +
+            std::to_string(editorSurfacesVisited_) + ", contours " +
+            std::to_string(editorContoursFound_) + ", triangles " +
+            std::to_string(editorTrianglesSubmitted_) + ", wall spans " +
+            std::to_string(editorWallSpansSubmitted_);
+        const bool noGeometry = editorContoursFound_ == 0 && editorWallSpansSubmitted_ == 0;
+        imports_->console->AddLog(noGeometry ? BuildConsoleSeverity::Error : BuildConsoleSeverity::Info,
+            summary);
+        editorDiagnosticMapName_ = world.mapName;
+    }
     return rendered;
 }
 
