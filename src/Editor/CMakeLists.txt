@@ -1,11 +1,13 @@
 set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/ThirdParty/imgui)
+set(BUILD_EDITOR_USES_ENGINE_IMGUI OFF)
 
-if(TARGET BuildEngineImGui)
+if(BUILD_ENGINE_ENABLE_IMGUI AND BUILD_ENGINE_ENABLE_OPENGL_RENDERER)
+    set(BUILD_EDITOR_USES_ENGINE_IMGUI ON)
     add_library(BuildEditorImGui STATIC
         ${IMGUI_DIR}/backends/imgui_impl_null.cpp)
     target_include_directories(BuildEditorImGui PUBLIC
         ${IMGUI_DIR} ${IMGUI_DIR}/backends)
-    target_link_libraries(BuildEditorImGui PUBLIC BuildEngineImGui)
+    target_link_libraries(BuildEditorImGui PUBLIC BuildEngineRuntime)
     set_target_properties(BuildEditorImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
 else()
     add_library(BuildEditorImGui STATIC
@@ -61,7 +63,7 @@ endif()
 if(BUILD_EDITOR_CAN_BUILD_EXE)
     set(BUILD_EDITOR_SOURCES EditorMain.cpp
         ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp)
-    if(NOT TARGET BuildEngineImGui)
+    if(NOT BUILD_EDITOR_USES_ENGINE_IMGUI)
         list(APPEND BUILD_EDITOR_SOURCES ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp)
     endif()
     add_executable(BuildEditor ${BUILD_EDITOR_SOURCES})
@@ -75,10 +77,6 @@ if(BUILD_EDITOR_CAN_BUILD_EXE)
         target_link_libraries(BuildEditor PRIVATE ${BUILD_ENGINE_SDL2MAIN_TARGET})
     endif()
     target_link_libraries(BuildEditor PRIVATE BuildEditorCore OpenGL::GL)
-    if(TARGET BuildEngineImGui)
-        target_link_libraries(BuildEditor PRIVATE BuildEngineImGui)
-    endif()
-
     set_source_files_properties(
         ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp
         PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/W0,-w>")
