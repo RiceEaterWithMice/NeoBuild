@@ -94,7 +94,13 @@ public:
     void SetTool(Tool tool);
     void ClearTextures();
     // Centers and zooms the view on the whole map at the next frame.
-    void FitView() noexcept { fitRequested_ = true; }
+    void FitView() noexcept
+    {
+        if (threeDMode_)
+            threeDViewInitialized_ = false;
+        else
+            fitRequested_ = true;
+    }
     const std::string &GetTitle() const noexcept { return windowTitle_; }
 
 private:
