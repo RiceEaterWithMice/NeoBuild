@@ -603,6 +603,13 @@ static void TestUiSmoke(const fs::path &temporary)
             pickBounds[0] + static_cast<float>((ndcX + 1.0) * 0.5 * pickBounds[2]),
             pickBounds[1] + static_cast<float>((1.0 - ndcY) * 0.5 * pickBounds[3]));
         assert(depth > pickCamera.nearClipPlane);
+        if (!(ndcX > -1.0 && ndcX < 1.0 && ndcY > -1.0 && ndcY < 1.0))
+            std::fprintf(stderr,
+                "3D pick outside viewport: bounds %.1f %.1f %.1f %.1f camera %.2f %.2f %.2f angle %d horizon %d fov %.2f target %.2f %.2f %.2f depth %.4f ndc %.4f %.4f aspect %.4f\\n",
+                pickBounds[0], pickBounds[1], pickBounds[2], pickBounds[3],
+                pickCamera.position.x, pickCamera.position.y, pickCamera.position.z,
+                pickCamera.angle, pickCamera.horizon, pickCamera.fieldOfView,
+                targetX, targetY, targetZ, depth, ndcX, ndcY, aspect);
         assert(ndcX > -1.0 && ndcX < 1.0 && ndcY > -1.0 && ndcY < 1.0);
         ImGui_ImplNull_NewFrame();
         ImGui::GetIO().AddMousePosEvent(pickPosition.x, pickPosition.y);
