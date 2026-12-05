@@ -411,6 +411,7 @@ static void TestUiSmoke(const fs::path &temporary)
             "cameraMoveSpeed=5000\n"
             "cameraZoomSpeed=2.5\n"
             "autosaveEnabled=0\n"
+            "autosaveIntervalMinutes=12\n"
             "autosaveFolder=EditorSaves\n");
         const std::string savedSettings = ui.SaveSettings();
         assert(savedSettings.find("grid=384\n") != std::string::npos);
@@ -419,6 +420,7 @@ static void TestUiSmoke(const fs::path &temporary)
         assert(savedSettings.find("cameraMoveSpeed=5000.000000\n") != std::string::npos);
         assert(savedSettings.find("cameraZoomSpeed=2.500000\n") != std::string::npos);
         assert(savedSettings.find("autosaveEnabled=0\n") != std::string::npos);
+        assert(savedSettings.find("autosaveIntervalMinutes=12\n") != std::string::npos);
         assert(savedSettings.find("autosaveFolder=EditorSaves\n") != std::string::npos);
         assert((ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_DockingEnable) != 0);
         ui.SetConsole(engine.GetExports().console);
