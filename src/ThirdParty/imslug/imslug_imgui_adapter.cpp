@@ -4,7 +4,7 @@
 // imgui_internal.h. It implements:
 //
 //   1. the custom `const ImFontLoader` installed on Slug font sources
-//      (ImFontConfig::FontLoader), verified against Dear ImGui v1.92.9b:
+//      (ImFontConfig::FontLoader), adapted for Dear ImGui v1.93.1's glyph-index callbacks:
 //        - FontSrcInit/Destroy: own an ImSlugFont (our copy of the bytes);
 //        - FontSrcContainsGlyph: cmap lookup + the synthetic ellipsis;
 //        - FontBakedInit: Ascent/Descent with the stb loader's exact formulas;
@@ -398,7 +398,7 @@ namespace ImSlug
             outGlyph->Y0 = metrics.Y0;
             outGlyph->X1 = metrics.X1;
             outGlyph->Y1 = metrics.Y1;
-            // Colored glyphs: the pinned v1.92.9b RenderText/RenderChar force
+            // Colored glyphs: Dear ImGui 1.93.1 RenderText/RenderChar force
             // RGB=255 (col | ~IM_COL32_A_MASK) and keep the alpha, so ImGui's
             // tint can no longer recolor them - exactly the semantic the color
             // path needs (our layer colors are authoritative, a tint only
