@@ -423,6 +423,7 @@ static void TestUiSmoke()
                 io.MousePos = ImVec2(bounds[0] + bounds[2] * 0.5f,
                     bounds[1] + bounds[3] * 0.5f);
                 io.MouseWheel = 1.0f;
+                io.WantTextInput = true;
                 cameraBeforeZoom = ui.GetThreeDCamera().position;
             }
             ui.Draw();
