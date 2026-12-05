@@ -11,8 +11,9 @@
 #include <string>
 #include <vector>
 
-#if defined(BUILD_ENGINE_HAS_IMGUI)
 struct ImGuiContext;
+
+#if defined(BUILD_ENGINE_HAS_IMGUI)
 struct ImGuiInputTextCallbackData;
 #endif
 
