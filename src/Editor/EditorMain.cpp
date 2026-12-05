@@ -255,6 +255,22 @@ int main(int argc, char **argv)
     }
     SDL_GL_SetSwapInterval(1);
 
+    int drawableWidth = 0;
+    int drawableHeight = 0;
+    SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);
+    if (!engine.GetExports().platform ||
+        !engine.GetExports().platform->AttachExternalWindow(
+            window, context,
+            static_cast<std::uint32_t>(std::max(1, drawableWidth)),
+            static_cast<std::uint32_t>(std::max(1, drawableHeight))))
+    {
+        std::cerr << "BuildEditor: the engine could not attach to the editor window\n";
+        SDL_GL_DeleteContext(context);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;
