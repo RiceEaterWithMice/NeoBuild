@@ -18,13 +18,32 @@ struct EditorPoint
 // at them. A sector, a wall and any number of vertices/sprites can be selected.
 struct EditorSelection
 {
+    enum class Surface
+    {
+        None,
+        Floor,
+        Ceiling
+    };
+
     std::set<std::int32_t> vertices;
     std::set<std::int32_t> sprites;
     std::int32_t wall = -1;
     std::int32_t sector = -1;
+    Surface surface = Surface::None;
 
-    bool Empty() const noexcept { return vertices.empty() && sprites.empty() && wall < 0 && sector < 0; }
-    void Clear() noexcept { vertices.clear(); sprites.clear(); wall = -1; sector = -1; }
+    bool Empty() const noexcept
+    {
+        return vertices.empty() && sprites.empty() && wall < 0 &&
+            sector < 0 && surface == Surface::None;
+    }
+    void Clear() noexcept
+    {
+        vertices.clear();
+        sprites.clear();
+        wall = -1;
+        sector = -1;
+        surface = Surface::None;
+    }
 };
 
 // Map editing logic on top of BuildWorld. Contains no UI or platform code so it
