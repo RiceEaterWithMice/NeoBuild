@@ -272,7 +272,9 @@ int main(int argc, char **argv)
         return 1;
     }
 
+#if defined(BUILD_ENGINE_HAS_IMGUI)
     ImGui::SetAllocatorFunctions(BuildImGuiAllocate, BuildImGuiFree);
+#endif
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;
@@ -300,8 +302,10 @@ int main(int argc, char **argv)
     }
 #endif
 
+#if defined(BUILD_ENGINE_HAS_IMGUI)
     // The engine uses this host context through its own static ImGui copy.
     engine.GetExports().debugOverlay->SetHostContext(ImGui::GetCurrentContext());
+#endif
     if (!engine.Initialize())
     {
         std::cerr << "BuildEditor: shared engine runtime initialization failed\n";
@@ -446,8 +450,10 @@ int main(int argc, char **argv)
                     int drawableWidth = 0;
                     int drawableHeight = 0;
                     SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);
+#if defined(BUILD_ENGINE_HAS_IMGUI)
                     if (gameEngine->GetExports().debugOverlay)
                         gameEngine->GetExports().debugOverlay->SetHostContext(ImGui::GetCurrentContext());
+#endif
 
                     if (!gameEngine->GetExports().platform ||
                         !gameEngine->GetExports().platform->AttachExternalWindow(
