@@ -331,7 +331,7 @@ void EditorUi::HandleThreeDViewportInput(ImVec2 origin, ImVec2 size, bool hovere
             0, 200);
     }
 
-    if (!io.WantTextInput && std::fabs(io.MouseWheel) > 0.0f)
+    if (hovered && std::fabs(io.MouseWheel) > 0.0f)
     {
         const double aspect = static_cast<double>(size.x) / size.y;
         const double tanVertical =
