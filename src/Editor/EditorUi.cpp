@@ -333,15 +333,11 @@ void EditorUi::Draw()
 
     HandleShortcuts();
     DrawMenuBar();
+    gameViewportVisible_ = false;
+    gameViewportHovered_ = false;
+    gameViewportFocused_ = false;
+    gameViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
     DrawViewport();
-    if (showGameWindow_) DrawGameViewport();
-    else
-    {
-        gameViewportVisible_ = false;
-        gameViewportHovered_ = false;
-        gameViewportFocused_ = false;
-        gameViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
-    }
     if (showInspector_) DrawInspector();
     if (showTiles_) DrawTileBrowser();
     if (showActorsWindow_) DrawActorsWindow();
@@ -481,7 +477,7 @@ void EditorUi::DrawMenuBar()
         ImGui::Separator();
         ImGui::MenuItem("Inspector", nullptr, &showInspector_);
         ImGui::MenuItem("Tiles", nullptr, &showTiles_);
-        ImGui::MenuItem("Game", nullptr, &showGameWindow_);
+        if (ImGui::MenuItem("Game")) selectGameTab_ = true;
         ImGui::MenuItem("Output", nullptr, &showOutput_);
         ImGui::Separator();
         if (ImGui::MenuItem("Fit map to window", "F"))
@@ -530,6 +526,10 @@ void EditorUi::DrawViewport()
         ? ImGuiWindowFlags_NoBackground : ImGuiWindowFlags_None;
     if (ImGui::Begin("Map view", nullptr, viewportFlags))
     {
+        if (ImGui::BeginTabBar("EditorWorkspaceTabs"))
+        {
+            if (ImGui::BeginTabItem("Map"))
+            {
         const ImU32 activeTop = IM_COL32(58, 132, 184, 255);
         const ImU32 activeBottom = IM_COL32(31, 75, 112, 255);
         const ImU32 idleTop = IM_COL32(72, 77, 87, 255);
@@ -693,10 +693,21 @@ void EditorUi::DrawViewport()
                     Color(255, 220, 120),
                     "Click to add points, click the first point or press Enter to close, Esc/right-click to cancel");
         }
+                ImGui::EndTabItem();
+            }
+            const ImGuiTabItemFlags gameTabFlags = selectGameTab_
+                ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+            if (ImGui::BeginTabItem("Game", nullptr, gameTabFlags))
+            {
+                selectGameTab_ = false;
+                DrawGameViewport();
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
+        }
     }
     ImGui::End();
 }
-
 void EditorUi::FinishSectorDraft()
 {
     if (draft_.size() < 3)
@@ -1406,10 +1417,7 @@ void EditorUi::DrawGameViewport()
     gameViewportFocused_ = false;
     gameViewportBounds_ = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-    ImGui::SetNextWindowSize(ImVec2(900.0f, 620.0f), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Game", &showGameWindow_, ImGuiWindowFlags_NoBackground))
-    {
-        ImGui::BeginChild("GameControls", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
+    ImGui::BeginChild("GameControls", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
         ImGui::TextUnformatted("Game module");
         ImGui::SetNextItemWidth(-118.0f);
         ImGui::InputText("##GameManifest", gameManifestPath_.data(), gameManifestPath_.size());
@@ -1485,10 +1493,7 @@ void EditorUi::DrawGameViewport()
                 IM_COL32(235, 195, 120, 255),
                 "Set a valid player start in the Map tab to enable Play from here");
         }
-    }
-    ImGui::End();
 }
-
 void EditorUi::SetGameCallbacks(GameStartCallback start, GameStopCallback stop,
                                 GamePlayFromHereCallback playFromHere)
 {
@@ -1503,7 +1508,7 @@ void EditorUi::SetGameManifestPath(const std::filesystem::path &path)
     const std::string value = path.u8string();
     const std::size_t count = std::min(value.size(), gameManifestPath_.size() - 1);
     std::copy_n(value.data(), count, gameManifestPath_.data());
-    if (!path.empty()) showGameWindow_ = true;
+    if (!path.empty()) selectGameTab_ = true;
 }
 
 void EditorUi::SetGameState(bool active, const std::string &status)
