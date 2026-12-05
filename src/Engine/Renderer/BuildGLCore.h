@@ -52,6 +52,7 @@ public:
     void Scissor(GLint x, GLint y, GLsizei width, GLsizei height);
     void DepthMask(GLboolean enabled);
     void DepthFunc(GLenum function);
+    void PolygonOffset(GLfloat factor, GLfloat units);
     void BlendFunc(GLenum source, GLenum destination);
     void AlphaFunc(GLenum function, GLfloat reference);
     void Enable(GLenum capability);
@@ -139,6 +140,9 @@ private:
         bool textured = false;
         bool alphaTest = false;
         bool clip = false;
+        bool polygonOffsetFill = false;
+        GLfloat polygonOffsetFactor = 0.0f;
+        GLfloat polygonOffsetUnits = 0.0f;
         float alphaReference = 0.0f;
         GLenum blendSource = GL_ONE;
         GLenum blendDestination = GL_ZERO;
