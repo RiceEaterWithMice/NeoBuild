@@ -567,8 +567,8 @@ static void TestUiSmoke(const fs::path &temporary)
         doc.World().sprites.clear();
         doc.Selection().Clear();
 
-        // Let the floating toolbar and map viewport settle before calculating
-        // synthetic clicks from the current viewport bounds.
+        // Restore the fitted camera after the earlier zoom interaction test.
+        ui.FitView();
         ImGui_ImplNull_NewFrame();
         ImGui::NewFrame();
         ui.Draw();
@@ -590,58 +590,40 @@ static void TestUiSmoke(const fs::path &temporary)
         const double cosineYaw = std::cos(pickYaw);
         const double sineYaw = std::sin(pickYaw);
         const double maximumDistance = std::max(1000000.0, pickCamera.farClipPlane);
-        BuildRayHit pickedWall;
-        ImVec2 pickPosition{};
 
-        // Avoid the floating toolbar and view gizmo while searching the viewport.
-        for (int row = 2; row <= 12 && !pickedWall.hit; ++row)
-        {
-            const double screenY = static_cast<double>(row) / 20.0;
-            const double ndcY = 1.0 - 2.0 * screenY;
-            for (int column = 4; column <= 16; ++column)
-            {
-                const double screenX = static_cast<double>(column) / 20.0;
-                const double ndcX = 2.0 * screenX - 1.0;
-                const BuildVector3 direction{
-                    cosineYaw - sineYaw * ndcX * tanHorizontal,
-                    sineYaw + cosineYaw * ndcX * tanHorizontal,
-                    (horizonShift - ndcY) * tanVertical * 16.0
-                };
+        // Target the middle of the sector's left wall instead of searching
+        // for whichever wall happens to be visible from the current camera.
+        const BuildVector3 wallTarget{ 0.0, 512.0, 0.0 };
+        const double relativeX = (wallTarget.x - pickCamera.position.x) / 1024.0;
+        const double relativeY = (wallTarget.y - pickCamera.position.y) / 1024.0;
+        const double relativeZ = (wallTarget.z - pickCamera.position.z) / 16384.0;
+        const double wallDepth = cosineYaw * relativeX + sineYaw * relativeY;
+        const double wallRight = -sineYaw * relativeX + cosineYaw * relativeY;
+        const double wallUp = -relativeZ;
+        const double wallNdcX = wallRight / (wallDepth * tanHorizontal);
+        const double wallNdcY = wallUp / (wallDepth * tanVertical) + horizonShift;
+        assert(wallDepth > pickCamera.nearClipPlane + 1.0);
+        assert(wallNdcX > -0.8 && wallNdcX < 0.8);
+        assert(wallNdcY > -0.8 && wallNdcY < 0.8);
 
-                BuildRayHit nearestHit;
-                for (std::size_t sector = 0; sector < doc.World().sectors.size(); ++sector)
-                {
-                    const BuildRayHit candidate = geometry->HitScan(
-                        pickCamera.position, static_cast<std::int32_t>(sector),
-                        direction, maximumDistance, false);
-                    if (candidate.hit &&
-                        (!nearestHit.hit || candidate.distance < nearestHit.distance))
-                        nearestHit = candidate;
-                }
-
-                if (nearestHit.hit && nearestHit.wall >= 0)
-                {
-                    const double relativeX =
-                        (nearestHit.position.x - pickCamera.position.x) / 1024.0;
-                    const double relativeY =
-                        (nearestHit.position.y - pickCamera.position.y) / 1024.0;
-                    const double hitDepth =
-                        cosineYaw * relativeX + sineYaw * relativeY;
-                    const double minimumWallDepth = pickCamera.nearClipPlane + 0.2;
-                    if (hitDepth <= minimumWallDepth)
-                        continue;
-
-                    pickedWall = nearestHit;
-                    pickPosition = ImVec2(
-                        pickBounds[0] + static_cast<float>(screenX * pickBounds[2]),
-                        pickBounds[1] + static_cast<float>(screenY * pickBounds[3]));
-                    break;
-                }
-            }
-        }
-
+        const double screenX = (wallNdcX + 1.0) * 0.5;
+        const double screenY = (1.0 - wallNdcY) * 0.5;
+        const BuildVector3 pickDirection{
+            cosineYaw - sineYaw * wallNdcX * tanHorizontal,
+            sineYaw + cosineYaw * wallNdcX * tanHorizontal,
+            (horizonShift - wallNdcY) * tanVertical * 16.0
+        };
+        const BuildRayHit pickedWall = geometry->HitScan(
+            pickCamera.position, 0, pickDirection, maximumDistance, false);
         assert(pickedWall.hit);
-        assert(pickedWall.wall >= 0);
+        assert(pickedWall.sector == 0);
+        assert(pickedWall.wall == 3);
+        assert(std::fabs(pickedWall.position.x - wallTarget.x) < 0.01);
+        assert(std::fabs(pickedWall.position.y - wallTarget.y) < 0.01);
+        assert(std::fabs(pickedWall.position.z - wallTarget.z) < 0.01);
+        const ImVec2 pickPosition(
+            pickBounds[0] + static_cast<float>(screenX * pickBounds[2]),
+            pickBounds[1] + static_cast<float>(screenY * pickBounds[3]));
         ImGui_ImplNull_NewFrame();
         ImGui::GetIO().AddMousePosEvent(pickPosition.x, pickPosition.y);
         ImGui::GetIO().AddMouseButtonEvent(0, true);
@@ -661,24 +643,19 @@ static void TestUiSmoke(const fs::path &temporary)
         ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
 
         BuildSprite wallSprite;
-        const double spriteYaw = static_cast<double>(pickCamera.angle & 2047) *
-            (2.0 * 3.14159265358979323846 / 2048.0);
-        const double cameraToWallX = pickedWall.position.x - pickCamera.position.x;
-        const double cameraToWallY = pickedWall.position.y - pickCamera.position.y;
-        const double cameraToWallZ = pickedWall.position.z - pickCamera.position.z;
-        const double wallDepth =
-            std::cos(spriteYaw) * cameraToWallX / 1024.0 +
-            std::sin(spriteYaw) * cameraToWallY / 1024.0;
         const double targetSpriteDepth =
             (wallDepth + pickCamera.nearClipPlane) * 0.5;
-        const double spriteOffset = 1.0 - targetSpriteDepth / wallDepth;
-        const double spriteX = pickedWall.position.x - cameraToWallX * spriteOffset;
-        const double spriteY = pickedWall.position.y - cameraToWallY * spriteOffset;
-        const double spriteZ = pickedWall.position.z - cameraToWallZ * spriteOffset;
+        const double spriteFraction = targetSpriteDepth / wallDepth;
+        const double spriteX = pickCamera.position.x +
+            (wallTarget.x - pickCamera.position.x) * spriteFraction;
+        const double spriteY = pickCamera.position.y +
+            (wallTarget.y - pickCamera.position.y) * spriteFraction;
+        const double spriteCenterZ = pickCamera.position.z +
+            (wallTarget.z - pickCamera.position.z) * spriteFraction;
         wallSprite.position = {
             spriteX,
             spriteY,
-            spriteZ + static_cast<double>(doc.World().tiles[1].height) * 2.0 * 255.0
+            spriteCenterZ + static_cast<double>(doc.World().tiles[1].height) * 2.0 * 255.0
         };
         wallSprite.sector = static_cast<std::int16_t>(pickedWall.sector);
         wallSprite.texture = 1;
@@ -692,26 +669,19 @@ static void TestUiSmoke(const fs::path &temporary)
         const BuildCamera &spritePickCamera = ui.GetThreeDCamera();
         const double spriteRelativeX = (spriteX - spritePickCamera.position.x) / 1024.0;
         const double spriteRelativeY = (spriteY - spritePickCamera.position.y) / 1024.0;
-        const double spriteDepth = std::cos(spriteYaw) * spriteRelativeX +
-            std::sin(spriteYaw) * spriteRelativeY;
-        const double spriteRight = -std::sin(spriteYaw) * spriteRelativeX +
-            std::cos(spriteYaw) * spriteRelativeY;
-        const double spriteUp = -(spriteZ - spritePickCamera.position.z) / 16384.0;
-        const double spriteAspect = static_cast<double>(pickBounds[2]) / pickBounds[3];
-        const double spriteTanHorizontal = std::tan(spritePickCamera.fieldOfView *
-            3.14159265358979323846 / 360.0);
-        const double spriteTanVertical = spriteTanHorizontal / spriteAspect;
-        const double spriteHorizonShift = 1.0 -
-            2.0 * static_cast<double>(spritePickCamera.horizon) / 200.0;
-        const double spriteNdcX = spriteRight / (spriteDepth * spriteTanHorizontal);
-        const double spriteNdcY = spriteUp / (spriteDepth * spriteTanVertical) +
-            spriteHorizonShift;
+        const double spriteDepth = cosineYaw * spriteRelativeX +
+            sineYaw * spriteRelativeY;
+        const double spriteRight = -sineYaw * spriteRelativeX +
+            cosineYaw * spriteRelativeY;
+        const double spriteUp = -(spriteCenterZ - spritePickCamera.position.z) / 16384.0;
+        const double spriteNdcX = spriteRight / (spriteDepth * tanHorizontal);
+        const double spriteNdcY = spriteUp / (spriteDepth * tanVertical) + horizonShift;
         const ImVec2 spritePickPosition(
             pickBounds[0] + static_cast<float>((spriteNdcX + 1.0) * 0.5 * pickBounds[2]),
             pickBounds[1] + static_cast<float>((1.0 - spriteNdcY) * 0.5 * pickBounds[3]));
-        assert(spriteDepth > spritePickCamera.nearClipPlane);
-        assert(spriteNdcX > -1.0 && spriteNdcX < 1.0);
-        assert(spriteNdcY > -1.0 && spriteNdcY < 1.0);
+        assert(std::fabs(spriteDepth - targetSpriteDepth) < 1.0e-6);
+        assert(std::fabs(spriteNdcX - wallNdcX) < 1.0e-6);
+        assert(std::fabs(spriteNdcY - wallNdcY) < 1.0e-6);
         ImGui_ImplNull_NewFrame();
         ImGui::GetIO().AddMousePosEvent(spritePickPosition.x, spritePickPosition.y);
         ImGui::GetIO().AddMouseButtonEvent(0, true);
