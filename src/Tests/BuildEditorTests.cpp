@@ -653,9 +653,14 @@ static void TestUiSmoke(const fs::path &temporary)
         BuildSprite wallSprite;
         const double spriteYaw = static_cast<double>(pickCamera.angle & 2047) *
             (2.0 * 3.14159265358979323846 / 2048.0);
-        const double spriteX = pickedWall.position.x - std::cos(spriteYaw) * 128.0;
-        const double spriteY = pickedWall.position.y - std::sin(spriteYaw) * 128.0;
-        const double spriteZ = pickedWall.position.z;
+        const double cameraToWallX = pickedWall.position.x - pickCamera.position.x;
+        const double cameraToWallY = pickedWall.position.y - pickCamera.position.y;
+        const double cameraToWallZ = pickedWall.position.z - pickCamera.position.z;
+        const double spriteOffset = 128.0 /
+            std::hypot(cameraToWallX, cameraToWallY);
+        const double spriteX = pickedWall.position.x - cameraToWallX * spriteOffset;
+        const double spriteY = pickedWall.position.y - cameraToWallY * spriteOffset;
+        const double spriteZ = pickedWall.position.z - cameraToWallZ * spriteOffset;
         wallSprite.position = {
             spriteX,
             spriteY,
