@@ -1,6 +1,6 @@
 #include "BuildEngine.h"
 #if defined(BUILD_ENGINE_HAS_IMGUI)
-    #include <imgui.h>
+#include <imgui.h>
 #endif
 #include "../Systems/BuildReliableUdpNetwork.h"
 
