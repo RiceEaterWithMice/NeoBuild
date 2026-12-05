@@ -5,7 +5,6 @@
 #include "../Core/BuildWorld.h"
 #include "../Platform/BuildPlatform.h"
 #include "../Resources/BuildFileSystem.h"
-#include "BuildImGuiMemory.h"
 
 #include <algorithm>
 #include <cmath>
@@ -168,7 +167,6 @@ bool BuildDebugOverlay::Initialize(const BuildEngineImports &imports)
     if (imports.platform && imports.platform->HasWindow() && imports.renderer &&
         imports.platform->MakeGraphicsContextCurrent())
     {
-        ImGui::SetAllocatorFunctions(BuildImGuiAllocate, BuildImGuiFree);
         IMGUI_CHECKVERSION();
         ImGuiContext *previousContext = ImGui::GetCurrentContext();
         ownsImGuiContext_ = hostContext_ == nullptr && previousContext == nullptr;
