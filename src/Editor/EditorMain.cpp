@@ -6,12 +6,15 @@
 #include "../Engine/Runtime/BuildGameSession.h"
 #include "../Engine/Runtime/BuildGameManifest.h"
 #include "../Engine/Platform/BuildPlatform.h"
+#include "../Engine/Systems/BuildDebugOverlay.h"
 #include "../Engine/Audio/BuildAudioBackend.h"
 #include "../Engine/Audio/BuildAudio.h"
 #include "../Engine/Resources/BuildFileSystem.h"
 
 #include <imgui.h>
-#include <imgui_impl_opengl3.h>
+#if !defined(BUILD_ENGINE_HAS_IMGUI)
+    #include <imgui_impl_opengl3.h>
+#endif
 #include <imgui_impl_sdl2.h>
 
 #include <SDL.h>
@@ -252,20 +255,40 @@ int main(int argc, char **argv)
     }
     SDL_GL_SetSwapInterval(1);
 
-    // The shared runtime initializes its OpenGL renderer from the current host context.
-    if (!engine.Initialize())
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGui::GetIO().IniFilename = nullptr;
+    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    BuildSetDarkPastelImGuiStyle();
+    if (!ImGui_ImplSDL2_InitForOpenGL(window, context))
     {
-        std::cerr << "BuildEditor: shared engine runtime initialization failed\n";
-        engine.Shutdown();
+        std::cerr << "BuildEditor: could not initialize the ImGui SDL2 backend\n";
+        ImGui::DestroyContext();
         SDL_GL_DeleteContext(context);
         SDL_DestroyWindow(window);
         SDL_Quit();
         return 1;
     }
-    if (!engine.GetExports().renderer || !engine.GetExports().view)
+
+    // The engine adopts this context and initializes the shared imslug renderer.
+    if (!engine.Initialize())
+    {
+        std::cerr << "BuildEditor: shared engine runtime initialization failed\n";
+        engine.Shutdown();
+        ImGui_ImplSDL2_Shutdown();
+        ImGui::DestroyContext();
+        SDL_GL_DeleteContext(context);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+    if (!engine.GetExports().renderer || !engine.GetExports().view ||
+        !engine.GetExports().debugOverlay)
     {
         std::cerr << "BuildEditor: shared OpenGL renderer services are unavailable\n";
         engine.Shutdown();
+        ImGui_ImplSDL2_Shutdown();
+        ImGui::DestroyContext();
         SDL_GL_DeleteContext(context);
         SDL_DestroyWindow(window);
         SDL_Quit();
@@ -281,14 +304,6 @@ int main(int argc, char **argv)
         preferenceDirectory = fs::u8path(preferences);
         SDL_free(preferences);
     }
-
-    IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
-    ImGui::GetIO().IniFilename = nullptr;
-    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-    BuildSetDarkPastelImGuiStyle();
-    ImGui_ImplSDL2_InitForOpenGL(window, context);
-    ImGui_ImplOpenGL3_Init("#version 130");
 
     int exitCode = 0;
     {
@@ -583,10 +598,20 @@ int main(int argc, char **argv)
             }
             if (ui.WantsQuit()) break;
 
+#if defined(BUILD_ENGINE_HAS_IMGUI)
+            if (!engine.GetExports().debugOverlay->BeginHostFrame())
+            {
+                std::cerr << "BuildEditor: the shared imslug renderer could not begin a frame\n";
+                exitCode = 1;
+                break;
+            }
+#else
             ImGui_ImplOpenGL3_NewFrame();
+#endif
             ImGui_ImplSDL2_NewFrame();
             ImGui::NewFrame();
             ui.Draw();
+            engine.GetExports().debugOverlay->SetPerformanceVisible(!ui.IsGameViewportVisible());
 
             if (gameSession.IsActive() && gameEngine->GetExports().audio)
             {
@@ -644,7 +669,18 @@ int main(int argc, char **argv)
                             gameEvent.mouseY -= static_cast<std::int32_t>(std::lround(bounds[1]));
                         }
                     }
-                    gameSession.HandleInput(gameEvent);
+                    BuildDebugOverlay *gameOverlay = gameEngine->GetExports().debugOverlay;
+                    const bool consoleWasOpen = gameOverlay && gameOverlay->IsConsoleOpen();
+                    const bool overlayConsumed = gameOverlay && gameOverlay->ProcessEvent(gameEvent);
+                    const bool consoleIsOpen = gameOverlay && gameOverlay->IsConsoleOpen();
+                    if (consoleWasOpen != consoleIsOpen)
+                    {
+                        gameSession.ClearInputState();
+                        if (gameEngine->GetExports().platform)
+                            gameEngine->GetExports().platform->SetMouseCapture(false);
+                    }
+                    if (!routeEvent && !overlayConsumed) continue;
+                    gameSession.HandleInput(gameEvent, overlayConsumed);
                 }
             }
 
@@ -767,8 +803,10 @@ int main(int argc, char **argv)
                         const double deltaSeconds =
                             std::chrono::duration<double>(now - lastGameFrameTime).count();
                         lastGameFrameTime = now;
+                        const BuildDebugOverlay *gameOverlay = gameEngine->GetExports().debugOverlay;
                         gameSession.Update(deltaSeconds, 1.0 / 60.0, 8,
-                                           gameFrameNumber, false);
+                                           gameFrameNumber,
+                                           gameOverlay && gameOverlay->IsConsoleOpen());
                         std::string error;
                         if (!gameSession.Render(deltaSeconds, 1.0 / 60.0,
                                                 gameFrameNumber, &error))
@@ -807,8 +845,17 @@ int main(int argc, char **argv)
                 lastPostedGameStatus = lastGameStatus;
             }
 
+#if defined(BUILD_ENGINE_HAS_IMGUI)
+            if (!engine.GetExports().debugOverlay->RenderHostFrame())
+            {
+                std::cerr << "BuildEditor: the shared imslug renderer could not finish a frame\n";
+                exitCode = 1;
+                running = false;
+            }
+#else
             ImGui::Render();
             ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+#endif
 
             ++frame;
             if (maximumFrames > 0 && frame >= maximumFrames)
@@ -834,10 +881,9 @@ int main(int argc, char **argv)
         ui.ClearTextures();
     }
 
-    ImGui_ImplOpenGL3_Shutdown();
+    engine.Shutdown();
     ImGui_ImplSDL2_Shutdown();
     ImGui::DestroyContext();
-    engine.Shutdown();
     SDL_GL_DeleteContext(context);
     SDL_DestroyWindow(window);
     SDL_Quit();
