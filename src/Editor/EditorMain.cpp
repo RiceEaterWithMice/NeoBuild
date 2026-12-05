@@ -388,11 +388,17 @@ int main(int argc, char **argv)
                         ui.Post("Music: silent (" + soundFontMessage + ")");
                 }
 
-                return gameSession.Initialize(gameEngine, modulePath, contentDirectory, error);
+                if (gameSession.Initialize(gameEngine, modulePath, contentDirectory, error))
+                    return true;
+
+                gameSession.Shutdown();
+                gameEngine.Shutdown();
+                return false;
             },
-            [&gameSession]()
+            [&gameEngine, &gameSession]()
             {
                 gameSession.Shutdown();
+                gameEngine.Shutdown();
             },
             [&gameSession, &engine, &document](std::string *error)
             {
