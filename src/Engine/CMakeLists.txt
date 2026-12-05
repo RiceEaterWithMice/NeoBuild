@@ -178,6 +178,11 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
         set_target_properties(BuildEngineImGui PROPERTIES
             POSITION_INDEPENDENT_CODE ON
             WINDOWS_EXPORT_ALL_SYMBOLS ON)
+        if(WIN32)
+            target_compile_definitions(BuildEngineImGui
+                PRIVATE IMGUI_API=__declspec(dllexport)
+                INTERFACE IMGUI_API=__declspec(dllimport))
+        endif()
         target_compile_definitions(BuildEngineRuntime PUBLIC BUILD_ENGINE_HAS_IMGUI=1)
 
         set(imgui_DIR "${CMAKE_CURRENT_LIST_DIR}/../cmake")
