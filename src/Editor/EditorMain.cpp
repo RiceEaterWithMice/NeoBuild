@@ -274,7 +274,10 @@ int main(int argc, char **argv)
 #if defined(BUILD_ENGINE_HAS_IMGUI)
     const BuildEngineExports &engineExports = engine.GetExports();
     if (engineExports.imguiAllocate && engineExports.imguiFree)
-        ImGui::SetAllocatorFunctions(engineExports.imguiAllocate, engineExports.imguiFree);
+        ImGui::SetAllocatorFunctions(
+            engineExports.imguiAllocate,
+            engineExports.imguiFree,
+            engineExports.imguiAllocatorUserData);
 #endif
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
