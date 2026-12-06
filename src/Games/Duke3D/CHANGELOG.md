@@ -26,11 +26,14 @@
   variable state, arrays, copy/sequence operations, variable conditions and
   symbolic enemystayput registration. These fixtures are added but have not
   been built or run in this workspace.
-- Remaining Atomic 1.5 CON work includes original respawnhitag marker
-  operation, player palette effects, complete debris/guts/reward/toss-weapon
-  behavior, full original movement/AI/fall physics, remaining player/world
-  commands and conditions, and edition-matched end-to-end comparison. The
-  CON subsystem remains partial.
+- Implement the Atomic respawnhitag marker scan: status-11 RESPAWN markers
+  with the actor's matching respawn tag create a TRANSPORTERSTAR at the original
+  vertical offset and set the marker removal flag. The current settings API
+  does not expose monsters_off, so that filter remains incomplete.
+- Remaining Atomic 1.5 CON work includes player palette effects, complete
+  debris/guts/reward/toss-weapon behavior, full original movement/AI/fall
+  physics, remaining player/world commands and conditions, and edition-matched
+  end-to-end comparison. The CON subsystem remains partial.
 
 - Build the vendored Pluto runtime with CMake and replace the custom
   DUKE3D.SCRIPT event interpreter with the embedded Pluto VM.

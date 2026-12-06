@@ -1694,6 +1694,9 @@ static void TestPlutoRuntime()
                         "    else\n"
                         "        strength 13\n"
                         "ends\n"
+                        "state TEST_RESPAWN\n"
+                        "    respawnhitag\n"
+                        "ends\n"
                         "state TEST_VARIABLES\n"
                         "    set TEST_GLOBAL 5 + 4\n"
                         "    add TEST_GLOBAL 4\n"
@@ -1764,10 +1767,14 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "useractor enemystayput 106 50\n"
                         "    state TEST_VARIABLES\n"
+                        "enda\n"
+                        "actor 107 50\n"
+                        "    state TEST_RESPAWN\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
-                toBytes("define TEST_TILE 100\ndefine TEST_HEALTH 25\n")),
+                toBytes("define TEST_TILE 100\ndefine TEST_HEALTH 25\n"
+                        "define RESPAWN 200\ndefine TRANSPORTERSTAR 201\n")),
             "test DEFS.CON is written");
     Require(fileSystem->WriteFile("USER.CON",
                 toBytes("definequote 0 TEST QUOTE\ndefinesound TEST_SOUND TEST.VOC 0 0 3 0 0\n")),
@@ -1816,7 +1823,7 @@ static void TestPlutoRuntime()
     const std::int32_t actorIndex = imports.sprites->Create(actorSprite);
     Require(actorIndex >= 0, "test CON actor sprite is created");
 
-    world.tiles.resize(107);
+    world.tiles.resize(202);
     world.tiles[100].width = 64;
     world.tiles[100].height = 128;
     world.tiles[101].width = 64;
@@ -1831,6 +1838,12 @@ static void TestPlutoRuntime()
     world.tiles[105].height = 128;
     world.tiles[106].width = 64;
     world.tiles[106].height = 128;
+    world.tiles[107].width = 64;
+    world.tiles[107].height = 128;
+    world.tiles[200].width = 64;
+    world.tiles[200].height = 64;
+    world.tiles[201].width = 64;
+    world.tiles[201].height = 64;
 
     const auto createShootTestActor = [&imports](std::int16_t texture,
                                                   BuildVector3 position,
@@ -1886,6 +1899,29 @@ static void TestPlutoRuntime()
     const std::int32_t closeRangeBlockerIndex = imports.sprites->Create(closeRangeBlocker);
     Require(closeRangeBlockerIndex >= 0, "short-range blocker sprite is created");
 
+    BuildSprite respawnActor;
+    respawnActor.position = { 2500.0, 1500.0, shooterZ };
+    respawnActor.sector = 0;
+    respawnActor.status = 1;
+    respawnActor.texture = 107;
+    respawnActor.extra = 40;
+    respawnActor.hitag = 22;
+    respawnActor.xRepeat = 16;
+    respawnActor.yRepeat = 32;
+    const std::int32_t respawnActorIndex = imports.sprites->Create(respawnActor);
+
+    BuildSprite respawnMarker;
+    respawnMarker.position = { 3000.0, 1500.0, shooterZ };
+    respawnMarker.sector = 0;
+    respawnMarker.status = 11;
+    respawnMarker.texture = 200;
+    respawnMarker.lotag = 22;
+    respawnMarker.xRepeat = 32;
+    respawnMarker.yRepeat = 32;
+    const std::int32_t respawnMarkerIndex = imports.sprites->Create(respawnMarker);
+    Require(respawnActorIndex >= 0 && respawnMarkerIndex >= 0,
+            "respawn actor and status-11 marker sprites are created");
+
     BuildSprite edgeBlocker;
     edgeBlocker.position = { 850.0, 400.0, shortcutZ };
     edgeBlocker.sector = 0;
@@ -1914,6 +1950,8 @@ static void TestPlutoRuntime()
             "Pluto registers the CON actor with the Duke3D actor system");
     Require(actors.IsActor(static_cast<std::size_t>(actorIndex)),
             "CON actor tile is recognized as an actor");
+    Require(actors.IsActor(static_cast<std::size_t>(respawnActorIndex)),
+            "the respawn test actor is registered from its CON definition");
     Require(actors.IsActor(static_cast<std::size_t>(stayPutActorIndex)) &&
                 actors.IsBadGuy(static_cast<std::size_t>(stayPutActorIndex)),
             "symbolic enemystayput is retained as an enemy actor type");
@@ -1922,6 +1960,20 @@ static void TestPlutoRuntime()
     runtime.FixedUpdate(1.0 / 26.0);
     Require(player.GetState().GetHealth() == 95,
             "addphealth restores player health using the native player state");
+    const BuildSprite *respawnMarkerAfterUse = imports.sprites->Get(
+        static_cast<std::size_t>(respawnMarkerIndex));
+    bool transporterStarCreated = false;
+    for (std::size_t index = 0; index < world.sprites.size(); ++index)
+    {
+        const BuildSprite *candidate = imports.sprites->Get(index);
+        if (candidate && candidate->status == 0 && candidate->texture == 201 &&
+            candidate->owner == respawnMarkerIndex &&
+            std::abs(candidate->position.z - (respawnMarker.position.z - 32.0 * 256.0)) < 1.0)
+            transporterStarCreated = true;
+    }
+    Require(transporterStarCreated && respawnMarkerAfterUse &&
+                respawnMarkerAfterUse->extra == 54,
+            "respawnhitag activates the matching respawn marker and creates its transporter star");
     Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 58 &&
                 player.GetState().OwnsWeapon(Duke3DWeapon::Shotgun) &&
                 player.GetState().GetAmmo(Duke3DAmmo::Shells) == 5,

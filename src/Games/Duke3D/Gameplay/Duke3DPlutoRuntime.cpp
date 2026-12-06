@@ -1813,6 +1813,88 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
         sprite->palette = static_cast<std::uint8_t>(std::clamp(
             LuaFieldNumber(state, context, "tempang"), 0.0, 255.0));
         setDataNumber("tempang", 0.0);
+    } else if (command == "respawnhitag")
+    {
+        const auto getTile = [state](const char *name)
+        {
+            const int top = lua_gettop(state);
+            std::int32_t tile = -1;
+            lua_getglobal(state, "CON");
+            if (lua_istable(state, -1))
+            {
+                lua_getfield(state, -1, "defines");
+                if (lua_istable(state, -1))
+                {
+                    lua_getfield(state, -1, name);
+                    tile = static_cast<std::int32_t>(LuaNumber(state, -1, -1.0));
+                }
+            }
+            lua_settop(state, top);
+            return tile;
+        };
+
+        const std::int32_t respawnTile = getTile("RESPAWN");
+        const std::int32_t transporterTile = getTile("TRANSPORTERSTAR");
+        if (respawnTile >= 0 && transporterTile >= 0)
+        {
+            const char *humanTiles[] = {
+                "FEM1", "FEM2", "FEM3", "FEM4", "FEM5", "FEM6", "FEM7", "FEM8",
+                "FEM9", "FEM10", "PODFEM1", "NAKED1", "STATUE"
+            };
+            bool human = false;
+            for (const char *name : humanTiles)
+            {
+                if (getTile(name) == sprite->texture)
+                {
+                    human = true;
+                    break;
+                }
+            }
+
+            const std::int16_t respawnTag = human ? sprite->yVelocity : sprite->hitag;
+            if (!human || respawnTag != 0)
+            {
+                const std::size_t markerCount = imports_->world->sprites.size();
+                for (std::size_t markerIndex = 0; markerIndex < markerCount; ++markerIndex)
+                {
+                    BuildSprite *marker = imports_->sprites->Get(markerIndex);
+                    if (!marker || marker->status != 11 || marker->texture != respawnTile ||
+                        marker->lotag != respawnTag)
+                        continue;
+
+                    const BuildSprite markerSprite = *marker;
+                    BuildSprite transporter;
+                    transporter.position = markerSprite.position;
+                    transporter.position.z -= 32.0 * 256.0;
+                    transporter.sector = markerSprite.sector;
+                    transporter.status = 0;
+                    transporter.texture = static_cast<std::int16_t>(transporterTile);
+                    transporter.flags = 0;
+                    transporter.palette = 0;
+                    transporter.shade = 0;
+                    transporter.clipDistance = 0;
+                    transporter.xRepeat = 0;
+                    transporter.yRepeat = 0;
+                    transporter.xOffset = 0;
+                    transporter.yOffset = 0;
+                    transporter.angle = 0;
+                    transporter.owner = static_cast<std::int16_t>(std::min<std::size_t>(
+                        markerIndex, static_cast<std::size_t>(INT16_MAX)));
+                    transporter.xVelocity = 0;
+                    transporter.yVelocity = 0;
+                    transporter.zVelocity = 0;
+                    transporter.lotag = 0;
+                    transporter.hitag = 0;
+                    transporter.extra = 0;
+
+                    if (imports_->sprites->Create(transporter) >= 0)
+                    {
+                        marker = imports_->sprites->Get(markerIndex);
+                        if (marker) marker->extra = 54;
+                    }
+                }
+            }
+        }
     } else if (command == "sleeptime")
     {
         setDataNumber("sleep_time", std::max(0.0, number(0)));
