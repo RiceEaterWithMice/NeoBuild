@@ -595,6 +595,8 @@ std::size_t Duke3DActorSystem::GetActiveProjectileCount() const noexcept
 
 void Duke3DActorSystem::ResetTransientState() noexcept
 {
+    for (Actor &actor : actors_)
+        actor.verticalTicAccumulator = 0.0;
     for (const Projectile &projectile : projectiles_)
         HideProjectileSprite(projectile.spriteIndex);
     for (const ImpactEffect &impact : impacts_)
@@ -653,6 +655,7 @@ bool Duke3DActorSystem::RestoreSaveState(
         actor.attackCooldown = state[index].attackCooldown;
         actor.stateTimer = state[index].stateTimer;
         actor.effectRemaining = state[index].effectRemaining;
+        actor.verticalTicAccumulator = 0.0;
         actor.state = state[index].state;
         actor.effect = state[index].effect;
         actor.alive = state[index].alive;
