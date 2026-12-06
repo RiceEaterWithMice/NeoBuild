@@ -108,6 +108,11 @@ public:
         dukeTorsoTile_ = dukeTorso;
         dukeGunTile_ = dukeGun;
     }
+    void SetSpaceTiles(std::int32_t moonSky, std::int32_t bigOrbit) noexcept
+    {
+        moonSkyTile_ = moonSky;
+        bigOrbitTile_ = bigOrbit;
+    }
     void SetFalling(std::size_t spriteIndex, bool falling) noexcept;
     bool IsFalling(std::size_t spriteIndex) const noexcept;
     void UpdateScriptActorVerticalMovement(std::size_t spriteIndex,
@@ -229,6 +234,8 @@ private:
     std::int32_t AddTransientEffect(const BuildSprite &sprite,
                                     TransientEffectKind kind);
     void UpdateTransientEffects(double deltaSeconds);
+    bool IsFloorSpace(const BuildSector &sector) const noexcept;
+    bool IsCeilingSpace(const BuildSector &sector) const noexcept;
     void HideProjectileSprite(std::int32_t spriteIndex) noexcept;
     std::int32_t AcquireProjectileSprite(std::int32_t tile,
                                          const BuildVector3 &position,
@@ -253,4 +260,6 @@ private:
     std::int32_t dukeLegTile_ = -1;
     std::int32_t dukeTorsoTile_ = -1;
     std::int32_t dukeGunTile_ = -1;
+    std::int32_t moonSkyTile_ = -1;
+    std::int32_t bigOrbitTile_ = -1;
 };
