@@ -1666,6 +1666,18 @@ static void TestPlutoRuntime()
                         "    else\n"
                         "        strength 13\n"
                         "ends\n"
+                        "state TEST_PLAYERDIST_LT\n"
+                        "    ifpdistl 1024\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_PLAYERDIST_GT\n"
+                        "    ifpdistg 1024\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
                         "action TEST_ACTION 0 4 1 0 0\n"
                         "move TEST_MOVE 100 0\n"
                         "ai TEST_AI TEST_ACTION TEST_MOVE\n"
@@ -1678,6 +1690,12 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 102 50\n"
                         "    state TEST_SHOOT\n"
+                        "enda\n"
+                        "actor 103 50\n"
+                        "    state TEST_PLAYERDIST_LT\n"
+                        "enda\n"
+                        "actor 104 50\n"
+                        "    state TEST_PLAYERDIST_GT\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -1730,13 +1748,17 @@ static void TestPlutoRuntime()
     const std::int32_t actorIndex = imports.sprites->Create(actorSprite);
     Require(actorIndex >= 0, "test CON actor sprite is created");
 
-    world.tiles.resize(103);
+    world.tiles.resize(105);
     world.tiles[100].width = 64;
     world.tiles[100].height = 128;
     world.tiles[101].width = 64;
     world.tiles[101].height = 128;
     world.tiles[102].width = 64;
     world.tiles[102].height = 128;
+    world.tiles[103].width = 64;
+    world.tiles[103].height = 128;
+    world.tiles[104].width = 64;
+    world.tiles[104].height = 128;
 
     const auto createShootTestActor = [&imports](std::int16_t texture,
                                                   BuildVector3 position,
@@ -1766,9 +1788,14 @@ static void TestPlutoRuntime()
         102, { 0.0, -3000.0, shooterZ }, 1536, 64);
     const std::int32_t edgeShooterIndex = createShootTestActor(
         102, { 700.0, 400.0, shortcutZ }, 0, 16);
+    const std::int32_t playerDistanceLessIndex = createShootTestActor(
+        103, { 512.0, 512.0, shooterZ }, 0, 16);
+    const std::int32_t playerDistanceGreaterIndex = createShootTestActor(
+        104, { 512.0, 512.0, shooterZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
-                edgeShooterIndex >= 0,
+                edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
+                playerDistanceGreaterIndex >= 0,
             "test sprites for Atomic target hitscan are created");
 
     BuildSprite closeRangeBlocker;
@@ -1818,6 +1845,10 @@ static void TestPlutoRuntime()
             "ifcanshoottarget succeeds at the 1024-unit findplayer limit despite a blocker");
     Require(actors.GetHealth(static_cast<std::size_t>(edgeShooterIndex)) == 13,
             "the original Manhattan findplayer distance prevents a false short-range shortcut");
+    Require(actors.GetHealth(static_cast<std::size_t>(playerDistanceLessIndex)) == 13,
+            "ifpdistl uses the original Manhattan and vertical findplayer distance");
+    Require(actors.GetHealth(static_cast<std::size_t>(playerDistanceGreaterIndex)) == 29,
+            "ifpdistg uses the same original findplayer distance");
     Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 13,
             "ifcanshoottarget checks the positive angle ray, not only the center ray");
     Require(actors.GetHealth(static_cast<std::size_t>(largeShooterIndex)) == 13,

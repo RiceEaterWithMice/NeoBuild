@@ -1312,15 +1312,15 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
 }
 
 
-bool Duke3DPlutoRuntime::CanShootTarget(
-    const BuildSprite &sprite, std::size_t spriteIndex) const noexcept
-{
-    if (!imports_ || !imports_->world || !imports_->geometry)
-        return false;
 
-    const BuildWorld &world = *imports_->world;
+std::int64_t Duke3DPlutoRuntime::GetPlayerDistance(
+    const BuildSprite &sprite) const noexcept
+{
+    if (!imports_ || !imports_->world)
+        return std::numeric_limits<std::int64_t>::max();
+
     const BuildVector3 playerPosition = player_
-        ? player_->GetPreviousPosition() : world.camera.position;
+        ? player_->GetPreviousPosition() : imports_->world->camera.position;
     const auto toBuildInteger = [](double value)
     {
         return static_cast<std::int64_t>(value);
@@ -1330,16 +1330,25 @@ bool Duke3DPlutoRuntime::CanShootTarget(
         return value < 0 ? -value : value;
     };
 
-    // findplayer() uses the previous player position, Manhattan XY distance,
-    // and the original 28-unit player-height adjustment in single-player.
-    const std::int64_t playerDistanceX = absolute(
+    // findplayer() measures the previous player position against the actor's
+    // base, including the original 28-unit height adjustment.
+    const std::int64_t distanceX = absolute(
         toBuildInteger(playerPosition.x) - toBuildInteger(sprite.position.x));
-    const std::int64_t playerDistanceY = absolute(
+    const std::int64_t distanceY = absolute(
         toBuildInteger(playerPosition.y) - toBuildInteger(sprite.position.y));
-    const std::int64_t playerDistanceZ = absolute(
+    const std::int64_t distanceZ = absolute(
         toBuildInteger(playerPosition.z) - toBuildInteger(sprite.position.z) + 28 * 256);
-    const std::int64_t playerDistance = playerDistanceX + playerDistanceY +
-        (playerDistanceZ >> 4);
+    return distanceX + distanceY + (distanceZ >> 4);
+}
+
+bool Duke3DPlutoRuntime::CanShootTarget(
+    const BuildSprite &sprite, std::size_t spriteIndex) const noexcept
+{
+    if (!imports_ || !imports_->world || !imports_->geometry)
+        return false;
+
+    const BuildWorld &world = *imports_->world;
+    const std::int64_t playerDistance = GetPlayerDistance(sprite);
     if (playerDistance <= 1024)
         return true;
 
@@ -1462,9 +1471,7 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         return LuaArrayNumber(state, arguments, index, fallback);
     };
     const BuildCamera &camera = imports_->world->camera;
-    const double dx = camera.position.x - sprite->position.x;
-    const double dy = camera.position.y - sprite->position.y;
-    const double distance = std::sqrt(dx * dx + dy * dy);
+    const std::int64_t playerDistance = GetPlayerDistance(*sprite);
     const bool canSee = imports_->geometry->CanSee(
         sprite->position, sprite->sector, camera.position, camera.sector);
 
@@ -1500,8 +1507,8 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         return CanShootTarget(*sprite, spriteIndex);
     if (condition == "ifhitweapon")
         return LuaFieldNumber(state, context, "damaged") != 0.0;
-    if (condition == "ifpdistl") return distance < argument(0);
-    if (condition == "ifpdistg") return distance > argument(0);
+    if (condition == "ifpdistl") return playerDistance < argument(0);
+    if (condition == "ifpdistg") return playerDistance > argument(0);
     if (condition == "ifai") return ai == LuaArrayText(state, arguments, 0);
     if (condition == "ifaction") return action == LuaArrayText(state, arguments, 0);
     if (condition == "ifmove") return move == LuaArrayText(state, arguments, 0);
