@@ -100,6 +100,7 @@ public:
         std::int32_t drowningDamageAccumulator = 0;
         std::uint8_t jetpackStartupTic = 0;
         std::uint32_t fallDamageRandomSeed = 1;
+        std::int32_t holoDukeAmount = 0;
     };
 
     Duke3DPlayerState() noexcept
@@ -198,6 +199,11 @@ public:
     }
 
     std::int32_t GetScore() const noexcept { return score_; }
+    std::int32_t GetHoloDukeAmount() const noexcept { return holoDukeAmount_; }
+    void SetHoloDukeAmount(std::int32_t amount) noexcept
+    {
+        holoDukeAmount_ = std::max(0, amount);
+    }
     void AddScore(std::int32_t amount) noexcept
     {
         if (amount > 0)
@@ -424,6 +430,7 @@ public:
         data.drowningDamageAccumulator = drowningDamageAccumulator_;
         data.jetpackStartupTic = jetpackStartupTic_;
         data.fallDamageRandomSeed = fallDamageRandomSeed_;
+        data.holoDukeAmount = holoDukeAmount_;
         return data;
     }
 
@@ -437,7 +444,7 @@ public:
             data.jetpackRemaining < 0.0 || data.jetpackRemaining > 120.0 ||
             data.airTicksRemaining < 0 || data.airTicksRemaining > StartingAirTicks ||
             data.drowningDamageAccumulator < 0 || data.drowningDamageAccumulator >= 256 ||
-            data.jetpackStartupTic > 11 ||
+            data.jetpackStartupTic > 11 || data.holoDukeAmount < 0 ||
             (data.jetpackStartupTic > 0 && data.jetpackRemaining <= 0.0) ||
             data.lives < 0 || data.lives > 99 || data.score < 0 || data.score > 999999999)
             return false;
@@ -464,6 +471,7 @@ public:
         drowningDamageAccumulator_ = data.drowningDamageAccumulator;
         jetpackStartupTic_ = data.jetpackStartupTic;
         fallDamageRandomSeed_ = data.fallDamageRandomSeed;
+        holoDukeAmount_ = data.holoDukeAmount;
         ownedWeapons_[static_cast<std::size_t>(Duke3DWeapon::Kick)] = true;
         return true;
     }
@@ -505,4 +513,5 @@ private:
     std::int32_t drowningDamageAccumulator_ = 0;
     std::uint8_t jetpackStartupTic_ = 0;
     std::uint32_t fallDamageRandomSeed_ = 1;
+    std::int32_t holoDukeAmount_ = 0;
 };
