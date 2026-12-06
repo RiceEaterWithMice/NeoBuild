@@ -252,6 +252,7 @@ void Duke3DScriptRuntime::SetMessage(std::string message)
 {
     if (message.size() > MaximumMessageLength) message.resize(MaximumMessageLength);
     message_ = std::move(message);
+    ++messageSerial_;
 }
 
 const std::map<std::string, std::int32_t> &Duke3DScriptRuntime::GetVariables() const noexcept
@@ -519,6 +520,7 @@ bool Duke3DScriptRuntime::Execute(const Instruction &instruction)
     {
     case Operation::Message:
         message_ = instruction.text;
+        ++messageSerial_;
         return true;
     case Operation::GiveHealth:
         player_->Heal(instruction.first);

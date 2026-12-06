@@ -34,6 +34,9 @@ public:
     void FixedUpdate(double deltaSeconds);
 
     const std::string &GetMessage() const noexcept;
+    // Changes every time a message is posted, even when the text repeats, so
+    // the HUD can restart its display timer.
+    std::uint32_t GetMessageSerial() const noexcept { return messageSerial_; }
     void SetMessage(std::string message);
     const std::map<std::string, std::int32_t> &GetVariables() const noexcept;
     bool RestoreVariables(const std::map<std::string, std::int32_t> &variables);
@@ -97,4 +100,5 @@ private:
     std::vector<Event> events_;
     std::map<std::string, std::int32_t> variables_;
     std::string message_;
+    std::uint32_t messageSerial_ = 0;
 };
