@@ -121,7 +121,7 @@ public:
     std::size_t SpawnDebris(std::size_t sourceSprite, std::int32_t tile,
                             std::int32_t count, std::int32_t blimpTile = -1,
                             std::int32_t scrapTile = -1,
-                            const std::array<std::int32_t, 14> &weaponTiles = {},
+                            const std::array<std::int32_t, 15> &weaponTiles = {},
                             std::int32_t scrapRangeStart = -1,
                             std::int32_t scrapRangeEnd = -1);
     std::size_t SpawnGuts(std::size_t sourceSprite, std::int32_t tile,
