@@ -1021,6 +1021,29 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
     const std::int32_t playerAngle = imports_->geometry->GetAngle(
         static_cast<std::int32_t>(std::clamp(dx, -2147483647.0, 2147483647.0)),
         static_cast<std::int32_t>(std::clamp(dy, -2147483647.0, 2147483647.0))) & 2047;
+
+    BuildVector3 seekTarget = playerCamera.position;
+    if ((flags & 512u) != 0 && player_)
+    {
+        const BuildSprite *holoDuke = player_->GetHoloDukeSprite();
+        if (holoDuke && holoDuke->sector >= 0)
+        {
+            BuildVector3 hologramProbe = holoDuke->position;
+            hologramProbe.z -= static_cast<double>(random_() & ((32u << 8) - 1u));
+            if (imports_->geometry->CanSee(
+                    hologramProbe, holoDuke->sector,
+                    sprite->position, sprite->sector))
+                seekTarget = holoDuke->position;
+        }
+    }
+    const double seekDx = seekTarget.x - sprite->position.x;
+    const double seekDy = seekTarget.y - sprite->position.y;
+    const std::int32_t seekPlayerAngle = imports_->geometry->GetAngle(
+        static_cast<std::int32_t>(std::clamp(
+            seekDx, -2147483647.0, 2147483647.0)),
+        static_cast<std::int32_t>(std::clamp(
+            seekDy, -2147483647.0, 2147483647.0))) & 2047;
+
     const std::int32_t actorType = static_cast<std::int32_t>(
         LuaFieldNumber(state, data, "actor_type"));
 
@@ -1061,7 +1084,9 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
 
     if ((actorType & 4) != 0)
         angle = sprite->angle & 2047;
-    else if ((flags & (1u | 512u)) != 0)
+    else if ((flags & 512u) != 0)
+        angle = seekPlayerAngle;
+    else if ((flags & 1u) != 0)
         angle = playerAngle;
     else if ((flags & (128u | 1024u)) != 0)
         angle = (playerAngle + 1024) & 2047;
