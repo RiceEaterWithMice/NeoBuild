@@ -47,6 +47,7 @@ public:
     bool IsJumpHeld() const noexcept { return IsDown(BuildKey::Space) || jumpRequested_; }
     bool IsCrouching() const noexcept;
     std::uint8_t GetPlayerSpriteXRepeat() const noexcept;
+    std::int32_t GetPlayerSpriteIndex() const noexcept { return playerSprite_; }
     bool IsKicking() const noexcept
     {
         return state_.GetCurrentWeapon() == Duke3DWeapon::Kick || quickKickRemaining_ > 0.0;
