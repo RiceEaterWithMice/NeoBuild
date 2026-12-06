@@ -85,8 +85,13 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
     if (exports.audio && !windowOptions.headless && options.enableAudio)
     {
         if (exports.audio->IsDeviceOpen())
-            std::cout << "Audio: OpenAL Soft output enabled\n";
-        else if (!exports.audio->GetDeviceError().empty())
+        {
+            std::cout << "Audio: OpenAL Soft output enabled";
+            if (exports.audio->UsesNativeVoiceBackend()) std::cout << " (independent effect sources";
+            if (exports.audio->HasEfxReverb()) std::cout << ", EFX reverb";
+            if (exports.audio->UsesNativeVoiceBackend()) std::cout << ")";
+            std::cout << '\n';
+        } else if (!exports.audio->GetDeviceError().empty())
             std::cout << "Audio: silent (" << exports.audio->GetDeviceError() << ")\n";
     }
 

@@ -7,10 +7,10 @@
 Sound effects and music are separate paths.
 
 - The engine-owned `BuildAudio` service decodes uncompressed PCM WAV and
-  Creative VOC assets, mixes software voices, supports per-voice volume/pan,
-  pitch, looping and priority, and can steal a lower-priority voice when its
-  configured voice pool is full. Its default pool is 32 voices. It also provides
-  3D stereo panning and reverb.
+  Creative VOC assets and owns sound IDs, voice handles, priority, pitch,
+  looping, volume and BUILD positional attenuation. Its default pool is 32
+  voices. Backends that do not manage voices natively use the deterministic
+  software mixer.
 - `Duke3DSoundBank` owns Duke3D's sound-number and alias definitions. It loads
   explicit aliases from `DUKE3D.SOUNDS`, joins legacy `DEFS.CON` names to
   `USER.CON` sound records, and gives alias and numbered playback the same
@@ -18,17 +18,36 @@ Sound effects and music are separate paths.
 - Standard MIDI music is handled separately by `BuildMusic` and the required
   FluidSynth backend. This work does not add or substitute a synthesizer.
 
-The effects mixer is output through `BuildOpenALAudioBackend`, which streams
-its interleaved stereo frames to OpenAL Soft. The existing mixer continues to
-own sample decoding, voice limits and priority, pitch, loops, BUILD positional
-panning and reverb. This keeps its established sound-definition behavior while
-OpenAL Soft owns the output device. The first integration streams the final
-stereo mix; it does not create a separate OpenAL source for every game voice.
+When OpenAL Soft is the active backend, each active mono effect voice gets
+its own OpenAL source. The decoded PCM is uploaded once to a shared OpenAL
+buffer and can be used by several voices at the same time. Stereo sound assets
+use a pair of mono buffers and sources so their original left and right
+channels are retained. Each source has its own gain, pan, pitch, playback
+position and loop state. The backend applies BUILD's existing distance and
+pan calculations explicitly and disables OpenAL distance rolloff, so the
+engine does not accidentally apply two different attenuation curves. Voice
+priority, stealing, IDs and callbacks remain owned by `BuildAudio`.
 
-FluidSynth remains the only MIDI synthesizer. Its generated PCM is combined
-with the effects mix by `BuildAudio::Render` and sent through the same OpenAL
-output stream. OpenAL Soft is an audio output backend, not a replacement for
-FluidSynth or the MIDI event system.
+The OpenAL worker thread owns the context and all OpenAL calls. The game thread
+submits snapshots of the active voice state; it never makes OpenAL calls or
+shares a current context with the audio thread. Natural source completion is
+reported back through `BuildAudio::Update()`, which delivers the normal
+voice-finished callback.
+
+When the device exposes `ALC_EXT_EFX`, the backend creates an EFX reverb effect
+and auxiliary send slot and connects each effect source to it. The existing
+0–255 reverb amount controls the wet send level, and the reverb delay setting
+controls the early-reflection delay. The music stream is also connected to the
+same effect slot. Devices without EFX still use independent OpenAL sources,
+but those sources play dry; no alternate software effect implementation is
+silently substituted in the native-source path.
+
+FluidSynth remains the only MIDI synthesizer. Its generated PCM is streamed
+through a dedicated OpenAL source, separate from the effect sources. OpenAL
+Soft is an audio output and voice playback backend, not a replacement for
+FluidSynth or the MIDI event system. The SDL2 and null backends continue to
+use the engine's software mixer and software reverb for deterministic
+offline rendering and headless tests.
 
 On Windows x86/x64, CMake copies the matching `soft_oal.dll` beside the
 runtime. Windows ARM builds can load a matching `soft_oal.dll` when one is

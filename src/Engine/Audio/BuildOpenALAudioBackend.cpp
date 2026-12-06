@@ -597,7 +597,7 @@ struct BuildOpenALAudioBackend::Implementation
                     {
                         const ALuint source = voice.sources[static_cast<std::size_t>(i)];
                         api.alSourcei(source, AL_SAMPLE_OFFSET, static_cast<ALint>(voice.loopStartFrame));
-                        api.alSourcePlay(source);
+                        if (state == AL_STOPPED) api.alSourcePlay(source);
                     }
                     state = AL_PLAYING;
                 }

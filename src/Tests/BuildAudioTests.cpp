@@ -560,9 +560,28 @@ static void TestOpenALSoftDevice()
         return;
     }
 
+    assert(audio.UsesNativeVoiceBackend());
+    audio.SetReverb(192);
+    audio.SetReverbDelay(45);
+    if (!audio.HasEfxReverb())
+        std::cout << "OpenAL Soft EFX is unavailable; native voices will play without reverb\n";
+
     int finished = 0;
     audio.SetVoiceFinishedCallback([&finished](std::uint64_t) { ++finished; });
-    audio.Play(audio.AddSound(ConstantSound(2205, 8000)));
+    const BuildSoundId shortSound = audio.AddSound(ConstantSound(2205, 8000));
+    const BuildSoundId loopSound = audio.AddSound(ConstantSound(5000, 4000));
+    BuildVoiceParams loopParams;
+    loopParams.loop = true;
+    loopParams.loopStartFrame = 300;
+    loopParams.loopEndFrame = 1800;
+    loopParams.left = 180;
+    loopParams.right = 255;
+    loopParams.pitchCents = 150;
+    const BuildVoiceHandle looping = audio.Play(loopSound, loopParams);
+    const BuildVoiceHandle oneShot = audio.Play(shortSound);
+    assert(looping > 0 && oneShot > 0);
+    assert(audio.SetPan(looping, 220, 128, 255));
+    assert(audio.SetPitch(looping, -100));
 
     for (int i = 0; i < 200 && finished == 0; ++i)
     {
@@ -570,6 +589,12 @@ static void TestOpenALSoftDevice()
         audio.Update();
     }
     assert(finished == 1);
+    assert(!audio.IsActive(oneShot));
+    assert(audio.IsActive(looping));
+
+    assert(audio.Stop(looping));
+    audio.Update();
+    assert(finished == 2);
     audio.Shutdown();
 }
 
