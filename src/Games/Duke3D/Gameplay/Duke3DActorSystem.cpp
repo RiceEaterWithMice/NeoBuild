@@ -615,8 +615,9 @@ std::size_t Duke3DActorSystem::SpawnGuts(std::size_t sourceSprite,
         tile < 0 || count <= 0)
         return 0;
     const BuildSprite *source = imports_->sprites->Get(sourceSprite);
-    if (!source || sourceState.sector < 0) return 0;
+    if (!source) return 0;
     const BuildSprite sourceState = *source;
+    if (sourceState.sector < 0) return 0;
 
     const Duke3DActorDefinition *definition = FindDefinition(sourceState.texture);
     const bool badGuy = definition && definition->badGuy;
