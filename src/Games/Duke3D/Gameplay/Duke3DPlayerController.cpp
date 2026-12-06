@@ -433,6 +433,7 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
         pendingPstompTarget_ = -1;
         endGameTicsRemaining_ = 0;
         endGameRequested_ = false;
+        DestroyHoloDuke();
         UpdatePlayerSprite();
         imports_->view->SetCamera(imports_->world->camera);
         return;
@@ -805,7 +806,12 @@ const BuildSprite *Duke3DPlayerController::GetHoloDukeSprite() const noexcept
     if (!imports_ || !imports_->sprites || !state_.IsHoloDukeOn() ||
         holoDukeSprite_ < 0)
         return nullptr;
-    return imports_->sprites->Get(static_cast<std::size_t>(holoDukeSprite_));
+    const BuildSprite *sprite = imports_->sprites->Get(
+        static_cast<std::size_t>(holoDukeSprite_));
+    if (!sprite || sprite->status != 1 || sprite->texture != holoDukeTile_ ||
+        sprite->owner != playerSprite_ || sprite->hitag != HoloDukeSpriteTag)
+        return nullptr;
+    return sprite;
 }
 
 void Duke3DPlayerController::DestroyHoloDuke() noexcept
@@ -827,7 +833,12 @@ void Duke3DPlayerController::SetHoloDukeTile(std::int32_t tile) noexcept
 void Duke3DPlayerController::RemoveHoloDukeSprite() noexcept
 {
     if (imports_ && imports_->sprites && holoDukeSprite_ >= 0)
-        imports_->sprites->Destroy(static_cast<std::size_t>(holoDukeSprite_));
+    {
+        BuildSprite *sprite = imports_->sprites->Get(static_cast<std::size_t>(holoDukeSprite_));
+        if (sprite && sprite->status == 1 && sprite->texture == holoDukeTile_ &&
+            sprite->owner == playerSprite_ && sprite->hitag == HoloDukeSpriteTag)
+            imports_->sprites->Destroy(static_cast<std::size_t>(holoDukeSprite_));
+    }
     holoDukeSprite_ = -1;
 }
 
@@ -841,8 +852,7 @@ bool Duke3DPlayerController::UpdateHoloDukeSprite()
     }
     if (holoDukeTile_ < 0 || playerSprite_ < 0) return false;
 
-    if (holoDukeSprite_ >= 0 &&
-        imports_->sprites->Get(static_cast<std::size_t>(holoDukeSprite_)))
+    if (GetHoloDukeSprite())
         return true;
     holoDukeSprite_ = -1;
 
