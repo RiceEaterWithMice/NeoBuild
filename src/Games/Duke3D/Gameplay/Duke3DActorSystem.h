@@ -72,6 +72,7 @@ struct Duke3DActorDefinition
     std::int32_t projectileTile = -1;
     std::int32_t impactTile = -1;
     bool scriptControlled = false;
+    bool badGuy = false;
     Duke3DActorAttackType attackType = Duke3DActorAttackType::Melee;
     Duke3DActorRole role = Duke3DActorRole::Chaser;
     double patrolRadius = 512.0;
@@ -105,6 +106,7 @@ public:
     void FixedUpdate(double deltaSeconds, Duke3DPlayerController &player);
 
     bool IsActor(std::size_t spriteIndex) const noexcept;
+    bool IsBadGuy(std::size_t spriteIndex) const noexcept;
     bool IsScriptControlledActor(std::size_t spriteIndex) const noexcept;
     std::int32_t GetHealth(std::size_t spriteIndex) const noexcept;
     Duke3DActorState GetState(std::size_t spriteIndex) const noexcept;

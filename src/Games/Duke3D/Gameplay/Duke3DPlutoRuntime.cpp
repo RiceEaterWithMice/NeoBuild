@@ -1328,7 +1328,7 @@ bool Duke3DPlutoRuntime::CanShootTarget(
     if (playerDistance <= 1024.0)
         return true;
 
-    const bool badGuy = actors_ && actors_->IsActor(spriteIndex);
+    const bool badGuy = actors_ && actors_->IsBadGuy(spriteIndex);
     const bool largeEnemy = badGuy && sprite.xRepeat > 56;
     const double minimumDistance = largeEnemy ? 3084.0 : 768.0;
     const std::int32_t angleOffset = largeEnemy ? 48 : 16;
@@ -1693,6 +1693,8 @@ bool Duke3DPlutoRuntime::BindGameplaySystems(
                 definition.detectionRange = 4096.0;
                 definition.collisionRadius = 96.0;
                 definition.scriptControlled = true;
+                definition.badGuy =
+                    LuaFieldNumber(state_, -1, "actor_type") != 0.0;
                 if (!actors.RegisterDefinition(definition))
                 {
                     lua_settop(state_, 0);

@@ -75,6 +75,7 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
         {
             Duke3DActorDefinition definition;
             definition.tile = tiles[index];
+            definition.badGuy = true;
             definition.health = health;
             definition.moveSpeed = speed;
             definition.contactDamage = contactDamage;
@@ -152,6 +153,7 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
 
             std::istringstream row(line);
             Duke3DActorDefinition definition;
+            definition.badGuy = true;
             if (!(row >> definition.tile)) continue;
             if (!(row >> definition.health >> definition.moveSpeed >>
                   definition.contactDamage >> definition.attackRange >>
@@ -242,7 +244,11 @@ bool Duke3DActorSystem::RegisterDefinition(const Duke3DActorDefinition &definiti
         definition.projectileTile > INT16_MAX || definition.impactTile > INT16_MAX)
         return false;
 
-    definitions_[definition.tile] = definition;
+    Duke3DActorDefinition registeredDefinition = definition;
+    const auto existing = definitions_.find(definition.tile);
+    if (existing != definitions_.end())
+        registeredDefinition.badGuy = registeredDefinition.badGuy || existing->second.badGuy;
+    definitions_[definition.tile] = registeredDefinition;
     return true;
 }
 
@@ -492,6 +498,18 @@ bool Duke3DActorSystem::IsActor(std::size_t spriteIndex) const noexcept
 {
     const Actor *actor = FindActor(spriteIndex);
     return actor && actor->alive;
+}
+
+bool Duke3DActorSystem::IsBadGuy(std::size_t spriteIndex) const noexcept
+{
+    const Actor *actor = FindActor(spriteIndex);
+    if (!actor || !actor->alive || !imports_ || !imports_->sprites)
+        return false;
+
+    const BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+    const Duke3DActorDefinition *definition = sprite
+        ? FindDefinition(sprite->texture) : nullptr;
+    return definition && definition->badGuy;
 }
 
 bool Duke3DActorSystem::IsScriptControlledActor(

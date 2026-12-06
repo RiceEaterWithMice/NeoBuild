@@ -1673,7 +1673,10 @@ static void TestPlutoRuntime()
                         "    ai TEST_AI\n"
                         "    state TEST_STATE\n"
                         "enda\n"
-                        "actor 101 50\n"
+                        "useractor 1 101 50\n"
+                        "    state TEST_SHOOT\n"
+                        "enda\n"
+                        "actor 102 50\n"
                         "    state TEST_SHOOT\n"
                         "enda\n")),
             "test GAME.CON is written");
@@ -1727,13 +1730,16 @@ static void TestPlutoRuntime()
     const std::int32_t actorIndex = imports.sprites->Create(actorSprite);
     Require(actorIndex >= 0, "test CON actor sprite is created");
 
-    world.tiles.resize(102);
+    world.tiles.resize(103);
     world.tiles[100].width = 64;
     world.tiles[100].height = 128;
     world.tiles[101].width = 64;
     world.tiles[101].height = 128;
+    world.tiles[102].width = 64;
+    world.tiles[102].height = 128;
 
-    const auto createShootTestActor = [&imports](BuildVector3 position,
+    const auto createShootTestActor = [&imports](std::int16_t texture,
+                                                  BuildVector3 position,
                                                   std::int16_t angle,
                                                   std::uint8_t xRepeat)
     {
@@ -1741,7 +1747,7 @@ static void TestPlutoRuntime()
         shooter.position = position;
         shooter.sector = 0;
         shooter.status = 1;
-        shooter.texture = 101;
+        shooter.texture = texture;
         shooter.extra = 40;
         shooter.xRepeat = xRepeat;
         shooter.yRepeat = 32;
@@ -1750,13 +1756,15 @@ static void TestPlutoRuntime()
     };
     const double shooterZ = world.camera.position.z + 13000.0;
     const std::int32_t closeShooterIndex = createShootTestActor(
-        { 512.0, 512.0, shooterZ }, 0, 16);
+        101, { 512.0, 512.0, shooterZ }, 0, 16);
     const std::int32_t smallShooterIndex = createShootTestActor(
-        { 2000.0, 0.0, shooterZ }, 0, 16);
+        101, { 2000.0, 0.0, shooterZ }, 0, 16);
     const std::int32_t largeShooterIndex = createShootTestActor(
-        { 0.0, 2000.0, shooterZ }, 512, 64);
+        101, { 0.0, 2000.0, shooterZ }, 512, 64);
+    const std::int32_t ordinaryLargeActorIndex = createShootTestActor(
+        102, { 0.0, -3000.0, shooterZ }, 1536, 64);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
-                largeShooterIndex >= 0,
+                largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0,
             "test sprites for Atomic target hitscan are created");
 
     BuildSprite sideBlocker;
@@ -1786,6 +1794,8 @@ static void TestPlutoRuntime()
             "ifcanshoottarget checks the positive angle ray, not only the center ray");
     Require(actors.GetHealth(static_cast<std::size_t>(largeShooterIndex)) == 13,
             "large enemies use the longer original hitscan distance threshold");
+    Require(actors.GetHealth(static_cast<std::size_t>(ordinaryLargeActorIndex)) == 29,
+            "a tall non-enemy actor keeps the standard hitscan threshold");
 
     BuildSprite *mutableSideBlocker = imports.sprites->Get(
         static_cast<std::size_t>(sideBlockerIndex));
