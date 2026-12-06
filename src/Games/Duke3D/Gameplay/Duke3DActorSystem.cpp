@@ -1139,8 +1139,11 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
         return;
 
     const BuildCamera &camera = imports_->world->camera;
-    const double dx = camera.position.x - sprite->position.x;
-    const double dy = camera.position.y - sprite->position.y;
+    const BuildSprite *holoDuke = player.GetHoloDukeSprite();
+    const BuildVector3 targetPosition = holoDuke ? holoDuke->position : camera.position;
+    const std::int32_t targetSector = holoDuke ? holoDuke->sector : camera.sector;
+    const double dx = targetPosition.x - sprite->position.x;
+    const double dy = targetPosition.y - sprite->position.y;
     const double distance = std::sqrt(dx * dx + dy * dy);
     const BuildVector3 actorEye{
         sprite->position.x,
@@ -1148,7 +1151,7 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
         sprite->position.z - 38.0 * 256.0
     };
     const bool canSeePlayer = imports_->geometry->CanSee(
-        actorEye, sprite->sector, camera.position, camera.sector);
+        actorEye, sprite->sector, targetPosition, targetSector);
 
     if (definition->attackType == Duke3DActorAttackType::Passive)
     {
@@ -1224,7 +1227,7 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
             if (definition->attackType == Duke3DActorAttackType::Ranged &&
                 definition->projectileSpeed > 0.0)
             {
-                LaunchProjectile(actor, *sprite, *definition, camera);
+                LaunchProjectile(actor, *sprite, *definition, targetPosition);
                 const bool enragedBoss = definition->role == Duke3DActorRole::Boss &&
                     actor.health * 2 <= definition->health;
                 actor.attackCooldown = definition->attackInterval *
@@ -1234,8 +1237,13 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
                 static constexpr double DamageScale[] = { 0.65, 1.0, 1.25, 1.5 };
                 const std::int32_t damage = std::max(1, static_cast<std::int32_t>(
                     std::lround(definition->contactDamage * DamageScale[difficulty_])));
-                player.Damage(damage, Duke3DDamageType::Melee);
-                if (sounds_) sounds_->Play("player_pain");
+                if (holoDuke)
+                    player.DestroyHoloDuke();
+                else
+                {
+                    player.Damage(damage, Duke3DDamageType::Melee);
+                    if (sounds_) sounds_->Play("player_pain");
+                }
                 actor.attackCooldown = definition->attackInterval;
             }
         }
@@ -1323,16 +1331,16 @@ bool Duke3DActorSystem::HasProjectileWithinRadius(
 void Duke3DActorSystem::LaunchProjectile(const Actor &actor,
                                             const BuildSprite &sprite,
                                             const Duke3DActorDefinition &definition,
-                                            const BuildCamera &camera)
+                                            const BuildVector3 &targetPosition)
 {
     const BuildVector3 origin{
         sprite.position.x,
         sprite.position.y,
         sprite.position.z - 38.0 * 256.0
     };
-    const double dx = camera.position.x - origin.x;
-    const double dy = camera.position.y - origin.y;
-    const double dz = camera.position.z - origin.z;
+    const double dx = targetPosition.x - origin.x;
+    const double dy = targetPosition.y - origin.y;
+    const double dz = targetPosition.z - origin.z;
     const double length = std::sqrt(dx * dx + dy * dy + dz * dz);
     if (length <= 1.0) return;
 
@@ -1372,7 +1380,9 @@ void Duke3DActorSystem::LaunchProjectile(const Actor &actor,
 void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
                                           Duke3DPlayerController &player)
 {
-    const BuildVector3 playerPosition = imports_->world->camera.position;
+    const BuildSprite *holoDuke = player.GetHoloDukeSprite();
+    const BuildVector3 playerPosition = holoDuke
+        ? holoDuke->position : imports_->world->camera.position;
     for (Projectile &projectile : projectiles_)
     {
         if (!projectile.active) continue;
@@ -1420,8 +1430,13 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
         std::int32_t impactSector = projectile.sector;
         if (hitPlayer)
         {
-            player.Damage(projectile.damage, Duke3DDamageType::Projectile);
-            if (sounds_) sounds_->Play("player_pain");
+            if (holoDuke)
+                player.DestroyHoloDuke();
+            else
+            {
+                player.Damage(projectile.damage, Duke3DDamageType::Projectile);
+                if (sounds_) sounds_->Play("player_pain");
+            }
             impactPosition = { nearestX, nearestY, nearestZ };
             impacted = true;
         } else if (hit.hit)
