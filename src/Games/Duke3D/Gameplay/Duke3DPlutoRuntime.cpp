@@ -2757,12 +2757,12 @@ bool Duke3DPlutoRuntime::BindGameplaySystems(
         {
             const std::int32_t maximumHealth = static_cast<std::int32_t>(
                 std::clamp(LuaArrayNumber(state_, -1, 2, 100.0), 1.0, 32767.0));
-            const std::int32_t maximumArmor = static_cast<std::int32_t>(
+            const std::int32_t startingArmor = static_cast<std::int32_t>(
                 std::clamp(LuaArrayNumber(state_, -1, 3, 100.0), 0.0, 32767.0));
             if (player_)
             {
                 player_->GetMutableState().SetMaximumHealth(maximumHealth);
-                player_->GetMutableState().SetMaximumArmor(maximumArmor);
+                player_->GetMutableState().SetStartingArmor(startingArmor);
             }
 
             if (player_)

@@ -2886,8 +2886,8 @@ static void TestPlutoRuntime()
     Require(runtime.BindGameplaySystems(actors, nullptr, &sounds, &error),
             "Pluto registers the CON actor with the Duke3D actor system");
     Require(player.GetState().GetMaximumHealth() == 150 &&
-                player.GetState().GetMaximumArmor() == 50,
-            "gamestartup applies the original maximum player health and armor values");
+                player.GetState().GetStartingArmor() == 50,
+            "gamestartup applies MAXPLAYERHEALTH and STARTARMORHEALTH");
     Require(player.GetState().GetMaximumAmmo(Duke3DAmmo::Bullets) == 120 &&
                 player.GetState().GetMaximumAmmo(Duke3DAmmo::Shells) == 50 &&
                 player.GetState().GetMaximumAmmo(Duke3DAmmo::Rockets) == 30 &&
@@ -2903,20 +2903,21 @@ static void TestPlutoRuntime()
             "weapon and CON ammo grants respect their Atomic maximum");
     player.GetMutableState().SetArmor(45);
     player.GetMutableState().AddArmor(20);
-    Require(player.GetState().GetArmor() == 50,
-            "Atomic MAXARMOURAMOUNT caps CON and pickup armor awards");
+    Require(player.GetState().GetArmor() == 65,
+            "Atomic armour awards cap at MAXPLAYERHEALTH rather than STARTARMORHEALTH");
     player.GetMutableState().AddHealth(100);
     Require(player.GetState().GetHealth() == 150,
             "Atomic MAXPLAYERHEALTH caps CON and pickup health awards");
     player.GetMutableState().StartNewGame();
     Require(player.GetState().GetHealth() == 150 &&
-                player.GetState().GetMaximumArmor() == 50 &&
+                player.GetState().GetStartingArmor() == 50 &&
+                player.GetState().GetArmor() == 50 &&
                 player.GetState().GetMaximumAmmo(Duke3DAmmo::Shells) == 50 &&
                 player.GetState().GetAmmo(Duke3DAmmo::Shells) == 0,
-            "starting a new game retains the CON startup limits and resets ammo");
+            "starting a new game applies STARTARMORHEALTH, preserves limits and resets ammo");
     Duke3DPlayerState respawnLimits;
     respawnLimits.SetMaximumHealth(150);
-    respawnLimits.SetMaximumArmor(50);
+    respawnLimits.SetStartingArmor(50);
     respawnLimits.PrepareRespawn();
     Require(respawnLimits.GetHealth() == 150,
             "Atomic respawn restores the configured MAXPLAYERHEALTH value");
