@@ -2043,6 +2043,7 @@ static void TestPlutoRuntime()
             "symbolic enemystayput is retained as an enemy actor type");
 
     player.Damage(10, Duke3DDamageType::Generic);
+    runtime.SetMonstersOff(true);
     runtime.FixedUpdate(1.0 / 26.0);
     Require(player.GetState().GetHealth() == 95,
             "addphealth restores player health using the native player state");
@@ -2057,9 +2058,9 @@ static void TestPlutoRuntime()
             std::abs(candidate->position.z - (respawnMarker.position.z - 32.0 * 256.0)) < 1.0)
             transporterStarCreated = true;
     }
-    Require(transporterStarCreated && respawnMarkerAfterUse &&
-                respawnMarkerAfterUse->extra == 54,
-            "respawnhitag activates the matching respawn marker and creates its transporter star");
+    Require(!transporterStarCreated && respawnMarkerAfterUse &&
+                respawnMarkerAfterUse->extra != 54,
+            "monsters_off prevents respawnhitag from consuming markers or creating transporter stars");
     Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 58 &&
                 player.GetState().OwnsWeapon(Duke3DWeapon::Shotgun) &&
                 player.GetState().GetAmmo(Duke3DAmmo::Shells) == 5,
@@ -2183,6 +2184,22 @@ static void TestPlutoRuntime()
     Require(!actors.IsActor(static_cast<std::size_t>(actorIndex)) &&
                 actors.GetKillCount() == 1,
             "the CON ifdead branch runs killit and records exactly one actor kill");
+
+    runtime.SetMonstersOff(false);
+    runtime.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *respawnMarkerAfterEnable = imports.sprites->Get(
+        static_cast<std::size_t>(respawnMarkerIndex));
+    bool respawnStarAfterEnable = false;
+    for (std::size_t index = 0; index < world.sprites.size(); ++index)
+    {
+        const BuildSprite *candidate = imports.sprites->Get(index);
+        if (candidate && candidate->status == 0 && candidate->texture == 201 &&
+            candidate->owner == respawnMarkerIndex)
+            respawnStarAfterEnable = true;
+    }
+    Require(respawnStarAfterEnable && respawnMarkerAfterEnable &&
+                respawnMarkerAfterEnable->extra == 54,
+            "reenabling monsters restores the original respawnhitag marker scan");
     actors.Shutdown();
 
     std::string cachedUserCon;
