@@ -38,6 +38,12 @@ public:
     void UnbindGameplaySystems() noexcept;
     void ResetMapActors() noexcept;
     void SetMonstersOff(bool enabled) noexcept { monstersOff_ = enabled; }
+    void SetRespawnOptions(bool monsters, bool items, bool inventory) noexcept
+    {
+        respawnMonsters_ = monsters;
+        respawnItems_ = items;
+        respawnInventory_ = inventory;
+    }
 
     const std::string &GetMessage() const noexcept;
     std::uint32_t GetMessageSerial() const noexcept { return messageSerial_; }
@@ -81,6 +87,9 @@ private:
     std::uint32_t messageSerial_ = 0;
     std::uint32_t unsupportedCommandCount_ = 0;
     bool monstersOff_ = false;
+    bool respawnMonsters_ = false;
+    bool respawnItems_ = false;
+    bool respawnInventory_ = false;
     double scriptTicAccumulator_ = 0.0;
     std::mt19937 random_{ 0xD3D3D3u };
     std::set<std::string> loadedGeneratedFiles_;
