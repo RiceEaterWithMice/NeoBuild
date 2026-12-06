@@ -16,6 +16,7 @@ struct BuildCamera;
 
 class Duke3DPlayerController final
 {
+    static constexpr std::int16_t HoloDukeSpriteTag = 0x484f;
 public:
     bool Initialize(const BuildGameImports &imports);
     void Shutdown() noexcept;
