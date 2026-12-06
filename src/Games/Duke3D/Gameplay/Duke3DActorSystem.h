@@ -132,6 +132,7 @@ private:
         double attackCooldown = 0.0;
         double stateTimer = 0.0;
         double effectRemaining = 0.0;
+        double verticalTicAccumulator = 0.0;
         Duke3DActorState state = Duke3DActorState::Dormant;
         Duke3DActorEffect effect = Duke3DActorEffect::None;
         bool alive = true;
@@ -163,6 +164,8 @@ private:
     const Actor *FindActor(std::size_t spriteIndex) const noexcept;
     void UpdateActor(Actor &actor, double deltaSeconds,
                     Duke3DPlayerController &player);
+    void UpdateVerticalMovement(Actor &actor, BuildSprite &sprite,
+                                double deltaSeconds) noexcept;
     void LaunchProjectile(const Actor &actor, const BuildSprite &sprite,
                           const Duke3DActorDefinition &definition,
                           const BuildCamera &camera);
