@@ -312,6 +312,7 @@ void Duke3DHud::Render(const BuildGameImports &imports,
     drawInventory(Duke3DInventoryItem::ScubaGear, 2468);
     drawInventory(Duke3DInventoryItem::NightVision, 2461);
     drawInventory(Duke3DInventoryItem::ProtectiveBoots, 2463);
+    drawInventory(Duke3DInventoryItem::HoloDuke, 2470);
 
     const auto drawKey = [&](bool owned, std::uint8_t palette, float logicalY)
     {
