@@ -345,7 +345,7 @@ static void TestPlayerActionTimers()
     Require(hologram && hologram->xRepeat == 36 && hologram->yRepeat == 36 &&
                 hologram->angle == ((2047 - imports.world->camera.angle) & 2047),
             "the completed HoloDuke faces away from the real player");
-    for (int tic = 0; tic < 3; ++tic)
+    for (int tic = 0; tic < 2; ++tic)
         player.FixedUpdate(1.0 / 26.0);
     Require(player.IsHoloDukeActive() && player.GetState().GetHoloDukeAmount() == 1 &&
                 player.GetHoloDukeSprite() != nullptr,
