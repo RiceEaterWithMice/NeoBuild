@@ -352,6 +352,17 @@ public:
             });
     }
 
+    bool HasActiveNumberedSound(std::int32_t number)
+    {
+        if (!audio_ || number < 0) return false;
+        PruneVoices();
+        return std::any_of(activeVoices_.begin(), activeVoices_.end(),
+            [number](const ActiveVoice &voice)
+            {
+                return voice.number == number;
+            });
+    }
+
     BuildVoiceHandle Play(const std::string &name, BuildVoiceParams params = {})
     {
         if (!audio_ || !soundEnabled_) return 0;
