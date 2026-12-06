@@ -1672,9 +1672,9 @@ static void TestBuiltInActorTileMappings()
         actors.FixedUpdate(1.0 / 26.0, player);
     const BuildSprite *landedActor = imports.sprites->Get(
         static_cast<std::size_t>(fallingActorIndex));
-    Require(landedActor && std::abs(landedActor->position.z - (8192.0 - 4.0 * 256.0)) < 1.0 &&
+    Require(landedActor && std::abs(landedActor->position.z - (8192.0 - 1.0 * 256.0)) < 1.0 &&
                 landedActor->zVelocity == 0,
-            "falling actors stop four BUILD units above the floor and clear their vertical speed");
+            "falling actors stop one Atomic FOURSLEIGHT above the floor and clear their vertical speed");
 
     player.Shutdown();
     actors.Shutdown();
