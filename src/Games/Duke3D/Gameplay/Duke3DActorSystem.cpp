@@ -561,7 +561,7 @@ std::size_t Duke3DActorSystem::SpawnDebris(std::size_t sourceSprite,
                                            std::int32_t count,
                                            std::int32_t blimpTile,
                                            std::int32_t scrapTile,
-                                           const std::array<std::int32_t, 14> &weaponTiles,
+                                           const std::array<std::int32_t, 15> &weaponTiles,
                                            std::int32_t scrapRangeStart,
                                            std::int32_t scrapRangeEnd)
 {
@@ -600,7 +600,7 @@ std::size_t Duke3DActorSystem::SpawnDebris(std::size_t sourceSprite,
         fragment.owner = static_cast<std::int16_t>(std::min<std::size_t>(
             sourceSprite, static_cast<std::size_t>(INT16_MAX)));
         const std::int32_t debrisTile = blimpScrap
-            ? weaponTiles[static_cast<std::size_t>(index) % weaponTiles.size()] : -1;
+            ? weaponTiles[static_cast<std::size_t>(index) % 14u] : -1;
         fragment.yVelocity = static_cast<std::int16_t>(std::clamp(
             debrisTile, -1, static_cast<std::int32_t>(INT16_MAX)));
         const bool scrapFragment = scrapRangeStart >= 0 &&
@@ -774,7 +774,7 @@ bool Duke3DActorSystem::ApplyPstompHit(std::size_t targetSprite,
     if (distance >= 1400.0) return false;
 
     const BuildSprite targetCopy = *target;
-    SpawnGuts(targetSprite, jibsTile, 15, playerSprite);
+    SpawnGuts(targetSprite, jibsTile, 7, playerSprite);
     if (bloodPoolTile >= 0)
     {
         BuildSprite bloodPool;
