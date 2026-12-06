@@ -50,6 +50,7 @@ public:
 
     bool TryExit(std::int16_t lotag, std::int16_t hitag) noexcept;
     bool Continue() noexcept;
+    void EndGame() noexcept;
     bool ConsumeTransition(std::string &mapName);
 
     Stage GetStage() const noexcept;
