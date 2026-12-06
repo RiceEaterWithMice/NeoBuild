@@ -2111,7 +2111,8 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
                     &weapons_, player_.GetDamageFlashAlpha(), player_.GetDamageFlashColor(),
                     player_.GetPaletteFlashAlpha(), player_.GetPaletteFlashRed(),
                     player_.GetPaletteFlashGreen(), player_.GetPaletteFlashBlue(),
-                    player_.GetTipTimer(), pluto_.GetDefineValue("TIP"));
+                    player_.GetTipTimer(), pluto_.GetDefineValue("TIP"),
+                    player_.GetKneeTics(), pluto_.GetDefineValue("KNEE"));
     }
 
     if (menu_.IsOpen())
