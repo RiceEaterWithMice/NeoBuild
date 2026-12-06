@@ -2104,7 +2104,8 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
                     messageSecondsRemaining_ > 0.0 ? pluto_.GetMessage() : std::string(),
                     &weapons_, player_.GetDamageFlashAlpha(), player_.GetDamageFlashColor(),
                     player_.GetPaletteFlashAlpha(), player_.GetPaletteFlashRed(),
-                    player_.GetPaletteFlashGreen(), player_.GetPaletteFlashBlue());
+                    player_.GetPaletteFlashGreen(), player_.GetPaletteFlashBlue(),
+                    player_.GetTipTimer(), pluto_.GetDefineValue("TIP"));
     }
 
     if (menu_.IsOpen())
