@@ -334,6 +334,16 @@ static void TestPlayerActionTimers()
                 hologram->owner == -1 && hologram->hitag != 0 &&
                 hologram->xRepeat == 0 && hologram->yRepeat == 0,
             "HoloDuke starts as its own status-ten player actor with an appearance sequence");
+    BuildSprite spriteAfterHolo;
+    spriteAfterHolo.position = { 512.0, 512.0, 8192.0 };
+    spriteAfterHolo.sector = 0;
+    spriteAfterHolo.status = 1;
+    spriteAfterHolo.texture = 91;
+    spriteAfterHolo.xRepeat = 32;
+    spriteAfterHolo.yRepeat = 32;
+    const std::int32_t spriteAfterHoloIndex = imports.sprites->Create(spriteAfterHolo);
+    Require(spriteAfterHoloIndex >= 0,
+            "a later world sprite is created after the HoloDuke");
     for (int tic = 0; tic < 8; ++tic)
         player.FixedUpdate(1.0 / 26.0);
     hologram = player.GetHoloDukeSprite();
@@ -354,6 +364,10 @@ static void TestPlayerActionTimers()
     Require(!player.IsHoloDukeActive() && player.GetState().GetHoloDukeAmount() == 0 &&
                 player.GetHoloDukeSprite() == nullptr,
             "HoloDuke timer expiry disables and removes the hologram sprite");
+    const BuildSprite *spriteAfterExpiry = imports.sprites->Get(
+        static_cast<std::size_t>(spriteAfterHoloIndex));
+    Require(spriteAfterExpiry && spriteAfterExpiry->texture == 91,
+            "HoloDuke expiry preserves later sprite indexes in the shared world");
 
     BuildSprite stompingActor;
     stompingActor.position = { 256.0, 0.0, 8192.0 };
