@@ -146,6 +146,9 @@ void Duke3DPlayerController::Shutdown() noexcept
     quickKickTicsRemaining_ = 0;
     tipTicsRemaining_ = 0;
     quickKickFireRequested_ = false;
+    kneeTics_ = 0;
+    kneeTargetSprite_ = -1;
+    pendingPstompTarget_ = -1;
     lastDamageType_ = Duke3DDamageType::Generic;
     verticalSpeed_ = 0.0;
     verticalVelocity_ = 0;
@@ -180,6 +183,49 @@ bool Duke3DPlayerController::ConsumeQuickKickFireRequest() noexcept
     quickKickFireRequested_ = false;
     return requested;
 }
+
+bool Duke3DPlayerController::TryStartPstomp(std::size_t actorSpriteIndex) noexcept
+{
+    if (!imports_ || !imports_->world || !imports_->geometry || !imports_->sprites ||
+        kneeTics_ != 0 || playerSprite_ < 0)
+        return false;
+
+    const BuildSprite *playerSprite = imports_->sprites->Get(
+        static_cast<std::size_t>(playerSprite_));
+    const BuildSprite *actor = imports_->sprites->Get(actorSpriteIndex);
+    if (!playerSprite || !actor || playerSprite->xRepeat < 40 ||
+        playerSprite->sector < 0 || actor->sector < 0)
+        return false;
+
+    const BuildCamera &camera = imports_->world->camera;
+    const BuildVector3 actorEye{
+        actor->position.x,
+        actor->position.y,
+        actor->position.z - 4.0 * 256.0
+    };
+    const BuildVector3 playerTarget{
+        camera.position.x,
+        camera.position.y,
+        camera.position.z + 16.0 * 256.0
+    };
+    if (!imports_->geometry->CanSee(actorEye, actor->sector,
+                                    playerTarget, camera.sector))
+        return false;
+
+    kneeTics_ = 1;
+    kneeTargetSprite_ = static_cast<std::int32_t>(std::min<std::size_t>(
+        actorSpriteIndex, static_cast<std::size_t>(INT32_MAX)));
+    if (kneeTargetSprite_ < 0) kneeTargetSprite_ = -1;
+    return kneeTargetSprite_ >= 0;
+}
+
+std::int32_t Duke3DPlayerController::ConsumePstompTarget() noexcept
+{
+    const std::int32_t target = pendingPstompTarget_;
+    pendingPstompTarget_ = -1;
+    return target;
+}
+
 
 void Duke3DPlayerController::SetMovementOptions(bool alwaysRun, double mouseSensitivity,
                                                 bool invertMouse,
@@ -316,6 +362,9 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
         quickKickRemaining_ = 0.0;
         tipTicsRemaining_ = 0;
         quickKickFireRequested_ = false;
+        kneeTics_ = 0;
+        kneeTargetSprite_ = -1;
+        pendingPstompTarget_ = -1;
         UpdatePlayerSprite();
         imports_->view->SetCamera(imports_->world->camera);
         return;
@@ -334,6 +383,18 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
             --quickKickTicsRemaining_;
             if (quickKickTicsRemaining_ == 8)
                 quickKickFireRequested_ = true;
+        }
+        if (kneeTics_ > 0)
+        {
+            ++kneeTics_;
+            imports_->world->camera.horizon = std::clamp(
+                imports_->world->camera.horizon - 48, 20, 180);
+            if (kneeTics_ > 15)
+            {
+                pendingPstompTarget_ = kneeTargetSprite_;
+                kneeTargetSprite_ = -1;
+                kneeTics_ = 0;
+            }
         }
     }
     quickKickRemaining_ = static_cast<double>(quickKickTicsRemaining_) / 26.0;
