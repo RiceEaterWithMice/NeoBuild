@@ -307,6 +307,8 @@ bool Duke3DPlayerController::Respawn() noexcept
     kneeTics_ = 0;
     kneeTargetSprite_ = -1;
     pendingPstompTarget_ = -1;
+    endGameTicsRemaining_ = 0;
+    endGameRequested_ = false;
     lastDamageType_ = Duke3DDamageType::Generic;
     selectedInventoryItem_ = Duke3DInventoryItem::Medkit;
     state_.PrepareRespawn();
@@ -350,6 +352,54 @@ void Duke3DPlayerController::HandleInput(const BuildInputEvent &event) noexcept
     }
 }
 
+void Duke3DPlayerController::UpdateActionTimers(double deltaSeconds) noexcept
+{
+    if (!std::isfinite(deltaSeconds) || deltaSeconds <= 0.0) return;
+    actionTicAccumulator_ += std::min(deltaSeconds, 0.1) * 26.0;
+    while (actionTicAccumulator_ + 1.0e-9 >= 1.0)
+    {
+        actionTicAccumulator_ -= 1.0;
+        if (tipTicsRemaining_ > 0)
+            --tipTicsRemaining_;
+        if (quickKickTicsRemaining_ > 0)
+        {
+            --quickKickTicsRemaining_;
+            if (quickKickTicsRemaining_ == 8)
+                quickKickFireRequested_ = true;
+        }
+        if (kneeTics_ > 0)
+        {
+            const BuildSprite *target = kneeTargetSprite_ >= 0 && imports_ && imports_->sprites
+                ? imports_->sprites->Get(static_cast<std::size_t>(kneeTargetSprite_))
+                : nullptr;
+            if (target && imports_->world && imports_->geometry)
+            {
+                const std::int32_t targetAngle = imports_->geometry->GetAngle(
+                    static_cast<std::int32_t>(target->position.x - imports_->world->camera.position.x),
+                    static_cast<std::int32_t>(target->position.y - imports_->world->camera.position.y));
+                std::int32_t angleDelta = (targetAngle - imports_->world->camera.angle) & 2047;
+                if (angleDelta > 1023) angleDelta -= 2048;
+                imports_->world->camera.angle =
+                    (imports_->world->camera.angle + angleDelta / 4) & 2047;
+            }
+            ++kneeTics_;
+            if (kneeTics_ > 15)
+            {
+                pendingPstompTarget_ = kneeTargetSprite_;
+                kneeTargetSprite_ = -1;
+                kneeTics_ = 0;
+            }
+        }
+        if (endGameTicsRemaining_ > 0)
+        {
+            --endGameTicsRemaining_;
+            if (endGameTicsRemaining_ == 0)
+                endGameRequested_ = true;
+        }
+    }
+    quickKickRemaining_ = static_cast<double>(quickKickTicsRemaining_) / 26.0;
+}
+
 void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
 {
     if (!imports_ || !imports_->world || !imports_->geometry) return;
@@ -385,49 +435,7 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
 
     state_.UpdateTimedEffects(step, false);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
-    actionTicAccumulator_ += step * 26.0;
-    while (actionTicAccumulator_ + 1.0e-9 >= 1.0)
-    {
-        actionTicAccumulator_ -= 1.0;
-        if (tipTicsRemaining_ > 0)
-            --tipTicsRemaining_;
-        if (quickKickTicsRemaining_ > 0)
-        {
-            --quickKickTicsRemaining_;
-            if (quickKickTicsRemaining_ == 8)
-                quickKickFireRequested_ = true;
-        }
-        if (kneeTics_ > 0)
-        {
-            const BuildSprite *target = kneeTargetSprite_ >= 0 && imports_->sprites
-                ? imports_->sprites->Get(static_cast<std::size_t>(kneeTargetSprite_))
-                : nullptr;
-            if (target)
-            {
-                const std::int32_t targetAngle = imports_->geometry->GetAngle(
-                    static_cast<std::int32_t>(target->position.x - imports_->world->camera.position.x),
-                    static_cast<std::int32_t>(target->position.y - imports_->world->camera.position.y));
-                std::int32_t angleDelta = (targetAngle - imports_->world->camera.angle) & 2047;
-                if (angleDelta > 1023) angleDelta -= 2048;
-                imports_->world->camera.angle =
-                    (imports_->world->camera.angle + angleDelta / 4) & 2047;
-            }
-            ++kneeTics_;
-            if (kneeTics_ > 15)
-            {
-                pendingPstompTarget_ = kneeTargetSprite_;
-                kneeTargetSprite_ = -1;
-                kneeTics_ = 0;
-            }
-        }
-        if (endGameTicsRemaining_ > 0)
-        {
-            --endGameTicsRemaining_;
-            if (endGameTicsRemaining_ == 0)
-                endGameRequested_ = true;
-        }
-    }
-    quickKickRemaining_ = static_cast<double>(quickKickTicsRemaining_) / 26.0;
+    UpdateActionTimers(step);
     UpdateLook(step);
 
     movementTicAccumulator_ += step;
@@ -536,6 +544,7 @@ void Duke3DPlayerController::ApplyDmoInput(const BuildDmoInput &input,
 
     state_.UpdateTimedEffects(step);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
+    UpdateActionTimers(step);
     UpdateVerticalMovement(step);
     UpdatePlayerSprite();
     imports_->view->SetCamera(camera);
@@ -581,6 +590,7 @@ void Duke3DPlayerController::ApplyLegacyDmoTic(const BuildDmoInput &input)
     AdvancePaletteFlash(PlayerPhysicsTicSeconds);
     state_.UpdateTimedEffects(PlayerPhysicsTicSeconds);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - PlayerPhysicsTicSeconds);
+    UpdateActionTimers(PlayerPhysicsTicSeconds);
     UpdateVerticalMovement(PlayerPhysicsTicSeconds);
     if (state_.GetHealth() > 0 && !IsHorizontalMovementSuppressed())
         ApplyHorizontalThrust(input.forward, input.sideways);
