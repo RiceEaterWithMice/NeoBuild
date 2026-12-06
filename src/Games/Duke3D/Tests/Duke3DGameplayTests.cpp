@@ -1694,6 +1694,7 @@ static void TestPlutoRuntime()
                         "gamevar TEST_SEQ1 0 2\n"
                         "gamevar TEST_SEQ2 0 2\n"
                         "gamevar TEST_FALL_DONE 0 2\n"
+                        "gamevar TEST_EFFECTS_START 0 0\n"
                         "gamearray TEST_ARRAY 4 2\n"
                         "gamearray TEST_COPY 4 2\n"
                         "state TEST_STATE\n"
@@ -1745,6 +1746,19 @@ static void TestPlutoRuntime()
                         "        strength 29\n"
                         "    else\n"
                         "        strength 13\n"
+                        "ends\n"
+                        "state TEST_EFFECTS\n"
+                        "    ifvare TEST_EFFECTS_START 1\n"
+                        "        set TEST_EFFECTS_START 2\n"
+                        "        debris SCRAP1 2\n"
+                        "        debris TEST_DEBRIS 2\n"
+                        "        guts TEST_GUTS 2\n"
+                        "        money 2\n"
+                        "        mail 2\n"
+                        "        paper 2\n"
+                        "        lotsofglass 2\n"
+                        "    else\n"
+                        "        nullop\n"
                         "ends\n"
                         "state TEST_FALL\n"
                         "    ifvare TEST_START_FALL 1\n"
@@ -1891,11 +1905,23 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 113 50\n"
                         "    state TEST_HOLODUKE\n"
+                        "enda\n"
+                        "actor 114 50\n"
+                        "    state TEST_EFFECTS\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
                 toBytes("define TEST_TILE 100\ndefine TEST_HEALTH 25\n"
-                        "define RESPAWN 200\ndefine TRANSPORTERSTAR 201\n")),
+                        "define RESPAWN 200\ndefine TRANSPORTERSTAR 201\n"
+                        "define BLIMP 114\ndefine SCRAP1 300\n"
+                        "define TEST_DEBRIS 310\ndefine TEST_GUTS 320\n"
+                        "define JIBS2 321\ndefine MONEY 330\ndefine MAIL 331\n"
+                        "define PAPER 332\ndefine GLASSPIECES 340\n"
+                        "define RPGSPRITE 350\ndefine CHAINGUNSPRITE 351\n"
+                        "define DEVISTATORAMMO 352\ndefine RPGAMMO 353\n"
+                        "define JETPACK 354\ndefine SHIELD 355\ndefine FIRSTAID 356\n"
+                        "define STEROIDS 357\ndefine FREEZESPRITE 358\n"
+                        "define FREEZEAMMO 359\ndefine COMMANDER 115\n")),
             "test DEFS.CON is written");
     Require(fileSystem->WriteFile("USER.CON",
                 toBytes("definequote 0 TEST QUOTE\ndefinesound TEST_SOUND TEST.VOC 0 0 3 0 0\n")),
@@ -1943,6 +1969,17 @@ static void TestPlutoRuntime()
     actorSprite.yRepeat = 32;
     const std::int32_t actorIndex = imports.sprites->Create(actorSprite);
     Require(actorIndex >= 0, "test CON actor sprite is created");
+
+    BuildSprite effectsActor;
+    effectsActor.position = { 3500.0, 1200.0, 8192.0 };
+    effectsActor.sector = 0;
+    effectsActor.status = 1;
+    effectsActor.texture = 114;
+    effectsActor.extra = 40;
+    effectsActor.xRepeat = 16;
+    effectsActor.yRepeat = 32;
+    const std::int32_t effectsActorIndex = imports.sprites->Create(effectsActor);
+    Require(effectsActorIndex >= 0, "CON effect source actor is created");
 
     BuildSprite fallingConActor;
     fallingConActor.position = { 3400.0, 3400.0, 4096.0 };
@@ -2198,6 +2235,37 @@ static void TestPlutoRuntime()
     Require(actors.GetHealth(static_cast<std::size_t>(holoInventoryActorIndex)) == 29 &&
                 player.GetState().GetHoloDukeAmount() == 52,
             "addinventory and ifpinventory use the exact HoloDuke timer value and strict less-than threshold");
+    const std::size_t spritesBeforeEffects = world.sprites.size();
+    Require(runtime.RestoreVariables({ { "TEST_EFFECTS_START", 1 } }),
+            "test enables original CON effect commands");
+    runtime.FixedUpdate(1.0 / 26.0);
+    const auto countEffects = [&world, spritesBeforeEffects](
+        std::int32_t tile, std::int16_t status)
+    {
+        return static_cast<std::size_t>(std::count_if(
+            world.sprites.begin() + static_cast<std::ptrdiff_t>(spritesBeforeEffects),
+            world.sprites.end(),
+            [tile, status](const BuildSprite &candidate)
+            {
+                return candidate.texture == tile && candidate.status == status;
+            }));
+    };
+    Require(countEffects(300, 5) == 2 && countEffects(310, 5) == 2,
+            "CON debris creates status-five fragments and honors the blimp scrap tile rule");
+    Require(countEffects(320, 5) == 2 && countEffects(330, 5) == 2 &&
+                countEffects(331, 5) == 2 && countEffects(332, 5) == 2 &&
+                countEffects(340, 5) == 2,
+            "CON guts, money, mail, paper and glass commands create status-five sprites");
+    bool foundBlimpWeaponMapping = false;
+    for (std::size_t index = spritesBeforeEffects; index < world.sprites.size(); ++index)
+    {
+        const BuildSprite &candidate = world.sprites[index];
+        if (candidate.status == 5 && candidate.texture == 300 &&
+            (candidate.yVelocity == 350 || candidate.yVelocity == 351))
+            foundBlimpWeaponMapping = true;
+    }
+    Require(foundBlimpWeaponMapping,
+            "blimp scrap stores the matching original weapon/ammo sprite tile in yvel");
     Require(player.GetState().GetSteroidsRemaining() == 2.0,
             "addinventory stores steroids as the original timer duration for ifpinventory");
     Require(std::abs(player.GetPaletteFlashAlpha() - (154.0f / 256.0f)) < 0.001f &&
