@@ -2,6 +2,7 @@
 
 #include <SDK/BuildGame.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <random>
@@ -9,6 +10,7 @@
 #include <string>
 
 struct lua_State;
+struct BuildSprite;
 class Duke3DPlayerController;
 class Duke3DWorldInteraction;
 class Duke3DActorSystem;

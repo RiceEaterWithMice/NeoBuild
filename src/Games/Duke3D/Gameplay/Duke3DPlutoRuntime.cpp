@@ -1323,7 +1323,7 @@ bool Duke3DPlutoRuntime::CanShootTarget(
         ? player_->GetPreviousPosition() : world.camera.position;
     const auto toBuildInteger = [](double value)
     {
-        return static_cast<std::int64_t>(std::llround(value));
+        return static_cast<std::int64_t>(value);
     };
     const auto absolute = [](std::int64_t value)
     {
