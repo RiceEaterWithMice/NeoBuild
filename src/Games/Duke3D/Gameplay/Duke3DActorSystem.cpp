@@ -532,7 +532,10 @@ void Duke3DActorSystem::AddKillCount(std::int32_t amount) noexcept
 
 std::int32_t Duke3DActorSystem::AddTransientEffect(const BuildSprite &source)
 {
-    if (!imports_ || !imports_->sprites || source.sector < 0 || source.texture < 0)
+    if (!imports_ || !imports_->sprites || !imports_->world ||
+        source.sector < 0 ||
+        static_cast<std::size_t>(source.sector) >= imports_->world->sectors.size() ||
+        source.texture < 0)
         return -1;
 
     BuildSprite effect = source;
@@ -738,7 +741,8 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
     {
         BuildSprite *sprite = imports_->sprites->Get(effect.actor.spriteIndex);
         if (!sprite || sprite->xRepeat == 0 || sprite->yRepeat == 0 ||
-            sprite->sector < 0)
+            sprite->sector < 0 ||
+            static_cast<std::size_t>(sprite->sector) >= imports_->world->sectors.size())
         {
             effect.actor.alive = false;
             continue;
@@ -949,7 +953,9 @@ const Duke3DActorSystem::Actor *Duke3DActorSystem::FindActor(
 void Duke3DActorSystem::UpdateVerticalMovement(Actor &actor, BuildSprite &sprite,
                                                     double deltaSeconds) noexcept
 {
-    if (!imports_ || !imports_->geometry || !imports_->world || sprite.sector < 0)
+    if (!imports_ || !imports_->geometry || !imports_->world ||
+        sprite.sector < 0 ||
+        static_cast<std::size_t>(sprite.sector) >= imports_->world->sectors.size())
         return;
 
     actor.verticalTicAccumulator += deltaSeconds;
