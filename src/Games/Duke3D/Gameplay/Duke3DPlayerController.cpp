@@ -386,6 +386,19 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
         }
         if (kneeTics_ > 0)
         {
+            const BuildSprite *target = kneeTargetSprite_ >= 0 && imports_->sprites
+                ? imports_->sprites->Get(static_cast<std::size_t>(kneeTargetSprite_))
+                : nullptr;
+            if (target)
+            {
+                const std::int32_t targetAngle = imports_->geometry->GetAngle(
+                    static_cast<std::int32_t>(target->position.x - imports_->world->camera.position.x),
+                    static_cast<std::int32_t>(target->position.y - imports_->world->camera.position.y));
+                std::int32_t angleDelta = (targetAngle - imports_->world->camera.angle) & 2047;
+                if (angleDelta > 1023) angleDelta -= 2048;
+                imports_->world->camera.angle =
+                    (imports_->world->camera.angle + angleDelta / 4) & 2047;
+            }
             ++kneeTics_;
             if (kneeTics_ > 15)
             {
