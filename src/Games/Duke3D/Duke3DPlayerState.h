@@ -113,6 +113,7 @@ public:
         ammunition_.fill(0);
         ammunition_[static_cast<std::size_t>(Duke3DAmmo::Bullets)] = 48;
         inventory_.fill(0);
+        maximumAmmunition_.fill(999);
         keycards_.fill(false);
     }
 
@@ -157,6 +158,20 @@ public:
     {
         const std::size_t index = static_cast<std::size_t>(type);
         return index < ammunition_.size() ? ammunition_[index] : 0;
+    }
+
+    std::int32_t GetMaximumAmmo(Duke3DAmmo type) const noexcept
+    {
+        const std::size_t index = static_cast<std::size_t>(type);
+        return index < maximumAmmunition_.size() ? maximumAmmunition_[index] : 0;
+    }
+
+    void SetMaximumAmmo(Duke3DAmmo type, std::int32_t amount) noexcept
+    {
+        const std::size_t index = static_cast<std::size_t>(type);
+        if (index >= maximumAmmunition_.size()) return;
+        maximumAmmunition_[index] = Clamp(amount, 0, 999);
+        ammunition_[index] = std::min(ammunition_[index], maximumAmmunition_[index]);
     }
 
     bool OwnsWeapon(Duke3DWeapon weapon) const noexcept
@@ -209,10 +224,14 @@ public:
     {
         const std::int32_t maximumHealth = maximumHealth_;
         const std::int32_t maximumArmor = maximumArmor_;
+        const AmmoArray maximumAmmunition = maximumAmmunition_;
         *this = Duke3DPlayerState{};
         maximumHealth_ = maximumHealth;
         maximumArmor_ = maximumArmor;
+        maximumAmmunition_ = maximumAmmunition;
         health_ = maximumHealth_;
+        for (std::size_t index = 0; index < ammunition_.size(); ++index)
+            ammunition_[index] = std::min(ammunition_[index], maximumAmmunition_[index]);
     }
     bool UseLife() noexcept
     {
@@ -327,7 +346,8 @@ public:
         const std::size_t index = static_cast<std::size_t>(type);
         if (amount <= 0 || index >= ammunition_.size()) return;
         ammunition_[index] = static_cast<std::int32_t>(std::min<std::int64_t>(
-            999, static_cast<std::int64_t>(ammunition_[index]) + amount));
+            maximumAmmunition_[index],
+            static_cast<std::int64_t>(ammunition_[index]) + amount));
     }
 
     bool SpendAmmo(Duke3DAmmo type, std::int32_t amount) noexcept
@@ -524,6 +544,8 @@ public:
         armor_ = data.armor;
         currentWeapon_ = data.currentWeapon;
         ammunition_ = data.ammunition;
+        for (std::size_t index = 0; index < ammunition_.size(); ++index)
+            ammunition_[index] = std::min(ammunition_[index], maximumAmmunition_[index]);
         ownedWeapons_ = data.ownedWeapons;
         inventory_ = data.inventory;
         keycards_ = data.keycards;
@@ -569,6 +591,7 @@ private:
     std::int32_t maximumArmor_ = MaximumArmor;
     Duke3DWeapon currentWeapon_ = Duke3DWeapon::Pistol;
     AmmoArray ammunition_{};
+    AmmoArray maximumAmmunition_{};
     WeaponArray ownedWeapons_{};
     InventoryArray inventory_{};
     KeycardArray keycards_{};

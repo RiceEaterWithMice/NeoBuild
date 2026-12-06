@@ -2082,7 +2082,7 @@ static void TestPlutoRuntime()
     Require(fileSystem->WriteFile("GAME.CON",
                 toBytes("include defs.con\n"
                         "include user.con\n"
-                        "gamestartup 1 2 150 50 0 0 0 320 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+                        "gamestartup 1 2 150 50 0 0 0 320 0 0 0 0 0 0 0 64 50 120 30 25 20 30 5 40 50 0 0 0 0 0\n"
                         "gamevar TEST_GLOBAL 0 0\n"
                         "gamevar TEST_START_FALL 0 0\n"
                         "gamevar TEST_ACTOR 0 2\n"
@@ -2880,6 +2880,19 @@ static void TestPlutoRuntime()
     Require(player.GetState().GetMaximumHealth() == 150 &&
                 player.GetState().GetMaximumArmor() == 50,
             "gamestartup applies the original maximum player health and armor values");
+    Require(player.GetState().GetMaximumAmmo(Duke3DAmmo::Bullets) == 120 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::Shells) == 50 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::Rockets) == 30 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::PipeBombs) == 25 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::ShrinkerCells) == 20 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::DevastatorRounds) == 30 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::TripMines) == 5 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::FreezerCells) == 40 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::ExpanderCells) == 50,
+            "gamestartup applies Atomic's per-weapon ammunition capacities");
+    player.GetMutableState().AddAmmo(Duke3DAmmo::Shells, 999);
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Shells) == 50,
+            "weapon and CON ammo grants respect their Atomic maximum");
     player.GetMutableState().SetArmor(45);
     player.GetMutableState().AddArmor(20);
     Require(player.GetState().GetArmor() == 50,
@@ -2889,8 +2902,10 @@ static void TestPlutoRuntime()
             "Atomic MAXPLAYERHEALTH caps CON and pickup health awards");
     player.GetMutableState().StartNewGame();
     Require(player.GetState().GetHealth() == 150 &&
-                player.GetState().GetMaximumArmor() == 50,
-            "starting a new game retains the active CON startup health and armor limits");
+                player.GetState().GetMaximumArmor() == 50 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::Shells) == 50 &&
+                player.GetState().GetAmmo(Duke3DAmmo::Shells) == 0,
+            "starting a new game retains the CON startup limits and resets ammo");
     Duke3DPlayerState respawnLimits;
     respawnLimits.SetMaximumHealth(150);
     respawnLimits.SetMaximumArmor(50);

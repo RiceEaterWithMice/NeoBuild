@@ -2765,6 +2765,26 @@ bool Duke3DPlutoRuntime::BindGameplaySystems(
                 player_->GetMutableState().SetMaximumArmor(maximumArmor);
             }
 
+            if (player_)
+            {
+                Duke3DPlayerState &playerState = player_->GetMutableState();
+                const auto maximumAmmo = [](lua_State *state, std::size_t index)
+                {
+                    return static_cast<std::int32_t>(std::clamp(
+                        LuaArrayNumber(state, -1, index, 999.0), 0.0, 999.0));
+                };
+                playerState.SetMaximumAmmo(Duke3DAmmo::Bullets,
+                    std::max(maximumAmmo(state_, 15), maximumAmmo(state_, 17)));
+                playerState.SetMaximumAmmo(Duke3DAmmo::Shells, maximumAmmo(state_, 16));
+                playerState.SetMaximumAmmo(Duke3DAmmo::Rockets, maximumAmmo(state_, 18));
+                playerState.SetMaximumAmmo(Duke3DAmmo::PipeBombs, maximumAmmo(state_, 19));
+                playerState.SetMaximumAmmo(Duke3DAmmo::ShrinkerCells, maximumAmmo(state_, 20));
+                playerState.SetMaximumAmmo(Duke3DAmmo::DevastatorRounds, maximumAmmo(state_, 21));
+                playerState.SetMaximumAmmo(Duke3DAmmo::TripMines, maximumAmmo(state_, 22));
+                playerState.SetMaximumAmmo(Duke3DAmmo::FreezerCells, maximumAmmo(state_, 23));
+                playerState.SetMaximumAmmo(Duke3DAmmo::ExpanderCells, maximumAmmo(state_, 24));
+            }
+
             const std::int32_t gravity = static_cast<std::int32_t>(std::clamp(
                 LuaArrayNumber(state_, -1, 7, 176.0), 0.0, 32767.0));
             actors.SetGravityConstant(gravity);
