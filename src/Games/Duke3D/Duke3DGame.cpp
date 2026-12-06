@@ -1991,6 +1991,13 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
         actors_.ApplyPstompHit(static_cast<std::size_t>(pstompTarget),
             static_cast<std::size_t>(std::max(0, player_.GetPlayerSpriteIndex())),
             pluto_.GetDefineValue("JIBS6"), pluto_.GetDefineValue("BLOODPOOL"));
+    if (player_.ConsumeEndGameRequest())
+    {
+        episode_.EndGame();
+        sounds_.StopAllSounds();
+        sounds_.PauseMusic();
+        return;
+    }
 
     if (dmo_->GetMode() == BuildDemoSystem::Mode::Recording)
     {
