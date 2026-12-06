@@ -1869,30 +1869,34 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
         if (sounds_)
         {
             const std::int32_t sound = static_cast<std::int32_t>(number(0, -1));
-            lua_getfield(state, context, "data");
-            const double previousSound = lua_istable(state, -1)
-                ? LuaFieldNumber(state, -1, "last_sound", -1.0) : -1.0;
-            lua_pop(state, 1);
-            if (command != "soundonce" || previousSound != sound)
+            if (sound >= 0 &&
+                (command != "soundonce" || !sounds_->HasActiveNumberedSound(sound)))
             {
-                if (command == "globalsound" && imports_->world)
+                if (command == "globalsound")
                 {
-                    const BuildCamera &camera = imports_->world->camera;
-                    sounds_->PlayNumberedAt(sound, camera.position, camera.sector);
+                    const std::int32_t playerSpriteIndex = player_
+                        ? player_->GetPlayerSpriteIndex() : -1;
+                    const BuildSprite *playerSprite =
+                        playerSpriteIndex >= 0 && imports_->sprites
+                            ? imports_->sprites->Get(
+                                static_cast<std::size_t>(playerSpriteIndex))
+                            : nullptr;
+                    if (playerSprite)
+                    {
+                        sounds_->PlayNumberedAt(sound, playerSprite->position,
+                            playerSprite->sector, {}, false, playerSpriteIndex);
+                    }
                 } else
                 {
                     sounds_->PlayNumberedAt(sound, sprite->position, sprite->sector,
                         {}, false, static_cast<std::int32_t>(spriteIndex));
                 }
-                SetLuaNumber(state, context, "last_sound", sound);
-                setDataNumber("last_sound", sound);
             }
         }
     } else if (command == "stopsound")
     {
-        if (sounds_) sounds_->StopNumberedFromOwner(
-            static_cast<std::int32_t>(number(0, -1)),
-            static_cast<std::int32_t>(spriteIndex));
+        if (sounds_)
+            sounds_->StopNumbered(static_cast<std::int32_t>(number(0, -1)));
     } else if (command == "cstat")
     {
         sprite->flags = static_cast<std::uint16_t>(std::clamp(number(0), 0.0, 65535.0));

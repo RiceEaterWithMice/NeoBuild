@@ -1892,6 +1892,8 @@ static void TestTaggedWorldInteraction()
 }
 
 
+static std::vector<std::uint8_t> MakeSoundTestWav();
+
 static void TestPlutoRuntime()
 {
     BuildEngine engine;
@@ -1911,10 +1913,12 @@ static void TestPlutoRuntime()
         std::vector<std::uint8_t> data;
         bool existed = false;
     };
-    std::array<FileBackup, 7> backups = {{
+    std::array<FileBackup, 9> backups = {{
         { "GAME.CON", {}, false },
         { "DEFS.CON", {}, false },
         { "USER.CON", {}, false },
+        { "DUKE3D.SOUNDS", {}, false },
+        { "TEST.WAV", {}, false },
         { "Scripts/CON/manifest.pluto", {}, false },
         { "Scripts/CON/GAME.pluto", {}, false },
         { "Scripts/CON/defs.pluto", {}, false },
@@ -1930,6 +1934,18 @@ static void TestPlutoRuntime()
     {
         return std::vector<std::uint8_t>(source.begin(), source.end());
     };
+
+    std::ostringstream soundManifest;
+    static constexpr const char *RequiredSoundAliases[] = {
+        "enemy_death", "enemy_pain", "player_pain", "kick_fire", "pistol_fire",
+        "shotgun_fire", "chaingun_fire", "rpg_fire", "pipebomb_throw",
+        "bullet_impact", "explosion"
+    };
+    for (const char *alias : RequiredSoundAliases)
+        soundManifest << alias << " TEST.WAV\n";
+    Require(fileSystem->WriteFile("DUKE3D.SOUNDS", toBytes(soundManifest.str())) &&
+                fileSystem->WriteFile("TEST.WAV", MakeSoundTestWav()),
+            "test numbered sound manifest and wave file are written");
     Require(fileSystem->WriteFile("GAME.CON",
                 toBytes("include defs.con\n"
                         "include user.con\n"
@@ -1944,6 +1960,7 @@ static void TestPlutoRuntime()
                         "gamevar TEST_SEQ2 0 2\n"
                         "gamevar TEST_FALL_DONE 0 2\n"
                         "gamevar TEST_EFFECTS_START 0 0\n"
+                        "gamevar TEST_SOUND_MODE 0 0\n"
                         "gamearray TEST_ARRAY 4 2\n"
                         "gamearray TEST_COPY 4 2\n"
                         "state TEST_STATE\n"
@@ -2020,6 +2037,22 @@ static void TestPlutoRuntime()
                         "        strength 29\n"
                         "    else\n"
                         "        strength 13\n"
+                        "ends\n"
+                        "state TEST_SOUND_ONCE\n"
+                        "    ifvare TEST_SOUND_MODE 1\n"
+                        "        soundonce 42\n"
+                        "ends\n"
+                        "state TEST_SOUND_SOURCE\n"
+                        "    ifvare TEST_SOUND_MODE 2\n"
+                        "        sound 42\n"
+                        "ends\n"
+                        "state TEST_SOUND_STOP\n"
+                        "    ifvare TEST_SOUND_MODE 3\n"
+                        "        stopsound 42\n"
+                        "ends\n"
+                        "state TEST_GLOBAL_SOUND\n"
+                        "    ifvare TEST_SOUND_MODE 4\n"
+                        "        globalsound 42\n"
                         "ends\n"
                         "state TEST_IFP_ENDGAME\n"
                         "    ifp 16384\n"
@@ -2247,6 +2280,21 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 127 50\n"
                         "    state TEST_IFP_CROUCH\n"
+                        "enda\n"
+                        "actor 128 50\n"
+                        "    state TEST_SOUND_ONCE\n"
+                        "enda\n"
+                        "actor 129 50\n"
+                        "    state TEST_SOUND_ONCE\n"
+                        "enda\n"
+                        "actor 130 50\n"
+                        "    state TEST_SOUND_SOURCE\n"
+                        "enda\n"
+                        "actor 131 50\n"
+                        "    state TEST_SOUND_STOP\n"
+                        "enda\n"
+                        "actor 132 50\n"
+                        "    state TEST_GLOBAL_SOUND\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2264,10 +2312,10 @@ static void TestPlutoRuntime()
                         "define DEVISTATORAMMO 352\ndefine RPGAMMO 353\n"
                         "define JETPACK 354\ndefine SHIELD 355\ndefine FIRSTAID 356\n"
                         "define STEROIDS 357\ndefine FREEZESPRITE 358\n"
-                        "define FREEZEAMMO 359\ndefine COMMANDER 115\n")),
+                        "define FREEZEAMMO 359\ndefine COMMANDER 115\ndefine TEST_SOUND 42\n")),
             "test DEFS.CON is written");
     Require(fileSystem->WriteFile("USER.CON",
-                toBytes("definequote 0 TEST QUOTE\ndefinesound TEST_SOUND TEST.VOC 0 0 3 0 0\n")),
+                toBytes("definequote 0 TEST QUOTE\ndefinesound TEST_SOUND TEST.WAV 0 0 3 0 0\n")),
             "test USER.CON is written");
 
     Duke3DPlayerController player;
@@ -2301,6 +2349,11 @@ static void TestPlutoRuntime()
                 fileSystem->ReadFile("Scripts/CON/defs.pluto", generated) &&
                 fileSystem->ReadFile("Scripts/CON/user.pluto", generated),
             "every included CON file receives its own Pluto output");
+
+    Duke3DSoundBank sounds;
+    Require(sounds.Initialize(imports, &error, &runtime),
+            error.empty() ? "sound bank initializes from generated CON definitions" :
+                error.c_str());
 
     runtime.SetMessage("Pluto is running");
     Require(runtime.GetMessage() == "Pluto is running" &&
@@ -2429,6 +2482,16 @@ static void TestPlutoRuntime()
         126, { 3600.0, 3900.0, shooterZ }, 0, 16);
     const std::int32_t crouchConditionActorIndex = createShootTestActor(
         127, { 3600.0, 4050.0, shooterZ }, 0, 16);
+    const std::int32_t soundOnceFirstActorIndex = createShootTestActor(
+        128, { 3000.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t soundOnceSecondActorIndex = createShootTestActor(
+        129, { 3200.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t soundSourceActorIndex = createShootTestActor(
+        130, { 3400.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t soundStopActorIndex = createShootTestActor(
+        131, { 3600.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t globalSoundActorIndex = createShootTestActor(
+        132, { 3800.0, -3000.0, shooterZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
@@ -2440,7 +2503,9 @@ static void TestPlutoRuntime()
                 respawnItemActorIndex >= 0 && hitSpaceActorIndex >= 0 &&
                 ceilingSpaceActorIndex >= 0 && floorSpaceActorIndex >= 0 &&
                 endGamePlayerActorIndex >= 0 && crouchConditionActorIndex >= 0 &&
-                ownerTileActorIndex >= 0 &&
+                soundOnceFirstActorIndex >= 0 && soundOnceSecondActorIndex >= 0 &&
+                soundSourceActorIndex >= 0 && soundStopActorIndex >= 0 &&
+                globalSoundActorIndex >= 0 && ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
             "test sprites for Atomic target hitscan are created");
@@ -2574,7 +2639,7 @@ static void TestPlutoRuntime()
 
     Duke3DActorSystem actors;
     Require(actors.Initialize(imports), "actor system initializes for CON actor test");
-    Require(runtime.BindGameplaySystems(actors, nullptr, nullptr, &error),
+    Require(runtime.BindGameplaySystems(actors, nullptr, &sounds, &error),
             "Pluto registers the CON actor with the Duke3D actor system");
     Require(actors.IsActor(static_cast<std::size_t>(actorIndex)),
             "CON actor tile is recognized as an actor");
@@ -2615,6 +2680,52 @@ static void TestPlutoRuntime()
             "ifp end-game condition actor is registered");
     Require(actors.IsActor(static_cast<std::size_t>(crouchConditionActorIndex)),
             "ifp crouch condition actor is registered");
+    Require(actors.IsActor(static_cast<std::size_t>(soundOnceFirstActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(soundOnceSecondActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(soundSourceActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(soundStopActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(globalSoundActorIndex)),
+            "sound command fixture actors are registered");
+
+    const auto setSoundMode = [&runtime](std::int32_t mode)
+    {
+        std::map<std::string, std::int32_t> variables = runtime.GetVariables();
+        variables["TEST_SOUND_MODE"] = mode;
+        return runtime.RestoreVariables(variables);
+    };
+
+    Require(setSoundMode(1), "soundonce test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(soundOnceFirstActorIndex) &&
+                !sounds.HasActiveVoiceForOwner(soundOnceSecondActorIndex) &&
+                sounds.HasActiveNumberedSound(42),
+            "soundonce blocks a second actor while the numbered sound is already active");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(!sounds.HasActiveVoiceForOwner(soundOnceSecondActorIndex),
+            "soundonce stays suppressed while any voice with that number is active");
+    Require(sounds.StopNumbered(42), "the active soundonce voice can be stopped");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(soundOnceFirstActorIndex) &&
+                !sounds.HasActiveVoiceForOwner(soundOnceSecondActorIndex),
+            "soundonce can play again after the previous numbered voice ends");
+    sounds.StopAllSounds();
+
+    Require(setSoundMode(2), "ordinary sound test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(soundSourceActorIndex),
+            "sound attaches the numbered voice to its calling actor");
+    Require(setSoundMode(3), "stopsound test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(!sounds.HasActiveNumberedSound(42),
+            "stopsound stops the latest numbered voice even when another actor owns it");
+    sounds.StopAllSounds();
+
+    Require(setSoundMode(4), "globalsound test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(player.GetPlayerSpriteIndex()),
+            "globalsound attaches its numbered voice to the player sprite");
+    sounds.StopAllSounds();
+    Require(setSoundMode(0), "numbered sound test actors are returned to idle");
 
     player.Damage(10, Duke3DDamageType::Generic);
     runtime.SetMonstersOff(true);
@@ -3010,6 +3121,7 @@ static void TestPlutoRuntime()
                 runtime.GetVariables().at("quest_stage") == 7,
             "integer game variables are stored in the Pluto global table");
 
+    sounds.Shutdown();
     runtime.Shutdown();
 
     Duke3DPlutoRuntime secondRuntime;
@@ -3017,7 +3129,7 @@ static void TestPlutoRuntime()
             "a later launch loads generated Pluto modules without original loose CON files");
     std::string secondCachedUserCon;
     Require(secondRuntime.GetConFileText("USER.CON", secondCachedUserCon) &&
-                secondCachedUserCon.find("definesound TEST_SOUND TEST.VOC") != std::string::npos,
+                secondCachedUserCon.find("definesound TEST_SOUND TEST.WAV") != std::string::npos,
             "the generated CON cache survives a second runtime initialization");
     secondRuntime.Shutdown();
 
