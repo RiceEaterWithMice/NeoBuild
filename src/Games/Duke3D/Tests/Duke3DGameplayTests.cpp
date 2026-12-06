@@ -1671,6 +1671,10 @@ static void TestPlutoRuntime()
                         "    addphealth 5\n"
                         "    addammo 0 10\n"
                         "    addweapon 2 5\n"
+                        "    ifactioncount 1\n"
+                        "        strength 19\n"
+                        "    else\n"
+                        "        strength 4\n"
                         "ends\n"
                         "state TEST_SHOOT\n"
                         "    ifcanshoottarget\n"
@@ -1922,8 +1926,8 @@ static void TestPlutoRuntime()
                 player.GetState().OwnsWeapon(Duke3DWeapon::Shotgun) &&
                 player.GetState().GetAmmo(Duke3DAmmo::Shells) == 5,
             "addammo and addweapon update ammunition and weapon ownership");
-    Require(actors.GetHealth(static_cast<std::size_t>(actorIndex)) == 17,
-            "CON actor executes its named AI, state and conditional commands");
+    Require(actors.GetHealth(static_cast<std::size_t>(actorIndex)) == 19,
+            "Atomic action frames and ifactioncount advance before the actor script runs");
     Require(actors.GetHealth(static_cast<std::size_t>(closeShooterIndex)) == 29,
             "ifcanshoottarget succeeds at the 1024-unit findplayer limit despite a blocker");
     Require(actors.GetHealth(static_cast<std::size_t>(edgeShooterIndex)) == 13,

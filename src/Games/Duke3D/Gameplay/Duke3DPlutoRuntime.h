@@ -58,8 +58,9 @@ private:
     bool CanShootTarget(const BuildSprite &sprite, std::size_t spriteIndex) const noexcept;
     void ExecuteActorScripts(double deltaSeconds);
     void ExecuteActorScriptsTic(double deltaSeconds);
-    void UpdateScriptMovement(lua_State *context, std::size_t spriteIndex,
-                              double deltaSeconds);
+    void UpdateScriptAction(lua_State *state, int context, std::size_t spriteIndex);
+    void UpdateScriptMovement(lua_State *state, int context,
+                              std::size_t spriteIndex, double deltaSeconds);
 
     bool LoadGeneratedFiles(std::string *error);
     bool ExecuteFile(const std::string &path, std::string *error);

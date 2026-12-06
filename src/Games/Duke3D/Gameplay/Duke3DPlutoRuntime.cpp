@@ -847,6 +847,8 @@ void Duke3DPlutoRuntime::ExecuteActorScriptsTic(double deltaSeconds)
             SetLuaNumber(state_, context, "move_flags",
                          LuaFieldNumber(state_, actorData, "move_flags"));
 
+            UpdateScriptAction(state_, context, spriteIndex);
+
             lua_rawgeti(state_, LUA_REGISTRYINDEX, handlerReference);
             lua_pushvalue(state_, context);
             if (lua_pcall(state_, 1, 0, 0) != LUA_OK)
@@ -895,6 +897,71 @@ void Duke3DPlutoRuntime::ExecuteActorScriptsTic(double deltaSeconds)
         luaL_unref(state_, LUA_REGISTRYINDEX, handlerReference);
         lua_settop(state_, base);
     }
+}
+
+void Duke3DPlutoRuntime::UpdateScriptAction(lua_State *state, int context,
+                                                std::size_t spriteIndex)
+{
+    if (!state || !imports_ || !imports_->sprites) return;
+    BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+    if (!sprite) return;
+
+    const int absoluteContext = lua_absindex(state, context);
+    lua_getfield(state, absoluteContext, "data");
+    if (!lua_istable(state, -1))
+    {
+        lua_pop(state, 1);
+        return;
+    }
+    const int data = lua_absindex(state, -1);
+
+    const std::string actionName = LuaFieldText(state, absoluteContext, "action");
+    if (!actionName.empty())
+    {
+        // Atomic advances the action counter by four 120 Hz sub-ticks per game tic.
+        double actionTic = static_cast<double>(sprite->lotag) + 4.0;
+        double frameOffset = LuaFieldNumber(state, data, "action_frame");
+        const int originalTop = lua_gettop(state);
+        lua_getglobal(state, "CON");
+        lua_getfield(state, -1, "actions");
+        lua_getfield(state, -1, actionName.c_str());
+        if (lua_istable(state, -1))
+        {
+            const double startTile = LuaArrayNumber(state, -1, 0);
+            const double frameCount = std::max(1.0, LuaArrayNumber(state, -1, 1, 1.0));
+            const double actionType = LuaArrayNumber(state, -1, 2);
+            const double frameIncrement = LuaArrayNumber(state, -1, 3, 1.0);
+            const double delayTics = std::max(1.0, LuaArrayNumber(state, -1, 4, 1.0));
+            if (actionTic > delayTics)
+            {
+                actionTic = 0.0;
+                frameOffset += frameIncrement;
+                SetLuaNumber(state, data, "action_count",
+                             LuaFieldNumber(state, data, "action_count") + 1.0);
+                if (std::abs(frameOffset) >= std::abs(frameCount * frameIncrement))
+                    frameOffset = 0.0;
+            }
+            double baseTile = LuaFieldNumber(state, data, "action_base_tile", -1.0);
+            if (baseTile < 0.0)
+            {
+                baseTile = sprite->texture;
+                SetLuaNumber(state, data, "action_base_tile", baseTile);
+            }
+            sprite->texture = static_cast<std::int16_t>(std::clamp(
+                baseTile + startTile + frameOffset, 0.0, static_cast<double>(INT16_MAX)));
+            SetLuaNumber(state, data, "action_type", actionType);
+            SetLuaNumber(state, data, "action_delay", delayTics);
+        }
+        sprite->lotag = static_cast<std::int16_t>(std::clamp(
+            actionTic, static_cast<double>(INT16_MIN), static_cast<double>(INT16_MAX)));
+        SetLuaNumber(state, data, "action_tic", actionTic);
+        SetLuaNumber(state, data, "action_frame", frameOffset);
+        SetLuaNumber(state, absoluteContext, "action_count",
+                     LuaFieldNumber(state, data, "action_count"));
+        lua_settop(state, originalTop);
+    }
+
+    lua_pop(state, 1);
 }
 
 void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
@@ -1097,52 +1164,6 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
     };
     sprite->xRepeat = approachRepeat(sprite->xRepeat, targetXRepeat);
     sprite->yRepeat = approachRepeat(sprite->yRepeat, targetYRepeat);
-
-    const std::string actionName = LuaFieldText(state, absoluteContext, "action");
-    if (!actionName.empty())
-    {
-        // Atomic advances the action counter by four 120 Hz sub-ticks per game tic.
-        double actionTic = static_cast<double>(sprite->lotag) + 4.0;
-        double frameOffset = LuaFieldNumber(state, data, "action_frame");
-        const int originalTop = lua_gettop(state);
-        lua_getglobal(state, "CON");
-        lua_getfield(state, -1, "actions");
-        lua_getfield(state, -1, actionName.c_str());
-        if (lua_istable(state, -1))
-        {
-            const double startTile = LuaArrayNumber(state, -1, 0);
-            const double frameCount = std::max(1.0, LuaArrayNumber(state, -1, 1, 1.0));
-            const double actionType = LuaArrayNumber(state, -1, 2);
-            const double frameIncrement = LuaArrayNumber(state, -1, 3, 1.0);
-            const double delayTics = std::max(1.0, LuaArrayNumber(state, -1, 4, 1.0));
-            if (actionTic > delayTics)
-            {
-                actionTic = 0.0;
-                frameOffset += frameIncrement;
-                SetLuaNumber(state, data, "action_count",
-                             LuaFieldNumber(state, data, "action_count") + 1.0);
-                if (std::abs(frameOffset) >= std::abs(frameCount * frameIncrement))
-                    frameOffset = 0.0;
-            }
-            double baseTile = LuaFieldNumber(state, data, "action_base_tile", -1.0);
-            if (baseTile < 0.0)
-            {
-                baseTile = sprite->texture;
-                SetLuaNumber(state, data, "action_base_tile", baseTile);
-            }
-            sprite->texture = static_cast<std::int16_t>(std::clamp(
-                baseTile + startTile + frameOffset, 0.0, static_cast<double>(INT16_MAX)));
-            SetLuaNumber(state, data, "action_type", actionType);
-            SetLuaNumber(state, data, "action_delay", delayTics);
-        }
-        sprite->lotag = static_cast<std::int16_t>(std::clamp(
-            actionTic, static_cast<double>(INT16_MIN), static_cast<double>(INT16_MAX)));
-        SetLuaNumber(state, data, "action_tic", actionTic);
-        SetLuaNumber(state, data, "action_frame", frameOffset);
-        SetLuaNumber(state, absoluteContext, "action_count",
-                     LuaFieldNumber(state, data, "action_count"));
-        lua_settop(state, originalTop);
-    }
 
     lua_pop(state, 1); // persistent data table
     lua_getfield(state, absoluteContext, "sprite");
