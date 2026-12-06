@@ -1522,17 +1522,25 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
         return;
 
     const BuildCamera &camera = imports_->world->camera;
-    const BuildSprite *holoDuke = player.GetHoloDukeSprite();
-    const BuildVector3 targetPosition = holoDuke ? holoDuke->position : camera.position;
-    const std::int32_t targetSector = holoDuke ? holoDuke->sector : camera.sector;
-    const double dx = targetPosition.x - sprite->position.x;
-    const double dy = targetPosition.y - sprite->position.y;
-    const double distance = std::sqrt(dx * dx + dy * dy);
     const BuildVector3 actorEye{
         sprite->position.x,
         sprite->position.y,
         sprite->position.z - 38.0 * 256.0
     };
+    BuildVector3 targetPosition = camera.position;
+    std::int32_t targetSector = camera.sector;
+    const BuildSprite *holoDuke = player.GetHoloDukeSprite();
+    if (holoDuke && holoDuke->sector >= 0 &&
+        imports_->geometry->CanSee(
+            holoDuke->position, holoDuke->sector, actorEye, sprite->sector))
+    {
+        targetPosition = holoDuke->position;
+        targetSector = holoDuke->sector;
+    }
+
+    const double dx = targetPosition.x - sprite->position.x;
+    const double dy = targetPosition.y - sprite->position.y;
+    const double distance = std::sqrt(dx * dx + dy * dy);
     const bool canSeePlayer = imports_->geometry->CanSee(
         actorEye, sprite->sector, targetPosition, targetSector);
 
