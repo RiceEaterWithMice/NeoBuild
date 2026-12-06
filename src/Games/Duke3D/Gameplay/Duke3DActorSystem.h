@@ -4,6 +4,7 @@
 #include "Duke3DSoundBank.h"
 #include <SDK/BuildGame.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <random>
