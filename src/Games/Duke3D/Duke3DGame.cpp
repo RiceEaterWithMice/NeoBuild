@@ -1991,7 +1991,9 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
     if (pstompTarget >= 0)
         actors_.ApplyPstompHit(static_cast<std::size_t>(pstompTarget),
             static_cast<std::size_t>(std::max(0, player_.GetPlayerSpriteIndex())),
-            pluto_.GetDefineValue("JIBS6"), pluto_.GetDefineValue("BLOODPOOL"));
+            pluto_.GetDefineValue("JIBS6"), pluto_.GetDefineValue("BLOODPOOL"),
+            pluto_.GetDefineValue("FECES"), pluto_.GetDefineValue("NUKEBARREL"),
+            pluto_.GetDefineValue("TIRE"));
     if (player_.ConsumeEndGameRequest())
     {
         episode_.EndGame();
