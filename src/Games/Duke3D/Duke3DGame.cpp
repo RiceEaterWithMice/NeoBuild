@@ -937,6 +937,15 @@ bool Duke3DGame::StartGameplaySystems()
     worldSimulation_.SetMapEventSystem(&mapEvents_);
     player_.SetActorSystem(&actors_);
     actors_.SetDifficulty(difficulty_);
+
+    std::string conBindingError;
+    if (!pluto_.BindGameplaySystems(actors_, &weapons_, &sounds_, &conBindingError))
+    {
+        std::cerr << "Duke3D: " << conBindingError << '\n';
+        ShutdownGameplaySystems();
+        return false;
+    }
+
     observedKillCount_ = actors_.GetKillCount();
     observedPickupCount_ = pickups_.GetCollectedCount();
     return true;
@@ -944,6 +953,7 @@ bool Duke3DGame::StartGameplaySystems()
 
 void Duke3DGame::ShutdownGameplaySystems() noexcept
 {
+    pluto_.UnbindGameplaySystems();
     mapEvents_.Shutdown();
     weapons_.Shutdown();
     traversal_.Shutdown();

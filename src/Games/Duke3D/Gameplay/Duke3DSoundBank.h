@@ -342,6 +342,16 @@ public:
         return sounds_.find(name) != sounds_.end();
     }
 
+    bool HasActiveVoiceForOwner(std::int32_t owner) const noexcept
+    {
+        if (!audio_ || owner < 0) return false;
+        return std::any_of(activeVoices_.begin(), activeVoices_.end(),
+            [this, owner](const ActiveVoice &voice)
+            {
+                return voice.owner == owner && audio_->IsActive(voice.handle);
+            });
+    }
+
     BuildVoiceHandle Play(const std::string &name, BuildVoiceParams params = {})
     {
         if (!audio_ || !soundEnabled_) return 0;

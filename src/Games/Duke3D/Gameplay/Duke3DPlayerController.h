@@ -36,6 +36,16 @@ public:
     const Duke3DPlayerState &GetState() const noexcept;
     Duke3DPlayerState &GetMutableState() noexcept;
     bool IsGrounded() const noexcept;
+    BuildVector3 GetHorizontalVelocity() const noexcept;
+    std::int64_t GetVerticalVelocity() const noexcept { return verticalVelocity_; }
+    std::int32_t GetJumpingCounter() const noexcept { return jumpingCounter_; }
+    bool IsRunning() const noexcept
+    {
+        return alwaysRun_ || IsDown(BuildKey::LeftShift) || IsDown(BuildKey::RightShift);
+    }
+    bool IsJumpHeld() const noexcept { return IsDown(BuildKey::Space) || jumpRequested_; }
+    bool IsCrouching() const noexcept;
+    bool IsKicking() const noexcept { return state_.GetCurrentWeapon() == Duke3DWeapon::Kick; }
     std::uint8_t GetHardLandingCounter() const noexcept;
     std::uint8_t GetFallingCounter() const noexcept;
     void Damage(std::int32_t amount, Duke3DDamageType type = Duke3DDamageType::Generic) noexcept;

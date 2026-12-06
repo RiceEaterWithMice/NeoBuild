@@ -4,11 +4,17 @@
 
 - Build the vendored Pluto runtime with CMake and replace the custom
   DUKE3D.SCRIPT event interpreter with the embedded Pluto VM.
-- Import GAME.CON, DEFS.CON and USER.CON once, resolve their include tree,
-  generate one Pluto module per source plus a load-order manifest, and remove
-  loose CON files only after all outputs are written. GRP entries are not
-  modified. The loaded Pluto source cache also supplies legacy sound metadata
-  on later launches. Original CON command execution remains incomplete.
+- Import GAME.CON, DEFS.CON and USER.CON once, resolve nested includes and
+  compile recognized CON declarations, conditional blocks and actor statements
+  into executable Pluto modules. Register actor/useractor tiles with the
+  gameplay actor system and run named state/action/move/AI handlers against
+  live sprites. Bridge the implemented command/condition subset into player,
+  actor, sound and map-interaction services, and preserve script-controlled
+  actor death states in save files. Version the generated manifest so an older
+  token-only cache is rebuilt from original sources instead of being treated
+  as executable. Loose CON sources are still deleted only after a successful
+  generated set; GRP entries remain untouched. Full Atomic 1.5 command,
+  expression, useractor, actor-physics and timing parity remains incomplete.
 
 
 - Stretch title-screen metal panels, How to Order/Help/Credits pages and the

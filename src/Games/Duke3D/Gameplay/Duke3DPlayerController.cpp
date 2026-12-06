@@ -447,6 +447,23 @@ bool Duke3DPlayerController::IsGrounded() const noexcept
     return grounded_;
 }
 
+BuildVector3 Duke3DPlayerController::GetHorizontalVelocity() const noexcept
+{
+    return {
+        static_cast<double>(horizontalVelocityX_) / PlayerVelocityPositionScale,
+        static_cast<double>(horizontalVelocityY_) / PlayerVelocityPositionScale,
+        0.0
+    };
+}
+
+bool Duke3DPlayerController::IsCrouching() const noexcept
+{
+    if (!imports_ || !imports_->sprites || playerSprite_ < 0) return false;
+    const BuildSprite *sprite = imports_->sprites->Get(
+        static_cast<std::size_t>(playerSprite_));
+    return sprite && sprite->xRepeat < 32;
+}
+
 std::uint8_t Duke3DPlayerController::GetHardLandingCounter() const noexcept
 {
     return hardLandingCounter_;

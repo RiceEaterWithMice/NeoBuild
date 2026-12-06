@@ -90,12 +90,21 @@ from the user's original game archive. The Pluto runtime retains tokenized CON s
 uses those generated records to rebuild the legacy sound-number and alias tables
 on later launches, after the original loose CON files have been removed.
 
-The importer currently tokenizes and preserves the source statements in Pluto
-modules and resolves nested includes. This is the import/build foundation,
-not proof that every original CON command already has equivalent gameplay
-behavior. Unimplemented CON command execution must remain visible as a parity
-gap rather than being silently treated as supported. The former
-`DUKE3D.SCRIPT` event language and its custom interpreter are no longer used.
+Generated modules contain executable Pluto code for the CON statements that
+the current compiler recognizes. The runtime registers `actor`/`useractor`
+definitions and named states, actions, moves and AI, then runs actor handlers
+against live map sprites on fixed updates. Conditions and implemented commands
+are bridged to Duke3D's player, actor, sound and map-interaction systems.
+Script-controlled actor health and death-state data are included in saves.
+
+This is a substantial execution slice, not complete original CON compatibility.
+The entire Atomic 1.5 instruction set is not implemented: complex expressions,
+all array/variable forms, every conditional, every command, full useractor
+types, actor physics and the original action/movement timing still need
+source-backed implementation and comparison. Unsupported commands are reported
+instead of silently accepted. Older token-only generated caches are rejected
+and rebuilt from the original CON sources when those sources are still
+available.
 
 ## Save files
 

@@ -68,7 +68,6 @@ placeholder values with values from data you are allowed to use:
 - `DUKE3D.PICKUPS`: health, armor, ammunition, weapons, inventory and keycard pickups.
 - `DUKE3D.INTERACTIONS`: tagged ceiling and floor movement.
 - `DUKE3D.WORLD`: moving walls, transporters and damaging sector hazards.
-- `DUKE3D.SCRIPT`: map events, player rewards, simple conditions and variables.
 - `DUKE3D.WEAPONS`: optional weapon HUD, firing, projectile and impact tile IDs,
   plus an optional firing sound alias.
 - `DUKE3D.OBJECTS`: keycard doors, switches, breakable sprites and explosive barrels.
@@ -79,11 +78,19 @@ placeholder values with values from data you are allowed to use:
 - `Demos/`: input recordings written by the demo console commands.
 
 Original `GAME.CON`, `DEFS.CON` and `USER.CON` files are imported once at
-module startup and converted to generated Pluto modules under `Scripts/CON/`.
-The importer follows `include` directives. It deletes loose CON source files
-only after the complete generated set and manifest have been written. Source
-entries inside a mounted GRP archive are left untouched. See the Duke3D module
-guide for the current CON command-execution parity status.
+module startup. The importer follows nested `include` statements, compiles
+recognized declarations and actor statements into Pluto modules under
+`Scripts/CON/`, then writes a versioned manifest. Loose source files are
+deleted only after all modules and the manifest have been written successfully;
+entries inside the user's mounted GRP archive are never modified.
+
+The Pluto runtime currently supports the main actor declaration forms
+(`actor` and `useractor`), named `state`, `action`, `move` and `ai`
+definitions, conditional blocks, and a growing set of actor/player/gameplay
+commands and tests. Unsupported or edition-specific CON instructions remain
+a compatibility gap and are reported by the runtime; generated Pluto files
+must not be mistaken for full Atomic 1.5 CON compatibility. See the Duke3D
+module guide and `doc/GAME_MODULE_PARITY.md` for the exact status.
 
 `DUKE3D.ACTORS` and `DUKE3D.PICKUPS` can change or add to the built-in
 starting rules for common Duke3D tile numbers. A custom entry for a tile

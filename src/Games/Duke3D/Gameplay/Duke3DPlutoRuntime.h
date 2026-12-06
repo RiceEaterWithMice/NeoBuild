@@ -4,11 +4,16 @@
 
 #include <cstdint>
 #include <map>
+#include <random>
+#include <set>
 #include <string>
 
 struct lua_State;
 class Duke3DPlayerController;
 class Duke3DWorldInteraction;
+class Duke3DActorSystem;
+class Duke3DWeaponSystem;
+class Duke3DSoundBank;
 
 class Duke3DPlutoRuntime final
 {
@@ -24,6 +29,12 @@ public:
     void TriggerActorKilled();
     void TriggerPickupCollected();
     void FixedUpdate(double deltaSeconds);
+    bool BindGameplaySystems(Duke3DActorSystem &actors,
+                             Duke3DWeaponSystem *weapons = nullptr,
+                             Duke3DSoundBank *sounds = nullptr,
+                             std::string *error = nullptr);
+    void UnbindGameplaySystems() noexcept;
+    void ResetMapActors() noexcept;
 
     const std::string &GetMessage() const noexcept;
     std::uint32_t GetMessageSerial() const noexcept { return messageSerial_; }
@@ -35,6 +46,15 @@ public:
 private:
     static int LuaMessage(lua_State *state);
     static int LuaActivate(lua_State *state);
+    static int LuaCommand(lua_State *state);
+    static int LuaCondition(lua_State *state);
+    static int LuaInclude(lua_State *state);
+
+    int ExecuteCommand(lua_State *state);
+    bool EvaluateCondition(lua_State *state);
+    void ExecuteActorScripts(double deltaSeconds);
+    void UpdateScriptMovement(lua_State *context, std::size_t spriteIndex,
+                              double deltaSeconds);
 
     bool LoadGeneratedFiles(std::string *error);
     bool ExecuteFile(const std::string &path, std::string *error);
@@ -44,8 +64,15 @@ private:
     const BuildGameImports *imports_ = nullptr;
     Duke3DPlayerController *player_ = nullptr;
     Duke3DWorldInteraction *interactions_ = nullptr;
+    Duke3DActorSystem *actors_ = nullptr;
+    Duke3DWeaponSystem *weapons_ = nullptr;
+    Duke3DSoundBank *sounds_ = nullptr;
     lua_State *state_ = nullptr;
     mutable std::map<std::string, std::int32_t> variables_;
     std::string message_;
     std::uint32_t messageSerial_ = 0;
+    std::uint32_t unsupportedCommandCount_ = 0;
+    std::mt19937 random_{ 0xD3D3D3u };
+    std::set<std::string> loadedGeneratedFiles_;
+    std::set<std::string> loadingGeneratedFiles_;
 };

@@ -25,6 +25,7 @@
 #include <Core/BuildEngine.h>
 #include <Core/BuildGameInterfaces.h>
 #include <Core/BuildWorld.h>
+#include <Geometry/BuildSpriteSystem.h>
 
 #include <cstdlib>
 #include <cmath>
@@ -1624,7 +1625,24 @@ static void TestPlutoRuntime()
         return std::vector<std::uint8_t>(source.begin(), source.end());
     };
     Require(fileSystem->WriteFile("GAME.CON",
-                toBytes("include defs.con\ninclude user.con\nactor 100\nenda\n")),
+                toBytes("include defs.con\n"
+                        "include user.con\n"
+                        "state TEST_STATE\n"
+                        "    ifdead\n"
+                        "        killit\n"
+                        "    else\n"
+                        "        ifstrength 50\n"
+                        "            strength 17\n"
+                        "        else\n"
+                        "            strength 10\n"
+                        "ends\n"
+                        "action TEST_ACTION 0 4 1 0 0\n"
+                        "move TEST_MOVE 100 0\n"
+                        "ai TEST_AI TEST_ACTION TEST_MOVE\n"
+                        "actor 100 50 TEST_ACTION TEST_MOVE face_player\n"
+                        "    ai TEST_AI\n"
+                        "    state TEST_STATE\n"
+                        "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
                 toBytes("define TEST_TILE 100\ndefine TEST_HEALTH 25\n")),
@@ -1662,6 +1680,40 @@ static void TestPlutoRuntime()
     Require(runtime.GetMessage() == "Pluto is running" &&
                 runtime.GetMessageSerial() == 1,
             "Pluto runtime messages remain available to the HUD");
+
+    BuildSprite actorSprite;
+    actorSprite.position = { 512.0, 512.0, 0.0 };
+    actorSprite.sector = 0;
+    actorSprite.status = 1;
+    actorSprite.texture = 100;
+    actorSprite.xRepeat = 16;
+    actorSprite.yRepeat = 32;
+    const std::int32_t actorIndex = imports.sprites->Create(actorSprite);
+    Require(actorIndex >= 0, "test CON actor sprite is created");
+
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for CON actor test");
+    Require(runtime.BindGameplaySystems(actors, nullptr, nullptr, &error),
+            "Pluto registers the CON actor with the Duke3D actor system");
+    Require(actors.IsActor(static_cast<std::size_t>(actorIndex)),
+            "CON actor tile is recognized as an actor");
+
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(actorIndex)) == 17,
+            "CON actor executes its named AI, state and conditional commands");
+
+    Require(actors.ApplyDamage(static_cast<std::size_t>(actorIndex), 17) &&
+                actors.IsActor(static_cast<std::size_t>(actorIndex)) &&
+                actors.GetHealth(static_cast<std::size_t>(actorIndex)) == 0,
+            "script-controlled actors remain available while their death state runs");
+    const std::vector<Duke3DActorSaveState> actorDeathSave = actors.CaptureSaveState();
+    Require(actors.RestoreSaveState(actorDeathSave),
+            "a zero-health CON death state can be restored from actor save data");
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(!actors.IsActor(static_cast<std::size_t>(actorIndex)) &&
+                actors.GetKillCount() == 1,
+            "the CON ifdead branch runs killit and records exactly one actor kill");
+    actors.Shutdown();
 
     std::string cachedUserCon;
     Require(runtime.GetConFileText("USER.CON", cachedUserCon) &&
