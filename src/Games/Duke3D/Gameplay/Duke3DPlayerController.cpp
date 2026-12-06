@@ -896,6 +896,7 @@ bool Duke3DPlayerController::UpdateHoloDukeSprite(bool advanceTic)
         newHologram.yRepeat = 0;
         newHologram.angle = player->angle;
         newHologram.owner = -1;
+        newHologram.extra = 0;
         newHologram.yVelocity = static_cast<std::int16_t>(std::min<std::int32_t>(
             playerSprite_, INT16_MAX));
         newHologram.hitag = HoloDukeSpriteTag;
@@ -939,7 +940,7 @@ bool Duke3DPlayerController::UpdateHoloDukeSprite(bool advanceTic)
                 hologram->position.z - 4.0 * 256.0
             };
             range = imports_->geometry->GetZRange(
-                rangePosition, hologram->sector, 127.0, 0x00010001u);
+                rangePosition, hologram->sector, 127.0, PlayerClipMask);
             if (std::isfinite(range.floorZ))
             {
                 const double floorLimit = range.floorZ - 4.0 * 256.0;
