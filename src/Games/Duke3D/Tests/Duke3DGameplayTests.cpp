@@ -2236,6 +2236,7 @@ static void TestPlutoRuntime()
                         "define RESPAWN 200\ndefine TRANSPORTERSTAR 201\n"
                         "define BLIMP 114\ndefine SCRAP1 300\n"
                         "define SCRAP6 290\ndefine SCRAP5 316\n"
+                        "define MOONSKY1 500\ndefine BIGORBIT1 501\n"
                         "define TEST_DEBRIS 310\ndefine TEST_GUTS 320\n"
                         "define JIBS2 321\ndefine JIBS6 323\ndefine BLOODPOOL 324\n"
                         "define DUKELEG 325\ndefine DUKETORSO 326\ndefine DUKEGUN 327\n"
@@ -2609,18 +2610,32 @@ static void TestPlutoRuntime()
             "non-inventory tiles use respawn_items independently of respawn_inventory");
     runtime.SetRespawnOptions(false, false, false);
 
+    world.sectors[0].ceilingPalette = 0;
+    world.sectors[0].ceilingTexture = 500;
+    world.sectors[0].floorTexture = 501;
     world.sectors[0].ceilingFlags = 1;
     runtime.FixedUpdate(1.0 / 26.0);
     Require(actors.GetHealth(static_cast<std::size_t>(ceilingSpaceActorIndex)) == 29 &&
                 actors.GetHealth(static_cast<std::size_t>(floorSpaceActorIndex)) == 13,
-            "ifinspace tests the ceiling-space flag only");
+            "ifinspace requires ceiling parallax, zero ceiling palette and an Atomic space sky tile");
+    world.sectors[0].ceilingTexture = 1;
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(ceilingSpaceActorIndex)) == 13,
+            "ifinspace rejects ceiling parallax when the ceiling texture is not a space sky");
+
     world.sectors[0].ceilingFlags = 0;
     world.sectors[0].floorFlags = 1;
+    world.sectors[0].floorTexture = 501;
     runtime.FixedUpdate(1.0 / 26.0);
-    Require(actors.GetHealth(static_cast<std::size_t>(ceilingSpaceActorIndex)) == 13 &&
-                actors.GetHealth(static_cast<std::size_t>(floorSpaceActorIndex)) == 29,
-            "ifinouterspace tests the floor-space flag only");
+    Require(actors.GetHealth(static_cast<std::size_t>(floorSpaceActorIndex)) == 29,
+            "ifinouterspace requires floor parallax and an Atomic space sky tile");
+    world.sectors[0].ceilingPalette = 1;
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(floorSpaceActorIndex)) == 13,
+            "ifinouterspace rejects a space floor when the ceiling palette is nonzero");
+    world.sectors[0].ceilingPalette = 0;
     world.sectors[0].floorFlags = 0;
+    world.sectors[0].floorTexture = 0;
 
     BuildInputEvent useDown;
     useDown.type = BuildInputEventType::KeyDown;
