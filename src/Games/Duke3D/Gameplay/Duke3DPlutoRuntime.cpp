@@ -1439,7 +1439,7 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         case 0:
             return static_cast<std::int32_t>(playerState.GetSteroidsRemaining() * 26.0) != expected;
         case 1:
-            return playerState.GetArmor() != expected;
+            return playerState.GetArmor() != Duke3DPlayerState::MaximumArmor;
         case 2:
             return static_cast<std::int32_t>(playerState.GetScubaRemaining() * 26.0) != expected;
         case 3:

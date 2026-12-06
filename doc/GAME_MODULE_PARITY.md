@@ -76,7 +76,7 @@ SampleBuildGame is a loader/SDK regression module only. It is not a game port.
 ## Work order
 
 1. **Shareware DMO playback:** the engine reader is done (see `ENGINE_PARITY.md`). Connect decoded legacy input to the title attract path, confirm the tic rate and action bits, and compare simulation playback of all three stock demos. Keep parsing distinct from deterministic game-simulation compatibility.
-2. **Original CON execution:** finish parsing and execution of the selected edition's CON instruction set in Pluto, including actor/state/action/move definitions, expressions, control flow and game-service bindings. The current importer preserves tokenized statements but does not yet claim command-level parity.
+2. **Original CON execution:** finish parsing and execution of the selected edition's CON instruction set in Pluto, including actor/state/action/move definitions, expressions, control flow and game-service bindings. The current importer executes a supported subset as Pluto code, but expression/array semantics, unimplemented commands and original-game parity remain open.
 3. **Gameplay coverage:** expand player edge cases, actors/bosses, weapon timing/damage, inventory, map interactions and progression against reproducible original-game traces.
 4. **Presentation and audio:** complete HUD/menu/intro coverage, sound-event auditing and matched visual/audio comparisons. Keep shared renderer fidelity tracked in ENGINE_PARITY.md.
 5. **Save games and multiplayer:** identify original formats and behavior first, then implement only with golden fixtures and end-to-end checks.
