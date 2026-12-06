@@ -1279,6 +1279,21 @@ static void TestActorsWeaponsAndPickups()
     Require(player.GetState().GetAmmo(Duke3DAmmo::Rockets) == 50,
             "RPG launch spends one rocket from the built-in rocket-ammo pickup");
 
+    weapons.ResetTransientState();
+    player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol);
+    player.SetTipTimer(26);
+    const std::int32_t pistolAmmoBeforeTip = player.GetState().GetAmmo(Duke3DAmmo::Bullets);
+    const std::int32_t targetHealthBeforeTip = actors.GetHealth(
+        static_cast<std::size_t>(targetIndex));
+    weapons.HandleInput(fire);
+    weapons.FixedUpdate(0.01);
+    weapons.HandleInput(release);
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == pistolAmmoBeforeTip &&
+                actors.GetHealth(static_cast<std::size_t>(targetIndex)) == targetHealthBeforeTip,
+            "tip blocks weapon fire and does not spend ammo while its animation is active");
+    player.SetTipTimer(0);
+    weapons.ResetTransientState();
+
     weapons.Shutdown();
     pickups.Shutdown();
     actors.Shutdown();
@@ -1795,6 +1810,8 @@ static void TestPlutoRuntime()
                         "        mail 2\n"
                         "        paper 2\n"
                         "        lotsofglass 2\n"
+                        "        tip\n"
+                        "        pstomp\n"
                         "    else\n"
                         "        nullop\n"
                         "ends\n"
@@ -2294,6 +2311,8 @@ static void TestPlutoRuntime()
                 countEffects(331, 5) == 2 && countEffects(332, 5) == 2 &&
                 countEffects(340, 5) == 2,
             "CON guts, money, mail, paper and glass commands create status-five sprites");
+    Require(player.GetTipTimer() == 26 && player.IsQuickKickActive(),
+            "CON tip and pstomp start their original player action timers");
     bool foundBlimpWeaponMapping = false;
     for (std::size_t index = spritesBeforeEffects; index < world.sprites.size(); ++index)
     {
