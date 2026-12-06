@@ -5,6 +5,7 @@
 #include <Core/BuildWorld.h>
 
 #include <algorithm>
+#include <array>
 #include <stdexcept>
 #include <string>
 
