@@ -2840,7 +2840,7 @@ static void TestAtomicDmoFiles()
         (static_cast<std::uint32_t>(bytes[2]) << 16) |
         (static_cast<std::uint32_t>(bytes[3]) << 24);
     Require(ticCount == FrameCount && bytes[4] == BuildDemoSystem::AtomicVersion,
-            "DMO header contains the original 32-bit tic count and version 116");
+            "DMO header contains the original 32-bit tic count and version 117");
     Require(bytes[5] == 0 && bytes[6] == 0 && bytes[7] == 2 &&
                 bytes[10] == 1 && bytes[11] == 0 && bytes[546] == 0,
             "DMO header stores episode, level, skill, single-player count and empty stock board name");
@@ -2860,7 +2860,7 @@ static void TestAtomicDmoFiles()
                     input.forward == (frame % 2 == 0 ? 1200 : -1200) &&
                     input.sideways == static_cast<std::int16_t>(static_cast<int>(frame % 200) - 100) &&
                     input.bits == (1u << static_cast<unsigned int>(frame % 32)),
-                "DMO reader restores the exact 12-byte input record");
+                "DMO reader restores the exact 10-byte input record");
     }
     Require(dmo->GetMode() == BuildDemoSystem::Mode::Idle,
             "DMO playback returns to idle after the last tic");
@@ -2901,7 +2901,7 @@ static void TestAtomicDmoFiles()
     BuildDmoHeader sharewareHeader = header;
     sharewareHeader.version = BuildDemoSystem::SharewareVersion;
     Require(dmo->BeginRecording(sharewareHeader, &error),
-            "shareware version-27 DMO recording starts");
+            "shareware version-28 DMO recording starts");
     BuildDmoInput sharewareInput;
     sharewareInput.forward = 40;
     sharewareInput.bits = 1u << 2;
@@ -2910,10 +2910,14 @@ static void TestAtomicDmoFiles()
     const std::filesystem::path sharewarePath =
         std::filesystem::temp_directory_path() / "duke3d_shareware_v27.DMO";
     Require(dmo->EndRecording(sharewarePath.string(), &error),
-            "shareware version-27 DMO file is written");
+            "shareware version-28 DMO file is written");
     Require(dmo->BeginPlayback(sharewarePath.string(), &error) &&
                 dmo->GetHeader().version == BuildDemoSystem::SharewareVersion,
-            "DMO reader supports the original VOLUMEONE version byte 27");
+            "DMO reader supports the original VOLUMEONE version byte 28");
+    Require(BuildDemoSystem::IsSupportedVersion(BuildDemoSystem::EarlierSharewareVersion) &&
+                BuildDemoSystem::IsSupportedVersion(BuildDemoSystem::EarlierAtomicVersion) &&
+                !BuildDemoSystem::IsSupportedVersion(29),
+            "earlier version bytes 27 and 116 stay readable and others are rejected");
     BuildDmoInput sharewareRead;
     Require(dmo->ConsumeFrame(sharewareRead) && sharewareRead.forward == 40 &&
                 sharewareRead.bits == (1u << 2),
