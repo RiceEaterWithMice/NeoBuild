@@ -2431,6 +2431,8 @@ static void TestPlutoRuntime()
             "CON actor tile is recognized as an actor");
     Require(actors.IsActor(static_cast<std::size_t>(fallingConActorIndex)),
             "CON actor fall fixture is registered before its script starts");
+    Require(!actors.IsFalling(static_cast<std::size_t>(fallingConActorIndex)),
+            "script-controlled actors do not fall until their CON program executes fall");
     Require(actors.IsActor(static_cast<std::size_t>(respawnActorIndex)),
             "the respawn test actor is registered from its CON definition");
     Require(actors.IsActor(static_cast<std::size_t>(ownerTileActorIndex)) &&
