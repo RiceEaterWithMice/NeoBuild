@@ -64,9 +64,11 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
     actors_.clear();
     projectiles_.clear();
     impacts_.clear();
+    transientEffects_.clear();
     definitions_.clear();
     killCount_ = 0;
     difficulty_ = 1;
+    gravityConstant_ = 176;
 
     // These are the standard actor tile numbers, with simple rules so maps
     // can be played without first writing a separate actor list.
@@ -209,6 +211,7 @@ void Duke3DActorSystem::Shutdown() noexcept
     actors_.clear();
     projectiles_.clear();
     impacts_.clear();
+    transientEffects_.clear();
     killCount_ = 0;
 }
 
@@ -297,7 +300,7 @@ bool Duke3DActorSystem::TrackActorSprite(std::size_t spriteIndex)
     actor.maximumHealth = definition->health;
     actor.homePosition = sprite->position;
     actor.patrolOutbound = true;
-    actor.falling = !definition->scriptControlled;
+    actor.falling = !definition->scriptControlled || definition->badGuy;
     if (sprite->extra > 0)
         actor.health = std::min(actor.health, static_cast<std::int32_t>(sprite->extra));
     actors_.push_back(actor);
@@ -527,6 +530,240 @@ void Duke3DActorSystem::AddKillCount(std::int32_t amount) noexcept
         ? maximum : killCount_ + increment;
 }
 
+std::int32_t Duke3DActorSystem::AddTransientEffect(const BuildSprite &source)
+{
+    if (!imports_ || !imports_->sprites || source.sector < 0 || source.texture < 0)
+        return -1;
+
+    BuildSprite effect = source;
+    effect.status = 5;
+    effect.extra = TransientSpriteExtra;
+    const std::int32_t spriteIndex = imports_->sprites->Create(effect);
+    if (spriteIndex < 0) return -1;
+
+    TransientEffect tracked;
+    tracked.actor.spriteIndex = static_cast<std::size_t>(spriteIndex);
+    tracked.actor.health = 1;
+    tracked.actor.maximumHealth = 1;
+    tracked.actor.falling = true;
+    tracked.actor.homePosition = effect.position;
+    transientEffects_.push_back(tracked);
+    return spriteIndex;
+}
+
+std::size_t Duke3DActorSystem::SpawnDebris(std::size_t sourceSprite,
+                                           std::int32_t tile,
+                                           std::int32_t count,
+                                           std::int32_t blimpTile,
+                                           std::int32_t scrapTile)
+{
+    if (!imports_ || !imports_->sprites || tile < 0 || count <= 0)
+        return 0;
+    const BuildSprite *source = imports_->sprites->Get(sourceSprite);
+    if (!source) return 0;
+
+    const std::int32_t amount = std::clamp(count, 0, 512);
+    std::size_t created = 0;
+    for (std::int32_t index = amount - 1; index >= 0; --index)
+    {
+        const bool blimpScrap = source->texture == blimpTile &&
+            tile == scrapTile && blimpTile >= 0 && scrapTile >= 0;
+        const std::int32_t fragmentTile = tile +
+            (blimpScrap ? 0 : static_cast<std::int32_t>(random_() % 3u));
+
+        BuildSprite fragment;
+        fragment.position = {
+            source->position.x + static_cast<double>(random_() & 255u) - 128.0,
+            source->position.y + static_cast<double>(random_() & 255u) - 128.0,
+            source->position.z - 8.0 * 256.0 - static_cast<double>(random_() & 8191u)
+        };
+        fragment.sector = source->sector;
+        fragment.texture = static_cast<std::int16_t>(std::clamp(
+            fragmentTile, 0, static_cast<std::int32_t>(INT16_MAX)));
+        fragment.shade = source->shade;
+        fragment.palette = source->palette;
+        fragment.xRepeat = static_cast<std::uint8_t>(32u + (random_() & 15u));
+        fragment.yRepeat = static_cast<std::uint8_t>(32u + (random_() & 15u));
+        fragment.angle = static_cast<std::int16_t>(random_() & 2047u);
+        fragment.xVelocity = static_cast<std::int16_t>(32u + (random_() & 127u));
+        fragment.zVelocity = static_cast<std::int16_t>(
+            -static_cast<std::int32_t>(random_() & 2047u));
+        fragment.owner = static_cast<std::int16_t>(std::min<std::size_t>(
+            sourceSprite, static_cast<std::size_t>(INT16_MAX)));
+        fragment.yVelocity = blimpScrap ? static_cast<std::int16_t>(index % 14) : -1;
+        if (AddTransientEffect(fragment) >= 0) ++created;
+    }
+    return created;
+}
+
+std::size_t Duke3DActorSystem::SpawnGuts(std::size_t sourceSprite,
+                                         std::int32_t tile,
+                                         std::int32_t count,
+                                         std::size_t playerSprite,
+                                         std::int32_t commanderTile,
+                                         std::int32_t smallGibTile)
+{
+    if (!imports_ || !imports_->sprites || !imports_->geometry ||
+        tile < 0 || count <= 0)
+        return 0;
+    const BuildSprite *source = imports_->sprites->Get(sourceSprite);
+    if (!source || source->sector < 0) return 0;
+
+    const Duke3DActorDefinition *definition = FindDefinition(source->texture);
+    const bool badGuy = definition && definition->badGuy;
+    const std::uint8_t repeat = badGuy && source->xRepeat < 16 ? 8 : 32;
+    const double floorZ = imports_->geometry->GetFloorZ(
+        source->sector, source->position.x, source->position.y);
+    double originZ = std::min(source->position.z - 8.0 * 256.0,
+                              floorZ - 8.0 * 256.0);
+    if (source->texture == commanderTile && commanderTile >= 0)
+        originZ -= 24.0 * 256.0;
+    const std::uint8_t palette = badGuy && source->palette == 6 ? 6 : 0;
+    const std::size_t owner = std::min<std::size_t>(
+        playerSprite, static_cast<std::size_t>(INT16_MAX));
+
+    std::size_t created = 0;
+    const std::int32_t amount = std::clamp(count, 0, 512);
+    for (std::int32_t index = 0; index < amount; ++index)
+    {
+        BuildSprite gib;
+        gib.position = {
+            source->position.x + static_cast<double>(random_() & 255u) - 128.0,
+            source->position.y + static_cast<double>(random_() & 255u) - 128.0,
+            originZ - static_cast<double>(random_() & 8191u)
+        };
+        gib.sector = source->sector;
+        gib.texture = static_cast<std::int16_t>(std::clamp(
+            tile, 0, static_cast<std::int32_t>(INT16_MAX)));
+        gib.shade = -32;
+        gib.palette = palette;
+        gib.xRepeat = repeat;
+        gib.yRepeat = repeat;
+        if (gib.texture == smallGibTile && smallGibTile >= 0)
+        {
+            gib.xRepeat >>= 2;
+            gib.yRepeat >>= 2;
+        }
+        gib.angle = static_cast<std::int16_t>(random_() & 2047u);
+        gib.xVelocity = static_cast<std::int16_t>(48u + (random_() & 31u));
+        gib.zVelocity = static_cast<std::int16_t>(
+            -512 - static_cast<std::int32_t>(random_() & 2047u));
+        gib.owner = static_cast<std::int16_t>(owner);
+        if (AddTransientEffect(gib) >= 0) ++created;
+    }
+    return created;
+}
+
+std::size_t Duke3DActorSystem::SpawnScatter(std::size_t sourceSprite,
+                                            std::int32_t tile,
+                                            std::int32_t count)
+{
+    if (!imports_ || !imports_->sprites || tile < 0 || count <= 0)
+        return 0;
+    const BuildSprite *source = imports_->sprites->Get(sourceSprite);
+    if (!source) return 0;
+
+    std::size_t created = 0;
+    const std::int32_t amount = std::clamp(count, 0, 512);
+    for (std::int32_t index = 0; index < amount; ++index)
+    {
+        BuildSprite item;
+        item.position = {
+            source->position.x,
+            source->position.y,
+            source->position.z - static_cast<double>(random_() % (47u * 256u))
+        };
+        item.sector = source->sector;
+        item.texture = static_cast<std::int16_t>(std::clamp(
+            tile, 0, static_cast<std::int32_t>(INT16_MAX)));
+        item.shade = -32;
+        item.xRepeat = 8;
+        item.yRepeat = 8;
+        item.angle = static_cast<std::int16_t>(random_() & 2047u);
+        item.flags = static_cast<std::uint16_t>(random_() & 12u);
+        item.owner = 0;
+        if (AddTransientEffect(item) >= 0) ++created;
+    }
+    return created;
+}
+
+std::size_t Duke3DActorSystem::SpawnSpriteGlass(std::size_t sourceSprite,
+                                                std::int32_t glassTile,
+                                                std::int32_t count)
+{
+    if (!imports_ || !imports_->sprites || glassTile < 0 || count <= 0)
+        return 0;
+    const BuildSprite *source = imports_->sprites->Get(sourceSprite);
+    if (!source) return 0;
+
+    std::size_t created = 0;
+    const std::int32_t amount = std::clamp(count, 0, 512);
+    for (std::int32_t index = amount; index > 0; --index)
+    {
+        BuildSprite fragment;
+        fragment.position = {
+            source->position.x,
+            source->position.y,
+            source->position.z - static_cast<double>((random_() & 16u) << 8)
+        };
+        fragment.sector = source->sector;
+        fragment.texture = static_cast<std::int16_t>(std::clamp(
+            glassTile + (index % 3), 0, static_cast<std::int32_t>(INT16_MAX)));
+        fragment.shade = static_cast<std::int8_t>(random_() & 15u);
+        fragment.palette = source->palette;
+        fragment.xRepeat = 36;
+        fragment.yRepeat = 36;
+        fragment.angle = static_cast<std::int16_t>(random_() & 2047u);
+        fragment.xVelocity = static_cast<std::int16_t>(32u + (random_() & 63u));
+        fragment.zVelocity = static_cast<std::int16_t>(
+            -512 - static_cast<std::int32_t>(random_() & 2047u));
+        fragment.owner = static_cast<std::int16_t>(std::min<std::size_t>(
+            sourceSprite, static_cast<std::size_t>(INT16_MAX)));
+        if (AddTransientEffect(fragment) >= 0) ++created;
+    }
+    return created;
+}
+
+void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
+{
+    if (!imports_ || !imports_->world || !imports_->sprites || deltaSeconds <= 0.0)
+        return;
+    const double step = std::clamp(deltaSeconds, 0.0, 0.1);
+    const auto &sine = imports_->world->sineTable;
+    for (TransientEffect &effect : transientEffects_)
+    {
+        BuildSprite *sprite = imports_->sprites->Get(effect.actor.spriteIndex);
+        if (!sprite || sprite->xRepeat == 0 || sprite->yRepeat == 0 ||
+            sprite->sector < 0)
+        {
+            effect.actor.alive = false;
+            continue;
+        }
+
+        effect.horizontalTicAccumulator += step;
+        while (effect.horizontalTicAccumulator + 1.0e-9 >= ActorPhysicsTicSeconds)
+        {
+            effect.horizontalTicAccumulator -= ActorPhysicsTicSeconds;
+            const std::int32_t angle = sprite->angle & 2047;
+            const std::int64_t moveX =
+                static_cast<std::int64_t>(sprite->xVelocity) *
+                sine[static_cast<std::size_t>((angle + 512) & 2047)] / 16384;
+            const std::int64_t moveY =
+                static_cast<std::int64_t>(sprite->xVelocity) *
+                sine[static_cast<std::size_t>(angle)] / 16384;
+            sprite->position.x += static_cast<double>(moveX);
+            sprite->position.y += static_cast<double>(moveY);
+        }
+
+        UpdateVerticalMovement(effect.actor, *sprite, step);
+    }
+
+    transientEffects_.erase(std::remove_if(transientEffects_.begin(),
+        transientEffects_.end(),
+        [](const TransientEffect &effect) { return !effect.actor.alive; }),
+        transientEffects_.end());
+}
+
 void Duke3DActorSystem::FixedUpdate(double deltaSeconds,
                                     Duke3DPlayerController &player)
 {
@@ -536,6 +773,7 @@ void Duke3DActorSystem::FixedUpdate(double deltaSeconds,
     const double step = std::clamp(deltaSeconds, 0.0, 0.1);
     for (Actor &actor : actors_)
         if (actor.alive) UpdateActor(actor, step, player);
+    UpdateTransientEffects(step);
     UpdateProjectiles(step, player);
 }
 
@@ -608,8 +846,19 @@ void Duke3DActorSystem::ResetTransientState() noexcept
         HideProjectileSprite(projectile.spriteIndex);
     for (const ImpactEffect &impact : impacts_)
         HideProjectileSprite(impact.spriteIndex);
+    for (const TransientEffect &effect : transientEffects_)
+    {
+        BuildSprite *sprite = imports_ && imports_->sprites
+            ? imports_->sprites->Get(effect.actor.spriteIndex) : nullptr;
+        if (sprite)
+        {
+            sprite->xRepeat = 0;
+            sprite->yRepeat = 0;
+        }
+    }
     projectiles_.clear();
     impacts_.clear();
+    transientEffects_.clear();
 }
 
 std::vector<Duke3DActorSaveState> Duke3DActorSystem::CaptureSaveState() const
