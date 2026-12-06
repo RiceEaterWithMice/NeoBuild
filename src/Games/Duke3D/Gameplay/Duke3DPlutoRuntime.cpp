@@ -1382,13 +1382,15 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         return LuaFieldNumber(state, context, "count") >= argument(0);
     if (condition == "ifactor")
         return sprite->texture == static_cast<std::int32_t>(argument(0));
-    if (condition == "ifstrength") return health >= argument(0);
+    if (condition == "ifstrength") return health <= argument(0);
     if (condition == "ifspawnedby")
         return spawnedByTile == argument(0);
     if (condition == "ifgapzl")
-        return std::abs(floorDistance) <= argument(0);
-    if (condition == "iffloordistl") return floorDistance < argument(0);
-    if (condition == "ifceilingdistl") return ceilingDistance < argument(0);
+        return (zRange.floorZ - zRange.ceilingZ) / 256.0 < argument(0);
+    if (condition == "iffloordistl")
+        return floorDistance <= argument(0) * 256.0;
+    if (condition == "ifceilingdistl")
+        return ceilingDistance <= argument(0) * 256.0;
     if (condition == "ifoutside")
         return sector && (sector->ceilingFlags & 1u) != 0;
     if (condition == "ifmultiplayer") return false; // This module currently runs single-player only.

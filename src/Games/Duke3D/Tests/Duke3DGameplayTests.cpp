@@ -1595,6 +1595,7 @@ static void TestPlutoRuntime()
 
     BuildWorld &world = engine.GetWorld();
     BuildTestRoom(world);
+    world.camera.position.z = -7000.0;
     BuildGameImports imports = MakeGameImports(engine.GetImports());
     BuildFileSystem *fileSystem = imports.fileSystem;
     Require(fileSystem != nullptr, "CON import receives the engine file system");
@@ -1636,11 +1637,20 @@ static void TestPlutoRuntime()
                         "                ifp 1024\n"
                         "                    strength 10\n"
                         "                else\n"
-                        "                    ifpinventory 1 0\n"
-                        "                        ifgotweaponce 1\n"
-                        "                            strength 18\n"
+                        "                    ifgapzl 65\n"
+                        "                        iffloordistl 10\n"
+                        "                            ifceilingdistl 60\n"
+                        "                                ifpinventory 1 0\n"
+                        "                                    ifgotweaponce 1\n"
+                        "                                        strength 18\n"
+                        "                                    else\n"
+                        "                                        strength 17\n"
+                        "                                else\n"
+                        "                                    strength 10\n"
+                        "                            else\n"
+                        "                                strength 10\n"
                         "                        else\n"
-                        "                            strength 17\n"
+                        "                            strength 10\n"
                         "                    else\n"
                         "                        strength 10\n"
                         "            else\n"
@@ -1698,11 +1708,11 @@ static void TestPlutoRuntime()
             "Pluto runtime messages remain available to the HUD");
 
     BuildSprite actorSprite;
-    actorSprite.position = { 512.0, 512.0,
-        world.camera.position.z + (48.0 * 256.0) + 1.0 };
+    actorSprite.position = { 512.0, 512.0, world.camera.position.z + 13000.0 };
     actorSprite.sector = 0;
     actorSprite.status = 1;
     actorSprite.texture = 100;
+    actorSprite.extra = 40;
     actorSprite.xRepeat = 16;
     actorSprite.yRepeat = 32;
     const std::int32_t actorIndex = imports.sprites->Create(actorSprite);
