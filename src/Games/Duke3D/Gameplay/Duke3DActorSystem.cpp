@@ -30,8 +30,11 @@ constexpr std::int16_t ImpactSpriteStatus = 99;
 constexpr double PlayerProjectileRadius = 160.0;
 constexpr double ActorPhysicsTicSeconds = 1.0 / 26.0;
 constexpr std::int32_t ActorGravityPerTic = 176;
+constexpr std::int32_t ActorWaterGravityPerTic = ActorGravityPerTic / 6;
 constexpr std::int32_t ActorMaximumFallSpeed = 6144;
-constexpr std::uint16_t CenteredSpriteFlag = 0x0080u;
+constexpr std::int32_t ActorWaterFallSpeed = 3144;
+constexpr double ActorFloorClearance = 4.0 * 256.0;
+constexpr double ActorZRangeDistance = 127.0;
 
 bool ParseAttackType(const std::string &name, Duke3DActorAttackType &type)
 {
@@ -274,6 +277,11 @@ bool Duke3DActorSystem::TrackActorSprite(std::size_t spriteIndex)
 
     const Duke3DActorDefinition *definition = FindDefinition(sprite->texture);
     if (!definition || (sprite->flags & HiddenSpriteFlag) != 0) return false;
+    if (monstersOff_ && definition->badGuy)
+    {
+        Duke3DSpawnRules::Remove(*sprite);
+        return false;
+    }
     if (Duke3DSpawnRules::IsAboveSkill(*sprite, spawnSkill_))
     {
         Duke3DSpawnRules::Remove(*sprite);
@@ -291,6 +299,7 @@ bool Duke3DActorSystem::TrackActorSprite(std::size_t spriteIndex)
     actor.maximumHealth = definition->health;
     actor.homePosition = sprite->position;
     actor.patrolOutbound = true;
+    actor.falling = !definition->scriptControlled;
     if (sprite->extra > 0)
         actor.health = std::min(actor.health, static_cast<std::int32_t>(sprite->extra));
     actors_.push_back(actor);
@@ -689,69 +698,86 @@ const Duke3DActorSystem::Actor *Duke3DActorSystem::FindActor(
 void Duke3DActorSystem::UpdateVerticalMovement(Actor &actor, BuildSprite &sprite,
                                                     double deltaSeconds) noexcept
 {
-    if (!imports_ || !imports_->geometry || sprite.sector < 0)
+    if (!imports_ || !imports_->geometry || !imports_->world || sprite.sector < 0)
         return;
 
     actor.verticalTicAccumulator += deltaSeconds;
     while (actor.verticalTicAccumulator + 1.0e-9 >= ActorPhysicsTicSeconds)
     {
         actor.verticalTicAccumulator -= ActorPhysicsTicSeconds;
-        const double floorZ = imports_->geometry->GetFloorZ(
-            sprite.sector, sprite.position.x, sprite.position.y);
-        const double ceilingZ = imports_->geometry->GetCeilingZ(
-            sprite.sector, sprite.position.x, sprite.position.y);
-        if (!std::isfinite(floorZ) || !std::isfinite(ceilingZ) || floorZ <= ceilingZ)
+        const BuildVector3 rangePosition{
+            sprite.position.x, sprite.position.y,
+            sprite.position.z - ActorFloorClearance
+        };
+        const BuildVerticalRange range = imports_->geometry->GetZRange(
+            rangePosition, sprite.sector, ActorZRangeDistance, ActorClipMask);
+        if (!std::isfinite(range.floorZ) || !std::isfinite(range.ceilingZ) ||
+            range.floorZ <= range.ceilingZ)
         {
             sprite.zVelocity = 0;
+            actor.falling = false;
             continue;
         }
 
-        double spriteHeight = 0.0;
-        if (sprite.texture >= 0 &&
-            static_cast<std::size_t>(sprite.texture) < imports_->world->artTiles.size())
+        const BuildSector &sector =
+            imports_->world->sectors[static_cast<std::size_t>(sprite.sector)];
+        std::int32_t gravity = ActorGravityPerTic;
+        if ((sector.floorFlags & 1u) != 0)
+            gravity = 0;
+        else if ((sector.ceilingFlags & 1u) != 0 || sector.lotag == 2)
+            gravity = ActorWaterGravityPerTic;
+
+        const double floorLimit = range.floorZ - ActorFloorClearance;
+        if (sprite.position.z < floorLimit)
         {
-            const BuildArtTileInfo &tile =
-                imports_->world->artTiles[static_cast<std::size_t>(sprite.texture)];
-            if (tile.valid)
-                spriteHeight = static_cast<double>(tile.height) *
-                    static_cast<double>(sprite.yRepeat) * 4.0;
+            if (sector.lotag == 2 && sprite.zVelocity > 3122)
+                sprite.zVelocity = static_cast<std::int16_t>(ActorWaterFallSpeed);
+
+            const std::int32_t velocity = sprite.zVelocity;
+            sprite.zVelocity = static_cast<std::int16_t>(
+                velocity < ActorMaximumFallSpeed
+                    ? std::min(ActorMaximumFallSpeed, velocity + gravity)
+                    : ActorMaximumFallSpeed);
+            sprite.position.z += sprite.zVelocity;
         }
 
-        const bool centered = (sprite.flags & CenteredSpriteFlag) != 0;
-        const double topOffset = centered ? spriteHeight * 0.5 : spriteHeight;
-        const double bottomOffset = centered ? spriteHeight * 0.5 : 0.0;
-        double topZ = sprite.position.z - topOffset;
-        double bottomZ = sprite.position.z + bottomOffset;
-
-        if (bottomZ >= floorZ)
+        if (sprite.position.z >= floorLimit)
         {
-            sprite.position.z -= bottomZ - floorZ;
+            sprite.position.z = floorLimit;
             sprite.zVelocity = 0;
+            actor.falling = false;
         } else
         {
-            const std::int32_t nextVelocity = std::min(
-                static_cast<std::int32_t>(sprite.zVelocity) + ActorGravityPerTic,
-                ActorMaximumFallSpeed);
-            sprite.zVelocity = static_cast<std::int16_t>(nextVelocity);
-            const double nextZ = sprite.position.z + sprite.zVelocity;
-            if (nextZ + bottomOffset >= floorZ)
-            {
-                sprite.position.z = floorZ - bottomOffset;
-                sprite.zVelocity = 0;
-            } else
-            {
-                sprite.position.z = nextZ;
-            }
-        }
-
-        topZ = sprite.position.z - topOffset;
-        if (topZ < ceilingZ)
-        {
-            sprite.position.z += ceilingZ - topZ;
-            if (sprite.zVelocity < 0)
-                sprite.zVelocity = 0;
+            actor.falling = true;
         }
     }
+}
+
+void Duke3DActorSystem::SetFalling(std::size_t spriteIndex, bool falling) noexcept
+{
+    Actor *actor = FindActor(spriteIndex);
+    if (actor) actor->falling = falling;
+}
+
+bool Duke3DActorSystem::IsFalling(std::size_t spriteIndex) const noexcept
+{
+    const Actor *actor = FindActor(spriteIndex);
+    return actor && actor->falling;
+}
+
+void Duke3DActorSystem::UpdateScriptActorVerticalMovement(
+    std::size_t spriteIndex, double deltaSeconds, bool falling)
+{
+    Actor *actor = FindActor(spriteIndex);
+    if (!actor || !imports_ || !imports_->sprites ||
+        !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
+        return;
+
+    actor->falling = actor->falling || falling;
+    BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+    if (!sprite) return;
+    if (actor->falling || sprite->zVelocity != 0)
+        UpdateVerticalMovement(*actor, *sprite, deltaSeconds);
 }
 
 void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
