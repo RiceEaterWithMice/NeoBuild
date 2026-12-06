@@ -2138,9 +2138,12 @@ static void TestPlutoRuntime()
                 toBytes("define TEST_TILE 100\ndefine TEST_HEALTH 25\n"
                         "define RESPAWN 200\ndefine TRANSPORTERSTAR 201\n"
                         "define BLIMP 114\ndefine SCRAP1 300\n"
+                        "define SCRAP6 290\ndefine SCRAP5 316\n"
                         "define TEST_DEBRIS 310\ndefine TEST_GUTS 320\n"
-                        "define JIBS2 321\ndefine MONEY 330\ndefine MAIL 331\n"
-                        "define PAPER 332\ndefine GLASSPIECES 340\n"
+                        "define JIBS2 321\ndefine JIBS6 323\ndefine BLOODPOOL 324\n"
+                        "define DUKELEG 325\ndefine DUKETORSO 326\ndefine DUKEGUN 327\n"
+                        "define MONEY 330\ndefine MAIL 331\ndefine PAPER 332\n"
+                        "define GLASSPIECES 340\n"
                         "define RPGSPRITE 350\ndefine CHAINGUNSPRITE 351\n"
                         "define DEVISTATORAMMO 352\ndefine RPGAMMO 353\n"
                         "define JETPACK 354\ndefine SHIELD 355\ndefine FIRSTAID 356\n"
@@ -2637,6 +2640,29 @@ static void TestPlutoRuntime()
                 actors.IsActor(static_cast<std::size_t>(rotfixedActorIndex)) &&
                 !actors.IsBadGuy(static_cast<std::size_t>(rotfixedActorIndex)),
             "monsters_off filters CON enemy actor types but keeps rotfixed non-enemy actors");
+
+    for (int tic = 0; tic < 400; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    const std::size_t droppedWeaponCount = static_cast<std::size_t>(std::count_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(spritesBeforeEffects),
+        world.sprites.end(),
+        [](const BuildSprite &candidate)
+        {
+            return candidate.status == 1 &&
+                (candidate.texture == 350 || candidate.texture == 351);
+        }));
+    Require(droppedWeaponCount == 2,
+            "landed BLIMP scrap releases the two matching weapon sprites after its fall");
+    const std::size_t visibleGlassCount = static_cast<std::size_t>(std::count_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(spritesBeforeEffects),
+        world.sprites.end(),
+        [](const BuildSprite &candidate)
+        {
+            return candidate.status == 5 &&
+                (candidate.texture == 341 || candidate.texture == 342);
+        }));
+    Require(visibleGlassCount == 0,
+            "status-five glass completes its three bounces and is removed");
     actors.Shutdown();
 
     std::string cachedUserCon;
