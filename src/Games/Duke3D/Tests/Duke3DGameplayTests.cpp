@@ -1709,6 +1709,12 @@ static void TestPlutoRuntime()
                         "    else\n"
                         "        strength 12\n"
                         "ends\n"
+                        "state TEST_NOTMOVING\n"
+                        "    ifnotmoving\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
                         "state TEST_VARIABLES\n"
                         "    set TEST_GLOBAL 5 + 4\n"
                         "    add TEST_GLOBAL 4\n"
@@ -1793,6 +1799,9 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 109 50\n"
                         "    state TEST_SEETARGET\n"
+                        "enda\n"
+                        "actor 110 50 TEST_ACTION TEST_MOVE\n"
+                        "    state TEST_NOTMOVING\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -1863,6 +1872,8 @@ static void TestPlutoRuntime()
     world.tiles[106].height = 128;
     world.tiles[107].width = 64;
     world.tiles[107].height = 128;
+    world.tiles[110].width = 64;
+    world.tiles[110].height = 128;
     world.tiles[200].width = 64;
     world.tiles[200].height = 64;
     world.tiles[201].width = 64;
@@ -1909,7 +1920,8 @@ static void TestPlutoRuntime()
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
                 playerDistanceGreaterIndex >= 0 && variableActorIndex >= 0 &&
                 stayPutActorIndex >= 0 && ownerTileActorIndex >= 0 &&
-                seeTargetActorIndex >= 0,
+                seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
+                movementBlockerIndex >= 0,
             "test sprites for Atomic target hitscan are created");
 
     BuildSprite closeRangeBlocker;
@@ -1943,8 +1955,31 @@ static void TestPlutoRuntime()
     seeTargetActor.xRepeat = 16;
     seeTargetActor.yRepeat = 32;
     const std::int32_t seeTargetActorIndex = imports.sprites->Create(seeTargetActor);
-    Require(ownerTileActorIndex >= 0 && seeTargetActorIndex >= 0,
-            "owner-tile and target-visibility fixture actors are created");
+
+    BuildSprite notMovingActor;
+    notMovingActor.position = { 1000.0, 1000.0, shooterZ };
+    notMovingActor.sector = 0;
+    notMovingActor.status = 1;
+    notMovingActor.texture = 110;
+    notMovingActor.extra = 40;
+    notMovingActor.xRepeat = 16;
+    notMovingActor.yRepeat = 32;
+    notMovingActor.angle = 0;
+    const std::int32_t notMovingActorIndex = imports.sprites->Create(notMovingActor);
+
+    BuildSprite movementBlocker;
+    movementBlocker.position = { 1220.0, 1000.0, shooterZ };
+    movementBlocker.sector = 0;
+    movementBlocker.status = 1;
+    movementBlocker.texture = 1;
+    movementBlocker.flags = 1;
+    movementBlocker.clipDistance = 32;
+    movementBlocker.xRepeat = 16;
+    movementBlocker.yRepeat = 32;
+    const std::int32_t movementBlockerIndex = imports.sprites->Create(movementBlocker);
+    Require(ownerTileActorIndex >= 0 && seeTargetActorIndex >= 0 &&
+                notMovingActorIndex >= 0 && movementBlockerIndex >= 0,
+            "owner-tile, target-visibility and movement-collision fixture actors are created");
 
     BuildSprite respawnActor;
     respawnActor.position = { 2500.0, 1500.0, shooterZ };
@@ -2000,8 +2035,9 @@ static void TestPlutoRuntime()
     Require(actors.IsActor(static_cast<std::size_t>(respawnActorIndex)),
             "the respawn test actor is registered from its CON definition");
     Require(actors.IsActor(static_cast<std::size_t>(ownerTileActorIndex)) &&
-                actors.IsActor(static_cast<std::size_t>(seeTargetActorIndex)),
-            "the owner-tile and visibility test actors are registered");
+                actors.IsActor(static_cast<std::size_t>(seeTargetActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(notMovingActorIndex)),
+            "the owner-tile, visibility and movement test actors are registered");
     Require(actors.IsActor(static_cast<std::size_t>(stayPutActorIndex)) &&
                 actors.IsBadGuy(static_cast<std::size_t>(stayPutActorIndex)),
             "symbolic enemystayput is retained as an enemy actor type");
@@ -2130,6 +2166,11 @@ static void TestPlutoRuntime()
     Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
             "a one-sided wall on the positive-angle retry returns the original distant-hit sentinel");
     world.walls[2].flags = 0;
+
+    runtime.FixedUpdate(1.0 / 26.0);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(notMovingActorIndex)) == 29,
+            "ifnotmoving detects a movesprite wall or sprite collision through the original result bits");
 
     Require(actors.ApplyDamage(static_cast<std::size_t>(actorIndex), 17) &&
                 actors.IsActor(static_cast<std::size_t>(actorIndex)) &&

@@ -696,6 +696,7 @@ BuildMoveResult BuildCollision::ClipMove(const BuildVector3 &position, std::int3
         {
             result.collided = true;
             result.hitWall = next.hitWall;
+            result.hitSprite = next.hitSprite;
         }
     }
     return result;
@@ -727,6 +728,7 @@ BuildMoveResult BuildCollision::ClipMoveStep(const BuildVector3 &position, std::
         double earliest = 1.0;
         BuildVector2 collisionNormal{};
         std::int32_t collisionWall = -1;
+        std::int32_t collisionSprite = -1;
         const BuildSector &sector = world.sectors[static_cast<std::size_t>(result.sector)];
         const std::uint64_t endWall = static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount;
 
@@ -847,6 +849,7 @@ BuildMoveResult BuildCollision::ClipMoveStep(const BuildVector3 &position, std::
                     earliest = spriteT;
                     collisionNormal = spriteNormal;
                     collisionWall = -1;
+                    collisionSprite = static_cast<std::int32_t>(spriteIndex);
                 }
             }
         }
@@ -863,7 +866,15 @@ BuildMoveResult BuildCollision::ClipMoveStep(const BuildVector3 &position, std::
         }
 
         result.collided = true;
-        if (collisionWall >= 0) result.hitWall = collisionWall;
+        if (collisionWall >= 0)
+        {
+            result.hitWall = collisionWall;
+            result.hitSprite = -1;
+        } else if (collisionSprite >= 0)
+        {
+            result.hitWall = -1;
+            result.hitSprite = collisionSprite;
+        }
         const double safeT = std::max(0.0, earliest - 0.5 / remainingLength);
         current.x += remaining.x * safeT;
         current.y += remaining.y * safeT;

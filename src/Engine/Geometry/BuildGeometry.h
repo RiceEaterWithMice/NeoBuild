@@ -32,6 +32,7 @@ struct BuildMoveResult
     std::int32_t sector = -1;
     bool collided = false;
     std::int32_t hitWall = -1;
+    std::int32_t hitSprite = -1;
 };
 
 struct BuildNearTagResult

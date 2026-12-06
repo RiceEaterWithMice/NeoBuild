@@ -1107,6 +1107,12 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
             { std::cos(radians) * movement, std::sin(radians) * movement },
             std::max(16.0, static_cast<double>(sprite->clipDistance) * 2.0),
             4.0 * 256.0, 4.0 * 256.0, 0x00010001u);
+        std::uint32_t movementFlag = 0;
+        if (moved.hitWall >= 0)
+            movementFlag = 32768u + static_cast<std::uint32_t>(moved.hitWall);
+        else if (moved.hitSprite >= 0)
+            movementFlag = 49152u + static_cast<std::uint32_t>(moved.hitSprite);
+        SetLuaNumber(state, data, "movement_flag", movementFlag);
         const std::int32_t homeSector = static_cast<std::int32_t>(
             LuaFieldNumber(state, data, "home_sector", -1.0));
         if (homeSector >= 0 && moved.sector != homeSector)
@@ -1860,7 +1866,7 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
                 {
                     BuildSprite *marker = imports_->sprites->Get(markerIndex);
                     if (!marker || marker->status != 11 || marker->texture != respawnTile ||
-                        marker->lotag != respawnTag)
+                        marker->lotag != respawnTag || marker->extra == 54)
                         continue;
 
                     const BuildSprite markerSprite = *marker;
@@ -2235,8 +2241,13 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
     if (condition == "ifinwater")
         return sector && sector->lotag == 2;
     if (condition == "ifnotmoving")
-        return sprite->xVelocity == 0 && sprite->yVelocity == 0 &&
-            sprite->zVelocity == 0;
+    {
+        lua_getfield(state, context, "data");
+        const std::uint32_t movementFlag = static_cast<std::uint32_t>(
+            LuaFieldNumber(state, -1, "movement_flag"));
+        lua_pop(state, 1);
+        return (movementFlag & 0xc000u) > 0x4000u;
+    }
     if (condition == "ifspritepal") return sprite->palette == argument(0);
     if (condition == "ifphealthl") return playerHealth < argument(0);
     if (condition == "ifdead") return health <= 0;

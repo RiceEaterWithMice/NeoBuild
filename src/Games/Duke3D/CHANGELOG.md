@@ -26,8 +26,9 @@
   variable state, arrays, copy/sequence operations, variable conditions,
   symbolic enemystayput registration, both sides of the ifpinventory less-than
   comparison, palfrom's raw RGB/opacity values and one-tic countdown, and the
-  ifwasweapon owner-tile and distinct ifcanseetarget conditions. These fixtures
-  are added but have not been built or run in this workspace.
+  ifwasweapon owner-tile, distinct ifcanseetarget and wall/sprite-collision
+  ifnotmoving conditions. These fixtures are added but have not been built or
+  run in this workspace.
 - Implement the Atomic respawnhitag marker scan: status-11 RESPAWN markers
   with the actor's matching respawn tag create a TRANSPORTERSTAR at the original
   vertical offset and set the marker removal flag. The current settings API
@@ -42,6 +43,12 @@
   using the original randomized vertical offset, while ifwasweapon checks the
   original owner sprite tile. ifcansee still lacks the original HoloDuke-target
   preference.
+- Preserve the sprite index returned by BUILD clipmove alongside wall hits.
+  Encode wall and sprite collision results with the original high-bit values
+  and use those flags for ifnotmoving instead of checking zero velocity.
+  Add an actor fixture that approaches a blocking sprite over several tics.
+- Skip respawnhitag markers already carrying the original removal flag so the
+  actor state does not create duplicate transporter stars on later tics.
 - Remaining Atomic 1.5 CON work includes HoloDuke, complete
   debris/guts/reward/toss-weapon behavior, full original movement/AI/fall
   physics, remaining player/world commands and conditions, and edition-matched
