@@ -1408,6 +1408,12 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
                                     false, static_cast<std::int32_t>(spriteIndex));
         return 0;
     }
+    if (command == "endofgame")
+    {
+        if (player_)
+            player_->SetEndGameTimer(static_cast<std::int32_t>(number(0)));
+        return 0;
+    }
     if (command == "tossweapon")
     {
         if (!player_ || !imports_->sprites) return 0;
