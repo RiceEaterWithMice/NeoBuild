@@ -449,10 +449,21 @@ void Duke3DActorSystem::ApplyRadiusDamage(const BuildVector3 &position,
                                           double radius,
                                           std::int32_t damage) noexcept
 {
-    if (!imports_ || !imports_->world || radius <= 0.0 || damage <= 0)
+    ApplyRadiusDamage(position, sector, radius, damage, damage, damage, damage);
+}
+
+void Duke3DActorSystem::ApplyRadiusDamage(const BuildVector3 &position,
+                                          std::int32_t sector,
+                                          double radius,
+                                          std::int32_t damage1,
+                                          std::int32_t damage2,
+                                          std::int32_t damage3,
+                                          std::int32_t damage4) noexcept
+{
+    if (!imports_ || !imports_->world || !imports_->sprites || !imports_->geometry ||
+        !std::isfinite(radius) || radius <= 0.0)
         return;
 
-    const double radiusSquared = radius * radius;
     for (Actor &actor : actors_)
     {
         if (!actor.alive) continue;
@@ -467,19 +478,42 @@ void Duke3DActorSystem::ApplyRadiusDamage(const BuildVector3 &position,
         const double dx = target.x - position.x;
         const double dy = target.y - position.y;
         const double dz = target.z - position.z;
-        const double distanceSquared = dx * dx + dy * dy + dz * dz;
-        if (distanceSquared > radiusSquared) continue;
+        const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+        if (distance >= radius) continue;
 
         if (sector >= 0 && !imports_->geometry->CanSee(
                 position, sector, target, sprite->sector))
             continue;
 
-        const double distance = std::sqrt(distanceSquared);
-        const double scale = std::max(0.0, 1.0 - distance / radius);
-        const std::int32_t scaledDamage = std::max(1, static_cast<std::int32_t>(
-            std::lround(static_cast<double>(damage) * scale)));
-        ApplyDamage(actor.spriteIndex, scaledDamage);
+        std::int32_t lower = damage1;
+        std::int32_t upper = damage2;
+        if (distance < radius / 3.0)
+        {
+            lower = damage3;
+            upper = damage4;
+        } else if (distance < radius * 2.0 / 3.0)
+        {
+            lower = damage2;
+            upper = damage3;
+        }
+
+        lower = std::max(0, lower);
+        upper = std::max(lower, upper);
+        const std::int32_t amount = upper == lower
+            ? lower
+            : std::uniform_int_distribution<std::int32_t>(
+                lower, upper - 1)(random_);
+        if (amount > 0) ApplyDamage(actor.spriteIndex, amount);
     }
+}
+
+void Duke3DActorSystem::AddKillCount(std::int32_t amount) noexcept
+{
+    if (amount <= 0) return;
+    const std::size_t increment = static_cast<std::size_t>(amount);
+    const std::size_t maximum = std::numeric_limits<std::size_t>::max();
+    killCount_ = increment > maximum - killCount_
+        ? maximum : killCount_ + increment;
 }
 
 void Duke3DActorSystem::FixedUpdate(double deltaSeconds,

@@ -136,6 +136,7 @@ void Duke3DPlayerController::Shutdown() noexcept
     gravityScale_ = 1.0;
     ladderClimbSpeed_ = 0.0;
     damageFlashRemaining_ = 0.0;
+    quickKickRemaining_ = 0.0;
     lastDamageType_ = Duke3DDamageType::Generic;
     verticalSpeed_ = 0.0;
     verticalVelocity_ = 0;
@@ -215,6 +216,7 @@ bool Duke3DPlayerController::Respawn() noexcept
     hardLandingCounter_ = 0;
     grounded_ = false;
     damageFlashRemaining_ = 0.0;
+    quickKickRemaining_ = 0.0;
     lastDamageType_ = Duke3DDamageType::Generic;
     selectedInventoryItem_ = Duke3DInventoryItem::Medkit;
     state_.PrepareRespawn();
@@ -282,6 +284,7 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
 
     state_.UpdateTimedEffects(step, false);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
+    quickKickRemaining_ = std::max(0.0, quickKickRemaining_ - step);
     UpdateLook(step);
 
     movementTicAccumulator_ += step;
@@ -485,6 +488,17 @@ std::uint8_t Duke3DPlayerController::GetHardLandingCounter() const noexcept
 std::uint8_t Duke3DPlayerController::GetFallingCounter() const noexcept
 {
     return static_cast<std::uint8_t>(std::clamp(fallingCounter_, 0, 255));
+}
+
+void Duke3DPlayerController::WackView() noexcept
+{
+    if (!imports_ || !imports_->world || !imports_->view) return;
+
+    // Atomic's forceplayerangle raises the view horizon before the next
+    // player-look update. The current camera interface has no roll field.
+    BuildCamera &camera = imports_->world->camera;
+    camera.horizon = std::clamp(camera.horizon + 64, 0, 200);
+    imports_->view->SetCamera(camera);
 }
 
 void Duke3DPlayerController::Damage(std::int32_t amount, Duke3DDamageType type) noexcept

@@ -47,7 +47,13 @@ public:
     bool IsJumpHeld() const noexcept { return IsDown(BuildKey::Space) || jumpRequested_; }
     bool IsCrouching() const noexcept;
     std::uint8_t GetPlayerSpriteXRepeat() const noexcept;
-    bool IsKicking() const noexcept { return state_.GetCurrentWeapon() == Duke3DWeapon::Kick; }
+    bool IsKicking() const noexcept
+    {
+        return state_.GetCurrentWeapon() == Duke3DWeapon::Kick || quickKickRemaining_ > 0.0;
+    }
+    void StartQuickKick() noexcept { quickKickRemaining_ = 14.0 / 26.0; }
+    bool IsQuickKickActive() const noexcept { return quickKickRemaining_ > 0.0; }
+    void WackView() noexcept;
     std::uint8_t GetHardLandingCounter() const noexcept;
     std::uint8_t GetFallingCounter() const noexcept;
     void Damage(std::int32_t amount, Duke3DDamageType type = Duke3DDamageType::Generic) noexcept;
@@ -102,6 +108,7 @@ private:
     double gravityScale_ = 1.0;
     double ladderClimbSpeed_ = 0.0;
     double damageFlashRemaining_ = 0.0;
+    double quickKickRemaining_ = 0.0;
     Duke3DDamageType lastDamageType_ = Duke3DDamageType::Generic;
     bool alwaysRun_ = false;
     bool invertMouse_ = false;

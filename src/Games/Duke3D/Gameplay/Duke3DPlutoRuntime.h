@@ -57,6 +57,7 @@ private:
     std::int64_t GetPlayerDistance(const BuildSprite &sprite) const noexcept;
     bool CanShootTarget(const BuildSprite &sprite, std::size_t spriteIndex) const noexcept;
     void ExecuteActorScripts(double deltaSeconds);
+    void ExecuteActorScriptsTic(double deltaSeconds);
     void UpdateScriptMovement(lua_State *context, std::size_t spriteIndex,
                               double deltaSeconds);
 
@@ -76,6 +77,7 @@ private:
     std::string message_;
     std::uint32_t messageSerial_ = 0;
     std::uint32_t unsupportedCommandCount_ = 0;
+    double scriptTicAccumulator_ = 0.0;
     std::mt19937 random_{ 0xD3D3D3u };
     std::set<std::string> loadedGeneratedFiles_;
     std::set<std::string> loadingGeneratedFiles_;

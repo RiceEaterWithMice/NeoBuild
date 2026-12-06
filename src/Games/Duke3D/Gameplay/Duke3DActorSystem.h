@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <random>
 #include <unordered_map>
 #include <vector>
 
@@ -99,6 +100,10 @@ public:
                                     double radius) const noexcept;
     void ApplyRadiusDamage(const BuildVector3 &position, std::int32_t sector,
                            double radius, std::int32_t damage) noexcept;
+    void ApplyRadiusDamage(const BuildVector3 &position, std::int32_t sector,
+                           double radius, std::int32_t damage1, std::int32_t damage2,
+                           std::int32_t damage3, std::int32_t damage4) noexcept;
+    void AddKillCount(std::int32_t amount) noexcept;
     bool LaunchScriptProjectile(std::size_t spriteIndex, std::int32_t tile,
                                 std::int32_t damage = 8, double speed = 320.0);
     bool HasProjectileWithinRadius(const BuildVector3 &position,
@@ -175,6 +180,7 @@ private:
     std::vector<Projectile> projectiles_;
     std::vector<ImpactEffect> impacts_;
     std::size_t killCount_ = 0;
+    std::mt19937 random_{ 0x44554b45u };
     std::uint8_t difficulty_ = 1;
     std::uint8_t spawnSkill_ = 1;
 };

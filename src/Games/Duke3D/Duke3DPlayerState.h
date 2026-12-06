@@ -210,6 +210,27 @@ public:
     double GetScubaRemaining() const noexcept { return scubaRemaining_; }
     double GetNightVisionRemaining() const noexcept { return nightVisionRemaining_; }
     double GetBootsRemaining() const noexcept { return bootsRemaining_; }
+
+    void SetSteroidsRemaining(double seconds) noexcept
+    {
+        if (std::isfinite(seconds)) steroidsRemaining_ = std::clamp(seconds, 0.0, 120.0);
+    }
+    void SetJetpackRemaining(double seconds) noexcept
+    {
+        if (std::isfinite(seconds)) jetpackRemaining_ = std::clamp(seconds, 0.0, 120.0);
+    }
+    void SetScubaRemaining(double seconds) noexcept
+    {
+        if (std::isfinite(seconds)) scubaRemaining_ = std::clamp(seconds, 0.0, 180.0);
+    }
+    void SetNightVisionRemaining(double seconds) noexcept
+    {
+        if (std::isfinite(seconds)) nightVisionRemaining_ = std::clamp(seconds, 0.0, 180.0);
+    }
+    void SetBootsRemaining(double seconds) noexcept
+    {
+        if (std::isfinite(seconds)) bootsRemaining_ = std::clamp(seconds, 0.0, 180.0);
+    }
     std::int32_t GetAirTicksRemaining() const noexcept { return airTicksRemaining_; }
     std::int32_t GetDrowningDamageAccumulator() const noexcept
     {

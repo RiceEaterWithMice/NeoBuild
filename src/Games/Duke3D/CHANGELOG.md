@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+- Extend the executable Pluto CON slice with a context-aware integer expression
+  evaluator, global/per-actor gamevars and gamearrays, variable conditions,
+  array get/set/resize/sequence/copy operations and symbolic useractor types.
+  The expression/array language is a modern importer extension, not an Atomic
+  1.5 keyword-set change.
+- Run actor scripts on the original 26 Hz game-logic clock. Preserve the
+  five-field action definition and advance its frame timer by four
+  TICSPERFRAME sub-ticks, keep actor-local counters, and retain symbolic
+  useractor enemy/stay-put/rotation flags. addkills releases the
+  enemystayput home-sector restriction rather than changing the actor type.
+- Add the four-band hitradius damage path, Quick Kick activation, a
+  horizon-based wackplayer response, and native player-state handling for
+  addphealth, addammo, addweapon and addinventory. Timed addinventory items
+  are stored in the timed-effect fields that ifpinventory reads. Unsupported
+  debris/reward/toss commands no longer share a generic sprite-copy
+  implementation; only spawn uses that basic sprite creation path.
+- Add CON integration fixtures for integer expressions, global/per-actor
+  variable state, arrays, copy/sequence operations, variable conditions and
+  symbolic enemystayput registration. These fixtures are added but have not
+  been built or run in this workspace.
+- Remaining Atomic 1.5 CON work includes original respawnhitag marker
+  operation, player palette effects, complete debris/guts/reward/toss-weapon
+  behavior, full original movement/AI/fall physics, remaining player/world
+  commands and conditions, and edition-matched end-to-end comparison. The
+  CON subsystem remains partial.
+
 - Build the vendored Pluto runtime with CMake and replace the custom
   DUKE3D.SCRIPT event interpreter with the embedded Pluto VM.
 - Import GAME.CON, DEFS.CON and USER.CON once, resolve nested includes and

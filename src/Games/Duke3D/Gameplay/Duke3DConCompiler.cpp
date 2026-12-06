@@ -40,6 +40,8 @@ public:
         Include,
         Startup,
         Definition,
+        VariableDefinition,
+        ArrayDefinition,
         TextDefinition,
         SoundDefinition,
         LevelDefinition,
@@ -55,7 +57,7 @@ public:
         std::vector<std::string> arguments;
         std::vector<Node> children;
         std::vector<Node> alternate;
-        std::int32_t actorType = 0;
+        std::string actorType = "0";
     };
 
     explicit Duke3DConCompilation(const BuildFileSystem &fileSystem)
@@ -271,6 +273,26 @@ private:
     static std::string ValueExpression(const std::string &value)
     {
         return "CON.value(" + LuaString(value) + ")";
+    }
+
+    static std::string ContextValueExpression(const std::string &value,
+                                             const std::string &context)
+    {
+        return "CON.value(" + LuaString(value) + ", " + context + ")";
+    }
+
+    static std::string ContextValueList(const std::vector<std::string> &values,
+                                        const std::string &context)
+    {
+        std::ostringstream output;
+        output << "{ ";
+        for (std::size_t index = 0; index < values.size(); ++index)
+        {
+            if (index != 0) output << ", ";
+            output << ContextValueExpression(values[index], context);
+        }
+        output << " }";
+        return output.str();
     }
 
     static std::string ValueList(const std::vector<std::string> &values)
@@ -552,7 +574,13 @@ private:
             "ifgotweaponce", "getlastpal", "pkick", "mikesnd", "useractor",
             "sizeat", "addstrength", "cstator", "mail", "paper", "tossweapon",
             "sleeptime", "nullop", "definevolumename", "defineskillname",
-            "ifnosounds", "clipdist", "ifangdiffl"
+            "ifnosounds", "clipdist", "ifangdiffl",
+            "gamevar", "gamearray", "set", "add", "sub", "mul", "div",
+            "mod", "and", "or", "xor", "setvar", "addvar", "subvar",
+            "mulvar", "divvar", "modvar", "andvar", "orvar", "xorvar",
+            "shiftvarl", "shiftvarr", "setarray", "getarray", "resizearray",
+            "getarraysize", "copyarray", "setarraysequence", "getarraysequence",
+            "ifvarl", "ifvarg", "ifvare", "ifvarn", "ifvarand", "ifvaror", "ifvarxor"
         };
         return Commands.find(command) != Commands.end();
     }
@@ -569,7 +597,8 @@ private:
             "ifcanshoottarget", "ifpinventory", "ifinouterspace",
             "ifnotmoving", "ifspritepal", "ifphealthl", "ifnosounds",
             "ifawayfromwall", "ifcanseetarget", "ifgotweaponce", "ifangdiffl",
-            "ifdead", "ifsquished"
+            "ifdead", "ifsquished", "ifvarl", "ifvarg", "ifvare", "ifvarn",
+            "ifvarand", "ifvaror", "ifvarxor"
         };
         return Conditions.find(command) != Conditions.end();
     }
@@ -599,7 +628,9 @@ private:
             { "ifactor", 1 }, { "ifstrength", 1 }, { "ifspawnedby", 1 },
             { "ifgapzl", 1 }, { "ifangdiffl", 1 }, { "iffloordistl", 1 },
             { "ifceilingdistl", 1 }, { "ifspritepal", 1 }, { "ifphealthl", 1 },
-            { "ifgotweaponce", 1 }, { "addammo", 2 }, { "addweapon", 2 },
+            { "ifgotweaponce", 1 }, { "ifvarl", 2 }, { "ifvarg", 2 },
+            { "ifvare", 2 }, { "ifvarn", 2 }, { "ifvarand", 2 },
+            { "ifvaror", 2 }, { "ifvarxor", 2 }, { "addammo", 2 }, { "addweapon", 2 },
             { "addinventory", 2 }, { "debris", 2 }, { "guts", 2 },
             { "money", 1 }, { "mail", 1 }, { "paper", 1 }, { "sizeat", 2 },
             { "sizeto", 2 }, { "hitradius", 5 }, { "addphealth", 1 },
@@ -622,7 +653,16 @@ private:
             { "tossweapon", 0 }, { "fall", 0 }, { "break", 0 },
             { "killit", 0 }, { "operate", 0 }, { "resetplayer", 0 },
             { "resetcount", 0 }, { "resetactioncount", 0 }, { "pstomp", 0 },
-            { "tip", 0 }, { "respawnhitag", 0 }, { "nullop", 0 }
+            { "tip", 0 }, { "respawnhitag", 0 }, { "nullop", 0 },
+            { "gamevar", 3 }, { "gamearray", 2 }, { "set", 2 }, { "add", 2 },
+            { "sub", 2 }, { "mul", 2 }, { "div", 2 }, { "mod", 2 },
+            { "and", 2 }, { "or", 2 }, { "xor", 2 }, { "setvar", 2 },
+            { "addvar", 2 }, { "subvar", 2 }, { "mulvar", 2 }, { "divvar", 2 },
+            { "modvar", 2 }, { "andvar", 2 }, { "orvar", 2 }, { "xorvar", 2 },
+            { "shiftvarl", 2 }, { "shiftvarr", 2 }, { "setarray", 3 },
+            { "getarray", 3 }, { "resizearray", 2 }, { "getarraysize", 2 },
+            { "copyarray", 5 }, { "setarraysequence", 2 }, { "getarraysequence", 2 },
+            { "copy", 3 }, { "if", 1 }
         };
         const auto found = Counts.find(name);
         return found == Counts.end() ? 0 : found->second;
@@ -775,7 +815,7 @@ private:
                         ": useractor needs an actor type and tile number";
                     return false;
                 }
-                node.actorType = NumberValue(tokens[0]);
+                node.actorType = tokens[0];
                 offset = 1;
             }
             if (tokens.size() <= offset || tokens.size() > offset + 20)
@@ -824,7 +864,17 @@ private:
         if (node.command == "if" || IsCondition(node.command))
         {
             node.type = NodeType::Conditional;
-            node.arguments = std::move(tokens);
+            if (node.command == "if")
+                node.arguments = { Join(tokens) };
+            else if (node.command == "ifvarl" || node.command == "ifvarg" ||
+                     node.command == "ifvare" || node.command == "ifvarn" ||
+                     node.command == "ifvarand" || node.command == "ifvaror" ||
+                     node.command == "ifvarxor")
+                node.arguments = tokens.size() >= 2
+                    ? std::vector<std::string>{ tokens[0], Join(tokens, 1) }
+                    : std::move(tokens);
+            else
+                node.arguments = std::move(tokens);
             const std::size_t required = RequiredArguments(node.command);
             if (node.arguments.size() < required)
             {
@@ -882,14 +932,42 @@ private:
 
         if (globalScope && node.command == "define")
         {
-            if (tokens.size() != 2)
+            if (tokens.size() < 2)
             {
                 if (error) *error = source.path + ":" + std::to_string(line.number) +
                     ": define needs a name and a value";
                 return false;
             }
             node.type = NodeType::Definition;
-            node.arguments = std::move(tokens);
+            node.arguments = { tokens[0], Join(tokens, 1) };
+            return true;
+        }
+        if (globalScope && node.command == "gamevar")
+        {
+            if (tokens.size() < 3)
+            {
+                if (error) *error = source.path + ":" + std::to_string(line.number) +
+                    ": gamevar needs a name, initial value and flags";
+                return false;
+            }
+            node.type = NodeType::VariableDefinition;
+            const std::vector<std::string> initial(tokens.begin() + 1, tokens.end() - 1);
+            node.arguments = { tokens[0], Join(initial), tokens.back() };
+            return true;
+        }
+        if (globalScope && node.command == "gamearray")
+        {
+            if (tokens.size() < 2 || tokens.size() > 3)
+            {
+                if (error) *error = source.path + ":" + std::to_string(line.number) +
+                    ": gamearray needs a name, size and optional flags";
+                return false;
+            }
+            node.type = NodeType::ArrayDefinition;
+            const std::vector<std::string> sizeTokens(tokens.begin() + 1,
+                tokens.size() > 2 ? tokens.end() - 1 : tokens.end());
+            node.arguments = { tokens[0], Join(sizeTokens),
+                               tokens.size() > 2 ? tokens.back() : "0" };
             return true;
         }
         if (globalScope && (node.command == "action" || node.command == "move" || node.command == "ai"))
@@ -1008,6 +1086,21 @@ private:
         }
         node.type = NodeType::Command;
         node.arguments = std::move(tokens);
+        if ((node.command == "set" || node.command == "add" || node.command == "sub" ||
+             node.command == "mul" || node.command == "div" || node.command == "mod" ||
+             node.command == "and" || node.command == "or" || node.command == "xor" ||
+             node.command == "setvar" || node.command == "addvar" || node.command == "subvar" ||
+             node.command == "mulvar" || node.command == "divvar" || node.command == "modvar" ||
+             node.command == "andvar" || node.command == "orvar" || node.command == "xorvar" ||
+             node.command == "shiftvarl" || node.command == "shiftvarr") &&
+            node.arguments.size() >= 2)
+            node.arguments = { node.arguments[0], Join(node.arguments, 1) };
+        else if ((node.command == "setarray" || node.command == "getarray") &&
+                 node.arguments.size() >= 3)
+            node.arguments = { node.arguments[0], node.arguments[1], Join(node.arguments, 2) };
+        else if ((node.command == "resizearray" || node.command == "getarraysize") &&
+                 node.arguments.size() >= 2)
+            node.arguments = { node.arguments[0], Join(node.arguments, 1) };
         const std::size_t required = RequiredArguments(node.command);
         if (node.arguments.size() < required)
         {
@@ -1047,11 +1140,21 @@ private:
                 output << pad << "CON.define(" << LuaString(node.arguments[0]) << ", "
                        << ValueExpression(node.arguments[1]) << ")\n";
                 break;
+            case NodeType::VariableDefinition:
+                output << pad << "CON.define_variable(" << LuaString(node.arguments[0])
+                       << ", " << ValueExpression(node.arguments[1]) << ", "
+                       << ValueExpression(node.arguments[2]) << ")\n";
+                break;
+            case NodeType::ArrayDefinition:
+                output << pad << "CON.define_array(" << LuaString(node.arguments[0])
+                       << ", " << ValueExpression(node.arguments[1]) << ", "
+                       << ValueExpression(node.arguments[2]) << ")\n";
+                break;
             case NodeType::Actor:
             {
                 output << pad << "CON.register_actor("
                        << ValueExpression(node.arguments[0]) << ", "
-                       << node.actorType << ", "
+                       << "CON.actor_type(" << LuaString(node.actorType) << "), "
                        << (node.arguments.size() > 1 ? ValueExpression(node.arguments[1]) : "0")
                        << ", " << (node.arguments.size() > 2 ? LuaString(node.arguments[2]) : "nil")
                        << ", " << (node.arguments.size() > 3 ? LuaString(node.arguments[3]) : "nil")
@@ -1118,10 +1221,23 @@ private:
                             node.arguments.begin() + 1, node.arguments.end())) << ")\n";
                 break;
             case NodeType::Conditional:
+            {
+                std::string arguments;
+                if (node.command == "if")
+                    arguments = "{ " + ContextValueExpression(node.arguments[0], context) + " }";
+                else if (node.command == "ifp")
+                    arguments = "CON.mask(" + ContextValueList(node.arguments, context) + ", " +
+                        context + ")";
+                else if (node.command == "ifvarl" || node.command == "ifvarg" ||
+                         node.command == "ifvare" || node.command == "ifvarn" ||
+                         node.command == "ifvarand" || node.command == "ifvaror" ||
+                         node.command == "ifvarxor")
+                    arguments = "{ " + LuaString(node.arguments[0]) + ", " +
+                        ContextValueExpression(node.arguments[1], context) + " }";
+                else
+                    arguments = ContextValueList(node.arguments, context);
                 output << pad << "if CON.test(" << context << ", " << LuaString(node.command)
-                       << ", " << (node.command == "ifp"
-                            ? "CON.mask(" + ValueList(node.arguments) + ")"
-                            : ValueList(node.arguments)) << ") then\n";
+                       << ", " << arguments << ") then\n";
                 EmitNodes(output, node.children, indent + 4, context);
                 if (!node.alternate.empty())
                 {
@@ -1130,6 +1246,7 @@ private:
                 }
                 output << pad << "end\n";
                 break;
+            }
             case NodeType::Command:
             {
                 if (node.command == "break")
@@ -1137,8 +1254,77 @@ private:
                     output << pad << "return\n";
                     break;
                 }
-                output << pad << "CON.command(" << context << ", " << LuaString(node.command)
-                       << ", " << ValueList(node.arguments) << ")\n";
+                if (node.command == "move" && node.arguments.size() >= 2)
+                {
+                    output << pad << "CON.command(" << context << ", \"move\", { "
+                           << ContextValueExpression(node.arguments[0], context) << ", CON.mask("
+                           << ContextValueList(std::vector<std::string>(
+                                node.arguments.begin() + 1, node.arguments.end()), context)
+                           << ", " << context << ") })\n";
+                } else if (node.command == "set" || node.command == "add" ||
+                           node.command == "sub" || node.command == "mul" ||
+                           node.command == "div" || node.command == "mod" ||
+                           node.command == "and" || node.command == "or" ||
+                           node.command == "xor" || node.command == "setvar" ||
+                           node.command == "addvar" || node.command == "subvar" ||
+                           node.command == "mulvar" || node.command == "divvar" ||
+                           node.command == "modvar" || node.command == "andvar" ||
+                           node.command == "orvar" || node.command == "xorvar" ||
+                           node.command == "shiftvarl" || node.command == "shiftvarr")
+                {
+                    output << pad << "CON.command(" << context << ", " << LuaString(node.command)
+                           << ", { " << LuaString(node.arguments[0]) << ", "
+                           << ContextValueExpression(node.arguments[1], context) << " })\n";
+                } else if (node.command == "setarray")
+                {
+                    output << pad << "CON.command(" << context << ", \"setarray\", { "
+                           << LuaString(node.arguments[0]) << ", "
+                           << ContextValueExpression(node.arguments[1], context) << ", "
+                           << ContextValueExpression(node.arguments[2], context) << " })\n";
+                } else if (node.command == "getarray")
+                {
+                    output << pad << "CON.command(" << context << ", \"getarray\", { "
+                           << LuaString(node.arguments[0]) << ", "
+                           << LuaString(node.arguments[1]) << ", "
+                           << ContextValueExpression(node.arguments[2], context) << " })\n";
+                } else if (node.command == "resizearray")
+                {
+                    output << pad << "CON.command(" << context << ", \"resizearray\", { "
+                           << LuaString(node.arguments[0]) << ", "
+                           << ContextValueExpression(node.arguments[1], context) << " })\n";
+                } else if (node.command == "getarraysize")
+                {
+                    output << pad << "CON.command(" << context << ", \"getarraysize\", { "
+                           << LuaString(node.arguments[0]) << ", "
+                           << LuaString(node.arguments[1]) << " })\n";
+                } else if (node.command == "setarraysequence" ||
+                           node.command == "getarraysequence")
+                {
+                    output << pad << "CON.command(" << context << ", " << LuaString(node.command)
+                           << ", { " << LuaString(node.arguments[0]) << ", "
+                           << ContextValueExpression(node.arguments[1], context);
+                    for (std::size_t index = 2; index < node.arguments.size(); ++index)
+                        output << ", " << LuaString(node.arguments[index]);
+                    output << " })\n";
+                } else if (node.command == "copy")
+                {
+                    output << pad << "CON.command(" << context << ", \"copy\", { "
+                           << LuaString(node.arguments[0]) << ", "
+                           << LuaString(node.arguments[1]) << ", "
+                           << ContextValueExpression(node.arguments[2], context) << " })\n";
+                } else if (node.command == "copyarray")
+                {
+                    output << pad << "CON.command(" << context << ", \"copyarray\", { "
+                           << LuaString(node.arguments[0]) << ", "
+                           << ContextValueExpression(node.arguments[1], context) << ", "
+                           << LuaString(node.arguments[2]) << ", "
+                           << ContextValueExpression(node.arguments[3], context) << ", "
+                           << ContextValueExpression(node.arguments[4], context) << " })\n";
+                } else
+                {
+                    output << pad << "CON.command(" << context << ", " << LuaString(node.command)
+                           << ", " << ContextValueList(node.arguments, context) << ")\n";
+                }
                 if (node.command == "killit") output << pad << "return\n";
                 break;
             }

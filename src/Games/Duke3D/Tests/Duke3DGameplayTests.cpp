@@ -1628,6 +1628,15 @@ static void TestPlutoRuntime()
     Require(fileSystem->WriteFile("GAME.CON",
                 toBytes("include defs.con\n"
                         "include user.con\n"
+                        "gamevar TEST_GLOBAL 0 0\n"
+                        "gamevar TEST_ACTOR 0 2\n"
+                        "gamevar TEST_RESULT 0 2\n"
+                        "gamevar TEST_SIZE 0 2\n"
+                        "gamevar TEST_COPYVAR 0 2\n"
+                        "gamevar TEST_SEQ1 0 2\n"
+                        "gamevar TEST_SEQ2 0 2\n"
+                        "gamearray TEST_ARRAY 4 2\n"
+                        "gamearray TEST_COPY 4 2\n"
                         "state TEST_STATE\n"
                         "    ifdead\n"
                         "        killit\n"
@@ -1659,6 +1668,9 @@ static void TestPlutoRuntime()
                         "                strength 10\n"
                         "        else\n"
                         "            strength 10\n"
+                        "    addphealth 5\n"
+                        "    addammo 0 10\n"
+                        "    addweapon 2 5\n"
                         "ends\n"
                         "state TEST_SHOOT\n"
                         "    ifcanshoottarget\n"
@@ -1678,6 +1690,52 @@ static void TestPlutoRuntime()
                         "    else\n"
                         "        strength 13\n"
                         "ends\n"
+                        "state TEST_VARIABLES\n"
+                        "    set TEST_GLOBAL 5 + 4\n"
+                        "    add TEST_GLOBAL 4\n"
+                        "    set TEST_ACTOR 33\n"
+                        "    setarray TEST_ARRAY 1 40 + 2\n"
+                        "    getarray TEST_RESULT TEST_ARRAY 1\n"
+                        "    resizearray TEST_ARRAY 5\n"
+                        "    getarraysize TEST_ARRAY TEST_SIZE\n"
+                        "    copyarray TEST_ARRAY 1 TEST_COPY 0 1\n"
+                        "    getarray TEST_COPYVAR TEST_COPY 0\n"
+                        "    setarraysequence TEST_ARRAY 2 TEST_GLOBAL TEST_ACTOR\n"
+                        "    getarraysequence TEST_ARRAY 2 TEST_SEQ1 TEST_SEQ2\n"
+                        "    ifvare TEST_GLOBAL 13\n"
+                        "        strength 27\n"
+                        "    else\n"
+                        "        strength 11\n"
+                        "    ifvare TEST_RESULT 42\n"
+                        "        strength 26\n"
+                        "    else\n"
+                        "        strength 10\n"
+                        "    ifvare TEST_SIZE 5\n"
+                        "        strength 25\n"
+                        "    else\n"
+                        "        strength 9\n"
+                        "    ifvare TEST_COPYVAR 42\n"
+                        "        strength 24\n"
+                        "    else\n"
+                        "        strength 8\n"
+                        "    ifvare TEST_SEQ1 13\n"
+                        "        strength 23\n"
+                        "    else\n"
+                        "        strength 7\n"
+                        "    ifvare TEST_SEQ2 33\n"
+                        "        strength 22\n"
+                        "    else\n"
+                        "        strength 6\n"
+                        "    ifvare TEST_ACTOR 33\n"
+                        "        strength 21\n"
+                        "    else\n"
+                        "        strength 5\n"
+                        "    addinventory 0 52\n"
+                        "    ifpinventory 0 52\n"
+                        "        strength 6\n"
+                        "    else\n"
+                        "        strength 20\n"
+                        "ends\n"
                         "action TEST_ACTION 0 4 1 0 0\n"
                         "move TEST_MOVE 100 0\n"
                         "ai TEST_AI TEST_ACTION TEST_MOVE\n"
@@ -1696,6 +1754,12 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 104 50\n"
                         "    state TEST_PLAYERDIST_GT\n"
+                        "enda\n"
+                        "actor 105 50\n"
+                        "    state TEST_VARIABLES\n"
+                        "enda\n"
+                        "useractor enemystayput 106 50\n"
+                        "    state TEST_VARIABLES\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -1748,7 +1812,7 @@ static void TestPlutoRuntime()
     const std::int32_t actorIndex = imports.sprites->Create(actorSprite);
     Require(actorIndex >= 0, "test CON actor sprite is created");
 
-    world.tiles.resize(105);
+    world.tiles.resize(107);
     world.tiles[100].width = 64;
     world.tiles[100].height = 128;
     world.tiles[101].width = 64;
@@ -1759,6 +1823,10 @@ static void TestPlutoRuntime()
     world.tiles[103].height = 128;
     world.tiles[104].width = 64;
     world.tiles[104].height = 128;
+    world.tiles[105].width = 64;
+    world.tiles[105].height = 128;
+    world.tiles[106].width = 64;
+    world.tiles[106].height = 128;
 
     const auto createShootTestActor = [&imports](std::int16_t texture,
                                                   BuildVector3 position,
@@ -1792,10 +1860,15 @@ static void TestPlutoRuntime()
         103, { 512.0, 512.0, shooterZ }, 0, 16);
     const std::int32_t playerDistanceGreaterIndex = createShootTestActor(
         104, { 512.0, 512.0, shooterZ }, 0, 16);
+    const std::int32_t variableActorIndex = createShootTestActor(
+        105, { 1200.0, 1200.0, shooterZ }, 0, 16);
+    const std::int32_t stayPutActorIndex = createShootTestActor(
+        106, { 1600.0, 1600.0, shooterZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
-                playerDistanceGreaterIndex >= 0,
+                playerDistanceGreaterIndex >= 0 && variableActorIndex >= 0 &&
+                stayPutActorIndex >= 0,
             "test sprites for Atomic target hitscan are created");
 
     BuildSprite closeRangeBlocker;
@@ -1837,8 +1910,18 @@ static void TestPlutoRuntime()
             "Pluto registers the CON actor with the Duke3D actor system");
     Require(actors.IsActor(static_cast<std::size_t>(actorIndex)),
             "CON actor tile is recognized as an actor");
+    Require(actors.IsActor(static_cast<std::size_t>(stayPutActorIndex)) &&
+                actors.IsBadGuy(static_cast<std::size_t>(stayPutActorIndex)),
+            "symbolic enemystayput is retained as an enemy actor type");
 
-    runtime.FixedUpdate(1.0 / 30.0);
+    player.Damage(10, Duke3DDamageType::Generic);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(player.GetState().GetHealth() == 95,
+            "addphealth restores player health using the native player state");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 58 &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::Shotgun) &&
+                player.GetState().GetAmmo(Duke3DAmmo::Shells) == 5,
+            "addammo and addweapon update ammunition and weapon ownership");
     Require(actors.GetHealth(static_cast<std::size_t>(actorIndex)) == 17,
             "CON actor executes its named AI, state and conditional commands");
     Require(actors.GetHealth(static_cast<std::size_t>(closeShooterIndex)) == 29,
@@ -1849,6 +1932,11 @@ static void TestPlutoRuntime()
             "ifpdistl uses the original Manhattan and vertical findplayer distance");
     Require(actors.GetHealth(static_cast<std::size_t>(playerDistanceGreaterIndex)) == 29,
             "ifpdistg uses the same original findplayer distance");
+    Require(actors.GetHealth(static_cast<std::size_t>(variableActorIndex)) == 20 &&
+                actors.GetHealth(static_cast<std::size_t>(stayPutActorIndex)) == 20,
+            "gamevars, per-actor variables, array commands and variable conditions execute");
+    Require(player.GetState().GetSteroidsRemaining() == 2.0,
+            "addinventory stores steroids as the original timer duration for ifpinventory");
     Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 13,
             "ifcanshoottarget checks the positive angle ray, not only the center ray");
     Require(actors.GetHealth(static_cast<std::size_t>(largeShooterIndex)) == 13,
@@ -1861,7 +1949,7 @@ static void TestPlutoRuntime()
     Require(mutableSideBlocker != nullptr, "offset-ray blocker remains available");
     mutableSideBlocker->flags = static_cast<std::uint16_t>(
         mutableSideBlocker->flags | 0x8000u);
-    runtime.FixedUpdate(1.0 / 30.0);
+    runtime.FixedUpdate(1.0 / 26.0);
     Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
             "the small enemy can shoot when all three rays have a clear range");
 
@@ -1877,7 +1965,7 @@ static void TestPlutoRuntime()
     matchingTile.yRepeat = 32;
     const std::int32_t matchingTileIndex = imports.sprites->Create(matchingTile);
     Require(matchingTileIndex >= 0, "same-tile hitscan obstruction is created");
-    runtime.FixedUpdate(1.0 / 30.0);
+    runtime.FixedUpdate(1.0 / 26.0);
     Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 13,
             "ifcanshoottarget rejects a hitscan that strikes the same actor tile");
     BuildSprite *mutableMatchingTile = imports.sprites->Get(
@@ -1885,7 +1973,7 @@ static void TestPlutoRuntime()
     Require(mutableMatchingTile != nullptr, "same-tile obstruction remains available");
     mutableMatchingTile->flags = static_cast<std::uint16_t>(
         mutableMatchingTile->flags | 0x8000u);
-    runtime.FixedUpdate(1.0 / 30.0);
+    runtime.FixedUpdate(1.0 / 26.0);
     Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
             "hiding the same-tile obstruction restores the clear hitscan result");
 
@@ -1894,7 +1982,7 @@ static void TestPlutoRuntime()
     Require(mutableLargeShooter != nullptr, "large test enemy remains available");
     mutableLargeShooter->position = { 500.0, 1000.0, shooterZ };
     mutableLargeShooter->angle = 0;
-    runtime.FixedUpdate(1.0 / 30.0);
+    runtime.FixedUpdate(1.0 / 26.0);
     Require(actors.GetHealth(static_cast<std::size_t>(largeShooterIndex)) == 29,
             "large enemies can shoot when the forward and both offset rays exceed 3084 units");
 
@@ -1903,7 +1991,7 @@ static void TestPlutoRuntime()
     Require(mutableSmallShooter != nullptr, "small test enemy remains available");
     mutableSmallShooter->position = { 4000.0, 0.0, shooterZ };
     world.walls[1].flags = 17;
-    runtime.FixedUpdate(1.0 / 30.0);
+    runtime.FixedUpdate(1.0 / 26.0);
     Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
             "the original one-sided-wall hit exception still returns true");
     world.walls[1].flags = 0;
@@ -1913,7 +2001,7 @@ static void TestPlutoRuntime()
     mutableSmallShooter->position = { 3000.0, 4060.0, shooterZ };
     mutableSmallShooter->angle = 0;
     world.walls[2].flags = 17;
-    runtime.FixedUpdate(1.0 / 30.0);
+    runtime.FixedUpdate(1.0 / 26.0);
     Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
             "a one-sided wall on the positive-angle retry returns the original distant-hit sentinel");
     world.walls[2].flags = 0;
@@ -1925,7 +2013,7 @@ static void TestPlutoRuntime()
     const std::vector<Duke3DActorSaveState> actorDeathSave = actors.CaptureSaveState();
     Require(actors.RestoreSaveState(actorDeathSave),
             "a zero-health CON death state can be restored from actor save data");
-    runtime.FixedUpdate(1.0 / 30.0);
+    runtime.FixedUpdate(1.0 / 26.0);
     Require(!actors.IsActor(static_cast<std::size_t>(actorIndex)) &&
                 actors.GetKillCount() == 1,
             "the CON ifdead branch runs killit and records exactly one actor kill");

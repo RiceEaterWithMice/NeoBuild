@@ -261,6 +261,9 @@ bool Duke3DPlutoRuntime::Initialize(const BuildGameImports &imports,
         "CON.files = CON.files or {}\n"
         "CON.sources = CON.sources or {}\n"
         "CON.variables = CON.variables or {}\n"
+        "CON.variable_flags = CON.variable_flags or {}\n"
+        "CON.arrays = CON.arrays or {}\n"
+        "CON.array_flags = CON.array_flags or {}\n"
         "CON.defines = CON.defines or {}\n"
         "CON.events = CON.events or {}\n"
         "CON.actors = CON.actors or {}\n"
@@ -280,26 +283,193 @@ bool Duke3DPlutoRuntime::Initialize(const BuildGameImports &imports,
         "  fleeenemy=128, jumptoplayer=257, seekplayer=512,\n"
         "  furthestdir=1024, dodgebullet=4096\n"
         "}\n"
-        "function CON.value(value)\n"
+        "function CON.define(name, value)\n"
+        "  CON.defines[name] = value\n"
+        "  CON.defines[string.upper(tostring(name))] = value\n"
+        "end\n"
+        "function CON.define_variable(name, value, flags)\n"
+        "  CON.variables[name] = value or 0\n"
+        "  CON.variable_flags[name] = flags or 0\n"
+        "end\n"
+        "function CON.define_array(name, size, flags)\n"
+        "  size = math.max(0, math.min(262144, math.floor(tonumber(size) or 0)))\n"
+        "  local values = { __size = size }\n"
+        "  for index = 1, size do values[index] = 0 end\n"
+        "  CON.arrays[name] = values\n"
+        "  CON.array_flags[name] = flags or 0\n"
+        "end\n"
+        "function CON.get_variable(ctx, name)\n"
+        "  local flags = CON.variable_flags[name] or 0\n"
+        "  if (flags & 2) ~= 0 and ctx and type(ctx.data) == 'table' then\n"
+        "    ctx.data.variables = ctx.data.variables or {}\n"
+        "    if ctx.data.variables[name] == nil then ctx.data.variables[name] = CON.variables[name] or 0 end\n"
+        "    return ctx.data.variables[name]\n"
+        "  end\n"
+        "  return CON.variables[name] or 0\n"
+        "end\n"
+        "function CON.set_variable(ctx, name, value)\n"
+        "  value = math.tointeger(value) or math.floor(value)\n"
+        "  value = ((value + 2147483648) & 0xffffffff) - 2147483648\n"
+        "  local flags = CON.variable_flags[name] or 0\n"
+        "  if (flags & 2) ~= 0 and ctx and type(ctx.data) == 'table' then\n"
+        "    ctx.data.variables = ctx.data.variables or {}\n"
+        "    ctx.data.variables[name] = value\n"
+        "  else CON.variables[name] = value end\n"
+        "end\n"
+        "function CON.get_array(ctx, name)\n"
+        "  local flags = CON.array_flags[name] or 0\n"
+        "  if (flags & 2) ~= 0 and ctx and type(ctx.data) == 'table' then\n"
+        "    ctx.data.arrays = ctx.data.arrays or {}\n"
+        "    if ctx.data.arrays[name] == nil then\n"
+        "      local source = CON.arrays[name] or {}\n"
+        "      local values = { __size = source.__size or #source }\n"
+        "      for index = 1, values.__size do values[index] = source[index] or 0 end\n"
+        "      ctx.data.arrays[name] = values\n"
+        "    end\n"
+        "    return ctx.data.arrays[name]\n"
+        "  end\n"
+        "  return CON.arrays[name]\n"
+        "end\n"
+        "function CON.array_set(ctx, name, index, value)\n"
+        "  local values = CON.get_array(ctx, name)\n"
+        "  if not values then return false end\n"
+        "  index = math.floor(tonumber(index) or -1)\n"
+        "  if index < 0 or index >= (values.__size or #values) then return false end\n"
+        "  local flags = CON.array_flags[name] or 0\n"
+        "  value = math.tointeger(value) or math.floor(value)\n"
+        "  if (flags & 1048576) ~= 0 then value = value ~= 0 and 1 or 0\n"
+        "  elseif (flags & 32768) ~= 0 then value = ((value + 128) & 255) - 128\n"
+        "  elseif (flags & 16384) ~= 0 then value = ((value + 32768) & 65535) - 32768 end\n"
+        "  values[index + 1] = value\n"
+        "  return true\n"
+        "end\n"
+        "function CON.array_get(ctx, name, index)\n"
+        "  local values = CON.get_array(ctx, name)\n"
+        "  index = math.floor(tonumber(index) or -1)\n"
+        "  if not values or index < 0 or index >= (values.__size or #values) then return 0 end\n"
+        "  return values[index + 1] or 0\n"
+        "end\n"
+        "function CON.array_resize(ctx, name, size)\n"
+        "  local values = CON.get_array(ctx, name)\n"
+        "  if not values then return false end\n"
+        "  local oldSize = values.__size or #values\n"
+        "  size = math.max(0, math.min(262144, math.floor(tonumber(size) or 0)))\n"
+        "  for index = size + 1, oldSize do values[index] = nil end\n"
+        "  for index = oldSize + 1, size do values[index] = 0 end\n"
+        "  values.__size = size\n"
+        "  return true\n"
+        "end\n"
+        "function CON.value(value, ctx)\n"
         "  if type(value) == 'number' then return value end\n"
         "  local key = tostring(value)\n"
         "  local defined = CON.defines[key] or CON.defines[string.upper(key)]\n"
         "  if defined ~= nil then return defined end\n"
-        "  return tonumber(key) or key\n"
+        "  if CON.variable_flags[key] ~= nil then return CON.get_variable(ctx, key) end\n"
+        "  local direct = tonumber(key)\n"
+        "  if direct ~= nil then return direct end\n"
+        "  local tokens = {}\n"
+        "  local position = 1\n"
+        "  while position <= #key do\n"
+        "    local character = key:sub(position, position)\n"
+        "    local pair = key:sub(position, position + 1)\n"
+        "    if character:match('%s') then position = position + 1\n"
+        "    elseif pair == '<<' or pair == '>>' or pair == '<=' or pair == '>=' or pair == '==' or pair == '!=' or pair == '&&' or pair == '||' then\n"
+        "      tokens[#tokens + 1] = pair; position = position + 2\n"
+        "    elseif character:match('[%d%.]') then\n"
+        "      local first = position\n"
+        "      while position <= #key and key:sub(position, position):match('[%d%.]') do position = position + 1 end\n"
+        "      local number = tonumber(key:sub(first, position - 1))\n"
+        "      if number == nil then return key end\n"
+        "      tokens[#tokens + 1] = number\n"
+        "    elseif character:match('[%a_]') then\n"
+        "      local first = position\n"
+        "      while position <= #key and key:sub(position, position):match('[%w_]') do position = position + 1 end\n"
+        "      tokens[#tokens + 1] = key:sub(first, position - 1)\n"
+        "    elseif character == '(' or character == ')' or character == '[' or character == ']' or character == '+' or character == '-' or character == '*' or character == '/' or character == '%' or character == '&' or character == '|' or character == '^' or character == '~' or character == '<' or character == '>' or character == '!' then\n"
+        "      tokens[#tokens + 1] = character; position = position + 1\n"
+        "    else return key end\n"
+        "  end\n"
+        "  local precedence = { ['||']=1, ['|']=2, ['^']=3, ['&&']=4, ['&']=5, ['==']=6, ['!=']=6, ['<']=7, ['>']=7, ['<=']=7, ['>=']=7, ['<<']=8, ['>>']=8, ['+']=9, ['-']=9, ['*']=10, ['/']=10, ['%']=10 }\n"
+        "  local cursor = 1\n"
+        "  local parseExpression\n"
+        "  local function primary()\n"
+        "    local token = tokens[cursor]\n"
+        "    if token == nil then error('missing expression value') end\n"
+        "    cursor = cursor + 1\n"
+        "    if token == '+' then return primary() end\n"
+        "    if token == '-' then return -primary() end\n"
+        "    if token == '!' then return primary() == 0 and 1 or 0 end\n"
+        "    if token == '~' then return ~math.tointeger(primary()) end\n"
+        "    if token == '(' then\n"
+        "      local result = parseExpression(1)\n"
+        "      if tokens[cursor] ~= ')' then error('missing closing parenthesis') end\n"
+        "      cursor = cursor + 1\n"
+        "      return result\n"
+        "    end\n"
+        "    if type(token) == 'number' then return token end\n"
+        "    if type(token) == 'string' then\n"
+        "      if tokens[cursor] == '[' then\n"
+        "        cursor = cursor + 1\n"
+        "        local index = parseExpression(1)\n"
+        "        if tokens[cursor] ~= ']' then error('missing array bracket') end\n"
+        "        cursor = cursor + 1\n"
+        "        return CON.array_get(ctx, token, index)\n"
+        "      end\n"
+        "      local result = nil\n"
+        "      if CON.variable_flags[token] ~= nil then result = CON.get_variable(ctx, token) end\n"
+        "      if result == nil then result = CON.defines[token] or CON.defines[string.upper(token)] end\n"
+        "      local number = tonumber(result)\n"
+        "      if number == nil then error('unknown expression name ' .. token) end\n"
+        "      return number\n"
+        "    end\n"
+        "    error('invalid expression token')\n"
+        "  end\n"
+        "  parseExpression = function(minimum)\n"
+        "    local left = primary()\n"
+        "    while true do\n"
+        "      local operator = tokens[cursor]\n"
+        "      local level = precedence[operator]\n"
+        "      if level == nil or level < minimum then break end\n"
+        "      cursor = cursor + 1\n"
+        "      local right = parseExpression(level + 1)\n"
+        "      if operator == '+' then left = left + right\n"
+        "      elseif operator == '-' then left = left - right\n"
+        "      elseif operator == '*' then left = left * right\n"
+        "      elseif operator == '/' then if right == 0 then error('division by zero') end; left = math.modf(left / right)\n"
+        "      elseif operator == '%' then if right == 0 then error('modulo by zero') end; left = left % right\n"
+        "      elseif operator == '|' then left = math.tointeger(left) | math.tointeger(right)\n"
+        "      elseif operator == '&' then left = math.tointeger(left) & math.tointeger(right)\n"
+        "      elseif operator == '^' then left = math.tointeger(left) ~ math.tointeger(right)\n"
+        "      elseif operator == '<<' then left = math.tointeger(left) << math.tointeger(right)\n"
+        "      elseif operator == '>>' then left = math.tointeger(left) >> math.tointeger(right)\n"
+        "      elseif operator == '==' then left = left == right and 1 or 0\n"
+        "      elseif operator == '!=' then left = left ~= right and 1 or 0\n"
+        "      elseif operator == '<' then left = left < right and 1 or 0\n"
+        "      elseif operator == '>' then left = left > right and 1 or 0\n"
+        "      elseif operator == '<=' then left = left <= right and 1 or 0\n"
+        "      elseif operator == '>=' then left = left >= right and 1 or 0\n"
+        "      elseif operator == '&&' then left = (left ~= 0 and right ~= 0) and 1 or 0\n"
+        "      elseif operator == '||' then left = (left ~= 0 or right ~= 0) and 1 or 0 end\n"
+        "    end\n"
+        "    return left\n"
+        "  end\n"
+        "  local ok, result = pcall(function()\n"
+        "    local answer = parseExpression(1)\n"
+        "    if cursor <= #tokens then error('unexpected expression token') end\n"
+        "    return answer\n"
+        "  end)\n"
+        "  if ok then return result end\n"
+        "  return key\n"
         "end\n"
-        "function CON.mask(values)\n"
+        "function CON.mask(values, ctx)\n"
         "  local result = 0\n"
         "  if type(values) ~= 'table' then values = { values } end\n"
         "  for _, value in ipairs(values) do\n"
-        "    local resolved = CON.value(value)\n"
+        "    local resolved = CON.value(value, ctx)\n"
         "    if type(resolved) == 'number' then result = result | (math.tointeger(resolved) or 0)\n"
         "    else result = result | (con_flags[string.lower(tostring(resolved))] or 0) end\n"
         "  end\n"
         "  return result\n"
-        "end\n"
-        "function CON.define(name, value)\n"
-        "  CON.defines[name] = value\n"
-        "  CON.defines[string.upper(tostring(name))] = value\n"
         "end\n"
         "function CON.register_move(name, values) CON.moves[name] = values end\n"
         "function CON.register_file(file)\n"
@@ -307,20 +477,32 @@ bool Duke3DPlutoRuntime::Initialize(const BuildGameImports &imports,
         "  for _, line in ipairs(file.lines or {}) do\n"
         "    local tokens = line.tokens or {}\n"
         "    if string.lower(tokens[1] or '') == 'define' and tokens[2] and tokens[3] then\n"
-        "      CON.defines[tokens[2]] = CON.value(tokens[3])\n"
-        "      CON.defines[string.upper(tokens[2])] = CON.value(tokens[3])\n"
+        "      local expression = table.concat(tokens, ' ', 3)\n"
+        "      local value = CON.value(expression)\n"
+        "      CON.defines[tokens[2]] = value\n"
+        "      CON.defines[string.upper(tokens[2])] = value\n"
         "    end\n"
         "  end\n"
         "end\n"
+        "function CON.actor_type(value)\n"
+        "  if type(value) == 'number' then return math.tointeger(value) or 0 end\n"
+        "  local name = string.lower(tostring(value))\n"
+        "  local types = { notenemy=0, enemy=1, enemystayput=2, stayput=2, rotfixed=4 }\n"
+        "  if types[name] ~= nil then return types[name] end\n"
+        "  return math.tointeger(CON.value(value)) or 0\n"
+        "end\n"
         "function CON.register_actor(tile, actor_type, strength, action, move, flags, run)\n"
         "  tile = CON.value(tile)\n"
-        "  CON.actors[tile] = { tile=tile, actor_type=actor_type, strength=CON.value(strength),\n"
+        "  CON.actors[tile] = { tile=tile, actor_type=CON.actor_type(actor_type), strength=CON.value(strength),\n"
         "    action=action, move=move, flags=flags or 0, run=run }\n"
         "end\n"
         "function CON.register_state(name, run) CON.states[name] = run end\n"
         "function CON.register_action(name, values) CON.actions[name] = values end\n"
 
-        "function CON.register_ai(name, values) CON.ais[name] = values end\n"
+        "function CON.register_ai(name, values)\n"
+        "  local flags = {}; for index = 3, #values do flags[#flags + 1] = values[index] end\n"
+        "  CON.ais[name] = { action=values[1], move=values[2], flags=CON.mask(flags) }\n"
+        "end\n"
         "function CON.startup(values) CON.startup_values = values end\n"
         "function CON.text_definition(kind, index, value)\n"
         "  local bucket = CON.text[kind] or {}; CON.text[kind] = bucket; bucket[CON.value(index)] = value\n"
@@ -396,6 +578,7 @@ void Duke3DPlutoRuntime::Shutdown() noexcept
     loadedGeneratedFiles_.clear();
     loadingGeneratedFiles_.clear();
     unsupportedCommandCount_ = 0;
+    scriptTicAccumulator_ = 0.0;
 }
 
 bool Duke3DPlutoRuntime::LoadGeneratedFiles(std::string *error)
@@ -506,6 +689,23 @@ bool Duke3DPlutoRuntime::CallEvent(const char *name, int argumentCount, bool *re
 
 void Duke3DPlutoRuntime::ExecuteActorScripts(double deltaSeconds)
 {
+    if (!state_ || !imports_ || !imports_->world || !imports_->sprites || !actors_ ||
+        !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
+        return;
+
+    constexpr double ActorTicSeconds = 1.0 / 26.0;
+    scriptTicAccumulator_ = std::min(scriptTicAccumulator_ + deltaSeconds, 0.5);
+    std::size_t executedTics = 0;
+    while (scriptTicAccumulator_ + 1.0e-9 >= ActorTicSeconds && executedTics < 13)
+    {
+        ExecuteActorScriptsTic(ActorTicSeconds);
+        scriptTicAccumulator_ -= ActorTicSeconds;
+        ++executedTics;
+    }
+}
+
+void Duke3DPlutoRuntime::ExecuteActorScriptsTic(double deltaSeconds)
+{
     if (!state_ || !imports_ || !imports_->world || !imports_->sprites || !actors_)
         return;
 
@@ -550,12 +750,35 @@ void Duke3DPlutoRuntime::ExecuteActorScripts(double deltaSeconds)
             lua_settable(state_, actorStateTable);
         }
         const int actorData = lua_absindex(state_, -1);
+        if (LuaFieldNumber(state_, actorData, "initialized") == 0.0)
+        {
+            SetLuaNumber(state_, actorData, "initialized", 1.0);
+            const std::int32_t actorType = static_cast<std::int32_t>(
+                LuaFieldNumber(state_, actorDefinition, "actor_type"));
+            SetLuaNumber(state_, actorData, "home_sector",
+                         (actorType & 2) != 0 ? sprite->sector : -1.0);
+            SetLuaNumber(state_, actorData, "actor_type", actorType);
+            SetLuaNumber(state_, actorData, "count", 0.0);
+            SetLuaNumber(state_, actorData, "action_tic", 0.0);
+            SetLuaNumber(state_, actorData, "action_count", 0.0);
+            SetLuaNumber(state_, actorData, "action_frame", 0.0);
+            const std::string initialAction = LuaFieldText(state_, actorDefinition, "action");
+            const std::string initialMove = LuaFieldText(state_, actorDefinition, "move");
+            if (!initialAction.empty())
+            {
+                SetLuaText(state_, actorData, "action", initialAction);
+                SetLuaNumber(state_, actorData, "action_base_tile", sprite->texture);
+            }
+            if (!initialMove.empty())
+                SetLuaText(state_, actorData, "move", initialMove);
+            SetLuaNumber(state_, actorData, "move_flags", sprite->hitag);
+        }
 
         const double sleepRemaining = LuaFieldNumber(state_, actorData, "sleep_time");
         if (sleepRemaining > 0.0)
         {
             SetLuaNumber(state_, actorData, "sleep_time",
-                         std::max(0.0, sleepRemaining - deltaSeconds));
+                         std::max(0.0, sleepRemaining - 1.0));
         } else
         {
             lua_newtable(state_);
@@ -569,7 +792,8 @@ void Duke3DPlutoRuntime::ExecuteActorScripts(double deltaSeconds)
             SetLuaNumber(state_, context, "damaged", actorHealth < previousHealth ? 1.0 : 0.0);
             SetLuaNumber(state_, actorData, "last_health", actorHealth);
             SetLuaNumber(state_, context, "actor_type",
-                         LuaFieldNumber(state_, actorDefinition, "actor_type"));
+                         LuaFieldNumber(state_, actorData, "actor_type",
+                             LuaFieldNumber(state_, actorDefinition, "actor_type")));
             SetLuaNumber(state_, context, "flags",
                          LuaFieldNumber(state_, actorDefinition, "flags"));
             SetLuaNumber(state_, context, "spawned_by", sprite->owner);
@@ -645,6 +869,10 @@ void Duke3DPlutoRuntime::ExecuteActorScripts(double deltaSeconds)
 
             const std::int16_t previousSector = sprite->sector;
             UpdateScriptMovement(state_, context, spriteIndex, deltaSeconds);
+            SetLuaNumber(state_, actorData, "count",
+                         LuaFieldNumber(state_, actorData, "count") + 1.0);
+            SetLuaNumber(state_, context, "count",
+                         LuaFieldNumber(state_, actorData, "count"));
             lua_getfield(state_, context, "sprite");
             if (lua_istable(state_, -1))
             {
@@ -724,6 +952,8 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
     const std::int32_t playerAngle = imports_->geometry->GetAngle(
         static_cast<std::int32_t>(std::clamp(dx, -2147483647.0, 2147483647.0)),
         static_cast<std::int32_t>(std::clamp(dy, -2147483647.0, 2147483647.0))) & 2047;
+    const std::int32_t actorType = static_cast<std::int32_t>(
+        LuaFieldNumber(state, data, "actor_type"));
 
     const double targetHorizontal = LuaFieldNumber(state, data, "move_velocity", speed);
     const double targetVertical = LuaFieldNumber(state, data, "move_vertical_velocity");
@@ -760,7 +990,9 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
         return difference;
     };
 
-    if ((flags & (1u | 512u)) != 0)
+    if ((actorType & 4) != 0)
+        angle = sprite->angle & 2047;
+    else if ((flags & (1u | 512u)) != 0)
         angle = playerAngle;
     else if ((flags & (128u | 1024u)) != 0)
         angle = (playerAngle + 1024) & 2047;
@@ -808,18 +1040,49 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
             { std::cos(radians) * movement, std::sin(radians) * movement },
             std::max(16.0, static_cast<double>(sprite->clipDistance) * 2.0),
             4.0 * 256.0, 4.0 * 256.0, 0x00010001u);
-        sprite->position = moved.position;
-        sprite->sector = static_cast<std::int16_t>(moved.sector);
+        const std::int32_t homeSector = static_cast<std::int32_t>(
+            LuaFieldNumber(state, data, "home_sector", -1.0));
+        if (homeSector >= 0 && moved.sector != homeSector)
+        {
+            sprite->sector = static_cast<std::int16_t>(homeSector);
+            sprite->xVelocity = 0;
+            sprite->yVelocity = 0;
+        } else
+        {
+            sprite->position = moved.position;
+            sprite->sector = static_cast<std::int16_t>(moved.sector);
+        }
         if (sprite->sector != previousSector)
             imports_->sprites->SetSector(spriteIndex, sprite->sector);
     }
 
-    if (sprite->zVelocity != 0)
+    if (sprite->zVelocity != 0 || LuaFieldNumber(state, data, "falling") != 0.0)
     {
         sprite->position.z += static_cast<double>(sprite->zVelocity) * deltaSeconds;
         sprite->zVelocity = static_cast<std::int16_t>(std::clamp(
             static_cast<int>(sprite->zVelocity) + static_cast<int>(std::lround(800.0 * deltaSeconds)),
             static_cast<int>(INT16_MIN), static_cast<int>(INT16_MAX)));
+        const BuildVerticalRange range = imports_->geometry->GetZRange(
+            sprite->position, sprite->sector, 0.0, 0xffffffffu);
+        const double floorPosition = range.floorZ - 4.0 * 256.0;
+        if (sprite->position.z >= floorPosition && sprite->zVelocity >= 0)
+        {
+            sprite->position.z = floorPosition;
+            sprite->zVelocity = 0;
+            setDataNumber("falling", 0.0);
+            if (const BuildSector *sector = sprite->sector >= 0 &&
+                static_cast<std::size_t>(sprite->sector) < imports_->world->sectors.size()
+                    ? &imports_->world->sectors[static_cast<std::size_t>(sprite->sector)] : nullptr)
+            {
+                if (sector->lotag == 1)
+                    sprite->position.z += 24.0 * 256.0;
+            }
+        }
+        if (sprite->position.z <= range.ceilingZ && sprite->zVelocity < 0)
+        {
+            sprite->position.z = range.ceilingZ;
+            sprite->zVelocity = 0;
+        }
     }
 
     const double sizeStep = std::max(1.0, std::ceil(deltaSeconds * 26.0 * 2.0));
@@ -838,23 +1101,29 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
     const std::string actionName = LuaFieldText(state, absoluteContext, "action");
     if (!actionName.empty())
     {
-        const double actionTime = LuaFieldNumber(state, data, "action_time") + deltaSeconds;
-        const double actionTics = actionTime * 26.0;
-        SetLuaNumber(state, data, "action_count", actionTics);
-        SetLuaNumber(state, absoluteContext, "action_count", actionTics);
-        SetLuaNumber(state, data, "action_time", actionTime);
+        // Atomic advances the action counter by four 120 Hz sub-ticks per game tic.
+        double actionTic = static_cast<double>(sprite->lotag) + 4.0;
+        double frameOffset = LuaFieldNumber(state, data, "action_frame");
         const int originalTop = lua_gettop(state);
         lua_getglobal(state, "CON");
         lua_getfield(state, -1, "actions");
         lua_getfield(state, -1, actionName.c_str());
         if (lua_istable(state, -1))
         {
-            const double frameOffset = LuaArrayNumber(state, -1, 0);
-            const std::int32_t frameCount = static_cast<std::int32_t>(
-                std::clamp(LuaArrayNumber(state, -1, 1, 1.0), 1.0, 256.0));
-            const double delayTics = std::max(1.0, LuaArrayNumber(state, -1, 2, 1.0));
-            const std::int32_t frame = static_cast<std::int32_t>(
-                std::floor(actionTics / delayTics)) % frameCount;
+            const double startTile = LuaArrayNumber(state, -1, 0);
+            const double frameCount = std::max(1.0, LuaArrayNumber(state, -1, 1, 1.0));
+            const double actionType = LuaArrayNumber(state, -1, 2);
+            const double frameIncrement = LuaArrayNumber(state, -1, 3, 1.0);
+            const double delayTics = std::max(1.0, LuaArrayNumber(state, -1, 4, 1.0));
+            if (actionTic > delayTics)
+            {
+                actionTic = 0.0;
+                frameOffset += frameIncrement;
+                SetLuaNumber(state, data, "action_count",
+                             LuaFieldNumber(state, data, "action_count") + 1.0);
+                if (std::abs(frameOffset) >= std::abs(frameCount * frameIncrement))
+                    frameOffset = 0.0;
+            }
             double baseTile = LuaFieldNumber(state, data, "action_base_tile", -1.0);
             if (baseTile < 0.0)
             {
@@ -862,15 +1131,16 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
                 SetLuaNumber(state, data, "action_base_tile", baseTile);
             }
             sprite->texture = static_cast<std::int16_t>(std::clamp(
-                baseTile + frameOffset + frame, 0.0, static_cast<double>(INT16_MAX)));
-            if (lua_rawlen(state, -1) >= 5)
-            {
-                sprite->xOffset = static_cast<std::int8_t>(std::clamp(
-                    LuaArrayNumber(state, -1, 3), -128.0, 127.0));
-                sprite->yOffset = static_cast<std::int8_t>(std::clamp(
-                    LuaArrayNumber(state, -1, 4), -128.0, 127.0));
-            }
+                baseTile + startTile + frameOffset, 0.0, static_cast<double>(INT16_MAX)));
+            SetLuaNumber(state, data, "action_type", actionType);
+            SetLuaNumber(state, data, "action_delay", delayTics);
         }
+        sprite->lotag = static_cast<std::int16_t>(std::clamp(
+            actionTic, static_cast<double>(INT16_MIN), static_cast<double>(INT16_MAX)));
+        SetLuaNumber(state, data, "action_tic", actionTic);
+        SetLuaNumber(state, data, "action_frame", frameOffset);
+        SetLuaNumber(state, absoluteContext, "action_count",
+                     LuaFieldNumber(state, data, "action_count"));
         lua_settop(state, originalTop);
     }
 
@@ -956,12 +1226,221 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
         if (lua_istable(state, -1)) SetLuaText(state, -1, field, value);
         lua_pop(state, 1);
     };
+    const auto getVariable = [state, context](const std::string &name)
+    {
+        const int top = lua_gettop(state);
+        double value = 0.0;
+        lua_getglobal(state, "CON");
+        lua_getfield(state, -1, "get_variable");
+        lua_pushvalue(state, context);
+        lua_pushlstring(state, name.data(), name.size());
+        if (lua_pcall(state, 2, 1, 0) == LUA_OK)
+            value = LuaNumber(state, -1);
+        lua_settop(state, top);
+        return value;
+    };
+    const auto setVariable = [state, context](const std::string &name, double value)
+    {
+        const int top = lua_gettop(state);
+        lua_getglobal(state, "CON");
+        lua_getfield(state, -1, "set_variable");
+        lua_pushvalue(state, context);
+        lua_pushlstring(state, name.data(), name.size());
+        lua_pushnumber(state, value);
+        const bool success = lua_pcall(state, 3, 0, 0) == LUA_OK;
+        lua_settop(state, top);
+        return success;
+    };
+    const auto getArray = [state, context](const std::string &name, std::int64_t index)
+    {
+        const int top = lua_gettop(state);
+        double value = 0.0;
+        lua_getglobal(state, "CON");
+        lua_getfield(state, -1, "array_get");
+        lua_pushvalue(state, context);
+        lua_pushlstring(state, name.data(), name.size());
+        lua_pushinteger(state, static_cast<lua_Integer>(index));
+        if (lua_pcall(state, 3, 1, 0) == LUA_OK)
+            value = LuaNumber(state, -1);
+        lua_settop(state, top);
+        return value;
+    };
+    const auto setArray = [state, context](const std::string &name,
+                                           std::int64_t index, double value)
+    {
+        const int top = lua_gettop(state);
+        lua_getglobal(state, "CON");
+        lua_getfield(state, -1, "array_set");
+        lua_pushvalue(state, context);
+        lua_pushlstring(state, name.data(), name.size());
+        lua_pushinteger(state, static_cast<lua_Integer>(index));
+        lua_pushnumber(state, value);
+        const bool success = lua_pcall(state, 4, 1, 0) == LUA_OK &&
+            lua_toboolean(state, -1) != 0;
+        lua_settop(state, top);
+        return success;
+    };
+    const auto resizeArray = [state, context](const std::string &name,
+                                               std::int64_t size)
+    {
+        const int top = lua_gettop(state);
+        lua_getglobal(state, "CON");
+        lua_getfield(state, -1, "array_resize");
+        lua_pushvalue(state, context);
+        lua_pushlstring(state, name.data(), name.size());
+        lua_pushinteger(state, static_cast<lua_Integer>(size));
+        const bool success = lua_pcall(state, 3, 1, 0) == LUA_OK &&
+            lua_toboolean(state, -1) != 0;
+        lua_settop(state, top);
+        return success;
+    };
+    const auto arraySize = [state, context](const std::string &name)
+    {
+        const int top = lua_gettop(state);
+        std::int64_t size = 0;
+        lua_getglobal(state, "CON");
+        lua_getfield(state, -1, "get_array");
+        lua_pushvalue(state, context);
+        lua_pushlstring(state, name.data(), name.size());
+        if (lua_pcall(state, 2, 1, 0) == LUA_OK && lua_istable(state, -1))
+        {
+            lua_getfield(state, -1, "__size");
+            size = static_cast<std::int64_t>(LuaNumber(state, -1));
+        }
+        lua_settop(state, top);
+        return size;
+    };
 
     const std::size_t spriteIndex = static_cast<std::size_t>(
         std::max(0.0, LuaFieldNumber(state, context, "index")));
     BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
     if (!sprite) return 0;
 
+    if (command == "set" || command == "add" || command == "sub" ||
+        command == "mul" || command == "div" || command == "mod" ||
+        command == "and" || command == "or" || command == "xor" ||
+        command == "setvar" || command == "addvar" || command == "subvar" ||
+        command == "mulvar" || command == "divvar" || command == "modvar" ||
+        command == "andvar" || command == "orvar" || command == "xorvar" ||
+        command == "shiftvarl" || command == "shiftvarr")
+    {
+        const std::string name = string(0);
+        const double current = getVariable(name);
+        const double operand = number(1);
+        double value = operand;
+        if (command == "add" || command == "addvar") value = current + operand;
+        else if (command == "sub" || command == "subvar") value = current - operand;
+        else if (command == "mul" || command == "mulvar") value = current * operand;
+        else if (command == "div" || command == "divvar")
+            value = operand == 0.0 ? current : std::trunc(current / operand);
+        else if (command == "mod" || command == "modvar")
+            value = operand == 0.0 ? current : std::fmod(current, operand);
+        else if (command == "and" || command == "andvar")
+            value = static_cast<std::int64_t>(current) & static_cast<std::int64_t>(operand);
+        else if (command == "or" || command == "orvar")
+            value = static_cast<std::int64_t>(current) | static_cast<std::int64_t>(operand);
+        else if (command == "xor" || command == "xorvar")
+            value = static_cast<std::int64_t>(current) ^ static_cast<std::int64_t>(operand);
+        else if (command == "shiftvarl")
+            value = static_cast<std::int64_t>(current) <<
+                static_cast<std::int64_t>(std::clamp(operand, 0.0, 31.0));
+        else if (command == "shiftvarr")
+            value = static_cast<std::int64_t>(current) >>
+                static_cast<std::int64_t>(std::clamp(operand, 0.0, 31.0));
+        setVariable(name, value);
+        return 0;
+    }
+    if (command == "setarray")
+    {
+        setArray(string(0), static_cast<std::int64_t>(number(1)), number(2));
+        return 0;
+    }
+    if (command == "getarray")
+    {
+        setVariable(string(0), getArray(string(1), static_cast<std::int64_t>(number(2))));
+        return 0;
+    }
+    if (command == "resizearray")
+    {
+        resizeArray(string(0), static_cast<std::int64_t>(number(1)));
+        return 0;
+    }
+    if (command == "getarraysize")
+    {
+        setVariable(string(1), static_cast<double>(arraySize(string(0))));
+        return 0;
+    }
+    if (command == "copyarray")
+    {
+        const std::string sourceName = string(0);
+        const std::string destinationName = string(2);
+        const std::int64_t sourceStart = static_cast<std::int64_t>(number(1));
+        const std::int64_t destinationStart = static_cast<std::int64_t>(number(3));
+        const std::int64_t count = std::clamp<std::int64_t>(
+            static_cast<std::int64_t>(number(4)), 0, 262144);
+        std::vector<double> copied;
+        copied.reserve(static_cast<std::size_t>(count));
+        for (std::int64_t index = 0; index < count; ++index)
+            copied.push_back(getArray(sourceName, sourceStart + index));
+        for (std::int64_t index = 0; index < count; ++index)
+            setArray(destinationName, destinationStart + index,
+                     copied[static_cast<std::size_t>(index)]);
+        return 0;
+    }
+    if (command == "setarraysequence" || command == "getarraysequence")
+    {
+        const std::string arrayName = string(0);
+        const std::int64_t start = static_cast<std::int64_t>(number(1));
+        for (std::size_t index = 2; index < argumentCount; ++index)
+        {
+            const std::string variableName = string(index);
+            if (command == "setarraysequence")
+                setArray(arrayName, start + static_cast<std::int64_t>(index - 2),
+                         getVariable(variableName));
+            else
+                setVariable(variableName, getArray(arrayName,
+                    start + static_cast<std::int64_t>(index - 2)));
+        }
+        return 0;
+    }
+    if (command == "copy")
+    {
+        const auto readArrayReference = [](const std::string &reference,
+                                           std::string &name, std::int64_t &index)
+        {
+            const std::size_t open = reference.find('[');
+            const std::size_t close = reference.find(']', open == std::string::npos ? 0 : open + 1);
+            if (open == std::string::npos || close != reference.size() - 1)
+                return false;
+            name = reference.substr(0, open);
+            try
+            {
+                index = std::stoll(reference.substr(open + 1, close - open - 1));
+            } catch (...)
+            {
+                return false;
+            }
+            return !name.empty() && index >= 0;
+        };
+        std::string sourceName;
+        std::string destinationName;
+        std::int64_t sourceIndex = 0;
+        std::int64_t destinationIndex = 0;
+        if (readArrayReference(string(0), sourceName, sourceIndex) &&
+            readArrayReference(string(1), destinationName, destinationIndex))
+        {
+            const std::int64_t count = std::clamp<std::int64_t>(
+                static_cast<std::int64_t>(number(2)), 0, 262144);
+            std::vector<double> copied;
+            copied.reserve(static_cast<std::size_t>(count));
+            for (std::int64_t index = 0; index < count; ++index)
+                copied.push_back(getArray(sourceName, sourceIndex + index));
+            for (std::int64_t index = 0; index < count; ++index)
+                setArray(destinationName, destinationIndex + index,
+                         copied[static_cast<std::size_t>(index)]);
+        }
+        return 0;
+    }
     if (command == "state")
     {
         const std::string name = string(0);
@@ -986,17 +1465,30 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
         const std::string name = string(0);
         setDataText("action", name);
         SetLuaText(state, context, "action", name);
-        setDataNumber("action_time", 0.0);
+        setDataNumber("action_tic", 0.0);
+        setDataNumber("action_frame", 0.0);
         setDataNumber("action_count", 0.0);
         setDataNumber("action_base_tile", sprite->texture);
+        sprite->lotag = 0;
         SetLuaNumber(state, context, "action_count", 0.0);
     } else if (command == "move")
     {
         if (argumentCount > 0)
         {
             const std::string name = string(0);
+            const std::uint32_t moveFlags = static_cast<std::uint32_t>(
+                std::max(0.0, number(1)));
             setDataText("move", name);
+            setDataNumber("move_flags", moveFlags);
+            setDataNumber("count", 0.0);
+            sprite->hitag = static_cast<std::int16_t>(moveFlags & 0xffffu);
+            if ((moveFlags & 8u) != 0)
+            {
+                std::uniform_int_distribution<std::int32_t> angle(0, 2047);
+                sprite->angle = static_cast<std::int16_t>(angle(random_));
+            }
             SetLuaText(state, context, "move", name);
+            SetLuaNumber(state, context, "move_flags", moveFlags);
             const int originalTop = lua_gettop(state);
             lua_getglobal(state, "CON");
             lua_getfield(state, -1, "moves");
@@ -1019,19 +1511,29 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
         lua_getfield(state, -1, name.c_str());
         if (lua_istable(state, -1))
         {
-            const std::string action = LuaArrayText(state, -1, 0);
-            const std::string move = LuaArrayText(state, -1, 1);
+            const std::string action = LuaFieldText(state, -1, "action");
+            const std::string move = LuaFieldText(state, -1, "move");
+            const std::uint32_t moveFlags = static_cast<std::uint32_t>(
+                LuaFieldNumber(state, -1, "flags"));
             if (!action.empty())
             {
                 setDataText("action", action);
                 SetLuaText(state, context, "action", action);
-                setDataNumber("action_time", 0.0);
+                setDataNumber("action_tic", 0.0);
+                setDataNumber("action_frame", 0.0);
+                setDataNumber("action_count", 0.0);
+                setDataNumber("action_base_tile", sprite->texture);
+                sprite->lotag = 0;
                 SetLuaNumber(state, context, "action_count", 0.0);
             }
             if (!move.empty())
             {
                 setDataText("move", move);
+                setDataNumber("move_flags", moveFlags);
+                setDataNumber("count", 0.0);
+                sprite->hitag = static_cast<std::int16_t>(moveFlags & 0xffffu);
                 SetLuaText(state, context, "move", move);
+                SetLuaNumber(state, context, "move_flags", moveFlags);
                 const int aiTop = lua_gettop(state);
                 lua_getglobal(state, "CON");
                 lua_getfield(state, -1, "moves");
@@ -1113,21 +1615,22 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
             Duke3DPlayerState &playerState = player_->GetMutableState();
             const std::int32_t item = static_cast<std::int32_t>(number(0, -1));
             const std::int32_t amount = static_cast<std::int32_t>(number(1, 1));
+            const double duration = static_cast<double>(amount) / 26.0;
             switch (item)
             {
-            case 0: playerState.AddInventory(Duke3DInventoryItem::Steroids, amount); break;
+            case 0: playerState.SetSteroidsRemaining(duration); break;
             case 1: playerState.AddArmor(amount); break;
-            case 2: playerState.AddInventory(Duke3DInventoryItem::ScubaGear, amount); break;
+            case 2: playerState.SetScubaRemaining(duration); break;
             case 3: break; // HoloDuke is not represented in the current player model.
-            case 4: playerState.AddInventory(Duke3DInventoryItem::Jetpack, amount); break;
+            case 4: playerState.SetJetpackRemaining(duration); break;
             case 6:
                 if (sprite->palette == 0) playerState.AddKeycard(Duke3DKeycard::Red);
                 else if (sprite->palette == 21) playerState.AddKeycard(Duke3DKeycard::Blue);
                 else if (sprite->palette == 23) playerState.AddKeycard(Duke3DKeycard::Yellow);
                 break;
-            case 7: playerState.AddInventory(Duke3DInventoryItem::NightVision, amount); break;
+            case 7: playerState.SetNightVisionRemaining(duration); break;
             case 9: playerState.AddInventory(Duke3DInventoryItem::Medkit, amount); break;
-            case 10: playerState.AddInventory(Duke3DInventoryItem::ProtectiveBoots, amount); break;
+            case 10: playerState.SetBootsRemaining(duration); break;
             default: break;
             }
         }
@@ -1141,15 +1644,12 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
             const double speed = std::max(1.0, number(2, 320.0));
             actors_->LaunchScriptProjectile(spriteIndex, tile, damage, speed);
         }
-    } else if (command == "spawn" || command == "debris" || command == "guts" ||
-               command == "lotsofglass" || command == "money" ||
-               command == "mail" || command == "paper" || command == "tossweapon")
+    } else if (command == "spawn")
     {
         if (imports_->sprites)
         {
             const std::int32_t tile = static_cast<std::int32_t>(number(0, -1));
-            const std::int32_t count = command == "spawn" ? 1 :
-                static_cast<std::int32_t>(std::clamp(number(1, 4), 1.0, 64.0));
+            const std::int32_t count = 1;
             for (std::int32_t index = 0; index < count; ++index)
             {
                 BuildSprite spawned;
@@ -1175,7 +1675,11 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     {
         if (actors_)
             actors_->ApplyRadiusDamage(sprite->position, sprite->sector,
-                std::max(0.0, number(0)), static_cast<std::int32_t>(number(1)));
+                std::max(0.0, number(0)),
+                static_cast<std::int32_t>(number(1)),
+                static_cast<std::int32_t>(number(2)),
+                static_cast<std::int32_t>(number(3)),
+                static_cast<std::int32_t>(number(4)));
     } else if (command == "sound" || command == "soundonce" || command == "globalsound")
     {
         if (sounds_)
@@ -1217,6 +1721,7 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
         sprite->clipDistance = static_cast<std::uint8_t>(std::clamp(number(0), 0.0, 255.0));
     } else if (command == "spritepal")
     {
+        setDataNumber("tempang", sprite->palette);
         sprite->palette = static_cast<std::uint8_t>(std::clamp(number(0), 0.0, 255.0));
     } else if (command == "cactor")
     {
@@ -1243,23 +1748,25 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     } else if (command == "resetactioncount")
     {
         setDataNumber("action_count", 0.0);
-        setDataNumber("action_time", 0.0);
     } else if (command == "fall")
     {
-        sprite->zVelocity = static_cast<std::int16_t>(std::clamp(
-            number(0, 128.0), -32768.0, 32767.0));
+        setDataNumber("falling", 1.0);
+        sprite->zVelocity = 0;
     } else if (command == "operate")
     {
         if (interactions_)
             interactions_->ActivateByTag(sprite->lotag, sprite->hitag);
-    } else if (command == "pkick" || command == "wackplayer")
+    } else if (command == "pkick")
     {
-        if (player_) player_->Damage(static_cast<std::int32_t>(number(0, 10.0)));
+        if (player_ && !player_->IsQuickKickActive())
+            player_->StartQuickKick();
+    } else if (command == "wackplayer")
+    {
+        if (player_) player_->WackView();
     } else if (command == "resetplayer")
     {
         if (player_) player_->Respawn();
-    } else if (command == "quote" || command == "debug" || command == "tip" ||
-               command == "mikesnd" || command == "endofgame")
+    } else if (command == "quote" || command == "debug")
     {
         std::string message = string(0);
         if (command == "quote")
@@ -1276,24 +1783,22 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
         if (!message.empty()) SetMessage(message);
     } else if (command == "addkills")
     {
-        if (player_) player_->GetMutableState().AddScore(
-            static_cast<std::int32_t>(std::max(0.0, number(0))) * 100);
-    } else if (command == "respawnhitag")
+        if (actors_)
+            actors_->AddKillCount(static_cast<std::int32_t>(
+                std::clamp(number(0), 0.0, static_cast<double>(INT32_MAX))));
+        setDataNumber("home_sector", -1.0);
+    } else if (command == "getlastpal")
     {
-        const std::int16_t wantedHitag = static_cast<std::int16_t>(number(0));
-        for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
-        {
-            BuildSprite *candidate = imports_->sprites->Get(index);
-            if (candidate && candidate->hitag == wantedHitag && candidate->sector < 0)
-                imports_->sprites->SetSector(index, static_cast<std::int16_t>(sprite->sector));
-        }
+        sprite->palette = static_cast<std::uint8_t>(std::clamp(
+            LuaFieldNumber(state, context, "tempang"), 0.0, 255.0));
+        setDataNumber("tempang", 0.0);
     } else if (command == "sleeptime")
     {
-        setDataNumber("sleep_time", std::max(0.0, number(0)) / 26.0);
+        setDataNumber("sleep_time", std::max(0.0, number(0)));
     } else if (command == "palfrom")
     {
-        sprite->palette = static_cast<std::uint8_t>(std::clamp(number(0), 0.0, 255.0));
-        sprite->shade = static_cast<std::int8_t>(std::clamp(number(1), -128.0, 127.0));
+        ++unsupportedCommandCount_;
+        std::cerr << "Duke3D Pluto: CON command 'palfrom' needs the player palette effect service\n";
     } else if (command == "break" || command == "killit" || command == "nullop")
     {
         if (command == "killit")
@@ -1514,9 +2019,33 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
     if (condition == "ifmove") return move == LuaArrayText(state, arguments, 0);
     if (condition == "ifactioncount")
         return LuaFieldNumber(state, context, "action_count") >= argument(0);
+    if (condition == "ifvarl" || condition == "ifvarg" || condition == "ifvare" ||
+        condition == "ifvarn" || condition == "ifvarand" || condition == "ifvaror" ||
+        condition == "ifvarxor")
+    {
+        const std::string name = LuaArrayText(state, arguments, 0);
+        const int top = lua_gettop(state);
+        lua_getglobal(state, "CON");
+        lua_getfield(state, -1, "get_variable");
+        lua_pushvalue(state, context);
+        lua_pushlstring(state, name.data(), name.size());
+        double value = 0.0;
+        if (lua_pcall(state, 2, 1, 0) == LUA_OK)
+            value = LuaNumber(state, -1);
+        lua_settop(state, top);
+        const double expected = argument(1);
+        if (condition == "ifvarl") return value < expected;
+        if (condition == "ifvarg") return value > expected;
+        if (condition == "ifvare") return value == expected;
+        if (condition == "ifvarn") return value != expected;
+        const std::int64_t left = static_cast<std::int64_t>(value);
+        const std::int64_t right = static_cast<std::int64_t>(expected);
+        if (condition == "ifvarand") return (left & right) != 0;
+        if (condition == "ifvaror") return (left | right) != 0;
+        return (left ^ right) != 0;
+    }
     if (condition == "ifwasweapon")
-        return player_ && static_cast<std::int32_t>(
-            player_->GetState().GetCurrentWeapon()) == static_cast<std::int32_t>(argument(0));
+        return LuaFieldText(state, context, "ai") == LuaArrayText(state, arguments, 0);
     if (condition == "if")
         return argument(0) != 0.0;
     if (condition == "ifcount")
@@ -1576,7 +2105,12 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         return (player_ && player_->IsJumpHeld()) ||
             LuaFieldNumber(state, context, "hitspace") != 0.0;
     if (condition == "ifactornotstayput")
-        return sprite->hitag == 0 || sprite->hitag != sprite->lotag;
+    {
+        lua_getfield(state, context, "data");
+        const bool notStayPut = LuaFieldNumber(state, -1, "home_sector", -1.0) < 0.0;
+        lua_pop(state, 1);
+        return notStayPut;
+    }
     if (condition == "ifpinventory")
     {
         if (!player_) return false;
@@ -1616,7 +2150,7 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
     {
         std::int32_t difference = (camera.angle - sprite->angle) & 2047;
         if (difference > 1023) difference -= 2048;
-        return std::abs(difference) < argument(0);
+        return std::abs(difference) <= argument(0);
     }
     if (condition == "ifp")
     {
