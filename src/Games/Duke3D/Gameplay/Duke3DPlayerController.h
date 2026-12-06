@@ -95,6 +95,7 @@ public:
 private:
     bool IsDown(BuildKey key) const noexcept;
     void AdvancePaletteFlash(double deltaSeconds) noexcept;
+    void UpdateActionTimers(double deltaSeconds) noexcept;
     void UpdateLook(double deltaSeconds);
     void UpdateHorizontalMovement(double deltaSeconds);
     void ApplyDmoActionKeys(std::uint32_t bits);
