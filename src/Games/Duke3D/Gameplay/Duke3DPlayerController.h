@@ -51,7 +51,7 @@ public:
     std::int32_t GetPlayerSpriteIndex() const noexcept { return playerSprite_; }
     bool IsKicking() const noexcept
     {
-        return state_.GetCurrentWeapon() == Duke3DWeapon::Kick || quickKickRemaining_ > 0.0;
+        return state_.GetCurrentWeapon() == Duke3DWeapon::Kick || quickKickRemaining_ > 0.0 || kneeTics_ > 0;
     }
     void StartQuickKick() noexcept;
     bool IsQuickKickActive() const noexcept { return quickKickTicsRemaining_ > 0; }
@@ -59,6 +59,7 @@ public:
     bool TryStartPstomp(std::size_t actorSpriteIndex) noexcept;
     std::int32_t ConsumePstompTarget() noexcept;
     bool IsPstomping() const noexcept { return kneeTics_ > 0; }
+    std::int32_t GetKneeTics() const noexcept { return kneeTics_; }
     void SetTipTimer(std::int32_t tics) noexcept
     {
         tipTicsRemaining_ = std::clamp(tics, 0, 26);
