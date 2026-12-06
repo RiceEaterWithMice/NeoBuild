@@ -2478,7 +2478,14 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
             static_cast<std::int64_t>(sector->floorZ) - sector->ceilingZ;
         if (sprite->palette == 1)
             return false;
-        return floorCeilingDistance < 12LL * 256LL;
+        if (floorCeilingDistance >= 12LL * 256LL)
+            return false;
+        if (actors_ && actors_->IsBadGuy(spriteIndex))
+        {
+            if (BuildSprite *mutableSprite = imports_->sprites->Get(spriteIndex))
+                mutableSprite->xVelocity = 0;
+        }
+        return true;
     }
     if (condition == "ifhitspace")
         return (player_ && player_->IsJumpHeld()) ||
