@@ -184,7 +184,7 @@ private:
     struct TransientEffect
     {
         Actor actor;
-        double age = 0.0;
+        double horizontalTicAccumulator = 0.0;
     };
 
     const Duke3DActorDefinition *FindDefinition(std::int32_t tile) const noexcept;
