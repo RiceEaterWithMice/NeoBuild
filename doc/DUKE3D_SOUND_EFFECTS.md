@@ -36,6 +36,7 @@ deployed beside the host. Linux and BSD builds load the system OpenAL Soft
 runtime; macOS builds load the Homebrew OpenAL Soft library. If the runtime or
 an output device is unavailable, the existing null backend keeps headless and
 device-less execution silent instead of preventing the engine from starting.
+Keep the upstream OpenAL Soft notices from `src/ThirdParty/openal-soft/COPYING` and `LICENSE-pffft` when packaging or distributing the bundled Windows runtime.
 
 No original sound recordings, SoundFonts or other commercial game assets are
 stored in the repository. Runtime assets remain user-owned game data.
