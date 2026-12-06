@@ -61,8 +61,9 @@ missing preset more than once.
 
 Duke3D tracks use several melodic programs in bank 0 and percussion presets in
 bank 128 on MIDI channel 10 (channel index 9 in the warning). Use a complete
-General MIDI SoundFont that includes the required melodic programs and drum kits. The engine does not remap missing
-presets, because doing so would change the instruments written into the MIDI.
+General MIDI SoundFont that includes the required melodic programs and drum
+kits. The engine does not remap missing presets, because doing so would change
+the instruments written into the MIDI.
 
 Check the `Music: using sound font <path>` startup message to see which file
 was selected. Set `BUILD_SOUNDFONT` to the full path of the General MIDI
