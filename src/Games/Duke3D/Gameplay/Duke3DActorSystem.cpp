@@ -31,7 +31,7 @@ constexpr double PlayerProjectileRadius = 160.0;
 constexpr double ActorPhysicsTicSeconds = 1.0 / 26.0;
 constexpr std::int32_t ActorMaximumFallSpeed = 6144;
 constexpr std::int32_t ActorWaterFallSpeed = 3144;
-constexpr double ActorFloorClearance = 4.0 * 256.0;
+constexpr double ActorFloorClearance = 1.0 * 256.0;
 constexpr double ActorZRangeDistance = 127.0;
 
 bool ParseAttackType(const std::string &name, Duke3DActorAttackType &type)
