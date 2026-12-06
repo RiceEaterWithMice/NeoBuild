@@ -143,12 +143,11 @@ bool ReadHeader(const std::vector<std::uint8_t> &bytes, std::uint32_t &frameCoun
 
     frameCount = ReadU32(bytes.data());
     const std::uint8_t version = bytes[4];
-    if (version != BuildDemoSystem::AtomicVersion &&
-        version != BuildDemoSystem::SharewareVersion)
+    if (!BuildDemoSystem::IsSupportedVersion(version))
     {
         if (error)
             *error = "unsupported DMO version " + std::to_string(version) +
-                "; supported versions are Shareware 27 and Atomic/registered 116";
+                "; supported versions are Shareware 27/28 and Atomic/registered 116/117";
         return false;
     }
 
@@ -185,12 +184,11 @@ bool ReadHeader(const std::vector<std::uint8_t> &bytes, std::uint32_t &frameCoun
 
 // The 1.0/1.1 header is tic count, episode, level, skill and a 16-bit player
 // count. Byte 4 is the episode index there, so it cannot collide with the
-// version bytes 27 and 116 of the later layouts.
+// version bytes (27, 28, 116 and 117) of the later layouts.
 bool IsLegacyLayout(const std::vector<std::uint8_t> &bytes)
 {
     return bytes.size() >= LegacyHeaderSize &&
-        bytes[4] != BuildDemoSystem::SharewareVersion &&
-        bytes[4] != BuildDemoSystem::AtomicVersion && bytes[4] <= 3u;
+        bytes[4] <= 3u;
 }
 
 bool ReadLegacyHeader(const std::vector<std::uint8_t> &bytes, std::uint32_t &frameCount,
@@ -286,6 +284,12 @@ void BuildDemoSystem::Shutdown() noexcept
     BuildModule::Shutdown();
 }
 
+bool BuildDemoSystem::IsSupportedVersion(std::uint8_t version) noexcept
+{
+    return version == SharewareVersion || version == AtomicVersion ||
+        version == EarlierSharewareVersion || version == EarlierAtomicVersion;
+}
+
 bool BuildDemoSystem::ValidateHeader(const BuildDmoHeader &header,
                                      std::string *error)
 {
@@ -294,8 +298,7 @@ bool BuildDemoSystem::ValidateHeader(const BuildDmoHeader &header,
         if (error) *error = message;
         return false;
     };
-    if ((header.version != AtomicVersion && header.version != SharewareVersion &&
-         header.version != LegacyVersion) ||
+    if ((!IsSupportedVersion(header.version) && header.version != LegacyVersion) ||
         header.volumeNumber > 3 || header.levelNumber > 10 || header.playerSkill > 3)
         return fail("DMO version, episode, level or skill is outside the supported game ranges");
     if (header.playerCount != 1)
@@ -385,7 +388,6 @@ void BuildDemoSystem::WriteInput(const BuildDmoInput &input,
     WriteU8(bytes, static_cast<std::uint8_t>(input.horizon));
     WriteU16(bytes, static_cast<std::uint16_t>(input.forward));
     WriteU16(bytes, static_cast<std::uint16_t>(input.sideways));
-    WriteU16(bytes, 0);
     WriteU32(bytes, input.bits);
 }
 
@@ -397,7 +399,7 @@ bool BuildDemoSystem::ReadInput(const std::uint8_t *bytes, std::size_t size,
     input.horizon = ReadI8(bytes[1]);
     input.forward = ReadI16(ReadU16(bytes + 2));
     input.sideways = ReadI16(ReadU16(bytes + 4));
-    input.bits = ReadU32(bytes + 8);
+    input.bits = ReadU32(bytes + 6);
     return true;
 }
 
