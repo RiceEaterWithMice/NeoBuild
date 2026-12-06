@@ -443,7 +443,9 @@ std::size_t Duke3DMenuSystem::GetItemCount() const noexcept
     case Screen::ParentalPassword: return 0;
     case Screen::Help:
     case Screen::Credits: return 0;
-    case Screen::ConfirmQuit: return 2;
+    case Screen::ConfirmQuit:
+    case Screen::ConfirmAbort:
+    case Screen::ConfirmTitle: return 0;
     case Screen::Closed:
     default: return 0;
     }
@@ -497,7 +499,8 @@ void Duke3DMenuSystem::GoBack() noexcept
     {
         screen_ = parentScreen_;
         selection_ = 0;
-    } else if (screen_ == Screen::ConfirmQuit)
+    } else if (screen_ == Screen::ConfirmQuit || screen_ == Screen::ConfirmAbort ||
+               screen_ == Screen::ConfirmTitle)
     {
         screen_ = parentScreen_;
         selection_ = 0;
@@ -549,7 +552,7 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
         case 5:
             parentScreen_ = Screen::Main;
             screen_ = Screen::ConfirmQuit;
-            selection_ = 1;
+            selection_ = 0;
             return Action::None;
         default: return Action::None;
         }
@@ -558,8 +561,8 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
         {
         case 0:
             parentScreen_ = Screen::Pause;
-            screen_ = Screen::Episode;
-            selection_ = selectedEpisode_;
+            screen_ = Screen::ConfirmAbort;
+            selection_ = 0;
             return Action::None;
         case 1:
             parentScreen_ = Screen::Pause;
@@ -592,11 +595,15 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
                 orderPage_ = 0;
             }
             return Action::None;
-        case 5: return Action::ReturnToMainMenu;
+        case 5:
+            parentScreen_ = Screen::Pause;
+            screen_ = Screen::ConfirmTitle;
+            selection_ = 0;
+            return Action::None;
         case 6:
             parentScreen_ = Screen::Pause;
             screen_ = Screen::ConfirmQuit;
-            selection_ = 1;
+            selection_ = 0;
             return Action::None;
         default: return Action::None;
         }
@@ -683,10 +690,11 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::Activate() noexcept
     case Screen::Credits:
         GoBack();
         return Action::None;
-    case Screen::ConfirmQuit:
-        if (selection_ == 0) return Action::Quit;
-        screen_ = parentScreen_;
-        selection_ = 0;
+    case Screen::ConfirmQuit: return Action::Quit;
+    case Screen::ConfirmTitle: return Action::ReturnToMainMenu;
+    case Screen::ConfirmAbort:
+        screen_ = Screen::Episode;
+        selection_ = selectedEpisode_;
         return Action::None;
     case Screen::Closed:
     default:
@@ -815,13 +823,40 @@ Duke3DMenuSystem::Action Duke3DMenuSystem::HandleInput(
         return Action::None;
     }
 
+    const bool prompt = screen_ == Screen::ConfirmQuit || screen_ == Screen::ConfirmAbort ||
+        screen_ == Screen::ConfirmTitle;
+    if (prompt && event.type == BuildInputEventType::KeyDown && !event.repeat &&
+        event.key == BuildKey::N)
+    {
+        // Declining closes the menu and resumes play, as in the original.
+        pendingEvents_ |= MenuBackSound;
+        if (parentScreen_ == Screen::Pause) return Action::Resume;
+        GoBack();
+        return Action::None;
+    }
+    if (prompt && event.type == BuildInputEventType::KeyDown && event.key == BuildKey::Y)
+    {
+        pendingEvents_ |= MenuConfirmSound;
+        return Activate();
+    }
+
     if (event.type == BuildInputEventType::KeyDown)
     {
+        if (!event.repeat && event.key == BuildKey::Q &&
+            (screen_ == Screen::Main || screen_ == Screen::Pause))
+        {
+            parentScreen_ = screen_;
+            screen_ = Screen::ConfirmQuit;
+            selection_ = 0;
+            pendingEvents_ |= MenuMoveSound;
+            return Action::None;
+        }
         if (event.key == BuildKey::Escape ||
             (screen_ == Screen::Pause && event.key == BuildKey::P))
         {
             pendingEvents_ |= MenuBackSound;
             if (screen_ == Screen::Pause) return Action::Resume;
+            if (prompt && parentScreen_ == Screen::Pause) return Action::Resume;
             GoBack();
             return Action::None;
         }
@@ -892,7 +927,6 @@ std::string Duke3DMenuSystem::GetItemLabel(
     static const std::array<const char *, 4> skillItems = {
         "PIECE OF CAKE", "LET'S ROCK", "COME GET SOME", "DAMN I'M GOOD"
     };
-    static const std::array<const char *, 2> quitItems = { "YES, QUIT", "NO, GO BACK" };
 
     switch (screen_)
     {
@@ -941,7 +975,9 @@ std::string Duke3DMenuSystem::GetItemLabel(
     case Screen::ParentalPassword:
         return {};
     case Screen::ConfirmQuit:
-        return index < quitItems.size() ? quitItems[index] : std::string{};
+    case Screen::ConfirmAbort:
+    case Screen::ConfirmTitle:
+        return {};
     case Screen::Help: return "BACK";
     case Screen::Loading:
     case Screen::HowToOrder: return {};
@@ -1194,7 +1230,18 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
     case Screen::HowToOrder:
     case Screen::Credits:
         return;
-    case Screen::ConfirmQuit: heading = "QUIT GAME?"; break;
+    case Screen::ConfirmQuit:
+    case Screen::ConfirmAbort:
+    case Screen::ConfirmTitle:
+    {
+        // The original asks in plain game text with no menu art, two lines high.
+        const char *question = screen_ == Screen::ConfirmQuit
+            ? "Are you sure you want to quit?"
+            : screen_ == Screen::ConfirmAbort ? "ABORT this game?" : "Quit to Title?";
+        DrawDukeMiniText(view, assets, centerX, y(90.0f), question, scale * 1.6f, true);
+        DrawDukeMiniText(view, assets, centerX, y(99.0f), "(Y/N)", scale * 1.6f, true);
+        return;
+    }
     case Screen::Closed: return;
     }
     if (!heading.empty())
@@ -1308,10 +1355,6 @@ void Duke3DMenuSystem::Render(BuildGameView &view, BuildAssetManager *assets,
         DrawMenuCursor(view, assets, positionY, scale, offsetX, offsetY,
                        animationTimeSeconds_);
     }
-
-    if (screen_ == Screen::ConfirmQuit)
-        DrawDukeMiniText(view, assets, x(82.0f), y(150.0f),
-                         "ENTER TO CONFIRM", scale * 1.55f);
 
     if (!message.empty())
         DrawDukeMiniText(view, assets, x(12.0f), y(184.0f),

@@ -2580,22 +2580,36 @@ static void TestGameFlowAndMenu()
     menu.OpenMain(false);
     menu.HandleInput(end);
     menu.HandleInput(enter);
-    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::ConfirmQuit &&
-                menu.GetSelection() == 1,
-            "quit confirmation defaults to No");
-    Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+    Require(menu.GetScreen() == Duke3DMenuSystem::Screen::ConfirmQuit,
+            "quit opens the original yes/no confirmation prompt");
+    BuildInputEvent keyN;
+    keyN.type = BuildInputEventType::KeyDown;
+    keyN.key = BuildKey::N;
+    Require(menu.HandleInput(keyN) == Duke3DMenuSystem::Action::None &&
                 menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
-            "confirming No returns to the main menu");
+            "N declines the quit prompt and returns to the main menu");
 
     menu.OpenMain(false);
     menu.HandleInput(end);
     menu.HandleInput(enter);
-    BuildInputEvent up;
-    up.type = BuildInputEventType::KeyDown;
-    up.key = BuildKey::Up;
-    menu.HandleInput(up);
+    Require(menu.HandleInput(escape) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::Main,
+            "Escape declines the quit prompt");
+
+    menu.OpenMain(false);
+    menu.HandleInput(end);
+    menu.HandleInput(enter);
+    BuildInputEvent keyY;
+    keyY.type = BuildInputEventType::KeyDown;
+    keyY.key = BuildKey::Y;
+    Require(menu.HandleInput(keyY) == Duke3DMenuSystem::Action::Quit,
+            "Y confirms the quit prompt");
+
+    menu.OpenMain(false);
+    menu.HandleInput(end);
+    menu.HandleInput(enter);
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::Quit,
-            "choosing Yes returns the quit action");
+            "Enter confirms the quit prompt");
 
     menu.OpenMain(false);
     menu.HandleInput(down);
@@ -2603,8 +2617,15 @@ static void TestGameFlowAndMenu()
             "moving the menu cursor queues the original selection sound");
     menu.OpenPause();
     Require(menu.HandleInput(enter) == Duke3DMenuSystem::Action::None &&
+                menu.GetScreen() == Duke3DMenuSystem::Screen::ConfirmAbort,
+            "in-game New Game asks to abort the current game first");
+    Require(menu.HandleInput(keyN) == Duke3DMenuSystem::Action::Resume,
+            "N on the abort prompt closes the in-game menu");
+    menu.OpenPause();
+    menu.HandleInput(enter);
+    Require(menu.HandleInput(keyY) == Duke3DMenuSystem::Action::None &&
                 menu.GetScreen() == Duke3DMenuSystem::Screen::Episode,
-            "the original in-game menu opens New Game through episode selection");
+            "confirming the abort prompt opens episode selection");
     menu.HandleInput(escape);
     Require(menu.GetScreen() == Duke3DMenuSystem::Screen::Pause,
             "backing out of episode selection returns to the in-game menu");

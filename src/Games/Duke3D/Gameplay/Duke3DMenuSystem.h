@@ -31,7 +31,9 @@ public:
         Sounds,
         ParentalLock,
         ParentalPassword,
-        ConfirmQuit
+        ConfirmQuit,
+        ConfirmAbort,
+        ConfirmTitle
     };
 
     enum class Action : std::uint8_t
