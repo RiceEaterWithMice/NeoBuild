@@ -4,6 +4,7 @@
 #include <Systems/BuildDemoSystem.h>
 #include <SDK/BuildGame.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 
@@ -52,8 +53,15 @@ public:
     {
         return state_.GetCurrentWeapon() == Duke3DWeapon::Kick || quickKickRemaining_ > 0.0;
     }
-    void StartQuickKick() noexcept { quickKickRemaining_ = 14.0 / 26.0; }
-    bool IsQuickKickActive() const noexcept { return quickKickRemaining_ > 0.0; }
+    void StartQuickKick() noexcept;
+    bool IsQuickKickActive() const noexcept { return quickKickTicsRemaining_ > 0; }
+    bool ConsumeQuickKickFireRequest() noexcept;
+    void SetTipTimer(std::int32_t tics) noexcept
+    {
+        tipTicsRemaining_ = std::clamp(tics, 0, 26);
+    }
+    bool IsTipActive() const noexcept { return tipTicsRemaining_ > 0; }
+    std::int32_t GetTipTimer() const noexcept { return tipTicsRemaining_; }
     void WackView() noexcept;
     void SetPaletteFlash(std::int32_t durationTics, std::int32_t red,
                          std::int32_t green, std::int32_t blue) noexcept;
@@ -122,6 +130,10 @@ private:
     std::uint8_t paletteFlashGreen_ = 0;
     std::uint8_t paletteFlashBlue_ = 0;
     double quickKickRemaining_ = 0.0;
+    double actionTicAccumulator_ = 0.0;
+    std::int32_t quickKickTicsRemaining_ = 0;
+    std::int32_t tipTicsRemaining_ = 0;
+    bool quickKickFireRequested_ = false;
     Duke3DDamageType lastDamageType_ = Duke3DDamageType::Generic;
     bool alwaysRun_ = false;
     bool invertMouse_ = false;
