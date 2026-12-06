@@ -142,6 +142,10 @@ void Duke3DPlayerController::Shutdown() noexcept
     paletteFlashGreen_ = 0;
     paletteFlashBlue_ = 0;
     quickKickRemaining_ = 0.0;
+    actionTicAccumulator_ = 0.0;
+    quickKickTicsRemaining_ = 0;
+    tipTicsRemaining_ = 0;
+    quickKickFireRequested_ = false;
     lastDamageType_ = Duke3DDamageType::Generic;
     verticalSpeed_ = 0.0;
     verticalVelocity_ = 0;
@@ -160,6 +164,21 @@ void Duke3DPlayerController::Shutdown() noexcept
     spawnSector_ = -1;
     spawnPosition_ = {};
     spawnAngle_ = 0;
+}
+
+void Duke3DPlayerController::StartQuickKick() noexcept
+{
+    quickKickTicsRemaining_ = 14;
+    quickKickRemaining_ = 14.0 / 26.0;
+    actionTicAccumulator_ = 0.0;
+    quickKickFireRequested_ = false;
+}
+
+bool Duke3DPlayerController::ConsumeQuickKickFireRequest() noexcept
+{
+    const bool requested = quickKickFireRequested_;
+    quickKickFireRequested_ = false;
+    return requested;
 }
 
 void Duke3DPlayerController::SetMovementOptions(bool alwaysRun, double mouseSensitivity,
@@ -227,6 +246,10 @@ bool Duke3DPlayerController::Respawn() noexcept
     paletteFlashGreen_ = 0;
     paletteFlashBlue_ = 0;
     quickKickRemaining_ = 0.0;
+    actionTicAccumulator_ = 0.0;
+    quickKickTicsRemaining_ = 0;
+    tipTicsRemaining_ = 0;
+    quickKickFireRequested_ = false;
     lastDamageType_ = Duke3DDamageType::Generic;
     selectedInventoryItem_ = Duke3DInventoryItem::Medkit;
     state_.PrepareRespawn();
@@ -288,6 +311,11 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
         verticalSpeed_ = 0.0;
         movementTicAccumulator_ = 0.0;
         hardLandingCounter_ = 0;
+        actionTicAccumulator_ = 0.0;
+        quickKickTicsRemaining_ = 0;
+        quickKickRemaining_ = 0.0;
+        tipTicsRemaining_ = 0;
+        quickKickFireRequested_ = false;
         UpdatePlayerSprite();
         imports_->view->SetCamera(imports_->world->camera);
         return;
@@ -295,7 +323,20 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
 
     state_.UpdateTimedEffects(step, false);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
-    quickKickRemaining_ = std::max(0.0, quickKickRemaining_ - step);
+    actionTicAccumulator_ += step * 26.0;
+    while (actionTicAccumulator_ + 1.0e-9 >= 1.0)
+    {
+        actionTicAccumulator_ -= 1.0;
+        if (tipTicsRemaining_ > 0)
+            --tipTicsRemaining_;
+        if (quickKickTicsRemaining_ > 0)
+        {
+            --quickKickTicsRemaining_;
+            if (quickKickTicsRemaining_ == 8)
+                quickKickFireRequested_ = true;
+        }
+    }
+    quickKickRemaining_ = static_cast<double>(quickKickTicsRemaining_) / 26.0;
     UpdateLook(step);
 
     movementTicAccumulator_ += step;
