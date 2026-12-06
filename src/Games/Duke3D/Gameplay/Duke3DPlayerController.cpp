@@ -387,8 +387,6 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
         if (kneeTics_ > 0)
         {
             ++kneeTics_;
-            imports_->world->camera.horizon = std::clamp(
-                imports_->world->camera.horizon - 48, 20, 180);
             if (kneeTics_ > 15)
             {
                 pendingPstompTarget_ = kneeTargetSprite_;
