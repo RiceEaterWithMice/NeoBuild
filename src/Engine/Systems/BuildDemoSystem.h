@@ -11,7 +11,7 @@
 
 struct BuildDmoHeader
 {
-    std::uint8_t version = 116;
+    std::uint8_t version = 117;
     std::uint8_t volumeNumber = 0;
     std::uint8_t levelNumber = 0;
     std::uint8_t playerSkill = 1;
@@ -48,13 +48,18 @@ public:
         Playback
     };
 
-    static constexpr std::uint8_t SharewareVersion = 27;
-    static constexpr std::uint8_t AtomicVersion = 116;
+    // The consulted v1.5 source defines BYTEVERSION as 117 (28 for the
+    // VOLUMEONE shareware build), and the supplied retail demos carry 117.
+    // The earlier 27 and 116 values are still accepted when reading.
+    static constexpr std::uint8_t SharewareVersion = 28;
+    static constexpr std::uint8_t AtomicVersion = 117;
+    static constexpr std::uint8_t EarlierSharewareVersion = 27;
+    static constexpr std::uint8_t EarlierAtomicVersion = 116;
     // The 1.0/1.1 shareware demos have no version byte. A header with this
     // value was read from that layout and can only be played, not recorded.
     static constexpr std::uint8_t LegacyVersion = 0;
     static constexpr std::size_t LegacyRecordSize = 10;
-    static constexpr std::size_t RecordSize = 12;
+    static constexpr std::size_t RecordSize = 10;
     static constexpr std::size_t RecordsPerBatch = 2520;
     static constexpr std::size_t MaximumFrames = 1000000;
     static constexpr std::size_t MaximumFileSize = 64u * 1024u * 1024u;
@@ -86,6 +91,7 @@ public:
 
     static bool MakeHeaderForMap(const std::string &mapName, std::uint8_t skill,
                                  BuildDmoHeader &header);
+    static bool IsSupportedVersion(std::uint8_t version) noexcept;
     static bool ValidateHeader(const BuildDmoHeader &header,
                                std::string *error = nullptr);
 
