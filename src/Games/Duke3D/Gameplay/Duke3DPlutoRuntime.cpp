@@ -2427,10 +2427,17 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
                     sprite->sector;
             });
     }
-    if (condition == "ifinspace")
-        return sector && (sector->ceilingFlags & 1u) != 0;
-    if (condition == "ifinouterspace")
-        return sector && (sector->floorFlags & 1u) != 0;
+    if (condition == "ifinspace" || condition == "ifinouterspace")
+    {
+        if (!sector || sector->ceilingPalette != 0) return false;
+        const bool ceiling = condition == "ifinspace";
+        const std::uint16_t flags = ceiling ? sector->ceilingFlags : sector->floorFlags;
+        const std::int16_t texture = ceiling ? sector->ceilingTexture : sector->floorTexture;
+        if ((flags & 1u) == 0) return false;
+        const std::int32_t moonSky = GetDefineValue("MOONSKY1");
+        const std::int32_t bigOrbit = GetDefineValue("BIGORBIT1");
+        return texture == moonSky || texture == bigOrbit;
+    }
     if (condition == "ifonwater")
         return sector && sector->lotag == 1 &&
             std::abs(sprite->position.z - sector->floorZ) < 32.0 * 256.0;
