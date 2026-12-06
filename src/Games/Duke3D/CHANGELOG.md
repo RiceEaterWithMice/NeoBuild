@@ -7,11 +7,15 @@
   array get/set/resize/sequence/copy operations and symbolic useractor types.
   The expression/array language is a modern importer extension, not an Atomic
   1.5 keyword-set change.
-- Run actor scripts on the original 26 Hz game-logic clock. Preserve the
-  five-field action definition and advance its frame timer by four
-  TICSPERFRAME sub-ticks, keep actor-local counters, and retain symbolic
-  useractor enemy/stay-put/rotation flags. addkills releases the
-  enemystayput home-sector restriction rather than changing the actor type.
+- Run actor scripts on the original 26 Hz game-logic clock. Advance the
+  five-field action record by four TICSPERFRAME sub-ticks before executing the
+  actor's script, keep actor-local counters, and retain symbolic useractor
+  enemy/stay-put/rotation flags. addkills releases the enemystayput home-sector
+  restriction rather than changing the actor type.
+- Match additional Atomic conditions and timing: ifstrength is inclusive,
+  ifonwater checks the floor-distance threshold, ifinspace/ifinouterspace
+  check the original sky texture, palette and sector flags, and sizeto changes
+  each repeat by one on each actor tic.
 - Add the four-band hitradius damage path, Quick Kick activation, a
   horizon-based wackplayer response, and native player-state handling for
   addphealth, addammo, addweapon and addinventory. Timed addinventory items

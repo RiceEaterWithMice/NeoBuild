@@ -1152,7 +1152,7 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
         }
     }
 
-    const double sizeStep = std::max(1.0, std::ceil(deltaSeconds * 26.0 * 2.0));
+    const double sizeStep = std::max(1.0, std::ceil(deltaSeconds * 26.0));
     const double targetXRepeat = LuaFieldNumber(state, data, "target_xrepeat", sprite->xRepeat);
     const double targetYRepeat = LuaFieldNumber(state, data, "target_yrepeat", sprite->yRepeat);
     const auto approachRepeat = [sizeStep](std::uint8_t current, double target)
@@ -2106,12 +2106,38 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
                     sprite->sector;
             });
     }
-    if (condition == "ifinspace")
-        return sector && (sector->ceilingFlags & 1u) != 0;
-    if (condition == "ifinouterspace")
-        return sector && (sector->floorFlags & 1u) != 0;
+    if (condition == "ifinspace" || condition == "ifinouterspace")
+    {
+        if (!sector || sector->ceilingPalette != 0) return false;
+        const bool ceiling = condition == "ifinspace";
+        const std::uint16_t flags = ceiling ? sector->ceilingFlags : sector->floorFlags;
+        const std::int16_t texture = ceiling ? sector->ceilingTexture : sector->floorTexture;
+        if ((flags & 1u) == 0 || texture < 0) return false;
+
+        const auto getTile = [state](const char *name)
+        {
+            const int top = lua_gettop(state);
+            std::int32_t tile = -1;
+            lua_getglobal(state, "CON");
+            if (lua_istable(state, -1))
+            {
+                lua_getfield(state, -1, "defines");
+                if (lua_istable(state, -1))
+                {
+                    lua_getfield(state, -1, name);
+                    tile = static_cast<std::int32_t>(LuaNumber(state, -1, -1.0));
+                }
+            }
+            lua_settop(state, top);
+            return tile;
+        };
+        const std::int32_t moonSky = getTile("MOONSKY1");
+        const std::int32_t bigOrbit = getTile("BIGORBIT1");
+        return texture == moonSky || texture == bigOrbit;
+    }
     if (condition == "ifonwater")
-        return sector && sector->lotag == 1;
+        return sector && sector->lotag == 1 &&
+            std::abs(sprite->position.z - zRange.floorZ) < 32.0 * 256.0;
     if (condition == "ifinwater")
         return sector && sector->lotag == 2;
     if (condition == "ifnotmoving")
