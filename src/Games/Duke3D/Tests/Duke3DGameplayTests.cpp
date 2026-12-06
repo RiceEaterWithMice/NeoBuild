@@ -2641,6 +2641,12 @@ static void TestPlutoRuntime()
                 !actors.IsBadGuy(static_cast<std::size_t>(rotfixedActorIndex)),
             "monsters_off filters CON enemy actor types but keeps rotfixed non-enemy actors");
 
+    for (std::size_t index = spritesBeforeEffects; index < world.sprites.size(); ++index)
+    {
+        BuildSprite *effectSprite = imports.sprites->Get(index);
+        if (effectSprite && effectSprite->status == 5 && effectSprite->texture == 300)
+            effectSprite->xVelocity = 0;
+    }
     for (int tic = 0; tic < 400; ++tic)
         actors.FixedUpdate(1.0 / 26.0, player);
     const std::size_t droppedWeaponCount = static_cast<std::size_t>(std::count_if(
