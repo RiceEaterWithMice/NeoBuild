@@ -216,6 +216,22 @@ static void TestPlayerActionTimers()
         player.FixedUpdate(1.0 / 26.0);
     Require(!player.IsQuickKickActive(),
             "quick kick finishes after its fourteen-tic animation");
+    player.SetEndGameTimer(3);
+    for (int tic = 0; tic < 2; ++tic)
+        player.ApplyDmoInput({}, 1.0 / 26.0);
+    Require(player.GetEndGameTimer() == 1 && !player.ConsumeEndGameRequest(),
+            "endofgame countdown advances during modern DMO playback");
+    player.ApplyDmoInput({}, 1.0 / 26.0);
+    Require(player.GetEndGameTimer() == 0 && player.ConsumeEndGameRequest(),
+            "modern DMO updates deliver the end-of-game request on the exact requested tic");
+
+    player.SetEndGameTimer(1);
+    player.ApplyLegacyDmoTic({});
+    Require(!player.ConsumeEndGameRequest(),
+            "legacy DMO action clock does not round up a partial player tic");
+    player.ApplyLegacyDmoTic({});
+    Require(player.ConsumeEndGameRequest(),
+            "legacy DMO updates advance Atomic action timers using their recorded tic rate");
 
     BuildSprite stompingActor;
     stompingActor.position = { 256.0, 0.0, 8192.0 };
@@ -2812,6 +2828,12 @@ static void TestEpisodeProgression()
     Require(episode.TryExit(100, 0), "last level exit starts intermission");
     Require(!episode.Continue() && episode.GetStage() == Duke3DEpisodeSystem::Stage::Complete,
             "episode ends when the last level has no next map");
+
+    episode.BeginLevel("E1L1.MAP");
+    episode.EndGame();
+    Require(episode.GetStage() == Duke3DEpisodeSystem::Stage::Complete &&
+                !episode.Continue() && !episode.ConsumeTransition(nextMap),
+            "Atomic endofgame completes the episode without queuing a map transition");
 
     Require(!episode.LoadFromText("start MISSING.MAP\nlevel E1L1.MAP \"Bad\" 20 - -\n", &error),
             "episode rejects a start map with no level entry");
