@@ -16,6 +16,7 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <iostream>
@@ -1223,6 +1224,23 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     {
         return LuaArrayText(state, arguments, index);
     };
+    const auto getTile = [state](const char *name)
+    {
+        const int top = lua_gettop(state);
+        std::int32_t tile = -1;
+        lua_getglobal(state, "CON");
+        if (lua_istable(state, -1))
+        {
+            lua_getfield(state, -1, "defines");
+            if (lua_istable(state, -1))
+            {
+                lua_getfield(state, -1, name);
+                tile = static_cast<std::int32_t>(LuaNumber(state, -1, -1.0));
+            }
+        }
+        lua_settop(state, top);
+        return tile;
+    };
     const auto setDataNumber = [state, context](const char *field, double value)
     {
         lua_getfield(state, context, "data");
@@ -1325,6 +1343,104 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
     if (!sprite) return 0;
 
+    if (command == "debris")
+    {
+        if (actors_)
+        {
+            static const std::array<const char *, 14> WeaponTiles = {
+                "RPGSPRITE", "CHAINGUNSPRITE", "DEVISTATORAMMO", "RPGAMMO",
+                "RPGAMMO", "JETPACK", "SHIELD", "FIRSTAID", "STEROIDS",
+                "RPGAMMO", "RPGAMMO", "RPGSPRITE", "RPGAMMO", "FREEZESPRITE"
+            };
+            std::array<std::int32_t, 14> weaponTiles{};
+            for (std::size_t index = 0; index < weaponTiles.size(); ++index)
+                weaponTiles[index] = getTile(WeaponTiles[index]);
+            actors_->SpawnDebris(spriteIndex,
+                static_cast<std::int32_t>(number(0)),
+                static_cast<std::int32_t>(number(1)),
+                getTile("BLIMP"), getTile("SCRAP1"), weaponTiles);
+        }
+        return 0;
+    }
+    if (command == "guts")
+    {
+        if (actors_ && player_)
+            actors_->SpawnGuts(spriteIndex,
+                static_cast<std::int32_t>(number(0)),
+                static_cast<std::int32_t>(number(1)),
+                static_cast<std::size_t>(std::max(0, player_->GetPlayerSpriteIndex())),
+                getTile("COMMANDER"), getTile("JIBS2"));
+        return 0;
+    }
+    if (command == "money" || command == "mail" || command == "paper")
+    {
+        if (actors_)
+        {
+            const char *name = command == "money" ? "MONEY" :
+                (command == "mail" ? "MAIL" : "PAPER");
+            actors_->SpawnScatter(spriteIndex, getTile(name),
+                static_cast<std::int32_t>(number(0)));
+        }
+        return 0;
+    }
+    if (command == "lotsofglass")
+    {
+        if (actors_)
+            actors_->SpawnSpriteGlass(spriteIndex, getTile("GLASSPIECES"),
+                static_cast<std::int32_t>(number(0)));
+        return 0;
+    }
+    if (command == "pstomp")
+    {
+        if (weapons_) weapons_->QuickKick();
+        else if (player_ && !player_->IsQuickKickActive()) player_->StartQuickKick();
+        return 0;
+    }
+    if (command == "mikesnd")
+    {
+        const std::int32_t sound = sprite->yVelocity;
+        if (sounds_ && sound >= 0 && sounds_->FindNumberedSound(sound))
+            sounds_->PlayNumberedAt(sound, sprite->position, sprite->sector, {},
+                                    false, static_cast<std::int32_t>(spriteIndex));
+        return 0;
+    }
+    if (command == "tossweapon")
+    {
+        if (!player_ || !imports_->sprites) return 0;
+        const std::int32_t weapon = static_cast<std::int32_t>(
+            player_->GetState().GetCurrentWeapon());
+        if (weapon < 1 || weapon >= 12) return 0;
+        static const std::array<const char *, 12> WeaponTiles = {
+            "KNEE", "FIRSTGUNSPRITE", "SHOTGUNSPRITE", "CHAINGUNSPRITE",
+            "RPGSPRITE", "HEAVYHBOMB", "SHRINKERSPRITE", "DEVISTATORSPRITE",
+            "TRIPBOMBSPRITE", "FREEZESPRITE", "HEAVYHBOMB", "SHRINKERSPRITE"
+        };
+        const std::int32_t playerSpriteIndex = player_->GetPlayerSpriteIndex();
+        const BuildSprite *playerSprite = playerSpriteIndex >= 0
+            ? imports_->sprites->Get(static_cast<std::size_t>(playerSpriteIndex)) : nullptr;
+        if (!playerSprite) return 0;
+        const auto createDroppedWeapon = [this, playerSprite, playerSpriteIndex](std::int32_t tile)
+        {
+            if (tile < 0) return;
+            BuildSprite dropped;
+            dropped.position = playerSprite->position;
+            dropped.sector = playerSprite->sector;
+            dropped.status = 1;
+            dropped.texture = static_cast<std::int16_t>(tile);
+            dropped.shade = playerSprite->shade;
+            dropped.palette = playerSprite->palette;
+            dropped.xRepeat = 16;
+            dropped.yRepeat = 16;
+            dropped.angle = playerSprite->angle;
+            dropped.owner = static_cast<std::int16_t>(playerSpriteIndex);
+            imports_->sprites->Create(dropped);
+        };
+        if ((random_() & 1u) != 0)
+            createDroppedWeapon(getTile(WeaponTiles[static_cast<std::size_t>(weapon)]));
+        else if (weapon == 4 || weapon == 5)
+            createDroppedWeapon(getTile("EXPLOSION2"));
+        return 0;
+    }
     if (command == "set" || command == "add" || command == "sub" ||
         command == "mul" || command == "div" || command == "mod" ||
         command == "and" || command == "or" || command == "xor" ||
@@ -1804,24 +1920,6 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
         setDataNumber("tempang", 0.0);
     } else if (command == "respawnhitag")
     {
-        const auto getTile = [state](const char *name)
-        {
-            const int top = lua_gettop(state);
-            std::int32_t tile = -1;
-            lua_getglobal(state, "CON");
-            if (lua_istable(state, -1))
-            {
-                lua_getfield(state, -1, "defines");
-                if (lua_istable(state, -1))
-                {
-                    lua_getfield(state, -1, name);
-                    tile = static_cast<std::int32_t>(LuaNumber(state, -1, -1.0));
-                }
-            }
-            lua_settop(state, top);
-            return tile;
-        };
-
         const std::int32_t respawnTile = getTile("RESPAWN");
         const std::int32_t transporterTile = getTile("TRANSPORTERSTAR");
         if (!monstersOff_ && respawnTile >= 0 && transporterTile >= 0)
