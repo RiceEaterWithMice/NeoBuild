@@ -114,7 +114,7 @@ private:
                                const BuildSector &sector,
                                const BuildCamera &camera) const noexcept;
     void UpdatePlayerSprite() noexcept;
-    bool UpdateHoloDukeSprite();
+    bool UpdateHoloDukeSprite(bool advanceTic = false);
     void RemoveHoloDukeSprite() noexcept;
     void ApplyHostileFloorSpriteKnockback(const BuildVerticalRange &range,
                                          const BuildCamera &camera) noexcept;
