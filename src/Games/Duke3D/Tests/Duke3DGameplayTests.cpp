@@ -1672,6 +1672,16 @@ static void TestPlutoRuntime()
             "integer game variables are stored in the Pluto global table");
 
     runtime.Shutdown();
+
+    Duke3DPlutoRuntime secondRuntime;
+    Require(secondRuntime.Initialize(imports, player, interactions, &error),
+            "a later launch loads generated Pluto modules without original loose CON files");
+    std::string secondCachedUserCon;
+    Require(secondRuntime.GetConFileText("USER.CON", secondCachedUserCon) &&
+                secondCachedUserCon.find("definesound TEST_SOUND TEST.VOC") != std::string::npos,
+            "the generated CON cache survives a second runtime initialization");
+    secondRuntime.Shutdown();
+
     interactions.Shutdown();
     player.Shutdown();
 
