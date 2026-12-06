@@ -2184,11 +2184,9 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
     const BuildCamera &camera = imports_->world->camera;
     const std::int64_t playerDistance = GetPlayerDistance(*sprite);
     const BuildSprite *holoDuke = player_ ? player_->GetHoloDukeSprite() : nullptr;
-    const BuildVector3 &visibleTargetPosition = holoDuke
-        ? holoDuke->position : camera.position;
-    const std::int32_t visibleTargetSector = holoDuke ? holoDuke->sector : camera.sector;
-    const bool canSee = imports_->geometry->CanSee(
-        sprite->position, sprite->sector, visibleTargetPosition, visibleTargetSector);
+    const BuildSprite *playerSprite = player_ && player_->GetPlayerSpriteIndex() >= 0
+        ? imports_->sprites->Get(static_cast<std::size_t>(player_->GetPlayerSpriteIndex()))
+        : nullptr;
 
     const std::string action = LuaFieldText(state, context, "action");
     const std::string move = LuaFieldText(state, context, "move");
@@ -2217,13 +2215,35 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         return randomValue >= threshold;
     }
     if (condition == "ifcansee")
-        return canSee;
+    {
+        const BuildSprite *target = playerSprite;
+        if (holoDuke)
+        {
+            BuildVector3 hologramProbe = sprite->position;
+            hologramProbe.z -= static_cast<double>(
+                random_() & ((32u << 8) - 1u));
+            if (imports_->geometry->CanSee(
+                    hologramProbe, sprite->sector,
+                    holoDuke->position, holoDuke->sector))
+                target = holoDuke;
+        }
+
+        const BuildVector3 targetPosition = target
+            ? BuildVector3{ target->position.x, target->position.y,
+                            target->position.z - 24.0 * 256.0 }
+            : camera.position;
+        const std::int32_t targetSector = target ? target->sector : camera.sector;
+        BuildVector3 source = sprite->position;
+        source.z -= static_cast<double>(random_() & (47u << 8));
+        return imports_->geometry->CanSee(
+            source, sprite->sector, targetPosition, targetSector);
+    }
     if (condition == "ifcanseetarget")
     {
         BuildVector3 source = sprite->position;
-        source.z -= static_cast<double>(random_() & 41u) * 256.0;
+        source.z -= static_cast<double>((random_() & 41u) << 8);
         return imports_->geometry->CanSee(
-            source, sprite->sector, visibleTargetPosition, visibleTargetSector);
+            source, sprite->sector, camera.position, camera.sector);
     }
     if (condition == "ifcanshoottarget")
         return CanShootTarget(*sprite, spriteIndex);
