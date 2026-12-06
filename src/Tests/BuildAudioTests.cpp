@@ -569,8 +569,8 @@ static void TestOpenALSoftDevice()
 
     int finished = 0;
     audio.SetVoiceFinishedCallback([&finished](std::uint64_t) { ++finished; });
-    const BuildSoundId shortSound = audio.AddSound(ConstantSound(2205, 8000));
-    const BuildSoundId loopSound = audio.AddSound(ConstantSound(5000, 4000));
+    const BuildSoundId shortSound = audio.AddSound(ConstantSound(2205, 8000, 8000));
+    const BuildSoundId loopSound = audio.AddSound(ConstantSound(5000, 4000, 8000));
     BuildSound stereoSound;
     stereoSound.channels = 2;
     stereoSound.sampleRate = 8000;
