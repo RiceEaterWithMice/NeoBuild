@@ -91,6 +91,11 @@ public:
     void SetSpawnSkill(std::uint8_t skill) noexcept { spawnSkill_ = skill; }
     std::size_t BuildActorsFromMap();
     bool TrackActorSprite(std::size_t spriteIndex);
+    void SetMonstersOff(bool enabled) noexcept { monstersOff_ = enabled; }
+    void SetFalling(std::size_t spriteIndex, bool falling) noexcept;
+    bool IsFalling(std::size_t spriteIndex) const noexcept;
+    void UpdateScriptActorVerticalMovement(std::size_t spriteIndex,
+                                           double deltaSeconds, bool falling);
     bool SetHealth(std::size_t spriteIndex, std::int32_t health) noexcept;
     bool ApplyDamage(std::size_t spriteIndex, std::int32_t amount) noexcept;
     bool Kill(std::size_t spriteIndex) noexcept;
@@ -133,6 +138,7 @@ private:
         double stateTimer = 0.0;
         double effectRemaining = 0.0;
         double verticalTicAccumulator = 0.0;
+        bool falling = false;
         Duke3DActorState state = Duke3DActorState::Dormant;
         Duke3DActorEffect effect = Duke3DActorEffect::None;
         bool alive = true;
@@ -186,4 +192,5 @@ private:
     std::mt19937 random_{ 0x44554b45u };
     std::uint8_t difficulty_ = 1;
     std::uint8_t spawnSkill_ = 1;
+    bool monstersOff_ = false;
 };
