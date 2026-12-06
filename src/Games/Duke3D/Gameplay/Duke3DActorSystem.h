@@ -92,6 +92,10 @@ public:
     std::size_t BuildActorsFromMap();
     bool TrackActorSprite(std::size_t spriteIndex);
     void SetMonstersOff(bool enabled) noexcept { monstersOff_ = enabled; }
+    void SetGravityConstant(std::int32_t gravity) noexcept
+    {
+        gravityConstant_ = std::clamp(gravity, 0, 32767);
+    }
     void SetFalling(std::size_t spriteIndex, bool falling) noexcept;
     bool IsFalling(std::size_t spriteIndex) const noexcept;
     void UpdateScriptActorVerticalMovement(std::size_t spriteIndex,
