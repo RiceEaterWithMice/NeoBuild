@@ -350,8 +350,16 @@ public:
 
     bool UseInventoryItem(Duke3DInventoryItem item) noexcept
     {
+        if (health_ <= 0) return false;
+        if (item == Duke3DInventoryItem::HoloDuke)
+        {
+            if (holoDukeAmount_ <= 0) return false;
+            holoDukeOn_ = !holoDukeOn_;
+            return true;
+        }
+
         const std::size_t index = static_cast<std::size_t>(item);
-        if (index >= inventory_.size() || inventory_[index] <= 0 || health_ <= 0)
+        if (index >= inventory_.size() || inventory_[index] <= 0)
             return false;
 
         switch (item)
@@ -376,9 +384,6 @@ public:
             bootsRemaining_ = std::min(180.0, bootsRemaining_ + 30.0);
             break;
         case Duke3DInventoryItem::HoloDuke:
-            if (holoDukeAmount_ <= 0) return false;
-            holoDukeOn_ = !holoDukeOn_;
-            return true;
         case Duke3DInventoryItem::Count:
         default:
             return false;
