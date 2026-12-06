@@ -1,36 +1,52 @@
-# Pluto is built as part of the game module so every supported target uses
-# the same checked-in runtime instead of a host-installed Lua package.
+# Use the exact source lists shipped with Pluto's upstream Makefiles. This keeps
+# command-line tools out of the embedded library and avoids compiling unrelated
+# platform-specific Soup modules.
 find_package(Threads REQUIRED)
 
-file(GLOB PLUTO_LANGUAGE_SOURCES CONFIGURE_DEPENDS
-    "\${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
-list(REMOVE_ITEM PLUTO_LANGUAGE_SOURCES
-    "\${CMAKE_CURRENT_SOURCE_DIR}/src/lua.cpp"
-    "\${CMAKE_CURRENT_SOURCE_DIR}/src/luac.cpp")
+function(pluto_makefile_sources makefile variable output)
+    file(STRINGS "${makefile}" _object_line REGEX "^${variable}=")
+    if(NOT _object_line)
+        message(FATAL_ERROR "Pluto source list '${variable}' was not found in ${makefile}")
+    endif()
 
-file(GLOB_RECURSE PLUTO_SUPPORT_SOURCES CONFIGURE_DEPENDS
-    "\${CMAKE_CURRENT_SOURCE_DIR}/src/vendor/Soup/soup/*.cpp")
+    string(REGEX REPLACE "^[^=]*=" "" _object_names "${_object_line}")
+    separate_arguments(_objects UNIX_COMMAND "${_object_names}")
+    set(_sources)
+    foreach(_object IN LISTS _objects)
+        string(REGEX REPLACE "\\.o$" ".cpp" _source "${_object}")
+        if("${variable}" STREQUAL "OBJS")
+            list(APPEND _sources "${CMAKE_CURRENT_SOURCE_DIR}/src/vendor/Soup/soup/${_source}")
+        else()
+            list(APPEND _sources "${CMAKE_CURRENT_SOURCE_DIR}/src/${_source}")
+        endif()
+    endforeach()
+    set(${output} "${_sources}" PARENT_SCOPE)
+endfunction()
+
+pluto_makefile_sources("${CMAKE_CURRENT_SOURCE_DIR}/src/Makefile" CORE_O PLUTO_CORE_SOURCES)
+pluto_makefile_sources("${CMAKE_CURRENT_SOURCE_DIR}/src/Makefile" LIB_O PLUTO_LIBRARY_SOURCES)
+pluto_makefile_sources("${CMAKE_CURRENT_SOURCE_DIR}/src/vendor/Soup/soup/Makefile" OBJS PLUTO_SUPPORT_SOURCES)
 
 add_library(Pluto STATIC
-    \${PLUTO_LANGUAGE_SOURCES}
-    \${PLUTO_SUPPORT_SOURCES})
+    ${PLUTO_CORE_SOURCES}
+    ${PLUTO_LIBRARY_SOURCES}
+    ${PLUTO_SUPPORT_SOURCES})
 
 add_library(Pluto::Pluto ALIAS Pluto)
 
 target_compile_features(Pluto PUBLIC cxx_std_17)
 target_include_directories(Pluto
-    PUBLIC "\${CMAKE_CURRENT_SOURCE_DIR}/src"
+    PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src"
     PRIVATE
-        "\${CMAKE_CURRENT_SOURCE_DIR}/src/vendor/Soup"
-        "\${CMAKE_CURRENT_SOURCE_DIR}/src/vendor/Soup/soup")
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/vendor/Soup"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/vendor/Soup/soup")
 set_target_properties(Pluto PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON)
 
-# Game scripts must not acquire file, process, shared-library or network access.
-# The VM exposes the language libraries used by game code, while the host owns
-# all access to game resources and engine services.
+# Game code gets the language libraries, not unrestricted file, process,
+# shared-library or network access. Engine services own all resource access.
 target_compile_definitions(Pluto PUBLIC
     PLUTO_NO_FILESYSTEM
     PLUTO_NO_BINARIES
@@ -42,8 +58,12 @@ target_link_libraries(Pluto PUBLIC Threads::Threads)
 if(WIN32)
     target_link_libraries(Pluto PUBLIC ws2_32 bcrypt dnsapi)
 elseif(UNIX)
-    target_link_libraries(Pluto PUBLIC \${CMAKE_DL_LIBS})
+    target_link_libraries(Pluto PUBLIC ${CMAKE_DL_LIBS})
     if(NOT APPLE)
         target_link_libraries(Pluto PUBLIC m)
+    endif()
+    find_library(PLUTO_RESOLV_LIBRARY resolv)
+    if(PLUTO_RESOLV_LIBRARY)
+        target_link_libraries(Pluto PUBLIC ${PLUTO_RESOLV_LIBRARY})
     endif()
 endif()

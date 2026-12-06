@@ -81,6 +81,12 @@ bool Duke3DPlutoRuntime::Initialize(const BuildGameImports &imports,
         LUA_GLIBK | LUA_COLIBK | LUA_MATHLIBK | LUA_STRLIBK |
         LUA_TABLIBK | LUA_UTF8LIBK;
     luaL_openselectedlibs(state_, EnabledLibraries, 0);
+    static constexpr const char *RestrictedFileFunctions[] = { "dofile", "loadfile" };
+    for (const char *functionName : RestrictedFileFunctions)
+    {
+        lua_pushnil(state_);
+        lua_setglobal(state_, functionName);
+    }
 
     static constexpr char Bootstrap[] =
         "CON = { files = {}, sources = {}, variables = {}, defines = {}, events = {} }\n"
@@ -281,8 +287,8 @@ Duke3DPlutoRuntime::GetVariables() const noexcept
 
 void Duke3DPlutoRuntime::RefreshVariables() const
 {
-    variables_.clear();
     if (!state_) return;
+    variables_.clear();
 
     lua_getglobal(state_, "CON");
     lua_getfield(state_, -1, "variables");
