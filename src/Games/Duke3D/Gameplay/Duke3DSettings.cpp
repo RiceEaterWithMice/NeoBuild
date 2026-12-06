@@ -127,7 +127,8 @@ bool Duke3DSettings::LoadFromText(const std::string &source, std::string *error)
                    key == "detail_high" || key == "shadows_enabled" ||
                    key == "sound_enabled" || key == "music_enabled" ||
                    key == "duke_talk_enabled" || key == "ambience_enabled" ||
-                   key == "reverse_stereo" || key == "parental_lock")
+                   key == "reverse_stereo" || key == "parental_lock" ||
+                   key == "monsters_off")
         {
             if (!ReadBoolean(row, boolean))
             {
