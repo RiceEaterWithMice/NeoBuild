@@ -1413,7 +1413,7 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
         static const std::array<const char *, 12> WeaponTiles = {
             "KNEE", "FIRSTGUNSPRITE", "SHOTGUNSPRITE", "CHAINGUNSPRITE",
             "RPGSPRITE", "HEAVYHBOMB", "SHRINKERSPRITE", "DEVISTATORSPRITE",
-            "TRIPBOMBSPRITE", "FREEZESPRITE", "HEAVYHBOMB", "SHRINKERSPRITE"
+            "TRIPBOMBSPRITE", "FREEZESPRITE", "SHRINKERSPRITE", "SHRINKERSPRITE"
         };
         const std::int32_t playerSpriteIndex = player_->GetPlayerSpriteIndex();
         const BuildSprite *playerSprite = playerSpriteIndex >= 0
