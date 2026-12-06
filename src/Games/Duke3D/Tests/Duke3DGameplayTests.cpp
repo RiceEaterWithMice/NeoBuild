@@ -2082,7 +2082,7 @@ static void TestPlutoRuntime()
     Require(fileSystem->WriteFile("GAME.CON",
                 toBytes("include defs.con\n"
                         "include user.con\n"
-                        "gamestartup 1 2 100 0 0 0 0 320 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+                        "gamestartup 1 2 150 50 0 0 0 320 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
                         "gamevar TEST_GLOBAL 0 0\n"
                         "gamevar TEST_START_FALL 0 0\n"
                         "gamevar TEST_ACTOR 0 2\n"
@@ -2877,6 +2877,21 @@ static void TestPlutoRuntime()
     Require(actors.Initialize(imports), "actor system initializes for CON actor test");
     Require(runtime.BindGameplaySystems(actors, nullptr, &sounds, &error),
             "Pluto registers the CON actor with the Duke3D actor system");
+    Require(player.GetState().GetMaximumHealth() == 150 &&
+                player.GetState().GetMaximumArmor() == 50,
+            "gamestartup applies the original maximum player health and armor values");
+    player.GetMutableState().SetArmor(45);
+    player.GetMutableState().AddArmor(20);
+    Require(player.GetState().GetArmor() == 50,
+            "Atomic MAXARMOURAMOUNT caps CON and pickup armor awards");
+    player.GetMutableState().AddHealth(100);
+    Require(player.GetState().GetHealth() == 150,
+            "Atomic MAXPLAYERHEALTH caps CON and pickup health awards");
+    player.GetMutableState().StartNewGame();
+    Require(player.GetState().GetHealth() == 150 &&
+                player.GetState().GetMaximumArmor() == 50,
+            "starting a new game retains the active CON startup health and armor limits");
+    player.GetMutableState().SetArmor(0);
     Require(actors.IsActor(static_cast<std::size_t>(actorIndex)),
             "CON actor tile is recognized as an actor");
     Require(actors.IsActor(static_cast<std::size_t>(fallingConActorIndex)),

@@ -118,6 +118,20 @@ public:
 
     std::int32_t GetHealth() const noexcept { return health_; }
     std::int32_t GetArmor() const noexcept { return armor_; }
+    std::int32_t GetMaximumHealth() const noexcept { return maximumHealth_; }
+    std::int32_t GetMaximumArmor() const noexcept { return maximumArmor_; }
+
+    void SetMaximumHealth(std::int32_t amount) noexcept
+    {
+        maximumHealth_ = Clamp(amount, 1, 32767);
+        health_ = std::min(health_, maximumHealth_);
+    }
+
+    void SetMaximumArmor(std::int32_t amount) noexcept
+    {
+        maximumArmor_ = Clamp(amount, 0, 32767);
+        armor_ = std::min(armor_, maximumArmor_);
+    }
     Duke3DWeapon GetCurrentWeapon() const noexcept { return currentWeapon_; }
 
     std::int32_t GetCurrentAmmo() const noexcept
@@ -179,7 +193,7 @@ public:
     void SetLives(std::int32_t lives) noexcept { lives_ = Clamp(lives, 0, 99); }
     void PrepareRespawn() noexcept
     {
-        health_ = 100;
+        health_ = maximumHealth_;
         armor_ = 0;
         steroidsRemaining_ = 0.0;
         jetpackRemaining_ = 0.0;
@@ -193,7 +207,12 @@ public:
 
     void StartNewGame() noexcept
     {
+        const std::int32_t maximumHealth = maximumHealth_;
+        const std::int32_t maximumArmor = maximumArmor_;
         *this = Duke3DPlayerState{};
+        maximumHealth_ = maximumHealth;
+        maximumArmor_ = maximumArmor;
+        health_ = maximumHealth_;
     }
     bool UseLife() noexcept
     {
@@ -286,21 +305,21 @@ public:
 
     void SetArmor(std::int32_t amount) noexcept
     {
-        armor_ = Clamp(amount, 0, MaximumArmor);
+        armor_ = Clamp(amount, 0, maximumArmor_);
     }
 
     void AddArmor(std::int32_t amount) noexcept
     {
         if (amount > 0)
             armor_ = static_cast<std::int32_t>(std::min<std::int64_t>(
-                MaximumArmor, static_cast<std::int64_t>(armor_) + amount));
+                maximumArmor_, static_cast<std::int64_t>(armor_) + amount));
     }
 
     void AddHealth(std::int32_t amount) noexcept
     {
         if (amount > 0 && health_ > 0)
             health_ = static_cast<std::int32_t>(std::min<std::int64_t>(
-                100, static_cast<std::int64_t>(health_) + amount));
+                maximumHealth_, static_cast<std::int64_t>(health_) + amount));
     }
 
     void AddAmmo(Duke3DAmmo type, std::int32_t amount) noexcept
@@ -483,7 +502,8 @@ public:
     bool RestoreSaveData(const SaveData &data) noexcept
     {
         const std::size_t weaponIndex = static_cast<std::size_t>(data.currentWeapon);
-        if (data.health < 0 || data.health > 100 || data.armor < 0 || data.armor > MaximumArmor ||
+        if (data.health < 0 || data.health > maximumHealth_ ||
+            data.armor < 0 || data.armor > maximumArmor_ ||
             weaponIndex >= data.ownedWeapons.size() || !data.ownedWeapons[weaponIndex] ||
             !std::isfinite(data.steroidsRemaining) || data.steroidsRemaining < 0.0 ||
             data.steroidsRemaining > 120.0 || !std::isfinite(data.jetpackRemaining) ||
@@ -545,6 +565,8 @@ private:
 
     std::int32_t health_ = 100;
     std::int32_t armor_ = 0;
+    std::int32_t maximumHealth_ = 100;
+    std::int32_t maximumArmor_ = MaximumArmor;
     Duke3DWeapon currentWeapon_ = Duke3DWeapon::Pistol;
     AmmoArray ammunition_{};
     WeaponArray ownedWeapons_{};

@@ -2605,7 +2605,7 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
             return static_cast<std::int32_t>(
                 std::lround(playerState.GetSteroidsRemaining() * 26.0)) != expected;
         case 1:
-            return playerState.GetArmor() != 100;
+            return playerState.GetArmor() != playerState.GetMaximumHealth();
         case 2:
             return static_cast<std::int32_t>(
                 std::lround(playerState.GetScubaRemaining() * 26.0)) != expected;
@@ -2755,6 +2755,16 @@ bool Duke3DPlutoRuntime::BindGameplaySystems(
         lua_getfield(state_, -1, "startup_values");
         if (lua_istable(state_, -1))
         {
+            const std::int32_t maximumHealth = static_cast<std::int32_t>(
+                std::clamp(LuaArrayNumber(state_, -1, 2, 100.0), 1.0, 32767.0));
+            const std::int32_t maximumArmor = static_cast<std::int32_t>(
+                std::clamp(LuaArrayNumber(state_, -1, 3, 100.0), 0.0, 32767.0));
+            if (player_)
+            {
+                player_->GetMutableState().SetMaximumHealth(maximumHealth);
+                player_->GetMutableState().SetMaximumArmor(maximumArmor);
+            }
+
             const std::int32_t gravity = static_cast<std::int32_t>(std::clamp(
                 LuaArrayNumber(state_, -1, 7, 176.0), 0.0, 32767.0));
             actors.SetGravityConstant(gravity);
