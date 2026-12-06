@@ -46,6 +46,7 @@ enum class Duke3DInventoryItem : std::uint8_t
     ScubaGear,
     NightVision,
     ProtectiveBoots,
+    HoloDuke,
     Count
 };
 
@@ -101,6 +102,7 @@ public:
         std::uint8_t jetpackStartupTic = 0;
         std::uint32_t fallDamageRandomSeed = 1;
         std::int32_t holoDukeAmount = 0;
+        bool holoDukeOn = false;
     };
 
     Duke3DPlayerState() noexcept
@@ -151,6 +153,7 @@ public:
 
     std::int32_t GetInventoryCount(Duke3DInventoryItem item) const noexcept
     {
+        if (item == Duke3DInventoryItem::HoloDuke) return holoDukeAmount_;
         const std::size_t index = static_cast<std::size_t>(item);
         return index < inventory_.size() ? inventory_[index] : 0;
     }
@@ -202,7 +205,27 @@ public:
     std::int32_t GetHoloDukeAmount() const noexcept { return holoDukeAmount_; }
     void SetHoloDukeAmount(std::int32_t amount) noexcept
     {
-        holoDukeAmount_ = std::max(0, amount);
+        holoDukeAmount_ = std::clamp(amount, 0, 32767);
+        if (holoDukeAmount_ == 0) holoDukeOn_ = false;
+    }
+    bool IsHoloDukeOn() const noexcept { return holoDukeOn_; }
+    bool SetHoloDukeOn(bool enabled) noexcept
+    {
+        if (enabled && holoDukeAmount_ <= 0) return false;
+        holoDukeOn_ = enabled;
+        return true;
+    }
+    bool AdvanceHoloDukeTic() noexcept
+    {
+        if (!holoDukeOn_) return false;
+        if (holoDukeAmount_ > 0) --holoDukeAmount_;
+        if (holoDukeAmount_ <= 0)
+        {
+            holoDukeAmount_ = 0;
+            holoDukeOn_ = false;
+            return true;
+        }
+        return false;
     }
     void AddScore(std::int32_t amount) noexcept
     {
@@ -312,8 +335,15 @@ public:
 
     void AddInventory(Duke3DInventoryItem item, std::int32_t amount) noexcept
     {
+        if (amount <= 0) return;
+        if (item == Duke3DInventoryItem::HoloDuke)
+        {
+            SetHoloDukeAmount(static_cast<std::int32_t>(std::min<std::int64_t>(
+                32767, static_cast<std::int64_t>(holoDukeAmount_) + amount)));
+            return;
+        }
         const std::size_t index = static_cast<std::size_t>(item);
-        if (amount <= 0 || index >= inventory_.size()) return;
+        if (index >= inventory_.size()) return;
         inventory_[index] = static_cast<std::int32_t>(std::min<std::int64_t>(
             99, static_cast<std::int64_t>(inventory_[index]) + amount));
     }
@@ -345,6 +375,10 @@ public:
         case Duke3DInventoryItem::ProtectiveBoots:
             bootsRemaining_ = std::min(180.0, bootsRemaining_ + 30.0);
             break;
+        case Duke3DInventoryItem::HoloDuke:
+            if (holoDukeAmount_ <= 0) return false;
+            holoDukeOn_ = !holoDukeOn_;
+            return true;
         case Duke3DInventoryItem::Count:
         default:
             return false;
@@ -431,6 +465,7 @@ public:
         data.jetpackStartupTic = jetpackStartupTic_;
         data.fallDamageRandomSeed = fallDamageRandomSeed_;
         data.holoDukeAmount = holoDukeAmount_;
+        data.holoDukeOn = holoDukeOn_;
         return data;
     }
 
@@ -445,6 +480,7 @@ public:
             data.airTicksRemaining < 0 || data.airTicksRemaining > StartingAirTicks ||
             data.drowningDamageAccumulator < 0 || data.drowningDamageAccumulator >= 256 ||
             data.jetpackStartupTic > 11 || data.holoDukeAmount < 0 ||
+            (data.holoDukeOn && data.holoDukeAmount <= 0) ||
             (data.jetpackStartupTic > 0 && data.jetpackRemaining <= 0.0) ||
             data.lives < 0 || data.lives > 99 || data.score < 0 || data.score > 999999999)
             return false;
@@ -472,6 +508,7 @@ public:
         jetpackStartupTic_ = data.jetpackStartupTic;
         fallDamageRandomSeed_ = data.fallDamageRandomSeed;
         holoDukeAmount_ = data.holoDukeAmount;
+        holoDukeOn_ = data.holoDukeOn;
         ownedWeapons_[static_cast<std::size_t>(Duke3DWeapon::Kick)] = true;
         return true;
     }
@@ -514,4 +551,5 @@ private:
     std::uint8_t jetpackStartupTic_ = 0;
     std::uint32_t fallDamageRandomSeed_ = 1;
     std::int32_t holoDukeAmount_ = 0;
+    bool holoDukeOn_ = false;
 };
