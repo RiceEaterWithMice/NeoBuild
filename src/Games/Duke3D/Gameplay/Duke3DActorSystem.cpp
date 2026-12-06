@@ -540,7 +540,7 @@ std::int32_t Duke3DActorSystem::AddTransientEffect(
         return -1;
 
     BuildSprite effect = source;
-    effect.status = 5;
+    effect.status = kind == TransientEffectKind::Scatter ? 11 : 5;
     effect.extra = TransientSpriteExtra;
     const std::int32_t spriteIndex = imports_->sprites->Create(effect);
     if (spriteIndex < 0) return -1;
