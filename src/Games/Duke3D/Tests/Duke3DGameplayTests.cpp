@@ -3115,7 +3115,7 @@ static void TestPlutoRuntime()
 
     std::string cachedUserCon;
     Require(runtime.GetConFileText("USER.CON", cachedUserCon) &&
-                cachedUserCon.find("definesound TEST_SOUND TEST.VOC") != std::string::npos,
+                cachedUserCon.find("definesound TEST_SOUND TEST.WAV") != std::string::npos,
             "sound metadata remains readable from generated Pluto modules after loose CON files are deleted");
     Require(runtime.RestoreVariables({ { "quest_stage", 7 } }) &&
                 runtime.GetVariables().at("quest_stage") == 7,
