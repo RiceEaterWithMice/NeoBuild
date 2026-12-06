@@ -2722,6 +2722,31 @@ bool Duke3DPlutoRuntime::GetConFileText(const std::string &fileName,
     return foundFile;
 }
 
+std::int32_t Duke3DPlutoRuntime::GetDefineValue(const std::string &name) const noexcept
+{
+    if (!state_ || name.empty()) return -1;
+    std::string key = name;
+    std::transform(key.begin(), key.end(), key.begin(),
+        [](unsigned char character)
+        {
+            return static_cast<char>(std::toupper(character));
+        });
+    const int top = lua_gettop(state_);
+    std::int32_t value = -1;
+    lua_getglobal(state_, "CON");
+    if (lua_istable(state_, -1))
+    {
+        lua_getfield(state_, -1, "defines");
+        if (lua_istable(state_, -1))
+        {
+            lua_getfield(state_, -1, key.c_str());
+            value = static_cast<std::int32_t>(LuaNumber(state_, -1, -1.0));
+        }
+    }
+    lua_settop(state_, top);
+    return value;
+}
+
 int Duke3DPlutoRuntime::LuaMessage(lua_State *state)
 {
     auto *runtime = static_cast<Duke3DPlutoRuntime *>(
