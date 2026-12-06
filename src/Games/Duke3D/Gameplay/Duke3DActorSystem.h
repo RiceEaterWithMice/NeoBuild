@@ -5,6 +5,7 @@
 #include <SDK/BuildGame.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <random>
@@ -103,7 +104,8 @@ public:
                                            double deltaSeconds, bool falling);
     std::size_t SpawnDebris(std::size_t sourceSprite, std::int32_t tile,
                             std::int32_t count, std::int32_t blimpTile = -1,
-                            std::int32_t scrapTile = -1);
+                            std::int32_t scrapTile = -1,
+                            const std::array<std::int32_t, 14> &weaponTiles = {});
     std::size_t SpawnGuts(std::size_t sourceSprite, std::int32_t tile,
                           std::int32_t count, std::size_t playerSprite,
                           std::int32_t commanderTile = -1,
