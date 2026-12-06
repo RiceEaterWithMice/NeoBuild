@@ -33,6 +33,7 @@ constexpr std::int32_t ActorMaximumFallSpeed = 6144;
 constexpr std::int32_t ActorWaterFallSpeed = 3144;
 constexpr double ActorFloorClearance = 1.0 * 256.0;
 constexpr double ActorZRangeDistance = 127.0;
+constexpr double ActorSpriteRangeDistance = 4.0;
 
 bool ParseAttackType(const std::string &name, Duke3DActorAttackType &type)
 {
@@ -300,7 +301,7 @@ bool Duke3DActorSystem::TrackActorSprite(std::size_t spriteIndex)
     actor.maximumHealth = definition->health;
     actor.homePosition = sprite->position;
     actor.patrolOutbound = true;
-    actor.falling = !definition->scriptControlled || definition->badGuy;
+    actor.falling = !definition->scriptControlled;
     if (sprite->extra > 0)
         actor.health = std::min(actor.health, static_cast<std::int32_t>(sprite->extra));
     actors_.push_back(actor);
@@ -1444,11 +1445,13 @@ void Duke3DActorSystem::UpdateVerticalMovement(Actor &actor, BuildSprite &sprite
         };
         BuildVerticalRange range;
         const bool usesSpriteZRange = sprite.status == 1 || sprite.status == 10 ||
-            sprite.status == 2 || sprite.status == 6;
+            sprite.status == 2 || sprite.status == 4 || sprite.status == 6;
         if (usesSpriteZRange)
         {
+            const double rangeDistance = sprite.status == 4
+                ? ActorSpriteRangeDistance : ActorZRangeDistance;
             range = imports_->geometry->GetZRange(
-                rangePosition, sprite.sector, ActorZRangeDistance, ActorClipMask);
+                rangePosition, sprite.sector, rangeDistance, ActorClipMask);
         } else
         {
             range.floorZ = imports_->geometry->GetFloorZ(
