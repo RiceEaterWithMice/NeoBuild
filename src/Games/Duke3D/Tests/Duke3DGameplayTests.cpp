@@ -1877,6 +1877,16 @@ static void TestPlutoRuntime()
             "the original one-sided-wall hit exception still returns true");
     world.walls[1].flags = 0;
 
+    // The right-angle retry can encounter the sentinel too. The center and
+    // left rays still clear the 768-unit threshold, so this must remain true.
+    mutableSmallShooter->position = { 3000.0, 3500.0, shooterZ };
+    mutableSmallShooter->angle = 0;
+    world.walls[2].flags = 17;
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
+            "a one-sided wall on the positive-angle retry returns the original distant-hit sentinel");
+    world.walls[2].flags = 0;
+
     Require(actors.ApplyDamage(static_cast<std::size_t>(actorIndex), 17) &&
                 actors.IsActor(static_cast<std::size_t>(actorIndex)) &&
                 actors.GetHealth(static_cast<std::size_t>(actorIndex)) == 0,

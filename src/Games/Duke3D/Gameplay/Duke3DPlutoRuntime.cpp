@@ -1363,6 +1363,7 @@ bool Duke3DPlutoRuntime::CanShootTarget(
     const std::int32_t angleOffset = largeEnemy ? 48 : 16;
     constexpr double FullTurn = 6.28318530717958647692;
     constexpr double MaximumRayDistance = 65536.0;
+    constexpr std::int64_t DukeHitScanGoal = (1LL << 29) - 1;
     constexpr std::uint32_t DukeHitscanClipMask = 0x00010001u;
 
     struct ShotResult
@@ -1373,7 +1374,7 @@ bool Duke3DPlutoRuntime::CanShootTarget(
     };
 
     const auto shootAtAngle = [this, &world, &sprite, &findDistance2D, badGuy,
-        FullTurn, MaximumRayDistance, DukeHitscanClipMask](std::int32_t offset)
+        FullTurn, MaximumRayDistance, DukeHitScanGoal, DukeHitscanClipMask](std::int32_t offset)
     {
         const std::int32_t angle = (static_cast<std::int32_t>(sprite.angle) + offset) & 2047;
         const double radians = static_cast<double>(angle) * FullTurn / 2048.0;
@@ -1387,7 +1388,16 @@ bool Duke3DPlutoRuntime::CanShootTarget(
             DukeHitscanClipMask);
 
         if (!hit.hit)
-            return ShotResult{ MaximumRayDistance, false, false };
+        {
+            const BuildVector3 hitGoal{
+                static_cast<double>(DukeHitScanGoal),
+                static_cast<double>(DukeHitScanGoal),
+                origin.z
+            };
+            return ShotResult{
+                static_cast<double>(findDistance2D(origin, hitGoal)), false, false
+            };
+        }
 
         bool hitSameTile = false;
         if (hit.type == BuildRayHit::Type::Sprite && hit.sprite >= 0 &&
