@@ -14,6 +14,13 @@
 #if !defined(BUILD_CONSOLE_USE_STREAM_TEE) && (defined(_WIN32) || defined(__unix__) || defined(__APPLE__))
 #define BUILD_CONSOLE_FD_CAPTURE 1
 #if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #include <fcntl.h>
 #include <io.h>
 #else
@@ -198,9 +205,24 @@ private:
     {
         char buffer[4096];
 #if defined(_WIN32)
+        const intptr_t pipeValue = ::_get_osfhandle(read_);
+        if (pipeValue == -1) return;
+        const HANDLE pipe = reinterpret_cast<HANDLE>(pipeValue);
         while (true)
         {
-            const std::ptrdiff_t count = ReadDescriptor(read_, buffer, sizeof(buffer));
+            DWORD available = 0;
+            if (!::PeekNamedPipe(pipe, nullptr, 0, nullptr, &available, nullptr))
+                break;
+
+            if (available == 0)
+            {
+                if (stop_.load()) break;
+                ::Sleep(1);
+                continue;
+            }
+
+            const std::size_t bytesToRead = std::min<std::size_t>(available, sizeof(buffer));
+            const std::ptrdiff_t count = ReadDescriptor(read_, buffer, bytesToRead);
             if (count <= 0) break;
             Forward(buffer, static_cast<std::size_t>(count));
             splitter_.Append(buffer, static_cast<std::size_t>(count));
