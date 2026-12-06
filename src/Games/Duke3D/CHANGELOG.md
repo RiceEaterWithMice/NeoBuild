@@ -23,14 +23,21 @@
   debris/reward/toss commands no longer share a generic sprite-copy
   implementation; only spawn uses that basic sprite creation path.
 - Add CON integration fixtures for integer expressions, global/per-actor
-  variable state, arrays, copy/sequence operations, variable conditions and
-  symbolic enemystayput registration. These fixtures are added but have not
-  been built or run in this workspace.
+  variable state, arrays, copy/sequence operations, variable conditions,
+  symbolic enemystayput registration, both sides of the ifpinventory less-than
+  comparison, palfrom's raw RGB/opacity values, and its one-tic countdown. These fixtures are added but have not been
+  built or run in this workspace.
 - Implement the Atomic respawnhitag marker scan: status-11 RESPAWN markers
   with the actor's matching respawn tag create a TRANSPORTERSTAR at the original
   vertical offset and set the marker removal flag. The current settings API
   does not expose monsters_off, so that filter remains incomplete.
-- Remaining Atomic 1.5 CON work includes player palette effects, complete
+- Implement palfrom as an integer player-tic timer and raw RGB tint, rendered
+  through an alpha-blended full-screen color overlay. The opacity follows the
+  original (pals_time | 128) / 256 fade amount, with countdown at the original
+  26 Hz player update rate. ifpinventory compares represented inventory values
+  with the original strict less-than threshold. Pixel-level palette rounding
+  still needs reference comparison.
+- Remaining Atomic 1.5 CON work includes HoloDuke, complete
   debris/guts/reward/toss-weapon behavior, full original movement/AI/fall
   physics, remaining player/world commands and conditions, and edition-matched
   end-to-end comparison. The CON subsystem remains partial.

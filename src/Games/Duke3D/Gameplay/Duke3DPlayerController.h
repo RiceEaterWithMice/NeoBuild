@@ -54,6 +54,12 @@ public:
     void StartQuickKick() noexcept { quickKickRemaining_ = 14.0 / 26.0; }
     bool IsQuickKickActive() const noexcept { return quickKickRemaining_ > 0.0; }
     void WackView() noexcept;
+    void SetPaletteFlash(std::int32_t durationTics, std::int32_t red,
+                         std::int32_t green, std::int32_t blue) noexcept;
+    float GetPaletteFlashAlpha() const noexcept;
+    std::uint8_t GetPaletteFlashRed() const noexcept;
+    std::uint8_t GetPaletteFlashGreen() const noexcept;
+    std::uint8_t GetPaletteFlashBlue() const noexcept;
     std::uint8_t GetHardLandingCounter() const noexcept;
     std::uint8_t GetFallingCounter() const noexcept;
     void Damage(std::int32_t amount, Duke3DDamageType type = Duke3DDamageType::Generic) noexcept;
@@ -68,6 +74,7 @@ public:
 
 private:
     bool IsDown(BuildKey key) const noexcept;
+    void AdvancePaletteFlash(double deltaSeconds) noexcept;
     void UpdateLook(double deltaSeconds);
     void UpdateHorizontalMovement(double deltaSeconds);
     void ApplyDmoActionKeys(std::uint32_t bits);
@@ -108,6 +115,11 @@ private:
     double gravityScale_ = 1.0;
     double ladderClimbSpeed_ = 0.0;
     double damageFlashRemaining_ = 0.0;
+    std::int32_t paletteFlashRemainingTics_ = 0;
+    double paletteFlashTicAccumulator_ = 0.0;
+    std::uint8_t paletteFlashRed_ = 0;
+    std::uint8_t paletteFlashGreen_ = 0;
+    std::uint8_t paletteFlashBlue_ = 0;
     double quickKickRemaining_ = 0.0;
     Duke3DDamageType lastDamageType_ = Duke3DDamageType::Generic;
     bool alwaysRun_ = false;

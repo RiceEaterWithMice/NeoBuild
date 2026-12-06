@@ -1901,8 +1901,12 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
         setDataNumber("sleep_time", std::max(0.0, number(0)));
     } else if (command == "palfrom")
     {
-        ++unsupportedCommandCount_;
-        std::cerr << "Duke3D Pluto: CON command 'palfrom' needs the player palette effect service\n";
+        if (player_)
+            player_->SetPaletteFlash(
+                static_cast<std::int32_t>(number(0)),
+                static_cast<std::int32_t>(number(1)),
+                static_cast<std::int32_t>(number(2)),
+                static_cast<std::int32_t>(number(3)));
     } else if (command == "break" || command == "killit" || command == "nullop")
     {
         if (command == "killit")
@@ -2250,26 +2254,34 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         switch (item)
         {
         case 0:
-            return static_cast<std::int32_t>(playerState.GetSteroidsRemaining() * 26.0) != expected;
+            return static_cast<std::int32_t>(
+                std::floor(playerState.GetSteroidsRemaining() * 26.0)) < expected;
         case 1:
-            return playerState.GetArmor() != Duke3DPlayerState::MaximumArmor;
+            return playerState.GetArmor() < expected;
         case 2:
-            return static_cast<std::int32_t>(playerState.GetScubaRemaining() * 26.0) != expected;
+            return static_cast<std::int32_t>(
+                std::floor(playerState.GetScubaRemaining() * 26.0)) < expected;
         case 3:
-            return expected != 0; // HoloDuke inventory is not represented in the player model.
+            return expected > 0; // HoloDuke is not represented, so its amount is zero.
         case 4:
-            return static_cast<std::int32_t>(playerState.GetJetpackRemaining() * 26.0) != expected;
+            return static_cast<std::int32_t>(
+                std::floor(playerState.GetJetpackRemaining() * 26.0)) < expected;
         case 6:
-            if (sprite->palette == 0) return playerState.HasKeycard(Duke3DKeycard::Red);
-            if (sprite->palette == 21) return playerState.HasKeycard(Duke3DKeycard::Blue);
-            if (sprite->palette == 23) return playerState.HasKeycard(Duke3DKeycard::Yellow);
-            return false;
+        {
+            bool hasKeycard = false;
+            if (sprite->palette == 0) hasKeycard = playerState.HasKeycard(Duke3DKeycard::Red);
+            else if (sprite->palette == 21) hasKeycard = playerState.HasKeycard(Duke3DKeycard::Blue);
+            else if (sprite->palette == 23) hasKeycard = playerState.HasKeycard(Duke3DKeycard::Yellow);
+            return (hasKeycard ? 1 : 0) < expected;
+        }
         case 7:
-            return static_cast<std::int32_t>(playerState.GetNightVisionRemaining() * 26.0) != expected;
+            return static_cast<std::int32_t>(
+                std::floor(playerState.GetNightVisionRemaining() * 26.0)) < expected;
         case 9:
-            return playerState.GetInventoryCount(Duke3DInventoryItem::Medkit) != expected;
+            return playerState.GetInventoryCount(Duke3DInventoryItem::Medkit) < expected;
         case 10:
-            return static_cast<std::int32_t>(playerState.GetBootsRemaining() * 26.0) != expected;
+            return static_cast<std::int32_t>(
+                std::floor(playerState.GetBootsRemaining() * 26.0)) < expected;
         default:
             return false;
         }

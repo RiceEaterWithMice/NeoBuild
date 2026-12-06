@@ -141,7 +141,11 @@ void Duke3DHud::Render(const BuildGameImports &imports,
                        const std::string &message,
                        const Duke3DWeaponSystem *weapons,
                        float damageFlash,
-                       std::uint8_t damageColor) const
+                       std::uint8_t damageColor,
+                       float paletteFlashAlpha,
+                       std::uint8_t paletteFlashRed,
+                       std::uint8_t paletteFlashGreen,
+                       std::uint8_t paletteFlashBlue) const
 {
     if (!imports.world || !imports.view) return;
 
@@ -155,6 +159,11 @@ void Duke3DHud::Render(const BuildGameImports &imports,
     const float offsetY = GetUiOffsetY(world, scale);
     const float centerX = width * 0.5f;
     const float centerY = height * 0.5f;
+
+    if (paletteFlashAlpha > 0.0f)
+        view.DrawColorOverlay(0.0f, 0.0f, width, height,
+                              paletteFlashRed, paletteFlashGreen,
+                              paletteFlashBlue, paletteFlashAlpha);
 
     if (damageFlash > 0.0f)
     {

@@ -2098,7 +2098,9 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
             automap_.Update(*imports_->world, imports_->world->camera.sector);
         hud_.Render(*imports_, player_.GetState(), showAutomap_,
                     messageSecondsRemaining_ > 0.0 ? pluto_.GetMessage() : std::string(),
-                    &weapons_, player_.GetDamageFlashAlpha(), player_.GetDamageFlashColor());
+                    &weapons_, player_.GetDamageFlashAlpha(), player_.GetDamageFlashColor(),
+                    player_.GetPaletteFlashAlpha(), player_.GetPaletteFlashRed(),
+                    player_.GetPaletteFlashGreen(), player_.GetPaletteFlashBlue());
     }
 
     if (menu_.IsOpen())

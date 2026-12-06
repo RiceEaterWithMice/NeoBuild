@@ -136,6 +136,11 @@ void Duke3DPlayerController::Shutdown() noexcept
     gravityScale_ = 1.0;
     ladderClimbSpeed_ = 0.0;
     damageFlashRemaining_ = 0.0;
+    paletteFlashRemainingTics_ = 0;
+    paletteFlashTicAccumulator_ = 0.0;
+    paletteFlashRed_ = 0;
+    paletteFlashGreen_ = 0;
+    paletteFlashBlue_ = 0;
     quickKickRemaining_ = 0.0;
     lastDamageType_ = Duke3DDamageType::Generic;
     verticalSpeed_ = 0.0;
@@ -216,6 +221,11 @@ bool Duke3DPlayerController::Respawn() noexcept
     hardLandingCounter_ = 0;
     grounded_ = false;
     damageFlashRemaining_ = 0.0;
+    paletteFlashRemainingTics_ = 0;
+    paletteFlashTicAccumulator_ = 0.0;
+    paletteFlashRed_ = 0;
+    paletteFlashGreen_ = 0;
+    paletteFlashBlue_ = 0;
     quickKickRemaining_ = 0.0;
     lastDamageType_ = Duke3DDamageType::Generic;
     selectedInventoryItem_ = Duke3DInventoryItem::Medkit;
@@ -266,6 +276,7 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
 
     const double step = std::clamp(deltaSeconds, 0.0, 0.1);
     if (step <= 0.0) return;
+    AdvancePaletteFlash(step);
 
     if (state_.GetHealth() <= 0)
     {
@@ -361,6 +372,7 @@ void Duke3DPlayerController::ApplyDmoInput(const BuildDmoInput &input,
 
     const double step = std::clamp(deltaSeconds, 0.0, 0.1);
     if (step <= 0.0) return;
+    AdvancePaletteFlash(step);
     constexpr double DmoTicsPerSecond = 26.0;
     const double ticScale = step * DmoTicsPerSecond;
 
@@ -434,6 +446,7 @@ void Duke3DPlayerController::ApplyLegacyDmoTic(const BuildDmoInput &input)
     camera.horizon = std::clamp(camera.horizon + (static_cast<std::int32_t>(input.horizon) >> 1),
                                 20, 180);
 
+    AdvancePaletteFlash(PlayerPhysicsTicSeconds);
     state_.UpdateTimedEffects(PlayerPhysicsTicSeconds);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - PlayerPhysicsTicSeconds);
     UpdateVerticalMovement(PlayerPhysicsTicSeconds);
@@ -543,6 +556,58 @@ std::uint8_t Duke3DPlayerController::GetDamageFlashColor() const noexcept
     case Duke3DDamageType::Generic:
     default: return 14;
     }
+}
+
+void Duke3DPlayerController::AdvancePaletteFlash(double deltaSeconds) noexcept
+{
+    if (paletteFlashRemainingTics_ <= 0 || !std::isfinite(deltaSeconds) ||
+        deltaSeconds <= 0.0)
+        return;
+
+    paletteFlashTicAccumulator_ += deltaSeconds * 26.0;
+    const double elapsedTics = std::floor(paletteFlashTicAccumulator_ + 1.0e-9);
+    if (elapsedTics <= 0.0) return;
+
+    const std::int32_t wholeTics = static_cast<std::int32_t>(std::min(
+        elapsedTics, static_cast<double>(INT32_MAX)));
+    paletteFlashRemainingTics_ = std::max(0, paletteFlashRemainingTics_ - wholeTics);
+    paletteFlashTicAccumulator_ = paletteFlashRemainingTics_ > 0
+        ? std::max(0.0, paletteFlashTicAccumulator_ - wholeTics) : 0.0;
+}
+
+void Duke3DPlayerController::SetPaletteFlash(std::int32_t durationTics,
+                                             std::int32_t red,
+                                             std::int32_t green,
+                                             std::int32_t blue) noexcept
+{
+    paletteFlashRemainingTics_ = std::max(0, durationTics);
+    paletteFlashTicAccumulator_ = 0.0;
+    paletteFlashRed_ = static_cast<std::uint8_t>(std::clamp(red, 0, 255));
+    paletteFlashGreen_ = static_cast<std::uint8_t>(std::clamp(green, 0, 255));
+    paletteFlashBlue_ = static_cast<std::uint8_t>(std::clamp(blue, 0, 255));
+}
+
+float Duke3DPlayerController::GetPaletteFlashAlpha() const noexcept
+{
+    if (paletteFlashRemainingTics_ <= 0) return 0.0f;
+    const std::uint32_t remainingTics = static_cast<std::uint32_t>(
+        std::min(paletteFlashRemainingTics_, 255));
+    return static_cast<float>((remainingTics | 128u) / 256.0);
+}
+
+std::uint8_t Duke3DPlayerController::GetPaletteFlashRed() const noexcept
+{
+    return paletteFlashRed_;
+}
+
+std::uint8_t Duke3DPlayerController::GetPaletteFlashGreen() const noexcept
+{
+    return paletteFlashGreen_;
+}
+
+std::uint8_t Duke3DPlayerController::GetPaletteFlashBlue() const noexcept
+{
+    return paletteFlashBlue_;
 }
 
 void Duke3DPlayerController::Heal(std::int32_t amount) noexcept

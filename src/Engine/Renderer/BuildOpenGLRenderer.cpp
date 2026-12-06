@@ -2165,6 +2165,25 @@ bool BuildOpenGLRenderer::RenderOverlays(
             continue;
         }
 
+        if (command.type == BuildOverlayType::ColorQuad)
+        {
+            gl_->Disable(GL_TEXTURE_2D);
+            gl_->Disable(BGL_ALPHA_TEST);
+            gl_->Enable(GL_BLEND);
+            gl_->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            gl_->Color4f(
+                static_cast<float>(command.colorRed) / 255.0f,
+                static_cast<float>(command.colorGreen) / 255.0f,
+                static_cast<float>(command.colorBlue) / 255.0f,
+                std::clamp(command.colorAlpha, 0.0f, 1.0f));
+            gl_->Begin(GL_QUADS);
+            for (const BuildOverlayVertex &vertex : command.vertices)
+                gl_->Vertex2f(vertex.x, vertex.y);
+            gl_->End();
+            gl_->Disable(GL_BLEND);
+            continue;
+        }
+
         if (command.type == BuildOverlayType::Line)
         {
             const std::array<std::uint8_t, 768> *lookup = imports_ && imports_->palette

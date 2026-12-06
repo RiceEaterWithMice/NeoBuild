@@ -285,6 +285,31 @@ bool BuildViewSystem::DrawRotatedTile(std::uint32_t tile, std::uint8_t palette,
     return true;
 }
 
+bool BuildViewSystem::DrawColorOverlay(float x, float y, float width, float height,
+                                       std::uint8_t red, std::uint8_t green,
+                                       std::uint8_t blue, float alpha)
+{
+    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(width) ||
+        !std::isfinite(height) || !std::isfinite(alpha) ||
+        width <= 0.0f || height <= 0.0f || alpha <= 0.0f)
+        return false;
+
+    BuildOverlayCommand command;
+    command.type = BuildOverlayType::ColorQuad;
+    command.colorRed = red;
+    command.colorGreen = green;
+    command.colorBlue = blue;
+    command.colorAlpha = std::clamp(alpha, 0.0f, 1.0f);
+    command.vertices = {{
+        { x, y, 0.0f, 0.0f },
+        { x + width, y, 1.0f, 0.0f },
+        { x + width, y + height, 1.0f, 1.0f },
+        { x, y + height, 0.0f, 1.0f }
+    }};
+    overlayCommands_.push_back(std::move(command));
+    return true;
+}
+
 bool BuildViewSystem::DrawIndexedImage(const std::uint8_t *pixels,
                                                     std::size_t pixelCount,
                                                     std::uint32_t width,

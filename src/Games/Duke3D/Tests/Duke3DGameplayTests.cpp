@@ -1742,6 +1742,11 @@ static void TestPlutoRuntime()
                         "        strength 6\n"
                         "    else\n"
                         "        strength 20\n"
+                        "    ifpinventory 0 53\n"
+                        "        strength 18\n"
+                        "    else\n"
+                        "        strength 19\n"
+                        "    palfrom 26 5 64 5\n"
                         "ends\n"
                         "action TEST_ACTION 0 4 1 0 0\n"
                         "move TEST_MOVE 100 0\n"
@@ -1988,11 +1993,26 @@ static void TestPlutoRuntime()
             "ifpdistl uses the original Manhattan and vertical findplayer distance");
     Require(actors.GetHealth(static_cast<std::size_t>(playerDistanceGreaterIndex)) == 29,
             "ifpdistg uses the same original findplayer distance");
-    Require(actors.GetHealth(static_cast<std::size_t>(variableActorIndex)) == 20 &&
-                actors.GetHealth(static_cast<std::size_t>(stayPutActorIndex)) == 20,
+    Require(actors.GetHealth(static_cast<std::size_t>(variableActorIndex)) == 18 &&
+                actors.GetHealth(static_cast<std::size_t>(stayPutActorIndex)) == 18,
             "gamevars, per-actor variables, array commands and variable conditions execute");
     Require(player.GetState().GetSteroidsRemaining() == 2.0,
             "addinventory stores steroids as the original timer duration for ifpinventory");
+    Require(std::abs(player.GetPaletteFlashAlpha() - (154.0f / 256.0f)) < 0.001f &&
+                player.GetPaletteFlashRed() == 5 &&
+                player.GetPaletteFlashGreen() == 64 &&
+                player.GetPaletteFlashBlue() == 5,
+            "palfrom retains its timer fade amount and raw RGB tint bytes");
+    player.FixedUpdate(1.0 / 26.0);
+    Require(std::abs(player.GetPaletteFlashAlpha() - (153.0f / 256.0f)) < 0.001f,
+            "the palfrom timer drops by exactly one unit on a 26 Hz player tic");
+    BuildViewSystem *view = engine.GetExports().view;
+    const std::size_t pendingOverlays = view->GetPendingOverlayCount();
+    Require(imports.view->DrawColorOverlay(0.0f, 0.0f, 640.0f, 480.0f,
+                                           20, 128, 20, 0.5f) &&
+                view->GetPendingOverlayCount() == pendingOverlays + 1,
+            "the game view accepts a blended full-screen palette overlay");
+    view->ClearOverlay();
     Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 13,
             "ifcanshoottarget checks the positive angle ray, not only the center ray");
     Require(actors.GetHealth(static_cast<std::size_t>(largeShooterIndex)) == 13,
