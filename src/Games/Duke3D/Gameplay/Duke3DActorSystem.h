@@ -98,6 +98,16 @@ public:
     {
         gravityConstant_ = std::clamp(gravity, 0, 32767);
     }
+    void SetEffectTiles(std::int32_t jibsSix, std::int32_t bloodPool,
+                        std::int32_t dukeLeg, std::int32_t dukeTorso,
+                        std::int32_t dukeGun) noexcept
+    {
+        gibSixTile_ = jibsSix;
+        bloodPoolTile_ = bloodPool;
+        dukeLegTile_ = dukeLeg;
+        dukeTorsoTile_ = dukeTorso;
+        dukeGunTile_ = dukeGun;
+    }
     void SetFalling(std::size_t spriteIndex, bool falling) noexcept;
     bool IsFalling(std::size_t spriteIndex) const noexcept;
     void UpdateScriptActorVerticalMovement(std::size_t spriteIndex,
@@ -234,4 +244,10 @@ private:
     std::uint8_t difficulty_ = 1;
     std::uint8_t spawnSkill_ = 1;
     bool monstersOff_ = false;
+    std::int32_t gravityConstant_ = 176;
+    std::int32_t gibSixTile_ = -1;
+    std::int32_t bloodPoolTile_ = -1;
+    std::int32_t dukeLegTile_ = -1;
+    std::int32_t dukeTorsoTile_ = -1;
+    std::int32_t dukeGunTile_ = -1;
 };
