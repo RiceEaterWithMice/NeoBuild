@@ -644,12 +644,19 @@ std::size_t Duke3DActorSystem::SpawnGuts(std::size_t sourceSprite,
     const std::int32_t amount = std::clamp(count, 0, 512);
     for (std::int32_t index = 0; index < amount; ++index)
     {
+        const std::int16_t angle = static_cast<std::int16_t>(random_() & 2047u);
+        const double x = sourceState.position.x +
+            static_cast<double>(random_() & 255u) - 128.0;
+        const double y = sourceState.position.y +
+            static_cast<double>(random_() & 255u) - 128.0;
+        const double z = originZ - static_cast<double>(random_() & 8191u);
+        const std::int16_t xVelocity = static_cast<std::int16_t>(
+            48u + (random_() & 31u));
+        const std::int16_t zVelocity = static_cast<std::int16_t>(
+            -512 - static_cast<std::int32_t>(random_() & 2047u));
+
         BuildSprite gib;
-        gib.position = {
-            sourceState.position.x + static_cast<double>(random_() & 255u) - 128.0,
-            sourceState.position.y + static_cast<double>(random_() & 255u) - 128.0,
-            originZ - static_cast<double>(random_() & 8191u)
-        };
+        gib.position = { x, y, z };
         gib.sector = sourceState.sector;
         gib.texture = static_cast<std::int16_t>(std::clamp(
             tile, 0, static_cast<std::int32_t>(INT16_MAX)));
@@ -662,10 +669,9 @@ std::size_t Duke3DActorSystem::SpawnGuts(std::size_t sourceSprite,
             gib.xRepeat >>= 2;
             gib.yRepeat >>= 2;
         }
-        gib.angle = static_cast<std::int16_t>(random_() & 2047u);
-        gib.xVelocity = static_cast<std::int16_t>(48u + (random_() & 31u));
-        gib.zVelocity = static_cast<std::int16_t>(
-            -512 - static_cast<std::int32_t>(random_() & 2047u));
+        gib.angle = angle;
+        gib.xVelocity = xVelocity;
+        gib.zVelocity = zVelocity;
         gib.owner = static_cast<std::int16_t>(owner);
         if (AddTransientEffect(gib, TransientEffectKind::Gibs) >= 0) ++created;
     }
@@ -720,23 +726,27 @@ std::size_t Duke3DActorSystem::SpawnSpriteGlass(std::size_t sourceSprite,
     const std::int32_t amount = std::clamp(count, 0, 512);
     for (std::int32_t index = amount; index > 0; --index)
     {
+        const std::int16_t angle = static_cast<std::int16_t>(random_() & 2047u);
+        const double z = sourceState.position.z -
+            static_cast<double>((random_() & 16u) << 8);
+        const std::int8_t shade = static_cast<std::int8_t>(random_() & 15u);
+        const std::int16_t xVelocity = static_cast<std::int16_t>(
+            32u + (random_() & 63u));
+        const std::int16_t zVelocity = static_cast<std::int16_t>(
+            -512 - static_cast<std::int32_t>(random_() & 2047u));
+
         BuildSprite fragment;
-        fragment.position = {
-            sourceState.position.x,
-            sourceState.position.y,
-            sourceState.position.z - static_cast<double>((random_() & 16u) << 8)
-        };
+        fragment.position = { sourceState.position.x, sourceState.position.y, z };
         fragment.sector = sourceState.sector;
         fragment.texture = static_cast<std::int16_t>(std::clamp(
             glassTile + (index % 3), 0, static_cast<std::int32_t>(INT16_MAX)));
-        fragment.shade = static_cast<std::int8_t>(random_() & 15u);
+        fragment.shade = shade;
         fragment.palette = sourceState.palette;
         fragment.xRepeat = 36;
         fragment.yRepeat = 36;
-        fragment.angle = static_cast<std::int16_t>(random_() & 2047u);
-        fragment.xVelocity = static_cast<std::int16_t>(32u + (random_() & 63u));
-        fragment.zVelocity = static_cast<std::int16_t>(
-            -512 - static_cast<std::int32_t>(random_() & 2047u));
+        fragment.angle = angle;
+        fragment.xVelocity = xVelocity;
+        fragment.zVelocity = zVelocity;
         fragment.owner = static_cast<std::int16_t>(std::min<std::size_t>(
             sourceSprite, static_cast<std::size_t>(INT16_MAX)));
         if (AddTransientEffect(fragment, TransientEffectKind::Glass) >= 0) ++created;
