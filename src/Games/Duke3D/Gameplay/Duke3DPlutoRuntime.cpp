@@ -2394,6 +2394,20 @@ bool Duke3DPlutoRuntime::BindGameplaySystems(
     sounds_ = sounds;
     ResetMapActors();
 
+    const int startupTop = lua_gettop(state_);
+    lua_getglobal(state_, "CON");
+    if (lua_istable(state_, -1))
+    {
+        lua_getfield(state_, -1, "startup_values");
+        if (lua_istable(state_, -1))
+        {
+            const std::int32_t gravity = static_cast<std::int32_t>(std::clamp(
+                LuaArrayNumber(state_, -1, 7, 176.0), 0.0, 32767.0));
+            actors.SetGravityConstant(gravity);
+        }
+    }
+    lua_settop(state_, startupTop);
+
     lua_getglobal(state_, "CON");
     lua_getfield(state_, -1, "actors");
     if (lua_istable(state_, -1))
