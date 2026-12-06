@@ -323,20 +323,33 @@ static void TestPlayerActionTimers()
             "legacy DMO updates advance Atomic action timers using their recorded tic rate");
 
     player.SetHoloDukeTile(90);
-    player.GetMutableState().AddInventory(Duke3DInventoryItem::HoloDuke, 2);
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::HoloDuke, 12);
     Require(player.CycleInventoryItem() &&
                 player.GetSelectedInventoryItem() == Duke3DInventoryItem::HoloDuke,
             "the HoloDuke can be selected from the inventory wheel");
     Require(player.UseSelectedInventoryItem() && player.IsHoloDukeActive(),
             "using HoloDuke activates its player state and creates the hologram sprite");
     const BuildSprite *hologram = player.GetHoloDukeSprite();
-    Require(hologram && hologram->texture == 90 && hologram->palette == 1 &&
-                hologram->hitag != 0,
-            "the active HoloDuke is an independently tagged, translucent player sprite");
+    Require(hologram && hologram->texture == 90 && hologram->status == 10 &&
+                hologram->owner == -1 && hologram->hitag != 0 &&
+                hologram->xRepeat == 0 && hologram->yRepeat == 0,
+            "HoloDuke starts as its own status-ten player actor with an appearance sequence");
+    for (int tic = 0; tic < 8; ++tic)
+        player.FixedUpdate(1.0 / 26.0);
+    hologram = player.GetHoloDukeSprite();
+    Require(hologram && hologram->extra == 8 && hologram->xRepeat == 32 &&
+                hologram->yRepeat == 32,
+            "the HoloDuke appearance sequence advances its actor size over eight game tics");
     player.FixedUpdate(1.0 / 26.0);
+    hologram = player.GetHoloDukeSprite();
+    Require(hologram && hologram->xRepeat == 36 && hologram->yRepeat == 36 &&
+                hologram->angle == ((2047 - imports.world->camera.angle) & 2047),
+            "the completed HoloDuke faces away from the real player");
+    for (int tic = 0; tic < 3; ++tic)
+        player.FixedUpdate(1.0 / 26.0);
     Require(player.IsHoloDukeActive() && player.GetState().GetHoloDukeAmount() == 1 &&
                 player.GetHoloDukeSprite() != nullptr,
-            "HoloDuke sprite remains active while its timer counts down");
+            "the HoloDuke remains active while its original player timer counts down");
     player.FixedUpdate(1.0 / 26.0);
     Require(!player.IsHoloDukeActive() && player.GetState().GetHoloDukeAmount() == 0 &&
                 player.GetHoloDukeSprite() == nullptr,
