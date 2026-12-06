@@ -2015,6 +2015,12 @@ static void TestPlutoRuntime()
                         "    else\n"
                         "        nullop\n"
                         "ends\n"
+                        "state TEST_HITSPACE\n"
+                        "    ifhitspace\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
                         "state TEST_IFRESPAWN\n"
                         "    ifrespawn\n"
                         "        strength 29\n"
@@ -2202,6 +2208,9 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 122 50\n"
                         "    state TEST_IFRESPAWN\n"
+                        "enda\n"
+                        "actor 123 50\n"
+                        "    state TEST_HITSPACE\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2368,6 +2377,8 @@ static void TestPlutoRuntime()
         357, { 3200.0, 3300.0, shooterZ }, 0, 16);
     const std::int32_t respawnItemActorIndex = createShootTestActor(
         122, { 3400.0, 3300.0, shooterZ }, 0, 16);
+    const std::int32_t hitSpaceActorIndex = createShootTestActor(
+        123, { 3600.0, 3300.0, shooterZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
@@ -2376,7 +2387,8 @@ static void TestPlutoRuntime()
                 bulletNearActorIndex >= 0 && bulletAwayActorIndex >= 0 &&
                 squishedActorIndex >= 0 && paletteSquishedActorIndex >= 0 &&
                 respawnOptionActorIndex >= 0 && respawnInventoryActorIndex >= 0 &&
-                respawnItemActorIndex >= 0 && ownerTileActorIndex >= 0 &&
+                respawnItemActorIndex >= 0 && hitSpaceActorIndex >= 0 &&
+                ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
             "test sprites for Atomic target hitscan are created");
@@ -2542,6 +2554,8 @@ static void TestPlutoRuntime()
     Require(actors.IsActor(static_cast<std::size_t>(respawnInventoryActorIndex)) &&
                 actors.IsActor(static_cast<std::size_t>(respawnItemActorIndex)),
             "inventory and ordinary pickup tiles can host independent ifrespawn fixtures");
+    Require(actors.IsActor(static_cast<std::size_t>(hitSpaceActorIndex)),
+            "ifhitspace fixture actor is registered");
 
     player.Damage(10, Duke3DDamageType::Generic);
     runtime.SetMonstersOff(true);
@@ -2568,6 +2582,32 @@ static void TestPlutoRuntime()
                 actors.GetHealth(static_cast<std::size_t>(respawnItemActorIndex)) == 29,
             "non-inventory tiles use respawn_items independently of respawn_inventory");
     runtime.SetRespawnOptions(false, false, false);
+
+    BuildInputEvent useDown;
+    useDown.type = BuildInputEventType::KeyDown;
+    useDown.key = BuildKey::E;
+    player.HandleInput(useDown);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(hitSpaceActorIndex)) == 29,
+            "ifhitspace follows the held open/use action");
+    BuildInputEvent useUp;
+    useUp.type = BuildInputEventType::KeyUp;
+    useUp.key = BuildKey::E;
+    player.HandleInput(useUp);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(hitSpaceActorIndex)) == 13,
+            "ifhitspace clears when the open/use action is released");
+
+    BuildDmoInput dmoUse;
+    dmoUse.bits = 1u << 29;
+    player.ApplyLegacyDmoTic(dmoUse);
+    Require(player.IsUseHeld(),
+            "legacy DMO bit twenty-nine maps to the held CON use action");
+    dmoUse.bits = 0;
+    player.ApplyLegacyDmoTic(dmoUse);
+    Require(!player.IsUseHeld(),
+            "legacy DMO release clears the CON use action");
+
     const BuildSprite *respawnMarkerAfterUse = imports.sprites->Get(
         static_cast<std::size_t>(respawnMarkerIndex));
     bool transporterStarCreated = false;
