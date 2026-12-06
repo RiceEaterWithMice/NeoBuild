@@ -2607,7 +2607,7 @@ static void TestGameFlowAndMenu()
         "detail_high 0\nshadows_enabled 0\nscreen_tilting 2\n"
         "screen_size 48\nbrightness 40\nsound_enabled 0\nmusic_enabled 0\n"
         "sound_volume 128\nmusic_volume 96\nduke_talk_enabled 0\n"
-        "ambience_enabled 0\nreverse_stereo 1\nparental_lock 1\nparental_password hunter2\n", &error),
+        "ambience_enabled 0\nreverse_stereo 1\nparental_lock 1\nmonsters_off 1\nparental_password hunter2\n", &error),
         "player and audio/video settings parse");
     Require(settings.mouseSensitivity == 3.5 && settings.invertMouse && settings.alwaysRun &&
                 !settings.detailHigh && !settings.shadowsEnabled &&
@@ -2616,7 +2616,7 @@ static void TestGameFlowAndMenu()
                 !settings.musicEnabled && settings.soundVolume == 128 &&
                 settings.musicVolume == 96 && !settings.dukeTalkEnabled &&
                 !settings.ambienceEnabled && settings.reverseStereo &&
-                settings.parentalLock && settings.parentalPassword == "hunter2",
+                settings.parentalLock && settings.monstersOff && settings.parentalPassword == "hunter2",
             "all original Options and Sounds controls and parental password load into runtime settings");
     const std::string savedSettings = settings.ToText();
     Require(savedSettings.find("parental_password hunter2\n") != std::string::npos &&
@@ -2641,6 +2641,7 @@ static void TestGameFlowAndMenu()
                 loadedSettings.ambienceEnabled == settings.ambienceEnabled &&
                 loadedSettings.reverseStereo == settings.reverseStereo &&
                 loadedSettings.parentalLock == settings.parentalLock &&
+                loadedSettings.monstersOff == settings.monstersOff &&
                 loadedSettings.parentalPassword == settings.parentalPassword &&
                 !loadedSettings.recordingDemo,
             "all persistent audio/video settings round trip without persisting live recording state");
@@ -2698,6 +2699,7 @@ static void TestGameFlowAndMenu()
                 !loadedSettings.LoadFromText("brightness 64\n", &error) &&
                 !loadedSettings.LoadFromText("screen_tilting 3\n", &error) &&
                 !loadedSettings.LoadFromText("sound_volume 300\n", &error) &&
+                !loadedSettings.LoadFromText("monsters_off 2\n", &error) &&
                 !loadedSettings.LoadFromText("parental_password " + std::string(20, 'x') + "\n", &error),
             "settings reject values outside their safe ranges, including oversized parental passwords");
 
