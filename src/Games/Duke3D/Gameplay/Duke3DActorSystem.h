@@ -200,7 +200,7 @@ private:
                                 double deltaSeconds) noexcept;
     void LaunchProjectile(const Actor &actor, const BuildSprite &sprite,
                           const Duke3DActorDefinition &definition,
-                          const BuildCamera &camera);
+                          const BuildVector3 &targetPosition);
     void UpdateProjectiles(double deltaSeconds, Duke3DPlayerController &player);
     std::int32_t AddTransientEffect(const BuildSprite &sprite);
     void UpdateTransientEffects(double deltaSeconds);
