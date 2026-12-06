@@ -1380,12 +1380,12 @@ void Duke3DActorSystem::LaunchProjectile(const Actor &actor,
 void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
                                           Duke3DPlayerController &player)
 {
-    const BuildSprite *holoDuke = player.GetHoloDukeSprite();
-    const BuildVector3 playerPosition = holoDuke
-        ? holoDuke->position : imports_->world->camera.position;
     for (Projectile &projectile : projectiles_)
     {
         if (!projectile.active) continue;
+        const BuildSprite *holoDuke = player.GetHoloDukeSprite();
+        const BuildVector3 playerPosition = holoDuke
+            ? holoDuke->position : imports_->world->camera.position;
         projectile.age += deltaSeconds;
         if (projectile.age > 8.0)
         {
