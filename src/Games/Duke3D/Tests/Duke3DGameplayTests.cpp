@@ -2481,12 +2481,10 @@ static void TestPlutoRuntime()
                 countEffects(310, 5) + countEffects(311, 5) +
                     countEffects(312, 5) == 2,
             "CON debris creates status-five fragments with the blimp scrap tile exception");
-    Require(countEffects(320, 5) == 2 &&
+    Require(countEffects(320, 5) == 2 && countEffects(330, 5) == 2 &&
+                countEffects(331, 5) == 2 && countEffects(332, 5) == 2 &&
                 countEffects(341, 5) + countEffects(342, 5) == 2,
-            "CON guts and sprite-glass commands create status-five sprites");
-    Require(countEffects(330, 11) == 2 && countEffects(331, 11) == 2 &&
-                countEffects(332, 11) == 2,
-            "CON money, mail and paper commands create status-eleven sprites");
+            "CON guts, money, mail, paper and glass commands create status-five sprites");
     Require(player.GetTipTimer() == 26 && player.IsPstomping(),
             "CON tip and pstomp start their original player action timers");
     bool foundBlimpWeaponMapping = false;
