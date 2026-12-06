@@ -2317,7 +2317,7 @@ static void TestPlutoRuntime()
                 countEffects(331, 5) == 2 && countEffects(332, 5) == 2 &&
                 countEffects(340, 5) == 2,
             "CON guts, money, mail, paper and glass commands create status-five sprites");
-    Require(player.GetTipTimer() == 26 && player.IsQuickKickActive(),
+    Require(player.GetTipTimer() == 26 && player.IsPstomping(),
             "CON tip and pstomp start their original player action timers");
     bool foundBlimpWeaponMapping = false;
     for (std::size_t index = spritesBeforeEffects; index < world.sprites.size(); ++index)
