@@ -2196,6 +2196,12 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "useractor enemy 119 50\n"
                         "    state TEST_IFRESPAWN\n"
+                        "enda\n"
+                        "actor 357 50\n"
+                        "    state TEST_IFRESPAWN\n"
+                        "enda\n"
+                        "actor 122 50\n"
+                        "    state TEST_IFRESPAWN\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2358,6 +2364,10 @@ static void TestPlutoRuntime()
         118, { 2800.0, 3000.0, shooterZ }, 0, 16);
     const std::int32_t respawnOptionActorIndex = createShootTestActor(
         119, { 3000.0, 3300.0, shooterZ }, 0, 16);
+    const std::int32_t respawnInventoryActorIndex = createShootTestActor(
+        357, { 3200.0, 3300.0, shooterZ }, 0, 16);
+    const std::int32_t respawnItemActorIndex = createShootTestActor(
+        122, { 3400.0, 3300.0, shooterZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
@@ -2365,7 +2375,8 @@ static void TestPlutoRuntime()
                 stayPutActorIndex >= 0 && rotfixedActorIndex >= 0 && holoInventoryActorIndex >= 0 &&
                 bulletNearActorIndex >= 0 && bulletAwayActorIndex >= 0 &&
                 squishedActorIndex >= 0 && paletteSquishedActorIndex >= 0 &&
-                respawnOptionActorIndex >= 0 && ownerTileActorIndex >= 0 &&
+                respawnOptionActorIndex >= 0 && respawnInventoryActorIndex >= 0 &&
+                respawnItemActorIndex >= 0 && ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
             "test sprites for Atomic target hitscan are created");
@@ -2528,6 +2539,9 @@ static void TestPlutoRuntime()
             "projectile dodge and squish test actors are registered");
     Require(actors.IsBadGuy(static_cast<std::size_t>(respawnOptionActorIndex)),
             "useractor enemy type is classified for ifrespawn");
+    Require(actors.IsActor(static_cast<std::size_t>(respawnInventoryActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(respawnItemActorIndex)),
+            "inventory and ordinary pickup tiles can host independent ifrespawn fixtures");
 
     player.Damage(10, Duke3DDamageType::Generic);
     runtime.SetMonstersOff(true);
@@ -2542,6 +2556,18 @@ static void TestPlutoRuntime()
     runtime.FixedUpdate(1.0 / 26.0);
     Require(actors.GetHealth(static_cast<std::size_t>(respawnOptionActorIndex)) == 13,
             "ifrespawn returns false when the relevant respawn option is disabled");
+
+    runtime.SetRespawnOptions(false, false, true);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(respawnInventoryActorIndex)) == 29 &&
+                actors.GetHealth(static_cast<std::size_t>(respawnItemActorIndex)) == 13,
+            "Atomic inventory() tiles use respawn_inventory while ordinary items do not");
+    runtime.SetRespawnOptions(false, true, false);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(respawnInventoryActorIndex)) == 13 &&
+                actors.GetHealth(static_cast<std::size_t>(respawnItemActorIndex)) == 29,
+            "non-inventory tiles use respawn_items independently of respawn_inventory");
+    runtime.SetRespawnOptions(false, false, false);
     const BuildSprite *respawnMarkerAfterUse = imports.sprites->Get(
         static_cast<std::size_t>(respawnMarkerIndex));
     bool transporterStarCreated = false;
