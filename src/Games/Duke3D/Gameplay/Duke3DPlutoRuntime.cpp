@@ -1423,7 +1423,7 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
         static const std::array<const char *, 12> WeaponTiles = {
             "KNEE", "FIRSTGUNSPRITE", "SHOTGUNSPRITE", "CHAINGUNSPRITE",
             "RPGSPRITE", "HEAVYHBOMB", "SHRINKERSPRITE", "DEVISTATORSPRITE",
-            "TRIPBOMBSPRITE", "FREEZESPRITE", "SHRINKERSPRITE", "SHRINKERSPRITE"
+            "TRIPBOMBSPRITE", "FREEZESPRITE", "HEAVYHBOMB", "SHRINKERSPRITE"
         };
         const std::int32_t playerSpriteIndex = player_->GetPlayerSpriteIndex();
         const BuildSprite *playerSprite = playerSpriteIndex >= 0
@@ -1437,11 +1437,12 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
             dropped.sector = playerSprite->sector;
             dropped.status = 1;
             dropped.texture = static_cast<std::int16_t>(tile);
-            dropped.shade = playerSprite->shade;
-            dropped.palette = playerSprite->palette;
+            dropped.angle = static_cast<std::int16_t>((playerSprite->angle +
+                std::uniform_int_distribution<int>(-128, 128)(random_)) & 2047);
             dropped.xRepeat = 16;
             dropped.yRepeat = 16;
-            dropped.angle = playerSprite->angle;
+            dropped.clipDistance = 16;
+            dropped.flags = 1u;
             dropped.owner = static_cast<std::int16_t>(playerSpriteIndex);
             imports_->sprites->Create(dropped);
         };
