@@ -28,6 +28,10 @@ constexpr double ExpandedDamageScale = 1.5;
 constexpr std::int16_t ProjectileSpriteStatus = 98;
 constexpr std::int16_t ImpactSpriteStatus = 99;
 constexpr double PlayerProjectileRadius = 160.0;
+constexpr double ActorPhysicsTicSeconds = 1.0 / 26.0;
+constexpr std::int32_t ActorGravityPerTic = 176;
+constexpr std::int32_t ActorMaximumFallSpeed = 6144;
+constexpr std::uint16_t CenteredSpriteFlag = 0x0080u;
 
 bool ParseAttackType(const std::string &name, Duke3DActorAttackType &type)
 {
@@ -679,6 +683,74 @@ const Duke3DActorSystem::Actor *Duke3DActorSystem::FindActor(
     return found == actors_.end() ? nullptr : &*found;
 }
 
+void Duke3DActorSystem::UpdateVerticalMovement(Actor &actor, BuildSprite &sprite,
+                                                    double deltaSeconds) noexcept
+{
+    if (!imports_ || !imports_->geometry || sprite.sector < 0)
+        return;
+
+    actor.verticalTicAccumulator += deltaSeconds;
+    while (actor.verticalTicAccumulator + 1.0e-9 >= ActorPhysicsTicSeconds)
+    {
+        actor.verticalTicAccumulator -= ActorPhysicsTicSeconds;
+        const double floorZ = imports_->geometry->GetFloorZ(
+            sprite.sector, sprite.position.x, sprite.position.y);
+        const double ceilingZ = imports_->geometry->GetCeilingZ(
+            sprite.sector, sprite.position.x, sprite.position.y);
+        if (!std::isfinite(floorZ) || !std::isfinite(ceilingZ) || floorZ <= ceilingZ)
+        {
+            sprite.zVelocity = 0;
+            continue;
+        }
+
+        double spriteHeight = 0.0;
+        if (sprite.texture >= 0 &&
+            static_cast<std::size_t>(sprite.texture) < imports_->world->artTiles.size())
+        {
+            const BuildArtTileInfo &tile =
+                imports_->world->artTiles[static_cast<std::size_t>(sprite.texture)];
+            if (tile.valid)
+                spriteHeight = static_cast<double>(tile.height) *
+                    static_cast<double>(sprite.yRepeat) * 4.0;
+        }
+
+        const bool centered = (sprite.flags & CenteredSpriteFlag) != 0;
+        const double topOffset = centered ? spriteHeight * 0.5 : spriteHeight;
+        const double bottomOffset = centered ? spriteHeight * 0.5 : 0.0;
+        double topZ = sprite.position.z - topOffset;
+        double bottomZ = sprite.position.z + bottomOffset;
+
+        if (bottomZ >= floorZ)
+        {
+            sprite.position.z -= bottomZ - floorZ;
+            sprite.zVelocity = 0;
+        } else
+        {
+            const std::int32_t nextVelocity = std::min(
+                static_cast<std::int32_t>(sprite.zVelocity) + ActorGravityPerTic,
+                ActorMaximumFallSpeed);
+            sprite.zVelocity = static_cast<std::int16_t>(nextVelocity);
+            const double nextZ = sprite.position.z + sprite.zVelocity;
+            if (nextZ + bottomOffset >= floorZ)
+            {
+                sprite.position.z = floorZ - bottomOffset;
+                sprite.zVelocity = 0;
+            } else
+            {
+                sprite.position.z = nextZ;
+            }
+        }
+
+        topZ = sprite.position.z - topOffset;
+        if (topZ < ceilingZ)
+        {
+            sprite.position.z += ceilingZ - topZ;
+            if (sprite.zVelocity < 0)
+                sprite.zVelocity = 0;
+        }
+    }
+}
+
 void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
                                     Duke3DPlayerController &player)
 {
@@ -698,6 +770,8 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
         return;
     if (definition->scriptControlled)
         return;
+
+    UpdateVerticalMovement(actor, *sprite, deltaSeconds);
 
     if (actor.state == Duke3DActorState::Pain && actor.stateTimer > 0.0)
         return;
