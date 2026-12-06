@@ -2183,6 +2183,18 @@ static void TestPlutoRuntime()
                         "state TEST_FLEE_ENEMY\n"
                         "    move TEST_MOVE 128\n"
                         "ends\n"
+                        "state TEST_FACE_PLAYER\n"
+                        "    move TEST_MOVE 1\n"
+                        "ends\n"
+                        "state TEST_FACE_PLAYER_SLOW\n"
+                        "    move TEST_MOVE 16\n"
+                        "ends\n"
+                        "state TEST_FACE_PLAYER_SMART\n"
+                        "    move TEST_MOVE 64\n"
+                        "ends\n"
+                        "state TEST_SPIN\n"
+                        "    move TEST_MOVE 32\n"
+                        "ends\n"
                         "state TEST_IFP_CROUCH\n"
                         "    ifp 8\n"
                         "        strength 29\n"
@@ -2479,6 +2491,18 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 139 50\n"
                         "    state TEST_FLEE_ENEMY\n"
+                        "enda\n"
+                        "actor 140 50\n"
+                        "    state TEST_FACE_PLAYER\n"
+                        "enda\n"
+                        "actor 141 50\n"
+                        "    state TEST_FACE_PLAYER_SLOW\n"
+                        "enda\n"
+                        "actor 142 50\n"
+                        "    state TEST_FACE_PLAYER_SMART\n"
+                        "enda\n"
+                        "actor 143 50\n"
+                        "    state TEST_SPIN\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2690,6 +2714,14 @@ static void TestPlutoRuntime()
         138, { 3500.0, 0.0, 4096.0 }, 0, 16);
     const std::int32_t fleeEnemyActorIndex = createShootTestActor(
         139, { 3500.0, -1600.0, 4096.0 }, 0, 16);
+    const std::int32_t facePlayerActorIndex = createShootTestActor(
+        140, { 1000.0, 1000.0, 4096.0 }, 0, 16);
+    const std::int32_t facePlayerSlowActorIndex = createShootTestActor(
+        141, { 2000.0, -500.0, 4096.0 }, 0, 16);
+    const std::int32_t facePlayerSmartActorIndex = createShootTestActor(
+        142, { -1200.0, 600.0, 4096.0 }, 0, 16);
+    const std::int32_t spinActorIndex = createShootTestActor(
+        143, { -1800.0, -1200.0, 4096.0 }, 256, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
@@ -2707,6 +2739,8 @@ static void TestPlutoRuntime()
                 missingQuoteActorIndex >= 0 && breakableActorIndex >= 0 &&
                 addWeaponActorIndex >= 0 && dodgeMoveActorIndex >= 0 &&
                 furthestDirectionActorIndex >= 0 && fleeEnemyActorIndex >= 0 &&
+                facePlayerActorIndex >= 0 && facePlayerSlowActorIndex >= 0 &&
+                facePlayerSmartActorIndex >= 0 && spinActorIndex >= 0 &&
                 ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
@@ -2900,12 +2934,74 @@ static void TestPlutoRuntime()
     Require(actors.IsActor(static_cast<std::size_t>(furthestDirectionActorIndex)) &&
                 actors.IsActor(static_cast<std::size_t>(fleeEnemyActorIndex)),
             "CON furthestdir and fleeenemy actors are registered");
+    Require(actors.IsActor(static_cast<std::size_t>(facePlayerActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(facePlayerSlowActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(facePlayerSmartActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(spinActorIndex)),
+            "CON face_player, face_player_slow, face_player_smart and spin actors are registered");
 
     runtime.FixedUpdate(1.0 / 26.0);
     const BuildSprite *dodgingActor = imports.sprites->Get(
         static_cast<std::size_t>(dodgeMoveActorIndex));
     Require(dodgingActor && (dodgingActor->angle == 512 || dodgingActor->angle == 1536),
             "Atomic dodgebullet turns away from a weapon travelling toward the actor");
+
+    const BuildSprite *facePlayerBefore = imports.sprites->Get(
+        static_cast<std::size_t>(facePlayerActorIndex));
+    const BuildSprite *facePlayerSlowBefore = imports.sprites->Get(
+        static_cast<std::size_t>(facePlayerSlowActorIndex));
+    const BuildSprite *facePlayerSmartBefore = imports.sprites->Get(
+        static_cast<std::size_t>(facePlayerSmartActorIndex));
+    const BuildSprite *spinBefore = imports.sprites->Get(
+        static_cast<std::size_t>(spinActorIndex));
+    Require(facePlayerBefore && facePlayerSlowBefore &&
+                facePlayerSmartBefore && spinBefore,
+            "Atomic movement turn fixtures are available before the first tic");
+    const auto expectedQuarterTurn = [&imports](const BuildSprite &source,
+                                                 const BuildVector3 &target)
+    {
+        const std::int32_t goal = imports.geometry->GetAngle(
+            static_cast<std::int32_t>(target.x - source.position.x),
+            static_cast<std::int32_t>(target.y - source.position.y)) & 2047;
+        std::int32_t difference = (goal - source.angle) & 2047;
+        if (difference > 1023) difference -= 2048;
+        const std::int32_t step = difference >= 0
+            ? difference / 4 : -((-difference + 3) / 4);
+        return (source.angle + (step > -8 && step < 0 ? 0 : step)) & 2047;
+    };
+    const std::int32_t expectedFacePlayerAngle = expectedQuarterTurn(
+        *facePlayerBefore, world.camera.position);
+    const std::int32_t expectedFacePlayerSlowAngle = (
+        facePlayerSlowBefore->angle +
+        (imports.geometry->GetAngle(
+            static_cast<std::int32_t>(world.camera.position.x - facePlayerSlowBefore->position.x),
+            static_cast<std::int32_t>(world.camera.position.y - facePlayerSlowBefore->position.y)) == facePlayerSlowBefore->angle
+            ? 0
+            : ((((imports.geometry->GetAngle(
+                static_cast<std::int32_t>(world.camera.position.x - facePlayerSlowBefore->position.x),
+                static_cast<std::int32_t>(world.camera.position.y - facePlayerSlowBefore->position.y)) -
+                facePlayerSlowBefore->angle) & 2047) > 1023) ? -32 : 32))) & 2047;
+    const BuildVector3 playerVelocity = player.GetHorizontalVelocity();
+    const std::int32_t expectedFacePlayerSmartAngle = expectedQuarterTurn(
+        *facePlayerSmartBefore,
+        { world.camera.position.x + playerVelocity.x / 768.0,
+          world.camera.position.y + playerVelocity.y / 768.0,
+          world.camera.position.z });
+    const std::int32_t expectedSpinAngle = (spinBefore->angle +
+        static_cast<std::int32_t>(std::floor(
+            std::sin(8.0 * 6.28318530717958647692 / 2048.0) * 256.0))) & 2047;
+    Require(facePlayerActorIndex >= 0 && facePlayerSlowActorIndex >= 0,
+            "Atomic movement turn actor indexes are valid");
+    Require(imports.sprites->Get(static_cast<std::size_t>(facePlayerActorIndex))->angle ==
+                expectedFacePlayerAngle &&
+                imports.sprites->Get(static_cast<std::size_t>(facePlayerSlowActorIndex))->angle ==
+                expectedFacePlayerSlowAngle &&
+                imports.sprites->Get(static_cast<std::size_t>(facePlayerSmartActorIndex))->angle ==
+                expectedFacePlayerSmartAngle &&
+                imports.sprites->Get(static_cast<std::size_t>(spinActorIndex))->angle ==
+                expectedSpinAngle,
+            "Atomic face_player, face_player_slow, face_player_smart and spin use their original turn steps");
+
     for (int tic = 0; tic < 63; ++tic)
         runtime.FixedUpdate(1.0 / 26.0);
     const BuildSprite *furthestDirectionActor = imports.sprites->Get(

@@ -1077,6 +1077,10 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
             static_cast<long>(INT16_MAX)));
     }
 
+    const std::int32_t moveTic = static_cast<std::int32_t>(
+        LuaFieldNumber(state, data, "move_tic")) + 1;
+    SetLuaNumber(state, data, "move_tic", moveTic);
+
     std::int32_t angle = sprite->angle & 2047;
     const auto angleDifference = [](std::int32_t target, std::int32_t current)
     {
@@ -1084,26 +1088,67 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
         if (difference > 1023) difference -= 2048;
         return difference;
     };
-
-    if ((actorType & 4) != 0)
-        angle = sprite->angle & 2047;
-    else if ((flags & 512u) != 0)
-        angle = seekPlayerAngle;
-    else if ((flags & 1u) != 0)
-        angle = playerAngle;
-    else if ((flags & (128u | 1024u)) != 0)
-        angle = (playerAngle + 1024) & 2047;
-    else if ((flags & (16u | 64u)) != 0)
+    const auto quarterTurn = [&angleDifference](std::int32_t target,
+                                                 std::int32_t current)
     {
-        const std::int32_t difference = angleDifference(playerAngle, angle);
-        const double turnRate = (flags & 64u) != 0 ? 7.0 : 3.0;
-        const std::int32_t step = static_cast<std::int32_t>(
-            std::clamp(std::round(difference * std::min(1.0, deltaSeconds * turnRate)),
-                       -1024.0, 1024.0));
-        angle = (angle + step) & 2047;
+        const std::int32_t difference = angleDifference(target, current);
+        std::int32_t step = difference >= 0
+            ? difference / 4 : -((-difference + 3) / 4);
+        if (step > -8 && step < 0) step = 0;
+        return step;
+    };
+
+    if ((actorType & 4) == 0)
+    {
+        if ((flags & 1u) != 0)
+            angle = (angle + quarterTurn(playerAngle, angle)) & 2047;
+
+        if ((flags & 32u) != 0)
+        {
+            constexpr double FullTurn = 6.28318530717958647692;
+            const std::int32_t sineIndex = (moveTic << 3) & 2047;
+            const double sine = std::sin(
+                static_cast<double>(sineIndex) * FullTurn / 2048.0);
+            angle = (angle + static_cast<std::int32_t>(std::floor(sine * 256.0))) & 2047;
+        }
+
+        if ((flags & 16u) != 0)
+        {
+            const std::int32_t difference = angleDifference(playerAngle, angle);
+            if (difference != 0)
+                angle = (angle + (difference > 0 ? 32 : -32)) & 2047;
+        }
+
+        if ((flags & 64u) != 0 && player_)
+        {
+            const BuildVector3 playerVelocity = player_->GetHorizontalVelocity();
+            const double predictedX = playerCamera.position.x + playerVelocity.x / 768.0;
+            const double predictedY = playerCamera.position.y + playerVelocity.y / 768.0;
+            const std::int32_t smartAngle = imports_->geometry->GetAngle(
+                static_cast<std::int32_t>(std::clamp(
+                    predictedX - sprite->position.x, -2147483647.0, 2147483647.0)),
+                static_cast<std::int32_t>(std::clamp(
+                    predictedY - sprite->position.y, -2147483647.0, 2147483647.0))) & 2047;
+            angle = (angle + quarterTurn(smartAngle, angle)) & 2047;
+        }
+
+        if ((flags & 512u) != 0)
+            angle = seekPlayerAngle;
     }
-    if ((flags & 32u) != 0)
-        angle = (angle + static_cast<std::int32_t>(std::lround(deltaSeconds * 256.0))) & 2047;
+
+    if ((flags & 257u) == 257u && moveTic < 16)
+    {
+        constexpr double FullTurn = 6.28318530717958647692;
+        const std::int32_t sineIndex = (512 + (moveTic << 4)) & 2047;
+        const double sine = std::sin(
+            static_cast<double>(sineIndex) * FullTurn / 2048.0);
+        const std::int32_t jumpImpulse = static_cast<std::int32_t>(
+            std::floor(sine * 512.0));
+        sprite->zVelocity = static_cast<std::int16_t>(std::clamp(
+            static_cast<std::int32_t>(sprite->zVelocity) - jumpImpulse,
+            static_cast<int>(INT16_MIN), static_cast<int>(INT16_MAX)));
+    }
+
     if ((flags & 8u) != 0 &&
         LuaFieldNumber(state, data, "random_angle_set") == 0.0)
     {
@@ -1148,10 +1193,8 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
         }
     }
 
-    const std::int32_t moveTic = static_cast<std::int32_t>(
-        LuaFieldNumber(state, data, "move_tic")) + 1;
-    SetLuaNumber(state, data, "move_tic", moveTic);
-    if ((flags & (128u | 1024u)) != 0 && (moveTic & 31) == 0)
+    if ((flags & (128u | 1024u)) != 0 && (actorType & 4) == 0 &&
+        (moveTic & 31) == 0)
     {
         if ((moveTic & 63) > 2)
         {
@@ -1159,7 +1202,7 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
         } else
         {
             constexpr double FullTurn = 6.28318530717958647692;
-            const auto distanceAlong = [this, sprite](std::int32_t direction)
+            const auto distanceAlong = [this, sprite, FullTurn](std::int32_t direction)
             {
                 const double radians = static_cast<double>(direction & 2047) *
                     FullTurn / 2048.0;
