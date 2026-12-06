@@ -1392,7 +1392,7 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     }
     if (command == "pstomp")
     {
-        if (player_) player_->StartQuickKick();
+        if (player_) player_->TryStartPstomp(spriteIndex);
         return 0;
     }
     if (command == "tip")
