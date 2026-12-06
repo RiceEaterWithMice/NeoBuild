@@ -20,5 +20,7 @@ public:
                 std::uint8_t paletteFlashGreen = 0,
                 std::uint8_t paletteFlashBlue = 0,
                 std::int32_t tipTics = 0,
-                std::int32_t tipTile = -1) const;
+                std::int32_t tipTile = -1,
+                std::int32_t kneeTics = 0,
+                std::int32_t kneeTile = -1) const;
 };
