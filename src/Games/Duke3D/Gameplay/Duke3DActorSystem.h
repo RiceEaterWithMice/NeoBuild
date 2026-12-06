@@ -71,6 +71,8 @@ struct Duke3DActorDefinition
     std::int32_t projectileDamage = 8;
     std::int32_t projectileTile = -1;
     std::int32_t impactTile = -1;
+    bool scriptControlled = false;
+    bool badGuy = false;
     Duke3DActorAttackType attackType = Duke3DActorAttackType::Melee;
     Duke3DActorRole role = Duke3DActorRole::Chaser;
     double patrolRadius = 512.0;
@@ -87,16 +89,25 @@ public:
     // Skill used to decide which map actors exist. Set before Initialize.
     void SetSpawnSkill(std::uint8_t skill) noexcept { spawnSkill_ = skill; }
     std::size_t BuildActorsFromMap();
+    bool TrackActorSprite(std::size_t spriteIndex);
+    bool SetHealth(std::size_t spriteIndex, std::int32_t health) noexcept;
     bool ApplyDamage(std::size_t spriteIndex, std::int32_t amount) noexcept;
+    bool Kill(std::size_t spriteIndex) noexcept;
     bool ApplyEffect(std::size_t spriteIndex, Duke3DActorEffect effect,
                      double durationSeconds) noexcept;
     bool HasLivingActorWithinRadius(const BuildVector3 &position, std::int32_t sector,
                                     double radius) const noexcept;
     void ApplyRadiusDamage(const BuildVector3 &position, std::int32_t sector,
                            double radius, std::int32_t damage) noexcept;
+    bool LaunchScriptProjectile(std::size_t spriteIndex, std::int32_t tile,
+                                std::int32_t damage = 8, double speed = 320.0);
+    bool HasProjectileWithinRadius(const BuildVector3 &position,
+                                   double radius) const noexcept;
     void FixedUpdate(double deltaSeconds, Duke3DPlayerController &player);
 
     bool IsActor(std::size_t spriteIndex) const noexcept;
+    bool IsBadGuy(std::size_t spriteIndex) const noexcept;
+    bool IsScriptControlledActor(std::size_t spriteIndex) const noexcept;
     std::int32_t GetHealth(std::size_t spriteIndex) const noexcept;
     Duke3DActorState GetState(std::size_t spriteIndex) const noexcept;
     Duke3DActorEffect GetEffect(std::size_t spriteIndex) const noexcept;

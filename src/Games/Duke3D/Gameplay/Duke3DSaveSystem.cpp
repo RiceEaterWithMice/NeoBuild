@@ -1,7 +1,7 @@
 #include "Duke3DSaveSystem.h"
 
 #include "Duke3DActorSystem.h"
-#include "Duke3DScriptRuntime.h"
+#include "Duke3DPlutoRuntime.h"
 #include "Duke3DPickupSystem.h"
 #include "Duke3DWorldInteraction.h"
 #include "Duke3DWorldSimulation.h"
@@ -335,7 +335,7 @@ bool Duke3DSaveSystem::Save(const BuildGameImports &imports,
                             const Duke3DActorSystem &actors,
                             const Duke3DWorldInteraction &interactions,
                             const Duke3DPickupSystem &pickups,
-                            const Duke3DScriptRuntime &scripts,
+                            const Duke3DPlutoRuntime &scripts,
                             const Duke3DWorldSimulation &worldSimulation,
                             const Duke3DWorldObjectSystem &worldObjects,
                             const Duke3DEpisodeSystem &episode,
@@ -494,7 +494,7 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
                             Duke3DActorSystem &actors,
                             Duke3DWorldInteraction &interactions,
                             Duke3DPickupSystem &pickups,
-                            Duke3DScriptRuntime &scripts,
+                            Duke3DPlutoRuntime &scripts,
                             Duke3DWorldSimulation &worldSimulation,
                             Duke3DWorldObjectSystem &worldObjects,
                             Duke3DEpisodeSystem &episode,
@@ -639,18 +639,25 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
             !reader.Double(actor.effectRemaining) || !reader.U8(state) ||
             !reader.U8(effect) || !reader.U8(alive) || alive > 1 ||
             spriteIndex >= spriteCount || actor.health < 0 ||
-            (alive != 0 && actor.health == 0) || (alive == 0 && actor.health != 0) ||
             state > static_cast<std::uint8_t>(Duke3DActorState::Dead) ||
             effect > static_cast<std::uint8_t>(Duke3DActorEffect::Expanded) ||
             !std::isfinite(actor.attackCooldown) || actor.attackCooldown < 0.0 ||
             !std::isfinite(actor.stateTimer) || actor.stateTimer < 0.0 ||
             !std::isfinite(actor.effectRemaining) || actor.effectRemaining < 0.0 ||
-            (alive != 0 && state == static_cast<std::uint8_t>(Duke3DActorState::Dead)) ||
-            (alive == 0 && state != static_cast<std::uint8_t>(Duke3DActorState::Dead)) ||
             (effect == static_cast<std::uint8_t>(Duke3DActorEffect::None) &&
                 actor.effectRemaining != 0.0) ||
             (effect != static_cast<std::uint8_t>(Duke3DActorEffect::None) &&
                 actor.effectRemaining <= 0.0))
+            return Fail(error, "actor data is invalid");
+
+        const bool scriptDeathState = alive != 0 && actor.health == 0 &&
+            state == static_cast<std::uint8_t>(Duke3DActorState::Dead) &&
+            actors.IsScriptControlledActor(spriteIndex);
+        if ((alive != 0 && actor.health == 0 && !scriptDeathState) ||
+            (alive == 0 && actor.health != 0) ||
+            (alive != 0 && state == static_cast<std::uint8_t>(Duke3DActorState::Dead) &&
+                !scriptDeathState) ||
+            (alive == 0 && state != static_cast<std::uint8_t>(Duke3DActorState::Dead)))
             return Fail(error, "actor data is invalid");
         actor.spriteIndex = spriteIndex;
         actor.state = static_cast<Duke3DActorState>(state);

@@ -72,6 +72,7 @@ enum class Duke3DKeycard : std::uint8_t
 class Duke3DPlayerState final
 {
 public:
+    static constexpr std::int32_t MaximumArmor = 100;
     static constexpr std::int32_t StartingAirTicks = 15 * 26;
 
     using AmmoArray = std::array<std::int32_t, static_cast<std::size_t>(Duke3DAmmo::Count)>;
@@ -234,14 +235,14 @@ public:
 
     void SetArmor(std::int32_t amount) noexcept
     {
-        armor_ = Clamp(amount, 0, 100);
+        armor_ = Clamp(amount, 0, MaximumArmor);
     }
 
     void AddArmor(std::int32_t amount) noexcept
     {
         if (amount > 0)
             armor_ = static_cast<std::int32_t>(std::min<std::int64_t>(
-                100, static_cast<std::int64_t>(armor_) + amount));
+                MaximumArmor, static_cast<std::int64_t>(armor_) + amount));
     }
 
     void AddHealth(std::int32_t amount) noexcept
@@ -408,7 +409,7 @@ public:
     bool RestoreSaveData(const SaveData &data) noexcept
     {
         const std::size_t weaponIndex = static_cast<std::size_t>(data.currentWeapon);
-        if (data.health < 0 || data.health > 100 || data.armor < 0 || data.armor > 100 ||
+        if (data.health < 0 || data.health > 100 || data.armor < 0 || data.armor > MaximumArmor ||
             weaponIndex >= data.ownedWeapons.size() || !data.ownedWeapons[weaponIndex] ||
             !std::isfinite(data.steroidsRemaining) || data.steroidsRemaining < 0.0 ||
             data.steroidsRemaining > 120.0 || !std::isfinite(data.jetpackRemaining) ||

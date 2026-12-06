@@ -1,0 +1,1964 @@
+#include "Duke3DPlutoRuntime.h"
+
+#include "Duke3DConCompiler.h"
+#include "Duke3DPlayerController.h"
+#include "Duke3DWorldInteraction.h"
+#include "Duke3DActorSystem.h"
+#include "Duke3DWeaponSystem.h"
+#include "Duke3DSoundBank.h"
+#include "../Duke3DPlayerState.h"
+#include <Core/BuildWorld.h>
+#include <Geometry/BuildGeometry.h>
+#include <Geometry/BuildSpriteSystem.h>
+
+#include <Resources/BuildFileSystem.h>
+
+#include <lua.hpp>
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <iostream>
+#include <iterator>
+#include <limits>
+#include <cstdint>
+#include <random>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace
+{
+constexpr std::size_t MaximumVariables = 64;
+constexpr std::size_t MaximumVariableName = 32;
+constexpr std::size_t MaximumMessageLength = 160;
+
+bool IsVariableName(const std::string &name)
+{
+    if (name.empty() || name.size() > MaximumVariableName) return false;
+    return std::all_of(name.begin(), name.end(), [](unsigned char character)
+    {
+        return std::isalnum(character) || character == '_';
+    });
+}
+
+bool ReadGeneratedFile(const BuildFileSystem &fileSystem, const std::string &path,
+                       std::string &contents)
+{
+    std::vector<std::uint8_t> bytes;
+    if (!fileSystem.ReadFile(path, bytes) &&
+        !fileSystem.ReadGroupEntry(path, bytes))
+        return false;
+    contents.assign(bytes.begin(), bytes.end());
+    return true;
+}
+
+std::string GetLuaError(lua_State *state)
+{
+    const char *message = lua_tostring(state, -1);
+    return message ? message : "unknown Pluto error";
+}
+
+double LuaNumber(lua_State *state, int index, double fallback = 0.0)
+{
+    if (!lua_isnumber(state, index)) return fallback;
+    return static_cast<double>(lua_tonumber(state, index));
+}
+
+std::string LuaText(lua_State *state, int index)
+{
+    std::size_t length = 0;
+    const char *value = lua_tolstring(state, index, &length);
+    return value ? std::string(value, length) : std::string{};
+}
+
+double LuaFieldNumber(lua_State *state, int table, const char *field,
+                      double fallback = 0.0)
+{
+    const int absolute = lua_absindex(state, table);
+    lua_getfield(state, absolute, field);
+    const double result = LuaNumber(state, -1, fallback);
+    lua_pop(state, 1);
+    return result;
+}
+
+std::string LuaFieldText(lua_State *state, int table, const char *field)
+{
+    const int absolute = lua_absindex(state, table);
+    lua_getfield(state, absolute, field);
+    std::string result = LuaText(state, -1);
+    lua_pop(state, 1);
+    return result;
+}
+
+double LuaArrayNumber(lua_State *state, int table, std::size_t index,
+                      double fallback = 0.0)
+{
+    const int absolute = lua_absindex(state, table);
+    lua_geti(state, absolute, static_cast<lua_Integer>(index + 1));
+    const double result = LuaNumber(state, -1, fallback);
+    lua_pop(state, 1);
+    return result;
+}
+
+std::string LuaArrayText(lua_State *state, int table, std::size_t index)
+{
+    const int absolute = lua_absindex(state, table);
+    lua_geti(state, absolute, static_cast<lua_Integer>(index + 1));
+    std::string result = LuaText(state, -1);
+    lua_pop(state, 1);
+    return result;
+}
+
+void SetLuaNumber(lua_State *state, int table, const char *field, double value)
+{
+    const int absolute = lua_absindex(state, table);
+    lua_pushnumber(state, value);
+    lua_setfield(state, absolute, field);
+}
+
+void SetLuaText(lua_State *state, int table, const char *field,
+                const std::string &value)
+{
+    const int absolute = lua_absindex(state, table);
+    lua_pushlstring(state, value.data(), value.size());
+    lua_setfield(state, absolute, field);
+}
+
+void SetLuaBoolean(lua_State *state, int table, const char *field, bool value)
+{
+    const int absolute = lua_absindex(state, table);
+    lua_pushboolean(state, value);
+    lua_setfield(state, absolute, field);
+}
+
+void PushSpriteContext(lua_State *state, const BuildSprite &sprite)
+{
+    lua_newtable(state);
+    const int table = lua_absindex(state, -1);
+    SetLuaNumber(state, table, "x", sprite.position.x);
+    SetLuaNumber(state, table, "y", sprite.position.y);
+    SetLuaNumber(state, table, "z", sprite.position.z);
+    SetLuaNumber(state, table, "sector", sprite.sector);
+    SetLuaNumber(state, table, "status", sprite.status);
+    SetLuaNumber(state, table, "texture", sprite.texture);
+    SetLuaNumber(state, table, "flags", sprite.flags);
+    SetLuaNumber(state, table, "palette", sprite.palette);
+    SetLuaNumber(state, table, "shade", sprite.shade);
+    SetLuaNumber(state, table, "clipdist", sprite.clipDistance);
+    SetLuaNumber(state, table, "xrepeat", sprite.xRepeat);
+    SetLuaNumber(state, table, "yrepeat", sprite.yRepeat);
+    SetLuaNumber(state, table, "xoffset", sprite.xOffset);
+    SetLuaNumber(state, table, "yoffset", sprite.yOffset);
+    SetLuaNumber(state, table, "angle", sprite.angle);
+    SetLuaNumber(state, table, "owner", sprite.owner);
+    SetLuaNumber(state, table, "xvel", sprite.xVelocity);
+    SetLuaNumber(state, table, "yvel", sprite.yVelocity);
+    SetLuaNumber(state, table, "zvel", sprite.zVelocity);
+    SetLuaNumber(state, table, "lotag", sprite.lotag);
+    SetLuaNumber(state, table, "hitag", sprite.hitag);
+    SetLuaNumber(state, table, "extra", sprite.extra);
+}
+
+void ReadSpriteContext(lua_State *state, int table, BuildSprite &sprite)
+{
+    const int absolute = lua_absindex(state, table);
+    sprite.position.x = LuaFieldNumber(state, absolute, "x", sprite.position.x);
+    sprite.position.y = LuaFieldNumber(state, absolute, "y", sprite.position.y);
+    sprite.position.z = LuaFieldNumber(state, absolute, "z", sprite.position.z);
+    sprite.sector = static_cast<std::int16_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "sector", sprite.sector),
+        static_cast<double>(INT16_MIN), static_cast<double>(INT16_MAX)));
+    sprite.status = static_cast<std::int16_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "status", sprite.status),
+        static_cast<double>(INT16_MIN), static_cast<double>(INT16_MAX)));
+    sprite.texture = static_cast<std::int16_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "texture", sprite.texture),
+        static_cast<double>(INT16_MIN), static_cast<double>(INT16_MAX)));
+    sprite.flags = static_cast<std::uint16_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "flags", sprite.flags), 0.0, 65535.0));
+    sprite.palette = static_cast<std::uint8_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "palette", sprite.palette), 0.0, 255.0));
+    sprite.shade = static_cast<std::int8_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "shade", sprite.shade), -128.0, 127.0));
+    sprite.clipDistance = static_cast<std::uint8_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "clipdist", sprite.clipDistance), 0.0, 255.0));
+    sprite.xRepeat = static_cast<std::uint8_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "xrepeat", sprite.xRepeat), 0.0, 255.0));
+    sprite.yRepeat = static_cast<std::uint8_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "yrepeat", sprite.yRepeat), 0.0, 255.0));
+    sprite.xOffset = static_cast<std::int8_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "xoffset", sprite.xOffset), -128.0, 127.0));
+    sprite.yOffset = static_cast<std::int8_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "yoffset", sprite.yOffset), -128.0, 127.0));
+    sprite.angle = static_cast<std::int16_t>(static_cast<std::int32_t>(
+        LuaFieldNumber(state, absolute, "angle", sprite.angle)) & 2047);
+    sprite.owner = static_cast<std::int16_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "owner", sprite.owner),
+        static_cast<double>(INT16_MIN), static_cast<double>(INT16_MAX)));
+    sprite.xVelocity = static_cast<std::int16_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "xvel", sprite.xVelocity),
+        static_cast<double>(INT16_MIN), static_cast<double>(INT16_MAX)));
+    sprite.yVelocity = static_cast<std::int16_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "yvel", sprite.yVelocity),
+        static_cast<double>(INT16_MIN), static_cast<double>(INT16_MAX)));
+    sprite.zVelocity = static_cast<std::int16_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "zvel", sprite.zVelocity),
+        static_cast<double>(INT16_MIN), static_cast<double>(INT16_MAX)));
+    sprite.lotag = static_cast<std::int16_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "lotag", sprite.lotag),
+        static_cast<double>(INT16_MIN), static_cast<double>(INT16_MAX)));
+    sprite.hitag = static_cast<std::int16_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "hitag", sprite.hitag),
+        static_cast<double>(INT16_MIN), static_cast<double>(INT16_MAX)));
+    sprite.extra = static_cast<std::int16_t>(std::clamp(
+        LuaFieldNumber(state, absolute, "extra", sprite.extra),
+        static_cast<double>(INT16_MIN), static_cast<double>(INT16_MAX)));
+}
+}
+
+bool Duke3DPlutoRuntime::Initialize(const BuildGameImports &imports,
+                                    Duke3DPlayerController &player,
+                                    Duke3DWorldInteraction &interactions,
+                                    std::string *error)
+{
+    Shutdown();
+    if (!imports.fileSystem)
+    {
+        if (error) *error = "game file service is not available";
+        return false;
+    }
+
+    Duke3DConCompiler compiler;
+    if (!compiler.Convert(imports, error)) return false;
+
+    imports_ = &imports;
+    player_ = &player;
+    interactions_ = &interactions;
+    state_ = luaL_newstate();
+    if (!state_)
+    {
+        if (error) *error = "Pluto could not create a scripting state";
+        Shutdown();
+        return false;
+    }
+
+    // Game code gets language features, not unrestricted file, process or
+    // dynamic-library access. Engine services are exposed through the 'duke' table.
+    constexpr int EnabledLibraries =
+        LUA_GLIBK | LUA_COLIBK | LUA_MATHLIBK | LUA_STRLIBK |
+        LUA_TABLIBK | LUA_UTF8LIBK;
+    luaL_openselectedlibs(state_, EnabledLibraries, 0);
+    static constexpr const char *RestrictedFileFunctions[] = { "dofile", "loadfile" };
+    for (const char *functionName : RestrictedFileFunctions)
+    {
+        lua_pushnil(state_);
+        lua_setglobal(state_, functionName);
+    }
+
+    static constexpr char Bootstrap[] =
+        "CON = CON or {}\n"
+        "CON.files = CON.files or {}\n"
+        "CON.sources = CON.sources or {}\n"
+        "CON.variables = CON.variables or {}\n"
+        "CON.defines = CON.defines or {}\n"
+        "CON.events = CON.events or {}\n"
+        "CON.actors = CON.actors or {}\n"
+        "CON.states = CON.states or {}\n"
+        "CON.actions = CON.actions or {}\n"
+        "CON.moves = CON.moves or {}\n"
+        "CON.ais = CON.ais or {}\n"
+        "CON.actor_state = CON.actor_state or {}\n"
+        "CON.startup_values = CON.startup_values or {}\n"
+        "CON.text = CON.text or {}\n"
+        "CON.sounds = CON.sounds or {}\n"
+        "CON.levels = CON.levels or {}\n"
+        "CON.music = CON.music or {}\n"
+        "local con_flags = {\n"
+        "  face_player=1, geth=2, getv=4, random_angle=8,\n"
+        "  face_player_slow=16, spin=32, face_player_smart=64,\n"
+        "  fleeenemy=128, jumptoplayer=257, seekplayer=512,\n"
+        "  furthestdir=1024, dodgebullet=4096\n"
+        "}\n"
+        "function CON.value(value)\n"
+        "  if type(value) == 'number' then return value end\n"
+        "  local key = tostring(value)\n"
+        "  local defined = CON.defines[key] or CON.defines[string.upper(key)]\n"
+        "  if defined ~= nil then return defined end\n"
+        "  return tonumber(key) or key\n"
+        "end\n"
+        "function CON.mask(values)\n"
+        "  local result = 0\n"
+        "  if type(values) ~= 'table' then values = { values } end\n"
+        "  for _, value in ipairs(values) do\n"
+        "    local resolved = CON.value(value)\n"
+        "    if type(resolved) == 'number' then result = result | (math.tointeger(resolved) or 0)\n"
+        "    else result = result | (con_flags[string.lower(tostring(resolved))] or 0) end\n"
+        "  end\n"
+        "  return result\n"
+        "end\n"
+        "function CON.define(name, value)\n"
+        "  CON.defines[name] = value\n"
+        "  CON.defines[string.upper(tostring(name))] = value\n"
+        "end\n"
+        "function CON.register_move(name, values) CON.moves[name] = values end\n"
+        "function CON.register_file(file)\n"
+        "  table.insert(CON.files, file)\n"
+        "  for _, line in ipairs(file.lines or {}) do\n"
+        "    local tokens = line.tokens or {}\n"
+        "    if string.lower(tokens[1] or '') == 'define' and tokens[2] and tokens[3] then\n"
+        "      CON.defines[tokens[2]] = CON.value(tokens[3])\n"
+        "      CON.defines[string.upper(tokens[2])] = CON.value(tokens[3])\n"
+        "    end\n"
+        "  end\n"
+        "end\n"
+        "function CON.register_actor(tile, actor_type, strength, action, move, flags, run)\n"
+        "  tile = CON.value(tile)\n"
+        "  CON.actors[tile] = { tile=tile, actor_type=actor_type, strength=CON.value(strength),\n"
+        "    action=action, move=move, flags=flags or 0, run=run }\n"
+        "end\n"
+        "function CON.register_state(name, run) CON.states[name] = run end\n"
+        "function CON.register_action(name, values) CON.actions[name] = values end\n"
+
+        "function CON.register_ai(name, values) CON.ais[name] = values end\n"
+        "function CON.startup(values) CON.startup_values = values end\n"
+        "function CON.text_definition(kind, index, value)\n"
+        "  local bucket = CON.text[kind] or {}; CON.text[kind] = bucket; bucket[CON.value(index)] = value\n"
+        "end\n"
+        "function CON.set_beta_name(value) CON.beta_name = value end\n"
+        "function CON.sound_definition(number, filename, settings)\n"
+        "  CON.sounds[CON.value(number)] = { filename=filename, settings=settings }\n"
+        "end\n"
+        "function CON.level_definition(volume, level, filename, par, design, title)\n"
+        "  CON.levels[tostring(CON.value(volume)) .. ':' .. tostring(CON.value(level))] = {\n"
+        "    filename=filename, par=CON.value(par), design=CON.value(design), title=title }\n"
+        "end\n"
+        "function CON.music_definition(volume, tracks) CON.music[CON.value(volume)] = tracks end\n"
+        "function CON.command(ctx, name, args) return duke.command(ctx, name, args) end\n"
+        "function CON.test(ctx, name, args) return duke.condition(ctx, name, args) end\n"
+        "function CON.include(path)\n"
+        "  local ok, message = duke.include(path)\n"
+        "  if not ok then error(message or ('could not include ' .. tostring(path))) end\n"
+        "end\n";
+    if (luaL_loadbuffer(state_, Bootstrap, sizeof(Bootstrap) - 1,
+                        "NeoBuild Pluto bootstrap") != LUA_OK ||
+        lua_pcall(state_, 0, 0, 0) != LUA_OK)
+    {
+        if (error) *error = "could not initialize Pluto: " + GetLuaError(state_);
+        Shutdown();
+        return false;
+    }
+
+    lua_newtable(state_);
+    lua_pushlightuserdata(state_, this);
+    lua_pushcclosure(state_, &Duke3DPlutoRuntime::LuaMessage, 1);
+    lua_setfield(state_, -2, "message");
+    lua_pushlightuserdata(state_, this);
+    lua_pushcclosure(state_, &Duke3DPlutoRuntime::LuaActivate, 1);
+    lua_setfield(state_, -2, "activate");
+    lua_pushlightuserdata(state_, this);
+    lua_pushcclosure(state_, &Duke3DPlutoRuntime::LuaCommand, 1);
+    lua_setfield(state_, -2, "command");
+    lua_pushlightuserdata(state_, this);
+    lua_pushcclosure(state_, &Duke3DPlutoRuntime::LuaCondition, 1);
+    lua_setfield(state_, -2, "condition");
+    lua_pushlightuserdata(state_, this);
+    lua_pushcclosure(state_, &Duke3DPlutoRuntime::LuaInclude, 1);
+    lua_setfield(state_, -2, "include");
+    lua_setglobal(state_, "duke");
+
+    if (!LoadGeneratedFiles(error))
+    {
+        Shutdown();
+        return false;
+    }
+
+    if (error) error->clear();
+    return true;
+}
+
+void Duke3DPlutoRuntime::Shutdown() noexcept
+{
+    if (state_)
+    {
+        lua_close(state_);
+        state_ = nullptr;
+    }
+    imports_ = nullptr;
+    player_ = nullptr;
+    interactions_ = nullptr;
+    actors_ = nullptr;
+    weapons_ = nullptr;
+    sounds_ = nullptr;
+    variables_.clear();
+    message_.clear();
+    messageSerial_ = 0;
+    loadedGeneratedFiles_.clear();
+    loadingGeneratedFiles_.clear();
+    unsupportedCommandCount_ = 0;
+}
+
+bool Duke3DPlutoRuntime::LoadGeneratedFiles(std::string *error)
+{
+    if (!imports_ || !imports_->fileSystem || !state_)
+    {
+        if (error) *error = "Pluto runtime is not initialized";
+        return false;
+    }
+
+    if (!ExecuteFile(Duke3DConCompiler::ManifestPath, error)) return false;
+
+    lua_getglobal(state_, "CON");
+    lua_getfield(state_, -1, "roots");
+    if (!lua_istable(state_, -1))
+    {
+        lua_pop(state_, 2);
+        if (error) *error = "generated CON manifest does not contain a root file list";
+        return false;
+    }
+
+    const std::size_t count = lua_rawlen(state_, -1);
+    for (std::size_t index = 1; index <= count; ++index)
+    {
+        lua_geti(state_, -1, static_cast<lua_Integer>(index));
+        const char *pathValue = lua_tostring(state_, -1);
+        const std::string path = pathValue ? pathValue : "";
+        lua_pop(state_, 1);
+        if (path.empty() || !ExecuteFile(path, error))
+        {
+            lua_pop(state_, 2);
+            if (path.empty() && error)
+                *error = "generated CON manifest contains an empty path";
+            return false;
+        }
+    }
+
+    lua_pop(state_, 2);
+    return true;
+}
+
+bool Duke3DPlutoRuntime::ExecuteFile(const std::string &path, std::string *error)
+{
+    if (!imports_ || !imports_->fileSystem || !state_ || path.empty()) return false;
+
+    std::string key = path;
+    std::transform(key.begin(), key.end(), key.begin(),
+        [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
+    if (loadedGeneratedFiles_.find(key) != loadedGeneratedFiles_.end()) return true;
+    if (loadingGeneratedFiles_.find(key) != loadingGeneratedFiles_.end())
+    {
+        if (error) *error = "generated Pluto include cycle detected at '" + path + "'";
+        return false;
+    }
+
+    loadingGeneratedFiles_.insert(key);
+    std::string source;
+    if (!ReadGeneratedFile(*imports_->fileSystem, path, source))
+    {
+        loadingGeneratedFiles_.erase(key);
+        if (error) *error = "generated Pluto file '" + path + "' could not be read";
+        return false;
+    }
+    if (luaL_loadbuffer(state_, source.data(), source.size(), path.c_str()) != LUA_OK ||
+        lua_pcall(state_, 0, 0, 0) != LUA_OK)
+    {
+        if (error) *error = path + ": " + GetLuaError(state_);
+        loadingGeneratedFiles_.erase(key);
+        return false;
+    }
+
+    loadingGeneratedFiles_.erase(key);
+    loadedGeneratedFiles_.insert(key);
+    return true;
+}
+
+bool Duke3DPlutoRuntime::CallEvent(const char *name, int argumentCount, bool *result)
+{
+    if (result) *result = false;
+    if (!state_ || !name) return false;
+
+    lua_getglobal(state_, "CON");
+    lua_getfield(state_, -1, "events");
+    lua_getfield(state_, -1, name);
+    if (!lua_isfunction(state_, -1))
+    {
+        lua_pop(state_, 3 + argumentCount);
+        return true;
+    }
+
+    lua_remove(state_, -2);
+    lua_remove(state_, -2);
+    lua_insert(state_, lua_gettop(state_) - argumentCount);
+    if (lua_pcall(state_, argumentCount, result ? 1 : 0, 0) != LUA_OK)
+    {
+        std::cerr << "Duke3D Pluto event '" << name << "': "
+                  << GetLuaError(state_) << '\n';
+        lua_pop(state_, 1);
+        return false;
+    }
+    if (result)
+    {
+        *result = lua_toboolean(state_, -1) != 0;
+        lua_pop(state_, 1);
+    }
+    return true;
+}
+
+void Duke3DPlutoRuntime::ExecuteActorScripts(double deltaSeconds)
+{
+    if (!state_ || !imports_ || !imports_->world || !imports_->sprites || !actors_)
+        return;
+
+    BuildWorld &world = *imports_->world;
+    for (std::size_t spriteIndex = 0; spriteIndex < world.sprites.size(); ++spriteIndex)
+    {
+        BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+        if (!sprite || sprite->sector < 0 || !actors_->IsActor(spriteIndex))
+            continue;
+
+        const int base = lua_gettop(state_);
+        lua_getglobal(state_, "CON");
+        const int conTable = lua_absindex(state_, -1);
+        lua_getfield(state_, conTable, "actors");
+        const int actorTable = lua_absindex(state_, -1);
+        lua_pushinteger(state_, sprite->texture);
+        lua_gettable(state_, actorTable);
+        if (!lua_istable(state_, -1))
+        {
+            lua_settop(state_, base);
+            continue;
+        }
+        const int actorDefinition = lua_absindex(state_, -1);
+        lua_getfield(state_, actorDefinition, "run");
+        if (!lua_isfunction(state_, -1))
+        {
+            lua_settop(state_, base);
+            continue;
+        }
+        const int handlerReference = luaL_ref(state_, LUA_REGISTRYINDEX);
+
+        lua_getfield(state_, conTable, "actor_state");
+        const int actorStateTable = lua_absindex(state_, -1);
+        lua_pushinteger(state_, static_cast<lua_Integer>(spriteIndex));
+        lua_gettable(state_, actorStateTable);
+        if (!lua_istable(state_, -1))
+        {
+            lua_pop(state_, 1);
+            lua_newtable(state_);
+            lua_pushinteger(state_, static_cast<lua_Integer>(spriteIndex));
+            lua_pushvalue(state_, -2);
+            lua_settable(state_, actorStateTable);
+        }
+        const int actorData = lua_absindex(state_, -1);
+
+        const double sleepRemaining = LuaFieldNumber(state_, actorData, "sleep_time");
+        if (sleepRemaining > 0.0)
+        {
+            SetLuaNumber(state_, actorData, "sleep_time",
+                         std::max(0.0, sleepRemaining - deltaSeconds));
+        } else
+        {
+            lua_newtable(state_);
+            const int context = lua_absindex(state_, -1);
+            SetLuaNumber(state_, context, "index", static_cast<double>(spriteIndex));
+            SetLuaNumber(state_, context, "delta", deltaSeconds);
+            const std::int32_t actorHealth = actors_->GetHealth(spriteIndex);
+            const double previousHealth = LuaFieldNumber(state_, actorData, "last_health",
+                                                          actorHealth);
+            SetLuaNumber(state_, context, "health", actorHealth);
+            SetLuaNumber(state_, context, "damaged", actorHealth < previousHealth ? 1.0 : 0.0);
+            SetLuaNumber(state_, actorData, "last_health", actorHealth);
+            SetLuaNumber(state_, context, "actor_type",
+                         LuaFieldNumber(state_, actorDefinition, "actor_type"));
+            SetLuaNumber(state_, context, "flags",
+                         LuaFieldNumber(state_, actorDefinition, "flags"));
+            SetLuaNumber(state_, context, "spawned_by", sprite->owner);
+            if (sprite->owner >= 0)
+            {
+                const BuildSprite *ownerSprite = imports_->sprites->Get(
+                    static_cast<std::size_t>(sprite->owner));
+                if (ownerSprite)
+                    SetLuaNumber(state_, context, "spawned_by_tile", ownerSprite->texture);
+            }
+            lua_pushvalue(state_, actorData);
+            lua_setfield(state_, context, "data");
+
+            PushSpriteContext(state_, *sprite);
+            lua_setfield(state_, context, "sprite");
+
+            lua_newtable(state_);
+            const int playerContext = lua_absindex(state_, -1);
+            const BuildCamera &camera = world.camera;
+            SetLuaNumber(state_, playerContext, "x", camera.position.x);
+            SetLuaNumber(state_, playerContext, "y", camera.position.y);
+            SetLuaNumber(state_, playerContext, "z", camera.position.z);
+            SetLuaNumber(state_, playerContext, "sector", camera.sector);
+            SetLuaNumber(state_, playerContext, "angle", camera.angle);
+            if (player_)
+            {
+                SetLuaNumber(state_, playerContext, "health", player_->GetState().GetHealth());
+                SetLuaNumber(state_, playerContext, "armor", player_->GetState().GetArmor());
+                SetLuaNumber(state_, playerContext, "current_weapon",
+                             static_cast<std::int32_t>(player_->GetState().GetCurrentWeapon()));
+            }
+            lua_setfield(state_, context, "player");
+
+            const std::string action = LuaFieldText(state_, actorData, "action").empty()
+                ? LuaFieldText(state_, actorDefinition, "action")
+                : LuaFieldText(state_, actorData, "action");
+            const std::string move = LuaFieldText(state_, actorData, "move").empty()
+                ? LuaFieldText(state_, actorDefinition, "move")
+                : LuaFieldText(state_, actorData, "move");
+            const std::string stateName = LuaFieldText(state_, actorData, "state");
+            const std::string aiName = LuaFieldText(state_, actorData, "ai");
+            SetLuaText(state_, context, "action", action);
+            SetLuaText(state_, context, "move", move);
+            SetLuaText(state_, context, "state", stateName);
+            SetLuaText(state_, context, "ai", aiName);
+            SetLuaNumber(state_, context, "count", LuaFieldNumber(state_, actorData, "count"));
+            SetLuaNumber(state_, context, "action_count",
+                         LuaFieldNumber(state_, actorData, "action_count"));
+            SetLuaNumber(state_, context, "move_speed",
+                         LuaFieldNumber(state_, actorData, "move_speed"));
+            SetLuaNumber(state_, context, "move_flags",
+                         LuaFieldNumber(state_, actorData, "move_flags"));
+
+            lua_rawgeti(state_, LUA_REGISTRYINDEX, handlerReference);
+            lua_pushvalue(state_, context);
+            if (lua_pcall(state_, 1, 0, 0) != LUA_OK)
+            {
+                std::cerr << "Duke3D Pluto actor " << spriteIndex << " (tile "
+                          << sprite->texture << "): " << GetLuaError(state_) << '\n';
+                lua_pop(state_, 1);
+            }
+
+            lua_getfield(state_, context, "kill");
+            const bool killRequested = lua_toboolean(state_, -1) != 0;
+            lua_pop(state_, 1);
+            if (killRequested)
+            {
+                lua_pop(state_, 1);
+                luaL_unref(state_, LUA_REGISTRYINDEX, handlerReference);
+                lua_settop(state_, base);
+                continue;
+            }
+
+            const std::int16_t previousSector = sprite->sector;
+            UpdateScriptMovement(state_, context, spriteIndex, deltaSeconds);
+            lua_getfield(state_, context, "sprite");
+            if (lua_istable(state_, -1))
+            {
+                const int spriteContext = lua_absindex(state_, -1);
+                ReadSpriteContext(state_, spriteContext, *sprite);
+                if (sprite->sector != previousSector)
+                    imports_->sprites->SetSector(spriteIndex, sprite->sector);
+            }
+            lua_pop(state_, 1);
+
+            lua_getfield(state_, context, "kill");
+            const bool killActor = lua_toboolean(state_, -1) != 0;
+            lua_pop(state_, 1);
+            if (killActor)
+                actors_->Kill(spriteIndex);
+
+            lua_pop(state_, 1); // context
+        }
+
+        luaL_unref(state_, LUA_REGISTRYINDEX, handlerReference);
+        lua_settop(state_, base);
+    }
+}
+
+void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
+                                               std::size_t spriteIndex,
+                                               double deltaSeconds)
+{
+    if (!imports_ || !imports_->world || !imports_->sprites || !imports_->geometry)
+        return;
+    BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+    if (!sprite) return;
+
+    const int absoluteContext = lua_absindex(state, context);
+    lua_getfield(state, absoluteContext, "sprite");
+    if (lua_istable(state, -1))
+        ReadSpriteContext(state, -1, *sprite);
+    lua_pop(state, 1);
+
+    const int previousSector = sprite->sector;
+    lua_getfield(state, absoluteContext, "data");
+    const int data = lua_absindex(state, -1);
+    double speed = LuaFieldNumber(state, absoluteContext, "move_speed",
+                                  LuaFieldNumber(state, data, "move_speed"));
+    std::uint32_t flags = static_cast<std::uint32_t>(std::max(0.0,
+        LuaFieldNumber(state, absoluteContext, "move_flags",
+                       LuaFieldNumber(state, data, "move_flags"))));
+    flags |= static_cast<std::uint32_t>(std::max(0.0,
+        LuaFieldNumber(state, absoluteContext, "flags")));
+    if (speed <= 0.0)
+    {
+        const std::string moveName = LuaFieldText(state, absoluteContext, "move");
+        if (!moveName.empty())
+        {
+            lua_getglobal(state, "CON");
+            lua_getfield(state, -1, "moves");
+            lua_getfield(state, -1, moveName.c_str());
+            if (lua_istable(state, -1))
+            {
+                const double declaredSpeed = LuaArrayNumber(state, -1, 0);
+                const double declaredVertical = LuaArrayNumber(state, -1, 1);
+                lua_pop(state, 3);
+                SetLuaNumber(state, data, "move_velocity", declaredSpeed);
+                SetLuaNumber(state, data, "move_vertical_velocity", declaredVertical);
+                speed = declaredSpeed;
+            } else
+            {
+                lua_pop(state, 3);
+            }
+        }
+    }
+
+    const BuildCamera &playerCamera = imports_->world->camera;
+    const double dx = playerCamera.position.x - sprite->position.x;
+    const double dy = playerCamera.position.y - sprite->position.y;
+    const double distance = std::sqrt(dx * dx + dy * dy);
+    const std::int32_t playerAngle = imports_->geometry->GetAngle(
+        static_cast<std::int32_t>(std::clamp(dx, -2147483647.0, 2147483647.0)),
+        static_cast<std::int32_t>(std::clamp(dy, -2147483647.0, 2147483647.0))) & 2047;
+
+    const double targetHorizontal = LuaFieldNumber(state, data, "move_velocity", speed);
+    const double targetVertical = LuaFieldNumber(state, data, "move_vertical_velocity");
+    const double approach = std::min(1.0, deltaSeconds * 13.0);
+    if ((flags & 2u) != 0)
+    {
+        const double velocity = sprite->xVelocity +
+            (targetHorizontal - sprite->xVelocity) * approach;
+        sprite->xVelocity = static_cast<std::int16_t>(std::clamp(
+            std::lround(velocity), static_cast<long>(INT16_MIN),
+            static_cast<long>(INT16_MAX)));
+    } else if (sprite->xVelocity == 0 && targetHorizontal != 0.0)
+    {
+        sprite->xVelocity = static_cast<std::int16_t>(std::clamp(
+            std::lround(targetHorizontal), static_cast<long>(INT16_MIN),
+            static_cast<long>(INT16_MAX)));
+    }
+
+    if ((flags & 4u) != 0)
+    {
+        const double targetZVelocity = targetVertical * 16.0;
+        const double velocity = sprite->zVelocity +
+            (targetZVelocity - sprite->zVelocity) * approach;
+        sprite->zVelocity = static_cast<std::int16_t>(std::clamp(
+            std::lround(velocity), static_cast<long>(INT16_MIN),
+            static_cast<long>(INT16_MAX)));
+    }
+
+    std::int32_t angle = sprite->angle & 2047;
+    const auto angleDifference = [](std::int32_t target, std::int32_t current)
+    {
+        std::int32_t difference = (target - current) & 2047;
+        if (difference > 1023) difference -= 2048;
+        return difference;
+    };
+
+    if ((flags & (1u | 512u)) != 0)
+        angle = playerAngle;
+    else if ((flags & (128u | 1024u)) != 0)
+        angle = (playerAngle + 1024) & 2047;
+    else if ((flags & (16u | 64u)) != 0)
+    {
+        const std::int32_t difference = angleDifference(playerAngle, angle);
+        const double turnRate = (flags & 64u) != 0 ? 7.0 : 3.0;
+        const std::int32_t step = static_cast<std::int32_t>(
+            std::clamp(std::round(difference * std::min(1.0, deltaSeconds * turnRate)),
+                       -1024.0, 1024.0));
+        angle = (angle + step) & 2047;
+    }
+    if ((flags & 32u) != 0)
+        angle = (angle + static_cast<std::int32_t>(std::lround(deltaSeconds * 256.0))) & 2047;
+    if ((flags & 8u) != 0 &&
+        LuaFieldNumber(state, data, "random_angle_set") == 0.0)
+    {
+        std::uniform_int_distribution<std::int32_t> distribution(0, 2047);
+        angle = distribution(random_);
+        SetLuaNumber(state, data, "random_angle_set", 1.0);
+    }
+    if ((flags & 4096u) != 0 && actors_ &&
+        actors_->HasProjectileWithinRadius(sprite->position, 256.0))
+    {
+        const std::int32_t left = (playerAngle + 512) & 2047;
+        const std::int32_t right = (playerAngle + 1536) & 2047;
+        angle = std::abs(angleDifference(left, sprite->angle)) <
+            std::abs(angleDifference(right, sprite->angle)) ? right : left;
+    }
+    sprite->angle = static_cast<std::int16_t>(angle);
+
+    if ((flags & 257u) == 257u && sprite->zVelocity >= 0)
+        sprite->zVelocity = -512;
+
+    const double horizontalSpeed = std::max(
+        std::abs(static_cast<double>(sprite->xVelocity)),
+        std::abs(targetHorizontal));
+    if (horizontalSpeed > 0.0 && distance > 1.0)
+    {
+        constexpr double TwoPi = 6.28318530717958647692;
+        const double radians = static_cast<double>(sprite->angle) * TwoPi / 2048.0;
+        const double movement = std::clamp(horizontalSpeed * deltaSeconds, 0.0, 2048.0);
+        const BuildMoveResult moved = imports_->geometry->ClipMove(
+            sprite->position, sprite->sector,
+            { std::cos(radians) * movement, std::sin(radians) * movement },
+            std::max(16.0, static_cast<double>(sprite->clipDistance) * 2.0),
+            4.0 * 256.0, 4.0 * 256.0, 0x00010001u);
+        sprite->position = moved.position;
+        sprite->sector = static_cast<std::int16_t>(moved.sector);
+        if (sprite->sector != previousSector)
+            imports_->sprites->SetSector(spriteIndex, sprite->sector);
+    }
+
+    if (sprite->zVelocity != 0)
+    {
+        sprite->position.z += static_cast<double>(sprite->zVelocity) * deltaSeconds;
+        sprite->zVelocity = static_cast<std::int16_t>(std::clamp(
+            static_cast<int>(sprite->zVelocity) + static_cast<int>(std::lround(800.0 * deltaSeconds)),
+            static_cast<int>(INT16_MIN), static_cast<int>(INT16_MAX)));
+    }
+
+    const double sizeStep = std::max(1.0, std::ceil(deltaSeconds * 26.0 * 2.0));
+    const double targetXRepeat = LuaFieldNumber(state, data, "target_xrepeat", sprite->xRepeat);
+    const double targetYRepeat = LuaFieldNumber(state, data, "target_yrepeat", sprite->yRepeat);
+    const auto approachRepeat = [sizeStep](std::uint8_t current, double target)
+    {
+        const double value = current < target
+            ? std::min(target, current + sizeStep)
+            : std::max(target, current - sizeStep);
+        return static_cast<std::uint8_t>(std::clamp(value, 0.0, 255.0));
+    };
+    sprite->xRepeat = approachRepeat(sprite->xRepeat, targetXRepeat);
+    sprite->yRepeat = approachRepeat(sprite->yRepeat, targetYRepeat);
+
+    const std::string actionName = LuaFieldText(state, absoluteContext, "action");
+    if (!actionName.empty())
+    {
+        const double actionTime = LuaFieldNumber(state, data, "action_time") + deltaSeconds;
+        const double actionTics = actionTime * 26.0;
+        SetLuaNumber(state, data, "action_count", actionTics);
+        SetLuaNumber(state, absoluteContext, "action_count", actionTics);
+        SetLuaNumber(state, data, "action_time", actionTime);
+        const int originalTop = lua_gettop(state);
+        lua_getglobal(state, "CON");
+        lua_getfield(state, -1, "actions");
+        lua_getfield(state, -1, actionName.c_str());
+        if (lua_istable(state, -1))
+        {
+            const double frameOffset = LuaArrayNumber(state, -1, 0);
+            const std::int32_t frameCount = static_cast<std::int32_t>(
+                std::clamp(LuaArrayNumber(state, -1, 1, 1.0), 1.0, 256.0));
+            const double delayTics = std::max(1.0, LuaArrayNumber(state, -1, 2, 1.0));
+            const std::int32_t frame = static_cast<std::int32_t>(
+                std::floor(actionTics / delayTics)) % frameCount;
+            double baseTile = LuaFieldNumber(state, data, "action_base_tile", -1.0);
+            if (baseTile < 0.0)
+            {
+                baseTile = sprite->texture;
+                SetLuaNumber(state, data, "action_base_tile", baseTile);
+            }
+            sprite->texture = static_cast<std::int16_t>(std::clamp(
+                baseTile + frameOffset + frame, 0.0, static_cast<double>(INT16_MAX)));
+            if (lua_rawlen(state, -1) >= 5)
+            {
+                sprite->xOffset = static_cast<std::int8_t>(std::clamp(
+                    LuaArrayNumber(state, -1, 3), -128.0, 127.0));
+                sprite->yOffset = static_cast<std::int8_t>(std::clamp(
+                    LuaArrayNumber(state, -1, 4), -128.0, 127.0));
+            }
+        }
+        lua_settop(state, originalTop);
+    }
+
+    lua_pop(state, 1); // persistent data table
+    lua_getfield(state, absoluteContext, "sprite");
+    if (lua_istable(state, -1))
+    {
+        const int spriteContext = lua_absindex(state, -1);
+        SetLuaNumber(state, spriteContext, "x", sprite->position.x);
+        SetLuaNumber(state, spriteContext, "y", sprite->position.y);
+        SetLuaNumber(state, spriteContext, "z", sprite->position.z);
+        SetLuaNumber(state, spriteContext, "sector", sprite->sector);
+        SetLuaNumber(state, spriteContext, "angle", sprite->angle);
+        SetLuaNumber(state, spriteContext, "texture", sprite->texture);
+        SetLuaNumber(state, spriteContext, "xvel", sprite->xVelocity);
+        SetLuaNumber(state, spriteContext, "yvel", sprite->yVelocity);
+        SetLuaNumber(state, spriteContext, "zvel", sprite->zVelocity);
+    }
+    lua_pop(state, 1);
+}
+
+int Duke3DPlutoRuntime::LuaInclude(lua_State *state)
+{
+    auto *runtime = static_cast<Duke3DPlutoRuntime *>(
+        lua_touserdata(state, lua_upvalueindex(1)));
+    if (!runtime)
+    {
+        lua_pushboolean(state, false);
+        lua_pushliteral(state, "Pluto runtime is not available");
+        return 2;
+    }
+
+    const std::string path = LuaText(state, 1);
+    std::string error;
+    const bool loaded = runtime->ExecuteFile(path, &error);
+    lua_pushboolean(state, loaded);
+    lua_pushlstring(state, error.data(), error.size());
+    return 2;
+}
+
+int Duke3DPlutoRuntime::LuaCommand(lua_State *state)
+{
+    auto *runtime = static_cast<Duke3DPlutoRuntime *>(
+        lua_touserdata(state, lua_upvalueindex(1)));
+    return runtime ? runtime->ExecuteCommand(state) : 0;
+}
+
+int Duke3DPlutoRuntime::LuaCondition(lua_State *state)
+{
+    auto *runtime = static_cast<Duke3DPlutoRuntime *>(
+        lua_touserdata(state, lua_upvalueindex(1)));
+    lua_pushboolean(state, runtime && runtime->EvaluateCondition(state));
+    return 1;
+}
+
+int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
+{
+    if (!imports_ || !imports_->world || !imports_->sprites)
+        return 0;
+
+    const int context = lua_absindex(state, 1);
+    const std::string command = LuaText(state, 2);
+    const int arguments = lua_absindex(state, 3);
+    const std::size_t argumentCount = lua_istable(state, arguments)
+        ? lua_rawlen(state, arguments) : 0;
+    const auto number = [state, arguments](std::size_t index, double fallback = 0.0)
+    {
+        return LuaArrayNumber(state, arguments, index, fallback);
+    };
+    const auto string = [state, arguments](std::size_t index)
+    {
+        return LuaArrayText(state, arguments, index);
+    };
+    const auto setDataNumber = [state, context](const char *field, double value)
+    {
+        lua_getfield(state, context, "data");
+        if (lua_istable(state, -1)) SetLuaNumber(state, -1, field, value);
+        lua_pop(state, 1);
+    };
+    const auto setDataText = [state, context](const char *field, const std::string &value)
+    {
+        lua_getfield(state, context, "data");
+        if (lua_istable(state, -1)) SetLuaText(state, -1, field, value);
+        lua_pop(state, 1);
+    };
+
+    const std::size_t spriteIndex = static_cast<std::size_t>(
+        std::max(0.0, LuaFieldNumber(state, context, "index")));
+    BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+    if (!sprite) return 0;
+
+    if (command == "state")
+    {
+        const std::string name = string(0);
+        setDataText("state", name);
+        SetLuaText(state, context, "state", name);
+        const int originalTop = lua_gettop(state);
+        lua_getglobal(state, "CON");
+        lua_getfield(state, -1, "states");
+        lua_getfield(state, -1, name.c_str());
+        if (lua_isfunction(state, -1))
+        {
+            lua_pushvalue(state, context);
+            if (lua_pcall(state, 1, 0, 0) != LUA_OK)
+            {
+                std::cerr << "Duke3D Pluto state '" << name << "': "
+                          << GetLuaError(state) << '\n';
+            }
+        }
+        lua_settop(state, originalTop);
+    } else if (command == "action")
+    {
+        const std::string name = string(0);
+        setDataText("action", name);
+        SetLuaText(state, context, "action", name);
+        setDataNumber("action_time", 0.0);
+        setDataNumber("action_count", 0.0);
+        setDataNumber("action_base_tile", sprite->texture);
+        SetLuaNumber(state, context, "action_count", 0.0);
+    } else if (command == "move")
+    {
+        if (argumentCount > 0)
+        {
+            const std::string name = string(0);
+            setDataText("move", name);
+            SetLuaText(state, context, "move", name);
+            const int originalTop = lua_gettop(state);
+            lua_getglobal(state, "CON");
+            lua_getfield(state, -1, "moves");
+            lua_getfield(state, -1, name.c_str());
+            if (lua_istable(state, -1))
+            {
+                setDataNumber("move_velocity", LuaArrayNumber(state, -1, 0));
+                setDataNumber("move_vertical_velocity", LuaArrayNumber(state, -1, 1));
+            }
+            lua_settop(state, originalTop);
+        }
+    } else if (command == "ai")
+    {
+        const std::string name = string(0);
+        setDataText("ai", name);
+        SetLuaText(state, context, "ai", name);
+        const int originalTop = lua_gettop(state);
+        lua_getglobal(state, "CON");
+        lua_getfield(state, -1, "ais");
+        lua_getfield(state, -1, name.c_str());
+        if (lua_istable(state, -1))
+        {
+            const std::string action = LuaArrayText(state, -1, 0);
+            const std::string move = LuaArrayText(state, -1, 1);
+            if (!action.empty())
+            {
+                setDataText("action", action);
+                SetLuaText(state, context, "action", action);
+                setDataNumber("action_time", 0.0);
+                SetLuaNumber(state, context, "action_count", 0.0);
+            }
+            if (!move.empty())
+            {
+                setDataText("move", move);
+                SetLuaText(state, context, "move", move);
+                const int aiTop = lua_gettop(state);
+                lua_getglobal(state, "CON");
+                lua_getfield(state, -1, "moves");
+                lua_getfield(state, -1, move.c_str());
+                if (lua_istable(state, -1))
+                {
+                    setDataNumber("move_velocity", LuaArrayNumber(state, -1, 0));
+                    setDataNumber("move_vertical_velocity", LuaArrayNumber(state, -1, 1));
+                }
+                lua_settop(state, aiTop);
+            }
+        }
+        lua_settop(state, originalTop);
+    } else if (command == "strength" || command == "addstrength")
+    {
+        const std::int32_t current = actors_ ? actors_->GetHealth(spriteIndex) : sprite->extra;
+        const std::int32_t requested = static_cast<std::int32_t>(number(0));
+        const std::int32_t health = command == "strength"
+            ? requested : std::max(0, current + requested);
+        if (actors_) actors_->SetHealth(spriteIndex, health);
+        sprite->extra = static_cast<std::int16_t>(std::clamp(
+            health, 0, static_cast<std::int32_t>(INT16_MAX)));
+        SetLuaNumber(state, context, "health", health);
+    } else if (command == "addphealth")
+    {
+        if (player_) player_->Heal(static_cast<std::int32_t>(number(0)));
+    } else if (command == "addammo")
+    {
+        if (player_)
+        {
+            static constexpr Duke3DAmmo AmmoTypes[] = {
+                Duke3DAmmo::Bullets, Duke3DAmmo::Bullets, Duke3DAmmo::Shells,
+                Duke3DAmmo::Bullets, Duke3DAmmo::Rockets, Duke3DAmmo::PipeBombs,
+                Duke3DAmmo::ShrinkerCells, Duke3DAmmo::DevastatorRounds,
+                Duke3DAmmo::TripMines, Duke3DAmmo::FreezerCells,
+                Duke3DAmmo::ExpanderCells
+            };
+            const std::int32_t ammoIndex = static_cast<std::int32_t>(number(0, -1));
+            if (ammoIndex >= 0 && static_cast<std::size_t>(ammoIndex) <
+                sizeof(AmmoTypes) / sizeof(AmmoTypes[0]))
+                player_->GetMutableState().AddAmmo(
+                    AmmoTypes[static_cast<std::size_t>(ammoIndex)],
+                    static_cast<std::int32_t>(number(1)));
+        }
+    } else if (command == "addweapon")
+    {
+        if (player_)
+        {
+            static constexpr Duke3DWeapon Weapons[] = {
+                Duke3DWeapon::Kick, Duke3DWeapon::Pistol, Duke3DWeapon::Shotgun,
+                Duke3DWeapon::Chaingun, Duke3DWeapon::RPG, Duke3DWeapon::PipeBomb,
+                Duke3DWeapon::Shrinker, Duke3DWeapon::Devastator, Duke3DWeapon::TripMine,
+                Duke3DWeapon::FreezeRay, Duke3DWeapon::Expander
+            };
+            static constexpr Duke3DAmmo WeaponAmmo[] = {
+                Duke3DAmmo::Bullets, Duke3DAmmo::Bullets, Duke3DAmmo::Shells,
+                Duke3DAmmo::Bullets, Duke3DAmmo::Rockets, Duke3DAmmo::PipeBombs,
+                Duke3DAmmo::ShrinkerCells, Duke3DAmmo::DevastatorRounds,
+                Duke3DAmmo::TripMines, Duke3DAmmo::FreezerCells,
+                Duke3DAmmo::ExpanderCells
+            };
+            const std::int32_t weaponIndex = static_cast<std::int32_t>(number(0, -1));
+            if (weaponIndex >= 0 && static_cast<std::size_t>(weaponIndex) <
+                sizeof(Weapons) / sizeof(Weapons[0]))
+            {
+                Duke3DPlayerState &playerState = player_->GetMutableState();
+                const Duke3DWeapon weapon = Weapons[static_cast<std::size_t>(weaponIndex)];
+                playerState.UnlockWeapon(weapon);
+                if (weaponIndex > 0 && static_cast<std::size_t>(weaponIndex) <
+                    sizeof(WeaponAmmo) / sizeof(WeaponAmmo[0]))
+                    playerState.AddAmmo(WeaponAmmo[static_cast<std::size_t>(weaponIndex)],
+                                        static_cast<std::int32_t>(number(1)));
+            }
+        }
+    } else if (command == "addinventory")
+    {
+        if (player_)
+        {
+            Duke3DPlayerState &playerState = player_->GetMutableState();
+            const std::int32_t item = static_cast<std::int32_t>(number(0, -1));
+            const std::int32_t amount = static_cast<std::int32_t>(number(1, 1));
+            switch (item)
+            {
+            case 0: playerState.AddInventory(Duke3DInventoryItem::Steroids, amount); break;
+            case 1: playerState.AddArmor(amount); break;
+            case 2: playerState.AddInventory(Duke3DInventoryItem::ScubaGear, amount); break;
+            case 3: break; // HoloDuke is not represented in the current player model.
+            case 4: playerState.AddInventory(Duke3DInventoryItem::Jetpack, amount); break;
+            case 6:
+                if (sprite->palette == 0) playerState.AddKeycard(Duke3DKeycard::Red);
+                else if (sprite->palette == 21) playerState.AddKeycard(Duke3DKeycard::Blue);
+                else if (sprite->palette == 23) playerState.AddKeycard(Duke3DKeycard::Yellow);
+                break;
+            case 7: playerState.AddInventory(Duke3DInventoryItem::NightVision, amount); break;
+            case 9: playerState.AddInventory(Duke3DInventoryItem::Medkit, amount); break;
+            case 10: playerState.AddInventory(Duke3DInventoryItem::ProtectiveBoots, amount); break;
+            default: break;
+            }
+        }
+    } else if (command == "shoot")
+    {
+        if (actors_)
+        {
+            const std::int32_t tile = static_cast<std::int32_t>(number(0, -1));
+            const std::int32_t damage = static_cast<std::int32_t>(
+                std::max(1.0, number(1, 8.0)));
+            const double speed = std::max(1.0, number(2, 320.0));
+            actors_->LaunchScriptProjectile(spriteIndex, tile, damage, speed);
+        }
+    } else if (command == "spawn" || command == "debris" || command == "guts" ||
+               command == "lotsofglass" || command == "money" ||
+               command == "mail" || command == "paper" || command == "tossweapon")
+    {
+        if (imports_->sprites)
+        {
+            const std::int32_t tile = static_cast<std::int32_t>(number(0, -1));
+            const std::int32_t count = command == "spawn" ? 1 :
+                static_cast<std::int32_t>(std::clamp(number(1, 4), 1.0, 64.0));
+            for (std::int32_t index = 0; index < count; ++index)
+            {
+                BuildSprite spawned;
+                spawned.position = sprite->position;
+                spawned.sector = sprite->sector;
+                spawned.status = 1;
+                spawned.texture = static_cast<std::int16_t>(std::clamp(
+                    tile, 0, static_cast<std::int32_t>(INT16_MAX)));
+                spawned.angle = static_cast<std::int16_t>((sprite->angle +
+                    std::uniform_int_distribution<int>(-128, 128)(random_)) & 2047);
+                spawned.xRepeat = 16;
+                spawned.yRepeat = 16;
+                spawned.clipDistance = 16;
+                spawned.flags = 1u;
+                spawned.owner = static_cast<std::int16_t>(std::min<std::size_t>(
+                    spriteIndex, static_cast<std::size_t>(INT16_MAX)));
+                const std::int32_t spawnedIndex = imports_->sprites->Create(spawned);
+                if (spawnedIndex >= 0 && actors_)
+                    actors_->TrackActorSprite(static_cast<std::size_t>(spawnedIndex));
+            }
+        }
+    } else if (command == "hitradius")
+    {
+        if (actors_)
+            actors_->ApplyRadiusDamage(sprite->position, sprite->sector,
+                std::max(0.0, number(0)), static_cast<std::int32_t>(number(1)));
+    } else if (command == "sound" || command == "soundonce" || command == "globalsound")
+    {
+        if (sounds_)
+        {
+            const std::int32_t sound = static_cast<std::int32_t>(number(0, -1));
+            lua_getfield(state, context, "data");
+            const double previousSound = lua_istable(state, -1)
+                ? LuaFieldNumber(state, -1, "last_sound", -1.0) : -1.0;
+            lua_pop(state, 1);
+            if (command != "soundonce" || previousSound != sound)
+            {
+                if (command == "globalsound" && imports_->world)
+                {
+                    const BuildCamera &camera = imports_->world->camera;
+                    sounds_->PlayNumberedAt(sound, camera.position, camera.sector);
+                } else
+                {
+                    sounds_->PlayNumberedAt(sound, sprite->position, sprite->sector,
+                        {}, false, static_cast<std::int32_t>(spriteIndex));
+                }
+                SetLuaNumber(state, context, "last_sound", sound);
+                setDataNumber("last_sound", sound);
+            }
+        }
+    } else if (command == "stopsound")
+    {
+        if (sounds_) sounds_->StopNumberedFromOwner(
+            static_cast<std::int32_t>(number(0, -1)),
+            static_cast<std::int32_t>(spriteIndex));
+    } else if (command == "cstat")
+    {
+        sprite->flags = static_cast<std::uint16_t>(std::clamp(number(0), 0.0, 65535.0));
+    } else if (command == "cstator")
+    {
+        sprite->flags = static_cast<std::uint16_t>(sprite->flags |
+            static_cast<std::uint16_t>(std::clamp(number(0), 0.0, 65535.0)));
+    } else if (command == "clipdist")
+    {
+        sprite->clipDistance = static_cast<std::uint8_t>(std::clamp(number(0), 0.0, 255.0));
+    } else if (command == "spritepal")
+    {
+        sprite->palette = static_cast<std::uint8_t>(std::clamp(number(0), 0.0, 255.0));
+    } else if (command == "cactor")
+    {
+        sprite->texture = static_cast<std::int16_t>(std::clamp(
+            number(0), 0.0, static_cast<double>(INT16_MAX)));
+    } else if (command == "sizeat")
+    {
+        sprite->xRepeat = static_cast<std::uint8_t>(std::clamp(number(0), 0.0, 255.0));
+        sprite->yRepeat = static_cast<std::uint8_t>(std::clamp(number(1), 0.0, 255.0));
+        setDataNumber("target_xrepeat", sprite->xRepeat);
+        setDataNumber("target_yrepeat", sprite->yRepeat);
+    } else if (command == "sizeto")
+    {
+        setDataNumber("target_xrepeat", std::clamp(number(0), 0.0, 255.0));
+        setDataNumber("target_yrepeat", std::clamp(number(1), 0.0, 255.0));
+    } else if (command == "count")
+    {
+        setDataNumber("count", number(0));
+        SetLuaNumber(state, context, "count", number(0));
+    } else if (command == "resetcount")
+    {
+        setDataNumber("count", 0.0);
+        SetLuaNumber(state, context, "count", 0.0);
+    } else if (command == "resetactioncount")
+    {
+        setDataNumber("action_count", 0.0);
+        setDataNumber("action_time", 0.0);
+    } else if (command == "fall")
+    {
+        sprite->zVelocity = static_cast<std::int16_t>(std::clamp(
+            number(0, 128.0), -32768.0, 32767.0));
+    } else if (command == "operate")
+    {
+        if (interactions_)
+            interactions_->ActivateByTag(sprite->lotag, sprite->hitag);
+    } else if (command == "pkick" || command == "wackplayer")
+    {
+        if (player_) player_->Damage(static_cast<std::int32_t>(number(0, 10.0)));
+    } else if (command == "resetplayer")
+    {
+        if (player_) player_->Respawn();
+    } else if (command == "quote" || command == "debug" || command == "tip" ||
+               command == "mikesnd" || command == "endofgame")
+    {
+        std::string message = string(0);
+        if (command == "quote")
+        {
+            const int originalTop = lua_gettop(state);
+            lua_getglobal(state, "CON");
+            lua_getfield(state, -1, "text");
+            lua_getfield(state, -1, "definequote");
+            lua_pushinteger(state, static_cast<lua_Integer>(number(0)));
+            lua_gettable(state, -2);
+            if (lua_isstring(state, -1)) message = LuaText(state, -1);
+            lua_settop(state, originalTop);
+        }
+        if (!message.empty()) SetMessage(message);
+    } else if (command == "addkills")
+    {
+        if (player_) player_->GetMutableState().AddScore(
+            static_cast<std::int32_t>(std::max(0.0, number(0))) * 100);
+    } else if (command == "respawnhitag")
+    {
+        const std::int16_t wantedHitag = static_cast<std::int16_t>(number(0));
+        for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
+        {
+            BuildSprite *candidate = imports_->sprites->Get(index);
+            if (candidate && candidate->hitag == wantedHitag && candidate->sector < 0)
+                imports_->sprites->SetSector(index, static_cast<std::int16_t>(sprite->sector));
+        }
+    } else if (command == "sleeptime")
+    {
+        setDataNumber("sleep_time", std::max(0.0, number(0)) / 26.0);
+    } else if (command == "palfrom")
+    {
+        sprite->palette = static_cast<std::uint8_t>(std::clamp(number(0), 0.0, 255.0));
+        sprite->shade = static_cast<std::int8_t>(std::clamp(number(1), -128.0, 127.0));
+    } else if (command == "break" || command == "killit" || command == "nullop")
+    {
+        if (command == "killit")
+        {
+            if (actors_) actors_->Kill(spriteIndex);
+            else imports_->sprites->Destroy(spriteIndex);
+        }
+    } else
+    {
+        ++unsupportedCommandCount_;
+        std::cerr << "Duke3D Pluto: CON command '" << command
+                  << "' is not implemented by the current game bridge\n";
+    }
+
+    return 0;
+}
+
+
+
+std::int64_t Duke3DPlutoRuntime::GetPlayerDistance(
+    const BuildSprite &sprite) const noexcept
+{
+    if (!imports_ || !imports_->world)
+        return std::numeric_limits<std::int64_t>::max();
+
+    const BuildVector3 playerPosition = player_
+        ? player_->GetPreviousPosition() : imports_->world->camera.position;
+    const auto toBuildInteger = [](double value)
+    {
+        return static_cast<std::int64_t>(value);
+    };
+    const auto absolute = [](std::int64_t value)
+    {
+        return value < 0 ? -value : value;
+    };
+
+    // findplayer() measures the previous player position against the actor's
+    // base, including the original 28-unit height adjustment.
+    const std::int64_t distanceX = absolute(
+        toBuildInteger(playerPosition.x) - toBuildInteger(sprite.position.x));
+    const std::int64_t distanceY = absolute(
+        toBuildInteger(playerPosition.y) - toBuildInteger(sprite.position.y));
+    const std::int64_t distanceZ = absolute(
+        toBuildInteger(playerPosition.z) - toBuildInteger(sprite.position.z) + 28 * 256);
+    return distanceX + distanceY + (distanceZ >> 4);
+}
+
+bool Duke3DPlutoRuntime::CanShootTarget(
+    const BuildSprite &sprite, std::size_t spriteIndex) const noexcept
+{
+    if (!imports_ || !imports_->world || !imports_->geometry)
+        return false;
+
+    const BuildWorld &world = *imports_->world;
+    const std::int64_t playerDistance = GetPlayerDistance(sprite);
+    if (playerDistance <= 1024)
+        return true;
+
+    // This is the integer approximation used by the original FindDistance2D.
+    const auto findDistance2D = [&toBuildInteger, &absolute](
+        const BuildVector3 &from, const BuildVector3 &to)
+    {
+        std::int64_t x = absolute(toBuildInteger(to.x) - toBuildInteger(from.x));
+        std::int64_t y = absolute(toBuildInteger(to.y) - toBuildInteger(from.y));
+        if (x < y)
+            std::swap(x, y);
+
+        const std::int64_t combinedY = y + (y >> 1);
+        return x - (x >> 5) - (x >> 7) +
+            (combinedY >> 2) + (combinedY >> 6);
+    };
+
+    const bool badGuy = actors_ && actors_->IsBadGuy(spriteIndex);
+    const bool largeEnemy = badGuy && sprite.xRepeat > 56;
+    const double minimumDistance = largeEnemy ? 3084.0 : 768.0;
+    const std::int32_t angleOffset = largeEnemy ? 48 : 16;
+    constexpr double FullTurn = 6.28318530717958647692;
+    constexpr double MaximumRayDistance = static_cast<double>(1u << 30u);
+    constexpr std::int64_t DukeHitScanGoal = (1LL << 29) - 1;
+    constexpr std::uint32_t DukeHitscanClipMask = 0x00010001u;
+
+    struct ShotResult
+    {
+        double distance = 0.0;
+        bool hitSameTile = false;
+        bool hitOneSidedWall = false;
+    };
+
+    const auto shootAtAngle = [this, &world, &sprite, &findDistance2D, badGuy,
+        FullTurn, MaximumRayDistance, DukeHitScanGoal, DukeHitscanClipMask](std::int32_t offset)
+    {
+        const std::int32_t angle = (static_cast<std::int32_t>(sprite.angle) + offset) & 2047;
+        const double radians = static_cast<double>(angle) * FullTurn / 2048.0;
+        BuildVector3 origin = sprite.position;
+        if (badGuy)
+            origin.z -= 42.0 * 256.0;
+
+        const BuildVector3 direction{ std::cos(radians), std::sin(radians), 0.0 };
+        const BuildRayHit hit = imports_->geometry->HitScan(
+            origin, sprite.sector, direction, MaximumRayDistance, true,
+            DukeHitscanClipMask);
+
+        if (!hit.hit)
+        {
+            const BuildVector3 hitGoal{
+                static_cast<double>(DukeHitScanGoal),
+                static_cast<double>(DukeHitScanGoal),
+                origin.z
+            };
+            return ShotResult{
+                static_cast<double>(findDistance2D(origin, hitGoal)), false, false
+            };
+        }
+
+        bool hitSameTile = false;
+        if (hit.type == BuildRayHit::Type::Sprite && hit.sprite >= 0 &&
+            static_cast<std::size_t>(hit.sprite) < world.sprites.size())
+        {
+            hitSameTile = world.sprites[static_cast<std::size_t>(hit.sprite)].texture ==
+                sprite.texture;
+        }
+
+        bool hitOneSidedWall = false;
+        if (badGuy && hit.type == BuildRayHit::Type::Wall && hit.wall >= 0 &&
+            static_cast<std::size_t>(hit.wall) < world.walls.size())
+        {
+            hitOneSidedWall =
+                (world.walls[static_cast<std::size_t>(hit.wall)].flags & 16u) != 0;
+        }
+
+        const std::int64_t hitDistance = findDistance2D(origin, hit.position);
+
+        // The original helper returns 1<<30 for an enemy that hits a one-sided
+        // wall. The CON condition treats that as a distant hit on the angled
+        // retries, but only the first ray has the explicit success shortcut.
+        const double returnedDistance = hitOneSidedWall
+            ? static_cast<double>(1u << 30u) : hitDistance;
+        return ShotResult{ returnedDistance, hitSameTile, hitOneSidedWall };
+    };
+
+    const auto passes = [](const ShotResult &shot, double requiredDistance)
+    {
+        return shot.distance > requiredDistance && !shot.hitSameTile;
+    };
+
+    const ShotResult forward = shootAtAngle(0);
+    if (forward.hitOneSidedWall)
+        return true;
+    if (!passes(forward, minimumDistance))
+        return false;
+
+    const ShotResult angledRight = shootAtAngle(angleOffset);
+    if (!passes(angledRight, minimumDistance))
+        return false;
+
+    const ShotResult angledLeft = shootAtAngle(-angleOffset);
+    return passes(angledLeft, 768.0);
+}
+
+bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
+{
+    if (!imports_ || !imports_->world || !imports_->geometry)
+        return false;
+    const int context = lua_absindex(state, 1);
+    const std::string condition = LuaText(state, 2);
+    const int arguments = lua_absindex(state, 3);
+    const std::size_t spriteIndex = static_cast<std::size_t>(
+        std::max(0.0, LuaFieldNumber(state, context, "index")));
+    const BuildSprite *sprite = imports_->sprites
+        ? imports_->sprites->Get(spriteIndex) : nullptr;
+    if (!sprite) return false;
+
+    const auto argument = [state, arguments](std::size_t index, double fallback = 0.0)
+    {
+        return LuaArrayNumber(state, arguments, index, fallback);
+    };
+    const BuildCamera &camera = imports_->world->camera;
+    const std::int64_t playerDistance = GetPlayerDistance(*sprite);
+    const bool canSee = imports_->geometry->CanSee(
+        sprite->position, sprite->sector, camera.position, camera.sector);
+
+    const std::string action = LuaFieldText(state, context, "action");
+    const std::string move = LuaFieldText(state, context, "move");
+    const std::string ai = LuaFieldText(state, context, "ai");
+    const double spawnedByTile = LuaFieldNumber(state, context, "spawned_by_tile", -1.0);
+    const std::int32_t health = actors_ ? actors_->GetHealth(spriteIndex) : sprite->extra;
+    const std::int32_t playerHealth = player_ ? player_->GetState().GetHealth() : 0;
+    const BuildSector *sector = sprite->sector >= 0 &&
+        static_cast<std::size_t>(sprite->sector) < imports_->world->sectors.size()
+        ? &imports_->world->sectors[static_cast<std::size_t>(sprite->sector)] : nullptr;
+    const BuildVerticalRange zRange = imports_->geometry->GetZRange(
+        sprite->position, sprite->sector, 0.0, 0xffffffffu);
+    const double floorDistance = zRange.floorZ - sprite->position.z;
+    const double ceilingDistance = sprite->position.z - zRange.ceilingZ;
+
+    if (condition == "ifrnd")
+    {
+        const double chance = argument(0);
+        if (!std::isfinite(chance) || chance < 0.0) return false;
+        if (chance >= 255.0) return true;
+
+        const std::uint32_t threshold = 255u -
+            static_cast<std::uint32_t>(chance);
+        const std::uint32_t randomValue =
+            std::uniform_int_distribution<std::uint32_t>(0, 255)(random_);
+        return randomValue >= threshold;
+    }
+    if (condition == "ifcansee" || condition == "ifcanseetarget")
+        return canSee;
+    if (condition == "ifcanshoottarget")
+        return CanShootTarget(*sprite, spriteIndex);
+    if (condition == "ifhitweapon")
+        return LuaFieldNumber(state, context, "damaged") != 0.0;
+    if (condition == "ifpdistl") return playerDistance < argument(0);
+    if (condition == "ifpdistg") return playerDistance > argument(0);
+    if (condition == "ifai") return ai == LuaArrayText(state, arguments, 0);
+    if (condition == "ifaction") return action == LuaArrayText(state, arguments, 0);
+    if (condition == "ifmove") return move == LuaArrayText(state, arguments, 0);
+    if (condition == "ifactioncount")
+        return LuaFieldNumber(state, context, "action_count") >= argument(0);
+    if (condition == "ifwasweapon")
+        return player_ && static_cast<std::int32_t>(
+            player_->GetState().GetCurrentWeapon()) == static_cast<std::int32_t>(argument(0));
+    if (condition == "if")
+        return argument(0) != 0.0;
+    if (condition == "ifcount")
+        return LuaFieldNumber(state, context, "count") >= argument(0);
+    if (condition == "ifactor")
+        return sprite->texture == static_cast<std::int32_t>(argument(0));
+    if (condition == "ifstrength") return health <= argument(0);
+    if (condition == "ifspawnedby")
+        return spawnedByTile == argument(0);
+    if (condition == "ifgapzl")
+        return (zRange.floorZ - zRange.ceilingZ) / 256.0 < argument(0);
+    if (condition == "iffloordistl")
+        return floorDistance <= argument(0) * 256.0;
+    if (condition == "ifceilingdistl")
+        return ceilingDistance <= argument(0) * 256.0;
+    if (condition == "ifoutside")
+        return sector && (sector->ceilingFlags & 1u) != 0;
+    if (condition == "ifmultiplayer") return false; // This module currently runs single-player only.
+    if (condition == "ifbulletnear")
+        return actors_ && actors_->HasProjectileWithinRadius(sprite->position, 256.0);
+    if (condition == "ifrespawn")
+        return LuaFieldNumber(state, context, "respawning") != 0.0;
+    if (condition == "ifnosounds")
+        return !sounds_ || !sounds_->HasActiveVoiceForOwner(static_cast<std::int32_t>(spriteIndex));
+    if (condition == "ifawayfromwall")
+    {
+        const BuildVector2 corners[] = {
+            { sprite->position.x + 108.0, sprite->position.y + 108.0 },
+            { sprite->position.x - 108.0, sprite->position.y - 108.0 },
+            { sprite->position.x + 108.0, sprite->position.y - 108.0 },
+            { sprite->position.x - 108.0, sprite->position.y + 108.0 }
+        };
+        return std::all_of(std::begin(corners), std::end(corners),
+            [this, sprite](const BuildVector2 &point)
+            {
+                return imports_->geometry->FindSector(point, sprite->sector) ==
+                    sprite->sector;
+            });
+    }
+    if (condition == "ifinspace")
+        return sector && (sector->ceilingFlags & 1u) != 0;
+    if (condition == "ifinouterspace")
+        return sector && (sector->floorFlags & 1u) != 0;
+    if (condition == "ifonwater")
+        return sector && sector->lotag == 1;
+    if (condition == "ifinwater")
+        return sector && sector->lotag == 2;
+    if (condition == "ifnotmoving")
+        return sprite->xVelocity == 0 && sprite->yVelocity == 0 &&
+            sprite->zVelocity == 0;
+    if (condition == "ifspritepal") return sprite->palette == argument(0);
+    if (condition == "ifphealthl") return playerHealth < argument(0);
+    if (condition == "ifdead") return health <= 0;
+    if (condition == "ifsquished")
+        return LuaFieldNumber(state, context, "squished") != 0.0;
+    if (condition == "ifhitspace")
+        return (player_ && player_->IsJumpHeld()) ||
+            LuaFieldNumber(state, context, "hitspace") != 0.0;
+    if (condition == "ifactornotstayput")
+        return sprite->hitag == 0 || sprite->hitag != sprite->lotag;
+    if (condition == "ifpinventory")
+    {
+        if (!player_) return false;
+        const std::int32_t item = static_cast<std::int32_t>(argument(0));
+        const std::int32_t expected = static_cast<std::int32_t>(argument(1));
+        const auto &playerState = player_->GetState();
+        switch (item)
+        {
+        case 0:
+            return static_cast<std::int32_t>(playerState.GetSteroidsRemaining() * 26.0) != expected;
+        case 1:
+            return playerState.GetArmor() != Duke3DPlayerState::MaximumArmor;
+        case 2:
+            return static_cast<std::int32_t>(playerState.GetScubaRemaining() * 26.0) != expected;
+        case 3:
+            return expected != 0; // HoloDuke inventory is not represented in the player model.
+        case 4:
+            return static_cast<std::int32_t>(playerState.GetJetpackRemaining() * 26.0) != expected;
+        case 6:
+            if (sprite->palette == 0) return playerState.HasKeycard(Duke3DKeycard::Red);
+            if (sprite->palette == 21) return playerState.HasKeycard(Duke3DKeycard::Blue);
+            if (sprite->palette == 23) return playerState.HasKeycard(Duke3DKeycard::Yellow);
+            return false;
+        case 7:
+            return static_cast<std::int32_t>(playerState.GetNightVisionRemaining() * 26.0) != expected;
+        case 9:
+            return playerState.GetInventoryCount(Duke3DInventoryItem::Medkit) != expected;
+        case 10:
+            return static_cast<std::int32_t>(playerState.GetBootsRemaining() * 26.0) != expected;
+        default:
+            return false;
+        }
+    }
+    if (condition == "ifgotweaponce")
+        return false; // The original only uses this in cooperative multiplayer, which is not supported yet.
+    if (condition == "ifangdiffl")
+    {
+        std::int32_t difference = (camera.angle - sprite->angle) & 2047;
+        if (difference > 1023) difference -= 2048;
+        return std::abs(difference) < argument(0);
+    }
+    if (condition == "ifp")
+    {
+        const std::uint32_t mask = static_cast<std::uint32_t>(
+            std::max(0.0, LuaNumber(state, 3)));
+        if (!player_ || mask == 0) return false;
+
+        const double actorXVelocity = sprite->xVelocity;
+        const double steroidTics = player_->GetState().GetSteroidsRemaining() * 26.0;
+        const std::int32_t angleToActor = imports_->geometry->GetAngle(
+            static_cast<std::int32_t>(sprite->position.x - camera.position.x),
+            static_cast<std::int32_t>(sprite->position.y - camera.position.y));
+        std::int32_t facingDifference = (angleToActor - camera.angle) & 2047;
+        if (facingDifference > 1023) facingDifference -= 2048;
+
+        bool matched = false;
+        if ((mask & 1u) && actorXVelocity >= 0.0 && actorXVelocity < 8.0) matched = true;
+        if ((mask & 2u) && actorXVelocity >= 8.0 && !player_->IsRunning()) matched = true;
+        if ((mask & 4u) && actorXVelocity >= 8.0 && player_->IsRunning()) matched = true;
+        if ((mask & 8u) && player_->IsGrounded() && player_->IsJumpHeld()) matched = true;
+        if ((mask & 16u) && player_->GetJumpingCounter() == 0 &&
+            !player_->IsGrounded() && player_->GetVerticalVelocity() > 2048) matched = true;
+        if ((mask & 32u) && player_->GetJumpingCounter() > 348) matched = true;
+        if ((mask & 64u) && camera.position.z < sprite->position.z - (48.0 * 256.0)) matched = true;
+        if ((mask & 128u) && actorXVelocity <= -8.0 && !player_->IsRunning()) matched = true;
+        if ((mask & 256u) && actorXVelocity <= -8.0 && player_->IsRunning()) matched = true;
+        if ((mask & 512u) && player_->IsKicking()) matched = true;
+        if ((mask & 1024u) && player_->GetPlayerSpriteXRepeat() < 32) matched = true;
+        if ((mask & 2048u) && player_->GetState().GetJetpackRemaining() > 0.0) matched = true;
+        if ((mask & 4096u) && steroidTics > 0.0 && steroidTics < 400.0) matched = true;
+        if ((mask & 8192u) && player_->IsGrounded()) matched = true;
+        if ((mask & 16384u) && player_->GetPlayerSpriteXRepeat() > 32 &&
+            player_->GetState().GetHealth() > 0) matched = true;
+        if ((mask & 32768u) && player_->GetState().GetHealth() <= 0) matched = true;
+        if ((mask & 65536u) && std::abs(facingDifference) < 128) matched = true;
+        return matched;
+    }
+
+    return false;
+}
+
+void Duke3DPlutoRuntime::TriggerMapStart()
+{
+    CallEvent("map_start", 0);
+}
+
+bool Duke3DPlutoRuntime::TriggerUse(std::int16_t lotag, std::int16_t hitag)
+{
+    if (!state_) return false;
+    lua_pushinteger(state_, lotag);
+    lua_pushinteger(state_, hitag);
+    bool handled = false;
+    CallEvent("use", 2, &handled);
+    return handled;
+}
+
+void Duke3DPlutoRuntime::TriggerActorKilled()
+{
+    CallEvent("actor_killed", 0);
+}
+
+void Duke3DPlutoRuntime::TriggerPickupCollected()
+{
+    CallEvent("pickup_collected", 0);
+}
+
+void Duke3DPlutoRuntime::UnbindGameplaySystems() noexcept
+{
+    actors_ = nullptr;
+    weapons_ = nullptr;
+    sounds_ = nullptr;
+}
+
+void Duke3DPlutoRuntime::ResetMapActors() noexcept
+{
+    if (!state_) return;
+    lua_getglobal(state_, "CON");
+    if (lua_istable(state_, -1))
+    {
+        lua_newtable(state_);
+        lua_setfield(state_, -2, "actor_state");
+    }
+    lua_pop(state_, 1);
+}
+
+bool Duke3DPlutoRuntime::BindGameplaySystems(
+    Duke3DActorSystem &actors, Duke3DWeaponSystem *weapons,
+    Duke3DSoundBank *sounds, std::string *error)
+{
+    if (!state_ || !imports_ || !imports_->world || !imports_->sprites)
+    {
+        if (error) *error = "Pluto runtime and game services must be initialized before binding actors";
+        return false;
+    }
+
+    actors_ = &actors;
+    weapons_ = weapons;
+    sounds_ = sounds;
+    ResetMapActors();
+
+    lua_getglobal(state_, "CON");
+    lua_getfield(state_, -1, "actors");
+    if (lua_istable(state_, -1))
+    {
+        const int actorTable = lua_absindex(state_, -1);
+        lua_pushnil(state_);
+        while (lua_next(state_, actorTable) != 0)
+        {
+            const lua_Integer tile = lua_tointeger(state_, -2);
+            if (lua_istable(state_, -1) &&
+                tile >= 0 && tile <= std::numeric_limits<std::int16_t>::max())
+            {
+                lua_getfield(state_, -1, "strength");
+                lua_Integer strength = lua_isinteger(state_, -1)
+                    ? lua_tointeger(state_, -1) : 1;
+                lua_pop(state_, 1);
+
+                Duke3DActorDefinition definition;
+                definition.tile = static_cast<std::int32_t>(tile);
+                definition.health = static_cast<std::int32_t>(
+                    std::clamp<lua_Integer>(strength > 0 ? strength : 1, 1, 32767));
+                definition.moveSpeed = 0.0;
+                definition.attackRange = 96.0;
+                definition.detectionRange = 4096.0;
+                definition.collisionRadius = 96.0;
+                definition.scriptControlled = true;
+                definition.badGuy =
+                    LuaFieldNumber(state_, -1, "actor_type") != 0.0;
+                if (!actors.RegisterDefinition(definition))
+                {
+                    lua_settop(state_, 0);
+                    if (error) *error = "a CON actor could not be registered with the Duke3D actor system";
+                    return false;
+                }
+            }
+            lua_pop(state_, 1);
+        }
+    }
+    lua_pop(state_, 2);
+
+    actors.BuildActorsFromMap();
+    if (error) error->clear();
+    return true;
+}
+
+void Duke3DPlutoRuntime::FixedUpdate(double deltaSeconds)
+{
+    if (!state_ || !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0) return;
+    ExecuteActorScripts(deltaSeconds);
+    lua_pushnumber(state_, deltaSeconds);
+    CallEvent("tick", 1);
+}
+
+const std::string &Duke3DPlutoRuntime::GetMessage() const noexcept
+{
+    return message_;
+}
+
+void Duke3DPlutoRuntime::SetMessage(std::string message)
+{
+    if (message.size() > MaximumMessageLength)
+        message.resize(MaximumMessageLength);
+    message_ = std::move(message);
+    ++messageSerial_;
+}
+
+const std::map<std::string, std::int32_t> &
+Duke3DPlutoRuntime::GetVariables() const noexcept
+{
+    RefreshVariables();
+    return variables_;
+}
+
+void Duke3DPlutoRuntime::RefreshVariables() const
+{
+    if (!state_) return;
+    variables_.clear();
+
+    lua_getglobal(state_, "CON");
+    lua_getfield(state_, -1, "variables");
+    if (lua_istable(state_, -1))
+    {
+        lua_pushnil(state_);
+        while (lua_next(state_, -2) != 0)
+        {
+            const char *nameValue = lua_tostring(state_, -2);
+            if (nameValue && lua_isinteger(state_, -1))
+            {
+                const std::string name(nameValue);
+                const lua_Integer value = lua_tointeger(state_, -1);
+                if (IsVariableName(name) &&
+                    value >= std::numeric_limits<std::int32_t>::min() &&
+                    value <= std::numeric_limits<std::int32_t>::max() &&
+                    variables_.size() < MaximumVariables)
+                    variables_[name] = static_cast<std::int32_t>(value);
+            }
+            lua_pop(state_, 1);
+        }
+    }
+    lua_pop(state_, 2);
+}
+
+bool Duke3DPlutoRuntime::RestoreVariables(
+    const std::map<std::string, std::int32_t> &variables)
+{
+    if (variables.size() > MaximumVariables) return false;
+    for (const auto &entry : variables)
+        if (!IsVariableName(entry.first)) return false;
+
+    variables_ = variables;
+    if (!state_) return true;
+
+    lua_getglobal(state_, "CON");
+    if (!lua_istable(state_, -1))
+    {
+        lua_pop(state_, 1);
+        return false;
+    }
+    lua_newtable(state_);
+    for (const auto &entry : variables)
+    {
+        lua_pushinteger(state_, entry.second);
+        lua_setfield(state_, -2, entry.first.c_str());
+    }
+    lua_setfield(state_, -2, "variables");
+    lua_pop(state_, 1);
+    return true;
+}
+
+bool Duke3DPlutoRuntime::GetConFileText(const std::string &fileName,
+                                             std::string &source) const
+{
+    source.clear();
+    if (!state_ || fileName.empty()) return false;
+
+    std::string wanted = fileName;
+    std::transform(wanted.begin(), wanted.end(), wanted.begin(),
+        [](unsigned char character)
+        {
+            return static_cast<char>(std::toupper(character));
+        });
+
+    lua_getglobal(state_, "CON");
+    lua_getfield(state_, -1, "files");
+    if (!lua_istable(state_, -1))
+    {
+        lua_pop(state_, 2);
+        return false;
+    }
+
+    const std::size_t fileCount = lua_rawlen(state_, -1);
+    bool foundFile = false;
+    for (std::size_t fileIndex = 1; fileIndex <= fileCount; ++fileIndex)
+    {
+        lua_geti(state_, -1, static_cast<lua_Integer>(fileIndex));
+        lua_getfield(state_, -1, "name");
+        const char *nameValue = lua_tostring(state_, -1);
+        std::string actualName = nameValue ? nameValue : "";
+        std::transform(actualName.begin(), actualName.end(), actualName.begin(),
+            [](unsigned char character)
+            {
+                return static_cast<char>(std::toupper(character));
+            });
+        lua_pop(state_, 1);
+
+        if (actualName != wanted)
+        {
+            lua_pop(state_, 1);
+            continue;
+        }
+
+        lua_getfield(state_, -1, "lines");
+        if (!lua_istable(state_, -1))
+        {
+            lua_pop(state_, 2);
+            break;
+        }
+
+        const std::size_t lineCount = lua_rawlen(state_, -1);
+        for (std::size_t lineIndex = 1; lineIndex <= lineCount; ++lineIndex)
+        {
+            lua_geti(state_, -1, static_cast<lua_Integer>(lineIndex));
+            lua_getfield(state_, -1, "tokens");
+            if (lua_istable(state_, -1))
+            {
+                const std::size_t tokenCount = lua_rawlen(state_, -1);
+                for (std::size_t tokenIndex = 1; tokenIndex <= tokenCount; ++tokenIndex)
+                {
+                    lua_geti(state_, -1, static_cast<lua_Integer>(tokenIndex));
+                    std::size_t length = 0;
+                    const char *token = lua_tolstring(state_, -1, &length);
+                    if (token)
+                    {
+                        if (tokenIndex > 1) source.push_back(' ');
+                        source.append(token, length);
+                    }
+                    lua_pop(state_, 1);
+                }
+                source.push_back('\n');
+            }
+            lua_pop(state_, 2);
+        }
+        lua_pop(state_, 2);
+        foundFile = true;
+        break;
+    }
+
+    lua_pop(state_, 2);
+    return foundFile;
+}
+
+int Duke3DPlutoRuntime::LuaMessage(lua_State *state)
+{
+    auto *runtime = static_cast<Duke3DPlutoRuntime *>(
+        lua_touserdata(state, lua_upvalueindex(1)));
+    if (!runtime) return 0;
+    const char *message = lua_tostring(state, 1);
+    runtime->SetMessage(message ? message : "");
+    return 0;
+}
+
+int Duke3DPlutoRuntime::LuaActivate(lua_State *state)
+{
+    auto *runtime = static_cast<Duke3DPlutoRuntime *>(
+        lua_touserdata(state, lua_upvalueindex(1)));
+    if (!runtime || !runtime->interactions_ ||
+        !lua_isinteger(state, 1) || !lua_isinteger(state, 2))
+    {
+        lua_pushboolean(state, false);
+        return 1;
+    }
+
+    const lua_Integer lotag = lua_tointeger(state, 1);
+    const lua_Integer hitag = lua_tointeger(state, 2);
+    if (lotag < INT16_MIN || lotag > INT16_MAX ||
+        hitag < INT16_MIN || hitag > INT16_MAX)
+    {
+        lua_pushboolean(state, false);
+        return 1;
+    }
+
+    lua_pushboolean(state, runtime->interactions_->ActivateByTag(
+        static_cast<std::int16_t>(lotag), static_cast<std::int16_t>(hitag)));
+    return 1;
+}

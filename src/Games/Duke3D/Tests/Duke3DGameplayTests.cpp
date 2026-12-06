@@ -13,7 +13,8 @@
 #include "../Gameplay/Duke3DSettings.h"
 #include "../Gameplay/Duke3DParentalLockSystem.h"
 #include "../Gameplay/Duke3DMenuSystem.h"
-#include "../Gameplay/Duke3DScriptRuntime.h"
+#include "../Gameplay/Duke3DConCompiler.h"
+#include "../Gameplay/Duke3DPlutoRuntime.h"
 #include "../Gameplay/Duke3DSaveSystem.h"
 #include "../Gameplay/Duke3DSaveSlots.h"
 #include "../Gameplay/Duke3DSpawnRules.h"
@@ -24,6 +25,7 @@
 #include <Core/BuildEngine.h>
 #include <Core/BuildGameInterfaces.h>
 #include <Core/BuildWorld.h>
+#include <Geometry/BuildSpriteSystem.h>
 
 #include <cstdlib>
 #include <cmath>
@@ -1585,113 +1587,391 @@ static void TestTaggedWorldInteraction()
 }
 
 
-static void TestScriptRuntime()
+static void TestPlutoRuntime()
 {
     BuildEngine engine;
     Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
-    Require(engine.Initialize(), "engine initializes for script test");
+    Require(engine.Initialize(), "engine initializes for Pluto runtime test");
 
     BuildWorld &world = engine.GetWorld();
     BuildTestRoom(world);
-    world.walls[1].lotag = 5;
-    world.walls[1].hitag = 2;
+    world.camera.position.z = -7000.0;
     BuildGameImports imports = MakeGameImports(engine.GetImports());
+    BuildFileSystem *fileSystem = imports.fileSystem;
+    Require(fileSystem != nullptr, "CON import receives the engine file system");
+
+    struct FileBackup
+    {
+        const char *path = nullptr;
+        std::vector<std::uint8_t> data;
+        bool existed = false;
+    };
+    std::array<FileBackup, 7> backups = {{
+        { "GAME.CON", {}, false },
+        { "DEFS.CON", {}, false },
+        { "USER.CON", {}, false },
+        { "Scripts/CON/manifest.pluto", {}, false },
+        { "Scripts/CON/GAME.pluto", {}, false },
+        { "Scripts/CON/defs.pluto", {}, false },
+        { "Scripts/CON/user.pluto", {}, false }
+    }};
+    for (FileBackup &backup : backups)
+    {
+        backup.existed = fileSystem->ReadFile(backup.path, backup.data);
+        fileSystem->DeleteFile(backup.path);
+    }
+
+    const auto toBytes = [](const std::string &source)
+    {
+        return std::vector<std::uint8_t>(source.begin(), source.end());
+    };
+    Require(fileSystem->WriteFile("GAME.CON",
+                toBytes("include defs.con\n"
+                        "include user.con\n"
+                        "state TEST_STATE\n"
+                        "    ifdead\n"
+                        "        killit\n"
+                        "    else\n"
+                        "        ifstrength 50\n"
+                        "            ifp 64\n"
+                        "                ifp 1024\n"
+                        "                    strength 10\n"
+                        "                else\n"
+                        "                    ifgapzl 65\n"
+                        "                        iffloordistl 10\n"
+                        "                            ifceilingdistl 60\n"
+                        "                                ifpinventory 1 0\n"
+                        "                                    ifgotweaponce 1\n"
+                        "                                        strength 18\n"
+                        "                                    else\n"
+                        "                                        strength 17\n"
+                        "                                else\n"
+                        "                                    strength 10\n"
+                        "                            else\n"
+                        "                                strength 10\n"
+                        "                        else\n"
+                        "                            strength 10\n"
+                        "                    else\n"
+                        "                        strength 10\n"
+                        "            else\n"
+                        "                strength 10\n"
+                        "            else\n"
+                        "                strength 10\n"
+                        "        else\n"
+                        "            strength 10\n"
+                        "ends\n"
+                        "state TEST_SHOOT\n"
+                        "    ifcanshoottarget\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_PLAYERDIST_LT\n"
+                        "    ifpdistl 1024\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_PLAYERDIST_GT\n"
+                        "    ifpdistg 1024\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "action TEST_ACTION 0 4 1 0 0\n"
+                        "move TEST_MOVE 100 0\n"
+                        "ai TEST_AI TEST_ACTION TEST_MOVE\n"
+                        "actor 100 50 TEST_ACTION TEST_MOVE face_player\n"
+                        "    ai TEST_AI\n"
+                        "    state TEST_STATE\n"
+                        "enda\n"
+                        "useractor 1 101 50\n"
+                        "    state TEST_SHOOT\n"
+                        "enda\n"
+                        "actor 102 50\n"
+                        "    state TEST_SHOOT\n"
+                        "enda\n"
+                        "actor 103 50\n"
+                        "    state TEST_PLAYERDIST_LT\n"
+                        "enda\n"
+                        "actor 104 50\n"
+                        "    state TEST_PLAYERDIST_GT\n"
+                        "enda\n")),
+            "test GAME.CON is written");
+    Require(fileSystem->WriteFile("DEFS.CON",
+                toBytes("define TEST_TILE 100\ndefine TEST_HEALTH 25\n")),
+            "test DEFS.CON is written");
+    Require(fileSystem->WriteFile("USER.CON",
+                toBytes("definequote 0 TEST QUOTE\ndefinesound TEST_SOUND TEST.VOC 0 0 3 0 0\n")),
+            "test USER.CON is written");
 
     Duke3DPlayerController player;
-    Require(player.Initialize(imports), "player initializes for script test");
-    player.Damage(25);
-
+    Require(player.Initialize(imports), "player initializes for Pluto runtime test");
+    Require(player.GetPlayerSpriteXRepeat() == 64 && !player.IsCrouching(),
+            "the player starts at normal sprite size until crouch input is pressed");
     Duke3DWorldInteraction interactions;
-    Require(interactions.Initialize(imports), "interactions initialize for script test");
-    Require(interactions.RegisterRule(5, 2, true, -4096.0, 2000.0),
-            "script test interaction rule is accepted");
+    Require(interactions.Initialize(imports), "interactions initialize for Pluto runtime test");
 
-    const std::string source =
-        "event map_start\n"
-        "    message \"Welcome to the test map\"\n"
-        "    give health 10\n"
-        "    give armor 20\n"
-        "    give ammo bullets 12\n"
-        "    give weapon shotgun\n"
-        "    give inventory medkit 2\n"
-        "    give inventory jetpack 1\n"
-        "    set door_state 0\n"
-        "end\n"
-        "event use 5 2\n"
-        "    if_eq door_state 0\n"
-        "        message \"Opening door\"\n"
-        "        activate 5 2\n"
-        "        set door_state 1\n"
-        "    else\n"
-        "        message \"Closing door\"\n"
-        "        activate 5 2\n"
-        "        set door_state 0\n"
-        "    endif\n"
-        "end\n"
-        "event actor_killed\n"
-        "    add kills 1\n"
-        "end\n"
-        "event pickup_collected\n"
-        "    add pickups 1\n"
-        "end\n"
-        "event tick 1.0\n"
-        "    add ticks 1\n"
-        "end\n";
-
-    Duke3DScriptRuntime scripts;
+    Duke3DPlutoRuntime runtime;
     std::string error;
-    Require(scripts.LoadFromText(imports, player, interactions, source, &error),
-            "script source parses: " );
-    scripts.TriggerMapStart();
-    Require(player.GetState().GetHealth() == 85, "map_start grants health");
-    Require(player.GetState().GetArmor() == 20, "map_start grants armor");
-    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 60,
-            "map_start grants ammunition");
-    Require(player.GetState().OwnsWeapon(Duke3DWeapon::Shotgun),
-            "map_start unlocks a weapon");
-    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 2,
-            "map_start grants medkits");
-    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Jetpack) == 1,
-            "map_start grants a jetpack");
-    Require(scripts.GetMessage() == "Welcome to the test map",
-            "script message is kept for the HUD");
+    Require(runtime.Initialize(imports, player, interactions, &error),
+            "CON files convert to valid Pluto modules and load");
+    std::vector<std::uint8_t> originalSource;
+    Require(!fileSystem->ReadFile("GAME.CON", originalSource),
+            "loose GAME.CON is removed after successful conversion");
+    Require(!fileSystem->ReadFile("DEFS.CON", originalSource),
+            "loose DEFS.CON is removed after successful conversion");
+    Require(!fileSystem->ReadFile("USER.CON", originalSource),
+            "loose USER.CON is removed after successful conversion");
 
-    Require(scripts.TriggerUse(5, 2), "matching use event runs");
-    Require(scripts.GetVariables().at("door_state") == 1,
-            "if_eq takes the matching branch");
-    Require(interactions.HasActiveMotion(), "script can activate a tagged world interaction");
-    Require(scripts.GetMessage() == "Opening door", "first use branch sets its message");
+    std::vector<std::uint8_t> generated;
+    Require(fileSystem->ReadFile(Duke3DConCompiler::ManifestPath, generated),
+            "conversion writes a Pluto manifest");
+    Require(fileSystem->ReadFile("Scripts/CON/GAME.pluto", generated) &&
+                fileSystem->ReadFile("Scripts/CON/defs.pluto", generated) &&
+                fileSystem->ReadFile("Scripts/CON/user.pluto", generated),
+            "every included CON file receives its own Pluto output");
 
-    Require(scripts.TriggerUse(5, 2), "second matching use event runs");
-    Require(scripts.GetVariables().at("door_state") == 0,
-            "else branch runs when the condition is false");
-    Require(scripts.GetMessage() == "Closing door", "else branch sets its message");
+    runtime.SetMessage("Pluto is running");
+    Require(runtime.GetMessage() == "Pluto is running" &&
+                runtime.GetMessageSerial() == 1,
+            "Pluto runtime messages remain available to the HUD");
 
-    scripts.TriggerActorKilled();
-    scripts.TriggerPickupCollected();
-    Require(scripts.GetVariables().at("kills") == 1, "actor_killed event updates a variable");
-    Require(scripts.GetVariables().at("pickups") == 1, "pickup event updates a variable");
-    for (int index = 0; index < 4; ++index) scripts.FixedUpdate(0.25);
-    Require(scripts.GetVariables().at("ticks") == 1, "tick event runs at its configured interval");
+    BuildSprite actorSprite;
+    actorSprite.position = { 512.0, 512.0, world.camera.position.z + 13000.0 };
+    actorSprite.sector = 0;
+    actorSprite.status = 1;
+    actorSprite.texture = 100;
+    actorSprite.extra = 40;
+    actorSprite.xRepeat = 16;
+    actorSprite.yRepeat = 32;
+    const std::int32_t actorIndex = imports.sprites->Create(actorSprite);
+    Require(actorIndex >= 0, "test CON actor sprite is created");
 
-    const std::string invalidSource =
-        "event map_start\n"
-        "    if_eq state 1\n"
-        "end\n";
-    Require(!scripts.LoadFromText(imports, player, interactions, invalidSource, &error),
-            "script loader rejects an unfinished conditional block");
+    world.tiles.resize(105);
+    world.tiles[100].width = 64;
+    world.tiles[100].height = 128;
+    world.tiles[101].width = 64;
+    world.tiles[101].height = 128;
+    world.tiles[102].width = 64;
+    world.tiles[102].height = 128;
+    world.tiles[103].width = 64;
+    world.tiles[103].height = 128;
+    world.tiles[104].width = 64;
+    world.tiles[104].height = 128;
 
-    const std::string invalidInventorySource =
-        "event map_start\n"
-        "    give inventory unknown_item 1\n"
-        "end\n";
-    Require(!scripts.LoadFromText(imports, player, interactions,
-                                  invalidInventorySource, &error),
-            "script loader rejects unknown inventory item names");
+    const auto createShootTestActor = [&imports](std::int16_t texture,
+                                                  BuildVector3 position,
+                                                  std::int16_t angle,
+                                                  std::uint8_t xRepeat)
+    {
+        BuildSprite shooter;
+        shooter.position = position;
+        shooter.sector = 0;
+        shooter.status = 1;
+        shooter.texture = texture;
+        shooter.extra = 40;
+        shooter.xRepeat = xRepeat;
+        shooter.yRepeat = 32;
+        shooter.angle = angle;
+        return imports.sprites->Create(shooter);
+    };
+    const double shooterZ = world.camera.position.z + 13000.0;
+    const double shortcutZ = world.camera.position.z + 28.0 * 256.0;
+    const std::int32_t closeShooterIndex = createShootTestActor(
+        102, { 512.0, 512.0, shortcutZ }, 0, 16);
+    const std::int32_t smallShooterIndex = createShootTestActor(
+        101, { 2000.0, 0.0, shooterZ }, 0, 16);
+    const std::int32_t largeShooterIndex = createShootTestActor(
+        101, { 0.0, 2000.0, shooterZ }, 512, 64);
+    const std::int32_t ordinaryLargeActorIndex = createShootTestActor(
+        102, { 0.0, -3000.0, shooterZ }, 1536, 64);
+    const std::int32_t edgeShooterIndex = createShootTestActor(
+        102, { 700.0, 400.0, shortcutZ }, 0, 16);
+    const std::int32_t playerDistanceLessIndex = createShootTestActor(
+        103, { 512.0, 512.0, shooterZ }, 0, 16);
+    const std::int32_t playerDistanceGreaterIndex = createShootTestActor(
+        104, { 512.0, 512.0, shooterZ }, 0, 16);
+    Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
+                largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
+                edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
+                playerDistanceGreaterIndex >= 0,
+            "test sprites for Atomic target hitscan are created");
 
-    scripts.Shutdown();
+    BuildSprite closeRangeBlocker;
+    closeRangeBlocker.position = { 600.0, 512.0, shortcutZ };
+    closeRangeBlocker.sector = 0;
+    closeRangeBlocker.status = 1;
+    closeRangeBlocker.texture = 1;
+    closeRangeBlocker.flags = 1;
+    closeRangeBlocker.xRepeat = 2;
+    closeRangeBlocker.yRepeat = 32;
+    const std::int32_t closeRangeBlockerIndex = imports.sprites->Create(closeRangeBlocker);
+    Require(closeRangeBlockerIndex >= 0, "short-range blocker sprite is created");
+
+    BuildSprite edgeBlocker;
+    edgeBlocker.position = { 850.0, 400.0, shortcutZ };
+    edgeBlocker.sector = 0;
+    edgeBlocker.status = 1;
+    edgeBlocker.texture = 1;
+    edgeBlocker.flags = 1;
+    edgeBlocker.xRepeat = 2;
+    edgeBlocker.yRepeat = 32;
+    const std::int32_t edgeBlockerIndex = imports.sprites->Create(edgeBlocker);
+    Require(edgeBlockerIndex >= 0, "distance-threshold blocker sprite is created");
+
+    BuildSprite sideBlocker;
+    sideBlocker.position = { 2200.0, 10.0, shooterZ - 42.0 * 256.0 + 2048.0 };
+    sideBlocker.sector = 0;
+    sideBlocker.status = 1;
+    sideBlocker.texture = 1;
+    sideBlocker.flags = 1;
+    sideBlocker.xRepeat = 1;
+    sideBlocker.yRepeat = 32;
+    const std::int32_t sideBlockerIndex = imports.sprites->Create(sideBlocker);
+    Require(sideBlockerIndex >= 0, "offset-ray blocker sprite is created");
+
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for CON actor test");
+    Require(runtime.BindGameplaySystems(actors, nullptr, nullptr, &error),
+            "Pluto registers the CON actor with the Duke3D actor system");
+    Require(actors.IsActor(static_cast<std::size_t>(actorIndex)),
+            "CON actor tile is recognized as an actor");
+
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(actorIndex)) == 17,
+            "CON actor executes its named AI, state and conditional commands");
+    Require(actors.GetHealth(static_cast<std::size_t>(closeShooterIndex)) == 29,
+            "ifcanshoottarget succeeds at the 1024-unit findplayer limit despite a blocker");
+    Require(actors.GetHealth(static_cast<std::size_t>(edgeShooterIndex)) == 13,
+            "the original Manhattan findplayer distance prevents a false short-range shortcut");
+    Require(actors.GetHealth(static_cast<std::size_t>(playerDistanceLessIndex)) == 13,
+            "ifpdistl uses the original Manhattan and vertical findplayer distance");
+    Require(actors.GetHealth(static_cast<std::size_t>(playerDistanceGreaterIndex)) == 29,
+            "ifpdistg uses the same original findplayer distance");
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 13,
+            "ifcanshoottarget checks the positive angle ray, not only the center ray");
+    Require(actors.GetHealth(static_cast<std::size_t>(largeShooterIndex)) == 13,
+            "large enemies use the longer original hitscan distance threshold");
+    Require(actors.GetHealth(static_cast<std::size_t>(ordinaryLargeActorIndex)) == 29,
+            "a tall non-enemy actor keeps the standard hitscan threshold");
+
+    BuildSprite *mutableSideBlocker = imports.sprites->Get(
+        static_cast<std::size_t>(sideBlockerIndex));
+    Require(mutableSideBlocker != nullptr, "offset-ray blocker remains available");
+    mutableSideBlocker->flags = static_cast<std::uint16_t>(
+        mutableSideBlocker->flags | 0x8000u);
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
+            "the small enemy can shoot when all three rays have a clear range");
+
+    BuildSprite matchingTile;
+    matchingTile.position = {
+        3000.0, 0.0, shooterZ - 42.0 * 256.0 + 2048.0
+    };
+    matchingTile.sector = 0;
+    matchingTile.status = 1;
+    matchingTile.texture = 101;
+    matchingTile.flags = 1;
+    matchingTile.xRepeat = 16;
+    matchingTile.yRepeat = 32;
+    const std::int32_t matchingTileIndex = imports.sprites->Create(matchingTile);
+    Require(matchingTileIndex >= 0, "same-tile hitscan obstruction is created");
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 13,
+            "ifcanshoottarget rejects a hitscan that strikes the same actor tile");
+    BuildSprite *mutableMatchingTile = imports.sprites->Get(
+        static_cast<std::size_t>(matchingTileIndex));
+    Require(mutableMatchingTile != nullptr, "same-tile obstruction remains available");
+    mutableMatchingTile->flags = static_cast<std::uint16_t>(
+        mutableMatchingTile->flags | 0x8000u);
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
+            "hiding the same-tile obstruction restores the clear hitscan result");
+
+    BuildSprite *mutableLargeShooter = imports.sprites->Get(
+        static_cast<std::size_t>(largeShooterIndex));
+    Require(mutableLargeShooter != nullptr, "large test enemy remains available");
+    mutableLargeShooter->position = { 500.0, 1000.0, shooterZ };
+    mutableLargeShooter->angle = 0;
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(largeShooterIndex)) == 29,
+            "large enemies can shoot when the forward and both offset rays exceed 3084 units");
+
+    BuildSprite *mutableSmallShooter = imports.sprites->Get(
+        static_cast<std::size_t>(smallShooterIndex));
+    Require(mutableSmallShooter != nullptr, "small test enemy remains available");
+    mutableSmallShooter->position = { 4000.0, 0.0, shooterZ };
+    world.walls[1].flags = 17;
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
+            "the original one-sided-wall hit exception still returns true");
+    world.walls[1].flags = 0;
+
+    // The right-angle retry can encounter the sentinel too. The center and
+    // left rays still clear the 768-unit threshold, so this must remain true.
+    mutableSmallShooter->position = { 3000.0, 4060.0, shooterZ };
+    mutableSmallShooter->angle = 0;
+    world.walls[2].flags = 17;
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
+            "a one-sided wall on the positive-angle retry returns the original distant-hit sentinel");
+    world.walls[2].flags = 0;
+
+    Require(actors.ApplyDamage(static_cast<std::size_t>(actorIndex), 17) &&
+                actors.IsActor(static_cast<std::size_t>(actorIndex)) &&
+                actors.GetHealth(static_cast<std::size_t>(actorIndex)) == 0,
+            "script-controlled actors remain available while their death state runs");
+    const std::vector<Duke3DActorSaveState> actorDeathSave = actors.CaptureSaveState();
+    Require(actors.RestoreSaveState(actorDeathSave),
+            "a zero-health CON death state can be restored from actor save data");
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(!actors.IsActor(static_cast<std::size_t>(actorIndex)) &&
+                actors.GetKillCount() == 1,
+            "the CON ifdead branch runs killit and records exactly one actor kill");
+    actors.Shutdown();
+
+    std::string cachedUserCon;
+    Require(runtime.GetConFileText("USER.CON", cachedUserCon) &&
+                cachedUserCon.find("definesound TEST_SOUND TEST.VOC") != std::string::npos,
+            "sound metadata remains readable from generated Pluto modules after loose CON files are deleted");
+    Require(runtime.RestoreVariables({ { "quest_stage", 7 } }) &&
+                runtime.GetVariables().at("quest_stage") == 7,
+            "integer game variables are stored in the Pluto global table");
+
+    runtime.Shutdown();
+
+    Duke3DPlutoRuntime secondRuntime;
+    Require(secondRuntime.Initialize(imports, player, interactions, &error),
+            "a later launch loads generated Pluto modules without original loose CON files");
+    std::string secondCachedUserCon;
+    Require(secondRuntime.GetConFileText("USER.CON", secondCachedUserCon) &&
+                secondCachedUserCon.find("definesound TEST_SOUND TEST.VOC") != std::string::npos,
+            "the generated CON cache survives a second runtime initialization");
+    secondRuntime.Shutdown();
+
     interactions.Shutdown();
     player.Shutdown();
+
+    // A failed include must leave the source in place for the next startup.
+    fileSystem->DeleteFile(Duke3DConCompiler::ManifestPath);
+    fileSystem->DeleteFile("Scripts/CON/GAME.pluto");
+    fileSystem->DeleteFile("Scripts/CON/defs.pluto");
+    fileSystem->DeleteFile("Scripts/CON/user.pluto");
+    Require(fileSystem->WriteFile("GAME.CON", toBytes("include missing.con\n")),
+            "malformed include fixture is written");
+    Duke3DConCompiler compiler;
+    Require(!compiler.Convert(imports, &error),
+            "CON import rejects a missing include");
+    Require(fileSystem->ReadFile("GAME.CON", originalSource),
+            "failed conversion does not delete original CON files");
+
+    for (FileBackup &backup : backups)
+    {
+        fileSystem->DeleteFile(backup.path);
+        if (backup.existed)
+            fileSystem->WriteFile(backup.path, backup.data);
+    }
     engine.Shutdown();
 }
 
@@ -3255,7 +3535,7 @@ static void TestSaveAndLoad()
     Require(worldSimulation.ActivateByTag(5, 2), "save test starts a moving wall");
     worldSimulation.FixedUpdate(0.1);
 
-    Duke3DScriptRuntime scripts;
+    Duke3DPlutoRuntime scripts;
     const std::string scriptSource =
         "event map_start\n"
         "    set quest_stage 17\n"
@@ -3844,7 +4124,7 @@ int RunDuke3DGameplayTests()
     TestBuiltInActorTileMappings();
     TestWeaponAndInventoryFramework();
     TestTaggedWorldInteraction();
-    TestScriptRuntime();
+    TestPlutoRuntime();
     TestWorldSimulation();
     TestWorldObjectsAndKeycards();
     TestEpisodeProgression();

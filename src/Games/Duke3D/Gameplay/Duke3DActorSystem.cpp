@@ -13,6 +13,7 @@
 #include <cmath>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <sstream>
 #include <string>
 
@@ -74,6 +75,7 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
         {
             Duke3DActorDefinition definition;
             definition.tile = tiles[index];
+            definition.badGuy = true;
             definition.health = health;
             definition.moveSpeed = speed;
             definition.contactDamage = contactDamage;
@@ -151,6 +153,7 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
 
             std::istringstream row(line);
             Duke3DActorDefinition definition;
+            definition.badGuy = true;
             if (!(row >> definition.tile)) continue;
             if (!(row >> definition.health >> definition.moveSpeed >>
                   definition.contactDamage >> definition.attackRange >>
@@ -241,7 +244,11 @@ bool Duke3DActorSystem::RegisterDefinition(const Duke3DActorDefinition &definiti
         definition.projectileTile > INT16_MAX || definition.impactTile > INT16_MAX)
         return false;
 
-    definitions_[definition.tile] = definition;
+    Duke3DActorDefinition registeredDefinition = definition;
+    const auto existing = definitions_.find(definition.tile);
+    if (existing != definitions_.end())
+        registeredDefinition.badGuy = registeredDefinition.badGuy || existing->second.badGuy;
+    definitions_[definition.tile] = registeredDefinition;
     return true;
 }
 
@@ -250,36 +257,96 @@ std::size_t Duke3DActorSystem::BuildActorsFromMap()
     if (!imports_ || !imports_->world) return 0;
 
     actors_.clear();
-    BuildWorld &world = *imports_->world;
-    for (std::size_t index = 0; index < world.sprites.size(); ++index)
+    for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
+        TrackActorSprite(index);
+    return actors_.size();
+}
+
+bool Duke3DActorSystem::TrackActorSprite(std::size_t spriteIndex)
+{
+    if (!imports_ || !imports_->sprites) return false;
+    BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+    if (!sprite || sprite->sector < 0 || FindActor(spriteIndex)) return false;
+
+    const Duke3DActorDefinition *definition = FindDefinition(sprite->texture);
+    if (!definition || (sprite->flags & HiddenSpriteFlag) != 0) return false;
+    if (Duke3DSpawnRules::IsAboveSkill(*sprite, spawnSkill_))
     {
-        BuildSprite &sprite = world.sprites[index];
-        const Duke3DActorDefinition *definition = FindDefinition(sprite.texture);
-        if (!definition || sprite.sector < 0 ||
-            (sprite.flags & HiddenSpriteFlag) != 0)
-            continue;
-        if (Duke3DSpawnRules::IsAboveSkill(sprite, spawnSkill_))
-        {
-            Duke3DSpawnRules::Remove(sprite);
-            continue;
-        }
-
-        // Mark configured actors as hittable by the engine's ray tests.
-        sprite.flags = static_cast<std::uint16_t>(sprite.flags | 1u);
-        if (sprite.xRepeat == 0) sprite.xRepeat = 16;
-        if (sprite.yRepeat == 0) sprite.yRepeat = 32;
-        if (sprite.clipDistance == 0) sprite.clipDistance = 32;
-
-        Actor actor;
-        actor.spriteIndex = index;
-        actor.health = definition->health;
-        actor.maximumHealth = definition->health;
-        actor.homePosition = sprite.position;
-        actor.patrolOutbound = true;
-        actors_.push_back(actor);
+        Duke3DSpawnRules::Remove(*sprite);
+        return false;
     }
 
-    return actors_.size();
+    sprite->flags = static_cast<std::uint16_t>(sprite->flags | 1u);
+    if (sprite->xRepeat == 0) sprite->xRepeat = 16;
+    if (sprite->yRepeat == 0) sprite->yRepeat = 32;
+    if (sprite->clipDistance == 0) sprite->clipDistance = 32;
+
+    Actor actor;
+    actor.spriteIndex = spriteIndex;
+    actor.health = definition->health;
+    actor.maximumHealth = definition->health;
+    actor.homePosition = sprite->position;
+    actor.patrolOutbound = true;
+    if (sprite->extra > 0)
+        actor.health = std::min(actor.health, static_cast<std::int32_t>(sprite->extra));
+    actors_.push_back(actor);
+    return true;
+}
+
+bool Duke3DActorSystem::SetHealth(std::size_t spriteIndex,
+                                  std::int32_t health) noexcept
+{
+    if (health < 0) return false;
+    Actor *actor = FindActor(spriteIndex);
+    if (!actor || !actor->alive) return false;
+    actor->maximumHealth = std::max(actor->maximumHealth, health);
+    actor->health = health;
+    if (imports_ && imports_->sprites)
+    {
+        if (BuildSprite *sprite = imports_->sprites->Get(spriteIndex))
+            sprite->extra = static_cast<std::int16_t>(
+                std::clamp(actor->health, 0, static_cast<std::int32_t>(INT16_MAX)));
+    }
+    if (actor->health == 0)
+    {
+        actor->state = Duke3DActorState::Dead;
+        actor->stateTimer = 0.0;
+        const BuildSprite *sprite = imports_ && imports_->sprites
+            ? imports_->sprites->Get(spriteIndex) : nullptr;
+        const Duke3DActorDefinition *definition = sprite
+            ? FindDefinition(sprite->texture) : nullptr;
+        if (!definition || !definition->scriptControlled)
+            return Kill(spriteIndex);
+    }
+    return true;
+}
+
+bool Duke3DActorSystem::Kill(std::size_t spriteIndex) noexcept
+{
+    Actor *actor = FindActor(spriteIndex);
+    if (!actor || !actor->alive) return false;
+
+    const BuildSprite *sprite = imports_ && imports_->sprites
+        ? imports_->sprites->Get(spriteIndex) : nullptr;
+    const BuildVector3 soundPosition = sprite ? sprite->position : BuildVector3{};
+    const std::int32_t soundSector = sprite ? sprite->sector : -1;
+    actor->health = 0;
+    if (imports_ && imports_->sprites)
+    {
+        if (BuildSprite *sprite = imports_->sprites->Get(spriteIndex))
+            sprite->extra = 0;
+    }
+    actor->alive = false;
+    actor->state = Duke3DActorState::Dead;
+    actor->stateTimer = 0.0;
+    actor->effect = Duke3DActorEffect::None;
+    actor->effectRemaining = 0.0;
+    RemoveActorFromWorld(*actor);
+    ++killCount_;
+    if (sounds_ && sprite)
+        sounds_->PlayAt("enemy_death", soundPosition, soundSector, {},
+                        static_cast<std::int32_t>(spriteIndex));
+    return true;
 }
 
 bool Duke3DActorSystem::ApplyDamage(std::size_t spriteIndex,
@@ -288,7 +355,7 @@ bool Duke3DActorSystem::ApplyDamage(std::size_t spriteIndex,
     if (amount <= 0) return false;
 
     Actor *actor = FindActor(spriteIndex);
-    if (!actor || !actor->alive) return false;
+    if (!actor || !actor->alive || actor->health <= 0) return false;
 
     const BuildSprite *sprite = imports_ && imports_->sprites
         ? imports_->sprites->Get(spriteIndex) : nullptr;
@@ -303,24 +370,28 @@ bool Duke3DActorSystem::ApplyDamage(std::size_t spriteIndex,
     const std::int32_t finalDamage = static_cast<std::int32_t>(std::min<double>(
         static_cast<double>(INT32_MAX), std::ceil(scaledAmount)));
     actor->health = std::max(0, actor->health - finalDamage);
+    if (imports_ && imports_->sprites)
+    {
+        if (BuildSprite *mutableSprite = imports_->sprites->Get(spriteIndex))
+            mutableSprite->extra = static_cast<std::int16_t>(
+                std::clamp(actor->health, 0, static_cast<std::int32_t>(INT16_MAX)));
+    }
     if (actor->health == 0)
     {
-        actor->alive = false;
         actor->state = Duke3DActorState::Dead;
         actor->stateTimer = 0.0;
         actor->effect = Duke3DActorEffect::None;
         actor->effectRemaining = 0.0;
-        RemoveActorFromWorld(*actor);
-        ++killCount_;
-        if (sounds_ && sprite)
-            sounds_->PlayAt("enemy_death", soundPosition, soundSector, {}, static_cast<std::int32_t>(spriteIndex));
-    } else
-    {
-        actor->state = Duke3DActorState::Pain;
-        actor->stateTimer = definition ? definition->painDuration : 0.2;
-        if (sounds_ && sprite)
-            sounds_->PlayAt("enemy_pain", soundPosition, soundSector, {}, static_cast<std::int32_t>(spriteIndex));
+        if (!definition || !definition->scriptControlled)
+            return Kill(spriteIndex);
+        return true;
     }
+
+    actor->state = Duke3DActorState::Pain;
+    actor->stateTimer = definition ? definition->painDuration : 0.2;
+    if (sounds_ && sprite)
+        sounds_->PlayAt("enemy_pain", soundPosition, soundSector, {},
+                        static_cast<std::int32_t>(spriteIndex));
     return true;
 }
 
@@ -429,6 +500,26 @@ bool Duke3DActorSystem::IsActor(std::size_t spriteIndex) const noexcept
     return actor && actor->alive;
 }
 
+bool Duke3DActorSystem::IsBadGuy(std::size_t spriteIndex) const noexcept
+{
+    if (!imports_ || !imports_->sprites) return false;
+
+    const BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+    const Duke3DActorDefinition *definition = sprite
+        ? FindDefinition(sprite->texture) : nullptr;
+    return definition && definition->badGuy;
+}
+
+bool Duke3DActorSystem::IsScriptControlledActor(
+    std::size_t spriteIndex) const noexcept
+{
+    if (!imports_ || !imports_->sprites) return false;
+    const BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+    if (!sprite) return false;
+    const Duke3DActorDefinition *definition = FindDefinition(sprite->texture);
+    return definition && definition->scriptControlled;
+}
+
 std::int32_t Duke3DActorSystem::GetHealth(std::size_t spriteIndex) const noexcept
 {
     const Actor *actor = FindActor(spriteIndex);
@@ -450,7 +541,7 @@ Duke3DActorEffect Duke3DActorSystem::GetEffect(std::size_t spriteIndex) const no
 std::size_t Duke3DActorSystem::GetLivingActorCount() const noexcept
 {
     return static_cast<std::size_t>(std::count_if(actors_.begin(), actors_.end(),
-        [](const Actor &actor) { return actor.alive; }));
+        [](const Actor &actor) { return actor.alive && actor.health > 0; }));
 }
 
 std::size_t Duke3DActorSystem::GetKillCount() const noexcept
@@ -494,14 +585,22 @@ bool Duke3DActorSystem::RestoreSaveState(
     for (std::size_t index = 0; index < state.size(); ++index)
     {
         const Duke3DActorSaveState &saved = state[index];
+        const BuildSprite *savedSprite = imports_ && imports_->sprites
+            ? imports_->sprites->Get(saved.spriteIndex) : nullptr;
+        const Duke3DActorDefinition *savedDefinition = savedSprite
+            ? FindDefinition(savedSprite->texture) : nullptr;
+        const bool scriptDeathState = saved.alive && saved.health == 0 &&
+            saved.state == Duke3DActorState::Dead &&
+            savedDefinition && savedDefinition->scriptControlled;
         if (saved.spriteIndex != actors_[index].spriteIndex || saved.health < 0 ||
-            (saved.alive && saved.health == 0) || (!saved.alive && saved.health != 0) ||
+            (saved.alive && saved.health == 0 && !scriptDeathState) ||
+            (!saved.alive && saved.health != 0) ||
             !std::isfinite(saved.attackCooldown) || saved.attackCooldown < 0.0 ||
             !std::isfinite(saved.stateTimer) || saved.stateTimer < 0.0 ||
             !std::isfinite(saved.effectRemaining) || saved.effectRemaining < 0.0 ||
             static_cast<std::uint8_t>(saved.state) > static_cast<std::uint8_t>(Duke3DActorState::Dead) ||
             static_cast<std::uint8_t>(saved.effect) > static_cast<std::uint8_t>(Duke3DActorEffect::Expanded) ||
-            (saved.alive && saved.state == Duke3DActorState::Dead) ||
+            (saved.alive && saved.state == Duke3DActorState::Dead && !scriptDeathState) ||
             (!saved.alive && saved.state != Duke3DActorState::Dead) ||
             (saved.effect == Duke3DActorEffect::None && saved.effectRemaining != 0.0) ||
             (saved.effect != Duke3DActorEffect::None && saved.effectRemaining <= 0.0))
@@ -562,6 +661,8 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
         actor.effect = Duke3DActorEffect::None;
 
     if (actor.effect == Duke3DActorEffect::Frozen)
+        return;
+    if (definition->scriptControlled)
         return;
 
     if (actor.state == Duke3DActorState::Pain && actor.stateTimer > 0.0)
@@ -689,6 +790,64 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
     sprite->sector = static_cast<std::int16_t>(moved.sector);
     sprite->angle = static_cast<std::int16_t>(imports_->geometry->GetAngle(
         static_cast<std::int32_t>(dx), static_cast<std::int32_t>(dy)) & 2047);
+}
+
+bool Duke3DActorSystem::LaunchScriptProjectile(std::size_t spriteIndex,
+                                                       std::int32_t tile,
+                                                       std::int32_t damage,
+                                                       double speed)
+{
+    if (!imports_ || !imports_->sprites || tile < 0 || damage <= 0 ||
+        !std::isfinite(speed) || speed <= 0.0)
+        return false;
+    const BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+    if (!sprite || sprite->sector < 0) return false;
+
+    constexpr double TwoPi = 6.28318530717958647692;
+    const double radians = static_cast<double>(sprite->angle & 2047) *
+        TwoPi / 2048.0;
+    const BuildVector3 origin{
+        sprite->position.x,
+        sprite->position.y,
+        sprite->position.z - 38.0 * 256.0
+    };
+    const BuildVector3 direction{ std::cos(radians), std::sin(radians), 0.0 };
+
+    Projectile projectile;
+    projectile.position = {
+        origin.x + direction.x * 96.0,
+        origin.y + direction.y * 96.0,
+        origin.z
+    };
+    projectile.velocity = {
+        direction.x * speed,
+        direction.y * speed,
+        direction.z * speed
+    };
+    projectile.sector = sprite->sector;
+    projectile.ownerSprite = spriteIndex;
+    projectile.damage = damage;
+    projectile.impactTile = -1;
+    projectile.spriteIndex = AcquireProjectileSprite(
+        tile, projectile.position, projectile.sector);
+    projectiles_.push_back(projectile);
+    return true;
+}
+
+bool Duke3DActorSystem::HasProjectileWithinRadius(
+    const BuildVector3 &position, double radius) const noexcept
+{
+    if (radius <= 0.0) return false;
+    const double radiusSquared = radius * radius;
+    return std::any_of(projectiles_.begin(), projectiles_.end(),
+        [&position, radiusSquared](const Projectile &projectile)
+        {
+            if (!projectile.active) return false;
+            const double x = projectile.position.x - position.x;
+            const double y = projectile.position.y - position.y;
+            const double z = projectile.position.z - position.z;
+            return x * x + y * y + z * z <= radiusSquared;
+        });
 }
 
 void Duke3DActorSystem::LaunchProjectile(const Actor &actor,

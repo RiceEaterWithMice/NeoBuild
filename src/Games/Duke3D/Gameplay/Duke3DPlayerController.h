@@ -35,7 +35,19 @@ public:
 
     const Duke3DPlayerState &GetState() const noexcept;
     Duke3DPlayerState &GetMutableState() noexcept;
+    const BuildVector3 &GetPreviousPosition() const noexcept { return previousPosition_; }
     bool IsGrounded() const noexcept;
+    BuildVector3 GetHorizontalVelocity() const noexcept;
+    std::int64_t GetVerticalVelocity() const noexcept { return verticalVelocity_; }
+    std::int32_t GetJumpingCounter() const noexcept { return jumpingCounter_; }
+    bool IsRunning() const noexcept
+    {
+        return alwaysRun_ || IsDown(BuildKey::LeftShift) || IsDown(BuildKey::RightShift);
+    }
+    bool IsJumpHeld() const noexcept { return IsDown(BuildKey::Space) || jumpRequested_; }
+    bool IsCrouching() const noexcept;
+    std::uint8_t GetPlayerSpriteXRepeat() const noexcept;
+    bool IsKicking() const noexcept { return state_.GetCurrentWeapon() == Duke3DWeapon::Kick; }
     std::uint8_t GetHardLandingCounter() const noexcept;
     std::uint8_t GetFallingCounter() const noexcept;
     void Damage(std::int32_t amount, Duke3DDamageType type = Duke3DDamageType::Generic) noexcept;
@@ -95,6 +107,7 @@ private:
     bool invertMouse_ = false;
     double mouseSensitivity_ = 2.0;
     std::uint8_t screenTilting_ = 1;
+    BuildVector3 previousPosition_{};
     BuildVector3 spawnPosition_{};
     std::int32_t spawnSector_ = -1;
     std::int32_t spawnAngle_ = 0;

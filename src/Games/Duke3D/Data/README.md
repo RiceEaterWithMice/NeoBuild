@@ -29,8 +29,10 @@ default or text-only artwork:
 
 - `TILES000.ART` and the sequential ART archives used by the installed game.
 - `TABLES.DAT`, `PALETTE.DAT` and `LOOKUP.DAT`.
-- Either `USER.CON` with its referenced core VOC files, or `DUKE3D.SOUNDS`
-  with every required WAV/VOC file referenced by its aliases.
+- On first import, either `USER.CON` with its referenced core VOC files, or
+  `DUKE3D.SOUNDS` with every required WAV/VOC file referenced by its aliases.
+  After import, the generated Pluto CON modules retain the sound definitions
+  used by the sound bank on subsequent launches.
 - The selected map and every non-empty ART image referenced by its sectors,
   walls and sprites.
 - The required menu and HUD ART tiles. The Plutonium Pak badge, weapon-view
@@ -38,9 +40,11 @@ default or text-only artwork:
   edition; unavailable weapon presentations are disabled individually.
 
 When `DUKE3D.SOUNDS` is absent, the module reads core sound definitions from
-`USER.CON` and original menu/intro effects from both `DEFS.CON` and
-`USER.CON`, then resolves their VOC files inside the GRP. This also recognizes
-Atomic Edition's `CAT_FIRE` and `EXPANDERSHOOT` definitions. The engine
+the loaded CON records. On the first import those records come from
+`USER.CON` and `DEFS.CON`; after loose source cleanup, the same records are
+restored from generated Pluto modules. The referenced VOC files are resolved
+through the engine file system. This also recognizes Atomic Edition's
+`CAT_FIRE` and `EXPANDERSHOOT` definitions. The engine
 accepts both Creative VOC and uncompressed PCM WAV files. A custom
 `DUKE3D.SOUNDS` manifest overrides legacy discovery and must define the core
 aliases used by the module. Add `menu_move`, `menu_confirm`, `menu_back`,
@@ -64,7 +68,6 @@ placeholder values with values from data you are allowed to use:
 - `DUKE3D.PICKUPS`: health, armor, ammunition, weapons, inventory and keycard pickups.
 - `DUKE3D.INTERACTIONS`: tagged ceiling and floor movement.
 - `DUKE3D.WORLD`: moving walls, transporters and damaging sector hazards.
-- `DUKE3D.SCRIPT`: map events, player rewards, simple conditions and variables.
 - `DUKE3D.WEAPONS`: optional weapon HUD, firing, projectile and impact tile IDs,
   plus an optional firing sound alias.
 - `DUKE3D.OBJECTS`: keycard doors, switches, breakable sprites and explosive barrels.
@@ -74,10 +77,20 @@ placeholder values with values from data you are allowed to use:
 - `DUKE3D.CFG`: saved mouse sensitivity, inverted look and always-run options.
 - `Demos/`: input recordings written by the demo console commands.
 
-`DUKE3D.SCRIPT` is a small, new event language for this module. It is not the
-original CON language and it does not load or translate original CON files.
-See `DUKE3D.SCRIPT.example` for its syntax. Script `activate` commands use
-rules from `DUKE3D.INTERACTIONS` and `DUKE3D.WORLD`.
+Original `GAME.CON`, `DEFS.CON` and `USER.CON` files are imported once at
+module startup. The importer follows nested `include` statements, compiles
+recognized declarations and actor statements into Pluto modules under
+`Scripts/CON/`, then writes a versioned manifest. Loose source files are
+deleted only after all modules and the manifest have been written successfully;
+entries inside the user's mounted GRP archive are never modified.
+
+The Pluto runtime currently supports the main actor declaration forms
+(`actor` and `useractor`), named `state`, `action`, `move` and `ai`
+definitions, conditional blocks, and a growing set of actor/player/gameplay
+commands and tests. Unsupported or edition-specific CON instructions remain
+a compatibility gap and are reported by the runtime; generated Pluto files
+must not be mistaken for full Atomic 1.5 CON compatibility. See the Duke3D
+module guide and `doc/GAME_MODULE_PARITY.md` for the exact status.
 
 `DUKE3D.ACTORS` and `DUKE3D.PICKUPS` can change or add to the built-in
 starting rules for common Duke3D tile numbers. A custom entry for a tile

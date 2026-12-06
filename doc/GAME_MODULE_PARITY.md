@@ -1,6 +1,6 @@
 # Game module parity
 
-Last updated: 2026-12-04
+Last updated: 2026-12-06
 
 ## Scope
 
@@ -37,7 +37,7 @@ Keep edition data separate. Never claim that shareware testing validates registe
 
 | Original area | Current implementation | Game-level assessment |
 |---|---|---|
-| Original CON runtime (GAMEDEF.C) | New bounded DUKE3D.SCRIPT event format for map start, use, actor death, pickup and timed events | **Not compatible.** It is not the original CON parser/runtime, preprocessor, instruction set or game-rule system. It has no general expressions, functions, loops or script-created actors. |
+| Original CON runtime (GAMEDEF.C) | One-time include resolution and Pluto generation; parser for declarations, actors/useractors, named states/actions/moves/AI and conditional blocks; per-sprite handler execution; selected actor/player/world commands and conditions bridged into gameplay systems; ifcanshoottarget uses the original single-player findplayer distance, three horizontal hitscan directions, BUILD FindDistance2D thresholds, small/large enemy classification, same-tile rejection and one-sided-wall sentinel; ifpdistl/ifpdistg also use that findplayer distance instead of Euclidean XY; versioned cache and saved actor death state | **Partial implementation slice; not Atomic-compatible.** The importer now emits executable Pluto for recognized statements and runs registered actor handlers against real map sprites. Unsupported commands/conditions are diagnosed. General expression evaluation, complete variable/array semantics, all original conditionals and commands, useractor type behavior, original actor/action/move timing and full gameplay parity remain open. Original sources in loose files are removed only after successful generation; GRP entries are untouched. |
 | Player (PLAYER.C) | Physics Parts 1A–1E are merged: horizontal momentum; normal jump/fall; movement/collision/traversal; underwater, scuba, oxygen/drowning, jetpack and crouch; fall reactions, knockback, death movement lock and respawn cleanup | **Partial.** Uses floating-point collision, not bit-exact BUILD fixed-point. Wall-aligned sprite collision and full moving-sector carry/pushers remain open. Fall damage uses a player-local random seed, not original shared RNG call order. Toilet-specific transporter behavior, full landing/death sound/palette/animation, matched camera/eye-height traces and DMO timing remain incomplete. Ladder traversal is a NeoBuild extension, not confirmed Atomic v1.5 behavior. |
 | Actors and bosses (ACTORS.C) | Configurable starter actor definitions and basic AI/state, projectiles, damage and effects | **Major gap.** Full enemy/boss/friendly behavior, attack timing, animation, reactions, knockback and physics are not reproduced. |
 | Weapons and inventory | Weapon ownership/ammo, hitscan and projectile framework, idle/fire view frames, selected pickup/inventory items | **Partial.** Damage, timing, spread, projectile physics and weapon balance are starter values. Reload/equip animations, complete weapon visuals and full original inventory behavior are missing. |
@@ -76,7 +76,7 @@ SampleBuildGame is a loader/SDK regression module only. It is not a game port.
 ## Work order
 
 1. **Shareware DMO playback:** the engine reader is done (see `ENGINE_PARITY.md`). Connect decoded legacy input to the title attract path, confirm the tic rate and action bits, and compare simulation playback of all three stock demos. Keep parsing distinct from deterministic game-simulation compatibility.
-2. **Original CON support:** build a real lexer/parser/runtime for the selected edition's CON language. Do not expand DUKE3D.SCRIPT and call it CON compatibility.
+2. **Original CON execution:** finish parsing and execution of the selected edition's CON instruction set in Pluto, including actor/state/action/move definitions, expressions, control flow and game-service bindings. The current importer executes a supported subset as Pluto code, but expression/array semantics, unimplemented commands and original-game parity remain open.
 3. **Gameplay coverage:** expand player edge cases, actors/bosses, weapon timing/damage, inventory, map interactions and progression against reproducible original-game traces.
 4. **Presentation and audio:** complete HUD/menu/intro coverage, sound-event auditing and matched visual/audio comparisons. Keep shared renderer fidelity tracked in ENGINE_PARITY.md.
 5. **Save games and multiplayer:** identify original formats and behavior first, then implement only with golden fixtures and end-to-end checks.
