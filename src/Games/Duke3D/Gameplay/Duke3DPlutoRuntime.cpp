@@ -2526,6 +2526,9 @@ bool Duke3DPlutoRuntime::BindGameplaySystems(
     weapons_ = weapons;
     sounds_ = sounds;
     ResetMapActors();
+    actors.SetEffectTiles(GetDefineValue("JIBS6"), GetDefineValue("BLOODPOOL"),
+                          GetDefineValue("DUKELEG"), GetDefineValue("DUKETORSO"),
+                          GetDefineValue("DUKEGUN"));
 
     const int startupTop = lua_gettop(state_);
     lua_getglobal(state_, "CON");
