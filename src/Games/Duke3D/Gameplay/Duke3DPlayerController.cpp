@@ -118,12 +118,15 @@ bool Duke3DPlayerController::Initialize(const BuildGameImports &imports)
 
 void Duke3DPlayerController::Shutdown() noexcept
 {
+    RemoveHoloDukeSprite();
     if (imports_ && playerSprite_ >= 0 && imports_->sprites)
         imports_->sprites->Destroy(static_cast<std::size_t>(playerSprite_));
 
     imports_ = nullptr;
     actors_ = nullptr;
     playerSprite_ = -1;
+    holoDukeSprite_ = -1;
+    holoDukeTile_ = -1;
     previousPosition_ = {};
     keysDown_.fill(false);
     mouseDeltaX_ = 0;
@@ -312,6 +315,7 @@ bool Duke3DPlayerController::Respawn() noexcept
     lastDamageType_ = Duke3DDamageType::Generic;
     selectedInventoryItem_ = Duke3DInventoryItem::Medkit;
     state_.PrepareRespawn();
+    RemoveHoloDukeSprite();
     return true;
 }
 
@@ -792,6 +796,75 @@ bool Duke3DPlayerController::TeleportTo(const BuildVector3 &position,
     return true;
 }
 
+void Duke3DPlayerController::SetHoloDukeTile(std::int32_t tile) noexcept
+{
+    holoDukeTile_ = tile >= 0 && tile <= INT16_MAX ? tile : -1;
+    if (holoDukeTile_ < 0)
+    {
+        state_.SetHoloDukeOn(false);
+        RemoveHoloDukeSprite();
+    }
+}
+
+void Duke3DPlayerController::RemoveHoloDukeSprite() noexcept
+{
+    if (imports_ && imports_->sprites && holoDukeSprite_ >= 0)
+        imports_->sprites->Destroy(static_cast<std::size_t>(holoDukeSprite_));
+    holoDukeSprite_ = -1;
+}
+
+bool Duke3DPlayerController::UpdateHoloDukeSprite()
+{
+    if (!imports_ || !imports_->world || !imports_->sprites) return false;
+    if (!state_.IsHoloDukeOn())
+    {
+        RemoveHoloDukeSprite();
+        return true;
+    }
+    if (holoDukeTile_ < 0 || playerSprite_ < 0) return false;
+
+    if (holoDukeSprite_ >= 0 &&
+        imports_->sprites->Get(static_cast<std::size_t>(holoDukeSprite_)))
+        return true;
+    holoDukeSprite_ = -1;
+
+    // A saved hologram is already in the restored map; find it before creating another one.
+    for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
+    {
+        const BuildSprite *candidate = imports_->sprites->Get(index);
+        if (candidate && candidate->status == 1 &&
+            candidate->texture == holoDukeTile_ &&
+            candidate->owner == playerSprite_ && candidate->hitag == HoloDukeSpriteTag)
+        {
+            holoDukeSprite_ = static_cast<std::int32_t>(index);
+            return true;
+        }
+    }
+
+    const BuildSprite *player = imports_->sprites->Get(
+        static_cast<std::size_t>(playerSprite_));
+    if (!player || player->sector < 0) return false;
+
+    BuildSprite hologram;
+    hologram.position = player->position;
+    hologram.sector = player->sector;
+    hologram.status = 1;
+    hologram.texture = static_cast<std::int16_t>(holoDukeTile_);
+    hologram.flags = 2u;
+    hologram.palette = 1;
+    hologram.shade = player->shade;
+    hologram.clipDistance = player->clipDistance;
+    hologram.xRepeat = player->xRepeat > 0 ? player->xRepeat : 40;
+    hologram.yRepeat = player->yRepeat > 0 ? player->yRepeat : 40;
+    hologram.angle = player->angle;
+    hologram.owner = static_cast<std::int16_t>(playerSprite_);
+    hologram.hitag = HoloDukeSpriteTag;
+    const std::int32_t created = imports_->sprites->Create(hologram);
+    if (created < 0) return false;
+    holoDukeSprite_ = created;
+    return true;
+}
+
 bool Duke3DPlayerController::CycleInventoryItem(bool reverse) noexcept
 {
     const std::size_t count = static_cast<std::size_t>(Duke3DInventoryItem::Count);
@@ -809,8 +882,24 @@ bool Duke3DPlayerController::CycleInventoryItem(bool reverse) noexcept
     return false;
 }
 
-bool Duke3DPlayerController::UseSelectedInventoryItem() noexcept
+bool Duke3DPlayerController::UseSelectedInventoryItem()
 {
+    if (selectedInventoryItem_ == Duke3DInventoryItem::HoloDuke)
+    {
+        if (holoDukeTile_ < 0 || !imports_ || !imports_->world ||
+            !imports_->sprites || !state_.GetHoloDukeAmount())
+            return false;
+        const bool used = state_.UseInventoryItem(selectedInventoryItem_);
+        if (!used) return false;
+        if (!UpdateHoloDukeSprite())
+        {
+            state_.SetHoloDukeOn(false);
+            RemoveHoloDukeSprite();
+            return false;
+        }
+        return true;
+    }
+
     const bool used = state_.UseInventoryItem(selectedInventoryItem_);
     if (used && !state_.HasInventoryItem(selectedInventoryItem_))
         CycleInventoryItem();
