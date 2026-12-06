@@ -56,6 +56,9 @@ public:
     void StartQuickKick() noexcept;
     bool IsQuickKickActive() const noexcept { return quickKickTicsRemaining_ > 0; }
     bool ConsumeQuickKickFireRequest() noexcept;
+    bool TryStartPstomp(std::size_t actorSpriteIndex) noexcept;
+    std::int32_t ConsumePstompTarget() noexcept;
+    bool IsPstomping() const noexcept { return kneeTics_ > 0; }
     void SetTipTimer(std::int32_t tics) noexcept
     {
         tipTicsRemaining_ = std::clamp(tics, 0, 26);
@@ -134,6 +137,9 @@ private:
     std::int32_t quickKickTicsRemaining_ = 0;
     std::int32_t tipTicsRemaining_ = 0;
     bool quickKickFireRequested_ = false;
+    std::int32_t kneeTics_ = 0;
+    std::int32_t kneeTargetSprite_ = -1;
+    std::int32_t pendingPstompTarget_ = -1;
     Duke3DDamageType lastDamageType_ = Duke3DDamageType::Generic;
     bool alwaysRun_ = false;
     bool invertMouse_ = false;
