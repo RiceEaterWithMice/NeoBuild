@@ -1677,6 +1677,7 @@ static void TestPlutoRuntime()
     Require(fileSystem->WriteFile("GAME.CON",
                 toBytes("include defs.con\n"
                         "include user.con\n"
+                        "gamestartup 1 2 100 0 0 0 0 320 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
                         "gamevar TEST_GLOBAL 0 0\n"
                         "gamevar TEST_ACTOR 0 2\n"
                         "gamevar TEST_RESULT 0 2\n"
@@ -1684,6 +1685,7 @@ static void TestPlutoRuntime()
                         "gamevar TEST_COPYVAR 0 2\n"
                         "gamevar TEST_SEQ1 0 2\n"
                         "gamevar TEST_SEQ2 0 2\n"
+                        "gamevar TEST_FALL_DONE 0 2\n"
                         "gamearray TEST_ARRAY 4 2\n"
                         "gamearray TEST_COPY 4 2\n"
                         "state TEST_STATE\n"
@@ -1724,6 +1726,13 @@ static void TestPlutoRuntime()
                         "        strength 19\n"
                         "    else\n"
                         "        strength 4\n"
+                        "ends\n"
+                        "state TEST_FALL\n"
+                        "    ifvare TEST_FALL_DONE 0\n"
+                        "        set TEST_FALL_DONE 1\n"
+                        "        fall\n"
+                        "    else\n"
+                        "        nullop\n"
                         "ends\n"
                         "state TEST_SHOOT\n"
                         "    ifcanshoottarget\n"
@@ -1851,6 +1860,12 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 110 50 TEST_ACTION TEST_MOVE\n"
                         "    state TEST_NOTMOVING\n"
+                        "enda\n"
+                        "actor 111 50\n"
+                        "    state TEST_FALL\n"
+                        "enda\n"
+                        "useractor rotfixed 112 50\n"
+                        "    state TEST_VARIABLES\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -1903,6 +1918,18 @@ static void TestPlutoRuntime()
     actorSprite.yRepeat = 32;
     const std::int32_t actorIndex = imports.sprites->Create(actorSprite);
     Require(actorIndex >= 0, "test CON actor sprite is created");
+
+    BuildSprite fallingConActor;
+    fallingConActor.position = { 3400.0, 3400.0, 4096.0 };
+    fallingConActor.sector = 0;
+    fallingConActor.status = 1;
+    fallingConActor.texture = 111;
+    fallingConActor.extra = 40;
+    fallingConActor.xRepeat = 16;
+    fallingConActor.yRepeat = 32;
+    const std::int32_t fallingConActorIndex = imports.sprites->Create(fallingConActor);
+    Require(fallingConActorIndex >= 0,
+            "CON-controlled actor for shared gravity test is created");
 
     world.tiles.resize(202);
     world.tiles[100].width = 64;
@@ -1964,11 +1991,13 @@ static void TestPlutoRuntime()
         105, { 1200.0, 1200.0, shooterZ }, 0, 16);
     const std::int32_t stayPutActorIndex = createShootTestActor(
         106, { 1600.0, 1600.0, shooterZ }, 0, 16);
+    const std::int32_t rotfixedActorIndex = createShootTestActor(
+        112, { 3000.0, 3000.0, shooterZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
                 playerDistanceGreaterIndex >= 0 && variableActorIndex >= 0 &&
-                stayPutActorIndex >= 0 && ownerTileActorIndex >= 0 &&
+                stayPutActorIndex >= 0 && rotfixedActorIndex >= 0 && ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
             "test sprites for Atomic target hitscan are created");
@@ -2081,6 +2110,8 @@ static void TestPlutoRuntime()
             "Pluto registers the CON actor with the Duke3D actor system");
     Require(actors.IsActor(static_cast<std::size_t>(actorIndex)),
             "CON actor tile is recognized as an actor");
+    Require(actors.IsActor(static_cast<std::size_t>(fallingConActorIndex)),
+            "CON actor fall fixture is registered before its script starts");
     Require(actors.IsActor(static_cast<std::size_t>(respawnActorIndex)),
             "the respawn test actor is registered from its CON definition");
     Require(actors.IsActor(static_cast<std::size_t>(ownerTileActorIndex)) &&
@@ -2090,6 +2121,25 @@ static void TestPlutoRuntime()
     Require(actors.IsActor(static_cast<std::size_t>(stayPutActorIndex)) &&
                 actors.IsBadGuy(static_cast<std::size_t>(stayPutActorIndex)),
             "symbolic enemystayput is retained as an enemy actor type");
+    Require(actors.IsActor(static_cast<std::size_t>(rotfixedActorIndex)) &&
+                !actors.IsBadGuy(static_cast<std::size_t>(rotfixedActorIndex)),
+            "rotfixed useractors keep the original non-enemy actor classification");
+
+    runtime.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *fallingConAfterFirstTic = imports.sprites->Get(
+        static_cast<std::size_t>(fallingConActorIndex));
+    Require(fallingConAfterFirstTic &&
+                fallingConAfterFirstTic->zVelocity == 320 &&
+                std::abs(fallingConAfterFirstTic->position.z - 4416.0) < 1.0,
+            "CON fall uses gamestartup gravitationalconstant on the shared 26 Hz actor clock");
+    for (int tic = 0; tic < 100; ++tic)
+        runtime.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *landedConActor = imports.sprites->Get(
+        static_cast<std::size_t>(fallingConActorIndex));
+    Require(landedConActor &&
+                std::abs(landedConActor->position.z - (8192.0 - 4.0 * 256.0)) < 1.0 &&
+                landedConActor->zVelocity == 0,
+            "CON-controlled actors use the same fall and floor landing rules as native actors");
 
     player.Damage(10, Duke3DDamageType::Generic);
     runtime.SetMonstersOff(true);
@@ -2249,6 +2299,13 @@ static void TestPlutoRuntime()
     Require(respawnStarAfterEnable && respawnMarkerAfterEnable &&
                 respawnMarkerAfterEnable->extra == 54,
             "reenabling monsters restores the original respawnhitag marker scan");
+
+    actors.SetMonstersOff(true);
+    actors.BuildActorsFromMap();
+    Require(!actors.IsActor(static_cast<std::size_t>(stayPutActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(rotfixedActorIndex)) &&
+                !actors.IsBadGuy(static_cast<std::size_t>(rotfixedActorIndex)),
+            "monsters_off filters CON enemy actor types but keeps rotfixed non-enemy actors");
     actors.Shutdown();
 
     std::string cachedUserCon;
