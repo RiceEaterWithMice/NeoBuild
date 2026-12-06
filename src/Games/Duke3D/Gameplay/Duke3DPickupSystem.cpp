@@ -17,6 +17,8 @@
 namespace
 {
 constexpr double PickupRange = 844.0;
+constexpr double PickupTicSeconds = 1.0 / 26.0;
+constexpr std::uint8_t PickupActivationTics = 6;
 constexpr double LDistanceMajorScale = 125.0 / 128.0;
 constexpr double LDistanceMinorScale = 53.0 / 128.0;
 constexpr std::uint16_t HiddenSpriteFlag = 0x8000u;
@@ -82,6 +84,8 @@ bool Duke3DPickupSystem::Initialize(const BuildGameImports &imports)
     imports_ = &imports;
     definitions_.clear();
     collectedCount_ = 0;
+    pickupTicAccumulator_ = 0.0;
+    pickupAges_.clear();
 
     // These are the standard Duke3D tile numbers. The optional text file
     // below can replace any of these rules or add map-specific pickups.
@@ -236,6 +240,8 @@ void Duke3DPickupSystem::Shutdown() noexcept
     imports_ = nullptr;
     definitions_.clear();
     collectedCount_ = 0;
+    pickupTicAccumulator_ = 0.0;
+    pickupAges_.clear();
 }
 
 bool Duke3DPickupSystem::RegisterDefinition(const Duke3DPickupDefinition &definition)
@@ -269,9 +275,45 @@ bool Duke3DPickupSystem::RegisterDefinition(const Duke3DPickupDefinition &defini
     return true;
 }
 
-std::size_t Duke3DPickupSystem::FixedUpdate(Duke3DPlayerController &player)
+bool Duke3DPickupSystem::IsPickupSprite(const BuildSprite *sprite) const noexcept
+{
+    return sprite && sprite->status == 1 && sprite->texture >= 0 &&
+        sprite->sector >= 0 &&
+        static_cast<std::size_t>(sprite->sector) < imports_->world->sectors.size() &&
+        sprite->xRepeat != 0 && sprite->yRepeat != 0 &&
+        (sprite->flags & HiddenSpriteFlag) == 0 &&
+        definitions_.find(sprite->texture) != definitions_.end();
+}
+
+std::size_t Duke3DPickupSystem::FixedUpdate(Duke3DPlayerController &player,
+                                             double deltaSeconds)
 {
     if (!imports_ || !imports_->world || !imports_->sprites) return 0;
+
+    if (std::isfinite(deltaSeconds) && deltaSeconds > 0.0)
+        pickupTicAccumulator_ += std::min(deltaSeconds, 0.25);
+
+    while (pickupTicAccumulator_ + 1.0e-9 >= PickupTicSeconds)
+    {
+        for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
+        {
+            const BuildSprite *sprite = imports_->sprites->Get(index);
+            if (!IsPickupSprite(sprite))
+            {
+                pickupAges_.erase(index);
+                continue;
+            }
+
+            PickupAge &age = pickupAges_[index];
+            if (age.tile != sprite->texture)
+            {
+                age.tile = sprite->texture;
+                age.ticks = 0;
+            }
+            if (age.ticks < PickupActivationTics) ++age.ticks;
+        }
+        pickupTicAccumulator_ -= PickupTicSeconds;
+    }
 
     if (player.GetState().GetHealth() <= 0 || player.GetPlayerSpriteXRepeat() < 32)
         return 0;
@@ -285,11 +327,10 @@ std::size_t Duke3DPickupSystem::FixedUpdate(Duke3DPlayerController &player)
     for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
     {
         BuildSprite *sprite = imports_->sprites->Get(index);
-        if (!sprite || sprite->status != 1 || sprite->texture < 0 ||
-            sprite->sector < 0 ||
-            static_cast<std::size_t>(sprite->sector) >= imports_->world->sectors.size() ||
-            sprite->xRepeat == 0 || sprite->yRepeat == 0 ||
-            (sprite->flags & HiddenSpriteFlag) != 0)
+        if (!IsPickupSprite(sprite)) continue;
+
+        const auto age = pickupAges_.find(index);
+        if (age == pickupAges_.end() || age->second.ticks < PickupActivationTics)
             continue;
 
         const auto found = definitions_.find(sprite->texture);

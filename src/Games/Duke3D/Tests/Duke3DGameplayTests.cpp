@@ -1326,6 +1326,13 @@ static void TestActorsWeaponsAndPickups()
 
     Duke3DPickupSystem pickups;
     Require(pickups.Initialize(imports), "pickup system initializes");
+    const auto advancePickupTics = [&pickups, &player](int tics = 6)
+    {
+        std::size_t collected = 0;
+        for (int tic = 0; tic < tics; ++tic)
+            collected += pickups.FixedUpdate(player, 1.0 / 26.0);
+        return collected;
+    };
     Duke3DPickupDefinition healthDefinition;
     healthDefinition.tile = 1;
     healthDefinition.kind = Duke3DPickupKind::Health;
@@ -1337,7 +1344,7 @@ static void TestActorsWeaponsAndPickups()
     inventoryDefinition.amount = 1;
     inventoryDefinition.item = static_cast<std::int32_t>(Duke3DInventoryItem::Medkit);
     Require(pickups.RegisterDefinition(inventoryDefinition), "inventory pickup definition is accepted");
-    Require(pickups.FixedUpdate(player) == 2, "nearby health and inventory pickups are collected");
+    Require(advancePickupTics() == 2, "nearby health and inventory pickups are collected after six actor tics");
     Require(player.GetState().GetHealth() == 100, "health pickup restores player health");
     Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 1,
             "inventory pickup adds a medkit");
@@ -1385,7 +1392,7 @@ static void TestActorsWeaponsAndPickups()
             "standard blue access card pickup is created");
     Require(createDefaultPickup(60, 23, 116.0) >= 0,
             "standard yellow access card pickup is created");
-    Require(pickups.FixedUpdate(player) == 13,
+    Require(advancePickupTics() == 13,
             "built-in Duke3D health, ammo and access-card pickups are recognized");
     Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 2,
             "Duke3D first-aid tile adds a medkit charge");
@@ -1419,8 +1426,8 @@ static void TestActorsWeaponsAndPickups()
     const std::int32_t inactivePickupIndex = imports.sprites->Create(inactivePickup);
     Require(mediumRangePickup >= 0 && beyondRangePickup >= 0 && inactivePickupIndex >= 0,
             "pickup distance and inactive-sprite fixtures are created");
-    Require(pickups.FixedUpdate(player) == 1,
-            "Atomic's 844-unit pickup distance accepts a reachable item but rejects a farther one");
+    Require(advancePickupTics() == 1,
+            "Atomic's 844-unit pickup distance accepts a reachable item but rejects a farther one after six tics");
     Require(imports.sprites->Get(static_cast<std::size_t>(mediumRangePickup))->texture == -1 &&
                 imports.sprites->Get(static_cast<std::size_t>(beyondRangePickup))->texture == 1,
             "pickup range uses planar Build distance and does not collect outside its limit");
@@ -1432,10 +1439,11 @@ static void TestActorsWeaponsAndPickups()
     Require(playerSprite != nullptr, "player sprite is available for shrunk-pickup test");
     playerSprite->xRepeat = 16;
     const std::int32_t shrunkPlayerPickup = createDefaultPickup(1, 0, 48.0);
-    Require(shrunkPlayerPickup >= 0 && pickups.FixedUpdate(player) == 0 &&
+    Require(shrunkPlayerPickup >= 0 && advancePickupTics() == 0 &&
                 imports.sprites->Get(static_cast<std::size_t>(shrunkPlayerPickup))->texture == 1,
             "Atomic pickup actors ignore Duke while the player is shrunk");
     playerSprite->xRepeat = 64;
+    imports.sprites->Get(static_cast<std::size_t>(shrunkPlayerPickup))->texture = -1;
 
     const std::array<std::pair<std::int32_t, double>, 10> weaponPickupFixtures = {{
         { 21, 200.0 },
@@ -1452,7 +1460,7 @@ static void TestActorsWeaponsAndPickups()
     for (const auto &fixture : weaponPickupFixtures)
         Require(createDefaultPickup(fixture.first, 0, fixture.second) >= 0,
                 "Atomic map weapon pickup fixture is created");
-    Require(pickups.FixedUpdate(player) == weaponPickupFixtures.size(),
+    Require(advancePickupTics() == weaponPickupFixtures.size(),
             "every standard Atomic weapon pickup, including a duplicate shotgun, is consumed");
     Require(player.GetState().OwnsWeapon(Duke3DWeapon::Pistol) &&
                 player.GetState().OwnsWeapon(Duke3DWeapon::Shotgun) &&
@@ -1566,7 +1574,7 @@ static void TestActorsWeaponsAndPickups()
     const std::int32_t deadPlayerPickup = createDefaultPickup(1, 0, 64.0);
     Require(deadPlayerPickup >= 0, "dead-player pickup fixture is created");
     player.Damage(100, Duke3DDamageType::Generic);
-    Require(pickups.FixedUpdate(player) == 0 &&
+    Require(advancePickupTics() == 0 &&
                 imports.sprites->Get(static_cast<std::size_t>(deadPlayerPickup))->texture == 1,
             "Atomic pickup actors ignore Duke after the player dies");
 
@@ -3728,6 +3736,13 @@ static void TestWorldObjectsAndKeycards()
 
     Duke3DPickupSystem pickups;
     Require(pickups.Initialize(imports), "keycard pickup system initializes");
+    const auto advanceKeycardPickupTics = [&pickups, &player]()
+    {
+        std::size_t collected = 0;
+        for (int tic = 0; tic < 6; ++tic)
+            collected += pickups.FixedUpdate(player, 1.0 / 26.0);
+        return collected;
+    };
     Duke3DPickupDefinition keyDefinition;
     keyDefinition.tile = 4;
     keyDefinition.kind = Duke3DPickupKind::Keycard;
@@ -3739,7 +3754,7 @@ static void TestWorldObjectsAndKeycards()
             "locked door handles use without its key");
     Require(message.find("red keycard") != std::string::npos,
             "locked door explains which key is missing");
-    Require(pickups.FixedUpdate(player) == 1, "player collects the red keycard pickup");
+    Require(advanceKeycardPickupTics() == 1, "player collects the red keycard pickup after six actor tics");
     Require(player.GetState().HasKeycard(Duke3DKeycard::Red),
             "collected keycard is added to player state");
     Require(objects.ActivateByTag(10, 1, &message),

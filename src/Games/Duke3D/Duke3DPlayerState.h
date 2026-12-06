@@ -410,7 +410,7 @@ public:
         switch (item)
         {
         case Duke3DInventoryItem::Medkit:
-            if (health_ >= 100) return false;
+            if (health_ >= maximumHealth_) return false;
             AddHealth(25);
             break;
         case Duke3DInventoryItem::Steroids:
