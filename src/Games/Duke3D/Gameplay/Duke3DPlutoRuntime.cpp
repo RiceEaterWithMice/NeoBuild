@@ -1111,13 +1111,41 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
         angle = distribution(random_);
         SetLuaNumber(state, data, "random_angle_set", 1.0);
     }
-    if ((flags & 4096u) != 0 && actors_ &&
-        actors_->HasProjectileWithinRadius(sprite->position, 256.0))
+    if ((flags & 4096u) != 0)
     {
-        const std::int32_t left = (playerAngle + 512) & 2047;
-        const std::int32_t right = (playerAngle + 1536) & 2047;
-        angle = std::abs(angleDifference(left, sprite->angle)) <
-            std::abs(angleDifference(right, sprite->angle)) ? right : left;
+        constexpr double FullTurn = 6.28318530717958647692;
+        const double actorRadians = static_cast<double>(angle) * FullTurn / 2048.0;
+        const double actorDirectionX = std::cos(actorRadians);
+        const double actorDirectionY = std::sin(actorRadians);
+        for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
+        {
+            const BuildSprite &projectile = imports_->world->sprites[index];
+            if (projectile.status != 4 || projectile.sector != sprite->sector ||
+                projectile.owner == static_cast<std::int16_t>(spriteIndex))
+                continue;
+
+            const double offsetX = projectile.position.x - sprite->position.x;
+            const double offsetY = projectile.position.y - sprite->position.y;
+            if (actorDirectionX * offsetX + actorDirectionY * offsetY < 0.0)
+                continue;
+
+            const double projectileRadians =
+                static_cast<double>(projectile.angle & 2047) * FullTurn / 2048.0;
+            const double projectileDirectionX = std::cos(projectileRadians);
+            const double projectileDirectionY = std::sin(projectileRadians);
+            if (projectileDirectionX * offsetX +
+                    projectileDirectionY * offsetY >= 0.0)
+                continue;
+
+            // Atomic dodges only projectiles that are travelling toward the
+            // actor and pass within 256 BUILD units of its current path.
+            const double cross = projectileDirectionX * offsetY -
+                projectileDirectionY * offsetX;
+            if (std::abs(cross) >= 256.0) continue;
+
+            angle = (angle - (512 + static_cast<std::int32_t>(random_() & 1024u))) & 2047;
+            break;
+        }
     }
     sprite->angle = static_cast<std::int16_t>(angle);
 

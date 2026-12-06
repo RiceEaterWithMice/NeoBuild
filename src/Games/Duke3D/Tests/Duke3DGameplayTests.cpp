@@ -2174,6 +2174,9 @@ static void TestPlutoRuntime()
                         "        killit\n"
                         "    }\n"
                         "ends\n"
+                        "state TEST_DODGE_MOVE\n"
+                        "    move TEST_MOVE 4096\n"
+                        "ends\n"
                         "state TEST_IFP_CROUCH\n"
                         "    ifp 8\n"
                         "        strength 29\n"
@@ -2461,6 +2464,9 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 136 50\n"
                         "    state TEST_ADD_WEAPON\n"
+                        "enda\n"
+                        "actor 137 50\n"
+                        "    state TEST_DODGE_MOVE\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2666,6 +2672,8 @@ static void TestPlutoRuntime()
         135, { 4000.0, 3600.0, shooterZ }, 0, 16);
     const std::int32_t addWeaponActorIndex = createShootTestActor(
         136, { 3800.0, 3600.0, shooterZ }, 0, 16);
+    const std::int32_t dodgeMoveActorIndex = createShootTestActor(
+        137, { 1000.0, 2500.0, shooterZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
@@ -2681,7 +2689,8 @@ static void TestPlutoRuntime()
                 soundSourceActorIndex >= 0 && soundStopActorIndex >= 0 &&
                 globalSoundActorIndex >= 0 && quoteActorIndex >= 0 &&
                 missingQuoteActorIndex >= 0 && breakableActorIndex >= 0 &&
-                addWeaponActorIndex >= 0 && ownerTileActorIndex >= 0 &&
+                addWeaponActorIndex >= 0 && dodgeMoveActorIndex >= 0 &&
+                ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
             "test sprites for Atomic target hitscan are created");
@@ -2789,7 +2798,7 @@ static void TestPlutoRuntime()
     Require(sideBlockerIndex >= 0, "offset-ray blocker sprite is created");
 
     BuildSprite approachingWeapon;
-    approachingWeapon.position = { 3300.0, 1800.0, shooterZ };
+    approachingWeapon.position = { 1500.0, 2500.0, shooterZ };
     approachingWeapon.sector = 0;
     approachingWeapon.status = 4;
     approachingWeapon.texture = 1;
@@ -2869,8 +2878,14 @@ static void TestPlutoRuntime()
             "CON breakable prop actor is registered with its weapon-hit script");
     Require(actors.IsActor(static_cast<std::size_t>(addWeaponActorIndex)),
             "CON addweapon fixture actor is registered");
+    Require(actors.IsActor(static_cast<std::size_t>(dodgeMoveActorIndex)),
+            "CON dodgebullet actor is registered");
 
     runtime.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *dodgingActor = imports.sprites->Get(
+        static_cast<std::size_t>(dodgeMoveActorIndex));
+    Require(dodgingActor && (dodgingActor->angle == 512 || dodgingActor->angle == 1536),
+            "Atomic dodgebullet turns away from a weapon travelling toward the actor");
     Require(actors.ApplyDamage(static_cast<std::size_t>(breakableActorIndex), 40),
             "weapon damage reaches the script-controlled breakable prop");
     Require(actors.IsActor(static_cast<std::size_t>(breakableActorIndex)) &&
