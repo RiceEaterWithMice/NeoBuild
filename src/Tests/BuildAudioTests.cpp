@@ -13,6 +13,7 @@
 #include <cstring>
 #include <iostream>
 #include <thread>
+#include <utility>
 #include <vector>
 
 static void AppendU16(std::vector<std::uint8_t> &d, std::uint16_t v)
@@ -543,6 +544,73 @@ static void TestSoundFont()
     assert(RenderPeak(music, 4410) == 0.0f);
 }
 
+static void TestOpenALSoftDevice()
+{
+#if defined(_WIN32)
+    _putenv_s("ALSOFT_DRIVERS", "null");
+#else
+    setenv("ALSOFT_DRIVERS", "null", 1);
+#endif
+    BuildAudio audio;
+    assert(audio.ConfigureBackend(std::make_unique<BuildOpenALAudioBackend>()));
+    assert(audio.Initialize(SharedEngine().GetImports()));
+    if (!audio.IsDeviceOpen())
+    {
+        std::cout << "OpenAL Soft device test skipped: " << audio.GetDeviceError() << '\n';
+        audio.Shutdown();
+        return;
+    }
+
+    assert(audio.UsesNativeVoiceBackend());
+    audio.SetReverb(192);
+    audio.SetReverbDelay(45);
+    if (!audio.HasEfxReverb())
+        std::cout << "OpenAL Soft EFX is unavailable; native voices will play without reverb\n";
+
+    int finished = 0;
+    audio.SetVoiceFinishedCallback([&finished](std::uint64_t) { ++finished; });
+    const BuildSoundId shortSound = audio.AddSound(ConstantSound(2205, 8000, 8000));
+    const BuildSoundId loopSound = audio.AddSound(ConstantSound(5000, 4000, 8000));
+    BuildSound stereoSound;
+    stereoSound.channels = 2;
+    stereoSound.sampleRate = 8000;
+    stereoSound.samples.reserve(2205 * 2);
+    for (std::size_t i = 0; i < 2205; ++i)
+    {
+        stereoSound.samples.push_back(1000);
+        stereoSound.samples.push_back(-1000);
+    }
+    const BuildSoundId stereoSoundId = audio.AddSound(std::move(stereoSound));
+    BuildVoiceParams loopParams;
+    loopParams.loop = true;
+    loopParams.loopStartFrame = 300;
+    loopParams.loopEndFrame = 1800;
+    loopParams.left = 180;
+    loopParams.right = 255;
+    loopParams.pitchCents = 150;
+    const BuildVoiceHandle looping = audio.Play(loopSound, loopParams);
+    const BuildVoiceHandle oneShot = audio.Play(shortSound);
+    const BuildVoiceHandle stereo = audio.Play(stereoSoundId);
+    assert(looping > 0 && oneShot > 0 && stereo > 0);
+    assert(audio.SetPan(looping, 220, 128, 255));
+    assert(audio.SetPitch(looping, -100));
+
+    for (int i = 0; i < 200 && finished < 2; ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        audio.Update();
+    }
+    assert(finished == 2);
+    assert(!audio.IsActive(oneShot));
+    assert(!audio.IsActive(stereo));
+    assert(audio.IsActive(looping));
+
+    assert(audio.Stop(looping));
+    audio.Update();
+    assert(finished == 3);
+    audio.Shutdown();
+}
+
 #if defined(BUILD_ENGINE_HAS_SDL2)
 static void TestSdlDevice()
 {
@@ -580,6 +648,7 @@ int RunBuildAudioTests()
     TestReverbAndStereoSources();
     TestMusic();
     TestSoundFont();
+    TestOpenALSoftDevice();
 #if defined(BUILD_ENGINE_HAS_SDL2)
     TestSdlDevice();
 #endif

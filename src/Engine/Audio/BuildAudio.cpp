@@ -81,6 +81,11 @@ bool BuildAudio::Initialize(const BuildEngineImports &imports)
         backend_ = std::make_unique<BuildNullAudioBackend>();
         backend_->Open(mixRate_, nullptr, nullptr);
     }
+    if (backend_ && backend_->UsesNativeVoices())
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        SubmitBackendStateLocked();
+    }
     return true;
 }
 
@@ -110,6 +115,16 @@ void BuildAudio::Shutdown() noexcept
 bool BuildAudio::IsDeviceOpen() const noexcept
 {
     return deviceOpen_;
+}
+
+bool BuildAudio::UsesNativeVoiceBackend() const noexcept
+{
+    return deviceOpen_ && backend_ && backend_->UsesNativeVoices();
+}
+
+bool BuildAudio::HasEfxReverb() const noexcept
+{
+    return deviceOpen_ && backend_ && backend_->HasEfxReverb();
 }
 
 BuildSoundId BuildAudio::AddSound(BuildSound sound)
@@ -174,6 +189,7 @@ bool BuildAudio::UnloadSound(BuildSoundId id)
         if (!voice.stopping && voice.sound.get() == target) BeginStopLocked(voice);
     }
     sounds_[static_cast<std::size_t>(id)].reset();
+    SubmitBackendStateLocked();
     return true;
 }
 
@@ -293,7 +309,9 @@ BuildVoiceHandle BuildAudio::PlayLocked(BuildSoundId id, const BuildVoiceParams 
 BuildVoiceHandle BuildAudio::Play(BuildSoundId id, const BuildVoiceParams &params)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    return PlayLocked(id, params);
+    const BuildVoiceHandle handle = PlayLocked(id, params);
+    if (handle > 0) SubmitBackendStateLocked();
+    return handle;
 }
 
 bool BuildAudio::Stop(BuildVoiceHandle handle)
@@ -302,6 +320,7 @@ bool BuildAudio::Stop(BuildVoiceHandle handle)
     Voice *voice = FindVoiceLocked(handle);
     if (!voice) return false;
     BeginStopLocked(*voice);
+    SubmitBackendStateLocked();
     return true;
 }
 
@@ -309,6 +328,7 @@ void BuildAudio::StopAll()
 {
     std::lock_guard<std::mutex> lock(mutex_);
     for (Voice &voice : voices_) BeginStopLocked(voice);
+    SubmitBackendStateLocked();
 }
 
 void BuildAudio::Pause()
@@ -317,6 +337,7 @@ void BuildAudio::Pause()
         std::lock_guard<std::mutex> lock(mutex_);
         if (paused_) return;
         paused_ = true;
+        SubmitBackendStateLocked();
     }
     music_.Pause();
 }
@@ -327,6 +348,7 @@ void BuildAudio::Resume()
         std::lock_guard<std::mutex> lock(mutex_);
         if (!paused_) return;
         paused_ = false;
+        SubmitBackendStateLocked();
     }
     music_.Resume();
 }
@@ -372,6 +394,7 @@ void BuildAudio::SetMaximumVoices(std::uint32_t maximumVoices)
         if (!lowestPriority) break;
         BeginStopLocked(*lowestPriority);
     }
+    SubmitBackendStateLocked();
 }
 
 bool BuildAudio::IsVoiceAvailable(std::int32_t priority) const
@@ -396,6 +419,7 @@ bool BuildAudio::SetPan(BuildVoiceHandle handle, std::int32_t volume, std::int32
     voice->left = ClampI(left, 0, 255);
     voice->right = ClampI(right, 0, 255);
     RefreshGainsLocked();
+    SubmitBackendStateLocked();
     return true;
 }
 
@@ -405,6 +429,7 @@ bool BuildAudio::SetPitch(BuildVoiceHandle handle, std::int32_t cents)
     Voice *voice = FindVoiceLocked(handle);
     if (!voice) return false;
     voice->pitchRatio = PitchCentsToRatio(cents);
+    SubmitBackendStateLocked();
     return true;
 }
 
@@ -416,6 +441,7 @@ bool BuildAudio::SetFrequency(BuildVoiceHandle handle, std::uint32_t hertz)
     if (!voice) return false;
     voice->pitchRatio = std::clamp(static_cast<double>(hertz) / static_cast<double>(voice->sound->sampleRate),
                                    MinimumPitchRatio, MaximumPitchRatio);
+    SubmitBackendStateLocked();
     return true;
 }
 
@@ -445,6 +471,7 @@ void BuildAudio::SetMasterVolume(std::int32_t volume)
     std::lock_guard<std::mutex> lock(mutex_);
     masterVolume_ = ClampI(volume, 0, 255);
     RefreshGainsLocked();
+    SubmitBackendStateLocked();
 }
 
 std::int32_t BuildAudio::GetMasterVolume() const
@@ -458,6 +485,7 @@ void BuildAudio::SetReverseStereo(bool reverse)
     std::lock_guard<std::mutex> lock(mutex_);
     reverseStereo_ = reverse;
     RefreshGainsLocked();
+    SubmitBackendStateLocked();
 }
 
 bool BuildAudio::GetReverseStereo() const
@@ -470,6 +498,7 @@ void BuildAudio::SetReverb(std::int32_t amount)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     reverbAmount_ = ClampI(amount, 0, 255);
+    SubmitBackendStateLocked();
 }
 
 std::int32_t BuildAudio::GetReverb() const
@@ -482,6 +511,7 @@ void BuildAudio::SetReverbDelay(std::int32_t milliseconds)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     reverbDelayMs_ = ClampI(milliseconds, 0, static_cast<std::int32_t>(MaximumReverbDelayMs));
+    SubmitBackendStateLocked();
 }
 
 std::int32_t BuildAudio::GetReverbDelay() const
@@ -496,12 +526,51 @@ void BuildAudio::SetVoiceFinishedCallback(VoiceFinishedCallback callback)
     finishedCallback_ = std::move(callback);
 }
 
+void BuildAudio::SubmitBackendStateLocked()
+{
+    if (!backend_ || !backend_->UsesNativeVoices()) return;
+
+    BuildAudioBackendState state;
+    state.paused = paused_;
+    state.reverbAmount = reverbAmount_;
+    state.reverbDelayMs = reverbDelayMs_;
+    state.voices.reserve(voices_.size());
+    for (const Voice &voice : voices_)
+    {
+        if (voice.stopping || !voice.sound) continue;
+        BuildAudioBackendVoice output;
+        output.handle = voice.handle;
+        output.sound = voice.sound;
+        output.gainLeft = voice.targetLeft;
+        output.gainRight = voice.targetRight;
+        output.pitchRatio = static_cast<float>(voice.pitchRatio);
+        output.loop = voice.loop;
+        output.loopStartFrame = voice.loopStart;
+        output.loopEndFrame = voice.loopEnd;
+        state.voices.push_back(std::move(output));
+    }
+    backend_->SubmitVoiceState(state);
+}
+
 void BuildAudio::Update()
 {
+    std::vector<std::int32_t> completed;
+    if (backend_ && backend_->UsesNativeVoices())
+        backend_->CollectFinishedVoices(completed);
+
     std::vector<std::uint64_t> pending;
     VoiceFinishedCallback callback;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        for (const std::int32_t handle : completed)
+        {
+            const auto voice = std::find_if(voices_.begin(), voices_.end(),
+                [handle](const Voice &item) { return item.handle == handle; });
+            if (voice == voices_.end()) continue;
+            if (!voice->stopping) finished_.push_back(voice->userData);
+            voices_.erase(voice);
+        }
+        SubmitBackendStateLocked();
         pending.swap(finished_);
         callback = finishedCallback_;
     }
@@ -628,7 +697,7 @@ void BuildAudio::Render(float *interleavedStereo, std::uint32_t frames)
 
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (initialized_ && !paused_)
+        if (initialized_ && !paused_ && !(backend_ && backend_->UsesNativeVoices()))
         {
             RenderVoicesLocked(interleavedStereo, frames);
             ApplyReverbLocked(interleavedStereo, frames);

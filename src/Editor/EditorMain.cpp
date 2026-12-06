@@ -507,13 +507,11 @@ int main(int argc, char **argv)
 
                 if (!gameEngine->IsInitialized())
                 {
-#if defined(BUILD_ENGINE_HAS_SDL2)
-                    if (!gameEngine->ConfigureAudioBackend(std::make_unique<BuildSdlAudioBackend>()))
+                    if (!gameEngine->ConfigureAudioBackend(std::make_unique<BuildOpenALAudioBackend>()))
                     {
                         if (error) *error = "Could not configure game audio";
                         return false;
                     }
-#endif
                     int drawableWidth = 0;
                     int drawableHeight = 0;
                     SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);

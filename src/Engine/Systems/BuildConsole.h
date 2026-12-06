@@ -65,10 +65,9 @@ public:
     // Text that arrived on stderr is at least a Warning.
     static BuildConsoleSeverity ClassifyText(std::string_view text, bool fromErrorStream = false);
 
-    // Copies everything the process writes to stdout and stderr into the log
-    // while still forwarding it to the original destination. On POSIX systems
-    // this redirects the file descriptors, so printf and library output are
-    // included; elsewhere only std::cout and std::cerr are captured.
+    // Copies stdout and stderr into the log while forwarding them to the
+    // original destination. Windows and POSIX builds redirect the C runtime
+    // descriptors, which also captures printf and native-library output.
     bool CaptureStandardStreams();
     void ReleaseStandardStreams() noexcept;
     bool IsCapturingStandardStreams() const noexcept;

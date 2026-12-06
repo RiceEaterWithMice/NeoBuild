@@ -32,7 +32,7 @@ jobs:
           arch: x86_64
           cache-after-prepare: true
           prepare: |
-            pkg install -y cmake ninja pkgconf fluidsynth ccache
+            pkg install -y cmake ninja pkgconf fluidsynth openal-soft ccache
           run: |
             export CCACHE_DIR="$PWD/.ccache/freebsd-amd64"
             export CCACHE_BASEDIR="$PWD"
@@ -94,7 +94,7 @@ jobs:
         with:
           arch: aarch64
           prepare: |
-            pkg_add cmake ninja pkgconf fluidsynth
+            pkg_add cmake ninja pkgconf fluidsynth openal
           run: |
             cmake -S src -B src/build/openbsd-arm64 -G Ninja \
               -DCMAKE_BUILD_TYPE=Release \
@@ -117,7 +117,7 @@ jobs:
           arch: aarch64
           prepare: |
             export PKG_PATH="https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r | cut -f 1,2 -d.)/All/"
-            pkg_add cmake ninja-build pkgconf fluidsynth
+            pkg_add cmake ninja-build pkgconf fluidsynth openal-soft
             export PATH="/usr/pkg/bin:/usr/pkg/sbin:$PATH"
           run: |
             cmake -S src -B src/build/netbsd-arm64 -G Ninja \

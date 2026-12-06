@@ -27,6 +27,7 @@ set(RUNTIME_SOURCES
     Systems/BuildVoxelSystem.cpp
     Audio/BuildSound.cpp
     Audio/BuildAudioBackend.cpp
+    Audio/BuildOpenALAudioBackend.cpp
     Audio/BuildAudio.cpp
     Audio/BuildFluidSynth.cpp
     Audio/BuildMusic.cpp
@@ -37,6 +38,44 @@ set(RUNTIME_SOURCES
 file(GLOB_RECURSE RUNTIME_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
 
 add_library(BuildEngineRuntime SHARED ${RUNTIME_SOURCES} ${RUNTIME_HEADERS})
+
+# OpenAL Soft headers are vendored. The backend loads the matching runtime
+# library at startup so headless and cross-compiled builds need no import SDK.
+set(BUILD_ENGINE_OPENAL_SOFT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/openal-soft")
+target_include_directories(BuildEngineRuntime PRIVATE
+    "${BUILD_ENGINE_OPENAL_SOFT_ROOT}/include")
+
+if(WIN32)
+    set(BUILD_ENGINE_WINDOWS_ARM_TARGET OFF)
+    if(CMAKE_GENERATOR_PLATFORM MATCHES "ARM" OR
+       CMAKE_VS_PLATFORM_NAME MATCHES "ARM" OR
+       CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM|ARM64|aarch64)$" OR
+       CMAKE_CXX_COMPILER_ARCHITECTURE_ID MATCHES "[Aa][Rr][Mm]" OR
+       "$ENV{VSCMD_ARG_TGT_ARCH}" MATCHES "^[Aa][Rr][Mm]")
+        set(BUILD_ENGINE_WINDOWS_ARM_TARGET ON)
+    endif()
+
+    if(NOT BUILD_ENGINE_WINDOWS_ARM_TARGET)
+        if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+            set(BUILD_ENGINE_OPENAL_SOFT_PLATFORM "Win32")
+        else()
+            set(BUILD_ENGINE_OPENAL_SOFT_PLATFORM "Win64")
+        endif()
+        set(BUILD_ENGINE_OPENAL_SOFT_DLL
+            "${BUILD_ENGINE_OPENAL_SOFT_ROOT}/bin/${BUILD_ENGINE_OPENAL_SOFT_PLATFORM}/soft_oal.dll")
+        if(NOT EXISTS "${BUILD_ENGINE_OPENAL_SOFT_DLL}")
+            message(FATAL_ERROR "The bundled OpenAL Soft runtime was not found: ${BUILD_ENGINE_OPENAL_SOFT_DLL}")
+        endif()
+        add_custom_command(TARGET BuildEngineRuntime POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${BUILD_ENGINE_OPENAL_SOFT_DLL}"
+                "$<TARGET_FILE_DIR:BuildEngineRuntime>"
+            VERBATIM)
+        install(FILES "${BUILD_ENGINE_OPENAL_SOFT_DLL}" DESTINATION .)
+    else()
+        message(STATUS "Windows ARM builds load soft_oal.dll at runtime; supply a matching ARM64/ARM32 OpenAL Soft build")
+    endif()
+endif()
 build_engine_enable_precompiled_headers(BuildEngineRuntime "${CMAKE_CURRENT_SOURCE_DIR}/BuildEnginePCH.h")
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "Engine" FILES ${RUNTIME_SOURCES} ${RUNTIME_HEADERS})
 

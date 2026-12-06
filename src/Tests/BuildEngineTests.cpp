@@ -1747,17 +1747,17 @@ static void TestConsole(BuildEngine &engine)
     assert(entries[1].severity == BuildConsoleSeverity::Error);
     assert(entries[2].severity == BuildConsoleSeverity::Info);
 
-    // Captured stdout and stderr end up in the log and are still forwarded.
+    // Captured C and C++ stdout/stderr end up in the log and are still forwarded.
     console->ClearLog();
     assert(console->CaptureStandardStreams());
     assert(console->IsCapturingStandardStreams());
     std::cout << "capture check: plain line" << std::endl;
     std::cerr << "capture check: stderr line" << std::endl;
     std::cout << "capture check: error while loading" << std::endl;
-#if defined(__unix__) || defined(__APPLE__)
-    std::printf("capture check: printf line\n");
+    std::fprintf(stdout, "capture check: printf stdout line\n");
     std::fflush(stdout);
-#endif
+    std::fprintf(stderr, "capture check: fprintf stderr line\n");
+    std::fflush(stderr);
     const auto findEntry = [console](const char *needle) -> const BuildConsoleEntry *
     {
         static std::vector<BuildConsoleEntry> snapshot;
@@ -1778,9 +1778,9 @@ static void TestConsole(BuildEngine &engine)
     assert(standardError && standardError->severity == BuildConsoleSeverity::Warning);
     const BuildConsoleEntry *failure = waitFor("error while loading");
     assert(failure && failure->severity == BuildConsoleSeverity::Error);
-#if defined(__unix__) || defined(__APPLE__)
-    assert(waitFor("printf line"));
-#endif
+    assert(waitFor("printf stdout line"));
+    const BuildConsoleEntry *nativeError = waitFor("fprintf stderr line");
+    assert(nativeError && nativeError->severity == BuildConsoleSeverity::Warning);
     console->ReleaseStandardStreams();
     assert(!console->IsCapturingStandardStreams());
     console->ClearLog();
