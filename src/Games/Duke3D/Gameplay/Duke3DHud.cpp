@@ -145,7 +145,9 @@ void Duke3DHud::Render(const BuildGameImports &imports,
                        float paletteFlashAlpha,
                        std::uint8_t paletteFlashRed,
                        std::uint8_t paletteFlashGreen,
-                       std::uint8_t paletteFlashBlue) const
+                       std::uint8_t paletteFlashBlue,
+                       std::int32_t tipTics,
+                       std::int32_t tipTile) const
 {
     if (!imports.world || !imports.view) return;
 
@@ -164,6 +166,14 @@ void Duke3DHud::Render(const BuildGameImports &imports,
         view.DrawColorOverlay(0.0f, 0.0f, width, height,
                               paletteFlashRed, paletteFlashGreen,
                               paletteFlashBlue, paletteFlashAlpha);
+
+    if (tipTics > 0 && tipTile >= 0)
+    {
+        const std::uint32_t frame = static_cast<std::uint32_t>(
+            std::clamp((26 - tipTics) >> 4, 0, 1));
+        DrawTile(view, assets, static_cast<std::uint32_t>(tipTile) + frame,
+            centerX, height - 32.0f * scale, scale, 0, 0, 20.0f * scale);
+    }
 
     if (damageFlash > 0.0f)
     {
