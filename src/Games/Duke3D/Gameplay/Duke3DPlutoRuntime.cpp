@@ -1480,12 +1480,7 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
             std::max(0.0, LuaNumber(state, 3)));
         if (!player_ || mask == 0) return false;
 
-        const BuildVector3 velocity = player_->GetHorizontalVelocity();
-        constexpr double TwoPi = 6.28318530717958647692;
-        const double facing = static_cast<double>(imports_->world->camera.angle & 2047) *
-            TwoPi / 2048.0;
-        const double forwardSpeed = velocity.x * std::cos(facing) +
-            velocity.y * std::sin(facing);
+        const double actorXVelocity = sprite->xVelocity;
         const double steroidTics = player_->GetState().GetSteroidsRemaining() * 26.0;
         const std::int32_t angleToActor = imports_->geometry->GetAngle(
             static_cast<std::int32_t>(sprite->position.x - camera.position.x),
@@ -1494,22 +1489,23 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         if (facingDifference > 1023) facingDifference -= 2048;
 
         bool matched = false;
-        if ((mask & 1u) && forwardSpeed >= 0.0 && forwardSpeed < 8.0) matched = true;
-        if ((mask & 2u) && forwardSpeed >= 8.0 && !player_->IsRunning()) matched = true;
-        if ((mask & 4u) && forwardSpeed >= 8.0 && player_->IsRunning()) matched = true;
-        if ((mask & 8u) && player_->IsJumpHeld() && player_->GetJumpingCounter() > 0) matched = true;
+        if ((mask & 1u) && actorXVelocity >= 0.0 && actorXVelocity < 8.0) matched = true;
+        if ((mask & 2u) && actorXVelocity >= 8.0 && !player_->IsRunning()) matched = true;
+        if ((mask & 4u) && actorXVelocity >= 8.0 && player_->IsRunning()) matched = true;
+        if ((mask & 8u) && player_->IsGrounded() && player_->IsJumpHeld()) matched = true;
         if ((mask & 16u) && player_->GetJumpingCounter() == 0 &&
             !player_->IsGrounded() && player_->GetVerticalVelocity() > 2048) matched = true;
-        if ((mask & 32u) && player_->IsGrounded() && forwardSpeed == 0.0) matched = true;
-        if ((mask & 64u) && player_->IsCrouching()) matched = true;
-        if ((mask & 128u) && forwardSpeed <= -8.0 && !player_->IsRunning()) matched = true;
-        if ((mask & 256u) && forwardSpeed <= -8.0 && player_->IsRunning()) matched = true;
+        if ((mask & 32u) && player_->GetJumpingCounter() > 348) matched = true;
+        if ((mask & 64u) && camera.position.z < sprite->position.z - (48.0 * 256.0)) matched = true;
+        if ((mask & 128u) && actorXVelocity <= -8.0 && !player_->IsRunning()) matched = true;
+        if ((mask & 256u) && actorXVelocity <= -8.0 && player_->IsRunning()) matched = true;
         if ((mask & 512u) && player_->IsKicking()) matched = true;
-        if ((mask & 1024u) && player_->IsCrouching()) matched = true;
+        if ((mask & 1024u) && player_->GetPlayerSpriteXRepeat() < 32) matched = true;
         if ((mask & 2048u) && player_->GetState().GetJetpackRemaining() > 0.0) matched = true;
-        if ((mask & 4096u) && steroidTics > 0.0) matched = true;
+        if ((mask & 4096u) && steroidTics > 0.0 && steroidTics < 400.0) matched = true;
         if ((mask & 8192u) && player_->IsGrounded()) matched = true;
-        if ((mask & 16384u) && player_->GetState().GetHealth() > 0) matched = true;
+        if ((mask & 16384u) && player_->GetPlayerSpriteXRepeat() > 32 &&
+            player_->GetState().GetHealth() > 0) matched = true;
         if ((mask & 32768u) && player_->GetState().GetHealth() <= 0) matched = true;
         if ((mask & 65536u) && std::abs(facingDifference) < 128) matched = true;
         return matched;

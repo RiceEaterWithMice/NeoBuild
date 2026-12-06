@@ -458,10 +458,15 @@ BuildVector3 Duke3DPlayerController::GetHorizontalVelocity() const noexcept
 
 bool Duke3DPlayerController::IsCrouching() const noexcept
 {
-    if (!imports_ || !imports_->sprites || playerSprite_ < 0) return false;
+    return GetPlayerSpriteXRepeat() < 32;
+}
+
+std::uint8_t Duke3DPlayerController::GetPlayerSpriteXRepeat() const noexcept
+{
+    if (!imports_ || !imports_->sprites || playerSprite_ < 0) return 0;
     const BuildSprite *sprite = imports_->sprites->Get(
         static_cast<std::size_t>(playerSprite_));
-    return sprite && sprite->xRepeat < 32;
+    return sprite ? sprite->xRepeat : 0;
 }
 
 std::uint8_t Duke3DPlayerController::GetHardLandingCounter() const noexcept

@@ -1632,8 +1632,11 @@ static void TestPlutoRuntime()
                         "        killit\n"
                         "    else\n"
                         "        ifstrength 50\n"
-                        "            ifpinventory 1 0\n"
-                        "                strength 17\n"
+                        "            ifp 64\n"
+                        "                ifpinventory 1 0\n"
+                        "                    strength 17\n"
+                        "                else\n"
+                        "                    strength 10\n"
                         "            else\n"
                         "                strength 10\n"
                         "        else\n"
@@ -1685,7 +1688,8 @@ static void TestPlutoRuntime()
             "Pluto runtime messages remain available to the HUD");
 
     BuildSprite actorSprite;
-    actorSprite.position = { 512.0, 512.0, 0.0 };
+    actorSprite.position = { 512.0, 512.0,
+        world.camera.position.z + (48.0 * 256.0) + 1.0 };
     actorSprite.sector = 0;
     actorSprite.status = 1;
     actorSprite.texture = 100;
