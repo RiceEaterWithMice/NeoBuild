@@ -2432,33 +2432,35 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         {
         case 0:
             return static_cast<std::int32_t>(
-                std::floor(playerState.GetSteroidsRemaining() * 26.0)) < expected;
+                std::lround(playerState.GetSteroidsRemaining() * 26.0)) != expected;
         case 1:
-            return playerState.GetArmor() < expected;
+            return playerState.GetArmor() != 100;
         case 2:
             return static_cast<std::int32_t>(
-                std::floor(playerState.GetScubaRemaining() * 26.0)) < expected;
+                std::lround(playerState.GetScubaRemaining() * 26.0)) != expected;
         case 3:
-            return playerState.GetHoloDukeAmount() < expected;
+            return playerState.GetHoloDukeAmount() != expected;
         case 4:
             return static_cast<std::int32_t>(
-                std::floor(playerState.GetJetpackRemaining() * 26.0)) < expected;
+                std::lround(playerState.GetJetpackRemaining() * 26.0)) != expected;
         case 6:
         {
-            bool hasKeycard = false;
-            if (sprite->palette == 0) hasKeycard = playerState.HasKeycard(Duke3DKeycard::Red);
-            else if (sprite->palette == 21) hasKeycard = playerState.HasKeycard(Duke3DKeycard::Blue);
-            else if (sprite->palette == 23) hasKeycard = playerState.HasKeycard(Duke3DKeycard::Yellow);
-            return (hasKeycard ? 1 : 0) < expected;
+            if (sprite->palette == 0)
+                return playerState.HasKeycard(Duke3DKeycard::Red);
+            if (sprite->palette == 21)
+                return playerState.HasKeycard(Duke3DKeycard::Blue);
+            if (sprite->palette == 23)
+                return playerState.HasKeycard(Duke3DKeycard::Yellow);
+            return false;
         }
         case 7:
             return static_cast<std::int32_t>(
-                std::floor(playerState.GetNightVisionRemaining() * 26.0)) < expected;
+                std::lround(playerState.GetNightVisionRemaining() * 26.0)) != expected;
         case 9:
-            return playerState.GetInventoryCount(Duke3DInventoryItem::Medkit) < expected;
+            return playerState.GetInventoryCount(Duke3DInventoryItem::Medkit) != expected;
         case 10:
             return static_cast<std::int32_t>(
-                std::floor(playerState.GetBootsRemaining() * 26.0)) < expected;
+                std::lround(playerState.GetBootsRemaining() * 26.0)) != expected;
         default:
             return false;
         }
