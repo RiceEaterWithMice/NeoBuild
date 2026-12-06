@@ -1679,6 +1679,7 @@ static void TestPlutoRuntime()
                         "include user.con\n"
                         "gamestartup 1 2 100 0 0 0 0 320 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
                         "gamevar TEST_GLOBAL 0 0\n"
+                        "gamevar TEST_START_FALL 0 0\n"
                         "gamevar TEST_ACTOR 0 2\n"
                         "gamevar TEST_RESULT 0 2\n"
                         "gamevar TEST_SIZE 0 2\n"
@@ -1728,9 +1729,12 @@ static void TestPlutoRuntime()
                         "        strength 4\n"
                         "ends\n"
                         "state TEST_FALL\n"
-                        "    ifvare TEST_FALL_DONE 0\n"
-                        "        set TEST_FALL_DONE 1\n"
-                        "        fall\n"
+                        "    ifvare TEST_START_FALL 1\n"
+                        "        ifvare TEST_FALL_DONE 0\n"
+                        "            set TEST_FALL_DONE 1\n"
+                        "            fall\n"
+                        "        else\n"
+                        "            nullop\n"
                         "    else\n"
                         "        nullop\n"
                         "ends\n"
@@ -2125,22 +2129,6 @@ static void TestPlutoRuntime()
                 !actors.IsBadGuy(static_cast<std::size_t>(rotfixedActorIndex)),
             "rotfixed useractors keep the original non-enemy actor classification");
 
-    runtime.FixedUpdate(1.0 / 26.0);
-    const BuildSprite *fallingConAfterFirstTic = imports.sprites->Get(
-        static_cast<std::size_t>(fallingConActorIndex));
-    Require(fallingConAfterFirstTic &&
-                fallingConAfterFirstTic->zVelocity == 320 &&
-                std::abs(fallingConAfterFirstTic->position.z - 4416.0) < 1.0,
-            "CON fall uses gamestartup gravitationalconstant on the shared 26 Hz actor clock");
-    for (int tic = 0; tic < 100; ++tic)
-        runtime.FixedUpdate(1.0 / 26.0);
-    const BuildSprite *landedConActor = imports.sprites->Get(
-        static_cast<std::size_t>(fallingConActorIndex));
-    Require(landedConActor &&
-                std::abs(landedConActor->position.z - (8192.0 - 4.0 * 256.0)) < 1.0 &&
-                landedConActor->zVelocity == 0,
-            "CON-controlled actors use the same fall and floor landing rules as native actors");
-
     player.Damage(10, Duke3DDamageType::Generic);
     runtime.SetMonstersOff(true);
     runtime.FixedUpdate(1.0 / 26.0);
@@ -2283,6 +2271,24 @@ static void TestPlutoRuntime()
     Require(!actors.IsActor(static_cast<std::size_t>(actorIndex)) &&
                 actors.GetKillCount() == 1,
             "the CON ifdead branch runs killit and records exactly one actor kill");
+
+    Require(runtime.RestoreVariables({ { "TEST_START_FALL", 1 } }),
+            "test enables the scripted actor fall after the other CON fixtures run");
+    runtime.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *fallingConAfterFirstTic = imports.sprites->Get(
+        static_cast<std::size_t>(fallingConActorIndex));
+    Require(fallingConAfterFirstTic &&
+                fallingConAfterFirstTic->zVelocity == 320 &&
+                std::abs(fallingConAfterFirstTic->position.z - 4416.0) < 1.0,
+            "CON fall uses gamestartup gravitationalconstant on the shared 26 Hz actor clock");
+    for (int tic = 0; tic < 100; ++tic)
+        runtime.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *landedConActor = imports.sprites->Get(
+        static_cast<std::size_t>(fallingConActorIndex));
+    Require(landedConActor &&
+                std::abs(landedConActor->position.z - (8192.0 - 4.0 * 256.0)) < 1.0 &&
+                landedConActor->zVelocity == 0,
+            "CON-controlled actors use the same fall and floor landing rules as native actors");
 
     runtime.SetMonstersOff(false);
     runtime.FixedUpdate(1.0 / 26.0);
