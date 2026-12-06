@@ -2555,6 +2555,7 @@ bool Duke3DPlutoRuntime::BindGameplaySystems(
     actors.SetEffectTiles(GetDefineValue("JIBS6"), GetDefineValue("BLOODPOOL"),
                           GetDefineValue("DUKELEG"), GetDefineValue("DUKETORSO"),
                           GetDefineValue("DUKEGUN"));
+    actors.SetSpaceTiles(GetDefineValue("MOONSKY1"), GetDefineValue("BIGORBIT1"));
 
     const int startupTop = lua_gettop(state_);
     lua_getglobal(state_, "CON");
