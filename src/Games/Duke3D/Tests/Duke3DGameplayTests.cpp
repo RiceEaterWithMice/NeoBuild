@@ -322,6 +322,26 @@ static void TestPlayerActionTimers()
     Require(player.ConsumeEndGameRequest(),
             "legacy DMO updates advance Atomic action timers using their recorded tic rate");
 
+    player.SetHoloDukeTile(90);
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::HoloDuke, 2);
+    Require(player.CycleInventoryItem() &&
+                player.GetSelectedInventoryItem() == Duke3DInventoryItem::HoloDuke,
+            "the HoloDuke can be selected from the inventory wheel");
+    Require(player.UseSelectedInventoryItem() && player.IsHoloDukeActive(),
+            "using HoloDuke activates its player state and creates the hologram sprite");
+    const BuildSprite *hologram = player.GetHoloDukeSprite();
+    Require(hologram && hologram->texture == 90 && hologram->palette == 1 &&
+                hologram->hitag != 0,
+            "the active HoloDuke is an independently tagged, translucent player sprite");
+    player.FixedUpdate(1.0 / 26.0);
+    Require(player.IsHoloDukeActive() && player.GetHoloDukeAmount() == 1 &&
+                player.GetHoloDukeSprite() != nullptr,
+            "HoloDuke sprite remains active while its timer counts down");
+    player.FixedUpdate(1.0 / 26.0);
+    Require(!player.IsHoloDukeActive() && player.GetHoloDukeAmount() == 0 &&
+                player.GetHoloDukeSprite() == nullptr,
+            "HoloDuke timer expiry disables and removes the hologram sprite");
+
     BuildSprite stompingActor;
     stompingActor.position = { 256.0, 0.0, 8192.0 };
     stompingActor.sector = 0;
