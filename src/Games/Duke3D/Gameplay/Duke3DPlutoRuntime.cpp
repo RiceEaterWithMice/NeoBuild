@@ -1130,33 +1130,14 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
             imports_->sprites->SetSector(spriteIndex, sprite->sector);
     }
 
-    if (sprite->zVelocity != 0 || LuaFieldNumber(state, data, "falling") != 0.0)
+    if (actors_)
     {
-        sprite->position.z += static_cast<double>(sprite->zVelocity) * deltaSeconds;
-        sprite->zVelocity = static_cast<std::int16_t>(std::clamp(
-            static_cast<int>(sprite->zVelocity) + static_cast<int>(std::lround(800.0 * deltaSeconds)),
-            static_cast<int>(INT16_MIN), static_cast<int>(INT16_MAX)));
-        const BuildVerticalRange range = imports_->geometry->GetZRange(
-            sprite->position, sprite->sector, 0.0, 0xffffffffu);
-        const double floorPosition = range.floorZ - 4.0 * 256.0;
-        if (sprite->position.z >= floorPosition && sprite->zVelocity >= 0)
-        {
-            sprite->position.z = floorPosition;
-            sprite->zVelocity = 0;
-            setDataNumber("falling", 0.0);
-            if (const BuildSector *sector = sprite->sector >= 0 &&
-                static_cast<std::size_t>(sprite->sector) < imports_->world->sectors.size()
-                    ? &imports_->world->sectors[static_cast<std::size_t>(sprite->sector)] : nullptr)
-            {
-                if (sector->lotag == 1)
-                    sprite->position.z += 24.0 * 256.0;
-            }
-        }
-        if (sprite->position.z <= range.ceilingZ && sprite->zVelocity < 0)
-        {
-            sprite->position.z = range.ceilingZ;
-            sprite->zVelocity = 0;
-        }
+        const bool requestedFall =
+            LuaFieldNumber(state, data, "falling") != 0.0;
+        actors_->UpdateScriptActorVerticalMovement(
+            spriteIndex, deltaSeconds, requestedFall);
+        SetLuaNumber(state, data, "falling",
+            actors_->IsFalling(spriteIndex) ? 1.0 : 0.0);
     }
 
     const double sizeStep = std::max(1.0, std::ceil(deltaSeconds * 26.0));
@@ -1780,6 +1761,7 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     {
         setDataNumber("falling", 1.0);
         sprite->zVelocity = 0;
+        if (actors_) actors_->SetFalling(spriteIndex, true);
     } else if (command == "operate")
     {
         if (interactions_)
