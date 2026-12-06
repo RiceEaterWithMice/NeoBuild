@@ -1436,6 +1436,48 @@ static void TestActorsWeaponsAndPickups()
                 imports.sprites->Get(static_cast<std::size_t>(shrunkPlayerPickup))->texture == 1,
             "Atomic pickup actors ignore Duke while the player is shrunk");
     playerSprite->xRepeat = 64;
+
+    const std::array<std::pair<std::int32_t, double>, 10> weaponPickupFixtures = {{
+        { 21, 200.0 },
+        { 28, 208.0 },
+        { 28, 216.0 },
+        { 22, 224.0 },
+        { 23, 232.0 },
+        { 26, 240.0 },
+        { 25, 248.0 },
+        { 29, 256.0 },
+        { 27, 264.0 },
+        { 24, 272.0 }
+    }};
+    for (const auto &fixture : weaponPickupFixtures)
+        Require(createDefaultPickup(fixture.first, 0, fixture.second) >= 0,
+                "Atomic map weapon pickup fixture is created");
+    Require(pickups.FixedUpdate(player) == weaponPickupFixtures.size(),
+            "every standard Atomic weapon pickup, including a duplicate shotgun, is consumed");
+    Require(player.GetState().OwnsWeapon(Duke3DWeapon::Pistol) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::Shotgun) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::Chaingun) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::RPG) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::PipeBomb) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::Shrinker) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::Expander) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::Devastator) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::TripMine) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::FreezeRay),
+            "Atomic weapon pickups grant their weapons and Shrinker also unlocks Expander");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 166 &&
+                player.GetState().GetAmmo(Duke3DAmmo::Shells) == 55 &&
+                player.GetState().GetAmmo(Duke3DAmmo::Rockets) == 55 &&
+                player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == 35 &&
+                player.GetState().GetAmmo(Duke3DAmmo::ShrinkerCells) == 20 &&
+                player.GetState().GetAmmo(Duke3DAmmo::DevastatorRounds) == 40 &&
+                player.GetState().GetAmmo(Duke3DAmmo::TripMines) == 1 &&
+                player.GetState().GetAmmo(Duke3DAmmo::FreezerCells) == 35,
+            "Atomic weapon pickup amounts are added, including ammo from a duplicate weapon");
+    Require(player.GetState().GetCurrentWeapon() == Duke3DWeapon::FreezeRay,
+            "collecting a map weapon selects it using Atomic addweapon behavior");
+    player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol);
+
     player.GetMutableState().AddInventory(Duke3DInventoryItem::Steroids, 1);
     Require(player.CycleInventoryItem(true) &&
                 player.GetSelectedInventoryItem() == Duke3DInventoryItem::Steroids,

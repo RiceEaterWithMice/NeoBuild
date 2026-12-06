@@ -324,7 +324,12 @@ public:
     void UnlockWeapon(Duke3DWeapon weapon) noexcept
     {
         const std::size_t index = static_cast<std::size_t>(weapon);
-        if (index < ownedWeapons_.size()) ownedWeapons_[index] = true;
+        if (index < ownedWeapons_.size())
+        {
+            ownedWeapons_[index] = true;
+            if (weapon == Duke3DWeapon::Shrinker)
+                ownedWeapons_[static_cast<std::size_t>(Duke3DWeapon::Expander)] = true;
+        }
     }
 
     bool SelectWeapon(Duke3DWeapon weapon) noexcept

@@ -111,23 +111,23 @@ bool Duke3DPickupSystem::Initialize(const BuildGameImports &imports)
     RegisterDefinition({ 49, Duke3DPickupKind::Ammo, 25,
                          static_cast<std::int32_t>(Duke3DAmmo::Shells) });
 
-    RegisterDefinition({ 21, Duke3DPickupKind::Weapon, 1,
+    RegisterDefinition({ 21, Duke3DPickupKind::Weapon, 48,
                          static_cast<std::int32_t>(Duke3DWeapon::Pistol) });
-    RegisterDefinition({ 28, Duke3DPickupKind::Weapon, 1,
+    RegisterDefinition({ 28, Duke3DPickupKind::Weapon, 10,
                          static_cast<std::int32_t>(Duke3DWeapon::Shotgun) });
-    RegisterDefinition({ 22, Duke3DPickupKind::Weapon, 1,
+    RegisterDefinition({ 22, Duke3DPickupKind::Weapon, 50,
                          static_cast<std::int32_t>(Duke3DWeapon::Chaingun) });
-    RegisterDefinition({ 23, Duke3DPickupKind::Weapon, 1,
+    RegisterDefinition({ 23, Duke3DPickupKind::Weapon, 5,
                          static_cast<std::int32_t>(Duke3DWeapon::RPG) });
-    RegisterDefinition({ 26, Duke3DPickupKind::Weapon, 1,
+    RegisterDefinition({ 26, Duke3DPickupKind::Weapon, 5,
                          static_cast<std::int32_t>(Duke3DWeapon::PipeBomb) });
-    RegisterDefinition({ 25, Duke3DPickupKind::Weapon, 1,
+    RegisterDefinition({ 25, Duke3DPickupKind::Weapon, 10,
                          static_cast<std::int32_t>(Duke3DWeapon::Shrinker) });
-    RegisterDefinition({ 29, Duke3DPickupKind::Weapon, 1,
+    RegisterDefinition({ 29, Duke3DPickupKind::Weapon, 15,
                          static_cast<std::int32_t>(Duke3DWeapon::Devastator) });
     RegisterDefinition({ 27, Duke3DPickupKind::Weapon, 1,
                          static_cast<std::int32_t>(Duke3DWeapon::TripMine) });
-    RegisterDefinition({ 24, Duke3DPickupKind::Weapon, 1,
+    RegisterDefinition({ 24, Duke3DPickupKind::Weapon, 25,
                          static_cast<std::int32_t>(Duke3DWeapon::FreezeRay) });
 
     RegisterDefinition({ 55, Duke3DPickupKind::Inventory, 1,
@@ -361,9 +361,52 @@ bool Duke3DPickupSystem::ApplyPickup(const Duke3DPickupDefinition &definition,
     case Duke3DPickupKind::Weapon:
     {
         const Duke3DWeapon weapon = static_cast<Duke3DWeapon>(definition.item);
-        const bool alreadyOwned = state.OwnsWeapon(weapon);
         state.UnlockWeapon(weapon);
-        return !alreadyOwned;
+
+        Duke3DAmmo ammo = Duke3DAmmo::Bullets;
+        bool hasAmmo = true;
+        switch (weapon)
+        {
+        case Duke3DWeapon::Kick:
+        case Duke3DWeapon::Pistol:
+        case Duke3DWeapon::Chaingun:
+            ammo = Duke3DAmmo::Bullets;
+            break;
+        case Duke3DWeapon::Shotgun:
+            ammo = Duke3DAmmo::Shells;
+            break;
+        case Duke3DWeapon::RPG:
+            ammo = Duke3DAmmo::Rockets;
+            break;
+        case Duke3DWeapon::PipeBomb:
+            ammo = Duke3DAmmo::PipeBombs;
+            break;
+        case Duke3DWeapon::Shrinker:
+            ammo = Duke3DAmmo::ShrinkerCells;
+            break;
+        case Duke3DWeapon::Devastator:
+            ammo = Duke3DAmmo::DevastatorRounds;
+            break;
+        case Duke3DWeapon::TripMine:
+            ammo = Duke3DAmmo::TripMines;
+            break;
+        case Duke3DWeapon::FreezeRay:
+            ammo = Duke3DAmmo::FreezerCells;
+            break;
+        case Duke3DWeapon::Expander:
+            ammo = Duke3DAmmo::ExpanderCells;
+            break;
+        default:
+            hasAmmo = false;
+            break;
+        }
+
+        if (hasAmmo && definition.amount > 0)
+            state.AddAmmo(ammo, definition.amount);
+        state.SelectWeapon(weapon);
+        // Atomic removes the pickup after addweapon, even when the player's
+        // ammunition is already at its maximum.
+        return true;
     }
     case Duke3DPickupKind::Inventory:
     {
