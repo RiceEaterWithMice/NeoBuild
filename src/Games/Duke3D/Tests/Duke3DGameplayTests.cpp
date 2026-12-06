@@ -2015,6 +2015,12 @@ static void TestPlutoRuntime()
                         "    else\n"
                         "        nullop\n"
                         "ends\n"
+                        "state TEST_IFP_ENDGAME\n"
+                        "    ifp 16384\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
                         "state TEST_CEILINGSPACE\n"
                         "    ifinspace\n"
                         "        strength 29\n"
@@ -2229,6 +2235,9 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 125 50\n"
                         "    state TEST_FLOORSPACE\n"
+                        "enda\n"
+                        "actor 126 50\n"
+                        "    state TEST_IFP_ENDGAME\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2402,6 +2411,8 @@ static void TestPlutoRuntime()
         124, { 3600.0, 3500.0, shooterZ }, 0, 16);
     const std::int32_t floorSpaceActorIndex = createShootTestActor(
         125, { 3600.0, 3700.0, shooterZ }, 0, 16);
+    const std::int32_t endGamePlayerActorIndex = createShootTestActor(
+        126, { 3600.0, 3900.0, shooterZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
@@ -2412,7 +2423,7 @@ static void TestPlutoRuntime()
                 respawnOptionActorIndex >= 0 && respawnInventoryActorIndex >= 0 &&
                 respawnItemActorIndex >= 0 && hitSpaceActorIndex >= 0 &&
                 ceilingSpaceActorIndex >= 0 && floorSpaceActorIndex >= 0 &&
-                ownerTileActorIndex >= 0 &&
+                endGamePlayerActorIndex >= 0 && ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
             "test sprites for Atomic target hitscan are created");
@@ -2583,6 +2594,8 @@ static void TestPlutoRuntime()
     Require(actors.IsActor(static_cast<std::size_t>(ceilingSpaceActorIndex)) &&
                 actors.IsActor(static_cast<std::size_t>(floorSpaceActorIndex)),
             "ceiling-space and floor-space condition actors are registered");
+    Require(actors.IsActor(static_cast<std::size_t>(endGamePlayerActorIndex)),
+            "ifp end-game condition actor is registered");
 
     player.Damage(10, Duke3DDamageType::Generic);
     runtime.SetMonstersOff(true);
@@ -2636,6 +2649,21 @@ static void TestPlutoRuntime()
     world.sectors[0].ceilingPalette = 0;
     world.sectors[0].floorFlags = 0;
     world.sectors[0].floorTexture = 0;
+
+    player.SetEndGameTimer(2);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(endGamePlayerActorIndex)) == 13,
+            "ifp bit 16384 is false while endofgame has a remaining countdown");
+    player.FixedUpdate(1.0 / 26.0);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(endGamePlayerActorIndex)) == 13,
+            "ifp bit 16384 remains false until the end-game countdown expires");
+    player.FixedUpdate(1.0 / 26.0);
+    Require(player.ConsumeEndGameRequest(),
+            "ifp test consumes the end-of-game request after the final tic");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(endGamePlayerActorIndex)) == 29,
+            "ifp bit 16384 becomes true when the end-game countdown is zero");
 
     BuildInputEvent useDown;
     useDown.type = BuildInputEventType::KeyDown;
