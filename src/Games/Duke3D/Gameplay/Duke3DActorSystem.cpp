@@ -530,7 +530,8 @@ void Duke3DActorSystem::AddKillCount(std::int32_t amount) noexcept
         ? maximum : killCount_ + increment;
 }
 
-std::int32_t Duke3DActorSystem::AddTransientEffect(const BuildSprite &source)
+std::int32_t Duke3DActorSystem::AddTransientEffect(
+    const BuildSprite &source, TransientEffectKind kind)
 {
     if (!imports_ || !imports_->sprites || !imports_->world ||
         source.sector < 0 ||
@@ -546,6 +547,7 @@ std::int32_t Duke3DActorSystem::AddTransientEffect(const BuildSprite &source)
 
     TransientEffect tracked;
     tracked.actor.spriteIndex = static_cast<std::size_t>(spriteIndex);
+    tracked.kind = kind;
     tracked.actor.health = 1;
     tracked.actor.maximumHealth = 1;
     tracked.actor.falling = true;
@@ -599,7 +601,7 @@ std::size_t Duke3DActorSystem::SpawnDebris(std::size_t sourceSprite,
             ? weaponTiles[static_cast<std::size_t>(index) % weaponTiles.size()] : -1;
         fragment.yVelocity = static_cast<std::int16_t>(std::clamp(
             debrisTile, -1, static_cast<std::int32_t>(INT16_MAX)));
-        if (AddTransientEffect(fragment) >= 0) ++created;
+        if (AddTransientEffect(fragment, TransientEffectKind::Scrap) >= 0) ++created;
     }
     return created;
 }
@@ -659,7 +661,7 @@ std::size_t Duke3DActorSystem::SpawnGuts(std::size_t sourceSprite,
         gib.zVelocity = static_cast<std::int16_t>(
             -512 - static_cast<std::int32_t>(random_() & 2047u));
         gib.owner = static_cast<std::int16_t>(owner);
-        if (AddTransientEffect(gib) >= 0) ++created;
+        if (AddTransientEffect(gib, TransientEffectKind::Gibs) >= 0) ++created;
     }
     return created;
 }
@@ -693,7 +695,7 @@ std::size_t Duke3DActorSystem::SpawnScatter(std::size_t sourceSprite,
         item.angle = static_cast<std::int16_t>(random_() & 2047u);
         item.flags = static_cast<std::uint16_t>(random_() & 12u);
         item.owner = 0;
-        if (AddTransientEffect(item) >= 0) ++created;
+        if (AddTransientEffect(item, TransientEffectKind::Scatter) >= 0) ++created;
     }
     return created;
 }
@@ -731,7 +733,7 @@ std::size_t Duke3DActorSystem::SpawnSpriteGlass(std::size_t sourceSprite,
             -512 - static_cast<std::int32_t>(random_() & 2047u));
         fragment.owner = static_cast<std::int16_t>(std::min<std::size_t>(
             sourceSprite, static_cast<std::size_t>(INT16_MAX)));
-        if (AddTransientEffect(fragment) >= 0) ++created;
+        if (AddTransientEffect(fragment, TransientEffectKind::Glass) >= 0) ++created;
     }
     return created;
 }
@@ -802,10 +804,46 @@ bool Duke3DActorSystem::ApplyPstompHit(std::size_t targetSprite,
 
 void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
 {
-    if (!imports_ || !imports_->world || !imports_->sprites || deltaSeconds <= 0.0)
+    if (!imports_ || !imports_->world || !imports_->sprites ||
+        !imports_->geometry || deltaSeconds <= 0.0)
         return;
+
     const double step = std::clamp(deltaSeconds, 0.0, 0.1);
     const auto &sine = imports_->world->sineTable;
+
+    const auto hideEffect = [this](TransientEffect &effect, BuildSprite &sprite)
+    {
+        sprite.texture = -1;
+        sprite.flags = static_cast<std::uint16_t>(sprite.flags | HiddenSpriteFlag);
+        sprite.xRepeat = 0;
+        sprite.yRepeat = 0;
+        effect.actor.alive = false;
+    };
+
+    const auto moveSector = [this](BuildSprite &sprite)
+    {
+        const std::int32_t sector = imports_->geometry->FindSector(
+            { sprite.position.x, sprite.position.y }, sprite.sector);
+        if (sector < 0 ||
+            static_cast<std::size_t>(sector) >= imports_->world->sectors.size())
+            return false;
+        sprite.sector = static_cast<std::int16_t>(sector);
+        return true;
+    };
+
+    const auto moveHorizontally = [&sine](BuildSprite &sprite)
+    {
+        const std::int32_t angle = sprite.angle & 2047;
+        const std::int64_t moveX =
+            static_cast<std::int64_t>(sprite.xVelocity) *
+            sine[static_cast<std::size_t>((angle + 512) & 2047)] / 16384;
+        const std::int64_t moveY =
+            static_cast<std::int64_t>(sprite.xVelocity) *
+            sine[static_cast<std::size_t>(angle)] / 16384;
+        sprite.position.x += static_cast<double>(moveX);
+        sprite.position.y += static_cast<double>(moveY);
+    };
+
     for (TransientEffect &effect : transientEffects_)
     {
         BuildSprite *sprite = imports_->sprites->Get(effect.actor.spriteIndex);
@@ -818,21 +856,332 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
         }
 
         effect.horizontalTicAccumulator += step;
-        while (effect.horizontalTicAccumulator + 1.0e-9 >= ActorPhysicsTicSeconds)
+        while (effect.horizontalTicAccumulator + 1.0e-9 >= ActorPhysicsTicSeconds &&
+               effect.actor.alive)
         {
             effect.horizontalTicAccumulator -= ActorPhysicsTicSeconds;
-            const std::int32_t angle = sprite->angle & 2047;
-            const std::int64_t moveX =
-                static_cast<std::int64_t>(sprite->xVelocity) *
-                sine[static_cast<std::size_t>((angle + 512) & 2047)] / 16384;
-            const std::int64_t moveY =
-                static_cast<std::int64_t>(sprite->xVelocity) *
-                sine[static_cast<std::size_t>(angle)] / 16384;
-            sprite->position.x += static_cast<double>(moveX);
-            sprite->position.y += static_cast<double>(moveY);
-        }
+            if (sprite->sector < 0 ||
+                static_cast<std::size_t>(sprite->sector) >= imports_->world->sectors.size())
+            {
+                hideEffect(effect, *sprite);
+                break;
+            }
 
-        UpdateVerticalMovement(effect.actor, *sprite, step);
+            BuildSector &sector =
+                imports_->world->sectors[static_cast<std::size_t>(sprite->sector)];
+            const double floorZ = imports_->geometry->GetFloorZ(
+                sprite->sector, sprite->position.x, sprite->position.y);
+            const double ceilingZ = imports_->geometry->GetCeilingZ(
+                sprite->sector, sprite->position.x, sprite->position.y);
+            if (!std::isfinite(floorZ) || !std::isfinite(ceilingZ) ||
+                floorZ <= ceilingZ)
+            {
+                hideEffect(effect, *sprite);
+                break;
+            }
+
+            switch (effect.kind)
+            {
+            case TransientEffectKind::Gibs:
+            {
+                std::int32_t &animationFrame = effect.temporaryData[0];
+                std::int32_t &animationClock = effect.temporaryData[1];
+                std::int32_t &landed = effect.temporaryData[2];
+                std::int32_t &lifeTics = effect.temporaryData[5];
+
+                if (sprite->xVelocity > 0)
+                    --sprite->xVelocity;
+                if (lifeTics < 30 * 10)
+                    ++lifeTics;
+                else
+                {
+                    hideEffect(effect, *sprite);
+                    break;
+                }
+
+                const double floorLimit = floorZ - 2.0 * 256.0;
+                if (sprite->position.z < floorLimit)
+                {
+                    if (animationClock < 2)
+                        ++animationClock;
+                    else if (sector.lotag != 2)
+                    {
+                        animationClock = 0;
+                        const bool dukePiece = sprite->texture == getDukeLegTile_ ||
+                            sprite->texture == getDukeTorsoTile_ ||
+                            sprite->texture == getDukeGunTile_;
+                        const std::int32_t lastFrame = dukePiece ? 6 : 2;
+                        animationFrame = animationFrame >= lastFrame
+                            ? 0 : animationFrame + 1;
+                    }
+
+                    if (sprite->zVelocity < ActorMaximumFallSpeed)
+                    {
+                        if (sector.lotag == 2)
+                        {
+                            if (sprite->zVelocity < 1024)
+                                sprite->zVelocity = static_cast<std::int16_t>(
+                                    sprite->zVelocity + 48);
+                            else
+                                sprite->zVelocity = 1024;
+                        } else
+                        {
+                            sprite->zVelocity = static_cast<std::int16_t>(
+                                std::min(ActorMaximumFallSpeed,
+                                    static_cast<std::int32_t>(sprite->zVelocity) +
+                                    gravityConstant_ - 50));
+                        }
+                    }
+
+                    moveHorizontally(*sprite);
+                    sprite->position.z += sprite->zVelocity;
+                    if (!moveSector(*sprite))
+                        hideEffect(effect, *sprite);
+                } else
+                {
+                    if (landed == 0)
+                    {
+                        if ((sector.floorFlags & 2u) != 0)
+                        {
+                            hideEffect(effect, *sprite);
+                            break;
+                        }
+                        landed = 1;
+                    }
+
+                    const double currentFloor = imports_->geometry->GetFloorZ(
+                        sprite->sector, sprite->position.x, sprite->position.y);
+                    sprite->position.z = currentFloor - 2.0 * 256.0;
+                    sprite->xVelocity = 0;
+                    if (sprite->texture == gibSixTile_)
+                    {
+                        ++animationClock;
+                        if ((animationClock & 3) == 0 && animationFrame < 7)
+                            ++animationFrame;
+                        if (animationClock > 20)
+                            hideEffect(effect, *sprite);
+                    } else
+                    {
+                        sprite->texture = static_cast<std::int16_t>(gibSixTile_);
+                        animationFrame = 0;
+                        animationClock = 0;
+                    }
+                }
+                break;
+            }
+
+            case TransientEffectKind::Glass:
+            {
+                std::int32_t &bounceCount = effect.temporaryData[0];
+                const double floorLimit = floorZ - ActorFloorClearance;
+                std::int32_t gravity = gravityConstant_;
+                if ((sector.floorFlags & 1u) != 0)
+                    gravity = 0;
+                else if ((sector.ceilingFlags & 1u) != 0 || sector.lotag == 2)
+                    gravity /= 6;
+
+                if (sprite->position.z < floorLimit)
+                {
+                    if (sprite->zVelocity < ActorMaximumFallSpeed)
+                        sprite->zVelocity = static_cast<std::int16_t>(
+                            std::min(ActorMaximumFallSpeed,
+                                static_cast<std::int32_t>(sprite->zVelocity) + gravity));
+                    else
+                        sprite->zVelocity = static_cast<std::int16_t>(ActorMaximumFallSpeed);
+                    sprite->position.z += sprite->zVelocity;
+                }
+
+                if (sprite->position.z >= floorLimit)
+                {
+                    sprite->position.z = floorLimit;
+                    if (bounceCount < 3)
+                    {
+                        sprite->zVelocity = static_cast<std::int16_t>(
+                            -((3 - bounceCount) << 8) -
+                            static_cast<std::int32_t>(random_() & 511u));
+                        if (sector.lotag == 2) sprite->zVelocity >>= 1;
+                        sprite->xRepeat >>= 1;
+                        sprite->yRepeat >>= 1;
+                        ++bounceCount;
+                    } else
+                    {
+                        hideEffect(effect, *sprite);
+                        break;
+                    }
+                }
+
+                if (sprite->xVelocity > 0)
+                    sprite->xVelocity = static_cast<std::int16_t>(
+                        std::max(0, static_cast<int>(sprite->xVelocity) - 2));
+                else
+                    sprite->xVelocity = 0;
+                sprite->flags = static_cast<std::uint16_t>(
+                    (sprite->flags & ~0x000cu) |
+                    ((static_cast<std::uint16_t>(sprite->xVelocity) & 3u) << 2));
+                moveHorizontally(*sprite);
+                if (!moveSector(*sprite)) hideEffect(effect, *sprite);
+                break;
+            }
+
+            case TransientEffectKind::Scrap:
+            {
+                std::int32_t &animationFrame = effect.temporaryData[0];
+                std::int32_t &animationClock = effect.temporaryData[1];
+                if (sprite->xVelocity > 0)
+                    --sprite->xVelocity;
+                const double floorLimit = floorZ - 2.0 * 256.0;
+                if (sprite->position.z < floorLimit)
+                {
+                    if (animationClock < 1)
+                        ++animationClock;
+                    else
+                    {
+                        animationClock = 0;
+                        animationFrame = (animationFrame + 1) & 7;
+                    }
+                    if (sprite->zVelocity < 4096)
+                        sprite->zVelocity = static_cast<std::int16_t>(
+                            std::min(4096, static_cast<int>(sprite->zVelocity) +
+                                gravityConstant_ - 50));
+                    moveHorizontally(*sprite);
+                    sprite->position.z += sprite->zVelocity;
+                    if (!moveSector(*sprite))
+                        hideEffect(effect, *sprite);
+                } else
+                {
+                    sprite->position.z = floorLimit;
+                    if (sprite->yVelocity > 0 && imports_->sprites)
+                    {
+                        BuildSprite dropped;
+                        dropped.position = sprite->position;
+                        dropped.sector = sprite->sector;
+                        dropped.status = 1;
+                        dropped.texture = sprite->yVelocity;
+                        dropped.xRepeat = 16;
+                        dropped.yRepeat = 16;
+                        dropped.angle = sprite->angle;
+                        const std::int32_t droppedIndex = imports_->sprites->Create(dropped);
+                        if (droppedIndex >= 0)
+                        {
+                            if (BuildSprite *created = imports_->sprites->Get(
+                                    static_cast<std::size_t>(droppedIndex)))
+                                created->hitag = created->lotag = 0;
+                        }
+                    }
+                    hideEffect(effect, *sprite);
+                }
+                break;
+            }
+
+            case TransientEffectKind::Scatter:
+            {
+                std::int32_t &phase = effect.temporaryData[0];
+                sprite->xVelocity = static_cast<std::int16_t>(
+                    static_cast<std::int32_t>(random_() & 7u) +
+                    sine[static_cast<std::size_t>(phase & 2047)] / 512);
+                phase += static_cast<std::int32_t>(random_() & 63u);
+                if ((phase & 2047) > 512 && (phase & 2047) < 1596)
+                {
+                    const std::int32_t limit = sector.lotag == 2 ? 64 : 144;
+                    if (sprite->zVelocity < limit)
+                        sprite->zVelocity = static_cast<std::int16_t>(
+                            std::min(limit,
+                                static_cast<std::int32_t>(sprite->zVelocity) +
+                                (gravityConstant_ >> 5) +
+                                static_cast<std::int32_t>(random_() & 7u)));
+                }
+
+                moveHorizontally(*sprite);
+                if (!moveSector(*sprite))
+                {
+                    hideEffect(effect, *sprite);
+                    break;
+                }
+
+                const double currentFloor = imports_->geometry->GetFloorZ(
+                    sprite->sector, sprite->position.x, sprite->position.y);
+                if (sprite->position.z > currentFloor)
+                {
+                    sprite->position.z = currentFloor;
+                    sprite->zVelocity = 0;
+                    bool nearBloodPool = false;
+                    for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
+                    {
+                        const BuildSprite *candidate = imports_->sprites->Get(index);
+                        if (!candidate || candidate->texture != bloodPoolTile_ ||
+                            candidate->sector != sprite->sector)
+                            continue;
+                        const double dx = candidate->position.x - sprite->position.x;
+                        const double dy = candidate->position.y - sprite->position.y;
+                        if (std::sqrt(dx * dx + dy * dy) < 348.0)
+                        {
+                            nearBloodPool = true;
+                            break;
+                        }
+                    }
+                    if (nearBloodPool) sprite->palette = 2;
+                }
+                break;
+            }
+
+            case TransientEffectKind::BloodPool:
+            {
+                std::int32_t &initialized = effect.temporaryData[0];
+                std::int32_t &growTics = effect.temporaryData[2];
+                const double floorLimit = floorZ - ActorFloorClearance;
+                std::int32_t gravity = gravityConstant_;
+                if ((sector.floorFlags & 1u) != 0)
+                    gravity = 0;
+                else if ((sector.ceilingFlags & 1u) != 0 || sector.lotag == 2)
+                    gravity /= 6;
+
+                if (initialized == 0)
+                {
+                    initialized = 1;
+                    if ((sector.floorFlags & 2u) != 0)
+                    {
+                        hideEffect(effect, *sprite);
+                        break;
+                    }
+                }
+
+                if (sprite->position.z < floorLimit)
+                {
+                    if (sprite->zVelocity < ActorMaximumFallSpeed)
+                        sprite->zVelocity = static_cast<std::int16_t>(
+                            std::min(ActorMaximumFallSpeed,
+                                static_cast<int>(sprite->zVelocity) + gravity));
+                    sprite->position.z += sprite->zVelocity;
+                }
+                if (sprite->position.z >= floorLimit)
+                {
+                    sprite->position.z = floorLimit;
+                    sprite->zVelocity = 0;
+                }
+                if (growTics < 32)
+                {
+                    ++growTics;
+                    if (sprite->xRepeat < 32 && sprite->yRepeat < 32)
+                    {
+                        const std::int32_t growX = static_cast<std::int32_t>(random_() & 3u);
+                        const std::int32_t growY = static_cast<std::int32_t>(random_() & 3u);
+                        sprite->xRepeat = static_cast<std::uint8_t>(
+                            std::min(32, static_cast<int>(sprite->xRepeat) + growX));
+                        sprite->yRepeat = static_cast<std::uint8_t>(
+                            std::min(32, static_cast<int>(sprite->yRepeat) + growY));
+                    }
+                    if (growTics == 32)
+                    {
+                        sprite->xRepeat = static_cast<std::uint8_t>(
+                            sprite->xRepeat > 6 ? sprite->xRepeat - 6 : 0);
+                        sprite->yRepeat = static_cast<std::uint8_t>(
+                            sprite->yRepeat > 6 ? sprite->yRepeat - 6 : 0);
+                    }
+                }
+                break;
+            }
+            }
+        }
     }
 
     transientEffects_.erase(std::remove_if(transientEffects_.begin(),
