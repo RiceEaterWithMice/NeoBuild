@@ -2489,7 +2489,7 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         return true;
     }
     if (condition == "ifhitspace")
-        return (player_ && player_->IsJumpHeld()) ||
+        return (player_ && player_->IsUseHeld()) ||
             LuaFieldNumber(state, context, "hitspace") != 0.0;
     if (condition == "ifactornotstayput")
     {
