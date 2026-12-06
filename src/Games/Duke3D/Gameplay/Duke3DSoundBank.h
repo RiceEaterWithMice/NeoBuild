@@ -3,6 +3,7 @@
 #include <Audio/BuildAudio.h>
 #include <SDK/BuildGame.h>
 #include <Resources/BuildFileSystem.h>
+#include "Duke3DPlutoRuntime.h"
 #include <Core/BuildWorld.h>
 #include <Geometry/BuildGeometry.h>
 
@@ -26,7 +27,8 @@ class Duke3DSoundBank final
 public:
     static constexpr std::uint32_t DefaultMaximumVoices = 8;
 
-    bool Initialize(const BuildGameImports &imports, std::string *error = nullptr)
+    bool Initialize(const BuildGameImports &imports, std::string *error = nullptr,
+                    const Duke3DPlutoRuntime *conRuntime = nullptr)
     {
         Shutdown();
         if (!imports.audio || !imports.fileSystem)
@@ -41,6 +43,7 @@ public:
         hasOriginalMaximumVoices_ = true;
         audio_->SetMaximumVoices(DefaultMaximumVoices);
         fileSystem_ = imports.fileSystem;
+        conRuntime_ = conRuntime;
         LoadLegacySoundDefinitions();
 
         std::vector<std::uint8_t> data;
@@ -330,6 +333,7 @@ public:
         hasOriginalMaximumVoices_ = false;
         imports_ = nullptr;
         fileSystem_ = nullptr;
+        conRuntime_ = nullptr;
         audio_ = nullptr;
     }
 
@@ -502,7 +506,7 @@ private:
     std::string FindTitleMusicTrack() const
     {
         std::vector<std::uint8_t> defs;
-        if (ReadAsset("DEFS.CON", defs))
+        if (ReadLegacyConAsset("DEFS.CON", defs))
         {
             std::istringstream input(std::string(defs.begin(), defs.end()));
             std::string line;
@@ -565,6 +569,17 @@ private:
             (fileSystem_->ReadFile(path, data) || fileSystem_->ReadGroupEntry(path, data));
     }
 
+    bool ReadLegacyConAsset(const std::string &path, std::vector<std::uint8_t> &data) const
+    {
+        if (ReadAsset(path, data)) return true;
+        if (!conRuntime_) return false;
+
+        std::string source;
+        if (!conRuntime_->GetConFileText(path, source)) return false;
+        data.assign(source.begin(), source.end());
+        return true;
+    }
+
     BuildSoundId ResolveNumbered(std::int32_t number)
     {
         const auto loaded = numberedLoaded_.find(number);
@@ -589,10 +604,10 @@ private:
     {
         std::vector<std::uint8_t> defs;
         std::vector<std::uint8_t> user;
-        if (!ReadAsset("USER.CON", user)) return;
+        if (!ReadLegacyConAsset("USER.CON", user)) return;
 
         std::unordered_map<std::string, std::int32_t> numbers;
-        if (ReadAsset("DEFS.CON", defs))
+        if (ReadLegacyConAsset("DEFS.CON", defs))
         {
             std::istringstream input(std::string(defs.begin(), defs.end()));
             std::string line;
@@ -1167,6 +1182,7 @@ private:
     const BuildGameImports *imports_ = nullptr;
     BuildAudio *audio_ = nullptr;
     BuildFileSystem *fileSystem_ = nullptr;
+    const Duke3DPlutoRuntime *conRuntime_ = nullptr;
     std::unordered_map<std::string, BuildSoundId> sounds_;
     std::unordered_map<std::string, NumberedSound> aliasDefinitions_;
     std::unordered_map<std::string, NumberedSound> legacyDefinitions_;

@@ -30,6 +30,7 @@ public:
     void SetMessage(std::string message);
     const std::map<std::string, std::int32_t> &GetVariables() const noexcept;
     bool RestoreVariables(const std::map<std::string, std::int32_t> &variables);
+    bool GetConFileText(const std::string &fileName, std::string &source) const;
 
 private:
     static int LuaMessage(lua_State *state);

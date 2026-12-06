@@ -417,17 +417,17 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
         Shutdown();
         return false;
     }
-    if (!LoadGameSounds(&resourceError))
-    {
-        std::cerr << "Duke3D: " << resourceError << '\n';
-        Shutdown();
-        return false;
-    }
-
     std::string plutoError;
     if (!pluto_.Initialize(imports, player_, interactions_, &plutoError))
     {
         std::cerr << "Duke3D: " << plutoError << '\n';
+        Shutdown();
+        return false;
+    }
+
+    if (!LoadGameSounds(&resourceError))
+    {
+        std::cerr << "Duke3D: " << resourceError << '\n';
         Shutdown();
         return false;
     }
@@ -821,7 +821,7 @@ bool Duke3DGame::LoadGameResources(std::string *error)
 
 bool Duke3DGame::LoadGameSounds(std::string *error)
 {
-    return imports_ && sounds_.Initialize(*imports_, error);
+    return imports_ && sounds_.Initialize(*imports_, error, &pluto_);
 }
 
 void Duke3DGame::ApplySettings() noexcept

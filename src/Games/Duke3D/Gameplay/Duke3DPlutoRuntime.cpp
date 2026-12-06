@@ -341,6 +341,88 @@ bool Duke3DPlutoRuntime::RestoreVariables(
     return true;
 }
 
+bool Duke3DPlutoRuntime::GetConFileText(const std::string &fileName,
+                                             std::string &source) const
+{
+    source.clear();
+    if (!state_ || fileName.empty()) return false;
+
+    std::string wanted = fileName;
+    std::transform(wanted.begin(), wanted.end(), wanted.begin(),
+        [](unsigned char character)
+        {
+            return static_cast<char>(std::toupper(character));
+        });
+
+    lua_getglobal(state_, "CON");
+    lua_getfield(state_, -1, "files");
+    if (!lua_istable(state_, -1))
+    {
+        lua_pop(state_, 2);
+        return false;
+    }
+
+    const std::size_t fileCount = lua_rawlen(state_, -1);
+    bool foundFile = false;
+    for (std::size_t fileIndex = 1; fileIndex <= fileCount; ++fileIndex)
+    {
+        lua_geti(state_, -1, static_cast<lua_Integer>(fileIndex));
+        lua_getfield(state_, -1, "name");
+        const char *nameValue = lua_tostring(state_, -1);
+        std::string actualName = nameValue ? nameValue : "";
+        std::transform(actualName.begin(), actualName.end(), actualName.begin(),
+            [](unsigned char character)
+            {
+                return static_cast<char>(std::toupper(character));
+            });
+        lua_pop(state_, 1);
+
+        if (actualName != wanted)
+        {
+            lua_pop(state_, 1);
+            continue;
+        }
+
+        lua_getfield(state_, -1, "lines");
+        if (!lua_istable(state_, -1))
+        {
+            lua_pop(state_, 2);
+            break;
+        }
+
+        const std::size_t lineCount = lua_rawlen(state_, -1);
+        for (std::size_t lineIndex = 1; lineIndex <= lineCount; ++lineIndex)
+        {
+            lua_geti(state_, -1, static_cast<lua_Integer>(lineIndex));
+            lua_getfield(state_, -1, "tokens");
+            if (lua_istable(state_, -1))
+            {
+                const std::size_t tokenCount = lua_rawlen(state_, -1);
+                for (std::size_t tokenIndex = 1; tokenIndex <= tokenCount; ++tokenIndex)
+                {
+                    lua_geti(state_, -1, static_cast<lua_Integer>(tokenIndex));
+                    std::size_t length = 0;
+                    const char *token = lua_tolstring(state_, -1, &length);
+                    if (token)
+                    {
+                        if (tokenIndex > 1) source.push_back(' ');
+                        source.append(token, length);
+                    }
+                    lua_pop(state_, 1);
+                }
+                source.push_back('\n');
+            }
+            lua_pop(state_, 2);
+        }
+        lua_pop(state_, 2);
+        foundFile = true;
+        break;
+    }
+
+    lua_pop(state_, 2);
+    return foundFile;
+}
+
 int Duke3DPlutoRuntime::LuaMessage(lua_State *state)
 {
     auto *runtime = static_cast<Duke3DPlutoRuntime *>(

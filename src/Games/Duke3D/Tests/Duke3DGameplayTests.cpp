@@ -1662,6 +1662,11 @@ static void TestPlutoRuntime()
     Require(runtime.GetMessage() == "Pluto is running" &&
                 runtime.GetMessageSerial() == 1,
             "Pluto runtime messages remain available to the HUD");
+
+    std::string cachedUserCon;
+    Require(runtime.GetConFileText("USER.CON", cachedUserCon) &&
+                cachedUserCon.find("definesound TEST_SOUND TEST.VOC") != std::string::npos,
+            "sound metadata remains readable from generated Pluto modules after loose CON files are deleted");
     Require(runtime.RestoreVariables({ { "quest_stage", 7 } }) &&
                 runtime.GetVariables().at("quest_stage") == 7,
             "integer game variables are stored in the Pluto global table");
