@@ -1376,13 +1376,24 @@ bool Duke3DPlutoRuntime::CanShootTarget(
                 (world.walls[static_cast<std::size_t>(hit.wall)].flags & 16u) != 0;
         }
 
-        return ShotResult{ hit.distance, hitSameTile, hitOneSidedWall };
+        // The original helper measures the horizontal hit with BUILD's ldist
+        // approximation rather than the Euclidean distance along the ray.
+        const double hitX = std::abs(hit.position.x - origin.x);
+        const double hitY = std::abs(hit.position.y - origin.y);
+        const double hitDistance = std::max(hitX, hitY) +
+            std::min(hitX, hitY) * 0.5;
+
+        // The original helper returns 1<<30 for an enemy that hits a one-sided
+        // wall. The CON condition treats that as a distant hit on the angled
+        // retries, but only the first ray has the explicit success shortcut.
+        const double returnedDistance = hitOneSidedWall
+            ? static_cast<double>(1u << 30u) : hitDistance;
+        return ShotResult{ returnedDistance, hitSameTile, hitOneSidedWall };
     };
 
     const auto passes = [](const ShotResult &shot, double requiredDistance)
     {
-        return shot.hitOneSidedWall ||
-            (shot.distance > requiredDistance && !shot.hitSameTile);
+        return shot.distance > requiredDistance && !shot.hitSameTile;
     };
 
     const ShotResult forward = shootAtAngle(0);
@@ -1392,8 +1403,6 @@ bool Duke3DPlutoRuntime::CanShootTarget(
         return false;
 
     const ShotResult angledRight = shootAtAngle(angleOffset);
-    if (angledRight.hitOneSidedWall)
-        return true;
     if (!passes(angledRight, minimumDistance))
         return false;
 
