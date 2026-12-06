@@ -1749,11 +1749,7 @@ static void TestConsole(BuildEngine &engine)
 
     // Captured C and C++ stdout/stderr end up in the log and are still forwarded.
     console->ClearLog();
-    std::fprintf(stdout, "CONSOLE_TEST: before capture\n");
-    std::fflush(stdout);
     assert(console->CaptureStandardStreams());
-    std::fprintf(stdout, "CONSOLE_TEST: capture started\n");
-    std::fflush(stdout);
     assert(console->IsCapturingStandardStreams());
     std::cout << "capture check: plain line" << std::endl;
     std::cerr << "capture check: stderr line" << std::endl;
@@ -1762,8 +1758,6 @@ static void TestConsole(BuildEngine &engine)
     std::fflush(stdout);
     std::fprintf(stderr, "capture check: fprintf stderr line\n");
     std::fflush(stderr);
-    std::fprintf(stdout, "CONSOLE_TEST: writes flushed\n");
-    std::fflush(stdout);
     const auto findEntry = [console](const char *needle) -> const BuildConsoleEntry *
     {
         static std::vector<BuildConsoleEntry> snapshot;
@@ -1778,8 +1772,6 @@ static void TestConsole(BuildEngine &engine)
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         return findEntry(needle);
     };
-    std::fprintf(stdout, "CONSOLE_TEST: waiting for captured lines\n");
-    std::fflush(stdout);
     const BuildConsoleEntry *plain = waitFor("plain line");
     assert(plain && plain->severity == BuildConsoleSeverity::Info);
     const BuildConsoleEntry *standardError = waitFor("stderr line");
@@ -1789,11 +1781,7 @@ static void TestConsole(BuildEngine &engine)
     assert(waitFor("printf stdout line"));
     const BuildConsoleEntry *nativeError = waitFor("fprintf stderr line");
     assert(nativeError && nativeError->severity == BuildConsoleSeverity::Warning);
-    std::fprintf(stdout, "CONSOLE_TEST: before release\n");
-    std::fflush(stdout);
     console->ReleaseStandardStreams();
-    std::fprintf(stdout, "CONSOLE_TEST: after release\n");
-    std::fflush(stdout);
     assert(!console->IsCapturingStandardStreams());
     console->ClearLog();
 }
