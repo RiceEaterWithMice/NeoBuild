@@ -1362,7 +1362,7 @@ bool Duke3DPlutoRuntime::CanShootTarget(
     const double minimumDistance = largeEnemy ? 3084.0 : 768.0;
     const std::int32_t angleOffset = largeEnemy ? 48 : 16;
     constexpr double FullTurn = 6.28318530717958647692;
-    constexpr double MaximumRayDistance = 65536.0;
+    constexpr double MaximumRayDistance = static_cast<double>(1u << 30u);
     constexpr std::int64_t DukeHitScanGoal = (1LL << 29) - 1;
     constexpr std::uint32_t DukeHitscanClipMask = 0x00010001u;
 
