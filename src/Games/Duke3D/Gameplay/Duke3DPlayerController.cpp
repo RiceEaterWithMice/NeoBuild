@@ -149,6 +149,8 @@ void Duke3DPlayerController::Shutdown() noexcept
     kneeTics_ = 0;
     kneeTargetSprite_ = -1;
     pendingPstompTarget_ = -1;
+    endGameTicsRemaining_ = 0;
+    endGameRequested_ = false;
     lastDamageType_ = Duke3DDamageType::Generic;
     verticalSpeed_ = 0.0;
     verticalVelocity_ = 0;
@@ -223,6 +225,13 @@ std::int32_t Duke3DPlayerController::ConsumePstompTarget() noexcept
     const std::int32_t target = pendingPstompTarget_;
     pendingPstompTarget_ = -1;
     return target;
+}
+
+bool Duke3DPlayerController::ConsumeEndGameRequest() noexcept
+{
+    const bool requested = endGameRequested_;
+    endGameRequested_ = false;
+    return requested;
 }
 
 
@@ -367,6 +376,8 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
         kneeTics_ = 0;
         kneeTargetSprite_ = -1;
         pendingPstompTarget_ = -1;
+        endGameTicsRemaining_ = 0;
+        endGameRequested_ = false;
         UpdatePlayerSprite();
         imports_->view->SetCamera(imports_->world->camera);
         return;
@@ -408,6 +419,12 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
                 kneeTargetSprite_ = -1;
                 kneeTics_ = 0;
             }
+        }
+        if (endGameTicsRemaining_ > 0)
+        {
+            --endGameTicsRemaining_;
+            if (endGameTicsRemaining_ == 0)
+                endGameRequested_ = true;
         }
     }
     quickKickRemaining_ = static_cast<double>(quickKickTicsRemaining_) / 26.0;
