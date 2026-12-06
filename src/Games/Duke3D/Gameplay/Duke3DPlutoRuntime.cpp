@@ -1319,14 +1319,43 @@ bool Duke3DPlutoRuntime::CanShootTarget(
         return false;
 
     const BuildWorld &world = *imports_->world;
-    const double distanceX = std::abs(world.camera.position.x - sprite.position.x);
-    const double distanceY = std::abs(world.camera.position.y - sprite.position.y);
-    const double playerDistance = std::max(distanceX, distanceY) +
-        std::min(distanceX, distanceY) * 0.5;
+    const BuildVector3 playerPosition = player_
+        ? player_->GetPreviousPosition() : world.camera.position;
+    const auto toBuildInteger = [](double value)
+    {
+        return static_cast<std::int64_t>(std::llround(value));
+    };
+    const auto absolute = [](std::int64_t value)
+    {
+        return value < 0 ? -value : value;
+    };
 
-    // Duke uses the BUILD ldist measurement for this short-range check.
-    if (playerDistance <= 1024.0)
+    // findplayer() uses the previous player position, Manhattan XY distance,
+    // and the original 28-unit player-height adjustment in single-player.
+    const std::int64_t playerDistanceX = absolute(
+        toBuildInteger(playerPosition.x) - toBuildInteger(sprite.position.x));
+    const std::int64_t playerDistanceY = absolute(
+        toBuildInteger(playerPosition.y) - toBuildInteger(sprite.position.y));
+    const std::int64_t playerDistanceZ = absolute(
+        toBuildInteger(playerPosition.z) - toBuildInteger(sprite.position.z) + 28 * 256);
+    const std::int64_t playerDistance = playerDistanceX + playerDistanceY +
+        (playerDistanceZ >> 4);
+    if (playerDistance <= 1024)
         return true;
+
+    // This is the integer approximation used by the original FindDistance2D.
+    const auto findDistance2D = [&toBuildInteger, &absolute](
+        const BuildVector3 &from, const BuildVector3 &to)
+    {
+        std::int64_t x = absolute(toBuildInteger(to.x) - toBuildInteger(from.x));
+        std::int64_t y = absolute(toBuildInteger(to.y) - toBuildInteger(from.y));
+        if (x < y)
+            std::swap(x, y);
+
+        const std::int64_t combinedY = y + (y >> 1);
+        return x - (x >> 5) - (x >> 7) +
+            (combinedY >> 2) + (combinedY >> 6);
+    };
 
     const bool badGuy = actors_ && actors_->IsBadGuy(spriteIndex);
     const bool largeEnemy = badGuy && sprite.xRepeat > 56;
@@ -1343,7 +1372,7 @@ bool Duke3DPlutoRuntime::CanShootTarget(
         bool hitOneSidedWall = false;
     };
 
-    const auto shootAtAngle = [this, &world, &sprite, badGuy,
+    const auto shootAtAngle = [this, &world, &sprite, &findDistance2D, badGuy,
         FullTurn, MaximumRayDistance, DukeHitscanClipMask](std::int32_t offset)
     {
         const std::int32_t angle = (static_cast<std::int32_t>(sprite.angle) + offset) & 2047;
@@ -1376,12 +1405,7 @@ bool Duke3DPlutoRuntime::CanShootTarget(
                 (world.walls[static_cast<std::size_t>(hit.wall)].flags & 16u) != 0;
         }
 
-        // The original helper measures the horizontal hit with BUILD's ldist
-        // approximation rather than the Euclidean distance along the ray.
-        const double hitX = std::abs(hit.position.x - origin.x);
-        const double hitY = std::abs(hit.position.y - origin.y);
-        const double hitDistance = std::max(hitX, hitY) +
-            std::min(hitX, hitY) * 0.5;
+        const std::int64_t hitDistance = findDistance2D(origin, hit.position);
 
         // The original helper returns 1<<30 for an enemy that hits a one-sided
         // wall. The CON condition treats that as a distant hit on the angled

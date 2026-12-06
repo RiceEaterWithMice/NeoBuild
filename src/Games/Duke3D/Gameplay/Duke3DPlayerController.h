@@ -35,6 +35,7 @@ public:
 
     const Duke3DPlayerState &GetState() const noexcept;
     Duke3DPlayerState &GetMutableState() noexcept;
+    const BuildVector3 &GetPreviousPosition() const noexcept { return previousPosition_; }
     bool IsGrounded() const noexcept;
     BuildVector3 GetHorizontalVelocity() const noexcept;
     std::int64_t GetVerticalVelocity() const noexcept { return verticalVelocity_; }
@@ -106,6 +107,7 @@ private:
     bool invertMouse_ = false;
     double mouseSensitivity_ = 2.0;
     std::uint8_t screenTilting_ = 1;
+    BuildVector3 previousPosition_{};
     BuildVector3 spawnPosition_{};
     std::int32_t spawnSector_ = -1;
     std::int32_t spawnAngle_ = 0;

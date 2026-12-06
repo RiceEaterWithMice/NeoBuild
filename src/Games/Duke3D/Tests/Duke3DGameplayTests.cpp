@@ -1755,20 +1755,46 @@ static void TestPlutoRuntime()
         return imports.sprites->Create(shooter);
     };
     const double shooterZ = world.camera.position.z + 13000.0;
+    const double shortcutZ = world.camera.position.z + 28.0 * 256.0;
     const std::int32_t closeShooterIndex = createShootTestActor(
-        101, { 512.0, 512.0, shooterZ }, 0, 16);
+        102, { 512.0, 512.0, shortcutZ }, 0, 16);
     const std::int32_t smallShooterIndex = createShootTestActor(
         101, { 2000.0, 0.0, shooterZ }, 0, 16);
     const std::int32_t largeShooterIndex = createShootTestActor(
         101, { 0.0, 2000.0, shooterZ }, 512, 64);
     const std::int32_t ordinaryLargeActorIndex = createShootTestActor(
         102, { 0.0, -3000.0, shooterZ }, 1536, 64);
+    const std::int32_t edgeShooterIndex = createShootTestActor(
+        102, { 700.0, 400.0, shortcutZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
-                largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0,
+                largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
+                edgeShooterIndex >= 0,
             "test sprites for Atomic target hitscan are created");
 
+    BuildSprite closeRangeBlocker;
+    closeRangeBlocker.position = { 600.0, 512.0, shortcutZ };
+    closeRangeBlocker.sector = 0;
+    closeRangeBlocker.status = 1;
+    closeRangeBlocker.texture = 1;
+    closeRangeBlocker.flags = 1;
+    closeRangeBlocker.xRepeat = 2;
+    closeRangeBlocker.yRepeat = 32;
+    const std::int32_t closeRangeBlockerIndex = imports.sprites->Create(closeRangeBlocker);
+    Require(closeRangeBlockerIndex >= 0, "short-range blocker sprite is created");
+
+    BuildSprite edgeBlocker;
+    edgeBlocker.position = { 850.0, 400.0, shortcutZ };
+    edgeBlocker.sector = 0;
+    edgeBlocker.status = 1;
+    edgeBlocker.texture = 1;
+    edgeBlocker.flags = 1;
+    edgeBlocker.xRepeat = 2;
+    edgeBlocker.yRepeat = 32;
+    const std::int32_t edgeBlockerIndex = imports.sprites->Create(edgeBlocker);
+    Require(edgeBlockerIndex >= 0, "distance-threshold blocker sprite is created");
+
     BuildSprite sideBlocker;
-    sideBlocker.position = { 2200.0, 10.0, shooterZ };
+    sideBlocker.position = { 2200.0, 10.0, shooterZ - 42.0 * 256.0 + 2048.0 };
     sideBlocker.sector = 0;
     sideBlocker.status = 1;
     sideBlocker.texture = 1;
@@ -1789,7 +1815,9 @@ static void TestPlutoRuntime()
     Require(actors.GetHealth(static_cast<std::size_t>(actorIndex)) == 17,
             "CON actor executes its named AI, state and conditional commands");
     Require(actors.GetHealth(static_cast<std::size_t>(closeShooterIndex)) == 29,
-            "ifcanshoottarget succeeds inside the original 1024-unit shortcut");
+            "ifcanshoottarget succeeds at the 1024-unit findplayer limit despite a blocker");
+    Require(actors.GetHealth(static_cast<std::size_t>(edgeShooterIndex)) == 13,
+            "the original Manhattan findplayer distance prevents a false short-range shortcut");
     Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 13,
             "ifcanshoottarget checks the positive angle ray, not only the center ray");
     Require(actors.GetHealth(static_cast<std::size_t>(largeShooterIndex)) == 13,
@@ -1807,7 +1835,9 @@ static void TestPlutoRuntime()
             "the small enemy can shoot when all three rays have a clear range");
 
     BuildSprite matchingTile;
-    matchingTile.position = { 3000.0, 0.0, shooterZ };
+    matchingTile.position = {
+        3000.0, 0.0, shooterZ - 42.0 * 256.0 + 2048.0
+    };
     matchingTile.sector = 0;
     matchingTile.status = 1;
     matchingTile.texture = 101;
@@ -1831,7 +1861,7 @@ static void TestPlutoRuntime()
     BuildSprite *mutableLargeShooter = imports.sprites->Get(
         static_cast<std::size_t>(largeShooterIndex));
     Require(mutableLargeShooter != nullptr, "large test enemy remains available");
-    mutableLargeShooter->position = { 1000.0, 1000.0, shooterZ };
+    mutableLargeShooter->position = { 500.0, 1000.0, shooterZ };
     mutableLargeShooter->angle = 0;
     runtime.FixedUpdate(1.0 / 30.0);
     Require(actors.GetHealth(static_cast<std::size_t>(largeShooterIndex)) == 29,

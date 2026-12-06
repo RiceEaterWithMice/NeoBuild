@@ -86,6 +86,7 @@ bool Duke3DPlayerController::Initialize(const BuildGameImports &imports)
     actors_ = nullptr;
 
     BuildWorld &world = *imports.world;
+    previousPosition_ = world.camera.position;
     if (world.camera.sector < 0 ||
         static_cast<std::size_t>(world.camera.sector) >= world.sectors.size())
         return false;
@@ -123,6 +124,7 @@ void Duke3DPlayerController::Shutdown() noexcept
     imports_ = nullptr;
     actors_ = nullptr;
     playerSprite_ = -1;
+    previousPosition_ = {};
     keysDown_.fill(false);
     mouseDeltaX_ = 0;
     mouseDeltaY_ = 0;
@@ -265,6 +267,7 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
 
     if (state_.GetHealth() <= 0)
     {
+        previousPosition_ = imports_->world->camera.position;
         ClearInputState();
         horizontalVelocityX_ = 0;
         horizontalVelocityY_ = 0;
@@ -284,6 +287,7 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
     movementTicAccumulator_ += step;
     while (movementTicAccumulator_ + 1.0e-9 >= PlayerPhysicsTicSeconds)
     {
+        previousPosition_ = imports_->world->camera.position;
         // Duke3D resolves floor/ceiling contact before applying horizontal thrust.
         UpdateVerticalMovement(PlayerPhysicsTicSeconds);
         if (state_.GetHealth() <= 0)
@@ -360,6 +364,7 @@ void Duke3DPlayerController::ApplyDmoInput(const BuildDmoInput &input,
     ApplyDmoActionKeys(input.bits);
 
     BuildCamera &camera = imports_->world->camera;
+    previousPosition_ = camera.position;
     camera.angle = (camera.angle + static_cast<std::int32_t>(
         std::lround(static_cast<double>(input.angle) * ticScale))) & 2047;
     camera.horizon = std::clamp(camera.horizon + static_cast<std::int32_t>(
@@ -416,6 +421,7 @@ void Duke3DPlayerController::ApplyLegacyDmoTic(const BuildDmoInput &input)
     ApplyDmoActionKeys(input.bits);
 
     BuildCamera &camera = imports_->world->camera;
+    previousPosition_ = camera.position;
 
     // Turning is the recorded value doubled per tic, reduced by an eighth
     // under water. Vertical look only follows the recording at half strength.
@@ -546,6 +552,7 @@ bool Duke3DPlayerController::TeleportTo(const BuildVector3 &position,
 
     BuildCamera &camera = imports_->world->camera;
     camera.position = position;
+    previousPosition_ = position;
     camera.sector = actualSector;
     camera.angle = angle & 2047;
     verticalSpeed_ = 0.0;
