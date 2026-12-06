@@ -561,7 +561,9 @@ std::size_t Duke3DActorSystem::SpawnDebris(std::size_t sourceSprite,
                                            std::int32_t count,
                                            std::int32_t blimpTile,
                                            std::int32_t scrapTile,
-                                           const std::array<std::int32_t, 14> &weaponTiles)
+                                           const std::array<std::int32_t, 14> &weaponTiles,
+                                           std::int32_t scrapRangeStart,
+                                           std::int32_t scrapRangeEnd)
 {
     if (!imports_ || !imports_->sprites || tile < 0 || count <= 0)
         return 0;
@@ -601,7 +603,11 @@ std::size_t Duke3DActorSystem::SpawnDebris(std::size_t sourceSprite,
             ? weaponTiles[static_cast<std::size_t>(index) % weaponTiles.size()] : -1;
         fragment.yVelocity = static_cast<std::int16_t>(std::clamp(
             debrisTile, -1, static_cast<std::int32_t>(INT16_MAX)));
-        if (AddTransientEffect(fragment, TransientEffectKind::Scrap) >= 0) ++created;
+        const bool scrapFragment = scrapRangeStart >= 0 &&
+            fragmentTile >= scrapRangeStart && fragmentTile <= scrapRangeEnd;
+        const TransientEffectKind kind = scrapFragment
+            ? TransientEffectKind::Scrap : TransientEffectKind::Stationary;
+        if (AddTransientEffect(fragment, kind) >= 0) ++created;
     }
     return created;
 }
@@ -1023,6 +1029,9 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
                 break;
             }
 
+            case TransientEffectKind::Stationary:
+                break;
+
             case TransientEffectKind::Scrap:
             {
                 std::int32_t &animationFrame = effect.temporaryData[0];
@@ -1094,6 +1103,7 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
                 }
 
                 moveHorizontally(*sprite);
+                sprite->position.z += sprite->zVelocity;
                 if (!moveSector(*sprite))
                 {
                     hideEffect(effect, *sprite);
