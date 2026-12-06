@@ -1,6 +1,6 @@
 # Build digest
 
-commit: 9831c59bd9b0
+commit: 4f70858db51f
 
 - windows-arm32-debug: success
 - windows-arm32-release: success
@@ -61,8 +61,8 @@ warnings: 44 in 2 kinds
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\__msvc_ostream.hpp(551): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildConsole.cpp(407): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\__msvc_ostream.hpp(781): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
-  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Gameplay\Duke3DDataFile.h(30): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\istream(936): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
+  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Gameplay\Duke3DDataFile.h(30): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Gameplay/Duke3DDataFile.h(30): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\__msvc_ostream.hpp(824): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
 - [4x] C4244
