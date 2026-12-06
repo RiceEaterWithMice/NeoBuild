@@ -1995,6 +1995,10 @@ static void TestPlutoRuntime()
                         "        strength 29\n"
                         "    else\n"
                         "        strength 13\n"
+                        "    ifpinventory 3 51\n"
+                        "        strength 30\n"
+                        "    else\n"
+                        "        strength 12\n"
                         "ends\n"
                         "state TEST_EFFECTS\n"
                         "    ifvare TEST_EFFECTS_START 1\n"
@@ -2488,9 +2492,9 @@ static void TestPlutoRuntime()
     Require(actors.GetHealth(static_cast<std::size_t>(variableActorIndex)) == 18 &&
                 actors.GetHealth(static_cast<std::size_t>(stayPutActorIndex)) == 18,
             "gamevars, per-actor variables, array commands and variable conditions execute");
-    Require(actors.GetHealth(static_cast<std::size_t>(holoInventoryActorIndex)) == 29 &&
+    Require(actors.GetHealth(static_cast<std::size_t>(holoInventoryActorIndex)) == 30 &&
                 player.GetState().GetHoloDukeAmount() == 52,
-            "addinventory and ifpinventory use the exact HoloDuke timer value and strict less-than threshold");
+            "ifpinventory uses Atomic's not-equal comparison for the stored HoloDuke timer");
     const std::size_t spritesBeforeEffects = world.sprites.size();
     Require(runtime.RestoreVariables({ { "TEST_EFFECTS_START", 1 } }),
             "test enables original CON effect commands");
