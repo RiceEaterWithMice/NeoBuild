@@ -502,9 +502,7 @@ bool Duke3DActorSystem::IsActor(std::size_t spriteIndex) const noexcept
 
 bool Duke3DActorSystem::IsBadGuy(std::size_t spriteIndex) const noexcept
 {
-    const Actor *actor = FindActor(spriteIndex);
-    if (!actor || !actor->alive || !imports_ || !imports_->sprites)
-        return false;
+    if (!imports_ || !imports_->sprites) return false;
 
     const BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
     const Duke3DActorDefinition *definition = sprite
