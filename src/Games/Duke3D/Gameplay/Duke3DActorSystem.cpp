@@ -29,8 +29,6 @@ constexpr std::int16_t ProjectileSpriteStatus = 98;
 constexpr std::int16_t ImpactSpriteStatus = 99;
 constexpr double PlayerProjectileRadius = 160.0;
 constexpr double ActorPhysicsTicSeconds = 1.0 / 26.0;
-constexpr std::int32_t ActorGravityPerTic = 176;
-constexpr std::int32_t ActorWaterGravityPerTic = ActorGravityPerTic / 6;
 constexpr std::int32_t ActorMaximumFallSpeed = 6144;
 constexpr std::int32_t ActorWaterFallSpeed = 3144;
 constexpr double ActorFloorClearance = 4.0 * 256.0;
@@ -721,11 +719,11 @@ void Duke3DActorSystem::UpdateVerticalMovement(Actor &actor, BuildSprite &sprite
 
         const BuildSector &sector =
             imports_->world->sectors[static_cast<std::size_t>(sprite.sector)];
-        std::int32_t gravity = ActorGravityPerTic;
+        std::int32_t gravity = gravityConstant_;
         if ((sector.floorFlags & 1u) != 0)
             gravity = 0;
         else if ((sector.ceilingFlags & 1u) != 0 || sector.lotag == 2)
-            gravity = ActorWaterGravityPerTic;
+            gravity = gravityConstant_ / 6;
 
         const double floorLimit = range.floorZ - ActorFloorClearance;
         if (sprite.position.z < floorLimit)
