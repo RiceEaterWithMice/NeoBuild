@@ -200,9 +200,11 @@ static void TestHoloDukeDecoy()
     Require(player.Initialize(imports), "player initializes for HoloDuke test");
     player.SetHoloDukeTile(1405);
     player.GetMutableState().SetHoloDukeAmount(100);
-    Require(player.GetMutableState().SetHoloDukeOn(true),
-            "HoloDuke activates with available energy");
-    player.FixedUpdate(1.0 / 30.0);
+    Require(player.CycleInventoryItem() &&
+                player.GetSelectedInventoryItem() == Duke3DInventoryItem::HoloDuke,
+            "the HoloDuke appears in the cycle when its energy is available");
+    Require(player.UseSelectedInventoryItem() && player.IsHoloDukeActive(),
+            "using the selected HoloDuke toggles the decoy on");
     const BuildSprite *holo = player.GetHoloDukeSprite();
     Require(holo && holo->status == 1 && holo->texture == 1405 &&
                 holo->owner == player.GetPlayerSpriteIndex() &&
@@ -213,9 +215,9 @@ static void TestHoloDukeDecoy()
     Require(player.GetState().GetHoloDukeAmount() == 99,
             "HoloDuke energy decreases on the original 26 Hz clock");
 
-    player.DestroyHoloDuke();
-    Require(!player.IsHoloDukeActive() && !player.GetHoloDukeSprite(),
-            "switching off HoloDuke removes its decoy sprite");
+    Require(player.UseSelectedInventoryItem() && !player.IsHoloDukeActive() &&
+                !player.GetHoloDukeSprite(),
+            "using the selected HoloDuke again switches off and removes its decoy sprite");
     player.GetMutableState().SetHoloDukeAmount(1);
     Require(player.GetMutableState().SetHoloDukeOn(true),
             "HoloDuke can be activated with one tic remaining");
