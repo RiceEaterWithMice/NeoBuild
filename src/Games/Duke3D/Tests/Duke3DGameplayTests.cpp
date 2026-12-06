@@ -1660,12 +1660,21 @@ static void TestPlutoRuntime()
                         "        else\n"
                         "            strength 10\n"
                         "ends\n"
+                        "state TEST_SHOOT\n"
+                        "    ifcanshoottarget\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
                         "action TEST_ACTION 0 4 1 0 0\n"
                         "move TEST_MOVE 100 0\n"
                         "ai TEST_AI TEST_ACTION TEST_MOVE\n"
                         "actor 100 50 TEST_ACTION TEST_MOVE face_player\n"
                         "    ai TEST_AI\n"
                         "    state TEST_STATE\n"
+                        "enda\n"
+                        "actor 101 50\n"
+                        "    state TEST_SHOOT\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -1718,6 +1727,49 @@ static void TestPlutoRuntime()
     const std::int32_t actorIndex = imports.sprites->Create(actorSprite);
     Require(actorIndex >= 0, "test CON actor sprite is created");
 
+    world.tiles.resize(102);
+    world.tiles[100].width = 64;
+    world.tiles[100].height = 128;
+    world.tiles[101].width = 64;
+    world.tiles[101].height = 128;
+
+    const auto createShootTestActor = [&imports](BuildVector3 position,
+                                                  std::int16_t angle,
+                                                  std::uint8_t xRepeat)
+    {
+        BuildSprite shooter;
+        shooter.position = position;
+        shooter.sector = 0;
+        shooter.status = 1;
+        shooter.texture = 101;
+        shooter.extra = 40;
+        shooter.xRepeat = xRepeat;
+        shooter.yRepeat = 32;
+        shooter.angle = angle;
+        return imports.sprites->Create(shooter);
+    };
+    const double shooterZ = world.camera.position.z + 13000.0;
+    const std::int32_t closeShooterIndex = createShootTestActor(
+        { 512.0, 512.0, shooterZ }, 0, 16);
+    const std::int32_t smallShooterIndex = createShootTestActor(
+        { 2000.0, 0.0, shooterZ }, 0, 16);
+    const std::int32_t largeShooterIndex = createShootTestActor(
+        { 0.0, 2000.0, shooterZ }, 512, 64);
+    Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
+                largeShooterIndex >= 0,
+            "test sprites for Atomic target hitscan are created");
+
+    BuildSprite sideBlocker;
+    sideBlocker.position = { 2200.0, 10.0, shooterZ };
+    sideBlocker.sector = 0;
+    sideBlocker.status = 1;
+    sideBlocker.texture = 1;
+    sideBlocker.flags = 1;
+    sideBlocker.xRepeat = 1;
+    sideBlocker.yRepeat = 32;
+    const std::int32_t sideBlockerIndex = imports.sprites->Create(sideBlocker);
+    Require(sideBlockerIndex >= 0, "offset-ray blocker sprite is created");
+
     Duke3DActorSystem actors;
     Require(actors.Initialize(imports), "actor system initializes for CON actor test");
     Require(runtime.BindGameplaySystems(actors, nullptr, nullptr, &error),
@@ -1728,6 +1780,62 @@ static void TestPlutoRuntime()
     runtime.FixedUpdate(1.0 / 30.0);
     Require(actors.GetHealth(static_cast<std::size_t>(actorIndex)) == 17,
             "CON actor executes its named AI, state and conditional commands");
+    Require(actors.GetHealth(static_cast<std::size_t>(closeShooterIndex)) == 29,
+            "ifcanshoottarget succeeds inside the original 1024-unit shortcut");
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 13,
+            "ifcanshoottarget checks the positive angle ray, not only the center ray");
+    Require(actors.GetHealth(static_cast<std::size_t>(largeShooterIndex)) == 13,
+            "large enemies use the longer original hitscan distance threshold");
+
+    BuildSprite *mutableSideBlocker = imports.sprites->Get(
+        static_cast<std::size_t>(sideBlockerIndex));
+    Require(mutableSideBlocker != nullptr, "offset-ray blocker remains available");
+    mutableSideBlocker->flags = static_cast<std::uint16_t>(
+        mutableSideBlocker->flags | 0x8000u);
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
+            "the small enemy can shoot when all three rays have a clear range");
+
+    BuildSprite matchingTile;
+    matchingTile.position = { 3000.0, 0.0, shooterZ };
+    matchingTile.sector = 0;
+    matchingTile.status = 1;
+    matchingTile.texture = 101;
+    matchingTile.flags = 1;
+    matchingTile.xRepeat = 16;
+    matchingTile.yRepeat = 32;
+    const std::int32_t matchingTileIndex = imports.sprites->Create(matchingTile);
+    Require(matchingTileIndex >= 0, "same-tile hitscan obstruction is created");
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 13,
+            "ifcanshoottarget rejects a hitscan that strikes the same actor tile");
+    BuildSprite *mutableMatchingTile = imports.sprites->Get(
+        static_cast<std::size_t>(matchingTileIndex));
+    Require(mutableMatchingTile != nullptr, "same-tile obstruction remains available");
+    mutableMatchingTile->flags = static_cast<std::uint16_t>(
+        mutableMatchingTile->flags | 0x8000u);
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
+            "hiding the same-tile obstruction restores the clear hitscan result");
+
+    BuildSprite *mutableLargeShooter = imports.sprites->Get(
+        static_cast<std::size_t>(largeShooterIndex));
+    Require(mutableLargeShooter != nullptr, "large test enemy remains available");
+    mutableLargeShooter->position = { 1000.0, 1000.0, shooterZ };
+    mutableLargeShooter->angle = 0;
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(largeShooterIndex)) == 29,
+            "large enemies can shoot when the forward and both offset rays exceed 3084 units");
+
+    BuildSprite *mutableSmallShooter = imports.sprites->Get(
+        static_cast<std::size_t>(smallShooterIndex));
+    Require(mutableSmallShooter != nullptr, "small test enemy remains available");
+    mutableSmallShooter->position = { 4000.0, 0.0, shooterZ };
+    world.walls[1].flags = 17;
+    runtime.FixedUpdate(1.0 / 30.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
+            "the original one-sided-wall hit exception still returns true");
+    world.walls[1].flags = 0;
 
     Require(actors.ApplyDamage(static_cast<std::size_t>(actorIndex), 17) &&
                 actors.IsActor(static_cast<std::size_t>(actorIndex)) &&

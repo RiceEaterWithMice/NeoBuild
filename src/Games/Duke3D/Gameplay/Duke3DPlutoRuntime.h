@@ -52,6 +52,7 @@ private:
 
     int ExecuteCommand(lua_State *state);
     bool EvaluateCondition(lua_State *state);
+    bool CanShootTarget(const BuildSprite &sprite, std::size_t spriteIndex) const noexcept;
     void ExecuteActorScripts(double deltaSeconds);
     void UpdateScriptMovement(lua_State *context, std::size_t spriteIndex,
                               double deltaSeconds);

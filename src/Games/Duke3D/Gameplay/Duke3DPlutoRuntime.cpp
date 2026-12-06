@@ -1311,6 +1311,96 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     return 0;
 }
 
+
+bool Duke3DPlutoRuntime::CanShootTarget(
+    const BuildSprite &sprite, std::size_t spriteIndex) const noexcept
+{
+    if (!imports_ || !imports_->world || !imports_->geometry)
+        return false;
+
+    const BuildWorld &world = *imports_->world;
+    const double distanceX = std::abs(world.camera.position.x - sprite.position.x);
+    const double distanceY = std::abs(world.camera.position.y - sprite.position.y);
+    const double playerDistance = std::max(distanceX, distanceY) +
+        std::min(distanceX, distanceY) * 0.5;
+
+    // Duke uses the BUILD ldist measurement for this short-range check.
+    if (playerDistance <= 1024.0)
+        return true;
+
+    const bool badGuy = actors_ && actors_->IsActor(spriteIndex);
+    const bool largeEnemy = badGuy && sprite.xRepeat > 56;
+    const double minimumDistance = largeEnemy ? 3084.0 : 768.0;
+    const std::int32_t angleOffset = largeEnemy ? 48 : 16;
+    constexpr double FullTurn = 6.28318530717958647692;
+    constexpr double MaximumRayDistance = 65536.0;
+    constexpr std::uint32_t DukeHitscanClipMask = 0x00010001u;
+
+    struct ShotResult
+    {
+        double distance = 0.0;
+        bool hitSameTile = false;
+        bool hitOneSidedWall = false;
+    };
+
+    const auto shootAtAngle = [this, &world, &sprite, badGuy,
+        FullTurn, MaximumRayDistance, DukeHitscanClipMask](std::int32_t offset)
+    {
+        const std::int32_t angle = (static_cast<std::int32_t>(sprite.angle) + offset) & 2047;
+        const double radians = static_cast<double>(angle) * FullTurn / 2048.0;
+        BuildVector3 origin = sprite.position;
+        if (badGuy)
+            origin.z -= 42.0 * 256.0;
+
+        const BuildVector3 direction{ std::cos(radians), std::sin(radians), 0.0 };
+        const BuildRayHit hit = imports_->geometry->HitScan(
+            origin, sprite.sector, direction, MaximumRayDistance, true,
+            DukeHitscanClipMask);
+
+        if (!hit.hit)
+            return ShotResult{ MaximumRayDistance, false, false };
+
+        bool hitSameTile = false;
+        if (hit.type == BuildRayHit::Type::Sprite && hit.sprite >= 0 &&
+            static_cast<std::size_t>(hit.sprite) < world.sprites.size())
+        {
+            hitSameTile = world.sprites[static_cast<std::size_t>(hit.sprite)].texture ==
+                sprite.texture;
+        }
+
+        bool hitOneSidedWall = false;
+        if (badGuy && hit.type == BuildRayHit::Type::Wall && hit.wall >= 0 &&
+            static_cast<std::size_t>(hit.wall) < world.walls.size())
+        {
+            hitOneSidedWall =
+                (world.walls[static_cast<std::size_t>(hit.wall)].flags & 16u) != 0;
+        }
+
+        return ShotResult{ hit.distance, hitSameTile, hitOneSidedWall };
+    };
+
+    const auto passes = [](const ShotResult &shot, double requiredDistance)
+    {
+        return shot.hitOneSidedWall ||
+            (shot.distance > requiredDistance && !shot.hitSameTile);
+    };
+
+    const ShotResult forward = shootAtAngle(0);
+    if (forward.hitOneSidedWall)
+        return true;
+    if (!passes(forward, minimumDistance))
+        return false;
+
+    const ShotResult angledRight = shootAtAngle(angleOffset);
+    if (angledRight.hitOneSidedWall)
+        return true;
+    if (!passes(angledRight, minimumDistance))
+        return false;
+
+    const ShotResult angledLeft = shootAtAngle(-angleOffset);
+    return passes(angledLeft, 768.0);
+}
+
 bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
 {
     if (!imports_ || !imports_->world || !imports_->geometry)
@@ -1361,9 +1451,10 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
             std::uniform_int_distribution<std::uint32_t>(0, 255)(random_);
         return randomValue >= threshold;
     }
-    if (condition == "ifcansee" || condition == "ifcanseetarget" ||
-        condition == "ifcanshoottarget")
+    if (condition == "ifcansee" || condition == "ifcanseetarget")
         return canSee;
+    if (condition == "ifcanshoottarget")
+        return CanShootTarget(*sprite, spriteIndex);
     if (condition == "ifhitweapon")
         return LuaFieldNumber(state, context, "damaged") != 0.0;
     if (condition == "ifpdistl") return distance < argument(0);
