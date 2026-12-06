@@ -86,8 +86,9 @@ CON read or conversion.
 Loose `.con` files are deleted only after every generated file and the
 manifest have been written successfully. CON entries inside a mounted GRP
 archive remain in the archive: the engine does not rewrite or delete content
-from the user's original game archive. Sound definitions are loaded from
-`DEFS.CON` and `USER.CON` before the one-time conversion removes loose files.
+from the user's original game archive. The Pluto runtime retains tokenized CON source records in memory. The sound bank
+uses those generated records to rebuild the legacy sound-number and alias tables
+on later launches, after the original loose CON files have been removed.
 
 The importer currently tokenizes and preserves the source statements in Pluto
 modules and resolves nested includes. This is the import/build foundation,

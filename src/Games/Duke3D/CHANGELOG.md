@@ -7,7 +7,8 @@
 - Import GAME.CON, DEFS.CON and USER.CON once, resolve their include tree,
   generate one Pluto module per source plus a load-order manifest, and remove
   loose CON files only after all outputs are written. GRP entries are not
-  modified. Original CON command execution remains incomplete.
+  modified. The loaded Pluto source cache also supplies legacy sound metadata
+  on later launches. Original CON command execution remains incomplete.
 
 
 - Stretch title-screen metal panels, How to Order/Help/Credits pages and the

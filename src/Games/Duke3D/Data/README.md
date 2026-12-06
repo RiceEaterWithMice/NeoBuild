@@ -29,8 +29,10 @@ default or text-only artwork:
 
 - `TILES000.ART` and the sequential ART archives used by the installed game.
 - `TABLES.DAT`, `PALETTE.DAT` and `LOOKUP.DAT`.
-- Either `USER.CON` with its referenced core VOC files, or `DUKE3D.SOUNDS`
-  with every required WAV/VOC file referenced by its aliases.
+- On first import, either `USER.CON` with its referenced core VOC files, or
+  `DUKE3D.SOUNDS` with every required WAV/VOC file referenced by its aliases.
+  After import, the generated Pluto CON modules retain the sound definitions
+  used by the sound bank on subsequent launches.
 - The selected map and every non-empty ART image referenced by its sectors,
   walls and sprites.
 - The required menu and HUD ART tiles. The Plutonium Pak badge, weapon-view
@@ -38,9 +40,11 @@ default or text-only artwork:
   edition; unavailable weapon presentations are disabled individually.
 
 When `DUKE3D.SOUNDS` is absent, the module reads core sound definitions from
-`USER.CON` and original menu/intro effects from both `DEFS.CON` and
-`USER.CON`, then resolves their VOC files inside the GRP. This also recognizes
-Atomic Edition's `CAT_FIRE` and `EXPANDERSHOOT` definitions. The engine
+the loaded CON records. On the first import those records come from
+`USER.CON` and `DEFS.CON`; after loose source cleanup, the same records are
+restored from generated Pluto modules. The referenced VOC files are resolved
+through the engine file system. This also recognizes Atomic Edition's
+`CAT_FIRE` and `EXPANDERSHOOT` definitions. The engine
 accepts both Creative VOC and uncompressed PCM WAV files. A custom
 `DUKE3D.SOUNDS` manifest overrides legacy discovery and must define the core
 aliases used by the module. Add `menu_move`, `menu_confirm`, `menu_back`,

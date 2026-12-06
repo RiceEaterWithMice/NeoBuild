@@ -203,10 +203,16 @@ int main(int argc, char **argv)
     bool musicManifestLoaded = false;
     PrintRequiredFile(*imports.fileSystem, "DUKE3D.SOUNDS", soundsManifestLoaded);
     PrintRequiredFile(*imports.fileSystem, "DUKE3D.MUSIC", musicManifestLoaded);
-    const bool legacySoundDefinitions = !soundsManifestLoaded && HasAsset(*imports.fileSystem, "USER.CON");
+    const bool legacyConSourcesAvailable = HasAsset(*imports.fileSystem, "USER.CON");
+    const bool generatedConCacheAvailable =
+        HasAsset(*imports.fileSystem, "Scripts/CON/manifest.pluto");
+    const bool legacySoundDefinitions = !soundsManifestLoaded &&
+        (legacyConSourcesAvailable || generatedConCacheAvailable);
     const bool legacySharewareMusic = !musicManifestLoaded && HasSharewareMusic(*imports.fileSystem);
     if (legacySoundDefinitions)
-        std::cout << "  Legacy sound fallback: USER.CON definesound entries (VOC): available\n";
+        std::cout << "  Legacy sound definitions: "
+                  << (legacyConSourcesAvailable ? "USER.CON" : "generated Pluto CON cache")
+                  << " available\n";
     if (legacySharewareMusic)
         std::cout << "  Shareware music fallback: E1L1-E1L6 MIDI tracks: available\n";
     if (!musicManifestLoaded && !legacySharewareMusic)
