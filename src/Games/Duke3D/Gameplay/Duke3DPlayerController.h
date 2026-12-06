@@ -48,6 +48,7 @@ public:
         return alwaysRun_ || IsDown(BuildKey::LeftShift) || IsDown(BuildKey::RightShift);
     }
     bool IsJumpHeld() const noexcept { return IsDown(BuildKey::Space) || jumpRequested_; }
+    bool IsUseHeld() const noexcept { return IsDown(BuildKey::E); }
     bool IsCrouching() const noexcept;
     std::uint8_t GetPlayerSpriteXRepeat() const noexcept;
     std::int32_t GetPlayerSpriteIndex() const noexcept { return playerSprite_; }
