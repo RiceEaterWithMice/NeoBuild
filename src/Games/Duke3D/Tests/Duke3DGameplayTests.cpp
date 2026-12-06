@@ -4220,6 +4220,8 @@ static void TestSaveAndLoad()
     player.GetMutableState().AddInventory(Duke3DInventoryItem::ScubaGear, 1);
     player.GetMutableState().AddInventory(Duke3DInventoryItem::NightVision, 1);
     player.GetMutableState().SetHoloDukeAmount(1234);
+    Require(player.GetMutableState().SetHoloDukeOn(true),
+            "save test activates the HoloDuke before saving");
     player.GetMutableState().AddInventory(Duke3DInventoryItem::ProtectiveBoots, 1);
     player.GetMutableState().AddKeycard(Duke3DKeycard::Red);
     player.GetMutableState().SetLives(2);
@@ -4330,6 +4332,7 @@ static void TestSaveAndLoad()
         player.GetState().GetFallDamageRandomSeed();
     const std::int32_t savedHoloDukeAmount =
         player.GetState().GetHoloDukeAmount();
+    const bool savedHoloDukeOn = player.GetState().IsHoloDukeOn();
 
     player.GetMutableState().Damage(50);
     player.GetMutableState().UpdateTimedEffects(20.0);
@@ -4371,6 +4374,8 @@ static void TestSaveAndLoad()
             "load restores oxygen, drowning progress, jetpack startup and fall-damage random state");
     Require(player.GetState().GetHoloDukeAmount() == savedHoloDukeAmount,
             "load restores the raw HoloDuke inventory timer");
+    Require(player.GetState().IsHoloDukeOn() == savedHoloDukeOn,
+            "load restores whether the HoloDuke hologram is active");
     Require(worldObjects.CaptureSaveState().explosives.size() == 1 &&
                 worldObjects.CaptureSaveState().explosives[0].health == 30,
             "load restores explosive barrel health");
