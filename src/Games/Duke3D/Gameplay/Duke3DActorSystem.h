@@ -98,6 +98,7 @@ public:
     {
         gravityConstant_ = std::clamp(gravity, 0, 32767);
     }
+    std::int32_t GetGravityConstant() const noexcept { return gravityConstant_; }
     void SetEffectTiles(std::int32_t jibsSix, std::int32_t bloodPool,
                         std::int32_t dukeLeg, std::int32_t dukeTorso,
                         std::int32_t dukeGun) noexcept
