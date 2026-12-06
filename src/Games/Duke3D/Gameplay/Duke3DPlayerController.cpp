@@ -173,7 +173,6 @@ void Duke3DPlayerController::StartQuickKick() noexcept
 {
     quickKickTicsRemaining_ = 14;
     quickKickRemaining_ = 14.0 / 26.0;
-    actionTicAccumulator_ = 0.0;
     quickKickFireRequested_ = false;
 }
 
@@ -296,6 +295,9 @@ bool Duke3DPlayerController::Respawn() noexcept
     quickKickTicsRemaining_ = 0;
     tipTicsRemaining_ = 0;
     quickKickFireRequested_ = false;
+    kneeTics_ = 0;
+    kneeTargetSprite_ = -1;
+    pendingPstompTarget_ = -1;
     lastDamageType_ = Duke3DDamageType::Generic;
     selectedInventoryItem_ = Duke3DInventoryItem::Medkit;
     state_.PrepareRespawn();
