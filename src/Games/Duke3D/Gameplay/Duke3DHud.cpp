@@ -147,7 +147,9 @@ void Duke3DHud::Render(const BuildGameImports &imports,
                        std::uint8_t paletteFlashGreen,
                        std::uint8_t paletteFlashBlue,
                        std::int32_t tipTics,
-                       std::int32_t tipTile) const
+                       std::int32_t tipTile,
+                       std::int32_t kneeTics,
+                       std::int32_t kneeTile) const
 {
     if (!imports.world || !imports.view) return;
 
@@ -210,8 +212,19 @@ void Duke3DHud::Render(const BuildGameImports &imports,
     {
         if (!weapons)
             throw std::runtime_error("Duke3D HUD requires the weapon system");
-        const std::int32_t weaponTile = weapons->GetHudTile();
-        if (weaponTile >= 0)
+        if (kneeTics > 0 && kneeTics <= 11 && kneeTile >= 0)
+        {
+            static constexpr std::array<std::int32_t, 12> KneeOffsets = {
+                0, -8, -16, -32, -64, -84, -108, -108, -108, -72, -32, -8
+            };
+            const std::int32_t frame = std::clamp(kneeTics, 0, 11);
+            DrawTile(view, assets, static_cast<std::uint32_t>(kneeTile),
+                centerX, height - (60.0f + KneeOffsets[static_cast<std::size_t>(frame)]) * scale,
+                scale, 0, 0, 64.0f * scale);
+        } else
+        {
+            const std::int32_t weaponTile = weapons->GetHudTile();
+            if (weaponTile >= 0)
         {
             const BuildTile *tile = assets->GetTile(static_cast<std::size_t>(weaponTile));
             if (!tile || tile->width == 0 || tile->height == 0)
@@ -227,6 +240,7 @@ void Duke3DHud::Render(const BuildGameImports &imports,
             view.DrawRotatedTile(static_cast<std::uint32_t>(weaponTile),
                 0, 0, centerX, height - targetHeight * 0.42f + recoil * 18.0f,
                 targetWidth, targetHeight, 0.0f);
+            }
         }
 
         DrawTile(view, assets, CrosshairTile, centerX, centerY,
