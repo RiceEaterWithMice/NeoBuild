@@ -34,6 +34,9 @@ struct Duke3DSettings
     bool reverseStereo = false;
     bool parentalLock = false;
     bool monstersOff = false;
+    bool respawnMonsters = false;
+    bool respawnItems = false;
+    bool respawnInventory = false;
     std::string parentalPassword;
     bool recordingDemo = false;
 
