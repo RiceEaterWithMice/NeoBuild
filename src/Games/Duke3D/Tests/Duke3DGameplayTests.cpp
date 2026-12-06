@@ -2891,7 +2891,16 @@ static void TestPlutoRuntime()
     Require(player.GetState().GetHealth() == 150 &&
                 player.GetState().GetMaximumArmor() == 50,
             "starting a new game retains the active CON startup health and armor limits");
+    Duke3DPlayerState respawnLimits;
+    respawnLimits.SetMaximumHealth(150);
+    respawnLimits.SetMaximumArmor(50);
+    respawnLimits.PrepareRespawn();
+    Require(respawnLimits.GetHealth() == 150,
+            "Atomic respawn restores the configured MAXPLAYERHEALTH value");
     player.GetMutableState().SetArmor(0);
+    player.Damage(50, Duke3DDamageType::Generic);
+    Require(player.GetState().GetHealth() == 100,
+            "the startup maximum test leaves the existing runtime fixture at its original health");
     Require(actors.IsActor(static_cast<std::size_t>(actorIndex)),
             "CON actor tile is recognized as an actor");
     Require(actors.IsActor(static_cast<std::size_t>(fallingConActorIndex)),
