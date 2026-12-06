@@ -1430,12 +1430,26 @@ static void TestBuiltInActorTileMappings()
         actors.FixedUpdate(1.0 / 26.0, player);
     const BuildSprite *landedActor = imports.sprites->Get(
         static_cast<std::size_t>(fallingActorIndex));
-    Require(landedActor && std::abs(landedActor->position.z - 8192.0) < 1.0 &&
+    Require(landedActor && std::abs(landedActor->position.z - (8192.0 - 4.0 * 256.0)) < 1.0 &&
                 landedActor->zVelocity == 0,
-            "falling actors stop at the sector floor and clear their vertical speed");
+            "falling actors stop four BUILD units above the floor and clear their vertical speed");
 
     player.Shutdown();
     actors.Shutdown();
+
+    Duke3DActorSystem noMonsters;
+    noMonsters.SetMonstersOff(true);
+    Require(noMonsters.Initialize(imports),
+            "actor system initializes with monsters disabled");
+    Require(!noMonsters.IsActor(static_cast<std::size_t>(shark)) &&
+                !noMonsters.IsActor(static_cast<std::size_t>(recon)) &&
+                !noMonsters.IsActor(static_cast<std::size_t>(tank)) &&
+                !noMonsters.IsActor(static_cast<std::size_t>(turret)),
+            "monsters_off removes bad-guy map actors before they enter the actor list");
+    Require((imports.sprites->Get(static_cast<std::size_t>(shark))->flags & 0x8000u) != 0 &&
+                (imports.sprites->Get(static_cast<std::size_t>(recon))->flags & 0x8000u) != 0,
+            "monsters_off hides the original map sprites without changing their indexes");
+    noMonsters.Shutdown();
     engine.Shutdown();
 }
 
