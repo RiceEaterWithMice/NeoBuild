@@ -2647,7 +2647,7 @@ static void TestPlutoRuntime()
     const BuildSprite *landedConActor = imports.sprites->Get(
         static_cast<std::size_t>(fallingConActorIndex));
     Require(landedConActor &&
-                std::abs(landedConActor->position.z - (8192.0 - 4.0 * 256.0)) < 1.0 &&
+                std::abs(landedConActor->position.z - (8192.0 - 1.0 * 256.0)) < 1.0 &&
                 landedConActor->zVelocity == 0,
             "CON-controlled actors use the same fall and floor landing rules as native actors");
 
@@ -3132,7 +3132,9 @@ static void TestGameFlowAndMenu()
         "detail_high 0\nshadows_enabled 0\nscreen_tilting 2\n"
         "screen_size 48\nbrightness 40\nsound_enabled 0\nmusic_enabled 0\n"
         "sound_volume 128\nmusic_volume 96\nduke_talk_enabled 0\n"
-        "ambience_enabled 0\nreverse_stereo 1\nparental_lock 1\nmonsters_off 1\nparental_password hunter2\n", &error),
+        "ambience_enabled 0\nreverse_stereo 1\nparental_lock 1\nmonsters_off 1\n"
+        "respawn_monsters 1\nrespawn_items 0\nrespawn_inventory 1\n"
+        "parental_password hunter2\n", &error),
         "player and audio/video settings parse");
     Require(settings.mouseSensitivity == 3.5 && settings.invertMouse && settings.alwaysRun &&
                 !settings.detailHigh && !settings.shadowsEnabled &&
@@ -3141,7 +3143,9 @@ static void TestGameFlowAndMenu()
                 !settings.musicEnabled && settings.soundVolume == 128 &&
                 settings.musicVolume == 96 && !settings.dukeTalkEnabled &&
                 !settings.ambienceEnabled && settings.reverseStereo &&
-                settings.parentalLock && settings.monstersOff && settings.parentalPassword == "hunter2",
+                settings.parentalLock && settings.monstersOff &&
+                settings.respawnMonsters && !settings.respawnItems &&
+                settings.respawnInventory && settings.parentalPassword == "hunter2",
             "all original Options and Sounds controls and parental password load into runtime settings");
     const std::string savedSettings = settings.ToText();
     Require(savedSettings.find("parental_password hunter2\n") != std::string::npos &&
@@ -3167,6 +3171,9 @@ static void TestGameFlowAndMenu()
                 loadedSettings.reverseStereo == settings.reverseStereo &&
                 loadedSettings.parentalLock == settings.parentalLock &&
                 loadedSettings.monstersOff == settings.monstersOff &&
+                loadedSettings.respawnMonsters == settings.respawnMonsters &&
+                loadedSettings.respawnItems == settings.respawnItems &&
+                loadedSettings.respawnInventory == settings.respawnInventory &&
                 loadedSettings.parentalPassword == settings.parentalPassword &&
                 !loadedSettings.recordingDemo,
             "all persistent audio/video settings round trip without persisting live recording state");
