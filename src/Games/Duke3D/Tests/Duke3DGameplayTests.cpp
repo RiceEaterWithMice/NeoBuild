@@ -1879,7 +1879,7 @@ static void TestPlutoRuntime()
 
     // The right-angle retry can encounter the sentinel too. The center and
     // left rays still clear the 768-unit threshold, so this must remain true.
-    mutableSmallShooter->position = { 3000.0, 3500.0, shooterZ };
+    mutableSmallShooter->position = { 3000.0, 4060.0, shooterZ };
     mutableSmallShooter->angle = 0;
     world.walls[2].flags = 17;
     runtime.FixedUpdate(1.0 / 30.0);
