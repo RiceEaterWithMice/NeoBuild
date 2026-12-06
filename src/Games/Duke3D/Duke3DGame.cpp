@@ -920,6 +920,7 @@ void Duke3DGame::PrepareMapSpritesForRendering() noexcept
 bool Duke3DGame::StartGameplaySystems()
 {
     if (!imports_ || !player_.Initialize(*imports_)) return false;
+    player_.SetHoloDukeTile(pluto_.GetDefineValue("APLAYER"));
     actors_.SetSpawnSkill(difficulty_);
     player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
                                settings_.invertMouse, settings_.screenTilting);
