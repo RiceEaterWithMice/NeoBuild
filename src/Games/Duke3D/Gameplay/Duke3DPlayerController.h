@@ -89,7 +89,10 @@ public:
     bool TeleportTo(const BuildVector3 &position, std::int32_t sector,
                     std::int32_t angle) noexcept;
     bool CycleInventoryItem(bool reverse = false) noexcept;
-    bool UseSelectedInventoryItem() noexcept;
+    bool UseSelectedInventoryItem();
+    void SetHoloDukeTile(std::int32_t tile) noexcept;
+    std::int32_t GetHoloDukeSpriteIndex() const noexcept { return holoDukeSprite_; }
+    bool IsHoloDukeActive() const noexcept { return state_.IsHoloDukeOn(); }
     Duke3DInventoryItem GetSelectedInventoryItem() const noexcept;
 
 private:
@@ -107,6 +110,8 @@ private:
                                const BuildSector &sector,
                                const BuildCamera &camera) const noexcept;
     void UpdatePlayerSprite() noexcept;
+    bool UpdateHoloDukeSprite();
+    void RemoveHoloDukeSprite() noexcept;
     void ApplyHostileFloorSpriteKnockback(const BuildVerticalRange &range,
                                          const BuildCamera &camera) noexcept;
     void ApplyFallImpact(std::int64_t floorLimit, std::int64_t playerZ) noexcept;
@@ -117,6 +122,8 @@ private:
     const Duke3DActorSystem *actors_ = nullptr;
     std::array<bool, static_cast<std::size_t>(BuildKey::Count)> keysDown_{};
     std::int32_t playerSprite_ = -1;
+    std::int32_t holoDukeSprite_ = -1;
+    std::int32_t holoDukeTile_ = -1;
     double verticalSpeed_ = 0.0;
     std::int64_t verticalVelocity_ = 0;
     std::int64_t horizontalVelocityX_ = 0;
