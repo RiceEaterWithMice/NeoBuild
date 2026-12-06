@@ -2029,6 +2029,8 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
         }
     }
 
+    if (player_.ConsumeQuickKickFireRequest())
+        weapons_.QuickKick();
     weapons_.FixedUpdate(deltaSeconds);
     actors_.FixedUpdate(deltaSeconds, player_);
     pickups_.FixedUpdate(player_);
