@@ -13,6 +13,7 @@ class Duke3DActorSystem;
 struct BuildVerticalRange;
 struct BuildSector;
 struct BuildCamera;
+struct BuildSprite;
 
 class Duke3DPlayerController final
 {
@@ -93,7 +94,9 @@ public:
     bool UseSelectedInventoryItem();
     void SetHoloDukeTile(std::int32_t tile) noexcept;
     std::int32_t GetHoloDukeSpriteIndex() const noexcept { return holoDukeSprite_; }
+    const BuildSprite *GetHoloDukeSprite() const noexcept;
     bool IsHoloDukeActive() const noexcept { return state_.IsHoloDukeOn(); }
+    void DestroyHoloDuke() noexcept;
     Duke3DInventoryItem GetSelectedInventoryItem() const noexcept;
 
 private:
