@@ -147,14 +147,18 @@ static void TestPlayerState()
             "clearing HoloDuke energy automatically disables the hologram");
 
     player.Damage(30);
-    player.AddInventory(Duke3DInventoryItem::Medkit, 2);
+    player.AddInventory(Duke3DInventoryItem::Medkit, 30);
     Require(player.UseInventoryItem(Duke3DInventoryItem::Medkit),
-            "medkit can be used while health is below its limit");
-    Require(player.GetHealth() == 100, "medkit restores health");
-    Require(player.GetInventoryCount(Duke3DInventoryItem::Medkit) == 1,
-            "using a medkit consumes one item");
+            "first aid can be used while health is below its limit");
+    Require(player.GetHealth() == 95 &&
+                player.GetInventoryCount(Duke3DInventoryItem::Medkit) == 5,
+            "first aid consumes the twenty-five health points it restores");
+    Require(player.UseInventoryItem(Duke3DInventoryItem::Medkit) &&
+                player.GetHealth() == 100 &&
+                player.GetInventoryCount(Duke3DInventoryItem::Medkit) == 0,
+            "first aid uses only the remaining five points needed to restore full health");
     Require(!player.UseInventoryItem(Duke3DInventoryItem::Medkit),
-            "medkit is not consumed when health is already full");
+            "first aid cannot be used when its health reserve is empty");
 
     player.AddInventory(Duke3DInventoryItem::Steroids, 1);
     player.AddInventory(Duke3DInventoryItem::Jetpack, 1);
@@ -1346,8 +1350,8 @@ static void TestActorsWeaponsAndPickups()
     Require(pickups.RegisterDefinition(inventoryDefinition), "inventory pickup definition is accepted");
     Require(advancePickupTics() == 2, "nearby health and inventory pickups are collected after six actor tics");
     Require(player.GetState().GetHealth() == 100, "health pickup restores player health");
-    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 1,
-            "inventory pickup adds a medkit");
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 100,
+            "first-aid pickup sets the reserve to MAXPLAYERHEALTH");
     Require(imports.sprites->Get(static_cast<std::size_t>(inventoryPickupIndex))->texture == -1,
             "collected inventory pickup is hidden without erasing its sprite slot");
     Require(imports.sprites->Get(static_cast<std::size_t>(pickupIndex))->texture == -1,
@@ -1366,6 +1370,7 @@ static void TestActorsWeaponsAndPickups()
         sprite.yRepeat = 16;
         return imports.sprites->Create(sprite);
     };
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::Medkit, 1);
     Require(createDefaultPickup(53, 0, 88.0) >= 0,
             "standard first-aid pickup is created");
     Require(createDefaultPickup(41, 0, 96.0) >= 0,
@@ -1394,8 +1399,8 @@ static void TestActorsWeaponsAndPickups()
             "standard yellow access card pickup is created");
     Require(advancePickupTics() == 13,
             "built-in Duke3D health, ammo and access-card pickups are recognized");
-    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 2,
-            "Duke3D first-aid tile adds a medkit charge");
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 100,
+            "Duke3D first-aid tile refills the Atomic first-aid health reserve");
     Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 68,
             "Duke3D battery ammo adds shared pistol and chaingun ammunition");
     Require(player.GetState().GetAmmo(Duke3DAmmo::Shells) == 35,
@@ -1973,7 +1978,7 @@ static void TestWeaponAndInventoryFramework()
     Require(weapons.GetActiveMineCount() == 0,
             "trip mine detonates after an actor enters its trigger radius");
 
-    state.AddInventory(Duke3DInventoryItem::Medkit, 1);
+    state.AddInventory(Duke3DInventoryItem::Medkit, 20);
     state.AddInventory(Duke3DInventoryItem::Steroids, 1);
     state.AddInventory(Duke3DInventoryItem::Jetpack, 1);
     player.Damage(20);
@@ -1984,7 +1989,7 @@ static void TestWeaponAndInventoryFramework()
     Require(state.GetHealth() == 100,
             "the selected medkit can be used through the game input");
     Require(state.GetInventoryCount(Duke3DInventoryItem::Medkit) == 0,
-            "using an inventory item removes one charge");
+            "using first aid consumes the health points it restores");
     player.HandleInput(use);
     Require(state.HasSteroidsActive(), "steroids activate from the inventory controls");
     player.HandleInput(use);
@@ -2105,6 +2110,7 @@ static void TestPlutoRuntime()
                         "gamevar TEST_QUOTE_MODE 0 0\n"
                         "gamevar TEST_WEAPON_MODE 0 0\n"
                         "gamevar TEST_SCUBA_MODE 0 0\n"
+                        "gamevar TEST_FIRSTAID_MODE 0 0\n"
                         "gamearray TEST_ARRAY 4 2\n"
                         "gamearray TEST_COPY 4 2\n"
                         "state TEST_STATE\n"
@@ -2233,6 +2239,12 @@ static void TestPlutoRuntime()
                         "state TEST_SCUBA\n"
                         "    ifvare TEST_SCUBA_MODE 1\n"
                         "        addinventory 2 6400\n"
+                        "ends\n"
+                        "state TEST_FIRSTAID\n"
+                        "    ifvare TEST_FIRSTAID_MODE 1\n"
+                        "        addinventory 9 75\n"
+                        "    ifvare TEST_FIRSTAID_MODE 2\n"
+                        "        addinventory 9 0\n"
                         "ends\n"
                         "state TEST_QUOTE\n"
                         "    ifvare TEST_QUOTE_MODE 5\n"
@@ -2519,6 +2531,9 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 144 50\n"
                         "    state TEST_SCUBA\n"
+                        "enda\n"
+                        "actor 145 50\n"
+                        "    state TEST_FIRSTAID\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2740,6 +2755,8 @@ static void TestPlutoRuntime()
         143, { -1800.0, -1200.0, 4096.0 }, 256, 16);
     const std::int32_t scubaActorIndex = createShootTestActor(
         144, { -2400.0, -1600.0, 4096.0 }, 0, 16);
+    const std::int32_t firstAidActorIndex = createShootTestActor(
+        145, { -2800.0, -1800.0, 4096.0 }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
@@ -2759,7 +2776,8 @@ static void TestPlutoRuntime()
                 furthestDirectionActorIndex >= 0 && fleeEnemyActorIndex >= 0 &&
                 facePlayerActorIndex >= 0 && facePlayerSlowActorIndex >= 0 &&
                 facePlayerSmartActorIndex >= 0 && spinActorIndex >= 0 &&
-                scubaActorIndex >= 0 && ownerTileActorIndex >= 0 &&
+                scubaActorIndex >= 0 && firstAidActorIndex >= 0 &&
+                ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
             "test sprites for Atomic target hitscan are created");
@@ -2999,6 +3017,8 @@ static void TestPlutoRuntime()
             "CON face_player, face_player_slow, face_player_smart and spin actors are registered");
     Require(actors.IsActor(static_cast<std::size_t>(scubaActorIndex)),
             "CON scuba addinventory actor is registered");
+    Require(actors.IsActor(static_cast<std::size_t>(firstAidActorIndex)),
+            "CON first-aid addinventory actor is registered");
 
     runtime.FixedUpdate(1.0 / 26.0);
     const BuildSprite *dodgingActor = imports.sprites->Get(
@@ -3124,6 +3144,23 @@ static void TestPlutoRuntime()
             "Atomic addinventory preserves the full 6400-tic AIRTANK supply");
     Require(setScubaMode(0), "CON scuba inventory test mode is disabled");
     player.GetMutableState().SetScubaRemaining(0.0);
+
+    const auto setFirstAidMode = [&runtime](std::int32_t mode)
+    {
+        std::map<std::string, std::int32_t> variables = runtime.GetVariables();
+        variables["TEST_FIRSTAID_MODE"] = mode;
+        return runtime.RestoreVariables(variables);
+    };
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::Medkit, 20);
+    Require(setFirstAidMode(1), "CON first-aid inventory test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 75,
+            "Atomic addinventory 9 assigns FIRSTAID_AMOUNT instead of adding a charge");
+    Require(setFirstAidMode(2), "CON first-aid clearing mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 0,
+            "Atomic addinventory 9 can clear the first-aid reserve");
+    Require(setFirstAidMode(0), "CON first-aid test mode is disabled");
 
     const auto setSoundMode = [&runtime](std::int32_t mode)
     {
@@ -5137,7 +5174,8 @@ static void TestSaveAndLoad()
     player.Damage(20);
     player.GetMutableState().AddArmor(15);
     player.GetMutableState().AddAmmo(Duke3DAmmo::Shells, 9);
-    player.GetMutableState().AddInventory(Duke3DInventoryItem::Medkit, 2);
+    player.GetMutableState().SetMaximumHealth(150);
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::Medkit, 120);
     player.GetMutableState().AddInventory(Duke3DInventoryItem::Steroids, 1);
     player.GetMutableState().AddInventory(Duke3DInventoryItem::Jetpack, 1);
     player.GetMutableState().AddInventory(Duke3DInventoryItem::ScubaGear, 1);
@@ -5279,8 +5317,8 @@ static void TestSaveAndLoad()
     Require(player.GetState().GetArmor() == 15, "load restores player armor");
     Require(player.GetState().GetAmmo(Duke3DAmmo::Shells) == 9,
             "load restores ammunition");
-    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 2,
-            "load restores inventory item counts");
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 120,
+            "load restores first-aid health points above the old item-count limit");
     Require(player.GetState().HasSteroidsActive() &&
                 player.GetState().GetSteroidsRemaining() == savedSteroidsTime,
             "load restores timed inventory effects");

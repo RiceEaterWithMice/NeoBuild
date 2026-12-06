@@ -383,15 +383,23 @@ public:
 
     void AddInventory(Duke3DInventoryItem item, std::int32_t amount) noexcept
     {
-        if (amount <= 0) return;
         if (item == Duke3DInventoryItem::HoloDuke)
         {
+            if (amount <= 0) return;
             SetHoloDukeAmount(static_cast<std::int32_t>(std::min<std::int64_t>(
                 32767, static_cast<std::int64_t>(holoDukeAmount_) + amount)));
             return;
         }
         const std::size_t index = static_cast<std::size_t>(item);
         if (index >= inventory_.size()) return;
+
+        if (item == Duke3DInventoryItem::Medkit)
+        {
+            inventory_[index] = Clamp(amount, 0, maximumHealth_);
+            return;
+        }
+
+        if (amount <= 0) return;
         inventory_[index] = static_cast<std::int32_t>(std::min<std::int64_t>(
             99, static_cast<std::int64_t>(inventory_[index]) + amount));
     }
@@ -413,9 +421,16 @@ public:
         switch (item)
         {
         case Duke3DInventoryItem::Medkit:
+        {
             if (health_ >= maximumHealth_) return false;
-            AddHealth(25);
-            break;
+            const std::int32_t restored = std::min({
+                25, inventory_[index], maximumHealth_ - health_
+            });
+            if (restored <= 0) return false;
+            health_ += restored;
+            inventory_[index] -= restored;
+            return true;
+        }
         case Duke3DInventoryItem::Steroids:
             steroidsRemaining_ = std::min(120.0, steroidsRemaining_ + 15.0);
             break;
@@ -542,8 +557,14 @@ public:
             return false;
         for (std::int32_t amount : data.ammunition)
             if (amount < 0 || amount > 999) return false;
-        for (std::int32_t amount : data.inventory)
-            if (amount < 0 || amount > 99) return false;
+        for (std::size_t index = 0; index < data.inventory.size(); ++index)
+        {
+            const std::int32_t maximum = index ==
+                static_cast<std::size_t>(Duke3DInventoryItem::Medkit)
+                    ? maximumHealth_ : 99;
+            if (data.inventory[index] < 0 || data.inventory[index] > maximum)
+                return false;
+        }
 
         health_ = data.health;
         armor_ = data.armor;

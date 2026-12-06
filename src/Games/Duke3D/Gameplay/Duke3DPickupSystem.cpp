@@ -453,7 +453,9 @@ bool Duke3DPickupSystem::ApplyPickup(const Duke3DPickupDefinition &definition,
     {
         const Duke3DInventoryItem item = static_cast<Duke3DInventoryItem>(definition.item);
         const std::int32_t before = state.GetInventoryCount(item);
-        state.AddInventory(item, definition.amount);
+        const std::int32_t amount = item == Duke3DInventoryItem::Medkit
+            ? state.GetMaximumHealth() : definition.amount;
+        state.AddInventory(item, amount);
         return state.GetInventoryCount(item) > before;
     }
     case Duke3DPickupKind::Keycard:
