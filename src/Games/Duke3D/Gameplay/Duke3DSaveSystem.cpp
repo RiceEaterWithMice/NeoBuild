@@ -23,7 +23,7 @@
 
 namespace
 {
-constexpr std::uint32_t SaveVersion = 9;
+constexpr std::uint32_t SaveVersion = 10;
 constexpr std::size_t MaximumSaveSize = 32u * 1024u * 1024u;
 constexpr std::uint32_t MaximumVariableCount = 64;
 constexpr std::uint32_t MaximumActorCount = 4096;
@@ -386,6 +386,7 @@ bool Duke3DSaveSystem::Save(const BuildGameImports &imports,
     writer.I32(playerData.drowningDamageAccumulator);
     writer.U8(playerData.jetpackStartupTic);
     writer.U32(playerData.fallDamageRandomSeed);
+    writer.I32(playerData.holoDukeAmount);
 
     writer.U32(static_cast<std::uint32_t>(world.sectors.size()));
     for (const BuildSector &sector : world.sectors)
@@ -585,6 +586,8 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
         return Fail(error, "player traversal state is incomplete");
     if (version >= 9 && !reader.U32(playerData.fallDamageRandomSeed))
         return Fail(error, "fall-damage random state is incomplete");
+    if (version >= 10 && !reader.I32(playerData.holoDukeAmount))
+        return Fail(error, "HoloDuke inventory state is incomplete");
     Duke3DPlayerState playerCheck;
     if (!playerCheck.RestoreSaveData(playerData))
         return Fail(error, "player values are outside the allowed range");
