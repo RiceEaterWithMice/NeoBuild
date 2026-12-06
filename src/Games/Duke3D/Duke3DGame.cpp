@@ -923,6 +923,7 @@ bool Duke3DGame::StartGameplaySystems()
     actors_.SetSpawnSkill(difficulty_);
     player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
                                settings_.invertMouse, settings_.screenTilting);
+    actors_.SetMonstersOff(settings_.monstersOff);
     if (!traversal_.Initialize(*imports_, player_) ||
         !actors_.Initialize(*imports_, &sounds_) ||
         !pickups_.Initialize(*imports_) ||
