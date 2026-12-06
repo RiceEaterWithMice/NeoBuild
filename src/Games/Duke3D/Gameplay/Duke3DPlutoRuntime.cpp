@@ -2345,9 +2345,70 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         return sector && (sector->ceilingFlags & 1u) != 0;
     if (condition == "ifmultiplayer") return false; // This module currently runs single-player only.
     if (condition == "ifbulletnear")
-        return actors_ && actors_->HasProjectileWithinRadius(sprite->position, 256.0);
+    {
+        const BuildSprite *mutableSprite = imports_->sprites
+            ? imports_->sprites->Get(spriteIndex) : nullptr;
+        if (!mutableSprite || mutableSprite->sector < 0) return false;
+
+        const std::int64_t actorDirectionX =
+            imports_->world->sineTable[static_cast<std::size_t>(
+                (mutableSprite->angle + 512) & 2047)];
+        const std::int64_t actorDirectionY =
+            imports_->world->sineTable[static_cast<std::size_t>(
+                mutableSprite->angle & 2047)];
+        for (const BuildSprite &weapon : imports_->world->sprites)
+        {
+            if (weapon.status != 4 || weapon.sector != mutableSprite->sector ||
+                weapon.owner == static_cast<std::int16_t>(spriteIndex))
+                continue;
+
+            const std::int64_t offsetX = static_cast<std::int64_t>(
+                weapon.position.x - mutableSprite->position.x);
+            const std::int64_t offsetY = static_cast<std::int64_t>(
+                weapon.position.y - mutableSprite->position.y);
+            if (actorDirectionX * offsetX + actorDirectionY * offsetY < 0)
+                continue;
+
+            const std::int64_t weaponDirectionX =
+                imports_->world->sineTable[static_cast<std::size_t>(
+                    (weapon.angle + 512) & 2047)];
+            const std::int64_t weaponDirectionY =
+                imports_->world->sineTable[static_cast<std::size_t>(
+                    weapon.angle & 2047)];
+            if (weaponDirectionX * offsetX +
+                weaponDirectionY * offsetY >= 0)
+                continue;
+
+            const std::int64_t crossProduct =
+                weaponDirectionX * offsetY - weaponDirectionY * offsetX;
+            if (std::abs(crossProduct) >= 65536LL * 64LL)
+                continue;
+
+            mutableSprite->angle = static_cast<std::int16_t>(
+                (mutableSprite->angle - 512 -
+                 static_cast<std::int32_t>(random_() & 1024u)) & 2047);
+            return true;
+        }
+        return false;
+    }
     if (condition == "ifrespawn")
-        return LuaFieldNumber(state, context, "respawning") != 0.0;
+    {
+        const bool badGuy = actors_ && actors_->IsBadGuy(spriteIndex);
+        if (badGuy) return respawnMonsters_;
+
+        static constexpr const char *InventoryTiles[] = {
+            "ATOMICHEALTH", "STEROIDS", "HEATSENSOR", "SHIELD", "AIRTANK",
+            "TRIPBOMBSPRITE", "JETPACK", "HOLODUKE", "FIRSTGUNSPRITE",
+            "CHAINGUNSPRITE", "SHOTGUNSPRITE", "RPGSPRITE", "SHRINKERSPRITE",
+            "FREEZESPRITE", "DEVISTATORSPRITE", "SHOTGUNAMMO", "RPGAMMO",
+            "BATTERYAMMO", "DEVISTATORAMMO", "FREEZEAMMO", "AMMO",
+            "FIRSTAID", "BOOTS", "ACCESSCARD"
+        };
+        for (const char *name : InventoryTiles)
+            if (GetDefineValue(name) == sprite->texture)
+                return respawnInventory_;
+        return respawnItems_;
+    }
     if (condition == "ifnosounds")
         return !sounds_ || !sounds_->HasActiveVoiceForOwner(static_cast<std::int32_t>(spriteIndex));
     if (condition == "ifawayfromwall")
@@ -2396,7 +2457,7 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
     }
     if (condition == "ifonwater")
         return sector && sector->lotag == 1 &&
-            std::abs(sprite->position.z - zRange.floorZ) < 32.0 * 256.0;
+            std::abs(sprite->position.z - sector->floorZ) < 32.0 * 256.0;
     if (condition == "ifinwater")
         return sector && sector->lotag == 2;
     if (condition == "ifnotmoving")
@@ -2411,7 +2472,14 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
     if (condition == "ifphealthl") return playerHealth < argument(0);
     if (condition == "ifdead") return health <= 0;
     if (condition == "ifsquished")
-        return LuaFieldNumber(state, context, "squished") != 0.0;
+    {
+        if (!sector || sector->lotag == 23) return false;
+        const std::int64_t floorCeilingDistance =
+            static_cast<std::int64_t>(sector->floorZ) - sector->ceilingZ;
+        if (sprite->palette == 1)
+            return false;
+        return floorCeilingDistance < 12LL * 256LL;
+    }
     if (condition == "ifhitspace")
         return (player_ && player_->IsJumpHeld()) ||
             LuaFieldNumber(state, context, "hitspace") != 0.0;
