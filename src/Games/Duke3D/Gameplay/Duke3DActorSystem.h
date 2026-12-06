@@ -133,7 +133,10 @@ public:
     std::size_t SpawnSpriteGlass(std::size_t sourceSprite, std::int32_t glassTile,
                                  std::int32_t count);
     bool ApplyPstompHit(std::size_t targetSprite, std::size_t playerSprite,
-                        std::int32_t jibsTile, std::int32_t bloodPoolTile);
+                        std::int32_t jibsTile, std::int32_t bloodPoolTile,
+                        std::int32_t fecesTile = -1,
+                        std::int32_t nukeBarrelTile = -1,
+                        std::int32_t tireTile = -1);
     bool SetHealth(std::size_t spriteIndex, std::int32_t health) noexcept;
     bool ApplyDamage(std::size_t spriteIndex, std::int32_t amount) noexcept;
     bool Kill(std::size_t spriteIndex) noexcept;
