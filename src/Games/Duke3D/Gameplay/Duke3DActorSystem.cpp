@@ -757,7 +757,10 @@ std::size_t Duke3DActorSystem::SpawnSpriteGlass(std::size_t sourceSprite,
 bool Duke3DActorSystem::ApplyPstompHit(std::size_t targetSprite,
                                                    std::size_t playerSprite,
                                                    std::int32_t jibsTile,
-                                                   std::int32_t bloodPoolTile)
+                                                   std::int32_t bloodPoolTile,
+                                                   std::int32_t fecesTile,
+                                                   std::int32_t nukeBarrelTile,
+                                                   std::int32_t tireTile)
 {
     if (!imports_ || !imports_->sprites) return false;
     const BuildSprite *target = imports_->sprites->Get(targetSprite);
@@ -771,7 +774,7 @@ bool Duke3DActorSystem::ApplyPstompHit(std::size_t targetSprite,
     if (distance >= 1400.0) return false;
 
     const BuildSprite targetCopy = *target;
-    SpawnGuts(targetSprite, jibsTile, 7, playerSprite);
+    SpawnGuts(targetSprite, jibsTile, 15, playerSprite);
     if (bloodPoolTile >= 0)
     {
         BuildSprite bloodPool;
@@ -781,9 +784,16 @@ bool Duke3DActorSystem::ApplyPstompHit(std::size_t targetSprite,
         bloodPool.texture = static_cast<std::int16_t>(std::min(
             bloodPoolTile, static_cast<std::int32_t>(INT16_MAX)));
         bloodPool.shade = targetCopy.shade;
-        bloodPool.palette = targetCopy.palette;
-        bloodPool.xRepeat = 32;
-        bloodPool.yRepeat = 32;
+        if (targetCopy.palette == 1)
+            bloodPool.palette = 1;
+        else if (targetCopy.palette != 6 &&
+                 targetCopy.texture != nukeBarrelTile &&
+                 targetCopy.texture != tireTile)
+            bloodPool.palette = targetCopy.texture == fecesTile ? 7 : 2;
+        else
+            bloodPool.palette = 0;
+        bloodPool.xRepeat = 1;
+        bloodPool.yRepeat = 1;
         bloodPool.owner = static_cast<std::int16_t>(std::min<std::size_t>(
             targetSprite, static_cast<std::size_t>(INT16_MAX)));
         AddTransientEffect(bloodPool, TransientEffectKind::BloodPool);
