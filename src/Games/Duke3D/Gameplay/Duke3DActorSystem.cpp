@@ -707,8 +707,20 @@ void Duke3DActorSystem::UpdateVerticalMovement(Actor &actor, BuildSprite &sprite
             sprite.position.x, sprite.position.y,
             sprite.position.z - ActorFloorClearance
         };
-        const BuildVerticalRange range = imports_->geometry->GetZRange(
-            rangePosition, sprite.sector, ActorZRangeDistance, ActorClipMask);
+        BuildVerticalRange range;
+        const bool usesSpriteZRange = sprite.status == 1 || sprite.status == 10 ||
+            sprite.status == 2 || sprite.status == 6;
+        if (usesSpriteZRange)
+        {
+            range = imports_->geometry->GetZRange(
+                rangePosition, sprite.sector, ActorZRangeDistance, ActorClipMask);
+        } else
+        {
+            range.floorZ = imports_->geometry->GetFloorZ(
+                sprite.sector, sprite.position.x, sprite.position.y);
+            range.ceilingZ = imports_->geometry->GetCeilingZ(
+                sprite.sector, sprite.position.x, sprite.position.y);
+        }
         if (!std::isfinite(range.floorZ) || !std::isfinite(range.ceilingZ) ||
             range.floorZ <= range.ceilingZ)
         {
@@ -731,11 +743,11 @@ void Duke3DActorSystem::UpdateVerticalMovement(Actor &actor, BuildSprite &sprite
             if (sector.lotag == 2 && sprite.zVelocity > 3122)
                 sprite.zVelocity = static_cast<std::int16_t>(ActorWaterFallSpeed);
 
-            const std::int32_t velocity = sprite.zVelocity;
-            sprite.zVelocity = static_cast<std::int16_t>(
-                velocity < ActorMaximumFallSpeed
-                    ? std::min(ActorMaximumFallSpeed, velocity + gravity)
-                    : ActorMaximumFallSpeed);
+            if (sprite.zVelocity < ActorMaximumFallSpeed)
+                sprite.zVelocity = static_cast<std::int16_t>(
+                    static_cast<std::int32_t>(sprite.zVelocity) + gravity);
+            else
+                sprite.zVelocity = static_cast<std::int16_t>(ActorMaximumFallSpeed);
             sprite.position.z += sprite.zVelocity;
         }
 
