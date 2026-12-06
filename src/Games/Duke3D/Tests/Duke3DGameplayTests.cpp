@@ -2015,6 +2015,12 @@ static void TestPlutoRuntime()
                         "    else\n"
                         "        nullop\n"
                         "ends\n"
+                        "state TEST_IFP_CROUCH\n"
+                        "    ifp 8\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
                         "state TEST_IFP_ENDGAME\n"
                         "    ifp 16384\n"
                         "        strength 29\n"
@@ -2238,6 +2244,9 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 126 50\n"
                         "    state TEST_IFP_ENDGAME\n"
+                        "enda\n"
+                        "actor 127 50\n"
+                        "    state TEST_IFP_CROUCH\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2265,6 +2274,11 @@ static void TestPlutoRuntime()
     Require(player.Initialize(imports), "player initializes for Pluto runtime test");
     Require(player.GetPlayerSpriteXRepeat() == 64 && !player.IsCrouching(),
             "the player starts at normal sprite size until crouch input is pressed");
+    Require(player.TeleportTo({ 0.0, 0.0, -2048.0 }, 0, 0),
+            "the ifp test player is placed directly on the room floor");
+    player.FixedUpdate(1.0 / 26.0);
+    Require(player.IsGrounded(),
+            "the player is grounded before checking the Atomic crouch condition");
     Duke3DWorldInteraction interactions;
     Require(interactions.Initialize(imports), "interactions initialize for Pluto runtime test");
 
@@ -2413,6 +2427,8 @@ static void TestPlutoRuntime()
         125, { 3600.0, 3700.0, shooterZ }, 0, 16);
     const std::int32_t endGamePlayerActorIndex = createShootTestActor(
         126, { 3600.0, 3900.0, shooterZ }, 0, 16);
+    const std::int32_t crouchConditionActorIndex = createShootTestActor(
+        127, { 3600.0, 4050.0, shooterZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
@@ -2423,7 +2439,8 @@ static void TestPlutoRuntime()
                 respawnOptionActorIndex >= 0 && respawnInventoryActorIndex >= 0 &&
                 respawnItemActorIndex >= 0 && hitSpaceActorIndex >= 0 &&
                 ceilingSpaceActorIndex >= 0 && floorSpaceActorIndex >= 0 &&
-                endGamePlayerActorIndex >= 0 && ownerTileActorIndex >= 0 &&
+                endGamePlayerActorIndex >= 0 && crouchConditionActorIndex >= 0 &&
+                ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
             "test sprites for Atomic target hitscan are created");
@@ -2596,12 +2613,37 @@ static void TestPlutoRuntime()
             "ceiling-space and floor-space condition actors are registered");
     Require(actors.IsActor(static_cast<std::size_t>(endGamePlayerActorIndex)),
             "ifp end-game condition actor is registered");
+    Require(actors.IsActor(static_cast<std::size_t>(crouchConditionActorIndex)),
+            "ifp crouch condition actor is registered");
 
     player.Damage(10, Duke3DDamageType::Generic);
     runtime.SetMonstersOff(true);
     runtime.FixedUpdate(1.0 / 26.0);
     Require(player.GetState().GetHealth() == 95,
             "addphealth restores player health using the native player state");
+    BuildInputEvent jumpForCrouchTest;
+    jumpForCrouchTest.type = BuildInputEventType::KeyDown;
+    jumpForCrouchTest.key = BuildKey::Space;
+    player.HandleInput(jumpForCrouchTest);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(crouchConditionActorIndex)) == 13,
+            "Atomic ifp bit 8 does not treat jump input as crouching");
+    BuildInputEvent jumpForCrouchRelease = jumpForCrouchTest;
+    jumpForCrouchRelease.type = BuildInputEventType::KeyUp;
+    player.HandleInput(jumpForCrouchRelease);
+    BuildInputEvent crouchForConditionTest;
+    crouchForConditionTest.type = BuildInputEventType::KeyDown;
+    crouchForConditionTest.key = BuildKey::LeftControl;
+    player.HandleInput(crouchForConditionTest);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(crouchConditionActorIndex)) == 29,
+            "Atomic ifp bit 8 matches grounded crouch input");
+    BuildInputEvent crouchForConditionRelease = crouchForConditionTest;
+    crouchForConditionRelease.type = BuildInputEventType::KeyUp;
+    player.HandleInput(crouchForConditionRelease);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(crouchConditionActorIndex)) == 13,
+            "Atomic ifp bit 8 stops matching after crouch input is released");
     runtime.SetRespawnOptions(true, false, false);
     runtime.FixedUpdate(1.0 / 26.0);
     Require(actors.GetHealth(static_cast<std::size_t>(respawnOptionActorIndex)) == 29,

@@ -2549,7 +2549,7 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         if ((mask & 1u) && actorXVelocity >= 0.0 && actorXVelocity < 8.0) matched = true;
         if ((mask & 2u) && actorXVelocity >= 8.0 && !player_->IsRunning()) matched = true;
         if ((mask & 4u) && actorXVelocity >= 8.0 && player_->IsRunning()) matched = true;
-        if ((mask & 8u) && player_->IsGrounded() && player_->IsJumpHeld()) matched = true;
+        if ((mask & 8u) && player_->IsGrounded() && player_->IsCrouching()) matched = true;
         if ((mask & 16u) && player_->GetJumpingCounter() == 0 &&
             !player_->IsGrounded() && player_->GetVerticalVelocity() > 2048) matched = true;
         if ((mask & 32u) && player_->GetJumpingCounter() > 348) matched = true;
