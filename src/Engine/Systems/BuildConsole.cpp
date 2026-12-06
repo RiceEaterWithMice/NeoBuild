@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cstddef>
 #include <cstdio>
 #include <exception>
 #include <iostream>
@@ -10,11 +11,90 @@
 #include <thread>
 #include <utility>
 
-#if (defined(__unix__) || defined(__APPLE__)) && !defined(BUILD_CONSOLE_USE_STREAM_TEE)
+#if !defined(BUILD_CONSOLE_USE_STREAM_TEE) && (defined(_WIN32) || defined(__unix__) || defined(__APPLE__))
 #define BUILD_CONSOLE_FD_CAPTURE 1
+#if defined(_WIN32)
+#include <fcntl.h>
+#include <io.h>
+#else
 #include <fcntl.h>
 #include <poll.h>
 #include <unistd.h>
+#endif
+#endif
+
+#if defined(BUILD_CONSOLE_FD_CAPTURE)
+static int DuplicateDescriptor(int descriptor)
+{
+#if defined(_WIN32)
+    return ::_dup(descriptor);
+#else
+    return ::dup(descriptor);
+#endif
+}
+
+static int RedirectDescriptor(int source, int destination)
+{
+#if defined(_WIN32)
+    return ::_dup2(source, destination);
+#else
+    return ::dup2(source, destination);
+#endif
+}
+
+static int CloseDescriptor(int descriptor)
+{
+#if defined(_WIN32)
+    return ::_close(descriptor);
+#else
+    return ::close(descriptor);
+#endif
+}
+
+static int CreateDescriptorPipe(int pipeEnds[2])
+{
+#if defined(_WIN32)
+    return ::_pipe(pipeEnds, 4096, _O_BINARY | _O_NOINHERIT);
+#else
+    return ::pipe(pipeEnds);
+#endif
+}
+
+static std::ptrdiff_t ReadDescriptor(int descriptor, char *buffer, std::size_t size)
+{
+#if defined(_WIN32)
+    return ::_read(descriptor, buffer, static_cast<unsigned int>(size));
+#else
+    return ::read(descriptor, buffer, size);
+#endif
+}
+
+static std::ptrdiff_t WriteDescriptor(int descriptor, const char *buffer, std::size_t size)
+{
+#if defined(_WIN32)
+    return ::_write(descriptor, buffer, static_cast<unsigned int>(size));
+#else
+    return ::write(descriptor, buffer, size);
+#endif
+}
+
+static int GetStreamDescriptor(std::FILE *stream)
+{
+#if defined(_WIN32)
+    return ::_fileno(stream);
+#else
+    return ::fileno(stream);
+#endif
+}
+
+static void SetDescriptorCloseOnExec(int descriptor)
+{
+#if !defined(_WIN32)
+    ::fcntl(descriptor, F_SETFD, FD_CLOEXEC);
+#else
+    (void)descriptor;
+#endif
+}
 #endif
 
 // Splits written text into lines and hands each complete line to the console.
@@ -71,25 +151,25 @@ public:
     {
         int pipeEnds[2] = { -1, -1 };
         std::fflush(stream_);
-        saved_ = ::dup(descriptor_);
+        saved_ = DuplicateDescriptor(descriptor_);
         if (saved_ < 0) return false;
-        if (::pipe(pipeEnds) != 0)
+        if (CreateDescriptorPipe(pipeEnds) != 0)
         {
-            ::close(saved_);
+            CloseDescriptor(saved_);
             saved_ = -1;
             return false;
         }
-        ::fcntl(pipeEnds[0], F_SETFD, FD_CLOEXEC);
-        ::fcntl(pipeEnds[1], F_SETFD, FD_CLOEXEC);
-        if (::dup2(pipeEnds[1], descriptor_) < 0)
+        SetDescriptorCloseOnExec(pipeEnds[0]);
+        SetDescriptorCloseOnExec(pipeEnds[1]);
+        if (RedirectDescriptor(pipeEnds[1], descriptor_) < 0)
         {
-            ::close(pipeEnds[0]);
-            ::close(pipeEnds[1]);
-            ::close(saved_);
+            CloseDescriptor(pipeEnds[0]);
+            CloseDescriptor(pipeEnds[1]);
+            CloseDescriptor(saved_);
             saved_ = -1;
             return false;
         }
-        ::close(pipeEnds[1]);
+        CloseDescriptor(pipeEnds[1]);
         read_ = pipeEnds[0];
         // stdout becomes a pipe and would turn fully buffered, which delays
         // lines in the console; keep it line buffered.
@@ -103,12 +183,12 @@ public:
         if (saved_ < 0) return;
         std::fflush(stream_);
         // Restoring the descriptor closes the last writer of the pipe.
-        ::dup2(saved_, descriptor_);
+        RedirectDescriptor(saved_, descriptor_);
         stop_.store(true);
         if (thread_.joinable()) thread_.join();
         splitter_.Flush();
-        ::close(read_);
-        ::close(saved_);
+        CloseDescriptor(read_);
+        CloseDescriptor(saved_);
         read_ = -1;
         saved_ = -1;
     }
@@ -117,13 +197,22 @@ private:
     void Pump()
     {
         char buffer[4096];
+#if defined(_WIN32)
+        while (true)
+        {
+            const std::ptrdiff_t count = ReadDescriptor(read_, buffer, sizeof(buffer));
+            if (count <= 0) break;
+            Forward(buffer, static_cast<std::size_t>(count));
+            splitter_.Append(buffer, static_cast<std::size_t>(count));
+        }
+#else
         while (true)
         {
             pollfd entry{ read_, POLLIN, 0 };
             const int ready = ::poll(&entry, 1, 50);
             if (ready > 0)
             {
-                const ssize_t count = ::read(read_, buffer, sizeof(buffer));
+                const std::ptrdiff_t count = ReadDescriptor(read_, buffer, sizeof(buffer));
                 if (count > 0)
                 {
                     Forward(buffer, static_cast<std::size_t>(count));
@@ -131,19 +220,19 @@ private:
                     continue;
                 }
                 if (count == 0) break;
-            }
-            else if (ready == 0 && stop_.load())
+            } else if (ready == 0 && stop_.load())
             {
                 break;
             }
         }
+#endif
     }
 
     void Forward(const char *data, std::size_t size)
     {
         while (size > 0)
         {
-            const ssize_t written = ::write(saved_, data, size);
+            const std::ptrdiff_t written = WriteDescriptor(saved_, data, size);
             if (written <= 0) return;
             data += written;
             size -= static_cast<std::size_t>(written);
@@ -238,8 +327,10 @@ bool BuildConsole::CaptureStandardStreams()
     if (capture_) return true;
     auto capture = std::make_unique<StreamCapture>();
 #if defined(BUILD_CONSOLE_FD_CAPTURE)
-    capture->standardOutput = std::make_unique<BuildConsoleDescriptorCapture>(*this, STDOUT_FILENO, stdout, false);
-    capture->standardError = std::make_unique<BuildConsoleDescriptorCapture>(*this, STDERR_FILENO, stderr, true);
+    capture->standardOutput = std::make_unique<BuildConsoleDescriptorCapture>(
+        *this, GetStreamDescriptor(stdout), stdout, false);
+    capture->standardError = std::make_unique<BuildConsoleDescriptorCapture>(
+        *this, GetStreamDescriptor(stderr), stderr, true);
     if (!capture->standardOutput->Start() || !capture->standardError->Start()) return false;
 #else
     capture->standardOutput = std::make_unique<BuildConsoleStreamTee>(*this, std::cout, false);
