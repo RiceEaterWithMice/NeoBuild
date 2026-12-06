@@ -13,6 +13,7 @@
 #include <cstring>
 #include <iostream>
 #include <thread>
+#include <utility>
 #include <vector>
 
 static void AppendU16(std::vector<std::uint8_t> &d, std::uint16_t v)
@@ -570,6 +571,16 @@ static void TestOpenALSoftDevice()
     audio.SetVoiceFinishedCallback([&finished](std::uint64_t) { ++finished; });
     const BuildSoundId shortSound = audio.AddSound(ConstantSound(2205, 8000));
     const BuildSoundId loopSound = audio.AddSound(ConstantSound(5000, 4000));
+    BuildSound stereoSound;
+    stereoSound.channels = 2;
+    stereoSound.sampleRate = 8000;
+    stereoSound.samples.reserve(2205 * 2);
+    for (std::size_t i = 0; i < 2205; ++i)
+    {
+        stereoSound.samples.push_back(1000);
+        stereoSound.samples.push_back(-1000);
+    }
+    const BuildSoundId stereoSoundId = audio.AddSound(std::move(stereoSound));
     BuildVoiceParams loopParams;
     loopParams.loop = true;
     loopParams.loopStartFrame = 300;
@@ -579,22 +590,24 @@ static void TestOpenALSoftDevice()
     loopParams.pitchCents = 150;
     const BuildVoiceHandle looping = audio.Play(loopSound, loopParams);
     const BuildVoiceHandle oneShot = audio.Play(shortSound);
-    assert(looping > 0 && oneShot > 0);
+    const BuildVoiceHandle stereo = audio.Play(stereoSoundId);
+    assert(looping > 0 && oneShot > 0 && stereo > 0);
     assert(audio.SetPan(looping, 220, 128, 255));
     assert(audio.SetPitch(looping, -100));
 
-    for (int i = 0; i < 200 && finished == 0; ++i)
+    for (int i = 0; i < 200 && finished < 2; ++i)
     {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
         audio.Update();
     }
-    assert(finished == 1);
+    assert(finished == 2);
     assert(!audio.IsActive(oneShot));
+    assert(!audio.IsActive(stereo));
     assert(audio.IsActive(looping));
 
     assert(audio.Stop(looping));
     audio.Update();
-    assert(finished == 2);
+    assert(finished == 3);
     audio.Shutdown();
 }
 
