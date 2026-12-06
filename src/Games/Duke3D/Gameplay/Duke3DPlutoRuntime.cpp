@@ -1297,8 +1297,10 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     } else if (command == "break" || command == "killit" || command == "nullop")
     {
         if (command == "killit")
-            actors_ ? actors_->ApplyDamage(spriteIndex, std::numeric_limits<std::int32_t>::max())
-                    : imports_->sprites->Destroy(spriteIndex);
+        {
+            if (actors_) actors_->Kill(spriteIndex);
+            else imports_->sprites->Destroy(spriteIndex);
+        }
     } else
     {
         ++unsupportedCommandCount_;

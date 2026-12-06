@@ -582,8 +582,10 @@ private:
             "wackplayer", "ifhitspace", "ifoutside", "operate",
             "ifinspace", "ifbulletnear", "ifrespawn", "ifinouterspace",
             "ifnotmoving", "respawnhitag", "tip", "ifawayfromwall",
-            "ifcanseetarget", "getlastpal", "pkick",
-            "mikesnd", "tossweapon", "nullop", "ifnosounds"
+            "ifcanseetarget", "getlastpal", "pkick", "mikesnd",
+            "tossweapon", "nullop", "ifnosounds", "ifcansee",
+            "ifhitweapon", "ifdead", "ifsquished", "ifcanshoottarget",
+            "ifactornotstayput", "ifmultiplayer", "ifonwater", "ifinwater"
         };
         return Commands.find(name) != Commands.end();
     }
