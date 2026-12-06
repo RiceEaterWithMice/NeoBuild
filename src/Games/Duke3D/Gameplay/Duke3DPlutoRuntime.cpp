@@ -580,6 +580,9 @@ void Duke3DPlutoRuntime::Shutdown() noexcept
     loadingGeneratedFiles_.clear();
     unsupportedCommandCount_ = 0;
     monstersOff_ = false;
+    respawnMonsters_ = false;
+    respawnItems_ = false;
+    respawnInventory_ = false;
     scriptTicAccumulator_ = 0.0;
 }
 
