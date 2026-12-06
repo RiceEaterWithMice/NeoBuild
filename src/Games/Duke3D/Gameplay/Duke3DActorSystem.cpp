@@ -780,7 +780,7 @@ bool Duke3DActorSystem::ApplyPstompHit(std::size_t targetSprite,
     }
 
     if (sounds_)
-        sounds_->PlayAt("enemy_death", targetCopy.position, targetCopy.sector, {},
+        sounds_->PlayAt("squished", targetCopy.position, targetCopy.sector, {},
                         static_cast<std::int32_t>(targetSprite));
     return true;
 }
