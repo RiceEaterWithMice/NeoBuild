@@ -836,9 +836,17 @@ void Duke3DPlayerController::RemoveHoloDukeSprite() noexcept
     if (imports_ && imports_->sprites && holoDukeSprite_ >= 0)
     {
         BuildSprite *sprite = imports_->sprites->Get(static_cast<std::size_t>(holoDukeSprite_));
-        if (sprite && sprite->status == 10 && sprite->texture == holoDukeTile_ &&
-            sprite->hitag == HoloDukeSpriteTag)
-            imports_->sprites->Destroy(static_cast<std::size_t>(holoDukeSprite_));
+        if (sprite && sprite->status == 10 && sprite->hitag == HoloDukeSpriteTag)
+        {
+            // Keep the slot stable because actor and projectile systems store sprite indexes.
+            sprite->texture = -1;
+            sprite->flags = static_cast<std::uint16_t>(sprite->flags | 0x8000u);
+            sprite->xRepeat = 0;
+            sprite->yRepeat = 0;
+            sprite->xVelocity = 0;
+            sprite->zVelocity = 0;
+            sprite->extra = 0;
+        }
     }
     holoDukeSprite_ = -1;
 }
@@ -868,11 +876,30 @@ bool Duke3DPlayerController::UpdateHoloDukeSprite(bool advanceTic)
         {
             BuildSprite *candidate = imports_->sprites->Get(index);
             if (candidate && candidate->status == 10 &&
-                candidate->texture == holoDukeTile_ &&
                 candidate->hitag == HoloDukeSpriteTag)
             {
                 hologram = candidate;
                 holoDukeSprite_ = static_cast<std::int32_t>(index);
+                if (candidate->texture < 0)
+                {
+                    const BuildSprite *player = imports_->sprites->Get(
+                        static_cast<std::size_t>(playerSprite_));
+                    if (!player || player->sector < 0) return false;
+                    candidate->position = player->position;
+                    candidate->sector = player->sector;
+                    candidate->texture = static_cast<std::int16_t>(holoDukeTile_);
+                    candidate->shade = player->shade;
+                    candidate->palette = player->palette;
+                    candidate->clipDistance = 40;
+                    candidate->xRepeat = 0;
+                    candidate->yRepeat = 0;
+                    candidate->flags = 0;
+                    candidate->angle = player->angle;
+                    candidate->owner = -1;
+                    candidate->extra = 0;
+                    candidate->yVelocity = static_cast<std::int16_t>(
+                        std::min<std::int32_t>(playerSprite_, INT16_MAX));
+                }
                 break;
             }
         }
