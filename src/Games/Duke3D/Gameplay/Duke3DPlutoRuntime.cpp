@@ -1433,7 +1433,8 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     if (command == "mikesnd")
     {
         const std::int32_t sound = sprite->yVelocity;
-        if (sounds_ && sound >= 0 && sounds_->FindNumberedSound(sound))
+        if (sounds_ && sound >= 0 && sounds_->FindNumberedSound(sound) &&
+            !sounds_->HasActiveNumberedSound(sound))
             sounds_->PlayNumberedAt(sound, sprite->position, sprite->sector, {},
                                     false, static_cast<std::int32_t>(spriteIndex));
         return 0;
