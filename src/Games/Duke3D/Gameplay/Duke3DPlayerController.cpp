@@ -945,9 +945,11 @@ bool Duke3DPlayerController::UpdateHoloDukeSprite(bool advanceTic)
                 const double floorLimit = range.floorZ - 4.0 * 256.0;
                 if (hologram->position.z < floorLimit)
                 {
+                    const std::int32_t gravity = actors_
+                        ? actors_->GetGravityConstant() : 176;
                     if (hologram->zVelocity < 6144)
                         hologram->zVelocity = static_cast<std::int16_t>(
-                            std::min(6144, static_cast<int>(hologram->zVelocity) + 176));
+                            std::min(6144, static_cast<int>(hologram->zVelocity) + gravity));
                     else
                         hologram->zVelocity = 6144;
                     hologram->position.z += hologram->zVelocity;
