@@ -1960,6 +1960,7 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
         std::string message = string(0);
         if (command == "quote")
         {
+            message.clear();
             const int originalTop = lua_gettop(state);
             lua_getglobal(state, "CON");
             lua_getfield(state, -1, "text");

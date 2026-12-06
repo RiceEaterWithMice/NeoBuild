@@ -1961,6 +1961,7 @@ static void TestPlutoRuntime()
                         "gamevar TEST_FALL_DONE 0 2\n"
                         "gamevar TEST_EFFECTS_START 0 0\n"
                         "gamevar TEST_SOUND_MODE 0 0\n"
+                        "gamevar TEST_QUOTE_MODE 0 0\n"
                         "gamearray TEST_ARRAY 4 2\n"
                         "gamearray TEST_COPY 4 2\n"
                         "state TEST_STATE\n"
@@ -2053,6 +2054,14 @@ static void TestPlutoRuntime()
                         "state TEST_GLOBAL_SOUND\n"
                         "    ifvare TEST_SOUND_MODE 4\n"
                         "        globalsound 42\n"
+                        "ends\n"
+                        "state TEST_QUOTE\n"
+                        "    ifvare TEST_QUOTE_MODE 5\n"
+                        "        quote 0\n"
+                        "ends\n"
+                        "state TEST_MISSING_QUOTE\n"
+                        "    ifvare TEST_QUOTE_MODE 6\n"
+                        "        quote 99\n"
                         "ends\n"
                         "state TEST_IFP_ENDGAME\n"
                         "    ifp 16384\n"
@@ -2295,6 +2304,12 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 132 50\n"
                         "    state TEST_GLOBAL_SOUND\n"
+                        "enda\n"
+                        "actor 133 50\n"
+                        "    state TEST_QUOTE\n"
+                        "enda\n"
+                        "actor 134 50\n"
+                        "    state TEST_MISSING_QUOTE\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2492,6 +2507,10 @@ static void TestPlutoRuntime()
         131, { 3600.0, -3000.0, shooterZ }, 0, 16);
     const std::int32_t globalSoundActorIndex = createShootTestActor(
         132, { 3800.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t quoteActorIndex = createShootTestActor(
+        133, { 4000.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t missingQuoteActorIndex = createShootTestActor(
+        134, { 4200.0, -3000.0, shooterZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
@@ -2505,7 +2524,8 @@ static void TestPlutoRuntime()
                 endGamePlayerActorIndex >= 0 && crouchConditionActorIndex >= 0 &&
                 soundOnceFirstActorIndex >= 0 && soundOnceSecondActorIndex >= 0 &&
                 soundSourceActorIndex >= 0 && soundStopActorIndex >= 0 &&
-                globalSoundActorIndex >= 0 && ownerTileActorIndex >= 0 &&
+                globalSoundActorIndex >= 0 && quoteActorIndex >= 0 &&
+                missingQuoteActorIndex >= 0 && ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
             "test sprites for Atomic target hitscan are created");
@@ -2686,6 +2706,9 @@ static void TestPlutoRuntime()
                 actors.IsActor(static_cast<std::size_t>(soundStopActorIndex)) &&
                 actors.IsActor(static_cast<std::size_t>(globalSoundActorIndex)),
             "sound command fixture actors are registered");
+    Require(actors.IsActor(static_cast<std::size_t>(quoteActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(missingQuoteActorIndex)),
+            "quote command fixture actors are registered");
 
     const auto setSoundMode = [&runtime](std::int32_t mode)
     {
@@ -2726,6 +2749,24 @@ static void TestPlutoRuntime()
             "globalsound attaches its numbered voice to the player sprite");
     sounds.StopAllSounds();
     Require(setSoundMode(0), "numbered sound test actors are returned to idle");
+
+    const auto setQuoteMode = [&runtime](std::int32_t mode)
+    {
+        std::map<std::string, std::int32_t> variables = runtime.GetVariables();
+        variables["TEST_QUOTE_MODE"] = mode;
+        return runtime.RestoreVariables(variables);
+    };
+    Require(setQuoteMode(5), "defined quote test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "TEST QUOTE",
+            "quote resolves the requested definequote text instead of displaying its numeric ID");
+    runtime.SetMessage("Keep this message");
+    Require(setQuoteMode(6), "missing quote test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "Keep this message",
+            "an undefined quote ID does not replace the current message with a number");
+    Require(setQuoteMode(0), "quote test actors are returned to idle");
+    runtime.SetMessage("Pluto is running");
 
     player.Damage(10, Duke3DDamageType::Generic);
     runtime.SetMonstersOff(true);
