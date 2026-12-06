@@ -1358,7 +1358,8 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
             actors_->SpawnDebris(spriteIndex,
                 static_cast<std::int32_t>(number(0)),
                 static_cast<std::int32_t>(number(1)),
-                getTile("BLIMP"), getTile("SCRAP1"), weaponTiles);
+                getTile("BLIMP"), getTile("SCRAP1"), weaponTiles,
+                getTile("SCRAP6"), getTile("SCRAP5") + 3);
         }
         return 0;
     }
