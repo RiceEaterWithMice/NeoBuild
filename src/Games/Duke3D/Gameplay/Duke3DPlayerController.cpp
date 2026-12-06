@@ -809,7 +809,7 @@ const BuildSprite *Duke3DPlayerController::GetHoloDukeSprite() const noexcept
     const BuildSprite *sprite = imports_->sprites->Get(
         static_cast<std::size_t>(holoDukeSprite_));
     if (!sprite || sprite->status != 1 || sprite->texture != holoDukeTile_ ||
-        sprite->owner != playerSprite_ || sprite->hitag != HoloDukeSpriteTag)
+        sprite->hitag != HoloDukeSpriteTag)
         return nullptr;
     return sprite;
 }
@@ -836,7 +836,7 @@ void Duke3DPlayerController::RemoveHoloDukeSprite() noexcept
     {
         BuildSprite *sprite = imports_->sprites->Get(static_cast<std::size_t>(holoDukeSprite_));
         if (sprite && sprite->status == 1 && sprite->texture == holoDukeTile_ &&
-            sprite->owner == playerSprite_ && sprite->hitag == HoloDukeSpriteTag)
+            sprite->hitag == HoloDukeSpriteTag)
             imports_->sprites->Destroy(static_cast<std::size_t>(holoDukeSprite_));
     }
     holoDukeSprite_ = -1;
@@ -862,8 +862,10 @@ bool Duke3DPlayerController::UpdateHoloDukeSprite()
         const BuildSprite *candidate = imports_->sprites->Get(index);
         if (candidate && candidate->status == 1 &&
             candidate->texture == holoDukeTile_ &&
-            candidate->owner == playerSprite_ && candidate->hitag == HoloDukeSpriteTag)
+            candidate->hitag == HoloDukeSpriteTag)
         {
+            if (BuildSprite *restored = imports_->sprites->Get(index))
+                restored->owner = static_cast<std::int16_t>(playerSprite_);
             holoDukeSprite_ = static_cast<std::int32_t>(index);
             return true;
         }
