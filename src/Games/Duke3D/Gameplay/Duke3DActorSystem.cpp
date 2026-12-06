@@ -1090,12 +1090,17 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
                     {
                         BuildSprite dropped;
                         dropped.position = droppedSource.position;
+                        dropped.position.z -= 32.0 * 256.0;
                         dropped.sector = droppedSource.sector;
                         dropped.status = 1;
                         dropped.texture = droppedSource.yVelocity;
-                        dropped.xRepeat = 16;
-                        dropped.yRepeat = 16;
-                        dropped.angle = droppedSource.angle;
+                        dropped.shade = -17;
+                        dropped.xRepeat = 32;
+                        dropped.yRepeat = 32;
+                        dropped.zVelocity = -1024;
+                        dropped.flags = static_cast<std::uint16_t>(random_() & 4u);
+                        dropped.owner = static_cast<std::int16_t>(std::min<std::size_t>(
+                            effect.actor.spriteIndex, static_cast<std::size_t>(INT16_MAX)));
                         const std::int32_t droppedIndex = imports_->sprites->Create(dropped);
                         if (droppedIndex >= 0)
                         {
