@@ -1852,7 +1852,8 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
             }
 
             const std::int16_t respawnTag = human ? sprite->yVelocity : sprite->hitag;
-            if (!human || respawnTag != 0)
+            const bool hasRespawnTag = human ? respawnTag != 0 : respawnTag >= 0;
+            if (hasRespawnTag)
             {
                 const std::size_t markerCount = imports_->world->sprites.size();
                 for (std::size_t markerIndex = 0; markerIndex < markerCount; ++markerIndex)
