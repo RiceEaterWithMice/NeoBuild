@@ -101,6 +101,17 @@ public:
     bool IsFalling(std::size_t spriteIndex) const noexcept;
     void UpdateScriptActorVerticalMovement(std::size_t spriteIndex,
                                            double deltaSeconds, bool falling);
+    std::size_t SpawnDebris(std::size_t sourceSprite, std::int32_t tile,
+                            std::int32_t count, std::int32_t blimpTile = -1,
+                            std::int32_t scrapTile = -1);
+    std::size_t SpawnGuts(std::size_t sourceSprite, std::int32_t tile,
+                          std::int32_t count, std::size_t playerSprite,
+                          std::int32_t commanderTile = -1,
+                          std::int32_t smallGibTile = -1);
+    std::size_t SpawnScatter(std::size_t sourceSprite, std::int32_t tile,
+                             std::int32_t count);
+    std::size_t SpawnSpriteGlass(std::size_t sourceSprite, std::int32_t glassTile,
+                                 std::int32_t count);
     bool SetHealth(std::size_t spriteIndex, std::int32_t health) noexcept;
     bool ApplyDamage(std::size_t spriteIndex, std::int32_t amount) noexcept;
     bool Kill(std::size_t spriteIndex) noexcept;
@@ -170,6 +181,12 @@ private:
         double remaining = 0.0;
     };
 
+    struct TransientEffect
+    {
+        Actor actor;
+        double age = 0.0;
+    };
+
     const Duke3DActorDefinition *FindDefinition(std::int32_t tile) const noexcept;
     Actor *FindActor(std::size_t spriteIndex) noexcept;
     const Actor *FindActor(std::size_t spriteIndex) const noexcept;
@@ -181,6 +198,8 @@ private:
                           const Duke3DActorDefinition &definition,
                           const BuildCamera &camera);
     void UpdateProjectiles(double deltaSeconds, Duke3DPlayerController &player);
+    std::int32_t AddTransientEffect(const BuildSprite &sprite);
+    void UpdateTransientEffects(double deltaSeconds);
     void HideProjectileSprite(std::int32_t spriteIndex) noexcept;
     std::int32_t AcquireProjectileSprite(std::int32_t tile,
                                          const BuildVector3 &position,
@@ -193,6 +212,7 @@ private:
     std::vector<Actor> actors_;
     std::vector<Projectile> projectiles_;
     std::vector<ImpactEffect> impacts_;
+    std::vector<TransientEffect> transientEffects_;
     std::size_t killCount_ = 0;
     std::mt19937 random_{ 0x44554b45u };
     std::uint8_t difficulty_ = 1;
