@@ -2182,8 +2182,12 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
     };
     const BuildCamera &camera = imports_->world->camera;
     const std::int64_t playerDistance = GetPlayerDistance(*sprite);
+    const BuildSprite *holoDuke = player_ ? player_->GetHoloDukeSprite() : nullptr;
+    const BuildVector3 &visibleTargetPosition = holoDuke
+        ? holoDuke->position : camera.position;
+    const std::int32_t visibleTargetSector = holoDuke ? holoDuke->sector : camera.sector;
     const bool canSee = imports_->geometry->CanSee(
-        sprite->position, sprite->sector, camera.position, camera.sector);
+        sprite->position, sprite->sector, visibleTargetPosition, visibleTargetSector);
 
     const std::string action = LuaFieldText(state, context, "action");
     const std::string move = LuaFieldText(state, context, "move");
@@ -2218,7 +2222,7 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         BuildVector3 source = sprite->position;
         source.z -= static_cast<double>(random_() & 41u) * 256.0;
         return imports_->geometry->CanSee(
-            source, sprite->sector, camera.position, camera.sector);
+            source, sprite->sector, visibleTargetPosition, visibleTargetSector);
     }
     if (condition == "ifcanshoottarget")
         return CanShootTarget(*sprite, spriteIndex);
