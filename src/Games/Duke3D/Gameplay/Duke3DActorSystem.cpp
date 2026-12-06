@@ -907,9 +907,9 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
                     else if (sector.lotag != 2)
                     {
                         animationClock = 0;
-                        const bool dukePiece = sprite->texture == getDukeLegTile_ ||
-                            sprite->texture == getDukeTorsoTile_ ||
-                            sprite->texture == getDukeGunTile_;
+                        const bool dukePiece = sprite->texture == dukeLegTile_ ||
+                            sprite->texture == dukeTorsoTile_ ||
+                            sprite->texture == dukeGunTile_;
                         const std::int32_t lastFrame = dukePiece ? 6 : 2;
                         animationFrame = animationFrame >= lastFrame
                             ? 0 : animationFrame + 1;
@@ -953,14 +953,14 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
                         sprite->sector, sprite->position.x, sprite->position.y);
                     sprite->position.z = currentFloor - 2.0 * 256.0;
                     sprite->xVelocity = 0;
-                    if (sprite->texture == gibSixTile_)
+                    if (gibSixTile_ >= 0 && sprite->texture == gibSixTile_)
                     {
                         ++animationClock;
                         if ((animationClock & 3) == 0 && animationFrame < 7)
                             ++animationFrame;
                         if (animationClock > 20)
                             hideEffect(effect, *sprite);
-                    } else
+                    } else if (gibSixTile_ >= 0)
                     {
                         sprite->texture = static_cast<std::int16_t>(gibSixTile_);
                         animationFrame = 0;
@@ -1110,7 +1110,8 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
                     for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
                     {
                         const BuildSprite *candidate = imports_->sprites->Get(index);
-                        if (!candidate || candidate->texture != bloodPoolTile_ ||
+                        if (bloodPoolTile_ < 0 || !candidate ||
+                            candidate->texture != bloodPoolTile_ ||
                             candidate->sector != sprite->sector)
                             continue;
                         const double dx = candidate->position.x - sprite->position.x;
