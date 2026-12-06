@@ -1331,12 +1331,6 @@ void Duke3DGame::OpenMainMenu() noexcept
 {
     if (dmoPlaybackActive_ || dmo_->GetMode() == BuildDemoSystem::Mode::Playback)
         StopDmoPlayback();
-    const std::int32_t pstompTarget = player_.ConsumePstompTarget();
-    if (pstompTarget >= 0)
-        actors_.ApplyPstompHit(static_cast<std::size_t>(pstompTarget),
-            static_cast<std::size_t>(std::max(0, player_.GetPlayerSpriteIndex())),
-            pluto_.GetDefineValue("JIBS6"), pluto_.GetDefineValue("BLOODPOOL"));
-
     if (dmo_->GetMode() == BuildDemoSystem::Mode::Recording)
     {
         std::string error;
@@ -1991,6 +1985,12 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
         }
     } else
         player_.FixedUpdate(deltaSeconds);
+
+    const std::int32_t pstompTarget = player_.ConsumePstompTarget();
+    if (pstompTarget >= 0)
+        actors_.ApplyPstompHit(static_cast<std::size_t>(pstompTarget),
+            static_cast<std::size_t>(std::max(0, player_.GetPlayerSpriteIndex())),
+            pluto_.GetDefineValue("JIBS6"), pluto_.GetDefineValue("BLOODPOOL"));
 
     if (dmo_->GetMode() == BuildDemoSystem::Mode::Recording)
     {
