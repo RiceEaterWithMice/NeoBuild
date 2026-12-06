@@ -51,4 +51,22 @@ A General MIDI SoundFont is a separate asset and is not included in this reposit
 
 The startup log prints `Music: using sound font <path>` or `Music: silent (<reason>)`. The latter means either the FluidSynth runtime is unavailable or no usable SoundFont was found. SoundFonts have their own licensing terms; check the selected bank's license before redistributing it.
 
+### Missing preset warnings
+
+A message such as `fluidsynth: warning: No preset found on channel 0 [bank=0 prog=34]`
+means the loaded SoundFont does not contain that exact bank/program preset. The
+MIDI event is being delivered; FluidSynth simply has no matching instrument to
+play for that channel. Repeated warnings can occur when a track selects a
+missing preset more than once.
+
+Duke3D tracks use several melodic programs in bank 0 and percussion presets in
+bank 128 on MIDI channel 9. Use a complete General MIDI SoundFont that includes
+the required melodic programs and drum kits. The engine does not remap missing
+presets, because doing so would change the instruments written into the MIDI.
+
+Check the `Music: using sound font <path>` startup message to see which file
+was selected. Set `BUILD_SOUNDFONT` to the full path of the General MIDI
+SoundFont you want to use to override automatic discovery. The environment
+variable is checked before game-content and system SoundFont directories.
+
 FluidSynth is licensed under LGPL-2.1. Keep its original third-party license notices and comply with its license when distributing the shared library or a build that uses it. See [the FluidSynth migration notes](FLUIDSYNTH_MIGRATION.md) for build details.
