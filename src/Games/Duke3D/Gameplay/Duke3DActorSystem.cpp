@@ -981,9 +981,9 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
                 std::int32_t &bounceCount = effect.temporaryData[0];
                 const double floorLimit = floorZ - ActorFloorClearance;
                 std::int32_t gravity = gravityConstant_;
-                if ((sector.floorFlags & 1u) != 0)
+                if (IsFloorSpace(sector))
                     gravity = 0;
-                else if ((sector.ceilingFlags & 1u) != 0 || sector.lotag == 2)
+                else if (IsCeilingSpace(sector) || sector.lotag == 2)
                     gravity /= 6;
 
                 if (sprite->position.z < floorLimit)
@@ -1143,9 +1143,9 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
                 std::int32_t &growTics = effect.temporaryData[2];
                 const double floorLimit = floorZ - ActorFloorClearance;
                 std::int32_t gravity = gravityConstant_;
-                if ((sector.floorFlags & 1u) != 0)
+                if (IsFloorSpace(sector))
                     gravity = 0;
-                else if ((sector.ceilingFlags & 1u) != 0 || sector.lotag == 2)
+                else if (IsCeilingSpace(sector) || sector.lotag == 2)
                     gravity /= 6;
 
                 if (initialized == 0)
@@ -1381,6 +1381,22 @@ const Duke3DActorSystem::Actor *Duke3DActorSystem::FindActor(
     return found == actors_.end() ? nullptr : &*found;
 }
 
+bool Duke3DActorSystem::IsFloorSpace(const BuildSector &sector) const noexcept
+{
+    if ((sector.floorFlags & 1u) == 0 || sector.ceilingPalette != 0)
+        return false;
+    return (moonSkyTile_ >= 0 && sector.floorTexture == moonSkyTile_) ||
+        (bigOrbitTile_ >= 0 && sector.floorTexture == bigOrbitTile_);
+}
+
+bool Duke3DActorSystem::IsCeilingSpace(const BuildSector &sector) const noexcept
+{
+    if ((sector.ceilingFlags & 1u) == 0 || sector.ceilingPalette != 0)
+        return false;
+    return (moonSkyTile_ >= 0 && sector.ceilingTexture == moonSkyTile_) ||
+        (bigOrbitTile_ >= 0 && sector.ceilingTexture == bigOrbitTile_);
+}
+
 void Duke3DActorSystem::UpdateVerticalMovement(Actor &actor, BuildSprite &sprite,
                                                     double deltaSeconds) noexcept
 {
@@ -1412,7 +1428,7 @@ void Duke3DActorSystem::UpdateVerticalMovement(Actor &actor, BuildSprite &sprite
                 sprite.sector, sprite.position.x, sprite.position.y);
         }
         if (!std::isfinite(range.floorZ) || !std::isfinite(range.ceilingZ) ||
-            range.floorZ <= range.ceilingZ)
+            range.floorZ < range.ceilingZ)
         {
             sprite.zVelocity = 0;
             actor.falling = false;
@@ -1422,9 +1438,9 @@ void Duke3DActorSystem::UpdateVerticalMovement(Actor &actor, BuildSprite &sprite
         const BuildSector &sector =
             imports_->world->sectors[static_cast<std::size_t>(sprite.sector)];
         std::int32_t gravity = gravityConstant_;
-        if ((sector.floorFlags & 1u) != 0)
+        if (IsFloorSpace(sector))
             gravity = 0;
-        else if ((sector.ceilingFlags & 1u) != 0 || sector.lotag == 2)
+        else if (IsCeilingSpace(sector) || sector.lotag == 2)
             gravity = gravityConstant_ / 6;
 
         const double floorLimit = range.floorZ - ActorFloorClearance;
