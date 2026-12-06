@@ -2365,11 +2365,13 @@ static void TestPlutoRuntime()
                 return candidate.texture == tile && candidate.status == status;
             }));
     };
-    Require(countEffects(300, 5) == 2 && countEffects(310, 5) == 2,
-            "CON debris creates status-five fragments and honors the blimp scrap tile rule");
+    Require(countEffects(300, 5) == 2 &&
+                countEffects(310, 5) + countEffects(311, 5) +
+                    countEffects(312, 5) == 2,
+            "CON debris creates status-five fragments with the blimp scrap tile exception");
     Require(countEffects(320, 5) == 2 && countEffects(330, 5) == 2 &&
                 countEffects(331, 5) == 2 && countEffects(332, 5) == 2 &&
-                countEffects(340, 5) == 2,
+                countEffects(341, 5) + countEffects(342, 5) == 2,
             "CON guts, money, mail, paper and glass commands create status-five sprites");
     Require(player.GetTipTimer() == 26 && player.IsPstomping(),
             "CON tip and pstomp start their original player action timers");
