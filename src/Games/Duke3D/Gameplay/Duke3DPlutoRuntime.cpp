@@ -1841,7 +1841,7 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
 
         const std::int32_t respawnTile = getTile("RESPAWN");
         const std::int32_t transporterTile = getTile("TRANSPORTERSTAR");
-        if (respawnTile >= 0 && transporterTile >= 0)
+        if (!monstersOff_ && respawnTile >= 0 && transporterTile >= 0)
         {
             const char *humanTiles[] = {
                 "FEM1", "FEM2", "FEM3", "FEM4", "FEM5", "FEM6", "FEM7", "FEM8",
