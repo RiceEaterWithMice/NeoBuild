@@ -1372,12 +1372,13 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     {
         if (actors_)
         {
-            static const std::array<const char *, 14> WeaponTiles = {
+            static const std::array<const char *, 15> WeaponTiles = {
                 "RPGSPRITE", "CHAINGUNSPRITE", "DEVISTATORAMMO", "RPGAMMO",
                 "RPGAMMO", "JETPACK", "SHIELD", "FIRSTAID", "STEROIDS",
-                "RPGAMMO", "RPGAMMO", "RPGSPRITE", "RPGAMMO", "FREEZESPRITE"
+                "RPGAMMO", "RPGAMMO", "RPGSPRITE", "RPGAMMO", "FREEZESPRITE",
+                "FREEZEAMMO"
             };
-            std::array<std::int32_t, 14> weaponTiles{};
+            std::array<std::int32_t, 15> weaponTiles{};
             for (std::size_t index = 0; index < weaponTiles.size(); ++index)
                 weaponTiles[index] = getTile(WeaponTiles[index]);
             actors_->SpawnDebris(spriteIndex,
