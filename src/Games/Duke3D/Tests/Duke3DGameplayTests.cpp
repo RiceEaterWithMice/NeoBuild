@@ -135,11 +135,16 @@ static void TestPlayerState()
     Require(!player.SelectWeapon(Duke3DWeapon::RPG), "locked weapon cannot be selected");
 
     player.SetHoloDukeAmount(2400);
+    Require(player.GetMutableState().SetHoloDukeOn(true),
+            "HoloDuke can only activate when its energy timer is nonzero");
     Duke3DPlayerState restoredHoloDuke;
     Require(restoredHoloDuke.RestoreSaveData(player.CaptureSaveData()) &&
-                restoredHoloDuke.GetHoloDukeAmount() == 2400,
-            "the raw Atomic HoloDuke timer is retained in player save data");
+                restoredHoloDuke.GetHoloDukeAmount() == 2400 &&
+                restoredHoloDuke.IsHoloDukeOn(),
+            "player save data retains both HoloDuke energy and activation state");
     player.SetHoloDukeAmount(0);
+    Require(!player.GetState().IsHoloDukeOn(),
+            "clearing HoloDuke energy automatically disables the hologram");
 
     player.Damage(30);
     player.AddInventory(Duke3DInventoryItem::Medkit, 2);
@@ -182,6 +187,88 @@ static void TestPlayerState()
             "damage model allows fire-like damage to bypass most armor");
 }
 
+
+static void TestHoloDukeDecoy()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless HoloDuke test disables rendering");
+    Require(engine.Initialize(), "engine initializes for HoloDuke test");
+    BuildTestRoom(engine.GetWorld());
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for HoloDuke test");
+    player.SetHoloDukeTile(1405);
+    player.GetMutableState().SetHoloDukeAmount(100);
+    Require(player.GetMutableState().SetHoloDukeOn(true),
+            "HoloDuke activates with available energy");
+    player.FixedUpdate(1.0 / 30.0);
+    const BuildSprite *holo = player.GetHoloDukeSprite();
+    Require(holo && holo->status == 1 && holo->texture == 1405 &&
+                holo->owner == player.GetPlayerSpriteIndex() &&
+                holo->palette == 1 && holo->hitag == 0x484f,
+            "the active HoloDuke creates a translucent player-owned APLAYER sprite");
+
+    player.FixedUpdate(1.0 / 30.0);
+    Require(player.GetState().GetHoloDukeAmount() == 99,
+            "HoloDuke energy decreases on the original 26 Hz clock");
+
+    player.DestroyHoloDuke();
+    Require(!player.IsHoloDukeActive() && !player.GetHoloDukeSprite(),
+            "switching off HoloDuke removes its decoy sprite");
+    player.GetMutableState().SetHoloDukeAmount(1);
+    Require(player.GetMutableState().SetHoloDukeOn(true),
+            "HoloDuke can be activated with one tic remaining");
+    player.FixedUpdate(1.0 / 26.0);
+    Require(!player.IsHoloDukeActive() && !player.GetHoloDukeSprite(),
+            "HoloDuke energy expiry automatically removes the decoy");
+
+    player.GetMutableState().SetHoloDukeAmount(100);
+    Require(player.GetMutableState().SetHoloDukeOn(true),
+            "HoloDuke can be reactivated before the enemy target test");
+    player.FixedUpdate(1.0 / 30.0);
+    const BuildSprite *decoy = player.GetHoloDukeSprite();
+    Require(decoy != nullptr, "HoloDuke decoy exists before the enemy target test");
+    Require(player.TeleportTo({ 3000.0, 0.0, -1536.0 }, 0, 0),
+            "player moves away while the hologram remains at its deployment point");
+
+    BuildSprite enemy;
+    enemy.position = { 600.0, 0.0, 8192.0 };
+    enemy.sector = 0;
+    enemy.status = 1;
+    enemy.texture = 90;
+    enemy.xRepeat = 32;
+    enemy.yRepeat = 32;
+    const std::int32_t enemyIndex = imports.sprites->Create(enemy);
+    Require(enemyIndex >= 0, "HoloDuke target enemy sprite is created");
+
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for HoloDuke target test");
+    Duke3DActorDefinition enemyDefinition;
+    enemyDefinition.tile = 90;
+    enemyDefinition.health = 40;
+    enemyDefinition.moveSpeed = 0.0;
+    enemyDefinition.contactDamage = 8;
+    enemyDefinition.attackRange = 900.0;
+    enemyDefinition.detectionRange = 1200.0;
+    enemyDefinition.collisionRadius = 64.0;
+    enemyDefinition.attackType = Duke3DActorAttackType::Melee;
+    enemyDefinition.badGuy = true;
+    Require(actors.RegisterDefinition(enemyDefinition) &&
+                actors.TrackActorSprite(static_cast<std::size_t>(enemyIndex)),
+            "HoloDuke target enemy is registered");
+    const std::int32_t healthBeforeAttack = player.GetState().GetHealth();
+    for (int tic = 0; tic < 8; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    Require(player.GetState().GetHealth() == healthBeforeAttack &&
+                !player.IsHoloDukeActive() &&
+                !player.GetHoloDukeSprite(),
+            "enemy AI attacks the active decoy instead of damaging Duke");
+
+    actors.Shutdown();
+    player.Shutdown();
+    engine.Shutdown();
+}
 
 static void TestPlayerActionTimers()
 {
@@ -4727,6 +4814,7 @@ int RunDuke3DGameplayTests()
     TestSpawnRules();
     TestPlayerState();
     TestPlayerActionTimers();
+    TestHoloDukeDecoy();
     TestPlayerMovement();
     TestPlayerSpecialTraversalPhysics();
     TestPlayerFallReactions();
