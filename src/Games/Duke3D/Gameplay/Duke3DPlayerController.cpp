@@ -101,6 +101,8 @@ bool Duke3DPlayerController::Initialize(const BuildGameImports &imports)
     player.status = PlayerSpriteStatus;
     player.texture = -1;
     player.clipDistance = static_cast<std::uint8_t>(PlayerClipRadius);
+    player.xRepeat = 64;
+    player.yRepeat = 64;
     player.owner = -1;
 
     playerSprite_ = imports.sprites->Create(player);
@@ -458,7 +460,7 @@ BuildVector3 Duke3DPlayerController::GetHorizontalVelocity() const noexcept
 
 bool Duke3DPlayerController::IsCrouching() const noexcept
 {
-    return GetPlayerSpriteXRepeat() < 32;
+    return IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl);
 }
 
 std::uint8_t Duke3DPlayerController::GetPlayerSpriteXRepeat() const noexcept

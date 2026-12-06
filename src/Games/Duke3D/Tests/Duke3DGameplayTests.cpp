@@ -1633,13 +1633,18 @@ static void TestPlutoRuntime()
                         "    else\n"
                         "        ifstrength 50\n"
                         "            ifp 64\n"
-                        "                ifpinventory 1 0\n"
-                        "                    ifgotweaponce 1\n"
-                        "                        strength 18\n"
-                        "                    else\n"
-                        "                        strength 17\n"
-                        "                else\n"
+                        "                ifp 1024\n"
                         "                    strength 10\n"
+                        "                else\n"
+                        "                    ifpinventory 1 0\n"
+                        "                        ifgotweaponce 1\n"
+                        "                            strength 18\n"
+                        "                        else\n"
+                        "                            strength 17\n"
+                        "                    else\n"
+                        "                        strength 10\n"
+                        "            else\n"
+                        "                strength 10\n"
                         "            else\n"
                         "                strength 10\n"
                         "        else\n"
@@ -1662,6 +1667,8 @@ static void TestPlutoRuntime()
 
     Duke3DPlayerController player;
     Require(player.Initialize(imports), "player initializes for Pluto runtime test");
+    Require(player.GetPlayerSpriteXRepeat() == 64 && !player.IsCrouching(),
+            "the player starts at normal sprite size until crouch input is pressed");
     Duke3DWorldInteraction interactions;
     Require(interactions.Initialize(imports), "interactions initialize for Pluto runtime test");
 
