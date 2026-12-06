@@ -12,7 +12,8 @@ set(DUKE3D_GAMEPLAY_SOURCES
     Gameplay/Duke3DSettings.cpp
     Gameplay/Duke3DParentalLockSystem.cpp
     Gameplay/Duke3DMenuSystem.cpp
-    Gameplay/Duke3DScriptRuntime.cpp
+    Gameplay/Duke3DConCompiler.cpp
+    Gameplay/Duke3DPlutoRuntime.cpp
     Gameplay/Duke3DMapEventSystem.cpp
     Gameplay/Duke3DSaveSystem.cpp
     Gameplay/Duke3DSaveSlots.cpp
@@ -27,7 +28,7 @@ file(GLOB_RECURSE DUKE3D_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/
 # Compile gameplay implementation once and share the same objects between the
 # loadable game module and its standalone gameplay test executable.
 add_library(Duke3DGameplay STATIC ${DUKE3D_GAMEPLAY_SOURCES})
-target_link_libraries(Duke3DGameplay PUBLIC BuildGameSDK)
+target_link_libraries(Duke3DGameplay PUBLIC BuildGameSDK Pluto::Pluto)
 target_include_directories(Duke3DGameplay PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(Duke3DGameplay PUBLIC cxx_std_17)
 set_target_properties(Duke3DGameplay PROPERTIES POSITION_INDEPENDENT_CODE ON)

@@ -13,7 +13,8 @@
 #include "../Gameplay/Duke3DSettings.h"
 #include "../Gameplay/Duke3DParentalLockSystem.h"
 #include "../Gameplay/Duke3DMenuSystem.h"
-#include "../Gameplay/Duke3DScriptRuntime.h"
+#include "../Gameplay/Duke3DConCompiler.h"
+#include "../Gameplay/Duke3DPlutoRuntime.h"
 #include "../Gameplay/Duke3DSaveSystem.h"
 #include "../Gameplay/Duke3DSaveSlots.h"
 #include "../Gameplay/Duke3DSpawnRules.h"
@@ -1585,113 +1586,109 @@ static void TestTaggedWorldInteraction()
 }
 
 
-static void TestScriptRuntime()
+static void TestPlutoRuntime()
 {
     BuildEngine engine;
     Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
-    Require(engine.Initialize(), "engine initializes for script test");
+    Require(engine.Initialize(), "engine initializes for Pluto runtime test");
 
     BuildWorld &world = engine.GetWorld();
     BuildTestRoom(world);
-    world.walls[1].lotag = 5;
-    world.walls[1].hitag = 2;
     BuildGameImports imports = MakeGameImports(engine.GetImports());
+    BuildFileSystem *fileSystem = imports.fileSystem;
+    Require(fileSystem != nullptr, "CON import receives the engine file system");
+
+    struct FileBackup
+    {
+        const char *path = nullptr;
+        std::vector<std::uint8_t> data;
+        bool existed = false;
+    };
+    std::array<FileBackup, 7> backups = {{
+        { "GAME.CON", {}, false },
+        { "DEFS.CON", {}, false },
+        { "USER.CON", {}, false },
+        { "Scripts/CON/manifest.pluto", {}, false },
+        { "Scripts/CON/GAME.pluto", {}, false },
+        { "Scripts/CON/defs.pluto", {}, false },
+        { "Scripts/CON/user.pluto", {}, false }
+    }};
+    for (FileBackup &backup : backups)
+    {
+        backup.existed = fileSystem->ReadFile(backup.path, backup.data);
+        fileSystem->DeleteFile(backup.path);
+    }
+
+    const auto toBytes = [](const std::string &source)
+    {
+        return std::vector<std::uint8_t>(source.begin(), source.end());
+    };
+    Require(fileSystem->WriteFile("GAME.CON",
+                toBytes("include defs.con\ninclude user.con\nactor 100\nenda\n")),
+            "test GAME.CON is written");
+    Require(fileSystem->WriteFile("DEFS.CON",
+                toBytes("define TEST_TILE 100\ndefine TEST_HEALTH 25\n")),
+            "test DEFS.CON is written");
+    Require(fileSystem->WriteFile("USER.CON",
+                toBytes("definequote 0 TEST QUOTE\ndefinesound TEST_SOUND TEST.VOC 0 0 3 0 0\n")),
+            "test USER.CON is written");
 
     Duke3DPlayerController player;
-    Require(player.Initialize(imports), "player initializes for script test");
-    player.Damage(25);
-
+    Require(player.Initialize(imports), "player initializes for Pluto runtime test");
     Duke3DWorldInteraction interactions;
-    Require(interactions.Initialize(imports), "interactions initialize for script test");
-    Require(interactions.RegisterRule(5, 2, true, -4096.0, 2000.0),
-            "script test interaction rule is accepted");
+    Require(interactions.Initialize(imports), "interactions initialize for Pluto runtime test");
 
-    const std::string source =
-        "event map_start\n"
-        "    message \"Welcome to the test map\"\n"
-        "    give health 10\n"
-        "    give armor 20\n"
-        "    give ammo bullets 12\n"
-        "    give weapon shotgun\n"
-        "    give inventory medkit 2\n"
-        "    give inventory jetpack 1\n"
-        "    set door_state 0\n"
-        "end\n"
-        "event use 5 2\n"
-        "    if_eq door_state 0\n"
-        "        message \"Opening door\"\n"
-        "        activate 5 2\n"
-        "        set door_state 1\n"
-        "    else\n"
-        "        message \"Closing door\"\n"
-        "        activate 5 2\n"
-        "        set door_state 0\n"
-        "    endif\n"
-        "end\n"
-        "event actor_killed\n"
-        "    add kills 1\n"
-        "end\n"
-        "event pickup_collected\n"
-        "    add pickups 1\n"
-        "end\n"
-        "event tick 1.0\n"
-        "    add ticks 1\n"
-        "end\n";
-
-    Duke3DScriptRuntime scripts;
+    Duke3DPlutoRuntime runtime;
     std::string error;
-    Require(scripts.LoadFromText(imports, player, interactions, source, &error),
-            "script source parses: " );
-    scripts.TriggerMapStart();
-    Require(player.GetState().GetHealth() == 85, "map_start grants health");
-    Require(player.GetState().GetArmor() == 20, "map_start grants armor");
-    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 60,
-            "map_start grants ammunition");
-    Require(player.GetState().OwnsWeapon(Duke3DWeapon::Shotgun),
-            "map_start unlocks a weapon");
-    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 2,
-            "map_start grants medkits");
-    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Jetpack) == 1,
-            "map_start grants a jetpack");
-    Require(scripts.GetMessage() == "Welcome to the test map",
-            "script message is kept for the HUD");
+    Require(runtime.Initialize(imports, player, interactions, &error),
+            "CON files convert to valid Pluto modules and load");
+    std::vector<std::uint8_t> originalSource;
+    Require(!fileSystem->ReadFile("GAME.CON", originalSource),
+            "loose GAME.CON is removed after successful conversion");
+    Require(!fileSystem->ReadFile("DEFS.CON", originalSource),
+            "loose DEFS.CON is removed after successful conversion");
+    Require(!fileSystem->ReadFile("USER.CON", originalSource),
+            "loose USER.CON is removed after successful conversion");
 
-    Require(scripts.TriggerUse(5, 2), "matching use event runs");
-    Require(scripts.GetVariables().at("door_state") == 1,
-            "if_eq takes the matching branch");
-    Require(interactions.HasActiveMotion(), "script can activate a tagged world interaction");
-    Require(scripts.GetMessage() == "Opening door", "first use branch sets its message");
+    std::vector<std::uint8_t> generated;
+    Require(fileSystem->ReadFile(Duke3DConCompiler::ManifestPath, generated),
+            "conversion writes a Pluto manifest");
+    Require(fileSystem->ReadFile("Scripts/CON/GAME.pluto", generated) &&
+                fileSystem->ReadFile("Scripts/CON/defs.pluto", generated) &&
+                fileSystem->ReadFile("Scripts/CON/user.pluto", generated),
+            "every included CON file receives its own Pluto output");
 
-    Require(scripts.TriggerUse(5, 2), "second matching use event runs");
-    Require(scripts.GetVariables().at("door_state") == 0,
-            "else branch runs when the condition is false");
-    Require(scripts.GetMessage() == "Closing door", "else branch sets its message");
+    runtime.SetMessage("Pluto is running");
+    Require(runtime.GetMessage() == "Pluto is running" &&
+                runtime.GetMessageSerial() == 1,
+            "Pluto runtime messages remain available to the HUD");
+    Require(runtime.RestoreVariables({ { "quest_stage", 7 } }) &&
+                runtime.GetVariables().at("quest_stage") == 7,
+            "integer game variables are stored in the Pluto global table");
 
-    scripts.TriggerActorKilled();
-    scripts.TriggerPickupCollected();
-    Require(scripts.GetVariables().at("kills") == 1, "actor_killed event updates a variable");
-    Require(scripts.GetVariables().at("pickups") == 1, "pickup event updates a variable");
-    for (int index = 0; index < 4; ++index) scripts.FixedUpdate(0.25);
-    Require(scripts.GetVariables().at("ticks") == 1, "tick event runs at its configured interval");
-
-    const std::string invalidSource =
-        "event map_start\n"
-        "    if_eq state 1\n"
-        "end\n";
-    Require(!scripts.LoadFromText(imports, player, interactions, invalidSource, &error),
-            "script loader rejects an unfinished conditional block");
-
-    const std::string invalidInventorySource =
-        "event map_start\n"
-        "    give inventory unknown_item 1\n"
-        "end\n";
-    Require(!scripts.LoadFromText(imports, player, interactions,
-                                  invalidInventorySource, &error),
-            "script loader rejects unknown inventory item names");
-
-    scripts.Shutdown();
+    runtime.Shutdown();
     interactions.Shutdown();
     player.Shutdown();
+
+    // A failed include must leave the source in place for the next startup.
+    fileSystem->DeleteFile(Duke3DConCompiler::ManifestPath);
+    fileSystem->DeleteFile("Scripts/CON/GAME.pluto");
+    fileSystem->DeleteFile("Scripts/CON/defs.pluto");
+    fileSystem->DeleteFile("Scripts/CON/user.pluto");
+    Require(fileSystem->WriteFile("GAME.CON", toBytes("include missing.con\n")),
+            "malformed include fixture is written");
+    Duke3DConCompiler compiler;
+    Require(!compiler.Convert(imports, &error),
+            "CON import rejects a missing include");
+    Require(fileSystem->ReadFile("GAME.CON", originalSource),
+            "failed conversion does not delete original CON files");
+
+    for (FileBackup &backup : backups)
+    {
+        fileSystem->DeleteFile(backup.path);
+        if (backup.existed)
+            fileSystem->WriteFile(backup.path, backup.data);
+    }
     engine.Shutdown();
 }
 
@@ -3255,7 +3252,7 @@ static void TestSaveAndLoad()
     Require(worldSimulation.ActivateByTag(5, 2), "save test starts a moving wall");
     worldSimulation.FixedUpdate(0.1);
 
-    Duke3DScriptRuntime scripts;
+    Duke3DPlutoRuntime scripts;
     const std::string scriptSource =
         "event map_start\n"
         "    set quest_stage 17\n"
@@ -3844,7 +3841,7 @@ int RunDuke3DGameplayTests()
     TestBuiltInActorTileMappings();
     TestWeaponAndInventoryFramework();
     TestTaggedWorldInteraction();
-    TestScriptRuntime();
+    TestPlutoRuntime();
     TestWorldSimulation();
     TestWorldObjectsAndKeycards();
     TestEpisodeProgression();

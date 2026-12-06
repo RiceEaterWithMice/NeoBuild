@@ -74,10 +74,12 @@ placeholder values with values from data you are allowed to use:
 - `DUKE3D.CFG`: saved mouse sensitivity, inverted look and always-run options.
 - `Demos/`: input recordings written by the demo console commands.
 
-`DUKE3D.SCRIPT` is a small, new event language for this module. It is not the
-original CON language and it does not load or translate original CON files.
-See `DUKE3D.SCRIPT.example` for its syntax. Script `activate` commands use
-rules from `DUKE3D.INTERACTIONS` and `DUKE3D.WORLD`.
+Original `GAME.CON`, `DEFS.CON` and `USER.CON` files are imported once at
+module startup and converted to generated Pluto modules under `Scripts/CON/`.
+The importer follows `include` directives. It deletes loose CON source files
+only after the complete generated set and manifest have been written. Source
+entries inside a mounted GRP archive are left untouched. See the Duke3D module
+guide for the current CON command-execution parity status.
 
 `DUKE3D.ACTORS` and `DUKE3D.PICKUPS` can change or add to the built-in
 starting rules for common Duke3D tile numbers. A custom entry for a tile

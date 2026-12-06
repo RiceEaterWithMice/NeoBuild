@@ -284,7 +284,6 @@ int main(int argc, char **argv)
     PrintOptionalFile(*imports.fileSystem, "DUKE3D.WORLD");
     PrintOptionalFile(*imports.fileSystem, "DUKE3D.OBJECTS");
     PrintOptionalFile(*imports.fileSystem, "DUKE3D.EPISODE");
-    PrintOptionalFile(*imports.fileSystem, "DUKE3D.SCRIPT");
 
     const bool missingRequiredAssets = !artLoaded || !tablesLoaded ||
         !paletteLoaded || !lookupsLoaded ||

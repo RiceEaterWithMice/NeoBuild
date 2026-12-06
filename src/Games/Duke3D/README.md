@@ -74,28 +74,27 @@ reactions, knockback and death/respawn handling. This is still partial
 PLAYER.C parity; see [GAME_MODULE_PARITY.md](../../../doc/GAME_MODULE_PARITY.md)
 for the remaining differences.
 
-## Gameplay event scripts
+## Original CON files and Pluto
 
-Copy `Data/DUKE3D.SCRIPT.example` to `Data/DUKE3D.SCRIPT` and edit it for your
-map. The script runtime supports these event types:
+Duke3D imports its original CON files once when the game module starts. The
+loader begins with `GAME.CON`, `DEFS.CON` and `USER.CON`, follows their
+`include` statements, and creates one generated `.pluto` file for each source
+under `Scripts/CON/`. A generated `manifest.pluto` records the load order.
+The vendored Pluto VM loads those generated files; maps do not trigger another
+CON read or conversion.
 
-- `map_start`: once after the map and gameplay systems are ready
-- `use lotag [hitag]`: when the player uses a nearby tagged object
-- `actor_killed`: once for each actor death
-- `pickup_collected`: once for each collected item
-- `tick seconds`: repeated at the chosen time interval
+Loose `.con` files are deleted only after every generated file and the
+manifest have been written successfully. CON entries inside a mounted GRP
+archive remain in the archive: the engine does not rewrite or delete content
+from the user's original game archive. Sound definitions are loaded from
+`DEFS.CON` and `USER.CON` before the one-time conversion removes loose files.
 
-Commands include `message`, `give health`, `give armor`, `give ammo`, `give
-weapon`, `give inventory`, `set`, `add`, `if_eq`, `else`, `endif` and `activate`.
-Inventory rewards accept `medkit`, `steroids` or `jetpack`, for example
-`give inventory medkit 1`. Variables are
-integer values that start at zero. A script can activate a matching rule from
-`DUKE3D.INTERACTIONS` by using `activate lotag hitag`.
-
-The script loader checks input size, event count, command count, variable count
-and conditional depth. A delayed timer catches up by at most four runs per
-update. Scripts have no file access, native calls, loops or general code
-execution. This is a new format and does not provide CON compatibility.
+The importer currently tokenizes and preserves the source statements in Pluto
+modules and resolves nested includes. This is the import/build foundation,
+not proof that every original CON command already has equivalent gameplay
+behavior. Unimplemented CON command execution must remain visible as a parity
+gap rather than being silently treated as supported. The former
+`DUKE3D.SCRIPT` event language and its custom interpreter are no longer used.
 
 ## Save files
 

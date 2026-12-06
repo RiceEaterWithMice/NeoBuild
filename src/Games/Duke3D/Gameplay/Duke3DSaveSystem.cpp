@@ -1,7 +1,7 @@
 #include "Duke3DSaveSystem.h"
 
 #include "Duke3DActorSystem.h"
-#include "Duke3DScriptRuntime.h"
+#include "Duke3DPlutoRuntime.h"
 #include "Duke3DPickupSystem.h"
 #include "Duke3DWorldInteraction.h"
 #include "Duke3DWorldSimulation.h"
@@ -335,7 +335,7 @@ bool Duke3DSaveSystem::Save(const BuildGameImports &imports,
                             const Duke3DActorSystem &actors,
                             const Duke3DWorldInteraction &interactions,
                             const Duke3DPickupSystem &pickups,
-                            const Duke3DScriptRuntime &scripts,
+                            const Duke3DPlutoRuntime &scripts,
                             const Duke3DWorldSimulation &worldSimulation,
                             const Duke3DWorldObjectSystem &worldObjects,
                             const Duke3DEpisodeSystem &episode,
@@ -494,7 +494,7 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
                             Duke3DActorSystem &actors,
                             Duke3DWorldInteraction &interactions,
                             Duke3DPickupSystem &pickups,
-                            Duke3DScriptRuntime &scripts,
+                            Duke3DPlutoRuntime &scripts,
                             Duke3DWorldSimulation &worldSimulation,
                             Duke3DWorldObjectSystem &worldObjects,
                             Duke3DEpisodeSystem &episode,
