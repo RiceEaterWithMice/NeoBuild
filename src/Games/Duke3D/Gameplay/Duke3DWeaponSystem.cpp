@@ -639,6 +639,7 @@ BuildVector3 Duke3DWeaponSystem::GetAimDirection(std::int32_t angleOffset,
 
 bool Duke3DWeaponSystem::FireCurrentWeapon()
 {
+    if (player_->IsTipActive()) return false;
     const Duke3DWeapon weapon = player_->GetState().GetCurrentWeapon();
     const WeaponProfile profile = GetProfile(weapon);
     const std::size_t visualIndex = static_cast<std::size_t>(weapon);
