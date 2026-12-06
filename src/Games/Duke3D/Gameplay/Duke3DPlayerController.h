@@ -66,6 +66,13 @@ public:
     }
     bool IsTipActive() const noexcept { return tipTicsRemaining_ > 0; }
     std::int32_t GetTipTimer() const noexcept { return tipTicsRemaining_; }
+    void SetEndGameTimer(std::int32_t tics) noexcept
+    {
+        endGameTicsRemaining_ = std::max(0, tics);
+        endGameRequested_ = endGameTicsRemaining_ == 0;
+    }
+    std::int32_t GetEndGameTimer() const noexcept { return endGameTicsRemaining_; }
+    bool ConsumeEndGameRequest() noexcept;
     void WackView() noexcept;
     void SetPaletteFlash(std::int32_t durationTics, std::int32_t red,
                          std::int32_t green, std::int32_t blue) noexcept;
@@ -141,6 +148,8 @@ private:
     std::int32_t kneeTics_ = 0;
     std::int32_t kneeTargetSprite_ = -1;
     std::int32_t pendingPstompTarget_ = -1;
+    std::int32_t endGameTicsRemaining_ = 0;
+    bool endGameRequested_ = false;
     Duke3DDamageType lastDamageType_ = Duke3DDamageType::Generic;
     bool alwaysRun_ = false;
     bool invertMouse_ = false;
