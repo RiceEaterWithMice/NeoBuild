@@ -543,6 +543,36 @@ static void TestSoundFont()
     assert(RenderPeak(music, 4410) == 0.0f);
 }
 
+static void TestOpenALSoftDevice()
+{
+#if defined(_WIN32)
+    _putenv_s("ALSOFT_DRIVERS", "null");
+#else
+    setenv("ALSOFT_DRIVERS", "null", 1);
+#endif
+    BuildAudio audio;
+    assert(audio.ConfigureBackend(std::make_unique<BuildOpenALAudioBackend>()));
+    assert(audio.Initialize(SharedEngine().GetImports()));
+    if (!audio.IsDeviceOpen())
+    {
+        std::cout << "OpenAL Soft device test skipped: " << audio.GetDeviceError() << '\n';
+        audio.Shutdown();
+        return;
+    }
+
+    int finished = 0;
+    audio.SetVoiceFinishedCallback([&finished](std::uint64_t) { ++finished; });
+    audio.Play(audio.AddSound(ConstantSound(2205, 8000)));
+
+    for (int i = 0; i < 200 && finished == 0; ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        audio.Update();
+    }
+    assert(finished == 1);
+    audio.Shutdown();
+}
+
 #if defined(BUILD_ENGINE_HAS_SDL2)
 static void TestSdlDevice()
 {
@@ -580,6 +610,7 @@ int RunBuildAudioTests()
     TestReverbAndStereoSources();
     TestMusic();
     TestSoundFont();
+    TestOpenALSoftDevice();
 #if defined(BUILD_ENGINE_HAS_SDL2)
     TestSdlDevice();
 #endif

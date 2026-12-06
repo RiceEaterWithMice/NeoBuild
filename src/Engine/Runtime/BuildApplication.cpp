@@ -65,11 +65,9 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
         return false;
     }
 
-#if defined(BUILD_ENGINE_HAS_SDL2)
-    // Headless runs keep the default silent backend.
+// Headless runs keep the default silent backend.
     if (!windowOptions.headless && options.enableAudio)
-        engine_.ConfigureAudioBackend(std::make_unique<BuildSdlAudioBackend>());
-#endif
+        engine_.ConfigureAudioBackend(std::make_unique<BuildOpenALAudioBackend>());
 
     if (!engine_.Initialize())
     {
@@ -83,6 +81,14 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
     // Started early so audio, window and module start-up messages are included.
     if (options.captureStandardStreams && !windowOptions.headless && exports.console)
         exports.console->CaptureStandardStreams();
+
+    if (exports.audio && !windowOptions.headless && options.enableAudio)
+    {
+        if (exports.audio->IsDeviceOpen())
+            std::cout << "Audio: OpenAL Soft output enabled\n";
+        else if (!exports.audio->GetDeviceError().empty())
+            std::cout << "Audio: silent (" << exports.audio->GetDeviceError() << ")\n";
+    }
 
     // Real music needs a sound font; headless runs stay silent and skip the search.
     if (exports.audio && !windowOptions.headless && options.enableAudio)

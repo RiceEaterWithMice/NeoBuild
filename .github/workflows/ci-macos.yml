@@ -42,7 +42,7 @@ jobs:
 
       - name: install SDL2 and FluidSynth
         run: |
-          brew install ccache sdl2 fluid-synth
+          brew install ccache sdl2 fluid-synth openal-soft
           echo "FLUIDSYNTH_LIBRARY=$(brew --prefix fluid-synth)/lib/libfluidsynth.3.dylib" >> "$GITHUB_ENV"
 
       - name: print target information

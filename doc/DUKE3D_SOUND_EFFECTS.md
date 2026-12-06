@@ -18,6 +18,25 @@ Sound effects and music are separate paths.
 - Standard MIDI music is handled separately by `BuildMusic` and the required
   FluidSynth backend. This work does not add or substitute a synthesizer.
 
+The effects mixer is output through `BuildOpenALAudioBackend`, which streams
+its interleaved stereo frames to OpenAL Soft. The existing mixer continues to
+own sample decoding, voice limits and priority, pitch, loops, BUILD positional
+panning and reverb. This keeps its established sound-definition behavior while
+OpenAL Soft owns the output device. The first integration streams the final
+stereo mix; it does not create a separate OpenAL source for every game voice.
+
+FluidSynth remains the only MIDI synthesizer. Its generated PCM is combined
+with the effects mix by `BuildAudio::Render` and sent through the same OpenAL
+output stream. OpenAL Soft is an audio output backend, not a replacement for
+FluidSynth or the MIDI event system.
+
+On Windows x86/x64, CMake copies the matching `soft_oal.dll` beside the
+runtime. Windows ARM builds can load a matching `soft_oal.dll` when one is
+deployed beside the host. Linux and BSD builds load the system OpenAL Soft
+runtime; macOS builds load the Homebrew OpenAL Soft library. If the runtime or
+an output device is unavailable, the existing null backend keeps headless and
+device-less execution silent instead of preventing the engine from starting.
+
 No original sound recordings, SoundFonts or other commercial game assets are
 stored in the repository. Runtime assets remain user-owned game data.
 
