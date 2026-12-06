@@ -2015,6 +2015,18 @@ static void TestPlutoRuntime()
                         "    else\n"
                         "        nullop\n"
                         "ends\n"
+                        "state TEST_BULLETNEAR\n"
+                        "    ifbulletnear\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_SQUISHED\n"
+                        "    ifsquished\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
                         "state TEST_FALL\n"
                         "    ifvare TEST_START_FALL 1\n"
                         "        ifvare TEST_FALL_DONE 0\n"
@@ -2163,6 +2175,18 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 114 50\n"
                         "    state TEST_EFFECTS\n"
+                        "enda\n"
+                        "actor 115 50\n"
+                        "    state TEST_BULLETNEAR\n"
+                        "enda\n"
+                        "actor 116 50\n"
+                        "    state TEST_BULLETNEAR\n"
+                        "enda\n"
+                        "actor 117 50\n"
+                        "    state TEST_SQUISHED\n"
+                        "enda\n"
+                        "actor 118 50\n"
+                        "    state TEST_SQUISHED\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2315,11 +2339,21 @@ static void TestPlutoRuntime()
         112, { 3000.0, 3000.0, shooterZ }, 0, 16);
     const std::int32_t holoInventoryActorIndex = createShootTestActor(
         113, { 3400.0, 3000.0, shooterZ }, 0, 16);
+    const std::int32_t bulletNearActorIndex = createShootTestActor(
+        115, { 2800.0, 1800.0, shooterZ }, 0, 16);
+    const std::int32_t bulletAwayActorIndex = createShootTestActor(
+        116, { 2800.0, 2200.0, shooterZ }, 0, 16);
+    const std::int32_t squishedActorIndex = createShootTestActor(
+        117, { 2800.0, 2600.0, shooterZ }, 0, 16);
+    const std::int32_t paletteSquishedActorIndex = createShootTestActor(
+        118, { 2800.0, 3000.0, shooterZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
                 playerDistanceGreaterIndex >= 0 && variableActorIndex >= 0 &&
                 stayPutActorIndex >= 0 && rotfixedActorIndex >= 0 && holoInventoryActorIndex >= 0 &&
+                bulletNearActorIndex >= 0 && bulletAwayActorIndex >= 0 &&
+                squishedActorIndex >= 0 && paletteSquishedActorIndex >= 0 &&
                 ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
@@ -2427,6 +2461,31 @@ static void TestPlutoRuntime()
     const std::int32_t sideBlockerIndex = imports.sprites->Create(sideBlocker);
     Require(sideBlockerIndex >= 0, "offset-ray blocker sprite is created");
 
+    BuildSprite approachingWeapon;
+    approachingWeapon.position = { 3300.0, 1800.0, shooterZ };
+    approachingWeapon.sector = 0;
+    approachingWeapon.status = 4;
+    approachingWeapon.texture = 1;
+    approachingWeapon.angle = 1024;
+    approachingWeapon.owner = -1;
+    const std::int32_t approachingWeaponIndex = imports.sprites->Create(approachingWeapon);
+
+    BuildSprite recedingWeapon;
+    recedingWeapon.position = { 3300.0, 2200.0, shooterZ };
+    recedingWeapon.sector = 0;
+    recedingWeapon.status = 4;
+    recedingWeapon.texture = 1;
+    recedingWeapon.angle = 0;
+    recedingWeapon.owner = -1;
+    const std::int32_t recedingWeaponIndex = imports.sprites->Create(recedingWeapon);
+    Require(approachingWeaponIndex >= 0 && recedingWeaponIndex >= 0,
+            "approaching and receding weapon sprites are created for ifbulletnear");
+
+    BuildSprite *paletteSquishedActor = imports.sprites->Get(
+        static_cast<std::size_t>(paletteSquishedActorIndex));
+    Require(paletteSquishedActor != nullptr, "palette-sensitive squish actor is available");
+    paletteSquishedActor->palette = 1;
+
     Duke3DActorSystem actors;
     Require(actors.Initialize(imports), "actor system initializes for CON actor test");
     Require(runtime.BindGameplaySystems(actors, nullptr, nullptr, &error),
@@ -2451,6 +2510,11 @@ static void TestPlutoRuntime()
             "rotfixed useractors keep the original non-enemy actor classification");
     Require(actors.IsActor(static_cast<std::size_t>(holoInventoryActorIndex)),
             "HoloDuke inventory condition actor is registered");
+    Require(actors.IsActor(static_cast<std::size_t>(bulletNearActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(bulletAwayActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(squishedActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(paletteSquishedActorIndex)),
+            "projectile dodge and squish test actors are registered");
 
     player.Damage(10, Duke3DDamageType::Generic);
     runtime.SetMonstersOff(true);
@@ -2489,6 +2553,16 @@ static void TestPlutoRuntime()
             "ifwasweapon compares the original owner sprite tile, not the AI name");
     Require(actors.GetHealth(static_cast<std::size_t>(seeTargetActorIndex)) == 28,
             "ifcanseetarget traces from the actor's randomized source height to the player");
+    Require(actors.GetHealth(static_cast<std::size_t>(bulletNearActorIndex)) == 29 &&
+                actors.GetHealth(static_cast<std::size_t>(bulletAwayActorIndex)) == 13,
+            "ifbulletnear only reacts to a status-four weapon travelling toward the actor along its facing direction");
+    const BuildSprite *dodgingActor = imports.sprites->Get(
+        static_cast<std::size_t>(bulletNearActorIndex));
+    const BuildSprite *nonDodgingActor = imports.sprites->Get(
+        static_cast<std::size_t>(bulletAwayActorIndex));
+    Require(dodgingActor && dodgingActor->angle != 0 &&
+                nonDodgingActor && nonDodgingActor->angle == 0,
+            "ifbulletnear applies the original randomized 512-to-1536 degree dodge turn");
     Require(actors.GetHealth(static_cast<std::size_t>(variableActorIndex)) == 18 &&
                 actors.GetHealth(static_cast<std::size_t>(stayPutActorIndex)) == 18,
             "gamevars, per-actor variables, array commands and variable conditions execute");
@@ -2620,6 +2694,19 @@ static void TestPlutoRuntime()
     runtime.FixedUpdate(1.0 / 26.0);
     Require(actors.GetHealth(static_cast<std::size_t>(notMovingActorIndex)) == 29,
             "ifnotmoving detects a movesprite wall or sprite collision through the original result bits");
+
+    const std::int32_t originalCeilingZ = world.sectors[0].ceilingZ;
+    world.sectors[0].ceilingZ = world.sectors[0].floorZ - 11 * 256;
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(squishedActorIndex)) == 29 &&
+                actors.GetHealth(static_cast<std::size_t>(paletteSquishedActorIndex)) == 13,
+            "ifsquished uses the twelve-unit clearance and the original palette-one exception");
+    world.sectors[0].lotag = 23;
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(squishedActorIndex)) == 13,
+            "ifsquished ignores crushing sectors with lotag 23");
+    world.sectors[0].lotag = 0;
+    world.sectors[0].ceilingZ = originalCeilingZ;
 
     Require(actors.ApplyDamage(static_cast<std::size_t>(actorIndex), 17) &&
                 actors.IsActor(static_cast<std::size_t>(actorIndex)) &&
