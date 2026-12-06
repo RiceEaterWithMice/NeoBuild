@@ -1630,7 +1630,7 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
             case 0: playerState.SetSteroidsRemaining(duration); break;
             case 1: playerState.AddArmor(amount); break;
             case 2: playerState.SetScubaRemaining(duration); break;
-            case 3: break; // HoloDuke is not represented in the current player model.
+            case 3: playerState.SetHoloDukeAmount(amount); break;
             case 4: playerState.SetJetpackRemaining(duration); break;
             case 6:
                 if (sprite->palette == 0) playerState.AddKeycard(Duke3DKeycard::Red);
@@ -2263,7 +2263,7 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
             return static_cast<std::int32_t>(
                 std::floor(playerState.GetScubaRemaining() * 26.0)) < expected;
         case 3:
-            return expected > 0; // HoloDuke is not represented, so its amount is zero.
+            return playerState.GetHoloDukeAmount() < expected;
         case 4:
             return static_cast<std::int32_t>(
                 std::floor(playerState.GetJetpackRemaining() * 26.0)) < expected;
