@@ -2015,6 +2015,18 @@ static void TestPlutoRuntime()
                         "    else\n"
                         "        nullop\n"
                         "ends\n"
+                        "state TEST_CEILINGSPACE\n"
+                        "    ifinspace\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_FLOORSPACE\n"
+                        "    ifinouterspace\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
                         "state TEST_HITSPACE\n"
                         "    ifhitspace\n"
                         "        strength 29\n"
@@ -2211,6 +2223,12 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 123 50\n"
                         "    state TEST_HITSPACE\n"
+                        "enda\n"
+                        "actor 124 50\n"
+                        "    state TEST_CEILINGSPACE\n"
+                        "enda\n"
+                        "actor 125 50\n"
+                        "    state TEST_FLOORSPACE\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2379,6 +2397,10 @@ static void TestPlutoRuntime()
         122, { 3400.0, 3300.0, shooterZ }, 0, 16);
     const std::int32_t hitSpaceActorIndex = createShootTestActor(
         123, { 3600.0, 3300.0, shooterZ }, 0, 16);
+    const std::int32_t ceilingSpaceActorIndex = createShootTestActor(
+        124, { 3600.0, 3500.0, shooterZ }, 0, 16);
+    const std::int32_t floorSpaceActorIndex = createShootTestActor(
+        125, { 3600.0, 3700.0, shooterZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
@@ -2388,6 +2410,7 @@ static void TestPlutoRuntime()
                 squishedActorIndex >= 0 && paletteSquishedActorIndex >= 0 &&
                 respawnOptionActorIndex >= 0 && respawnInventoryActorIndex >= 0 &&
                 respawnItemActorIndex >= 0 && hitSpaceActorIndex >= 0 &&
+                ceilingSpaceActorIndex >= 0 && floorSpaceActorIndex >= 0 &&
                 ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
@@ -2556,6 +2579,9 @@ static void TestPlutoRuntime()
             "inventory and ordinary pickup tiles can host independent ifrespawn fixtures");
     Require(actors.IsActor(static_cast<std::size_t>(hitSpaceActorIndex)),
             "ifhitspace fixture actor is registered");
+    Require(actors.IsActor(static_cast<std::size_t>(ceilingSpaceActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(floorSpaceActorIndex)),
+            "ceiling-space and floor-space condition actors are registered");
 
     player.Damage(10, Duke3DDamageType::Generic);
     runtime.SetMonstersOff(true);
@@ -2582,6 +2608,19 @@ static void TestPlutoRuntime()
                 actors.GetHealth(static_cast<std::size_t>(respawnItemActorIndex)) == 29,
             "non-inventory tiles use respawn_items independently of respawn_inventory");
     runtime.SetRespawnOptions(false, false, false);
+
+    world.sectors[0].ceilingFlags = 1;
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(ceilingSpaceActorIndex)) == 29 &&
+                actors.GetHealth(static_cast<std::size_t>(floorSpaceActorIndex)) == 13,
+            "ifinspace tests the ceiling-space flag only");
+    world.sectors[0].ceilingFlags = 0;
+    world.sectors[0].floorFlags = 1;
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(ceilingSpaceActorIndex)) == 13 &&
+                actors.GetHealth(static_cast<std::size_t>(floorSpaceActorIndex)) == 29,
+            "ifinouterspace tests the floor-space flag only");
+    world.sectors[0].floorFlags = 0;
 
     BuildInputEvent useDown;
     useDown.type = BuildInputEventType::KeyDown;
