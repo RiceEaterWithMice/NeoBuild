@@ -65,7 +65,7 @@ bool BuildApplication::Initialize(const BuildApplicationOptions &options, std::s
         return false;
     }
 
-// Headless runs keep the default silent backend.
+    // Headless runs keep the default silent backend.
     if (!windowOptions.headless && options.enableAudio)
         engine_.ConfigureAudioBackend(std::make_unique<BuildOpenALAudioBackend>());
 
