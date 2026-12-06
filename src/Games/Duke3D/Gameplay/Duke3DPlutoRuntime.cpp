@@ -1790,6 +1790,9 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
                     sizeof(WeaponAmmo) / sizeof(WeaponAmmo[0]))
                     playerState.AddAmmo(WeaponAmmo[static_cast<std::size_t>(weaponIndex)],
                                         static_cast<std::int32_t>(number(1)));
+
+                if (weapons_) weapons_->SelectWeaponFromScript(weapon);
+                else playerState.SelectWeapon(weapon);
             }
         }
     } else if (command == "addinventory")

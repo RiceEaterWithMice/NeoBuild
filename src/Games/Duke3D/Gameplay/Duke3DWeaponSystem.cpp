@@ -279,6 +279,42 @@ void Duke3DWeaponSystem::SelectDmoWeapon(Duke3DWeapon weapon) noexcept
     RequestWeapon(weapon);
 }
 
+void Duke3DWeaponSystem::SelectWeaponFromScript(Duke3DWeapon weapon) noexcept
+{
+    if (!player_ || !IsWeaponSupported(weapon) ||
+        !player_->GetState().OwnsWeapon(weapon))
+        return;
+
+    // A later CON weapon grant replaces a switch that has not finished yet.
+    if (state_ == Duke3DWeaponState::Switching)
+    {
+        pendingWeapon_ = Duke3DWeapon::Count;
+        switchRemaining_ = 0.0;
+        state_ = Duke3DWeaponState::Ready;
+    }
+
+    holstered_ = false;
+    if (weapon == player_->GetState().GetCurrentWeapon())
+    {
+        ClearFireInput();
+        return;
+    }
+
+    RequestWeapon(weapon);
+    if (state_ != Duke3DWeaponState::Switching)
+    {
+        // A missing ART view tile must not prevent a CON script from changing
+        // the player's current weapon.
+        player_->GetMutableState().SelectWeapon(weapon);
+        pendingWeapon_ = Duke3DWeapon::Count;
+        switchRemaining_ = 0.0;
+        fireHeld_ = false;
+        fireRequested_ = false;
+        fireAnimationRemaining_ = 0.0;
+        state_ = Duke3DWeaponState::Ready;
+    }
+}
+
 void Duke3DWeaponSystem::ToggleHolster() noexcept
 {
     holstered_ = !holstered_;

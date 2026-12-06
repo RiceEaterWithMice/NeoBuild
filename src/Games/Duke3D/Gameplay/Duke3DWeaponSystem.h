@@ -38,6 +38,7 @@ public:
     void ResetTransientState() noexcept;
     void ClearFireInput() noexcept;
     void SelectDmoWeapon(Duke3DWeapon weapon) noexcept;
+    void SelectWeaponFromScript(Duke3DWeapon weapon) noexcept;
     void ToggleHolster() noexcept;
     bool IsHolstered() const noexcept;
     void QuickKick();

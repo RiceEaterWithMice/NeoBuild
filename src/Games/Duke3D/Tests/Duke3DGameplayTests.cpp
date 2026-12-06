@@ -2095,6 +2095,7 @@ static void TestPlutoRuntime()
                         "gamevar TEST_EFFECTS_START 0 0\n"
                         "gamevar TEST_SOUND_MODE 0 0\n"
                         "gamevar TEST_QUOTE_MODE 0 0\n"
+                        "gamevar TEST_WEAPON_MODE 0 0\n"
                         "gamearray TEST_ARRAY 4 2\n"
                         "gamearray TEST_COPY 4 2\n"
                         "state TEST_STATE\n"
@@ -2194,6 +2195,10 @@ static void TestPlutoRuntime()
                         "state TEST_GLOBAL_SOUND\n"
                         "    ifvare TEST_SOUND_MODE 4\n"
                         "        globalsound 42\n"
+                        "ends\n"
+                        "state TEST_ADD_WEAPON\n"
+                        "    ifvare TEST_WEAPON_MODE 1\n"
+                        "        addweapon 2 15\n"
                         "ends\n"
                         "state TEST_QUOTE\n"
                         "    ifvare TEST_QUOTE_MODE 5\n"
@@ -2453,6 +2458,9 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 135 50\n"
                         "    state TEST_BREAKABLE\n"
+                        "enda\n"
+                        "actor 136 50\n"
+                        "    state TEST_ADD_WEAPON\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2656,6 +2664,8 @@ static void TestPlutoRuntime()
         134, { 4200.0, -3000.0, shooterZ }, 0, 16);
     const std::int32_t breakableActorIndex = createShootTestActor(
         135, { 4000.0, 3600.0, shooterZ }, 0, 16);
+    const std::int32_t addWeaponActorIndex = createShootTestActor(
+        136, { 3800.0, 3600.0, shooterZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
@@ -2671,7 +2681,7 @@ static void TestPlutoRuntime()
                 soundSourceActorIndex >= 0 && soundStopActorIndex >= 0 &&
                 globalSoundActorIndex >= 0 && quoteActorIndex >= 0 &&
                 missingQuoteActorIndex >= 0 && breakableActorIndex >= 0 &&
-                ownerTileActorIndex >= 0 &&
+                addWeaponActorIndex >= 0 && ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
             "test sprites for Atomic target hitscan are created");
@@ -2857,6 +2867,8 @@ static void TestPlutoRuntime()
             "quote command fixture actors are registered");
     Require(actors.IsActor(static_cast<std::size_t>(breakableActorIndex)),
             "CON breakable prop actor is registered with its weapon-hit script");
+    Require(actors.IsActor(static_cast<std::size_t>(addWeaponActorIndex)),
+            "CON addweapon fixture actor is registered");
 
     runtime.FixedUpdate(1.0 / 26.0);
     Require(actors.ApplyDamage(static_cast<std::size_t>(breakableActorIndex), 40),
@@ -2878,6 +2890,22 @@ static void TestPlutoRuntime()
         }));
     Require(breakableDebrisCount == 2,
             "Atomic ifhitweapon creates the requested debris before removing the prop");
+
+    const auto setWeaponMode = [&runtime](std::int32_t mode)
+    {
+        std::map<std::string, std::int32_t> variables = runtime.GetVariables();
+        variables["TEST_WEAPON_MODE"] = mode;
+        return runtime.RestoreVariables(variables);
+    };
+    const std::int32_t shotgunAmmoBeforeScript = player.GetState().GetAmmo(Duke3DAmmo::Shells);
+    Require(setWeaponMode(1), "CON addweapon test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(player.GetState().OwnsWeapon(Duke3DWeapon::Shotgun) &&
+                player.GetState().GetCurrentWeapon() == Duke3DWeapon::Shotgun &&
+                player.GetState().GetAmmo(Duke3DAmmo::Shells) == shotgunAmmoBeforeScript + 15,
+            "CON addweapon unlocks, gives ammo and selects the requested weapon");
+    Require(setWeaponMode(0), "CON addweapon test mode is disabled");
+    player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol);
 
     const auto setSoundMode = [&runtime](std::int32_t mode)
     {
