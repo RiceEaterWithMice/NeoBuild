@@ -334,11 +334,11 @@ static void TestPlayerActionTimers()
                 hologram->hitag != 0,
             "the active HoloDuke is an independently tagged, translucent player sprite");
     player.FixedUpdate(1.0 / 26.0);
-    Require(player.IsHoloDukeActive() && player.GetHoloDukeAmount() == 1 &&
+    Require(player.IsHoloDukeActive() && player.GetState().GetHoloDukeAmount() == 1 &&
                 player.GetHoloDukeSprite() != nullptr,
             "HoloDuke sprite remains active while its timer counts down");
     player.FixedUpdate(1.0 / 26.0);
-    Require(!player.IsHoloDukeActive() && player.GetHoloDukeAmount() == 0 &&
+    Require(!player.IsHoloDukeActive() && player.GetState().GetHoloDukeAmount() == 0 &&
                 player.GetHoloDukeSprite() == nullptr,
             "HoloDuke timer expiry disables and removes the hologram sprite");
 
