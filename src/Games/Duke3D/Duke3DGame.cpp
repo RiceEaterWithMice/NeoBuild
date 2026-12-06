@@ -31,6 +31,8 @@ namespace
 {
 constexpr const char *Duke3DGameVersion = "2.2.0";
 constexpr const char *QuickSavePath = "Saves/QUICK.SAV";
+// A status message stays up for 100 game tics at 30 tics per second.
+constexpr double MessageDisplaySeconds = 100.0 / 30.0;
 
 bool ParseSafeDemoName(const std::string &name)
 {
@@ -432,6 +434,7 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
     sessionStarted_ = false;
     showAutomap_ = false;
     automap_.Reset();
+    messageSecondsRemaining_ = 0.0;
     menuMessage_.clear();
 
     std::vector<std::pair<std::string, std::string>> episodes;
@@ -976,6 +979,7 @@ bool Duke3DGame::StartMap(const std::string &mapName)
     scripts_.TriggerMapStart();
     showAutomap_ = false;
     automap_.Reset();
+    messageSecondsRemaining_ = 0.0;
     sessionStarted_ = true;
     if (settings_.recordingDemo && dmo_->GetMode() == BuildDemoSystem::Mode::Idle)
     {
@@ -1446,6 +1450,7 @@ void Duke3DGame::Shutdown() noexcept
     imports_ = nullptr;
     showAutomap_ = false;
     automap_.Reset();
+    messageSecondsRemaining_ = 0.0;
     requestQuit_ = false;
     sessionStarted_ = false;
     menuMessage_.clear();
@@ -1890,6 +1895,16 @@ void Duke3DGame::ApplyDmoActions(const BuildDmoInput &input)
 void Duke3DGame::FixedUpdate(double deltaSeconds)
 {
     if (!imports_ || !initialized_ || !sessionStarted_ || menu_.IsOpen()) return;
+
+    // Messages stay up for 100 game tics (30 per second), restarting whenever a
+    // new one is posted.
+    if (scripts_.GetMessageSerial() != shownMessageSerial_)
+    {
+        shownMessageSerial_ = scripts_.GetMessageSerial();
+        messageSecondsRemaining_ = MessageDisplaySeconds;
+    }
+    messageSecondsRemaining_ = std::max(0.0, messageSecondsRemaining_ - deltaSeconds);
+
     // Relative mouse input is enabled only while the player is in the level.
     imports_->view->SetMouseCapture(true);
     const bool wasPlayingDmo = dmo_->GetMode() == BuildDemoSystem::Mode::Playback;
@@ -2064,7 +2079,8 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
     {
         if (imports_->world)
             automap_.Update(*imports_->world, imports_->world->camera.sector);
-        hud_.Render(*imports_, player_.GetState(), showAutomap_, scripts_.GetMessage(),
+        hud_.Render(*imports_, player_.GetState(), showAutomap_,
+                    messageSecondsRemaining_ > 0.0 ? scripts_.GetMessage() : std::string(),
                     &weapons_, player_.GetDamageFlashAlpha(), player_.GetDamageFlashColor());
     }
 

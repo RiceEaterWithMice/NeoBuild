@@ -106,6 +106,8 @@ private:
     Duke3DSoundBank sounds_;
     Duke3DHud hud_;
     Duke3DAutomapDiscovery automap_;
+    std::uint32_t shownMessageSerial_ = 0;
+    double messageSecondsRemaining_ = 0.0;
     std::size_t observedKillCount_ = 0;
     std::size_t observedPickupCount_ = 0;
     std::string startingMap_ = "E1L1.MAP";
