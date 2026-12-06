@@ -75,6 +75,7 @@ class Duke3DPlayerState final
 public:
     static constexpr std::int32_t MaximumArmor = 100;
     static constexpr std::int32_t StartingAirTicks = 15 * 26;
+    static constexpr std::int32_t MaximumInventoryTimerTicks = 32767;
 
     using AmmoArray = std::array<std::int32_t, static_cast<std::size_t>(Duke3DAmmo::Count)>;
     using WeaponArray = std::array<bool, static_cast<std::size_t>(Duke3DWeapon::Count)>;
@@ -289,7 +290,9 @@ public:
     }
     void SetScubaRemaining(double seconds) noexcept
     {
-        if (std::isfinite(seconds)) scubaRemaining_ = std::clamp(seconds, 0.0, 180.0);
+        if (std::isfinite(seconds))
+            scubaRemaining_ = std::clamp(seconds, 0.0,
+                static_cast<double>(MaximumInventoryTimerTicks) / 26.0);
     }
     void SetNightVisionRemaining(double seconds) noexcept
     {
@@ -420,7 +423,9 @@ public:
             jetpackRemaining_ = std::min(120.0, jetpackRemaining_ + 15.0);
             break;
         case Duke3DInventoryItem::ScubaGear:
-            scubaRemaining_ = std::min(180.0, scubaRemaining_ + 30.0);
+            scubaRemaining_ = std::min(
+                static_cast<double>(MaximumInventoryTimerTicks) / 26.0,
+                scubaRemaining_ + 30.0);
             break;
         case Duke3DInventoryItem::NightVision:
             nightVisionRemaining_ = std::min(180.0, nightVisionRemaining_ + 30.0);

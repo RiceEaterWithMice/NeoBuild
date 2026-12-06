@@ -2104,6 +2104,7 @@ static void TestPlutoRuntime()
                         "gamevar TEST_SOUND_MODE 0 0\n"
                         "gamevar TEST_QUOTE_MODE 0 0\n"
                         "gamevar TEST_WEAPON_MODE 0 0\n"
+                        "gamevar TEST_SCUBA_MODE 0 0\n"
                         "gamearray TEST_ARRAY 4 2\n"
                         "gamearray TEST_COPY 4 2\n"
                         "state TEST_STATE\n"
@@ -2228,6 +2229,10 @@ static void TestPlutoRuntime()
                         "state TEST_ADD_WEAPON\n"
                         "    ifvare TEST_WEAPON_MODE 1\n"
                         "        addweapon 2 15\n"
+                        "ends\n"
+                        "state TEST_SCUBA\n"
+                        "    ifvare TEST_SCUBA_MODE 1\n"
+                        "        addinventory 2 6400\n"
                         "ends\n"
                         "state TEST_QUOTE\n"
                         "    ifvare TEST_QUOTE_MODE 5\n"
@@ -2511,6 +2516,9 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 143 50\n"
                         "    state TEST_SPIN\n"
+                        "enda\n"
+                        "actor 144 50\n"
+                        "    state TEST_SCUBA\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2730,6 +2738,8 @@ static void TestPlutoRuntime()
         142, { -1200.0, 600.0, 4096.0 }, 0, 16);
     const std::int32_t spinActorIndex = createShootTestActor(
         143, { -1800.0, -1200.0, 4096.0 }, 256, 16);
+    const std::int32_t scubaActorIndex = createShootTestActor(
+        144, { -2400.0, -1600.0, 4096.0 }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
@@ -2749,7 +2759,7 @@ static void TestPlutoRuntime()
                 furthestDirectionActorIndex >= 0 && fleeEnemyActorIndex >= 0 &&
                 facePlayerActorIndex >= 0 && facePlayerSlowActorIndex >= 0 &&
                 facePlayerSmartActorIndex >= 0 && spinActorIndex >= 0 &&
-                ownerTileActorIndex >= 0 &&
+                scubaActorIndex >= 0 && ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
             "test sprites for Atomic target hitscan are created");
@@ -2987,6 +2997,8 @@ static void TestPlutoRuntime()
                 actors.IsActor(static_cast<std::size_t>(facePlayerSmartActorIndex)) &&
                 actors.IsActor(static_cast<std::size_t>(spinActorIndex)),
             "CON face_player, face_player_slow, face_player_smart and spin actors are registered");
+    Require(actors.IsActor(static_cast<std::size_t>(scubaActorIndex)),
+            "CON scuba addinventory actor is registered");
 
     runtime.FixedUpdate(1.0 / 26.0);
     const BuildSprite *dodgingActor = imports.sprites->Get(
@@ -3099,6 +3111,19 @@ static void TestPlutoRuntime()
             "CON addweapon unlocks, gives ammo and selects the requested weapon");
     Require(setWeaponMode(0), "CON addweapon test mode is disabled");
     player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol);
+
+    const auto setScubaMode = [&runtime](std::int32_t mode)
+    {
+        std::map<std::string, std::int32_t> variables = runtime.GetVariables();
+        variables["TEST_SCUBA_MODE"] = mode;
+        return runtime.RestoreVariables(variables);
+    };
+    Require(setScubaMode(1), "CON scuba inventory test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(std::abs(player.GetState().GetScubaRemaining() * 26.0 - 6400.0) < 0.01,
+            "Atomic addinventory preserves the full 6400-tic AIRTANK supply");
+    Require(setScubaMode(0), "CON scuba inventory test mode is disabled");
+    player.GetMutableState().SetScubaRemaining(0.0);
 
     const auto setSoundMode = [&runtime](std::int32_t mode)
     {
