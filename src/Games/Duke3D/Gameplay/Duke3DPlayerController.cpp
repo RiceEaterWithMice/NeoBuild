@@ -401,6 +401,7 @@ void Duke3DPlayerController::UpdateActionTimers(double deltaSeconds) noexcept
                 endGameRequested_ = true;
         }
         state_.AdvanceHoloDukeTic();
+        UpdateHoloDukeSprite(true);
     }
     quickKickRemaining_ = static_cast<double>(quickKickTicsRemaining_) / 26.0;
 }
@@ -441,8 +442,8 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
 
     state_.UpdateTimedEffects(step, false);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
-    UpdateActionTimers(step);
     UpdateHoloDukeSprite();
+    UpdateActionTimers(step);
     UpdateLook(step);
 
     movementTicAccumulator_ += step;
@@ -808,7 +809,7 @@ const BuildSprite *Duke3DPlayerController::GetHoloDukeSprite() const noexcept
         return nullptr;
     const BuildSprite *sprite = imports_->sprites->Get(
         static_cast<std::size_t>(holoDukeSprite_));
-    if (!sprite || sprite->status != 1 || sprite->texture != holoDukeTile_ ||
+    if (!sprite || sprite->status != 10 || sprite->texture != holoDukeTile_ ||
         sprite->hitag != HoloDukeSpriteTag)
         return nullptr;
     return sprite;
@@ -835,16 +836,17 @@ void Duke3DPlayerController::RemoveHoloDukeSprite() noexcept
     if (imports_ && imports_->sprites && holoDukeSprite_ >= 0)
     {
         BuildSprite *sprite = imports_->sprites->Get(static_cast<std::size_t>(holoDukeSprite_));
-        if (sprite && sprite->status == 1 && sprite->texture == holoDukeTile_ &&
+        if (sprite && sprite->status == 10 && sprite->texture == holoDukeTile_ &&
             sprite->hitag == HoloDukeSpriteTag)
             imports_->sprites->Destroy(static_cast<std::size_t>(holoDukeSprite_));
     }
     holoDukeSprite_ = -1;
 }
 
-bool Duke3DPlayerController::UpdateHoloDukeSprite()
+bool Duke3DPlayerController::UpdateHoloDukeSprite(bool advanceTic)
 {
-    if (!imports_ || !imports_->world || !imports_->sprites) return false;
+    if (!imports_ || !imports_->world || !imports_->sprites || !imports_->geometry)
+        return false;
     if (!state_.IsHoloDukeOn())
     {
         RemoveHoloDukeSprite();
@@ -852,46 +854,127 @@ bool Duke3DPlayerController::UpdateHoloDukeSprite()
     }
     if (holoDukeTile_ < 0 || playerSprite_ < 0) return false;
 
-    if (GetHoloDukeSprite())
-        return true;
-    holoDukeSprite_ = -1;
-
-    // A saved hologram is already in the restored map; find it before creating another one.
-    for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
+    BuildSprite *hologram = nullptr;
+    if (holoDukeSprite_ >= 0)
+        hologram = imports_->sprites->Get(static_cast<std::size_t>(holoDukeSprite_));
+    if (!hologram || hologram->status != 10 ||
+        hologram->texture != holoDukeTile_ ||
+        hologram->hitag != HoloDukeSpriteTag)
     {
-        const BuildSprite *candidate = imports_->sprites->Get(index);
-        if (candidate && candidate->status == 1 &&
-            candidate->texture == holoDukeTile_ &&
-            candidate->hitag == HoloDukeSpriteTag)
+        holoDukeSprite_ = -1;
+
+        // A saved hologram is already in the restored map; find it before creating another one.
+        for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
         {
-            if (BuildSprite *restored = imports_->sprites->Get(index))
-                restored->owner = static_cast<std::int16_t>(playerSprite_);
-            holoDukeSprite_ = static_cast<std::int32_t>(index);
-            return true;
+            BuildSprite *candidate = imports_->sprites->Get(index);
+            if (candidate && candidate->status == 10 &&
+                candidate->texture == holoDukeTile_ &&
+                candidate->hitag == HoloDukeSpriteTag)
+            {
+                hologram = candidate;
+                holoDukeSprite_ = static_cast<std::int32_t>(index);
+                break;
+            }
         }
     }
 
+    if (!hologram)
+    {
+        const BuildSprite *player = imports_->sprites->Get(
+            static_cast<std::size_t>(playerSprite_));
+        if (!player || player->sector < 0) return false;
+
+        BuildSprite newHologram;
+        newHologram.position = player->position;
+        newHologram.sector = player->sector;
+        newHologram.status = 10;
+        newHologram.texture = static_cast<std::int16_t>(holoDukeTile_);
+        newHologram.shade = player->shade;
+        newHologram.palette = player->palette;
+        newHologram.clipDistance = 40;
+        newHologram.xRepeat = 0;
+        newHologram.yRepeat = 0;
+        newHologram.angle = player->angle;
+        newHologram.owner = -1;
+        newHologram.yVelocity = static_cast<std::int16_t>(std::min<std::int32_t>(
+            playerSprite_, INT16_MAX));
+        newHologram.hitag = HoloDukeSpriteTag;
+        const std::int32_t created = imports_->sprites->Create(newHologram);
+        if (created < 0) return false;
+        holoDukeSprite_ = created;
+        hologram = imports_->sprites->Get(static_cast<std::size_t>(created));
+        if (!hologram) return false;
+    }
+
+    if (!advanceTic) return true;
+
     const BuildSprite *player = imports_->sprites->Get(
         static_cast<std::size_t>(playerSprite_));
-    if (!player || player->sector < 0) return false;
+    if (!player || hologram->sector < 0 ||
+        static_cast<std::size_t>(hologram->sector) >= imports_->world->sectors.size())
+        return false;
 
-    BuildSprite hologram;
-    hologram.position = player->position;
-    hologram.sector = player->sector;
-    hologram.status = 1;
-    hologram.texture = static_cast<std::int16_t>(holoDukeTile_);
-    hologram.flags = 2u;
-    hologram.palette = 1;
-    hologram.shade = player->shade;
-    hologram.clipDistance = player->clipDistance;
-    hologram.xRepeat = player->xRepeat > 0 ? player->xRepeat : 40;
-    hologram.yRepeat = player->yRepeat > 0 ? player->yRepeat : 40;
-    hologram.angle = player->angle;
-    hologram.owner = static_cast<std::int16_t>(playerSprite_);
-    hologram.hitag = HoloDukeSpriteTag;
-    const std::int32_t created = imports_->sprites->Create(hologram);
-    if (created < 0) return false;
-    holoDukeSprite_ = created;
+    hologram->flags = 0;
+    if (hologram->xRepeat < 42)
+    {
+        hologram->xRepeat = static_cast<std::uint8_t>(
+            std::min(42, static_cast<int>(hologram->xRepeat) + 4));
+        hologram->flags = static_cast<std::uint16_t>(hologram->flags | 2u);
+    } else
+        hologram->xRepeat = 42;
+
+    if (hologram->yRepeat < 36)
+        hologram->yRepeat = static_cast<std::uint8_t>(
+            std::min(36, static_cast<int>(hologram->yRepeat) + 4));
+    else
+    {
+        hologram->yRepeat = 36;
+        const BuildSector &sector =
+            imports_->world->sectors[static_cast<std::size_t>(hologram->sector)];
+        if (sector.lotag != 2)
+        {
+            BuildVerticalRange range;
+            const BuildVector3 rangePosition{
+                hologram->position.x, hologram->position.y,
+                hologram->position.z - 4.0 * 256.0
+            };
+            range = imports_->geometry->GetZRange(
+                rangePosition, hologram->sector, 127.0, 0x00010001u);
+            if (std::isfinite(range.floorZ))
+            {
+                const double floorLimit = range.floorZ - 4.0 * 256.0;
+                if (hologram->position.z < floorLimit)
+                {
+                    if (hologram->zVelocity < 6144)
+                        hologram->zVelocity = static_cast<std::int16_t>(
+                            std::min(6144, static_cast<int>(hologram->zVelocity) + 176));
+                    else
+                        hologram->zVelocity = 6144;
+                    hologram->position.z += hologram->zVelocity;
+                }
+                if (hologram->position.z >= floorLimit)
+                {
+                    hologram->position.z = floorLimit;
+                    hologram->zVelocity = 0;
+                }
+            }
+        }
+        if (hologram->zVelocity == 0 && sector.lotag == 1)
+            hologram->position.z += 32.0 * 256.0;
+    }
+
+    if (hologram->extra < 8)
+    {
+        hologram->xVelocity = 128;
+        hologram->angle = player->angle;
+        ++hologram->extra;
+    } else
+        hologram->angle = static_cast<std::int16_t>((2047 - player->angle) & 2047);
+
+    const std::int32_t updatedSector = imports_->geometry->FindSector(
+        { hologram->position.x, hologram->position.y }, hologram->sector);
+    if (updatedSector >= 0)
+        hologram->sector = static_cast<std::int16_t>(updatedSector);
     return true;
 }
 
