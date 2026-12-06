@@ -183,6 +183,44 @@ static void TestPlayerState()
 }
 
 
+static void TestPlayerActionTimers()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless action-timer test disables rendering");
+    Require(engine.Initialize(), "engine initializes for player action-timer test");
+    BuildTestRoom(engine.GetWorld());
+
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for action-timer test");
+
+    player.SetTipTimer(26);
+    for (int tic = 0; tic < 6; ++tic)
+        player.FixedUpdate(1.0 / 26.0);
+    Require(player.IsTipActive() && player.GetTipTimer() == 20,
+            "tip remains active for twenty tics after six 26 Hz updates");
+    for (int tic = 0; tic < 20; ++tic)
+        player.FixedUpdate(1.0 / 26.0);
+    Require(!player.IsTipActive() && player.GetTipTimer() == 0,
+            "tip expires after exactly twenty-six 26 Hz updates");
+
+    player.StartQuickKick();
+    for (int tic = 0; tic < 5; ++tic)
+        player.FixedUpdate(1.0 / 26.0);
+    Require(player.IsQuickKickActive() && !player.ConsumeQuickKickFireRequest(),
+            "quick kick does not fire before its eighth-tic knee strike");
+    player.FixedUpdate(1.0 / 26.0);
+    Require(player.ConsumeQuickKickFireRequest(),
+            "quick kick requests the knee strike on its eighth remaining tic");
+    for (int tic = 0; tic < 8; ++tic)
+        player.FixedUpdate(1.0 / 26.0);
+    Require(!player.IsQuickKickActive(),
+            "quick kick finishes after its fourteen-tic animation");
+
+    player.Shutdown();
+    engine.Shutdown();
+}
+
 static void TestTraversalRules()
 {
     Duke3DTraversalSystem traversal;
@@ -4601,6 +4639,7 @@ int RunDuke3DGameplayTests()
     TestMapEventVehicle();
     TestSpawnRules();
     TestPlayerState();
+    TestPlayerActionTimers();
     TestPlayerMovement();
     TestPlayerSpecialTraversalPhysics();
     TestPlayerFallReactions();
