@@ -2401,12 +2401,8 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         if (badGuy) return respawnMonsters_;
 
         static constexpr const char *InventoryTiles[] = {
-            "ATOMICHEALTH", "STEROIDS", "HEATSENSOR", "SHIELD", "AIRTANK",
-            "TRIPBOMBSPRITE", "JETPACK", "HOLODUKE", "FIRSTGUNSPRITE",
-            "CHAINGUNSPRITE", "SHOTGUNSPRITE", "RPGSPRITE", "SHRINKERSPRITE",
-            "FREEZESPRITE", "DEVISTATORSPRITE", "SHOTGUNAMMO", "RPGAMMO",
-            "BATTERYAMMO", "DEVISTATORAMMO", "FREEZEAMMO", "AMMO",
-            "FIRSTAID", "BOOTS", "ACCESSCARD"
+            "FIRSTAID", "STEROIDS", "HEATSENSOR", "BOOTS",
+            "JETPACK", "HOLODUKE", "AIRTANK"
         };
         for (const char *name : InventoryTiles)
             if (GetDefineValue(name) == sprite->texture)
