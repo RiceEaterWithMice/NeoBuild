@@ -185,10 +185,21 @@ private:
         double remaining = 0.0;
     };
 
+    enum class TransientEffectKind : std::uint8_t
+    {
+        Scrap,
+        Gibs,
+        Scatter,
+        Glass,
+        BloodPool
+    };
+
     struct TransientEffect
     {
         Actor actor;
+        TransientEffectKind kind = TransientEffectKind::Scrap;
         double horizontalTicAccumulator = 0.0;
+        std::array<std::int32_t, 6> temporaryData{};
     };
 
     const Duke3DActorDefinition *FindDefinition(std::int32_t tile) const noexcept;
@@ -202,7 +213,8 @@ private:
                           const Duke3DActorDefinition &definition,
                           const BuildVector3 &targetPosition);
     void UpdateProjectiles(double deltaSeconds, Duke3DPlayerController &player);
-    std::int32_t AddTransientEffect(const BuildSprite &sprite);
+    std::int32_t AddTransientEffect(const BuildSprite &sprite,
+                                    TransientEffectKind kind);
     void UpdateTransientEffects(double deltaSeconds);
     void HideProjectileSprite(std::int32_t spriteIndex) noexcept;
     std::int32_t AcquireProjectileSprite(std::int32_t tile,
