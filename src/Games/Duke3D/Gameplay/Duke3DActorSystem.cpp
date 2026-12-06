@@ -1103,7 +1103,7 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
                 std::int32_t &phase = effect.temporaryData[0];
                 sprite->xVelocity = static_cast<std::int16_t>(
                     static_cast<std::int32_t>(random_() & 7u) +
-                    sine[static_cast<std::size_t>(phase & 2047)] / 512);
+                    (sine[static_cast<std::size_t>(phase & 2047)] >> 9));
                 phase += static_cast<std::int32_t>(random_() & 63u);
                 if ((phase & 2047) > 512 && (phase & 2047) < 1596)
                 {
