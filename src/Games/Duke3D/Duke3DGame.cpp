@@ -832,6 +832,8 @@ void Duke3DGame::ApplySettings() noexcept
     sounds_.SetAmbienceEnabled(settings_.ambienceEnabled);
     sounds_.SetParentalLock(settings_.parentalLock);
     pluto_.SetMonstersOff(settings_.monstersOff);
+    pluto_.SetRespawnOptions(settings_.respawnMonsters, settings_.respawnItems,
+                             settings_.respawnInventory);
 
     if (!imports_) return;
     if (imports_->palette)
