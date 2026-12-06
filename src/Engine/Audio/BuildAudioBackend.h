@@ -1,15 +1,36 @@
 #pragma once
 
 #include "../Core/BuildExport.h"
+#include "BuildSound.h"
 
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
-// Output device abstraction. The engine mixer produces interleaved stereo
-// 32-bit float frames; a backend only has to pull them from the callback on
-// whatever thread the device uses.
+struct BuildAudioBackendVoice
+{
+    std::int32_t handle = 0;
+    std::shared_ptr<const BuildSound> sound;
+    float gainLeft = 0.0f;
+    float gainRight = 0.0f;
+    float pitchRatio = 1.0f;
+    bool loop = false;
+    std::uint32_t loopStartFrame = 0;
+    std::uint32_t loopEndFrame = 0;
+};
+
+struct BuildAudioBackendState
+{
+    std::vector<BuildAudioBackendVoice> voices;
+    std::int32_t reverbAmount = 0;
+    std::int32_t reverbDelayMs = 0;
+    bool paused = false;
+};
+
+// Output device abstraction. A backend can either pull a mixed stereo stream
+// or manage independent voices when it supports native voice playback.
 class BUILD_ENGINE_API BuildAudioBackend
 {
 public:
@@ -21,6 +42,11 @@ public:
     virtual void Close() noexcept = 0;
     virtual std::uint32_t GetSampleRate() const noexcept = 0;
     virtual const char *GetName() const noexcept = 0;
+
+    virtual bool UsesNativeVoices() const noexcept { return false; }
+    virtual bool HasEfxReverb() const noexcept { return false; }
+    virtual void SubmitVoiceState(const BuildAudioBackendState &state) { (void)state; }
+    virtual void CollectFinishedVoices(std::vector<std::int32_t> &handles) { (void)handles; }
 };
 
 // No device. The mixer only advances when a caller invokes BuildAudio::Render().
@@ -37,8 +63,8 @@ private:
     std::uint32_t sampleRate_ = 0;
 };
 
-// OpenAL Soft output backend. The engine mixer supplies interleaved stereo
-// frames, which this backend streams to the default OpenAL output device.
+// OpenAL Soft uses one source for each mono game voice. Stereo assets use a
+// paired set of mono sources so their original left/right samples are kept.
 class BUILD_ENGINE_API BuildOpenALAudioBackend final : public BuildAudioBackend
 {
 public:
@@ -49,6 +75,10 @@ public:
     void Close() noexcept override;
     std::uint32_t GetSampleRate() const noexcept override;
     const char *GetName() const noexcept override { return "openal-soft"; }
+    bool UsesNativeVoices() const noexcept override { return true; }
+    bool HasEfxReverb() const noexcept override;
+    void SubmitVoiceState(const BuildAudioBackendState &state) override;
+    void CollectFinishedVoices(std::vector<std::int32_t> &handles) override;
 
 private:
     struct Implementation;

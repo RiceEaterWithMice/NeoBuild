@@ -63,6 +63,8 @@ public:
     // True when a real output device was opened. When false the engine runs
     // silently; Render() still works for tests and offline mixing.
     bool IsDeviceOpen() const noexcept;
+    bool UsesNativeVoiceBackend() const noexcept;
+    bool HasEfxReverb() const noexcept;
     const std::string &GetDeviceError() const noexcept { return deviceError_; }
     std::uint32_t GetMixRate() const noexcept { return mixRate_; }
 
@@ -153,6 +155,7 @@ private:
     void RefreshGainsLocked();
     void RenderVoicesLocked(float *mix, std::uint32_t frames);
     void ApplyReverbLocked(float *mix, std::uint32_t frames);
+    void SubmitBackendStateLocked();
 
     BuildAudioOptions options_;
     std::unique_ptr<BuildAudioBackend> backend_;
