@@ -1709,6 +1709,59 @@ static void TestBuiltInActorTileMappings()
     engine.Shutdown();
 }
 
+static void TestRewardScatterCollision()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless reward scatter test disables rendering");
+    Require(engine.Initialize(), "engine initializes for reward scatter test");
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    BuildSprite source;
+    source.position = { 3600.0, 0.0, 4096.0 };
+    source.sector = 0;
+    source.status = 1;
+    source.texture = 90;
+    source.xRepeat = 16;
+    source.yRepeat = 32;
+    const std::int32_t sourceIndex = imports.sprites->Create(source);
+    Require(sourceIndex >= 0, "reward scatter source sprite is created");
+
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for reward scatter test");
+    const std::size_t firstEffect = world.sprites.size();
+    const std::size_t created = actors.SpawnScatter(
+        static_cast<std::size_t>(sourceIndex), 330, 48);
+    Require(created == 48, "all requested money sprites are created");
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for reward scatter test");
+    for (int tic = 0; tic < 260; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+
+    std::size_t visibleRewards = 0;
+    for (std::size_t index = firstEffect; index < world.sprites.size(); ++index)
+    {
+        const BuildSprite *reward = imports.sprites->Get(index);
+        if (!reward || reward->texture != 330 || reward->xRepeat == 0 ||
+            reward->yRepeat == 0)
+            continue;
+
+        ++visibleRewards;
+        Require(reward->sector == 0 &&
+                    std::abs(reward->position.x) <= 4096.0 &&
+                    std::abs(reward->position.y) <= 4096.0,
+                "reward movement clips at the room walls instead of leaving its sector");
+    }
+    Require(visibleRewards == created,
+            "reward sprites remain in the world after colliding with the room boundary");
+
+    player.Shutdown();
+    actors.Shutdown();
+    engine.Shutdown();
+}
+
 static void TestWeaponAndInventoryFramework()
 {
     BuildEngine engine;
@@ -5377,6 +5430,7 @@ int RunDuke3DGameplayTests()
     TestActorsWeaponsAndPickups();
     TestActorStateMachine();
     TestBuiltInActorTileMappings();
+    TestRewardScatterCollision();
     TestWeaponAndInventoryFramework();
     TestTaggedWorldInteraction();
     TestPlutoRuntime();

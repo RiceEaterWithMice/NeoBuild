@@ -861,7 +861,7 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
         return true;
     };
 
-    const auto moveHorizontally = [&sine](BuildSprite &sprite)
+    const auto moveHorizontally = [this, &sine](BuildSprite &sprite)
     {
         const std::int32_t angle = sprite.angle & 2047;
         const std::int64_t moveX =
@@ -870,8 +870,15 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
         const std::int64_t moveY =
             static_cast<std::int64_t>(sprite.xVelocity) *
             sine[static_cast<std::size_t>(angle)] / 16384;
-        sprite.position.x += static_cast<double>(moveX);
-        sprite.position.y += static_cast<double>(moveY);
+        if (moveX == 0 && moveY == 0) return;
+
+        const BuildMoveResult moved = imports_->geometry->ClipMove(
+            sprite.position, sprite.sector,
+            { static_cast<double>(moveX), static_cast<double>(moveY) },
+            std::max(8.0, static_cast<double>(sprite.clipDistance) * 2.0),
+            4.0 * 256.0, 4.0 * 256.0, 0x00010001u);
+        sprite.position = moved.position;
+        sprite.sector = static_cast<std::int16_t>(moved.sector);
     };
 
     for (TransientEffect &effect : transientEffects_)
@@ -1125,10 +1132,9 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
                     const std::int32_t limit = sector.lotag == 2 ? 64 : 144;
                     if (sprite->zVelocity < limit)
                         sprite->zVelocity = static_cast<std::int16_t>(
-                            std::min(limit,
-                                static_cast<std::int32_t>(sprite->zVelocity) +
-                                (gravityConstant_ >> 5) +
-                                static_cast<std::int32_t>(random_() & 7u)));
+                            static_cast<std::int32_t>(sprite->zVelocity) +
+                            (gravityConstant_ >> 5) +
+                            static_cast<std::int32_t>(random_() & 7u));
                 }
 
                 moveHorizontally(*sprite);
