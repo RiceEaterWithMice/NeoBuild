@@ -2420,8 +2420,9 @@ bool Duke3DPlutoRuntime::BindGameplaySystems(
                 definition.detectionRange = 4096.0;
                 definition.collisionRadius = 96.0;
                 definition.scriptControlled = true;
-                definition.badGuy =
-                    LuaFieldNumber(state_, -1, "actor_type") != 0.0;
+                const std::int32_t actorType = static_cast<std::int32_t>(
+                    LuaFieldNumber(state_, -1, "actor_type"));
+                definition.badGuy = (actorType & 3) != 0;
                 if (!actors.RegisterDefinition(definition))
                 {
                     lua_settop(state_, 0);
