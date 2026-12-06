@@ -570,6 +570,8 @@ void Duke3DPlayerController::ApplyDmoActionKeys(std::uint32_t bits)
         (bits & ((1u << 3) | (1u << 13))) != 0;
     keysDown_[static_cast<std::size_t>(BuildKey::PageDown)] =
         (bits & ((1u << 4) | (1u << 14))) != 0;
+    keysDown_[static_cast<std::size_t>(BuildKey::E)] =
+        (bits & (1u << 29)) != 0;
     jumpRequested_ = jumpDown && !wasJumpDown;
 }
 
