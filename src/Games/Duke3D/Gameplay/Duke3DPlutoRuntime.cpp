@@ -1351,9 +1351,15 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
 
     if (condition == "ifrnd")
     {
-        const std::uint32_t chance = static_cast<std::uint32_t>(
-            std::clamp(argument(0), 0.0, 255.0));
-        return chance != 0 && std::uniform_int_distribution<std::uint32_t>(0, 255)(random_) < chance;
+        const double chance = argument(0);
+        if (!std::isfinite(chance) || chance < 0.0) return false;
+        if (chance >= 255.0) return true;
+
+        const std::uint32_t threshold = 255u -
+            static_cast<std::uint32_t>(chance);
+        const std::uint32_t randomValue =
+            std::uniform_int_distribution<std::uint32_t>(0, 255)(random_);
+        return randomValue >= threshold;
     }
     if (condition == "ifcansee" || condition == "ifcanseetarget" ||
         condition == "ifcanshoottarget")
