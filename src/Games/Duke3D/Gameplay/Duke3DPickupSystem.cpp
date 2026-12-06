@@ -16,7 +16,9 @@
 
 namespace
 {
-constexpr double PickupRange = 160.0;
+constexpr double PickupRange = 844.0;
+constexpr double LDistanceMajorScale = 125.0 / 128.0;
+constexpr double LDistanceMinorScale = 53.0 / 128.0;
 constexpr std::uint16_t HiddenSpriteFlag = 0x8000u;
 
 bool ParseAmmoName(const std::string &name, Duke3DAmmo &ammo)
@@ -271,29 +273,42 @@ std::size_t Duke3DPickupSystem::FixedUpdate(Duke3DPlayerController &player)
 {
     if (!imports_ || !imports_->world || !imports_->sprites) return 0;
 
+    if (player.GetState().GetHealth() <= 0 || player.GetPlayerSpriteXRepeat() < 32)
+        return 0;
+
     const BuildCamera &camera = imports_->world->camera;
-    const double rangeSquared = PickupRange * PickupRange;
+    if (camera.sector < 0 ||
+        static_cast<std::size_t>(camera.sector) >= imports_->world->sectors.size())
+        return 0;
     std::size_t collectedThisTick = 0;
 
     for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
     {
         BuildSprite *sprite = imports_->sprites->Get(index);
-        if (!sprite || sprite->texture < 0 || sprite->sector != camera.sector ||
+        if (!sprite || sprite->status != 1 || sprite->texture < 0 ||
+            sprite->sector < 0 ||
+            static_cast<std::size_t>(sprite->sector) >= imports_->world->sectors.size() ||
+            sprite->xRepeat == 0 || sprite->yRepeat == 0 ||
             (sprite->flags & HiddenSpriteFlag) != 0)
             continue;
 
         const auto found = definitions_.find(sprite->texture);
         if (found == definitions_.end()) continue;
 
+        const double dx = std::abs(sprite->position.x - camera.position.x);
+        const double dy = std::abs(sprite->position.y - camera.position.y);
+        const double major = std::max(dx, dy);
+        const double minor = std::min(dx, dy);
+        // Atomic's ifpdistl uses BUILD's fast planar distance, not 3D distance.
+        const double distance = major * LDistanceMajorScale +
+            minor * LDistanceMinorScale;
+        if (distance >= PickupRange) continue;
+
         const BuildVector3 pickupPosition{
             sprite->position.x,
             sprite->position.y,
             sprite->position.z - 38.0 * 256.0
         };
-        const double dx = pickupPosition.x - camera.position.x;
-        const double dy = pickupPosition.y - camera.position.y;
-        const double dz = pickupPosition.z - camera.position.z;
-        if (dx * dx + dy * dy + dz * dz > rangeSquared) continue;
         if (!imports_->geometry->CanSee(
                 camera.position, camera.sector, pickupPosition, sprite->sector))
             continue;

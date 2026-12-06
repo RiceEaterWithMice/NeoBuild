@@ -1405,6 +1405,37 @@ static void TestActorsWeaponsAndPickups()
                 player.GetState().HasKeycard(Duke3DKeycard::Blue) &&
                 player.GetState().HasKeycard(Duke3DKeycard::Yellow),
             "Duke3D access-card palettes select all three keycard colors");
+
+    player.Damage(25, Duke3DDamageType::Generic);
+    const std::int32_t mediumRangePickup = createDefaultPickup(1, 0, 500.0);
+    const std::int32_t beyondRangePickup = createDefaultPickup(1, 0, 900.0);
+    BuildSprite inactivePickup;
+    inactivePickup.position = { 40.0, 0.0, 8192.0 };
+    inactivePickup.sector = 0;
+    inactivePickup.status = 0;
+    inactivePickup.texture = 1;
+    inactivePickup.xRepeat = 16;
+    inactivePickup.yRepeat = 16;
+    const std::int32_t inactivePickupIndex = imports.sprites->Create(inactivePickup);
+    Require(mediumRangePickup >= 0 && beyondRangePickup >= 0 && inactivePickupIndex >= 0,
+            "pickup distance and inactive-sprite fixtures are created");
+    Require(pickups.FixedUpdate(player) == 1,
+            "Atomic's 844-unit pickup distance accepts a reachable item but rejects a farther one");
+    Require(imports.sprites->Get(static_cast<std::size_t>(mediumRangePickup))->texture == -1 &&
+                imports.sprites->Get(static_cast<std::size_t>(beyondRangePickup))->texture == 1,
+            "pickup range uses planar Build distance and does not collect outside its limit");
+    Require(imports.sprites->Get(static_cast<std::size_t>(inactivePickupIndex))->texture == 1,
+            "inactive sprite slots cannot be collected as map pickups");
+
+    BuildSprite *playerSprite = imports.sprites->Get(
+        static_cast<std::size_t>(player.GetPlayerSpriteIndex()));
+    Require(playerSprite != nullptr, "player sprite is available for shrunk-pickup test");
+    playerSprite->xRepeat = 16;
+    const std::int32_t shrunkPlayerPickup = createDefaultPickup(1, 0, 48.0);
+    Require(shrunkPlayerPickup >= 0 && pickups.FixedUpdate(player) == 0 &&
+                imports.sprites->Get(static_cast<std::size_t>(shrunkPlayerPickup))->texture == 1,
+            "Atomic pickup actors ignore Duke while the player is shrunk");
+    playerSprite->xRepeat = 64;
     player.GetMutableState().AddInventory(Duke3DInventoryItem::Steroids, 1);
     Require(player.CycleInventoryItem(true) &&
                 player.GetSelectedInventoryItem() == Duke3DInventoryItem::Steroids,
@@ -1489,6 +1520,13 @@ static void TestActorsWeaponsAndPickups()
             "tip blocks weapon fire and does not spend ammo while its animation is active");
     player.SetTipTimer(0);
     weapons.ResetTransientState();
+
+    const std::int32_t deadPlayerPickup = createDefaultPickup(1, 0, 64.0);
+    Require(deadPlayerPickup >= 0, "dead-player pickup fixture is created");
+    player.Damage(100, Duke3DDamageType::Generic);
+    Require(pickups.FixedUpdate(player) == 0 &&
+                imports.sprites->Get(static_cast<std::size_t>(deadPlayerPickup))->texture == 1,
+            "Atomic pickup actors ignore Duke after the player dies");
 
     weapons.Shutdown();
     pickups.Shutdown();
