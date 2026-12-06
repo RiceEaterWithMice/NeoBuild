@@ -767,9 +767,19 @@ bool Duke3DActorSystem::ApplyPstompHit(std::size_t targetSprite,
     }
 
     const Duke3DActorDefinition *definition = FindDefinition(targetCopy.texture);
-    if (FindActor(targetSprite))
-        Kill(targetSprite);
-    else
+    if (Actor *actor = FindActor(targetSprite))
+    {
+        if (actor->alive)
+        {
+            actor->health = 0;
+            actor->alive = false;
+            actor->state = Duke3DActorState::Dead;
+            actor->effect = Duke3DActorEffect::None;
+            actor->effectRemaining = 0.0;
+            if (definition && definition->badGuy) ++killCount_;
+            RemoveActorFromWorld(*actor);
+        }
+    } else
     {
         if (BuildSprite *sprite = imports_->sprites->Get(targetSprite))
         {
