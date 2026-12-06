@@ -1400,6 +1400,41 @@ static void TestBuiltInActorTileMappings()
     Require(actors.GetLivingActorCount() == 4,
             "all built-in enemy sprites enter the actor system");
 
+    BuildSprite fallingActor;
+    fallingActor.position = { 2500.0, 0.0, 4096.0 };
+    fallingActor.sector = 0;
+    fallingActor.status = 1;
+    fallingActor.texture = 99;
+    fallingActor.xRepeat = 16;
+    fallingActor.yRepeat = 32;
+    const std::int32_t fallingActorIndex = imports.sprites->Create(fallingActor);
+    Require(fallingActorIndex >= 0, "airborne actor test sprite is created");
+
+    Duke3DActorDefinition passive;
+    passive.tile = 99;
+    passive.attackType = Duke3DActorAttackType::Passive;
+    Require(actors.RegisterDefinition(passive), "passive falling actor definition is accepted");
+    Require(actors.TrackActorSprite(static_cast<std::size_t>(fallingActorIndex)),
+            "airborne actor is registered");
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for actor gravity test");
+    actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *fallingAfterFirstTic = imports.sprites->Get(
+        static_cast<std::size_t>(fallingActorIndex));
+    Require(fallingAfterFirstTic && fallingAfterFirstTic->position.z > 4096.0 &&
+                fallingAfterFirstTic->zVelocity == 176,
+            "actors gain vertical speed and fall on the original 26 Hz actor clock");
+
+    for (int tic = 0; tic < 100; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *landedActor = imports.sprites->Get(
+        static_cast<std::size_t>(fallingActorIndex));
+    Require(landedActor && std::abs(landedActor->position.z - 8192.0) < 1.0 &&
+                landedActor->zVelocity == 0,
+            "falling actors stop at the sector floor and clear their vertical speed");
+
+    player.Shutdown();
     actors.Shutdown();
     engine.Shutdown();
 }
