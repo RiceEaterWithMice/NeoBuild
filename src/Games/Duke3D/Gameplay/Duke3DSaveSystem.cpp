@@ -23,7 +23,7 @@
 
 namespace
 {
-constexpr std::uint32_t SaveVersion = 10;
+constexpr std::uint32_t SaveVersion = 11;
 constexpr std::size_t MaximumSaveSize = 32u * 1024u * 1024u;
 constexpr std::uint32_t MaximumVariableCount = 64;
 constexpr std::uint32_t MaximumActorCount = 4096;
@@ -387,6 +387,7 @@ bool Duke3DSaveSystem::Save(const BuildGameImports &imports,
     writer.U8(playerData.jetpackStartupTic);
     writer.U32(playerData.fallDamageRandomSeed);
     writer.I32(playerData.holoDukeAmount);
+    writer.U8(playerData.holoDukeOn ? 1 : 0);
 
     writer.U32(static_cast<std::uint32_t>(world.sectors.size()));
     for (const BuildSector &sector : world.sectors)
@@ -563,8 +564,14 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
         if (!reader.U8(value) || value > 1) return Fail(error, "weapon ownership data is invalid");
         owned = value != 0;
     }
-    for (std::int32_t &count : playerData.inventory)
-        if (!reader.I32(count)) return Fail(error, "inventory data is incomplete");
+    for (std::size_t index = 0; index < playerData.inventory.size(); ++index)
+    {
+        if (version < 11 &&
+            index == static_cast<std::size_t>(Duke3DInventoryItem::HoloDuke))
+            continue;
+        if (!reader.I32(playerData.inventory[index]))
+            return Fail(error, "inventory data is incomplete");
+    }
     for (bool &keycard : playerData.keycards)
     {
         std::uint8_t value = 0;
@@ -588,6 +595,13 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
         return Fail(error, "fall-damage random state is incomplete");
     if (version >= 10 && !reader.I32(playerData.holoDukeAmount))
         return Fail(error, "HoloDuke inventory state is incomplete");
+    if (version >= 11)
+    {
+        std::uint8_t holoDukeOn = 0;
+        if (!reader.U8(holoDukeOn) || holoDukeOn > 1)
+            return Fail(error, "HoloDuke active state is invalid");
+        playerData.holoDukeOn = holoDukeOn != 0;
+    }
     Duke3DPlayerState playerCheck;
     if (!playerCheck.RestoreSaveData(playerData))
         return Fail(error, "player values are outside the allowed range");
