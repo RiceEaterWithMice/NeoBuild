@@ -565,27 +565,28 @@ std::size_t Duke3DActorSystem::SpawnDebris(std::size_t sourceSprite,
         return 0;
     const BuildSprite *source = imports_->sprites->Get(sourceSprite);
     if (!source) return 0;
+    const BuildSprite sourceState = *source;
 
     const std::int32_t amount = std::clamp(count, 0, 512);
     std::size_t created = 0;
     for (std::int32_t index = amount - 1; index >= 0; --index)
     {
-        const bool blimpScrap = source->texture == blimpTile &&
+        const bool blimpScrap = sourceState.texture == blimpTile &&
             tile == scrapTile && blimpTile >= 0 && scrapTile >= 0;
         const std::int32_t fragmentTile = tile +
             (blimpScrap ? 0 : static_cast<std::int32_t>(random_() % 3u));
 
         BuildSprite fragment;
         fragment.position = {
-            source->position.x + static_cast<double>(random_() & 255u) - 128.0,
-            source->position.y + static_cast<double>(random_() & 255u) - 128.0,
-            source->position.z - 8.0 * 256.0 - static_cast<double>(random_() & 8191u)
+            sourceState.position.x + static_cast<double>(random_() & 255u) - 128.0,
+            sourceState.position.y + static_cast<double>(random_() & 255u) - 128.0,
+            sourceState.position.z - 8.0 * 256.0 - static_cast<double>(random_() & 8191u)
         };
-        fragment.sector = source->sector;
+        fragment.sector = sourceState.sector;
         fragment.texture = static_cast<std::int16_t>(std::clamp(
             fragmentTile, 0, static_cast<std::int32_t>(INT16_MAX)));
-        fragment.shade = source->shade;
-        fragment.palette = source->palette;
+        fragment.shade = sourceState.shade;
+        fragment.palette = sourceState.palette;
         fragment.xRepeat = static_cast<std::uint8_t>(32u + (random_() & 15u));
         fragment.yRepeat = static_cast<std::uint8_t>(32u + (random_() & 15u));
         fragment.angle = static_cast<std::int16_t>(random_() & 2047u);
@@ -614,18 +615,19 @@ std::size_t Duke3DActorSystem::SpawnGuts(std::size_t sourceSprite,
         tile < 0 || count <= 0)
         return 0;
     const BuildSprite *source = imports_->sprites->Get(sourceSprite);
-    if (!source || source->sector < 0) return 0;
+    if (!source || sourceState.sector < 0) return 0;
+    const BuildSprite sourceState = *source;
 
-    const Duke3DActorDefinition *definition = FindDefinition(source->texture);
+    const Duke3DActorDefinition *definition = FindDefinition(sourceState.texture);
     const bool badGuy = definition && definition->badGuy;
-    const std::uint8_t repeat = badGuy && source->xRepeat < 16 ? 8 : 32;
+    const std::uint8_t repeat = badGuy && sourceState.xRepeat < 16 ? 8 : 32;
     const double floorZ = imports_->geometry->GetFloorZ(
-        source->sector, source->position.x, source->position.y);
-    double originZ = std::min(source->position.z - 8.0 * 256.0,
+        sourceState.sector, sourceState.position.x, sourceState.position.y);
+    double originZ = std::min(sourceState.position.z - 8.0 * 256.0,
                               floorZ - 8.0 * 256.0);
-    if (source->texture == commanderTile && commanderTile >= 0)
+    if (sourceState.texture == commanderTile && commanderTile >= 0)
         originZ -= 24.0 * 256.0;
-    const std::uint8_t palette = badGuy && source->palette == 6 ? 6 : 0;
+    const std::uint8_t palette = badGuy && sourceState.palette == 6 ? 6 : 0;
     const std::size_t owner = std::min<std::size_t>(
         playerSprite, static_cast<std::size_t>(INT16_MAX));
 
@@ -635,11 +637,11 @@ std::size_t Duke3DActorSystem::SpawnGuts(std::size_t sourceSprite,
     {
         BuildSprite gib;
         gib.position = {
-            source->position.x + static_cast<double>(random_() & 255u) - 128.0,
-            source->position.y + static_cast<double>(random_() & 255u) - 128.0,
+            sourceState.position.x + static_cast<double>(random_() & 255u) - 128.0,
+            sourceState.position.y + static_cast<double>(random_() & 255u) - 128.0,
             originZ - static_cast<double>(random_() & 8191u)
         };
-        gib.sector = source->sector;
+        gib.sector = sourceState.sector;
         gib.texture = static_cast<std::int16_t>(std::clamp(
             tile, 0, static_cast<std::int32_t>(INT16_MAX)));
         gib.shade = -32;
@@ -669,6 +671,7 @@ std::size_t Duke3DActorSystem::SpawnScatter(std::size_t sourceSprite,
         return 0;
     const BuildSprite *source = imports_->sprites->Get(sourceSprite);
     if (!source) return 0;
+    const BuildSprite sourceState = *source;
 
     std::size_t created = 0;
     const std::int32_t amount = std::clamp(count, 0, 512);
@@ -676,11 +679,11 @@ std::size_t Duke3DActorSystem::SpawnScatter(std::size_t sourceSprite,
     {
         BuildSprite item;
         item.position = {
-            source->position.x,
-            source->position.y,
-            source->position.z - static_cast<double>(random_() % (47u * 256u))
+            sourceState.position.x,
+            sourceState.position.y,
+            sourceState.position.z - static_cast<double>(random_() % (47u * 256u))
         };
-        item.sector = source->sector;
+        item.sector = sourceState.sector;
         item.texture = static_cast<std::int16_t>(std::clamp(
             tile, 0, static_cast<std::int32_t>(INT16_MAX)));
         item.shade = -32;
@@ -702,6 +705,7 @@ std::size_t Duke3DActorSystem::SpawnSpriteGlass(std::size_t sourceSprite,
         return 0;
     const BuildSprite *source = imports_->sprites->Get(sourceSprite);
     if (!source) return 0;
+    const BuildSprite sourceState = *source;
 
     std::size_t created = 0;
     const std::int32_t amount = std::clamp(count, 0, 512);
@@ -709,15 +713,15 @@ std::size_t Duke3DActorSystem::SpawnSpriteGlass(std::size_t sourceSprite,
     {
         BuildSprite fragment;
         fragment.position = {
-            source->position.x,
-            source->position.y,
-            source->position.z - static_cast<double>((random_() & 16u) << 8)
+            sourceState.position.x,
+            sourceState.position.y,
+            sourceState.position.z - static_cast<double>((random_() & 16u) << 8)
         };
-        fragment.sector = source->sector;
+        fragment.sector = sourceState.sector;
         fragment.texture = static_cast<std::int16_t>(std::clamp(
             glassTile + (index % 3), 0, static_cast<std::int32_t>(INT16_MAX)));
         fragment.shade = static_cast<std::int8_t>(random_() & 15u);
-        fragment.palette = source->palette;
+        fragment.palette = sourceState.palette;
         fragment.xRepeat = 36;
         fragment.yRepeat = 36;
         fragment.angle = static_cast<std::int16_t>(random_() & 2047u);
