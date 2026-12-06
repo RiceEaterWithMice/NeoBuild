@@ -18,5 +18,7 @@ public:
                 float paletteFlashAlpha = 0.0f,
                 std::uint8_t paletteFlashRed = 0,
                 std::uint8_t paletteFlashGreen = 0,
-                std::uint8_t paletteFlashBlue = 0) const;
+                std::uint8_t paletteFlashBlue = 0,
+                std::int32_t tipTics = 0,
+                std::int32_t tipTile = -1) const;
 };
