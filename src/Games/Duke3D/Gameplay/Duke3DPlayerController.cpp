@@ -937,13 +937,13 @@ bool Duke3DPlayerController::UpdateHoloDukeSprite(bool advanceTic)
             BuildVerticalRange range;
             const BuildVector3 rangePosition{
                 hologram->position.x, hologram->position.y,
-                hologram->position.z - 4.0 * 256.0
+                hologram->position.z - 1.0 * 256.0
             };
             range = imports_->geometry->GetZRange(
                 rangePosition, hologram->sector, 127.0, PlayerClipMask);
             if (std::isfinite(range.floorZ))
             {
-                const double floorLimit = range.floorZ - 4.0 * 256.0;
+                const double floorLimit = range.floorZ - 1.0 * 256.0;
                 if (hologram->position.z < floorLimit)
                 {
                     const std::int32_t gravity = actors_
