@@ -2114,8 +2114,15 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
             std::uniform_int_distribution<std::uint32_t>(0, 255)(random_);
         return randomValue >= threshold;
     }
-    if (condition == "ifcansee" || condition == "ifcanseetarget")
+    if (condition == "ifcansee")
         return canSee;
+    if (condition == "ifcanseetarget")
+    {
+        BuildVector3 source = sprite->position;
+        source.z -= static_cast<double>(random_() & 41u) * 256.0;
+        return imports_->geometry->CanSee(
+            source, sprite->sector, camera.position, camera.sector);
+    }
     if (condition == "ifcanshoottarget")
         return CanShootTarget(*sprite, spriteIndex);
     if (condition == "ifhitweapon")
@@ -2153,7 +2160,7 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         return (left ^ right) != 0;
     }
     if (condition == "ifwasweapon")
-        return LuaFieldText(state, context, "ai") == LuaArrayText(state, arguments, 0);
+        return spawnedByTile == argument(0);
     if (condition == "if")
         return argument(0) != 0.0;
     if (condition == "ifcount")

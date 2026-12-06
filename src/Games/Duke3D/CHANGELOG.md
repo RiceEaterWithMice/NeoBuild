@@ -25,8 +25,9 @@
 - Add CON integration fixtures for integer expressions, global/per-actor
   variable state, arrays, copy/sequence operations, variable conditions,
   symbolic enemystayput registration, both sides of the ifpinventory less-than
-  comparison, palfrom's raw RGB/opacity values, and its one-tic countdown. These fixtures are added but have not been
-  built or run in this workspace.
+  comparison, palfrom's raw RGB/opacity values and one-tic countdown, and the
+  ifwasweapon owner-tile and distinct ifcanseetarget conditions. These fixtures
+  are added but have not been built or run in this workspace.
 - Implement the Atomic respawnhitag marker scan: status-11 RESPAWN markers
   with the actor's matching respawn tag create a TRANSPORTERSTAR at the original
   vertical offset and set the marker removal flag. The current settings API
@@ -37,6 +38,10 @@
   26 Hz player update rate. ifpinventory compares represented inventory values
   with the original strict less-than threshold. Pixel-level palette rounding
   still needs reference comparison.
+- Keep ifcansee and ifcanseetarget separate: the latter traces from the actor
+  using the original randomized vertical offset, while ifwasweapon checks the
+  original owner sprite tile. ifcansee still lacks the original HoloDuke-target
+  preference.
 - Remaining Atomic 1.5 CON work includes HoloDuke, complete
   debris/guts/reward/toss-weapon behavior, full original movement/AI/fall
   physics, remaining player/world commands and conditions, and edition-matched
