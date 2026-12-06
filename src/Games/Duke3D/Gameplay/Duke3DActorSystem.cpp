@@ -1050,16 +1050,19 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
                 } else
                 {
                     sprite->position.z = floorLimit;
-                    if (sprite->yVelocity > 0 && imports_->sprites)
+                    const BuildSprite droppedSource = *sprite;
+                    const bool dropsWeapon = droppedSource.yVelocity > 0;
+                    hideEffect(effect, *sprite);
+                    if (dropsWeapon && imports_->sprites)
                     {
                         BuildSprite dropped;
-                        dropped.position = sprite->position;
-                        dropped.sector = sprite->sector;
+                        dropped.position = droppedSource.position;
+                        dropped.sector = droppedSource.sector;
                         dropped.status = 1;
-                        dropped.texture = sprite->yVelocity;
+                        dropped.texture = droppedSource.yVelocity;
                         dropped.xRepeat = 16;
                         dropped.yRepeat = 16;
-                        dropped.angle = sprite->angle;
+                        dropped.angle = droppedSource.angle;
                         const std::int32_t droppedIndex = imports_->sprites->Create(dropped);
                         if (droppedIndex >= 0)
                         {
@@ -1068,7 +1071,6 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
                                 created->hitag = created->lotag = 0;
                         }
                     }
-                    hideEffect(effect, *sprite);
                 }
                 break;
             }
