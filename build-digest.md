@@ -1,6 +1,6 @@
 # Build digest
 
-commit: 7abb6c67967a
+commit: 00ebd496630f
 
 - windows-arm32-debug: success
 - windows-arm32-release: success
@@ -16,7 +16,7 @@ commit: 7abb6c67967a
 status: success
 
 errors: 0
-warnings: 44 in 2 kinds
+warnings: 45 in 2 kinds
 
 ### errors
 
@@ -26,11 +26,12 @@ warnings: 44 in 2 kinds
 
 ### warning kinds
 
-- [40x] C4530
+- [41x] C4530
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\__msvc_ostream.hpp(551): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\vector(1224): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
-  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildConsole.cpp(407): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
+  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildConsole.cpp(519): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\__msvc_ostream.hpp(781): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
+  - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\ppltasks.h(1580): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Gameplay\Duke3DDataFile.h(30): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\istream(936): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Gameplay/Duke3DDataFile.h(30): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
@@ -46,7 +47,7 @@ warnings: 44 in 2 kinds
 status: success
 
 errors: 0
-warnings: 44 in 2 kinds
+warnings: 45 in 2 kinds
 
 ### errors
 
@@ -56,13 +57,14 @@ warnings: 44 in 2 kinds
 
 ### warning kinds
 
-- [40x] C4530
+- [41x] C4530
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\vector(1224): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\__msvc_ostream.hpp(551): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
-  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildConsole.cpp(407): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
+  - D:\a\NeoBuild\NeoBuild\src\Engine\Systems\BuildConsole.cpp(519): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
+  - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\ppltasks.h(1580): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\__msvc_ostream.hpp(781): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
-  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Gameplay\Duke3DDataFile.h(30): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\istream(936): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
+  - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Gameplay\Duke3DDataFile.h(30): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\__msvc_ostream.hpp(824): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Gameplay/Duke3DDataFile.h(30): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
 - [4x] C4244
@@ -158,8 +160,8 @@ warnings: 542 in 82 kinds
 - [3x] No preset found on channel 0 [bank=0 prog=30]
   - 6: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=30]
 - [2x] C4456
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(827): warning C4456: declaration of 'drawableWidth' hides previous local declaration
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(828): warning C4456: declaration of 'drawableHeight' hides previous local declaration
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(825): warning C4456: declaration of 'drawableWidth' hides previous local declaration
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(826): warning C4456: declaration of 'drawableHeight' hides previous local declaration
 - [2x] C4244
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
@@ -345,8 +347,8 @@ warnings: 542 in 82 kinds
 - [3x] No preset found on channel 0 [bank=0 prog=30]
   - 6: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=30]
 - [2x] C4456
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(827): warning C4456: declaration of 'drawableWidth' hides previous local declaration
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(828): warning C4456: declaration of 'drawableHeight' hides previous local declaration
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(825): warning C4456: declaration of 'drawableWidth' hides previous local declaration
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(826): warning C4456: declaration of 'drawableHeight' hides previous local declaration
 - [2x] C4244
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
@@ -532,8 +534,8 @@ warnings: 542 in 82 kinds
 - [3x] No preset found on channel 0 [bank=0 prog=30]
   - 6: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=30]
 - [2x] C4456
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(827): warning C4456: declaration of 'drawableWidth' hides previous local declaration
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(828): warning C4456: declaration of 'drawableHeight' hides previous local declaration
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(825): warning C4456: declaration of 'drawableWidth' hides previous local declaration
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(826): warning C4456: declaration of 'drawableHeight' hides previous local declaration
 - [2x] C4244
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
@@ -719,8 +721,8 @@ warnings: 542 in 82 kinds
 - [3x] No preset found on channel 0 [bank=0 prog=30]
   - 6: fluidsynth: warning: No preset found on channel 0 [bank=0 prog=30]
 - [2x] C4456
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(827): warning C4456: declaration of 'drawableWidth' hides previous local declaration
-  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(828): warning C4456: declaration of 'drawableHeight' hides previous local declaration
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(825): warning C4456: declaration of 'drawableWidth' hides previous local declaration
+  - D:\a\NeoBuild\NeoBuild\src\Editor\EditorMain.cpp(826): warning C4456: declaration of 'drawableHeight' hides previous local declaration
 - [2x] C4244
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'uint8_t', possible loss of data
   - D:\a\NeoBuild\NeoBuild\src\Games\Duke3D\Tests\Duke3DModuleSmokeTests.cpp(78): warning C4244: 'initializing': conversion from 'const _Elem' to 'const uint8_t', possible loss of data
