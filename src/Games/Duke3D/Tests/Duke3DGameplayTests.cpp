@@ -217,6 +217,44 @@ static void TestPlayerActionTimers()
     Require(!player.IsQuickKickActive(),
             "quick kick finishes after its fourteen-tic animation");
 
+    BuildSprite stompingActor;
+    stompingActor.position = { 256.0, 0.0, 8192.0 };
+    stompingActor.sector = 0;
+    stompingActor.status = 1;
+    stompingActor.texture = 90;
+    stompingActor.xRepeat = 32;
+    stompingActor.yRepeat = 32;
+    const std::int32_t stompingActorIndex = imports.sprites->Create(stompingActor);
+    Require(stompingActorIndex >= 0, "pstomp target actor sprite is created");
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for pstomp action test");
+    Duke3DActorDefinition stompingDefinition;
+    stompingDefinition.tile = 90;
+    stompingDefinition.health = 40;
+    stompingDefinition.badGuy = true;
+    stompingDefinition.attackType = Duke3DActorAttackType::Passive;
+    Require(actors.RegisterDefinition(stompingDefinition) &&
+                actors.TrackActorSprite(static_cast<std::size_t>(stompingActorIndex)),
+            "pstomp target enters the actor system");
+
+    Require(player.TryStartPstomp(static_cast<std::size_t>(stompingActorIndex)) &&
+                player.IsPstomping(),
+            "pstomp starts only for a visible target while the player is standing");
+    for (int tic = 0; tic < 14; ++tic)
+        player.FixedUpdate(1.0 / 26.0);
+    Require(player.IsPstomping() && player.ConsumePstompTarget() < 0,
+            "pstomp holds the target through the fifteen-tic knee animation");
+    player.FixedUpdate(1.0 / 26.0);
+    const std::int32_t stompTarget = player.ConsumePstompTarget();
+    Require(stompTarget == stompingActorIndex && !player.IsPstomping(),
+            "pstomp releases the original actor target after its knee animation");
+    Require(actors.ApplyPstompHit(static_cast<std::size_t>(stompTarget),
+                static_cast<std::size_t>(player.GetPlayerSpriteIndex()), -1, -1) &&
+                !actors.IsActor(static_cast<std::size_t>(stompTarget)) &&
+                actors.GetKillCount() == 1,
+            "a close pstomp target is removed and counted as one bad-guy kill");
+
+    actors.Shutdown();
     player.Shutdown();
     engine.Shutdown();
 }
