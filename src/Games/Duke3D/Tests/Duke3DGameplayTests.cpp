@@ -134,6 +134,13 @@ static void TestPlayerState()
     Require(player.GetCurrentWeapon() == Duke3DWeapon::Shotgun, "selected weapon is stored");
     Require(!player.SelectWeapon(Duke3DWeapon::RPG), "locked weapon cannot be selected");
 
+    player.SetHoloDukeAmount(2400);
+    Duke3DPlayerState restoredHoloDuke;
+    Require(restoredHoloDuke.RestoreSaveData(player.CaptureSaveData()) &&
+                restoredHoloDuke.GetHoloDukeAmount() == 2400,
+            "the raw Atomic HoloDuke timer is retained in player save data");
+    player.SetHoloDukeAmount(0);
+
     player.Damage(30);
     player.AddInventory(Duke3DInventoryItem::Medkit, 2);
     Require(player.UseInventoryItem(Duke3DInventoryItem::Medkit),
@@ -1728,6 +1735,17 @@ static void TestPlutoRuntime()
                         "    else\n"
                         "        strength 4\n"
                         "ends\n"
+                        "state TEST_HOLODUKE\n"
+                        "    addinventory 3 52\n"
+                        "    ifpinventory 3 52\n"
+                        "        strength 7\n"
+                        "    else\n"
+                        "        strength 17\n"
+                        "    ifpinventory 3 53\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
                         "state TEST_FALL\n"
                         "    ifvare TEST_START_FALL 1\n"
                         "        ifvare TEST_FALL_DONE 0\n"
@@ -1870,6 +1888,9 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "useractor rotfixed 112 50\n"
                         "    state TEST_VARIABLES\n"
+                        "enda\n"
+                        "actor 113 50\n"
+                        "    state TEST_HOLODUKE\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -1997,11 +2018,14 @@ static void TestPlutoRuntime()
         106, { 1600.0, 1600.0, shooterZ }, 0, 16);
     const std::int32_t rotfixedActorIndex = createShootTestActor(
         112, { 3000.0, 3000.0, shooterZ }, 0, 16);
+    const std::int32_t holoInventoryActorIndex = createShootTestActor(
+        113, { 3400.0, 3000.0, shooterZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
                 playerDistanceGreaterIndex >= 0 && variableActorIndex >= 0 &&
-                stayPutActorIndex >= 0 && rotfixedActorIndex >= 0 && ownerTileActorIndex >= 0 &&
+                stayPutActorIndex >= 0 && rotfixedActorIndex >= 0 && holoInventoryActorIndex >= 0 &&
+                ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
             "test sprites for Atomic target hitscan are created");
@@ -2128,6 +2152,8 @@ static void TestPlutoRuntime()
     Require(actors.IsActor(static_cast<std::size_t>(rotfixedActorIndex)) &&
                 !actors.IsBadGuy(static_cast<std::size_t>(rotfixedActorIndex)),
             "rotfixed useractors keep the original non-enemy actor classification");
+    Require(actors.IsActor(static_cast<std::size_t>(holoInventoryActorIndex)),
+            "HoloDuke inventory condition actor is registered");
 
     player.Damage(10, Duke3DDamageType::Generic);
     runtime.SetMonstersOff(true);
@@ -2169,6 +2195,9 @@ static void TestPlutoRuntime()
     Require(actors.GetHealth(static_cast<std::size_t>(variableActorIndex)) == 18 &&
                 actors.GetHealth(static_cast<std::size_t>(stayPutActorIndex)) == 18,
             "gamevars, per-actor variables, array commands and variable conditions execute");
+    Require(actors.GetHealth(static_cast<std::size_t>(holoInventoryActorIndex)) == 29 &&
+                player.GetState().GetHoloDukeAmount() == 52,
+            "addinventory and ifpinventory use the exact HoloDuke timer value and strict less-than threshold");
     Require(player.GetState().GetSteroidsRemaining() == 2.0,
             "addinventory stores steroids as the original timer duration for ifpinventory");
     Require(std::abs(player.GetPaletteFlashAlpha() - (154.0f / 256.0f)) < 0.001f &&
