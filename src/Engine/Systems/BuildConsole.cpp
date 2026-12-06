@@ -178,9 +178,8 @@ public:
         }
         CloseDescriptor(pipeEnds[1]);
         read_ = pipeEnds[0];
-        // stdout becomes a pipe and would turn fully buffered, which delays
-        // lines in the console; keep it line buffered.
-        if (stream_ == stdout) std::setvbuf(stdout, nullptr, _IOLBF, 0);
+        // Keep the stream's existing buffering mode. setvbuf() is not safe
+        // here because the process may already have written to stdout.
         thread_ = std::thread([this] { Pump(); });
         return true;
     }
