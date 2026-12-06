@@ -555,7 +555,8 @@ std::size_t Duke3DActorSystem::SpawnDebris(std::size_t sourceSprite,
                                            std::int32_t tile,
                                            std::int32_t count,
                                            std::int32_t blimpTile,
-                                           std::int32_t scrapTile)
+                                           std::int32_t scrapTile,
+                                           const std::array<std::int32_t, 14> &weaponTiles)
 {
     if (!imports_ || !imports_->sprites || tile < 0 || count <= 0)
         return 0;
@@ -590,7 +591,10 @@ std::size_t Duke3DActorSystem::SpawnDebris(std::size_t sourceSprite,
             -static_cast<std::int32_t>(random_() & 2047u));
         fragment.owner = static_cast<std::int16_t>(std::min<std::size_t>(
             sourceSprite, static_cast<std::size_t>(INT16_MAX)));
-        fragment.yVelocity = blimpScrap ? static_cast<std::int16_t>(index % 14) : -1;
+        const std::int32_t debrisTile = blimpScrap
+            ? weaponTiles[static_cast<std::size_t>(index) % weaponTiles.size()] : -1;
+        fragment.yVelocity = static_cast<std::int16_t>(std::clamp(
+            debrisTile, -1, static_cast<std::int32_t>(INT16_MAX)));
         if (AddTransientEffect(fragment) >= 0) ++created;
     }
     return created;
