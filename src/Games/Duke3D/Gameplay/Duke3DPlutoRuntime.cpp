@@ -1454,28 +1454,44 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
         const std::int32_t playerSpriteIndex = player_->GetPlayerSpriteIndex();
         const BuildSprite *playerSprite = playerSpriteIndex >= 0
             ? imports_->sprites->Get(static_cast<std::size_t>(playerSpriteIndex)) : nullptr;
-        if (!playerSprite) return 0;
-        const auto createDroppedWeapon = [this, playerSprite, playerSpriteIndex](std::int32_t tile)
+        if (!playerSprite || playerSprite->sector < 0) return 0;
+
+        if ((random_() & 1u) != 0)
         {
-            if (tile < 0) return;
+            const std::int32_t tile = getTile(
+                WeaponTiles[static_cast<std::size_t>(weapon)]);
+            if (tile < 0) return 0;
+
             BuildSprite dropped;
             dropped.position = playerSprite->position;
+            dropped.position.z -= 32.0 * 256.0;
             dropped.sector = playerSprite->sector;
             dropped.status = 1;
             dropped.texture = static_cast<std::int16_t>(tile);
-            dropped.angle = static_cast<std::int16_t>((playerSprite->angle +
-                std::uniform_int_distribution<int>(-128, 128)(random_)) & 2047);
-            dropped.xRepeat = 16;
-            dropped.yRepeat = 16;
-            dropped.clipDistance = 16;
-            dropped.flags = 1u;
+            dropped.shade = -17;
+            dropped.xRepeat = 32;
+            dropped.yRepeat = 32;
+            dropped.zVelocity = -1024;
+            dropped.flags = static_cast<std::uint16_t>(random_() & 4u);
             dropped.owner = static_cast<std::int16_t>(playerSpriteIndex);
             imports_->sprites->Create(dropped);
-        };
-        if ((random_() & 1u) != 0)
-            createDroppedWeapon(getTile(WeaponTiles[static_cast<std::size_t>(weapon)]));
-        else if (weapon == 4 || weapon == 5)
-            createDroppedWeapon(getTile("EXPLOSION2"));
+        } else if (weapon == 4 || weapon == 5)
+        {
+            const std::int32_t explosionTile = getTile("EXPLOSION2");
+            if (explosionTile < 0) return 0;
+
+            BuildSprite explosion;
+            explosion.position = playerSprite->position;
+            explosion.sector = playerSprite->sector;
+            explosion.status = 5;
+            explosion.texture = static_cast<std::int16_t>(explosionTile);
+            explosion.shade = -127;
+            explosion.xRepeat = 48;
+            explosion.yRepeat = 48;
+            explosion.flags = static_cast<std::uint16_t>(128u | (random_() & 4u));
+            explosion.owner = static_cast<std::int16_t>(playerSpriteIndex);
+            imports_->sprites->Create(explosion);
+        }
         return 0;
     }
     if (command == "set" || command == "add" || command == "sub" ||
