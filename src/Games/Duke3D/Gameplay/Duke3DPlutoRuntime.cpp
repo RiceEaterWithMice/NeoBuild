@@ -1462,12 +1462,7 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         }
     }
     if (condition == "ifgotweaponce")
-    {
-        if (!player_) return false;
-        const std::int32_t index = static_cast<std::int32_t>(argument(0));
-        return index >= 0 && index < static_cast<std::int32_t>(Duke3DWeapon::Count) &&
-            player_->GetState().OwnsWeapon(static_cast<Duke3DWeapon>(index));
-    }
+        return false; // The original only uses this in cooperative multiplayer, which is not supported yet.
     if (condition == "ifangdiffl")
     {
         std::int32_t difference = (camera.angle - sprite->angle) & 2047;
