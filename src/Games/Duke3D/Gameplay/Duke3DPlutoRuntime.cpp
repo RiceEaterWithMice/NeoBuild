@@ -1487,6 +1487,7 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
             BuildSprite explosion;
             explosion.position = playerSprite->position;
             explosion.sector = playerSprite->sector;
+            explosion.angle = playerSprite->angle;
             explosion.status = 5;
             explosion.texture = static_cast<std::int16_t>(explosionTile);
             explosion.shade = -127;
