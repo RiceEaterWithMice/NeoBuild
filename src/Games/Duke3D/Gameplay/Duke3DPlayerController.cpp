@@ -400,6 +400,7 @@ void Duke3DPlayerController::UpdateActionTimers(double deltaSeconds) noexcept
             if (endGameTicsRemaining_ == 0)
                 endGameRequested_ = true;
         }
+        state_.AdvanceHoloDukeTic();
     }
     quickKickRemaining_ = static_cast<double>(quickKickTicsRemaining_) / 26.0;
 }
@@ -440,6 +441,7 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
     state_.UpdateTimedEffects(step, false);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
     UpdateActionTimers(step);
+    UpdateHoloDukeSprite();
     UpdateLook(step);
 
     movementTicAccumulator_ += step;
@@ -549,6 +551,7 @@ void Duke3DPlayerController::ApplyDmoInput(const BuildDmoInput &input,
     state_.UpdateTimedEffects(step);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
     UpdateActionTimers(step);
+    UpdateHoloDukeSprite();
     UpdateVerticalMovement(step);
     UpdatePlayerSprite();
     imports_->view->SetCamera(camera);
@@ -595,6 +598,7 @@ void Duke3DPlayerController::ApplyLegacyDmoTic(const BuildDmoInput &input)
     state_.UpdateTimedEffects(PlayerPhysicsTicSeconds);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - PlayerPhysicsTicSeconds);
     UpdateActionTimers(PlayerPhysicsTicSeconds);
+    UpdateHoloDukeSprite();
     UpdateVerticalMovement(PlayerPhysicsTicSeconds);
     if (state_.GetHealth() > 0 && !IsHorizontalMovementSuppressed())
         ApplyHorizontalThrust(input.forward, input.sideways);
@@ -794,6 +798,20 @@ bool Duke3DPlayerController::TeleportTo(const BuildVector3 &position,
     UpdatePlayerSprite();
     imports_->view->SetCamera(camera);
     return true;
+}
+
+const BuildSprite *Duke3DPlayerController::GetHoloDukeSprite() const noexcept
+{
+    if (!imports_ || !imports_->sprites || !state_.IsHoloDukeOn() ||
+        holoDukeSprite_ < 0)
+        return nullptr;
+    return imports_->sprites->Get(static_cast<std::size_t>(holoDukeSprite_));
+}
+
+void Duke3DPlayerController::DestroyHoloDuke() noexcept
+{
+    state_.SetHoloDukeOn(false);
+    RemoveHoloDukeSprite();
 }
 
 void Duke3DPlayerController::SetHoloDukeTile(std::int32_t tile) noexcept
