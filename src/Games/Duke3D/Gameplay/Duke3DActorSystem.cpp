@@ -770,7 +770,7 @@ bool Duke3DActorSystem::ApplyPstompHit(std::size_t targetSprite,
         bloodPool.yRepeat = 32;
         bloodPool.owner = static_cast<std::int16_t>(std::min<std::size_t>(
             targetSprite, static_cast<std::size_t>(INT16_MAX)));
-        imports_->sprites->Create(bloodPool);
+        AddTransientEffect(bloodPool, TransientEffectKind::BloodPool);
     }
 
     const Duke3DActorDefinition *definition = FindDefinition(targetCopy.texture);
