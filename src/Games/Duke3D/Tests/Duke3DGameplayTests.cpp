@@ -2166,6 +2166,13 @@ static void TestPlutoRuntime()
                         "    else\n"
                         "        nullop\n"
                         "ends\n"
+                        "state TEST_BREAKABLE\n"
+                        "    ifhitweapon\n"
+                        "    {\n"
+                        "        debris TEST_DEBRIS 2\n"
+                        "        killit\n"
+                        "    }\n"
+                        "ends\n"
                         "state TEST_IFP_CROUCH\n"
                         "    ifp 8\n"
                         "        strength 29\n"
@@ -2443,6 +2450,9 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 134 50\n"
                         "    state TEST_MISSING_QUOTE\n"
+                        "enda\n"
+                        "actor 135 50\n"
+                        "    state TEST_BREAKABLE\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2644,6 +2654,8 @@ static void TestPlutoRuntime()
         133, { 4000.0, -3000.0, shooterZ }, 0, 16);
     const std::int32_t missingQuoteActorIndex = createShootTestActor(
         134, { 4200.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t breakableActorIndex = createShootTestActor(
+        135, { 4000.0, 3600.0, shooterZ }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
@@ -2658,7 +2670,8 @@ static void TestPlutoRuntime()
                 soundOnceFirstActorIndex >= 0 && soundOnceSecondActorIndex >= 0 &&
                 soundSourceActorIndex >= 0 && soundStopActorIndex >= 0 &&
                 globalSoundActorIndex >= 0 && quoteActorIndex >= 0 &&
-                missingQuoteActorIndex >= 0 && ownerTileActorIndex >= 0 &&
+                missingQuoteActorIndex >= 0 && breakableActorIndex >= 0 &&
+                ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
             "test sprites for Atomic target hitscan are created");
@@ -2842,6 +2855,29 @@ static void TestPlutoRuntime()
     Require(actors.IsActor(static_cast<std::size_t>(quoteActorIndex)) &&
                 actors.IsActor(static_cast<std::size_t>(missingQuoteActorIndex)),
             "quote command fixture actors are registered");
+    Require(actors.IsActor(static_cast<std::size_t>(breakableActorIndex)),
+            "CON breakable prop actor is registered with its weapon-hit script");
+
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.ApplyDamage(static_cast<std::size_t>(breakableActorIndex), 40),
+            "weapon damage reaches the script-controlled breakable prop");
+    Require(actors.IsActor(static_cast<std::size_t>(breakableActorIndex)) &&
+                actors.GetHealth(static_cast<std::size_t>(breakableActorIndex)) == 0,
+            "a lethal hit leaves the prop available for its Atomic ifhitweapon script");
+    const std::size_t breakableEffectStart = world.sprites.size();
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(!actors.IsActor(static_cast<std::size_t>(breakableActorIndex)),
+            "the breakable prop runs its CON killit command after the weapon hit");
+    const std::size_t breakableDebrisCount = static_cast<std::size_t>(std::count_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(breakableEffectStart),
+        world.sprites.end(),
+        [breakableActorIndex](const BuildSprite &candidate)
+        {
+            return candidate.status == 5 && candidate.owner == breakableActorIndex &&
+                candidate.texture >= 310 && candidate.texture <= 312;
+        }));
+    Require(breakableDebrisCount == 2,
+            "Atomic ifhitweapon creates the requested debris before removing the prop");
 
     const auto setSoundMode = [&runtime](std::int32_t mode)
     {
