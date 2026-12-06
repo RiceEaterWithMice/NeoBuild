@@ -1147,6 +1147,40 @@ void Duke3DPlutoRuntime::UpdateScriptMovement(lua_State *state, int context,
             break;
         }
     }
+
+    const std::int32_t moveTic = static_cast<std::int32_t>(
+        LuaFieldNumber(state, data, "move_tic")) + 1;
+    SetLuaNumber(state, data, "move_tic", moveTic);
+    if ((flags & (128u | 1024u)) != 0 && (moveTic & 31) == 0)
+    {
+        if ((moveTic & 63) > 2)
+        {
+            angle = (angle + 1024) & 2047;
+        } else
+        {
+            constexpr double FullTurn = 6.28318530717958647692;
+            const auto distanceAlong = [this, sprite](std::int32_t direction)
+            {
+                const double radians = static_cast<double>(direction & 2047) *
+                    FullTurn / 2048.0;
+                const BuildMoveResult result = imports_->geometry->ClipMove(
+                    sprite->position, sprite->sector,
+                    { std::cos(radians) * 16384.0, std::sin(radians) * 16384.0 },
+                    std::max(8.0, static_cast<double>(sprite->clipDistance) * 2.0),
+                    4.0 * 256.0, 4.0 * 256.0, 0x00010001u);
+                return std::abs(result.position.x - sprite->position.x) +
+                    std::abs(result.position.y - sprite->position.y);
+            };
+
+            const std::int32_t opposite = (angle + 1024) & 2047;
+            if (distanceAlong(opposite) > distanceAlong(angle))
+                angle = opposite;
+        }
+
+        if ((flags & 1024u) != 0 && player_)
+            sprite->owner = static_cast<std::int16_t>(
+                std::clamp(player_->GetPlayerSpriteIndex(), -1, 32767));
+    }
     sprite->angle = static_cast<std::int16_t>(angle);
 
     if ((flags & 257u) == 257u && sprite->zVelocity >= 0)

@@ -2177,6 +2177,12 @@ static void TestPlutoRuntime()
                         "state TEST_DODGE_MOVE\n"
                         "    move TEST_MOVE 4096\n"
                         "ends\n"
+                        "state TEST_FURTHEST_DIR\n"
+                        "    move TEST_MOVE 1024\n"
+                        "ends\n"
+                        "state TEST_FLEE_ENEMY\n"
+                        "    move TEST_MOVE 128\n"
+                        "ends\n"
                         "state TEST_IFP_CROUCH\n"
                         "    ifp 8\n"
                         "        strength 29\n"
@@ -2467,6 +2473,12 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 137 50\n"
                         "    state TEST_DODGE_MOVE\n"
+                        "enda\n"
+                        "actor 138 50\n"
+                        "    state TEST_FURTHEST_DIR\n"
+                        "enda\n"
+                        "actor 139 50\n"
+                        "    state TEST_FLEE_ENEMY\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2674,6 +2686,10 @@ static void TestPlutoRuntime()
         136, { 3800.0, 3600.0, shooterZ }, 0, 16);
     const std::int32_t dodgeMoveActorIndex = createShootTestActor(
         137, { 1000.0, 2500.0, shooterZ }, 0, 16);
+    const std::int32_t furthestDirectionActorIndex = createShootTestActor(
+        138, { 3500.0, 0.0, 4096.0 }, 0, 16);
+    const std::int32_t fleeEnemyActorIndex = createShootTestActor(
+        139, { 3500.0, -1600.0, 4096.0 }, 0, 16);
     Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
                 largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
                 edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
@@ -2690,6 +2706,7 @@ static void TestPlutoRuntime()
                 globalSoundActorIndex >= 0 && quoteActorIndex >= 0 &&
                 missingQuoteActorIndex >= 0 && breakableActorIndex >= 0 &&
                 addWeaponActorIndex >= 0 && dodgeMoveActorIndex >= 0 &&
+                furthestDirectionActorIndex >= 0 && fleeEnemyActorIndex >= 0 &&
                 ownerTileActorIndex >= 0 &&
                 seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
                 movementBlockerIndex >= 0,
@@ -2880,12 +2897,29 @@ static void TestPlutoRuntime()
             "CON addweapon fixture actor is registered");
     Require(actors.IsActor(static_cast<std::size_t>(dodgeMoveActorIndex)),
             "CON dodgebullet actor is registered");
+    Require(actors.IsActor(static_cast<std::size_t>(furthestDirectionActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(fleeEnemyActorIndex)),
+            "CON furthestdir and fleeenemy actors are registered");
 
     runtime.FixedUpdate(1.0 / 26.0);
     const BuildSprite *dodgingActor = imports.sprites->Get(
         static_cast<std::size_t>(dodgeMoveActorIndex));
     Require(dodgingActor && (dodgingActor->angle == 512 || dodgingActor->angle == 1536),
             "Atomic dodgebullet turns away from a weapon travelling toward the actor");
+    for (int tic = 0; tic < 63; ++tic)
+        runtime.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *furthestDirectionActor = imports.sprites->Get(
+        static_cast<std::size_t>(furthestDirectionActorIndex));
+    const BuildSprite *fleeEnemyActor = imports.sprites->Get(
+        static_cast<std::size_t>(fleeEnemyActorIndex));
+    Require(furthestDirectionActor && fleeEnemyActor &&
+                furthestDirectionActor->angle == 1024 && fleeEnemyActor->angle == 1024 &&
+                furthestDirectionActor->position.x < 3500.0 &&
+                fleeEnemyActor->position.x < 3500.0,
+            "Atomic furthestdir and fleeenemy choose the longer of the two opposite paths");
+    Require(furthestDirectionActor->owner == player.GetPlayerSpriteIndex() &&
+                fleeEnemyActor->owner == -1,
+            "furthestdir records the player as owner while fleeenemy leaves ownership unchanged");
     Require(actors.ApplyDamage(static_cast<std::size_t>(breakableActorIndex), 40),
             "weapon damage reaches the script-controlled breakable prop");
     Require(actors.IsActor(static_cast<std::size_t>(breakableActorIndex)) &&
