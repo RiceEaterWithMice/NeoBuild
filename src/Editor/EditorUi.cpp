@@ -1725,38 +1725,61 @@ void EditorUi::DrawSettings()
     ImGui::SetNextWindowSize(ImVec2(460.0f, 430.0f), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Editor Settings", &showSettings_, ImGuiWindowFlags_NoDocking))
     {
-        if (ImGui::CollapsingHeader("Viewport", ImGuiTreeNodeFlags_DefaultOpen))
+        if (ImGui::CollapsingHeader(ICON_FA_EYE " Camera and Viewport", ImGuiTreeNodeFlags_DefaultOpen))
         {
-            if (ImGui::DragScalar("Camera near clip", ImGuiDataType_Double,
+            float halfWidth = ImGui::CalcItemWidth() * 0.5f;
+            ImGui::PushItemWidth(halfWidth);
+
+            if (ImGui::DragScalar("Near clip", ImGuiDataType_Double,
                 &editorCamera3D_.nearClipPlane, 0.01f, nullptr, nullptr, "%.3f"))
                 cameraClipSettingsLoaded_ = true;
             editorCamera3D_.nearClipPlane = std::clamp(
                 editorCamera3D_.nearClipPlane, 0.001, 1000.0);
-            if (ImGui::DragScalar("Camera far clip", ImGuiDataType_Double,
+
+            ImGui::SameLine();
+
+            if (ImGui::DragScalar("Far clip", ImGuiDataType_Double,
                 &editorCamera3D_.farClipPlane, 16.0f, nullptr, nullptr, "%.1f"))
                 cameraClipSettingsLoaded_ = true;
             editorCamera3D_.farClipPlane = std::clamp(editorCamera3D_.farClipPlane,
                 editorCamera3D_.nearClipPlane + 1.0, 10000000.0);
-            ImGui::DragScalar("Camera move speed", ImGuiDataType_Double,
-                &cameraMoveSpeed_, 32.0f, nullptr, nullptr, "%.0f");
+
+            if (ImGui::DragScalar("Move speed", ImGuiDataType_Double,
+                &cameraMoveSpeed_, 32.0f, nullptr, nullptr, "%.0f"))
+                {}
             cameraMoveSpeed_ = std::clamp(cameraMoveSpeed_, 1.0, 1000000.0);
-            ImGui::DragScalar("Camera zoom speed", ImGuiDataType_Double,
-                &cameraZoomSpeed_, 0.05f, nullptr, nullptr, "%.2f");
+
+            ImGui::SameLine();
+
+            if (ImGui::DragScalar("Zoom speed", ImGuiDataType_Double,
+                &cameraZoomSpeed_, 0.05f, nullptr, nullptr, "%.2f"))
+                {}
             cameraZoomSpeed_ = std::clamp(cameraZoomSpeed_, 0.1, 10.0);
+
+            ImGui::PopItemWidth();
         }
 
-        if (ImGui::CollapsingHeader("Autosave", ImGuiTreeNodeFlags_DefaultOpen))
+        if (ImGui::CollapsingHeader(ICON_FA_FLOPPY_DISK " Autosave", ImGuiTreeNodeFlags_DefaultOpen))
         {
             ImGui::Checkbox("Enable autosaving", &autosaveEnabled_);
             ImGui::SameLine();
-            if (ImGui::Button(ICON_FA_FOLDER_OPEN " Use project Autosaves folder"))
+            if (ImGui::Button(ICON_FA_FOLDER_OPEN " Use game folder"))
                 autosaveFolder_ = "Autosaves";
-            ImGui::SliderInt("Autosave interval (minutes)", &autosaveIntervalMinutes_, 1, 60);
+            ImGui::SameLine();
+            ImGui::TextWrapped("Relative folders are resolved from the game folder.");
+
+            float halfWidth = ImGui::CalcItemWidth() * 0.5f;
+            ImGui::PushItemWidth(halfWidth);
+
+            ImGui::SliderInt("Save interval (in minutes)", &autosaveIntervalMinutes_, 1, 60);
+            ImGui::SameLine();
+
             char folder[1024]{};
             std::snprintf(folder, sizeof(folder), "%s", autosaveFolder_.c_str());
-            if (ImGui::InputText("Autosave folder", folder, sizeof(folder)))
+            if (ImGui::InputText("Folder", folder, sizeof(folder)))
                 autosaveFolder_ = folder;
-            ImGui::TextWrapped("Relative folders are resolved from the selected game project folder. Autosaves are written every five minutes while the map has unsaved changes.");
+
+            ImGui::PopItemWidth();
         }
     }
     ImGui::End();
