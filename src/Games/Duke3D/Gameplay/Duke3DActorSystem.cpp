@@ -797,9 +797,12 @@ bool Duke3DActorSystem::ApplyPstompHit(std::size_t targetSprite,
             actor->health = 0;
             actor->alive = false;
             actor->state = Duke3DActorState::Dead;
+            actor->stateTimer = 0.0;
             actor->effect = Duke3DActorEffect::None;
             actor->effectRemaining = 0.0;
             if (definition && definition->badGuy) ++killCount_;
+            if (BuildSprite *sprite = imports_->sprites->Get(targetSprite))
+                sprite->extra = 0;
             RemoveActorFromWorld(*actor);
         }
     } else
@@ -808,6 +811,7 @@ bool Duke3DActorSystem::ApplyPstompHit(std::size_t targetSprite,
         {
             sprite->texture = -1;
             sprite->flags = static_cast<std::uint16_t>(sprite->flags | HiddenSpriteFlag);
+            sprite->extra = 0;
         }
         if (definition && definition->badGuy) ++killCount_;
     }
