@@ -1392,8 +1392,12 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     }
     if (command == "pstomp")
     {
-        if (weapons_) weapons_->QuickKick();
-        else if (player_ && !player_->IsQuickKickActive()) player_->StartQuickKick();
+        if (player_) player_->StartQuickKick();
+        return 0;
+    }
+    if (command == "tip")
+    {
+        if (player_) player_->SetTipTimer(26);
         return 0;
     }
     if (command == "mikesnd")
