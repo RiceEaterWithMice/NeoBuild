@@ -1747,7 +1747,7 @@ static void TestConsole(BuildEngine &engine)
     assert(entries[1].severity == BuildConsoleSeverity::Error);
     assert(entries[2].severity == BuildConsoleSeverity::Info);
 
-    // Captured stdout and stderr end up in the log and are still forwarded.
+    // Captured C and C++ stdout/stderr end up in the log and are still forwarded.
     console->ClearLog();
     assert(console->CaptureStandardStreams());
     assert(console->IsCapturingStandardStreams());
