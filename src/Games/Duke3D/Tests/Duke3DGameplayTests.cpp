@@ -1285,9 +1285,15 @@ static void TestActorsWeaponsAndPickups()
     const std::int32_t pistolAmmoBeforeTip = player.GetState().GetAmmo(Duke3DAmmo::Bullets);
     const std::int32_t targetHealthBeforeTip = actors.GetHealth(
         static_cast<std::size_t>(targetIndex));
-    weapons.HandleInput(fire);
+    BuildInputEvent tipFire;
+    tipFire.type = BuildInputEventType::MouseButtonDown;
+    tipFire.mouseButton = 1;
+    weapons.HandleInput(tipFire);
     weapons.FixedUpdate(0.01);
-    weapons.HandleInput(release);
+    BuildInputEvent tipRelease;
+    tipRelease.type = BuildInputEventType::MouseButtonUp;
+    tipRelease.mouseButton = 1;
+    weapons.HandleInput(tipRelease);
     Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == pistolAmmoBeforeTip &&
                 actors.GetHealth(static_cast<std::size_t>(targetIndex)) == targetHealthBeforeTip,
             "tip blocks weapon fire and does not spend ammo while its animation is active");
