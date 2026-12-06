@@ -731,6 +731,60 @@ std::size_t Duke3DActorSystem::SpawnSpriteGlass(std::size_t sourceSprite,
     return created;
 }
 
+bool Duke3DActorSystem::ApplyPstompHit(std::size_t targetSprite,
+                                                   std::size_t playerSprite,
+                                                   std::int32_t jibsTile,
+                                                   std::int32_t bloodPoolTile)
+{
+    if (!imports_ || !imports_->sprites) return false;
+    const BuildSprite *target = imports_->sprites->Get(targetSprite);
+    const BuildSprite *player = imports_->sprites->Get(playerSprite);
+    if (!target || !player || target->sector < 0 || player->sector < 0)
+        return false;
+
+    const double dx = target->position.x - player->position.x;
+    const double dy = target->position.y - player->position.y;
+    const double distance = std::sqrt(dx * dx + dy * dy);
+    if (distance >= 1400.0) return false;
+
+    const BuildSprite targetCopy = *target;
+    SpawnGuts(targetSprite, jibsTile, 7, playerSprite);
+    if (bloodPoolTile >= 0)
+    {
+        BuildSprite bloodPool;
+        bloodPool.position = targetCopy.position;
+        bloodPool.sector = targetCopy.sector;
+        bloodPool.status = 1;
+        bloodPool.texture = static_cast<std::int16_t>(std::min(
+            bloodPoolTile, static_cast<std::int32_t>(INT16_MAX)));
+        bloodPool.shade = targetCopy.shade;
+        bloodPool.palette = targetCopy.palette;
+        bloodPool.xRepeat = 32;
+        bloodPool.yRepeat = 32;
+        bloodPool.owner = static_cast<std::int16_t>(std::min<std::size_t>(
+            targetSprite, static_cast<std::size_t>(INT16_MAX)));
+        imports_->sprites->Create(bloodPool);
+    }
+
+    const Duke3DActorDefinition *definition = FindDefinition(targetCopy.texture);
+    if (FindActor(targetSprite))
+        Kill(targetSprite);
+    else
+    {
+        if (BuildSprite *sprite = imports_->sprites->Get(targetSprite))
+        {
+            sprite->texture = -1;
+            sprite->flags = static_cast<std::uint16_t>(sprite->flags | HiddenSpriteFlag);
+        }
+        if (definition && definition->badGuy) ++killCount_;
+    }
+
+    if (sounds_)
+        sounds_->PlayAt("enemy_death", targetCopy.position, targetCopy.sector, {},
+                        static_cast<std::int32_t>(targetSprite));
+    return true;
+}
+
 void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
 {
     if (!imports_ || !imports_->world || !imports_->sprites || deltaSeconds <= 0.0)
