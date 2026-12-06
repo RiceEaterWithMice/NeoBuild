@@ -2562,7 +2562,8 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         if ((mask & 4096u) && steroidTics > 0.0 && steroidTics < 400.0) matched = true;
         if ((mask & 8192u) && player_->IsGrounded()) matched = true;
         if ((mask & 16384u) && player_->GetPlayerSpriteXRepeat() > 32 &&
-            player_->GetState().GetHealth() > 0) matched = true;
+            player_->GetState().GetHealth() > 0 &&
+            player_->GetEndGameTimer() == 0) matched = true;
         if ((mask & 32768u) && player_->GetState().GetHealth() <= 0) matched = true;
         if ((mask & 65536u) && std::abs(facingDifference) < 128) matched = true;
         return matched;
