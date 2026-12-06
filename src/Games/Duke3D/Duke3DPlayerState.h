@@ -186,6 +186,7 @@ public:
         scubaRemaining_ = 0.0;
         nightVisionRemaining_ = 0.0;
         bootsRemaining_ = 0.0;
+        holoDukeOn_ = false;
         ResetAirSupply();
         ResetJetpackStartupTic();
     }
