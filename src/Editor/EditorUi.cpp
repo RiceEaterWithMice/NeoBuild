@@ -67,6 +67,33 @@ static bool ParseEditorDouble(const std::string &value, double &number)
     return true;
 }
 
+static bool DrawCenteredIconButton(const char *icon, const char *id)
+{
+    const bool pressed = ImGui::Button(id, ImVec2(24.0f, ImGui::GetFrameHeight()));
+
+    unsigned int codepoint = 0;
+    ImTextCharFromUtf8(&codepoint, icon, nullptr);
+
+    ImFont *font = ImGui::GetFont();
+    ImFontBaked *bakedFont = font->GetFontBaked(ImGui::GetFontSize());
+    const ImFontGlyph *glyph = bakedFont->FindGlyphNoFallback(static_cast<ImWchar>(codepoint));
+    if (glyph && glyph->Visible)
+    {
+        const ImVec2 itemMin = ImGui::GetItemRectMin();
+        const ImVec2 itemMax = ImGui::GetItemRectMax();
+        const float glyphWidth = glyph->X1 - glyph->X0;
+        const float glyphHeight = glyph->Y1 - glyph->Y0;
+        const ImVec2 iconPosition(
+            itemMin.x + ((itemMax.x - itemMin.x) - glyphWidth) * 0.5f - glyph->X0,
+            itemMin.y + ((itemMax.y - itemMin.y) - glyphHeight) * 0.5f - glyph->Y0);
+        ImGui::GetWindowDrawList()->AddText(
+            font, ImGui::GetFontSize(), iconPosition, ImGui::GetColorU32(ImGuiCol_Text),
+            icon, icon + std::strlen(icon));
+    }
+
+    return pressed;
+}
+
 EditorUi::EditorUi(EditorDocument &document) : doc_(document)
 {
     if (ImGui::GetCurrentContext())
@@ -1394,7 +1421,7 @@ void EditorUi::DrawTileBrowser()
             ImGui::SetNextItemWidth(64.0f);
             ImGui::InputInt("##GoToTile", &tileFilter_, 0, 0);
             ImGui::SameLine();
-            if (ImGui::Button(ICON_FA_MAGNIFYING_GLASS "##GoToTileButton", ImVec2(24.0f, 0.0f)))
+            if (DrawCenteredIconButton(ICON_FA_MAGNIFYING_GLASS, "##GoToTileButton"))
             {
                 const auto at = std::lower_bound(valid.begin(), valid.end(), static_cast<std::size_t>(std::max(0, tileFilter_)));
                 tilePage_ = static_cast<int>(at - valid.begin());
@@ -1402,12 +1429,12 @@ void EditorUi::DrawTileBrowser()
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("Go to tile");
             ImGui::SameLine();
-            if (ImGui::Button(ICON_FA_CHEVRON_LEFT "##PreviousTilePage", ImVec2(24.0f, 0.0f)))
+            if (DrawCenteredIconButton(ICON_FA_CHEVRON_LEFT, "##PreviousTilePage"))
                 tilePage_ = std::max(0, tilePage_ - perPage);
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("Previous page");
             ImGui::SameLine();
-            if (ImGui::Button(ICON_FA_CHEVRON_RIGHT "##NextTilePage", ImVec2(24.0f, 0.0f)))
+            if (DrawCenteredIconButton(ICON_FA_CHEVRON_RIGHT, "##NextTilePage"))
                 tilePage_ = std::min(maxPage, tilePage_ + perPage);
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("Next page");
