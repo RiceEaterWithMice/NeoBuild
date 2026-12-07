@@ -1845,6 +1845,31 @@ static void TestActorsWeaponsAndPickups()
     Require(unownedPipeBombSprite && unownedPipeBombSprite->texture == 362,
             "the local-player toss pickup path ignores map bombs without the player's owner");
 
+    const std::int32_t maximumPipeBombAmmo =
+        player.GetState().GetMaximumAmmo(Duke3DAmmo::PipeBombs);
+    player.GetMutableState().AddAmmo(
+        Duke3DAmmo::PipeBombs,
+        maximumPipeBombAmmo - player.GetState().GetAmmo(Duke3DAmmo::PipeBombs));
+    BuildSprite fullAmmoPipeBomb;
+    fullAmmoPipeBomb.position = { bombPickupPlayer.position.x + 96.0,
+                                  bombPickupPlayer.position.y,
+                                  bombPickupPlayer.position.z };
+    fullAmmoPipeBomb.sector = bombPickupPlayer.sector;
+    fullAmmoPipeBomb.status = 1;
+    fullAmmoPipeBomb.texture = 362;
+    fullAmmoPipeBomb.xRepeat = 32;
+    fullAmmoPipeBomb.yRepeat = 32;
+    fullAmmoPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    const std::int32_t fullAmmoPipeBombIndex = imports.sprites->Create(fullAmmoPipeBomb);
+    Require(fullAmmoPipeBombIndex >= 0, "full-ammo HEAVYHBOMB fixture is created");
+    for (int tic = 0; tic < 9; ++tic)
+        weapons.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *fullAmmoPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(fullAmmoPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == maximumPipeBombAmmo &&
+                fullAmmoPipeBombSprite && fullAmmoPipeBombSprite->texture == 362,
+            "a tossed HEAVYHBOMB remains in the world when pipe-bomb ammo is full");
+
     const std::int32_t deadPlayerPickup = createDefaultPickup(1, 0, 64.0);
     Require(deadPlayerPickup >= 0, "dead-player pickup fixture is created");
     player.Damage(100, Duke3DDamageType::Generic);
