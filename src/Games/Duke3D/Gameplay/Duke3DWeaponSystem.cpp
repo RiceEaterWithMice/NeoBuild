@@ -1078,7 +1078,8 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
             sprite->position.z - FloorClearance
         };
         const BuildVerticalRange range = imports_->geometry->GetZRange(
-            rangePosition, sprite->sector, ZRangeDistance, BombClipMask);
+            rangePosition, sprite->sector, ZRangeDistance, BombClipMask,
+            static_cast<std::int32_t>(spriteIndex));
         if (!std::isfinite(range.floorZ) || !std::isfinite(range.ceilingZ) ||
             range.floorZ < range.ceilingZ)
             continue;
@@ -1146,7 +1147,8 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
                 sprite->position, sprite->sector,
                 { static_cast<double>(moveX), static_cast<double>(moveY) },
                 static_cast<double>(sprite->clipDistance) * 4.0,
-                MovementClearance, MovementClearance, BombClipMask);
+                MovementClearance, MovementClearance, BombClipMask,
+                static_cast<std::int32_t>(spriteIndex));
             sprite->position = moved.position;
             if (moved.sector >= 0 &&
                 static_cast<std::size_t>(moved.sector) < world.sectors.size())
