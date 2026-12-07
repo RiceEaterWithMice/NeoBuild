@@ -47,7 +47,8 @@ public:
     void UpdateHeavyBombPickups(double deltaSeconds);
     void ResetTransientState() noexcept;
     void SetHeavyBombPickupTile(std::int32_t tile) noexcept;
-    bool SetHeavyBombWaterSplashTile(std::int32_t tile) noexcept;
+    bool SetHeavyBombWaterSplashTile(std::int32_t tile,
+                                     std::int32_t slimeTile = -1) noexcept;
     bool SetHeavyBombDetonationOptions(std::int32_t blastRadius,
                                        std::int32_t strength,
                                        std::int32_t explosionTile,
@@ -179,6 +180,7 @@ private:
     double heavyBombPickupTicAccumulator_ = 0.0;
     std::int32_t heavyBombPickupTile_ = -1;
     std::int32_t waterSplashTile_ = -1;
+    std::int32_t waterSplashSlimeTile_ = -1;
     std::unordered_set<std::size_t> heavyBombInWater_;
     std::unordered_map<std::size_t, std::uint8_t> heavyBombDetonationTics_;
     std::int32_t heavyBombRespawnItemTime_ = 0;
