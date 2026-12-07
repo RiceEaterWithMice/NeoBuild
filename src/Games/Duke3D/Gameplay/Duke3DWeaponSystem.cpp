@@ -355,7 +355,7 @@ bool Duke3DWeaponSystem::SetHeavyBombRespawnOptions(
         !validOptionalTile(respawnMarkerYellowTile) ||
         !validOptionalTile(respawnMarkerGreenTile) ||
         !validOptionalTile(transporterStarTile) ||
-        (enabled && (respawnTics <= 0 || respawnTics > 32767 ||
+        (enabled && (respawnTics <= 0 || respawnTics >= INT16_MAX ||
                      respawnMarkerRedTile < 0 ||
                      respawnMarkerYellowTile < 0 ||
                      respawnMarkerGreenTile < 0 ||
@@ -1537,7 +1537,7 @@ void Duke3DWeaponSystem::DetonateOwnedHeavyBombs() noexcept
 bool Duke3DWeaponSystem::CreateHeavyBombRespawnMarker(
     std::size_t spriteIndex, const BuildSprite &bomb)
 {
-    if (!imports_ || !imports_->sprites || !imports_->geometry ||
+    if (!imports_ || !imports_->world || !imports_->sprites || !imports_->geometry ||
         respawnMarkerRedTile_ < 0 || bomb.sector < 0 ||
         static_cast<std::size_t>(bomb.sector) >= imports_->world->sectors.size())
         return false;
