@@ -3123,11 +3123,61 @@ static void TestWeaponAndInventoryFramework()
         });
     Require(hiddenDetonatedMapBomb && hiddenDetonatedMapBomb->texture == 362 &&
                 hiddenDetonatedMapBomb->flags == 0x8000u &&
+                hiddenDetonatedMapBomb->xRepeat == 9 &&
+                hiddenDetonatedMapBomb->yRepeat == 9 &&
                 detonatedMapRespawnMarker != world.sprites.end() &&
                 detonatedMapRespawnMarker->xRepeat == 24 &&
                 detonatedMapRespawnMarker->yRepeat == 24 &&
                 detonatedMapRespawnMarker->hitag == 0,
-            "a detonated map-owned HEAVYHBOMB creates its red marker without advancing it in the creation tic");
+            "a detonated map-owned HEAVYHBOMB restores its pickup height and creates a red marker");
+
+    const std::size_t detonatedMapRespawnMarkerIndex =
+        static_cast<std::size_t>(std::distance(world.sprites.begin(),
+                                               detonatedMapRespawnMarker));
+    const std::size_t detonatedMapRespawnStarStart = world.sprites.size();
+    for (int tic = 0; tic < 767; ++tic)
+        weapons.UpdateHeavyBombPickups(1.0 / 26.0);
+    hiddenDetonatedMapBomb = imports.sprites->Get(
+        static_cast<std::size_t>(detonatedMapBombIndex));
+    const BuildSprite *lastDetonationMarker = imports.sprites->Get(
+        detonatedMapRespawnMarkerIndex);
+    Require(hiddenDetonatedMapBomb && hiddenDetonatedMapBomb->texture == 362 &&
+                hiddenDetonatedMapBomb->flags == 0x8000u &&
+                hiddenDetonatedMapBomb->yRepeat == 9 &&
+                lastDetonationMarker && lastDetonationMarker->texture == 3210 &&
+                lastDetonationMarker->hitag == 767,
+            "a detonated map-owned bomb remains hidden through 767 full respawn tics");
+
+    weapons.UpdateHeavyBombPickups(1.0 / 26.0);
+    BuildSprite *reappearedDetonatedMapBomb = imports.sprites->Get(
+        static_cast<std::size_t>(detonatedMapBombIndex));
+    const auto detonatedMapTransporterStar = std::find_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(detonatedMapRespawnStarStart),
+        world.sprites.end(),
+        [detonatedMapBombIndex](const BuildSprite &candidate)
+        {
+            return candidate.texture == 1630 && candidate.status == 5 &&
+                candidate.owner == detonatedMapBombIndex;
+        });
+    Require(reappearedDetonatedMapBomb &&
+                reappearedDetonatedMapBomb->texture == 362 &&
+                reappearedDetonatedMapBomb->flags == 257u &&
+                reappearedDetonatedMapBomb->xRepeat == 9 &&
+                reappearedDetonatedMapBomb->yRepeat == 9 &&
+                detonatedMapTransporterStar != world.sprites.end(),
+            "a detonated map-owned bomb becomes functional again on respawn tic 768");
+    reappearedDetonatedMapBomb->position.x += 900.0;
+    weapons.UpdateHeavyBombPickups(1.0 / 26.0);
+    const BuildSprite *expiredDetonatedMapMarker = imports.sprites->Get(
+        detonatedMapRespawnMarkerIndex);
+    Require(expiredDetonatedMapMarker && expiredDetonatedMapMarker->texture == -1 &&
+                expiredDetonatedMapMarker->xRepeat == 0 &&
+                expiredDetonatedMapMarker->yRepeat == 0,
+            "the detonated bomb's respawn marker is removed after the full timer");
+
+    Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405,
+                -1, -1, -1, -1),
+            "the detonation respawn lifecycle test can disable further map item respawns");
 
     state.UnlockWeapon(Duke3DWeapon::Devastator);
     state.AddAmmo(Duke3DAmmo::DevastatorRounds, 2);
