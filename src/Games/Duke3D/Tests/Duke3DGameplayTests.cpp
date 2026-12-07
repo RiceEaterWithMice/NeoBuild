@@ -2415,6 +2415,18 @@ static void TestPlutoRuntime()
                         "    ifvare TEST_SOUND_MODE 4\n"
                         "        globalsound 42\n"
                         "ends\n"
+                        "state TEST_IFNOSOUNDS\n"
+                        "    ifvare TEST_SOUND_MODE 5\n"
+                        "    {\n"
+                        "        ifnosounds\n"
+                        "        {\n"
+                        "            sound 42\n"
+                        "            strength 29\n"
+                        "        }\n"
+                        "        else\n"
+                        "            strength 13\n"
+                        "    }\n"
+                        "ends\n"
                         "state TEST_ADD_WEAPON\n"
                         "    ifvare TEST_WEAPON_MODE 1\n"
                         "        addweapon 2 15\n"
@@ -2684,6 +2696,9 @@ static void TestPlutoRuntime()
                         "actor 132 50\n"
                         "    state TEST_GLOBAL_SOUND\n"
                         "enda\n"
+                        "actor 150 50\n"
+                        "    state TEST_IFNOSOUNDS\n"
+                        "enda\n"
                         "actor 133 50\n"
                         "    state TEST_QUOTE\n"
                         "enda\n"
@@ -2949,6 +2964,8 @@ static void TestPlutoRuntime()
         131, { 3600.0, -3000.0, shooterZ }, 0, 16);
     const std::int32_t globalSoundActorIndex = createShootTestActor(
         132, { 3800.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t soundOwnerConditionActorIndex = createShootTestActor(
+        150, { 4400.0, -3000.0, shooterZ }, 0, 16);
     const std::int32_t quoteActorIndex = createShootTestActor(
         133, { 4000.0, -3000.0, shooterZ }, 0, 16);
     const std::int32_t missingQuoteActorIndex = createShootTestActor(
@@ -2988,7 +3005,8 @@ static void TestPlutoRuntime()
                 endGamePlayerActorIndex >= 0 && crouchConditionActorIndex >= 0 &&
                 soundOnceFirstActorIndex >= 0 && soundOnceSecondActorIndex >= 0 &&
                 soundSourceActorIndex >= 0 && soundStopActorIndex >= 0 &&
-                globalSoundActorIndex >= 0 && quoteActorIndex >= 0 &&
+                globalSoundActorIndex >= 0 && soundOwnerConditionActorIndex >= 0 &&
+                quoteActorIndex >= 0 &&
                 missingQuoteActorIndex >= 0 && breakableActorIndex >= 0 &&
                 addWeaponActorIndex >= 0 && dodgeMoveActorIndex >= 0 &&
                 furthestDirectionActorIndex >= 0 && fleeEnemyActorIndex >= 0 &&
@@ -3214,7 +3232,8 @@ static void TestPlutoRuntime()
                 actors.IsActor(static_cast<std::size_t>(soundOnceSecondActorIndex)) &&
                 actors.IsActor(static_cast<std::size_t>(soundSourceActorIndex)) &&
                 actors.IsActor(static_cast<std::size_t>(soundStopActorIndex)) &&
-                actors.IsActor(static_cast<std::size_t>(globalSoundActorIndex)),
+                actors.IsActor(static_cast<std::size_t>(globalSoundActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(soundOwnerConditionActorIndex)),
             "sound command fixture actors are registered");
     Require(actors.IsActor(static_cast<std::size_t>(quoteActorIndex)) &&
                 actors.IsActor(static_cast<std::size_t>(missingQuoteActorIndex)),
@@ -3470,6 +3489,31 @@ static void TestPlutoRuntime()
     runtime.FixedUpdate(1.0 / 26.0);
     Require(sounds.HasActiveVoiceForOwner(player.GetPlayerSpriteIndex()),
             "globalsound attaches its numbered voice to the player sprite");
+    sounds.StopAllSounds();
+
+    const BuildSprite *otherSoundOwner = imports.sprites->Get(
+        static_cast<std::size_t>(soundOnceFirstActorIndex));
+    Require(otherSoundOwner && sounds.PlayNumberedAt(
+                42, otherSoundOwner->position, otherSoundOwner->sector, {},
+                false, soundOnceFirstActorIndex) > 0,
+            "a different actor starts a numbered sound before ifnosounds is evaluated");
+    Require(setSoundMode(5), "ifnosounds owner test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(soundOnceFirstActorIndex) &&
+                sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex) &&
+                actors.GetHealth(static_cast<std::size_t>(soundOwnerConditionActorIndex)) == 29,
+            "ifnosounds allows playback when only another actor owns the same sound number");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(soundOwnerConditionActorIndex)) == 13,
+            "ifnosounds becomes false while the calling actor owns an active voice");
+    Require(sounds.StopNumberedFromOwner(42, soundOwnerConditionActorIndex) &&
+                sounds.HasActiveVoiceForOwner(soundOnceFirstActorIndex) &&
+                !sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex),
+            "stopping the numbered sound by owner leaves the other actor's voice intact");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(soundOwnerConditionActorIndex)) == 29 &&
+                sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex),
+            "ifnosounds becomes true again when the calling actor's voice is stopped");
     sounds.StopAllSounds();
     Require(setSoundMode(0), "numbered sound test actors are returned to idle");
 
