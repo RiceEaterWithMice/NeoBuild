@@ -1959,6 +1959,34 @@ static void TestActorsWeaponsAndPickups()
                 reappearedMapPipeBomb->flags == 257u,
             "a map-owned HEAVYHBOMB returns with Atomic's visible and hittable cstat");
     reappearedMapPipeBomb->position.x += 900.0;
+
+    BuildSprite thrownWhileRespawning;
+    thrownWhileRespawning.position = { bombPickupPlayer.position.x + 96.0,
+                                       bombPickupPlayer.position.y,
+                                       bombPickupPlayer.position.z };
+    thrownWhileRespawning.sector = bombPickupPlayer.sector;
+    thrownWhileRespawning.status = 2;
+    thrownWhileRespawning.clipDistance = 0;
+    thrownWhileRespawning.texture = 362;
+    thrownWhileRespawning.shade = -17;
+    thrownWhileRespawning.xRepeat = 9;
+    thrownWhileRespawning.yRepeat = 9;
+    thrownWhileRespawning.yVelocity = 4;
+    thrownWhileRespawning.flags = 257u;
+    thrownWhileRespawning.owner =
+        static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    const std::int32_t thrownWhileRespawningIndex =
+        imports.sprites->Create(thrownWhileRespawning);
+    Require(thrownWhileRespawningIndex >= 0,
+            "a player-owned pipe bomb is created while item respawn is enabled");
+    for (int tic = 0; tic < 9; ++tic)
+        advancePipeBombTic();
+    const BuildSprite *removedThrownWhileRespawning = imports.sprites->Get(
+        static_cast<std::size_t>(thrownWhileRespawningIndex));
+    Require(removedThrownWhileRespawning && removedThrownWhileRespawning->texture == -1 &&
+                heavyBombPickupAges_.empty() == false,
+            "player-thrown HEAVYHBOMB pickups are removed rather than respawned");
+
     Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405),
             "item respawn is disabled again after the map-bomb lifecycle test");
 
