@@ -940,6 +940,37 @@ bool Duke3DGame::StartGameplaySystems()
         ShutdownGameplaySystems();
         return false;
     }
+    struct ConWeaponPickup
+    {
+        const char *defineName;
+        Duke3DWeapon weapon;
+        std::int32_t ammoAmount;
+    };
+    static constexpr ConWeaponPickup ConWeaponPickups[] = {
+        { "FIRSTGUNSPRITE", Duke3DWeapon::Pistol, 48 },
+        { "SHOTGUNSPRITE", Duke3DWeapon::Shotgun, 10 },
+        { "CHAINGUNSPRITE", Duke3DWeapon::Chaingun, 50 },
+        { "RPGSPRITE", Duke3DWeapon::RPG, 5 },
+        { "HEAVYHBOMB", Duke3DWeapon::PipeBomb, 5 },
+        { "SHRINKERSPRITE", Duke3DWeapon::Shrinker, 10 },
+        { "DEVISTATORSPRITE", Duke3DWeapon::Devastator, 15 },
+        { "TRIPBOMBSPRITE", Duke3DWeapon::TripMine, 1 },
+        { "FREEZESPRITE", Duke3DWeapon::FreezeRay, 25 }
+    };
+    for (const ConWeaponPickup &definition : ConWeaponPickups)
+    {
+        const std::int32_t tile = pluto_.GetDefineValue(definition.defineName);
+        if (tile < 0) continue;
+        if (!pickups_.RegisterWeaponPickup(tile, definition.weapon,
+                                            definition.ammoAmount))
+        {
+            std::cerr << "Duke3D: invalid CON weapon pickup tile '"
+                      << definition.defineName << "'\\n";
+            ShutdownGameplaySystems();
+            return false;
+        }
+    }
+
     worldSimulation_.SetMapEventSystem(&mapEvents_);
     player_.SetActorSystem(&actors_);
     actors_.SetWorldObjectSystem(&worldObjects_);

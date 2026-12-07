@@ -2873,6 +2873,17 @@ static void TestPlutoRuntime()
             error.empty() ? "sound bank initializes from generated CON definitions" :
                 error.c_str());
 
+    Duke3DPickupSystem tossedPickups;
+    Require(tossedPickups.Initialize(imports),
+            "pickup system initializes for tossed CON weapon sprites");
+    const std::int32_t rpgPickupTile = runtime.GetDefineValue("RPGSPRITE");
+    const std::int32_t shrinkerPickupTile = runtime.GetDefineValue("SHRINKERSPRITE");
+    Require(rpgPickupTile == 350 && shrinkerPickupTile == 361 &&
+                tossedPickups.RegisterWeaponPickup(rpgPickupTile, Duke3DWeapon::RPG, 5) &&
+                tossedPickups.RegisterWeaponPickup(
+                    shrinkerPickupTile, Duke3DWeapon::Shrinker, 10),
+            "CON weapon sprite defines register their normal weapon pickup behavior");
+
     std::string musicTrack;
     Require(runtime.HasMusicDefinitions() &&
                 runtime.GetMusicTrack(1, 0, musicTrack) &&
@@ -3464,29 +3475,61 @@ static void TestPlutoRuntime()
             "tossweapon test actor is registered for player zero through yvel");
 
     const std::size_t tossWeaponSpriteStart = world.sprites.size();
-    std::map<std::string, std::int32_t> tossWeaponMode = runtime.GetVariables();
-    tossWeaponMode["TEST_TOSSWEAPON_MODE"] = 1;
-    Require(runtime.RestoreVariables(tossWeaponMode),
-            "CON tossweapon test mode is enabled");
-    runtime.FixedUpdate(1.0 / 26.0);
-
-    const auto spawnedTossWeapon = std::find_if(
-        world.sprites.begin() + static_cast<std::ptrdiff_t>(tossWeaponSpriteStart),
-        world.sprites.end(),
-        [playerSpriteIndex = player.GetPlayerSpriteIndex()](const BuildSprite &candidate)
+    const std::int32_t playerSpriteIndex = player.GetPlayerSpriteIndex();
+    std::int32_t spawnedRpgDropIndex = -1;
+    bool spawnedRpgExplosion = false;
+    const auto inspectTossWeaponResults = [&]()
+    {
+        for (std::size_t index = tossWeaponSpriteStart; index < world.sprites.size(); ++index)
         {
-            return candidate.owner == playerSpriteIndex &&
-                (candidate.texture == 350 || candidate.texture == 360);
-        });
-    Require(spawnedTossWeapon != world.sprites.end(),
-            "Atomic tossweapon drops the selected RPG or its explosion alternative");
-    Require(spawnedTossWeapon->sector == tossPlayerSprite.sector &&
-                spawnedTossWeapon->position.x == tossPlayerSprite.position.x &&
-                spawnedTossWeapon->position.y == tossPlayerSprite.position.y &&
-                (spawnedTossWeapon->texture == 360 ||
-                    std::abs(spawnedTossWeapon->position.z -
-                        (tossPlayerSprite.position.z - 32.0 * 256.0)) < 0.01),
-            "tossweapon effects use the player sprite and the original pickup height");
+            const BuildSprite &candidate = world.sprites[index];
+            if (candidate.owner != playerSpriteIndex) continue;
+            if (candidate.texture == rpgPickupTile && candidate.status == 1)
+                spawnedRpgDropIndex = static_cast<std::int32_t>(index);
+            else if (candidate.texture == 360 && candidate.status == 5)
+                spawnedRpgExplosion = true;
+        }
+    };
+    for (int attempt = 0; attempt < 32 && spawnedRpgDropIndex < 0; ++attempt)
+    {
+        std::map<std::string, std::int32_t> tossWeaponMode = runtime.GetVariables();
+        tossWeaponMode["TEST_TOSSWEAPON_MODE"] = 1;
+        Require(runtime.RestoreVariables(tossWeaponMode),
+                "CON tossweapon test mode is enabled");
+        runtime.FixedUpdate(1.0 / 26.0);
+        inspectTossWeaponResults();
+    }
+    Require(spawnedRpgDropIndex >= 0,
+            "Atomic tossweapon creates a dropped RPG using the CON-defined RPGSPRITE tile");
+    const BuildSprite *spawnedRpgDrop = imports.sprites->Get(
+        static_cast<std::size_t>(spawnedRpgDropIndex));
+    Require(spawnedRpgDrop && spawnedRpgDrop->sector == tossPlayerSprite.sector &&
+                spawnedRpgDrop->position.x == tossPlayerSprite.position.x &&
+                spawnedRpgDrop->position.y == tossPlayerSprite.position.y &&
+                std::abs(spawnedRpgDrop->position.z -
+                    (tossPlayerSprite.position.z - 32.0 * 256.0)) < 0.01,
+            "tossweapon drops the RPG at the original player-relative pickup height");
+
+    const double droppedRpgFloor = imports.geometry->GetFloorZ(
+        spawnedRpgDrop->sector, spawnedRpgDrop->position.x, spawnedRpgDrop->position.y);
+    const std::int32_t rocketsBeforeTossPickup =
+        player.GetState().GetAmmo(Duke3DAmmo::Rockets);
+    for (int tic = 0; tic < 120; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *landedRpgDrop = imports.sprites->Get(
+        static_cast<std::size_t>(spawnedRpgDropIndex));
+    Require(landedRpgDrop && landedRpgDrop->zVelocity == 0 &&
+                std::abs(landedRpgDrop->position.z - droppedRpgFloor) <= 1024.0,
+            "the CON-defined dropped RPG falls and settles through loose-sprite gravity");
+    std::size_t collectedTossedRpgs = 0;
+    for (int tic = 0; tic < 6; ++tic)
+        collectedTossedRpgs += tossedPickups.FixedUpdate(player, 1.0 / 26.0);
+    Require(collectedTossedRpgs == 1 && landedRpgDrop->texture == -1 &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::RPG) &&
+                player.GetState().GetCurrentWeapon() == Duke3DWeapon::RPG &&
+                player.GetState().GetAmmo(Duke3DAmmo::Rockets) ==
+                    rocketsBeforeTossPickup + 5,
+            "the landed CON-defined RPG is collected for Atomic ammo through the normal pickup path");
 
     player.GetMutableState().UnlockWeapon(Duke3DWeapon::Shrinker);
     Require(player.GetMutableState().SelectWeapon(Duke3DWeapon::Expander),
@@ -4023,6 +4066,7 @@ static void TestPlutoRuntime()
         }));
     Require(visibleGlassCount == 0,
             "status-five glass completes its three bounces and is removed");
+    tossedPickups.Shutdown();
     actors.Shutdown();
 
     std::string cachedUserCon;

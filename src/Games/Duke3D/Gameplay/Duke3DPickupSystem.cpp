@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <string>
 
@@ -246,7 +247,9 @@ void Duke3DPickupSystem::Shutdown() noexcept
 
 bool Duke3DPickupSystem::RegisterDefinition(const Duke3DPickupDefinition &definition)
 {
-    if (definition.tile < 0) return false;
+    if (definition.tile < 0 ||
+        definition.tile > std::numeric_limits<std::int16_t>::max())
+        return false;
     if ((definition.kind == Duke3DPickupKind::Health ||
          definition.kind == Duke3DPickupKind::Armor ||
          definition.kind == Duke3DPickupKind::Ammo) && definition.amount <= 0)
@@ -273,6 +276,21 @@ bool Duke3DPickupSystem::RegisterDefinition(const Duke3DPickupDefinition &defini
 
     definitions_[definition.tile] = definition;
     return true;
+}
+
+bool Duke3DPickupSystem::RegisterWeaponPickup(std::int32_t tile,
+                                               Duke3DWeapon weapon,
+                                               std::int32_t ammoAmount)
+{
+    if (tile < 0 || tile > std::numeric_limits<std::int16_t>::max())
+        return false;
+
+    // Keep a map-specific DUKE3D.PICKUPS rule ahead of a default CON alias.
+    if (definitions_.find(tile) != definitions_.end())
+        return true;
+
+    return RegisterDefinition({ tile, Duke3DPickupKind::Weapon, ammoAmount,
+                                static_cast<std::int32_t>(weapon) });
 }
 
 bool Duke3DPickupSystem::IsPickupSprite(const BuildSprite *sprite) const noexcept
