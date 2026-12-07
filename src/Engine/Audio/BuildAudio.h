@@ -119,6 +119,7 @@ public:
     static constexpr std::int32_t GetMaxReverbDelay() noexcept { return 255; }
 
     void SetVoiceFinishedCallback(VoiceFinishedCallback callback);
+    // Listeners receive the exact voice handle when Update() delivers a finish event.
     VoiceFinishedListenerId AddVoiceFinishedListener(VoiceFinishedEventCallback callback);
     bool RemoveVoiceFinishedListener(VoiceFinishedListenerId listenerId);
     // Delivers queued voice-finished callbacks. Call once per frame.
@@ -142,6 +143,12 @@ private:
     {
         VoiceFinishedListenerId id = 0;
         VoiceFinishedEventCallback callback;
+    };
+
+    struct RenderFinishedVoice
+    {
+        std::uint32_t frameOffset = 0;
+        VoiceFinishedEvent event;
     };
 
     struct Voice
@@ -187,6 +194,7 @@ private:
     std::vector<std::shared_ptr<const BuildSound>> sounds_;
     std::vector<Voice> voices_;
     std::vector<VoiceFinishedEvent> finished_;
+    std::vector<RenderFinishedVoice> renderFinished_;
     VoiceFinishedCallback finishedCallback_;
     std::vector<VoiceFinishedListener> finishedListeners_;
     VoiceFinishedListenerId nextVoiceFinishedListenerId_ = 1;

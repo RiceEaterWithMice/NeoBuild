@@ -103,6 +103,7 @@ void BuildAudio::Shutdown() noexcept
         voices_.clear();
         sounds_.clear();
         finished_.clear();
+        renderFinished_.clear();
         finishedListeners_.clear();
         nextVoiceFinishedListenerId_ = 1;
         finishedCallback_ = nullptr;
@@ -623,6 +624,7 @@ void BuildAudio::RenderVoicesLocked(float *mix, std::uint32_t frames)
 {
     constexpr float Normalize = 1.0f / 32768.0f;
     const double outputRate = static_cast<double>(mixRate_);
+    renderFinished_.clear();
 
     for (Voice &voice : voices_)
     {
@@ -638,6 +640,7 @@ void BuildAudio::RenderVoicesLocked(float *mix, std::uint32_t frames)
         float gainRight = voice.gainRight;
         double position = voice.position;
         bool ended = false;
+        std::uint32_t endedAtFrame = frames;
 
         for (std::uint32_t i = 0; i < frames; ++i)
         {
@@ -645,6 +648,7 @@ void BuildAudio::RenderVoicesLocked(float *mix, std::uint32_t frames)
             if (!voice.loop && index >= frameCount)
             {
                 ended = true;
+                endedAtFrame = i;
                 break;
             }
             const float fraction = static_cast<float>(position - static_cast<double>(index));
@@ -696,9 +700,17 @@ void BuildAudio::RenderVoicesLocked(float *mix, std::uint32_t frames)
             voice.stopping = true;
             voice.targetLeft = voice.targetRight = 0.0f;
             voice.gainLeft = voice.gainRight = 0.0f;
-            finished_.push_back({ voice.handle, voice.userData });
+            renderFinished_.push_back({ endedAtFrame, { voice.handle, voice.userData } });
         }
     }
+
+    std::stable_sort(renderFinished_.begin(), renderFinished_.end(),
+        [](const RenderFinishedVoice &left, const RenderFinishedVoice &right)
+        {
+            return left.frameOffset < right.frameOffset;
+        });
+    for (const RenderFinishedVoice &completion : renderFinished_)
+        finished_.push_back(completion.event);
 
     // Stopping voices have faded for one full block and can be released.
     voices_.erase(std::remove_if(voices_.begin(), voices_.end(),
