@@ -2933,8 +2933,9 @@ static void TestWeaponAndInventoryFramework()
             Require(thrown != world.sprites.end() &&
                         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
                             ammoBeforeThrow - 1 &&
-                        thrown->xVelocity == 300,
-                    "the Hand Bomb is spawned on frame twelve with its held-charge velocity");
+                        thrown->xVelocity == 300 &&
+                        thrown->angle == (world.camera.angle & 2047),
+                    "a sprite obstruction does not reverse or slow the Atomic hand-bomb throw");
 
             for (int tic = 0; tic < 8; ++tic)
                 weapons.FixedUpdate(WeaponTic);
@@ -2982,8 +2983,34 @@ static void TestWeaponAndInventoryFramework()
 
     state.UnlockWeapon(Duke3DWeapon::PipeBomb);
     state.AddAmmo(Duke3DAmmo::PipeBombs, 1);
+    const BuildSprite *pipeBombThrowPlayer = imports.sprites->Get(
+        static_cast<std::size_t>(player.GetPlayerSpriteIndex()));
+    Require(pipeBombThrowPlayer != nullptr,
+            "pipe-bomb obstruction regression has a player sprite");
+    const double pipeBombThrowAngle = static_cast<double>(world.camera.angle & 2047) *
+        (6.28318530717958647692 / 2048.0);
+    BuildSprite shortRangeSpriteBlocker;
+    shortRangeSpriteBlocker.position = {
+        pipeBombThrowPlayer->position.x + std::cos(pipeBombThrowAngle) * 256.0,
+        pipeBombThrowPlayer->position.y + std::sin(pipeBombThrowAngle) * 256.0,
+        pipeBombThrowPlayer->position.z
+    };
+    shortRangeSpriteBlocker.sector = pipeBombThrowPlayer->sector;
+    shortRangeSpriteBlocker.status = 1;
+    shortRangeSpriteBlocker.texture = 0;
+    shortRangeSpriteBlocker.flags = 1u;
+    shortRangeSpriteBlocker.xRepeat = 32;
+    shortRangeSpriteBlocker.yRepeat = 32;
+    shortRangeSpriteBlocker.clipDistance = 32;
+    const std::int32_t shortRangeSpriteBlockerIndex =
+        imports.sprites->Create(shortRangeSpriteBlocker);
+    Require(shortRangeSpriteBlockerIndex >= 0,
+            "a sprite is placed in front of the pipe-bomb throw origin");
     const std::size_t spritesBeforePipeBomb = world.sprites.size();
     fire(BuildKey::Digit6);
+    Require(imports.sprites->Destroy(
+                static_cast<std::size_t>(shortRangeSpriteBlockerIndex)),
+            "the short-range sprite obstruction is removed after the throw regression");
     std::int32_t thrownPipeBombIndex = -1;
     for (std::size_t index = spritesBeforePipeBomb; index < world.sprites.size(); ++index)
     {
