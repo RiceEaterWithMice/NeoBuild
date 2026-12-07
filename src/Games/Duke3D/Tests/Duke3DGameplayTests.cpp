@@ -1943,21 +1943,28 @@ static void TestActorsWeaponsAndPickups()
                                   bombPickupPlayer.position.y,
                                   bombPickupPlayer.position.z };
     mapOwnedPipeBomb.sector = bombPickupPlayer.sector;
-    mapOwnedPipeBomb.status = 2;
-    mapOwnedPipeBomb.clipDistance = 0;
+    mapOwnedPipeBomb.status = 0;
     mapOwnedPipeBomb.texture = 362;
-    mapOwnedPipeBomb.shade = -17;
-    mapOwnedPipeBomb.xRepeat = 9;
-    mapOwnedPipeBomb.yRepeat = 9;
-    mapOwnedPipeBomb.yVelocity = 4;
-    mapOwnedPipeBomb.flags = 257u;
-    placePipeBombOnFloor(mapOwnedPipeBomb);
     const std::int32_t mapOwnedPipeBombIndex = imports.sprites->Create(mapOwnedPipeBomb);
-    Require(mapOwnedPipeBombIndex >= 0, "map-owned HEAVYHBOMB actor is created");
-    const BuildSprite *mapOwnedPipeBombSprite = imports.sprites->Get(
+    Require(mapOwnedPipeBombIndex >= 0, "map-owned HEAVYHBOMB sprite is created");
+    const BuildSprite *mapOwnedPipeBombBeforeSetup = imports.sprites->Get(
         static_cast<std::size_t>(mapOwnedPipeBombIndex));
-    Require(mapOwnedPipeBombSprite && mapOwnedPipeBombSprite->owner == -1,
-            "map-owned HEAVYHBOMB begins without an owner from the map file");
+    Require(mapOwnedPipeBombBeforeSetup && mapOwnedPipeBombBeforeSetup->owner == -1 &&
+                mapOwnedPipeBombBeforeSetup->xRepeat == 0,
+            "map-owned HEAVYHBOMB begins with uninitialized map spawn fields");
+    Require(weapons.InitializeHeavyBombMapActors() >= 1,
+            "native map HEAVYHBOMB sprites are initialized before the actor loop");
+    BuildSprite *mapOwnedPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(mapOwnedPipeBombIndex));
+    Require(mapOwnedPipeBombSprite && mapOwnedPipeBombSprite->status == 2 &&
+                mapOwnedPipeBombSprite->owner == mapOwnedPipeBombIndex &&
+                mapOwnedPipeBombSprite->xRepeat == 9 && mapOwnedPipeBombSprite->yRepeat == 9 &&
+                mapOwnedPipeBombSprite->shade == -17 &&
+                mapOwnedPipeBombSprite->clipDistance == 0 &&
+                mapOwnedPipeBombSprite->yVelocity == 4 &&
+                (mapOwnedPipeBombSprite->flags & 257u) == 257u,
+            "map HEAVYHBOMB receives Atomic's native owner, status, size and actor fields");
+    placePipeBombOnFloor(*mapOwnedPipeBombSprite);
     const std::int32_t pipeBombAmmoBeforeMapPickup =
         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
     for (int tic = 0; tic < 9; ++tic)
