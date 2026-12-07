@@ -297,14 +297,14 @@ bool Duke3DWeaponSystem::SetHeavyBombRespawnOptions(
     std::int32_t transporterStarTile) noexcept
 {
     if (playerSpriteTile < 0 || playerSpriteTile > INT16_MAX ||
-        respawnTics < 0 || respawnTics > 32767 ||
-        (enabled && (respawnTics == 0 || transporterStarTile < 0 ||
-                     transporterStarTile > INT16_MAX)) ||
-        (transporterStarTile < -1 || transporterStarTile > INT16_MAX))
+        (enabled && (respawnTics <= 0 || respawnTics > 32767 ||
+                     transporterStarTile < 0 || transporterStarTile > INT16_MAX)) ||
+        (transporterStarTile < -1 || transporterStarTile > INT16_MAX) ||
+        (!enabled && respawnTics > 32767))
         return false;
 
     respawnItems_ = enabled;
-    heavyBombRespawnItemTime_ = respawnTics;
+    heavyBombRespawnItemTime_ = std::max(0, respawnTics);
     playerSpriteTile_ = playerSpriteTile;
     transporterStarTile_ = transporterStarTile;
     return true;
