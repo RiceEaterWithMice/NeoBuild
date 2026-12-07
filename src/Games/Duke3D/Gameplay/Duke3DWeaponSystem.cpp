@@ -1343,6 +1343,33 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
         } else if (sprite->xRepeat == 0 || sprite->yRepeat == 0)
             continue;
 
+        // The original findplayer() distance uses the previous player
+        // position, Manhattan horizontal distance and a 1/16 vertical term.
+        const BuildVector3 previousPlayerPosition = player_->GetPreviousPosition();
+        const auto toBuildInteger = [](double value)
+        {
+            return static_cast<std::int64_t>(value);
+        };
+        const auto absolute = [](std::int64_t value)
+        {
+            return value < 0 ? -value : value;
+        };
+        const std::int64_t distanceX = absolute(
+            toBuildInteger(previousPlayerPosition.x) -
+            toBuildInteger(sprite->position.x));
+        const std::int64_t distanceY = absolute(
+            toBuildInteger(previousPlayerPosition.y) -
+            toBuildInteger(sprite->position.y));
+        const std::int64_t distanceZ = absolute(
+            toBuildInteger(previousPlayerPosition.z) -
+            toBuildInteger(sprite->position.z) + 28 * 256);
+        const std::int64_t playerDistance =
+            distanceX + distanceY + (distanceZ >> 4);
+        if (playerDistance < 1220)
+            sprite->flags = static_cast<std::uint16_t>(sprite->flags & ~257u);
+        else
+            sprite->flags = static_cast<std::uint16_t>(sprite->flags | 257u);
+
         const BuildSector &sector =
             world.sectors[static_cast<std::size_t>(sprite->sector)];
         const BuildVector3 rangePosition{
