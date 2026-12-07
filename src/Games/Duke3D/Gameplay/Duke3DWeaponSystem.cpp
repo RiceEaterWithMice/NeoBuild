@@ -957,7 +957,7 @@ bool Duke3DWeaponSystem::ThrowHeavyBomb(std::uint8_t holdDelay)
     bomb.position = {
         playerSprite->position.x + std::cos(angle) * 256.0,
         playerSprite->position.y + std::sin(angle) * 256.0,
-        playerSprite->position.z
+        camera.position.z
     };
     bomb.sector = playerSprite->sector;
     bomb.status = 2;
