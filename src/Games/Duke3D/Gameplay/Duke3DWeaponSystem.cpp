@@ -1017,7 +1017,7 @@ void Duke3DWeaponSystem::FireHitscan(const WeaponProfile &profile)
         const BuildSprite *hitSprite = imports_->sprites->Get(spriteIndex);
         if (hitSprite && hitSprite->texture == heavyBombPickupTile_)
         {
-            StartHeavyBombDetonation(spriteIndex);
+            StartHeavyBombDetonation(spriteIndex, true);
             continue;
         }
         if (profile.effect != Duke3DActorEffect::None)
@@ -1542,7 +1542,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
 }
 
 bool Duke3DWeaponSystem::StartHeavyBombDetonation(
-    std::size_t spriteIndex) noexcept
+    std::size_t spriteIndex, bool stopHorizontalMovement) noexcept
 {
     if (!imports_ || !imports_->sprites || heavyBombPickupTile_ < 0 ||
         heavyBombBlastRadius_ <= 0 || heavyBombStrength_ <= 0)
@@ -1556,7 +1556,7 @@ bool Duke3DWeaponSystem::StartHeavyBombDetonation(
         return false;
 
     const bool started = heavyBombDetonationTics_.emplace(spriteIndex, 0u).second;
-    if (started)
+    if (started && stopHorizontalMovement)
         sprite->xVelocity = 0;
     return started;
 }
