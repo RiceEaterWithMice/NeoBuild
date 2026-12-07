@@ -3497,11 +3497,14 @@ static void TestPlutoRuntime()
                                   heavyBombPlayer.position.y,
                                   heavyBombPlayer.position.z };
     droppedHeavyBomb.sector = heavyBombPlayer.sector;
-    droppedHeavyBomb.status = 1;
+    droppedHeavyBomb.status = 2;
     droppedHeavyBomb.texture = static_cast<std::int16_t>(
         runtime.GetDefineValue("HEAVYHBOMB"));
-    droppedHeavyBomb.xRepeat = 32;
-    droppedHeavyBomb.yRepeat = 32;
+    droppedHeavyBomb.shade = -17;
+    droppedHeavyBomb.xRepeat = 9;
+    droppedHeavyBomb.yRepeat = 9;
+    droppedHeavyBomb.yVelocity = 4;
+    droppedHeavyBomb.flags = 257u;
     droppedHeavyBomb.owner = static_cast<std::int16_t>(heavyBombPlayerIndex);
     const std::int32_t droppedHeavyBombIndex = imports.sprites->Create(droppedHeavyBomb);
     Require(droppedHeavyBombIndex >= 0,
@@ -3510,12 +3513,20 @@ static void TestPlutoRuntime()
         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
     for (int tic = 0; tic < 8; ++tic)
         heavyBombWeapons.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *youngHeavyBomb = imports.sprites->Get(
+        static_cast<std::size_t>(droppedHeavyBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
+                pipeBombAmmoBeforePickup + 0 &&
+                youngHeavyBomb && youngHeavyBomb->texture ==
+                    runtime.GetDefineValue("HEAVYHBOMB"),
+            "a dropped HEAVYHBOMB waits through its first eight actor updates");
+    heavyBombWeapons.FixedUpdate(1.0 / 26.0);
     const BuildSprite *collectedHeavyBomb = imports.sprites->Get(
         static_cast<std::size_t>(droppedHeavyBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
                 pipeBombAmmoBeforePickup + 1 &&
                 collectedHeavyBomb && collectedHeavyBomb->texture == -1,
-            "a dropped HEAVYHBOMB grants one pipe bomb after the eight-tic delay");
+            "a dropped HEAVYHBOMB grants one pipe bomb on the ninth actor update");
     Require(sounds.HasActiveSpriteNumberedSound(dukeGetSound->number),
             "collecting a dropped HEAVYHBOMB plays the player-owned Atomic DUKE_GET sound");
     Require(player.GetState().GetMaximumHealth() == 150 &&
@@ -3838,15 +3849,18 @@ static void TestPlutoRuntime()
         world.camera.position.z + 40.0 * 256.0
     };
     pipeBombPickup.sector = world.camera.sector;
-    pipeBombPickup.status = 1;
+    pipeBombPickup.status = 2;
     pipeBombPickup.texture = static_cast<std::int16_t>(
         runtime.GetDefineValue("HEAVYHBOMB"));
-    pipeBombPickup.xRepeat = 32;
-    pipeBombPickup.yRepeat = 32;
+    pipeBombPickup.shade = -17;
+    pipeBombPickup.xRepeat = 9;
+    pipeBombPickup.yRepeat = 9;
+    pipeBombPickup.yVelocity = 4;
+    pipeBombPickup.flags = 257u;
     pipeBombPickup.owner = -1;
     const std::int32_t pipeBombPickupIndex = imports.sprites->Create(pipeBombPickup);
     Require(pipeBombPickupIndex >= 0 && pipeBombPickup.texture == 362,
-            "CON HEAVYHBOMB sprite is available for its dedicated actor regression");
+            "native status-two HEAVYHBOMB is available for its dedicated actor regression");
     std::size_t genericPipeBombCollections = 0;
     for (int tic = 0; tic < 6; ++tic)
         genericPipeBombCollections += tossedPickups.FixedUpdate(player, 1.0 / 26.0);
