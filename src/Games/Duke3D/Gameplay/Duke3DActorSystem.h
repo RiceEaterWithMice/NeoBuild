@@ -58,6 +58,8 @@ struct Duke3DActorSaveState
     Duke3DActorState state = Duke3DActorState::Dormant;
     Duke3DActorEffect effect = Duke3DActorEffect::None;
     bool alive = false;
+    std::int32_t knockbackVelocity = 0;
+    std::int32_t knockbackAngle = 0;
 };
 
 struct Duke3DActorDefinition
@@ -144,6 +146,8 @@ public:
                         std::int32_t tireTile = -1);
     bool SetHealth(std::size_t spriteIndex, std::int32_t health) noexcept;
     bool ApplyDamage(std::size_t spriteIndex, std::int32_t amount) noexcept;
+    bool ApplyRadiusKnockback(std::size_t spriteIndex, std::int32_t angle,
+                              std::int32_t velocity) noexcept;
     bool Kill(std::size_t spriteIndex) noexcept;
     bool ApplyEffect(std::size_t spriteIndex, Duke3DActorEffect effect,
                      double durationSeconds) noexcept;
@@ -192,6 +196,8 @@ private:
         Duke3DActorState state = Duke3DActorState::Dormant;
         Duke3DActorEffect effect = Duke3DActorEffect::None;
         bool alive = true;
+        std::int32_t knockbackVelocity = 0;
+        std::int32_t knockbackAngle = 0;
         BuildVector3 homePosition{};
         bool patrolOutbound = true;
     };
