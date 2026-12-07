@@ -1780,7 +1780,7 @@ void Duke3DWeaponSystem::ApplyHeavyBombBlast(
     if (strength <= 0) return;
 
     const std::int32_t damage1 = strength >> 2;
-    const std::int32_t damage2 = strength - (strength >> 1);
+    const std::int32_t damage2 = strength >> 1;
     const std::int32_t damage3 = strength - (strength >> 2);
     const std::int32_t damage4 = strength;
     const double radius = static_cast<double>(heavyBombBlastRadius_);
