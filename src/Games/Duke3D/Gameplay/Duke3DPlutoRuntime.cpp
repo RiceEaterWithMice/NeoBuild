@@ -1634,6 +1634,8 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
                 dropped.yRepeat = 9;
                 dropped.yVelocity = 4;
                 dropped.flags = 257u;
+                dropped.extra = static_cast<std::int16_t>(std::clamp(
+                    getTile("HANDBOMB_WEAPON_STRENGTH"), 0, INT16_MAX));
             } else
             {
                 // These weapon sprites use the raised, falling pickup setup.
