@@ -4680,14 +4680,25 @@ static void TestEnemyProjectiles()
     ranged.projectileDamage = 9;
     Require(actors.RegisterDefinition(ranged), "ranged enemy definition is accepted");
     Require(actors.BuildActorsFromMap() == 1, "ranged enemy is registered");
+    const std::vector<Duke3DActorSaveState> initialActorState = actors.CaptureSaveState();
 
     for (int frame = 0; frame < 40; ++frame)
         actors.FixedUpdate(1.0 / 60.0, player);
 
-    Require(player.GetState().GetHealth() < 100,
+    const std::int32_t healthAtSixtyUpdates = player.GetState().GetHealth();
+    Require(healthAtSixtyUpdates < 100,
             "ranged enemy projectile can hit and damage the player");
     Require(actors.GetState(static_cast<std::size_t>(enemyIndex)) == Duke3DActorState::Attack,
             "ranged enemy enters its attack state");
+
+    actors.ResetTransientState();
+    Require(actors.RestoreSaveState(initialActorState),
+            "enemy returns to its initial state for the 30 Hz projectile comparison");
+    player.GetMutableState().StartNewGame();
+    for (int frame = 0; frame < 20; ++frame)
+        actors.FixedUpdate(1.0 / 30.0, player);
+    Require(player.GetState().GetHealth() == healthAtSixtyUpdates,
+            "enemy projectile damage is identical after equal elapsed time at 30 and 60 updates per second");
 
     actors.Shutdown();
     player.Shutdown();
