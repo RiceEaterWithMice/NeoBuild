@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <random>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -47,6 +48,12 @@ public:
     void ResetTransientState() noexcept;
     void SetHeavyBombPickupTile(std::int32_t tile) noexcept;
     bool SetHeavyBombWaterSplashTile(std::int32_t tile) noexcept;
+    bool SetHeavyBombDetonationOptions(std::int32_t blastRadius,
+                                       std::int32_t strength,
+                                       std::int32_t explosionTile,
+                                       std::int32_t explosionBottomTile,
+                                       std::int32_t handRemoteTile) noexcept;
+    std::size_t GetPendingHeavyBombDetonationCount() const noexcept;
     std::size_t InitializeHeavyBombMapActors();
     bool SetHeavyBombRespawnOptions(bool enabled, std::int32_t respawnTics,
                                     std::int32_t playerSpriteTile,
@@ -139,6 +146,11 @@ private:
                           std::int32_t impactTile = -1);
     void UpdateProjectiles(double deltaSeconds);
     void UpdateHeavyBombActorTic();
+    bool ThrowHeavyBomb();
+    void DetonateOwnedHeavyBombs() noexcept;
+    bool StartHeavyBombDetonation(std::size_t spriteIndex) noexcept;
+    void UpdateHeavyBombDetonations();
+    void ApplyHeavyBombBlast(std::size_t spriteIndex, const BuildSprite &bomb);
     void UpdateHeavyBombWaterSplashActors(std::size_t spriteCount);
     void Explode(const Projectile &projectile);
     std::int32_t AcquireProjectileSprite(std::int32_t tile,
@@ -163,10 +175,18 @@ private:
     std::int32_t heavyBombPickupTile_ = -1;
     std::int32_t waterSplashTile_ = -1;
     std::unordered_set<std::size_t> heavyBombInWater_;
+    std::unordered_map<std::size_t, std::uint8_t> heavyBombDetonationTics_;
     std::int32_t heavyBombRespawnItemTime_ = 0;
     std::int32_t playerSpriteTile_ = -1;
     std::int32_t transporterStarTile_ = -1;
+    std::int32_t heavyBombBlastRadius_ = 0;
+    std::int32_t heavyBombStrength_ = 0;
+    std::int32_t explosionTile_ = -1;
+    std::int32_t explosionBottomTile_ = -1;
+    std::int32_t handRemoteTile_ = -1;
+    std::mt19937 heavyBombRandom_{ 0x48424f4du };
     bool respawnItems_ = false;
+    bool heavyBombRemoteMode_ = false;
     std::vector<WeaponVisual> visuals_;
     std::array<bool, static_cast<std::size_t>(Duke3DWeapon::Count)> visualOverrides_{};
     double fireCooldown_ = 0.0;
