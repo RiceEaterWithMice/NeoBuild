@@ -1029,6 +1029,7 @@ bool Duke3DGame::StartMap(const std::string &mapName)
         return false;
     }
     episode_.BeginLevel(imports_->world->mapName);
+    pluto_.ClearQuotePriority();
     pluto_.TriggerMapStart();
     showAutomap_ = false;
     automap_.Reset();

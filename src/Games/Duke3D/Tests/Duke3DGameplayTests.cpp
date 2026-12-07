@@ -3790,6 +3790,10 @@ static void TestPlutoRuntime()
     runtime.FixedUpdate(1.0 / 26.0);
     Require(runtime.GetMessage() == "DEATH PRIORITY",
             "ordinary CON quotes cannot replace active quote 116");
+    runtime.ClearQuotePriority();
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "TEST QUOTE",
+            "ordinary CON quotes can replace the protected quote after its display timer expires");
     runtime.SetMessage("Keep this message");
     Require(setQuoteMode(6), "missing quote test mode is enabled");
     runtime.FixedUpdate(1.0 / 26.0);

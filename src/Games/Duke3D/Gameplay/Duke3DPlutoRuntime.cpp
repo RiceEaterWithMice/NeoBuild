@@ -576,6 +576,7 @@ void Duke3DPlutoRuntime::Shutdown() noexcept
     variables_.clear();
     message_.clear();
     messageSerial_ = 0;
+    activeQuoteId_ = -1;
     loadedGeneratedFiles_.clear();
     loadingGeneratedFiles_.clear();
     unsupportedCommandCount_ = 0;
