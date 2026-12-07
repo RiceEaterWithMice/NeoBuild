@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Match the native HEAVYHBOMB map-owned pickup and item-respawn slice:
+  preserve self ownership, the ninth-update age gate, the 788-unit range,
+  player-owner detection through the APLAYER tile, DUKE_GET feedback, and the
+  original map-item green flash and weapon-selection rules.
+- Restore map-owned HEAVYHBOMB items after RESPAWNITEMTIME. The respawn plays
+  TELEPORTER and creates the original TRANSPORTERSTAR sprite so its existing
+  TRANSFOWARD/TRANSBACK CON actor controls the visual lifetime. Thrown bombs
+  are still removed rather than respawned.
+- Store remaining map-bomb respawn countdowns in save format version 12.
+  Save versions 7 through 11 remain readable; temporary transporter-star
+  sprites are excluded from persistent actor state.
+- Add regressions for the 768-tic item-respawn countdown, transporter-star
+  creation, thrown-bomb removal, and save/load restoration of a hidden bomb's
+  remaining timer. These changes have not been built or run in this workspace.
+
 - Extend the executable Pluto CON slice with a context-aware integer expression
   evaluator, global/per-actor gamevars and gamearrays, variable conditions,
   array get/set/resize/sequence/copy operations and symbolic useractor types.
