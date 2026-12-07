@@ -1890,21 +1890,29 @@ void Duke3DWeaponSystem::UpdateHeavyBombDetonations()
         std::size_t spriteIndex = 0;
         BuildSprite bomb;
     };
+    std::vector<std::size_t> orderedBombIndices;
+    orderedBombIndices.reserve(heavyBombDetonationTics_.size());
+    for (const auto &entry : heavyBombDetonationTics_)
+        orderedBombIndices.push_back(entry.first);
+    std::sort(orderedBombIndices.begin(), orderedBombIndices.end());
+
     std::vector<BuildSprite> pendingExplosions;
     std::vector<PendingBlast> pendingBlasts;
-    for (auto it = heavyBombDetonationTics_.begin();
-         it != heavyBombDetonationTics_.end(); )
+    for (const std::size_t spriteIndex : orderedBombIndices)
     {
-        const std::size_t spriteIndex = it->first;
+        auto detonation = heavyBombDetonationTics_.find(spriteIndex);
+        if (detonation == heavyBombDetonationTics_.end())
+            continue;
+
         BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
         if (!sprite || sprite->status != 2 ||
             sprite->texture != heavyBombPickupTile_)
         {
-            it = heavyBombDetonationTics_.erase(it);
+            heavyBombDetonationTics_.erase(detonation);
             continue;
         }
 
-        const std::uint8_t tics = ++it->second;
+        const std::uint8_t tics = ++detonation->second;
         if (tics == 2)
         {
             sprite->yRepeat = 0;
@@ -1934,12 +1942,11 @@ void Duke3DWeaponSystem::UpdateHeavyBombDetonations()
 
         if (tics > 20)
         {
+            // The map actor is kept hidden for item respawn; a thrown bomb is
+            // removed after its source actor has finished the explosion.
             if (sprite->owner == static_cast<std::int32_t>(spriteIndex) &&
                 respawnItems_)
             {
-                // Atomic restores the bomb's pickup height before hiding it.
-                // Without this, the yrepeat=0 detonation frame would persist
-                // after respawn and leave the returned bomb inert.
                 sprite->yRepeat = 9;
                 const BuildSprite bombSnapshot = *sprite;
                 sprite->flags = HiddenSpriteFlag;
@@ -1957,9 +1964,8 @@ void Duke3DWeaponSystem::UpdateHeavyBombDetonations()
                 sprite->yRepeat = 0;
                 heavyBombPickupAges_.erase(spriteIndex);
             }
-            it = heavyBombDetonationTics_.erase(it);
-        } else
-            ++it;
+            heavyBombDetonationTics_.erase(detonation);
+        }
     }
 
     for (const BuildSprite &effect : pendingExplosions)
