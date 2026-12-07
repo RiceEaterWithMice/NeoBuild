@@ -3257,6 +3257,38 @@ static void TestWeaponAndInventoryFramework()
             verticalBlastTarget->position.z - bombForVerticalBlast->position.z) >> 4;
     Require(targetDistanceFromBomb == 64,
             "the vertical blast fixture is halfway through the 128-unit Atomic radius");
+
+    Duke3DActorDefinition bossBlastDefinition;
+    bossBlastDefinition.tile = 1014;
+    bossBlastDefinition.health = 500;
+    bossBlastDefinition.badGuy = true;
+    bossBlastDefinition.attackType = Duke3DActorAttackType::Passive;
+    bossBlastDefinition.role = Duke3DActorRole::Boss;
+    Require(actors.RegisterDefinition(bossBlastDefinition),
+            "a passive boss is registered for Atomic blast knockback immunity testing");
+    BuildSprite bossBlastSprite;
+    bossBlastSprite.position = {
+        verticalBlastTarget->position.x,
+        verticalBlastTarget->position.y,
+        verticalBlastTarget->position.z
+    };
+    bossBlastSprite.sector = verticalBlastTarget->sector;
+    bossBlastSprite.status = 1;
+    bossBlastSprite.texture = 1014;
+    bossBlastSprite.flags = 257u;
+    bossBlastSprite.xRepeat = 16;
+    bossBlastSprite.yRepeat = 32;
+    bossBlastSprite.extra = 500;
+    const std::int32_t bossBlastTargetIndex = imports.sprites->Create(bossBlastSprite);
+    Require(bossBlastTargetIndex >= 0 &&
+                actors.TrackActorSprite(
+                    static_cast<std::size_t>(bossBlastTargetIndex), true),
+            "the boss blast target is registered as a live actor");
+    const std::int32_t bossHealthBeforeBlast = actors.GetHealth(
+        static_cast<std::size_t>(bossBlastTargetIndex));
+    const BuildVector3 bossPositionBeforeBlast = imports.sprites->Get(
+        static_cast<std::size_t>(bossBlastTargetIndex))->position;
+
     weapons.SetHeavyBombBlastTargetTiles({
         -1, -1, -1, -1, 1012, -1, -1, -1, -1
     });
@@ -3367,6 +3399,9 @@ static void TestWeaponAndInventoryFramework()
     weapons.UpdateHeavyBombPickups(1.0 / 26.0);
     const std::int32_t targetHealthAfterVerticalBlast = actors.GetHealth(
         static_cast<std::size_t>(targetIndex));
+    Require(actors.GetHealth(static_cast<std::size_t>(bossBlastTargetIndex)) <
+                bossHealthBeforeBlast,
+            "HEAVYHBOMB damages a boss even though its native radial impulse is suppressed");
     Require(actors.GetHealth(static_cast<std::size_t>(flammableStatusOneIndex)) <
                 flammableHealthBeforeBlast,
             "Atomic flammable tile exceptions bypass the status-one cstat and extra checks");
@@ -3393,6 +3428,12 @@ static void TestWeaponAndInventoryFramework()
     Require(knockedBackBlastTarget &&
                 knockedBackBlastTarget->position.x >= targetXBeforeBlastImpulse + 500.0,
             "HEAVYHBOMB applies the Atomic radial impulse to a living non-boss actor");
+    const BuildSprite *bossAfterBlastImpulse = imports.sprites->Get(
+        static_cast<std::size_t>(bossBlastTargetIndex));
+    Require(bossAfterBlastImpulse &&
+                bossAfterBlastImpulse->position.x == bossPositionBeforeBlast.x &&
+                bossAfterBlastImpulse->position.y == bossPositionBeforeBlast.y,
+            "Atomic boss targets receive no radial knockback");
     world.sectors[0].ceilingZ = originalBlastTestCeiling;
     world.sectors[0].floorZ = originalBlastTestFloor;
 
