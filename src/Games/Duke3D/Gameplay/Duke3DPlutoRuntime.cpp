@@ -2196,6 +2196,7 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
         {
             if (actors_) actors_->Kill(spriteIndex);
             else imports_->sprites->Destroy(spriteIndex);
+            SetLuaBoolean(state, context, "kill", true);
         }
     } else
     {

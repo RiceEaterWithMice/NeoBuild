@@ -3323,6 +3323,11 @@ static void TestPlutoRuntime()
     runtime.FixedUpdate(1.0 / 26.0);
     Require(!actors.IsActor(static_cast<std::size_t>(breakableActorIndex)),
             "the breakable prop runs its CON killit command after the weapon hit");
+    const BuildSprite *removedBreakable = imports.sprites->Get(
+        static_cast<std::size_t>(breakableActorIndex));
+    Require(removedBreakable && removedBreakable->texture == -1 &&
+                (removedBreakable->flags & 0x8000u) != 0,
+            "CON killit keeps the removed actor hidden instead of writing back its stale sprite state");
     const std::size_t breakableDebrisCount = static_cast<std::size_t>(std::count_if(
         world.sprites.begin() + static_cast<std::ptrdiff_t>(breakableEffectStart),
         world.sprites.end(),
