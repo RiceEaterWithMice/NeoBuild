@@ -3700,6 +3700,14 @@ static void TestPlutoRuntime()
     Require(actors.GetHealth(static_cast<std::size_t>(soundOwnerConditionActorIndex)) == 13 &&
                 sounds.HasFirstSpriteOwnerForActor(soundOwnerConditionActorIndex),
             "ifnosounds becomes false when the caller owns SoundOwner slot zero");
+
+    Require(setSoundMode(1), "soundonce is re-enabled after the owner slots were emptied");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex) &&
+                sounds.HasActiveVoiceForOwner(soundOnceFirstActorIndex) &&
+                !sounds.HasActiveVoiceForOwner(soundOnceSecondActorIndex) &&
+                sounds.HasActiveSpriteNumberedSound(42),
+            "soundonce follows the zero SoundOwner count even while an orphaned mixer voice is still audible");
     sounds.StopAllSounds();
     Require(setSoundMode(0), "numbered sound test actors are returned to idle");
 
