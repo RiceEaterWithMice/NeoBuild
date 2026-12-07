@@ -2520,10 +2520,18 @@ static void TestPlutoRuntime()
                         "state TEST_QUOTE\n"
                         "    ifvare TEST_QUOTE_MODE 5\n"
                         "        quote 0\n"
+                        "    ifvare TEST_QUOTE_MODE 7\n"
+                        "        quote 115\n"
+                        "    ifvare TEST_QUOTE_MODE 9\n"
+                        "        quote 116\n"
                         "ends\n"
                         "state TEST_MISSING_QUOTE\n"
                         "    ifvare TEST_QUOTE_MODE 6\n"
                         "        quote 99\n"
+                        "    ifvare TEST_QUOTE_MODE 8\n"
+                        "        quote 0\n"
+                        "    ifvare TEST_QUOTE_MODE 10\n"
+                        "        quote 0\n"
                         "ends\n"
                         "state TEST_IFP_ENDGAME\n"
                         "    ifp 16384\n"
@@ -2837,6 +2845,8 @@ static void TestPlutoRuntime()
             "test DEFS.CON is written");
     Require(fileSystem->WriteFile("USER.CON",
                 toBytes("definequote 0 TEST QUOTE\n"
+                        "definequote 115 KILL PRIORITY\n"
+                        "definequote 116 DEATH PRIORITY\n"
                         "definesound TEST_SOUND TEST.WAV 0 0 3 0 0\n"
                         "definelevelname 1 0 TRACKMAP.MAP 1:00 1:00 TEST LEVEL ONE\n"
                         "definelevelname 1 1 TRACKMAP2.MAP 1:00 1:00 TEST LEVEL TWO\n"
@@ -3764,6 +3774,22 @@ static void TestPlutoRuntime()
     runtime.FixedUpdate(1.0 / 26.0);
     Require(runtime.GetMessage() == "TEST QUOTE",
             "quote resolves the requested definequote text instead of displaying its numeric ID");
+    Require(setQuoteMode(7), "protected kill quote test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "KILL PRIORITY",
+            "CON quote 115 displays the original kill-priority message");
+    Require(setQuoteMode(8), "ordinary quote attempts to replace the protected kill quote");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "KILL PRIORITY",
+            "ordinary CON quotes cannot replace active quote 115");
+    Require(setQuoteMode(9), "protected death quote test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "DEATH PRIORITY",
+            "quote 116 can replace quote 115 while both use the protected priority");
+    Require(setQuoteMode(10), "ordinary quote attempts to replace the protected death quote");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "DEATH PRIORITY",
+            "ordinary CON quotes cannot replace active quote 116");
     runtime.SetMessage("Keep this message");
     Require(setQuoteMode(6), "missing quote test mode is enabled");
     runtime.FixedUpdate(1.0 / 26.0);

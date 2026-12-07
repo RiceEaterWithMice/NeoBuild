@@ -2085,21 +2085,23 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     } else if (command == "resetplayer")
     {
         if (player_) player_->Respawn();
-    } else if (command == "quote" || command == "debug")
+    } else if (command == "quote")
     {
-        std::string message = string(0);
-        if (command == "quote")
-        {
-            message.clear();
-            const int originalTop = lua_gettop(state);
-            lua_getglobal(state, "CON");
-            lua_getfield(state, -1, "text");
-            lua_getfield(state, -1, "definequote");
-            lua_pushinteger(state, static_cast<lua_Integer>(number(0)));
-            lua_gettable(state, -2);
-            if (lua_isstring(state, -1)) message = LuaText(state, -1);
-            lua_settop(state, originalTop);
-        }
+        const std::int32_t quoteId = static_cast<std::int32_t>(std::clamp(
+            number(0), static_cast<double>(INT32_MIN), static_cast<double>(INT32_MAX)));
+        const int originalTop = lua_gettop(state);
+        lua_getglobal(state, "CON");
+        lua_getfield(state, -1, "text");
+        lua_getfield(state, -1, "definequote");
+        lua_pushinteger(state, quoteId);
+        lua_gettable(state, -2);
+        const bool defined = lua_isstring(state, -1);
+        const std::string message = defined ? LuaText(state, -1) : std::string();
+        lua_settop(state, originalTop);
+        if (defined) SetQuoteMessage(quoteId, message);
+    } else if (command == "debug")
+    {
+        const std::string message = string(0);
         if (!message.empty()) SetMessage(message);
     } else if (command == "addkills")
     {
@@ -2881,7 +2883,28 @@ void Duke3DPlutoRuntime::SetMessage(std::string message, bool forceWhenDisabled)
     if (message.size() > MaximumMessageLength)
         message.resize(MaximumMessageLength);
     message_ = std::move(message);
+    activeQuoteId_ = -1;
     ++messageSerial_;
+}
+
+bool Duke3DPlutoRuntime::SetQuoteMessage(std::int32_t quoteId, std::string message)
+{
+    if (!messagesEnabled_) return false;
+    const bool activeQuoteHasPriority = activeQuoteId_ == 115 || activeQuoteId_ == 116;
+    const bool newQuoteHasPriority = quoteId == 115 || quoteId == 116;
+    if (activeQuoteHasPriority && !newQuoteHasPriority) return false;
+
+    if (message.size() > MaximumMessageLength)
+        message.resize(MaximumMessageLength);
+    message_ = std::move(message);
+    activeQuoteId_ = quoteId;
+    ++messageSerial_;
+    return true;
+}
+
+void Duke3DPlutoRuntime::ClearQuotePriority() noexcept
+{
+    activeQuoteId_ = -1;
 }
 
 const std::map<std::string, std::int32_t> &

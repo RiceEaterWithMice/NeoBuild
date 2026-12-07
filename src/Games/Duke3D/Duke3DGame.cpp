@@ -2113,7 +2113,11 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
         shownMessageSerial_ = pluto_.GetMessageSerial();
         messageSecondsRemaining_ = MessageDisplaySeconds;
     } else
+    {
         messageSecondsRemaining_ = std::max(0.0, messageSecondsRemaining_ - deltaSeconds);
+        if (messageSecondsRemaining_ <= 0.0)
+            pluto_.ClearQuotePriority();
+    }
 
     interactions_.FixedUpdate(deltaSeconds);
     worldSimulation_.FixedUpdate(deltaSeconds);

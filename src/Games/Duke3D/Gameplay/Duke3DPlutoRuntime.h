@@ -50,6 +50,8 @@ public:
     void SetMessagesEnabled(bool enabled) noexcept { messagesEnabled_ = enabled; }
     bool AreMessagesEnabled() const noexcept { return messagesEnabled_; }
     void SetMessage(std::string message, bool forceWhenDisabled = false);
+    bool SetQuoteMessage(std::int32_t quoteId, std::string message);
+    void ClearQuotePriority() noexcept;
     const std::map<std::string, std::int32_t> &GetVariables() const noexcept;
     bool RestoreVariables(const std::map<std::string, std::int32_t> &variables);
     bool GetConFileText(const std::string &fileName, std::string &source) const;
@@ -92,6 +94,7 @@ private:
     mutable std::map<std::string, std::int32_t> variables_;
     std::string message_;
     std::uint32_t messageSerial_ = 0;
+    std::int32_t activeQuoteId_ = -1;
     bool messagesEnabled_ = true;
     std::uint32_t unsupportedCommandCount_ = 0;
     bool monstersOff_ = false;
