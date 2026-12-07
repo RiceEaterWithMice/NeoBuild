@@ -957,6 +957,40 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
 
     while (heavyBombPickupTicAccumulator_ + 1.0e-9 >= ActorTicSeconds)
     {
+        // A collected map bomb stays hidden until its item-respawn timer ends.
+        for (std::size_t spriteIndex = 0;
+             spriteIndex < imports_->world->sprites.size(); ++spriteIndex)
+        {
+            auto respawn = heavyBombRespawnTics_.find(spriteIndex);
+            if (respawn == heavyBombRespawnTics_.end()) continue;
+
+            BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+            if (!sprite || sprite->status != 2 ||
+                sprite->texture != heavyBombPickupTile_ ||
+                (sprite->flags & HiddenSpriteFlag) == 0)
+            {
+                heavyBombRespawnTics_.erase(respawn);
+                continue;
+            }
+
+            if (--respawn->second > 0) continue;
+
+            sprite->flags = 257u;
+            heavyBombRespawnTics_.erase(respawn);
+            heavyBombPickupAges_[spriteIndex] = 0;
+
+            if (sounds_)
+            {
+                const Duke3DSoundBank::NumberedSound *teleporterSound =
+                    sounds_->FindAliasDefinition("TELEPORTER");
+                if (!teleporterSound || teleporterSound->number < 0)
+                    throw std::runtime_error(
+                        "Duke3D is missing the required TELEPORTER respawn sound definition");
+                sounds_->PlayNumberedAt(teleporterSound->number, sprite->position,
+                    sprite->sector, {}, false, static_cast<std::int32_t>(spriteIndex));
+            }
+        }
+
         // Atomic checks temp_data[0] before increasing it at the end of the
         // actor update. Keeping that order makes the first pickup possible
         // on the ninth update, when the stored count is already greater than 7.
@@ -1007,8 +1041,8 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
                 const BuildSprite *ownerSprite = sprite->owner >= 0
                     ? imports_->sprites->Get(static_cast<std::size_t>(sprite->owner))
                     : nullptr;
-                const bool ownerIsPlayer = ownerSprite &&
-                    ownerSprite->texture == pickupPlayer->texture;
+                const bool ownerIsPlayer = sprite->owner == playerSpriteIndex ||
+                    (ownerSprite && ownerSprite->texture == playerSpriteTile_);
 
                 const Duke3DSoundBank::NumberedSound *pickupSound = nullptr;
                 if (sounds_)
@@ -1042,9 +1076,19 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
                 if (!ownerIsPlayer)
                     player_->SetPaletteFlash(32, 0, 32, 0);
 
-                sprite->texture = -1;
-                sprite->flags = static_cast<std::uint16_t>(
-                    sprite->flags | HiddenSpriteFlag);
+                if (sprite->owner == static_cast<std::int32_t>(spriteIndex) &&
+                    respawnItems_)
+                {
+                    // Map bombs respawn in place; tossed player bombs are removed.
+                    sprite->flags = HiddenSpriteFlag;
+                    heavyBombRespawnTics_[spriteIndex] = heavyBombRespawnItemTime_;
+                } else
+                {
+                    sprite->texture = -1;
+                    sprite->flags = static_cast<std::uint16_t>(
+                        sprite->flags | HiddenSpriteFlag);
+                    heavyBombRespawnTics_.erase(spriteIndex);
+                }
                 heavyBombPickupAges_.erase(age);
             }
         }
