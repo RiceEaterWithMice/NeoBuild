@@ -3268,7 +3268,7 @@ static void TestWeaponAndInventoryFramework()
             "a passive boss is registered for Atomic blast knockback immunity testing");
     BuildSprite bossBlastSprite;
     bossBlastSprite.position = {
-        verticalBlastTarget->position.x,
+        bombForVerticalBlast->position.x - 32.0,
         verticalBlastTarget->position.y,
         verticalBlastTarget->position.z
     };
