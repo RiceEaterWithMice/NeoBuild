@@ -71,6 +71,7 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     explosionBottomTile_ = -1;
     handRemoteTile_ = -1;
     heavyBombScrapTile_ = -1;
+    heavyBombBlastTargetTiles_.fill(-1);
     heavyBombRemoteMode_ = false;
     heavyBombWeaponPhase_ = HeavyBombWeaponPhase::Ready;
     heavyBombWeaponTicAccumulator_ = 0.0;
@@ -211,6 +212,7 @@ void Duke3DWeaponSystem::Shutdown() noexcept
     explosionBottomTile_ = -1;
     handRemoteTile_ = -1;
     heavyBombScrapTile_ = -1;
+    heavyBombBlastTargetTiles_.fill(-1);
     heavyBombRespawnItemTime_ = 0;
     playerSpriteTile_ = -1;
     respawnMarkerRedTile_ = -1;
