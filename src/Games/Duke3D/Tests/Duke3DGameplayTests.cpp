@@ -2736,7 +2736,12 @@ static void TestPlutoRuntime()
                         "define FREEZEAMMO 359\ndefine COMMANDER 115\ndefine TEST_SOUND 42\n")),
             "test DEFS.CON is written");
     Require(fileSystem->WriteFile("USER.CON",
-                toBytes("definequote 0 TEST QUOTE\ndefinesound TEST_SOUND TEST.WAV 0 0 3 0 0\n")),
+                toBytes("definequote 0 TEST QUOTE\n"
+                        "definesound TEST_SOUND TEST.WAV 0 0 3 0 0\n"
+                        "definelevelname 1 0 TRACKMAP.MAP 1:00 1:00 TEST LEVEL ONE\n"
+                        "definelevelname 1 1 TRACKMAP2.MAP 1:00 1:00 TEST LEVEL TWO\n"
+                        "music 0 TITLE_TEST.MID\n"
+                        "music 1 TRACK0.MID TRACK1.MID\n")),
             "test USER.CON is written");
 
     Duke3DPlayerController player;
@@ -2775,6 +2780,27 @@ static void TestPlutoRuntime()
     Require(sounds.Initialize(imports, &error, &runtime),
             error.empty() ? "sound bank initializes from generated CON definitions" :
                 error.c_str());
+
+    std::string musicTrack;
+    Require(runtime.HasMusicDefinitions() &&
+                runtime.GetMusicTrack(1, 0, musicTrack) &&
+                musicTrack == "TRACK0.MID",
+            "CON music volume one uses zero-based level indexing");
+    Require(runtime.GetMusicTrack(1, 1, musicTrack) &&
+                musicTrack == "TRACK1.MID",
+            "CON music selects the second entry for level one");
+    Require(runtime.GetMusicTrack(0, 0, musicTrack) &&
+                musicTrack == "TITLE_TEST.MID",
+            "CON music volume zero supplies the title/environment track");
+    Require(runtime.GetMusicTrackForMap("trackmap2.map", musicTrack) &&
+                musicTrack == "TRACK1.MID",
+            "definelevelname connects map filenames to the correct CON music entry");
+    Require(sounds.GetMusicTrackForMap("TRACKMAP2.MAP", musicTrack) &&
+                musicTrack == "TRACK1.MID",
+            "Duke3D sound bank resolves map music from generated CON definitions");
+    Require(sounds.GetMusicTrackForMap("TRACKMAP.MAP", musicTrack) &&
+                musicTrack == "TRACK0.MID",
+            "Duke3D sound bank keeps volume and level selection separate");
 
     runtime.SetMessage("Pluto is running");
     Require(runtime.GetMessage() == "Pluto is running" &&

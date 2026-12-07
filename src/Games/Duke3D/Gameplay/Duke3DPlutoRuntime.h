@@ -54,6 +54,11 @@ public:
     bool RestoreVariables(const std::map<std::string, std::int32_t> &variables);
     bool GetConFileText(const std::string &fileName, std::string &source) const;
     std::int32_t GetDefineValue(const std::string &name) const noexcept;
+    bool HasMusicDefinitions() const noexcept;
+    bool GetMusicTrack(std::int32_t volume, std::int32_t level,
+                       std::string &track) const;
+    bool GetMusicTrackForMap(const std::string &mapName,
+                             std::string &track) const;
 
 private:
     static int LuaMessage(lua_State *state);

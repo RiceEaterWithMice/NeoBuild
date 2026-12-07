@@ -3005,6 +3005,145 @@ bool Duke3DPlutoRuntime::GetConFileText(const std::string &fileName,
     return foundFile;
 }
 
+bool Duke3DPlutoRuntime::HasMusicDefinitions() const noexcept
+{
+    if (!state_) return false;
+    const int top = lua_gettop(state_);
+    bool found = false;
+    lua_getglobal(state_, "CON");
+    if (lua_istable(state_, -1))
+    {
+        lua_getfield(state_, -1, "music");
+        if (lua_istable(state_, -1))
+        {
+            lua_pushnil(state_);
+            found = lua_next(state_, -2) != 0;
+            if (found) lua_pop(state_, 2);
+        }
+    }
+    lua_settop(state_, top);
+    return found;
+}
+
+bool Duke3DPlutoRuntime::GetMusicTrack(std::int32_t volume, std::int32_t level,
+                                       std::string &track) const
+{
+    track.clear();
+    if (!state_ || volume < 0 || volume > 255 || level < 0 || level > 10)
+        return false;
+
+    const int top = lua_gettop(state_);
+    bool found = false;
+    lua_getglobal(state_, "CON");
+    if (lua_istable(state_, -1))
+    {
+        lua_getfield(state_, -1, "music");
+        if (lua_istable(state_, -1))
+        {
+            lua_geti(state_, -1, static_cast<lua_Integer>(volume));
+            if (lua_istable(state_, -1))
+            {
+                // Original level numbers start at zero; Lua arrays start at one.
+                lua_geti(state_, -1, static_cast<lua_Integer>(level + 1));
+                const char *value = lua_tostring(state_, -1);
+                if (value && *value)
+                {
+                    track = value;
+                    found = true;
+                }
+            }
+        }
+    }
+    lua_settop(state_, top);
+    return found;
+}
+
+bool Duke3DPlutoRuntime::GetMusicTrackForMap(const std::string &mapName,
+                                             std::string &track) const
+{
+    track.clear();
+    if (!state_ || mapName.empty()) return false;
+
+    const auto normalize = [](std::string value)
+    {
+        std::replace(value.begin(), value.end(), '\\', '/');
+        const std::size_t separator = value.find_last_of('/');
+        if (separator != std::string::npos) value.erase(0, separator + 1);
+        const std::size_t extension = value.find_last_of('.');
+        if (extension != std::string::npos) value.erase(extension);
+        std::transform(value.begin(), value.end(), value.begin(),
+            [](unsigned char character)
+            {
+                return static_cast<char>(std::toupper(character));
+            });
+        return value;
+    };
+    const std::string wanted = normalize(mapName);
+    if (wanted.empty()) return false;
+
+    const auto parseIndex = [](const std::string &value, std::size_t start,
+                               std::size_t end, std::int32_t &result)
+    {
+        if (start >= end) return false;
+        std::int32_t parsed = 0;
+        for (std::size_t index = start; index < end; ++index)
+        {
+            const unsigned char character = static_cast<unsigned char>(value[index]);
+            if (!std::isdigit(character)) return false;
+            if (parsed > 100000) return false;
+            parsed = parsed * 10 + static_cast<std::int32_t>(character - '0');
+        }
+        result = parsed;
+        return true;
+    };
+
+    const int top = lua_gettop(state_);
+    bool found = false;
+    std::int32_t matchedVolume = -1;
+    std::int32_t matchedLevel = -1;
+    lua_getglobal(state_, "CON");
+    if (lua_istable(state_, -1))
+    {
+        lua_getfield(state_, -1, "levels");
+        if (lua_istable(state_, -1))
+        {
+            const int levelsIndex = lua_absindex(state_, -1);
+            lua_pushnil(state_);
+            while (lua_next(state_, levelsIndex) != 0)
+            {
+                bool matches = false;
+                if (lua_istable(state_, -1))
+                {
+                    lua_getfield(state_, -1, "filename");
+                    const char *filename = lua_tostring(state_, -1);
+                    matches = filename && normalize(filename) == wanted;
+                    lua_pop(state_, 1);
+                }
+
+                if (matches)
+                {
+                    const char *keyText = lua_tostring(state_, -2);
+                    const std::string key = keyText ? keyText : "";
+                    const std::size_t separator = key.find(':');
+                    if (separator != std::string::npos &&
+                        parseIndex(key, 0, separator, matchedVolume) &&
+                        parseIndex(key, separator + 1, key.size(), matchedLevel))
+                        found = true;
+                }
+
+                lua_pop(state_, 1);
+                if (found)
+                {
+                    lua_pop(state_, 1);
+                    break;
+                }
+            }
+        }
+    }
+    lua_settop(state_, top);
+    return found && GetMusicTrack(matchedVolume, matchedLevel, track);
+}
+
 std::int32_t Duke3DPlutoRuntime::GetDefineValue(const std::string &name) const noexcept
 {
     if (!state_ || name.empty()) return -1;

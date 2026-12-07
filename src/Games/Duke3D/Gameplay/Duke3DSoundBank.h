@@ -44,6 +44,8 @@ public:
         audio_->SetMaximumVoices(DefaultMaximumVoices);
         fileSystem_ = imports.fileSystem;
         conRuntime_ = conRuntime;
+        conMusicDefinitionsAvailable_ =
+            conRuntime_ && conRuntime_->HasMusicDefinitions();
         LoadLegacySoundDefinitions();
 
         std::vector<std::uint8_t> data;
@@ -322,6 +324,7 @@ public:
         musicTracks_.clear();
         ambienceVoices_.clear();
         musicManifestRequired_ = false;
+        conMusicDefinitionsAvailable_ = false;
         soundEnabled_ = true;
         musicEnabled_ = true;
         voicesEnabled_ = true;
@@ -406,6 +409,20 @@ public:
 
     void SetParentalLock(bool enabled) noexcept { parentalLock_ = enabled; }
 
+    bool GetMusicTrackForMap(const std::string &mapName, std::string &track) const
+    {
+        track.clear();
+        const auto found = musicTracks_.find(NormalizeMapName(mapName));
+        if (found != musicTracks_.end())
+        {
+            track = found->second;
+            return true;
+        }
+        if (musicManifestRequired_ || !conMusicDefinitionsAvailable_ || !conRuntime_)
+            return false;
+        return conRuntime_->GetMusicTrackForMap(mapName, track);
+    }
+
     bool PlayMusic(const std::string &mapName, std::string *error = nullptr)
     {
         if (!audio_ || !fileSystem_)
@@ -420,8 +437,8 @@ public:
             if (error) error->clear();
             return true;
         }
-        const auto found = musicTracks_.find(NormalizeMapName(mapName));
-        if (found == musicTracks_.end())
+        std::string track;
+        if (!GetMusicTrackForMap(mapName, track))
         {
             if (musicManifestRequired_)
             {
@@ -431,20 +448,32 @@ public:
             if (error) error->clear();
             return true;
         }
+        if (!IsSafeAssetPath(track))
+        {
+            if (error) *error = "CON music definition for " + mapName +
+                " contains an unsafe MIDI path";
+            return false;
+        }
 
         std::vector<std::uint8_t> data;
-        if (!fileSystem_->ReadFile(found->second, data) &&
-            !fileSystem_->ReadGroupEntry(found->second, data))
+        if (!fileSystem_->ReadFile(track, data) &&
+            !fileSystem_->ReadGroupEntry(track, data))
         {
-            if (error) *error = "required MIDI asset '" + found->second +
+            if (error) *error = "required MIDI asset '" + track +
                 "' for " + mapName + " is missing";
+            return false;
+        }
+        if (BuildMusic::MeasureMidi(data.data(), data.size()) == 0)
+        {
+            if (error) *error = "required MIDI asset '" + track +
+                "' for " + mapName + " is invalid";
             return false;
         }
 
         std::string musicError;
         if (!audio_->Music().Play(data.data(), data.size(), true, &musicError))
         {
-            if (error) *error = "required MIDI asset '" + found->second +
+            if (error) *error = "required MIDI asset '" + track +
                 "' for " + mapName + " is invalid: " + musicError;
             return false;
         }
@@ -471,7 +500,8 @@ public:
         std::vector<std::uint8_t> data;
         if (!ReadAsset(path, data))
         {
-            if (path != "GRABBAG.MID" && ReadAsset("GRABBAG.MID", data))
+            if (!conMusicDefinitionsAvailable_ &&
+                path != "GRABBAG.MID" && ReadAsset("GRABBAG.MID", data))
             {
                 // GRABBAG.MID is the first environment track in the original shareware data.
             } else
@@ -526,6 +556,13 @@ public:
 private:
     std::string FindTitleMusicTrack() const
     {
+        if (conMusicDefinitionsAvailable_ && conRuntime_)
+        {
+            std::string track;
+            if (conRuntime_->GetMusicTrack(0, 0, track) && IsSafeAssetPath(track))
+                return track;
+        }
+
         std::vector<std::uint8_t> defs;
         if (ReadLegacyConAsset("DEFS.CON", defs))
         {
@@ -900,7 +937,14 @@ private:
 
         std::vector<std::uint8_t> data;
         if (!ReadAsset("DUKE3D.MUSIC", data))
+        {
+            if (conMusicDefinitionsAvailable_)
+            {
+                if (error) error->clear();
+                return true;
+            }
             return LoadSharewareMusic(error);
+        }
 
         musicManifestRequired_ = true;
         const std::string text(data.begin(), data.end());
@@ -1220,6 +1264,7 @@ private:
     std::unordered_map<std::int32_t, BuildSoundId> numberedLoaded_;
     std::unordered_map<std::string, std::string> musicTracks_;
     bool musicManifestRequired_ = false;
+    bool conMusicDefinitionsAvailable_ = false;
     std::uint32_t originalMaximumVoices_ = 0;
     bool hasOriginalMaximumVoices_ = false;
 };
