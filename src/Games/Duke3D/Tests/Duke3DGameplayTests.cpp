@@ -1802,12 +1802,14 @@ static void TestActorsWeaponsAndPickups()
                 (distantCollisionPipeBombSprite->flags & 257u) == 257u,
             "HEAVYHBOMB clears collision bits within 1220 findplayer units and restores them beyond");
 
-    Require(weapons.SetHeavyBombWaterSplashTile(1600),
-            "water splash animation tile is configured for the native actor test");
+    Require(weapons.SetHeavyBombWaterSplashTile(1600, 200),
+            "water splash animation and FLOORSLIME tiles are configured for the native actor test");
     BuildSector &pipeBombWaterSector =
         world.sectors[static_cast<std::size_t>(bombPickupPlayer.sector)];
     const std::int16_t originalPipeBombSectorLotag = pipeBombWaterSector.lotag;
+    const std::int16_t originalPipeBombFloorTexture = pipeBombWaterSector.floorTexture;
     pipeBombWaterSector.lotag = 1;
+    pipeBombWaterSector.floorTexture = 200;
     BuildSprite waterPipeBomb;
     waterPipeBomb.position = { bombPickupPlayer.position.x + 900.0,
                                bombPickupPlayer.position.y,
@@ -1846,10 +1848,13 @@ static void TestActorsWeaponsAndPickups()
         });
     Require(firstWaterSplash != world.sprites.end() &&
                 firstWaterSplash->flags == 128u && firstWaterSplash->shade == -16 &&
-                firstWaterSplash->xRepeat == 12 && firstWaterSplash->yRepeat == 12 &&
+                firstWaterSplash->xRepeat >= 8 && firstWaterSplash->xRepeat <= 15 &&
+                firstWaterSplash->xRepeat == firstWaterSplash->yRepeat &&
+                firstWaterSplash->palette == 7 &&
                 firstWaterSplash->extra == std::numeric_limits<std::int16_t>::min() &&
+                firstWaterSplash->clipDistance == 0 &&
                 std::abs(firstWaterSplash->position.z - waterPipeBombFloor) < 0.01,
-            "surface-water HEAVYHBOMB creates a transient WATERSPLASH2 sprite");
+            "surface-water HEAVYHBOMB creates a random-sized slime-paletted WATERSPLASH2 sprite");
     for (int tic = 0; tic < 3; ++tic)
         advancePipeBombTic();
     const std::size_t repeatedWaterSplashes = static_cast<std::size_t>(std::count_if(
@@ -1868,6 +1873,7 @@ static void TestActorsWeaponsAndPickups()
     Require(firstWaterSplash->texture == -1,
             "the WATERSPLASH2 actor completes its five-frame transient lifecycle");
     pipeBombWaterSector.lotag = originalPipeBombSectorLotag;
+    pipeBombWaterSector.floorTexture = originalPipeBombFloorTexture;
     weapons.SetHeavyBombWaterSplashTile(-1);
 
     BuildSprite bouncingPipeBomb;
