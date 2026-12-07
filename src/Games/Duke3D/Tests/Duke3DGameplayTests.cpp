@@ -3238,19 +3238,19 @@ static void TestWeaponAndInventoryFramework()
     const std::int32_t originalBlastTestFloor =
         world.sectors[0].floorZ;
     world.sectors[0].ceilingZ = static_cast<std::int32_t>(
-        bombForVerticalBlast->position.z - 160000.0);
+        bombForVerticalBlast->position.z - 4096.0);
     world.sectors[0].floorZ = static_cast<std::int32_t>(
-        bombForVerticalBlast->position.z + 160000.0);
+        bombForVerticalBlast->position.z + 4096.0);
     verticalBlastTarget->position = {
         bombForVerticalBlast->position.x,
         bombForVerticalBlast->position.y,
-        bombForVerticalBlast->position.z + 102400.0
+        bombForVerticalBlast->position.z + 1024.0
     };
     const std::int32_t targetDistanceFromBomb =
         static_cast<std::int32_t>(
             verticalBlastTarget->position.z - bombForVerticalBlast->position.z) >> 4;
-    Require(targetDistanceFromBomb == 6400,
-            "the vertical blast fixture is halfway through Atomic's scaled z radius");
+    Require(targetDistanceFromBomb == 64,
+            "the vertical blast fixture is halfway through the 128-unit Atomic radius");
     weapons.UpdateHeavyBombPickups(1.0 / 26.0);
     weapons.UpdateHeavyBombPickups(1.0 / 26.0);
     const std::int32_t targetHealthAfterVerticalBlast = actors.GetHealth(
