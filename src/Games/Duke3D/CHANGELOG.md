@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Initialize map-placed HEAVYHBOMB sprites as native status-two actors and
+  advance their movement on the 26 Hz actor clock. The movement slice applies
+  Atomic's vertical scale, bounded floor bounces, bounce sound, horizontal
+  friction and wall-hit angle reflection. It does not yet reproduce the
+  original water-surface behavior or detonation lifecycle.
 - Match the native HEAVYHBOMB map-owned pickup and item-respawn slice:
   preserve self ownership, the ninth-update age gate, the 788-unit range,
   player-owner detection through the APLAYER tile, DUKE_GET feedback, and the
