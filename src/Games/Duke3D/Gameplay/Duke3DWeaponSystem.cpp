@@ -276,6 +276,12 @@ void Duke3DWeaponSystem::FixedUpdate(double deltaSeconds)
         return;
     }
 
+    if (UpdateHeavyBombWeapon(step))
+    {
+        fireRequested_ = false;
+        return;
+    }
+
     if (state_ == Duke3DWeaponState::Firing && fireAnimationRemaining_ <= 0.0)
         state_ = fireCooldown_ > 0.0 ? Duke3DWeaponState::Cooldown : Duke3DWeaponState::Ready;
     else if (state_ == Duke3DWeaponState::Cooldown && fireCooldown_ <= 0.0)
@@ -832,7 +838,8 @@ void Duke3DWeaponSystem::RequestWeapon(Duke3DWeapon weapon) noexcept
     if (!player_ || index >= visuals_.size() || !IsWeaponSupported(weapon) ||
         visuals_[index].idleTile < 0 || !player_->GetState().OwnsWeapon(weapon) ||
         weapon == player_->GetState().GetCurrentWeapon() ||
-        state_ == Duke3DWeaponState::Switching)
+        state_ == Duke3DWeaponState::Switching ||
+        heavyBombWeaponPhase_ != HeavyBombWeaponPhase::Ready)
         return;
 
     pendingWeapon_ = weapon;
@@ -877,32 +884,6 @@ bool Duke3DWeaponSystem::FireCurrentWeapon()
         visuals_[visualIndex].idleTile < 0)
         return false;
 
-    if (weapon == Duke3DWeapon::PipeBomb)
-    {
-        if (heavyBombRemoteMode_)
-        {
-            DetonateOwnedHeavyBombs();
-            heavyBombRemoteMode_ = false;
-            fireCooldown_ = profile.fireInterval;
-            fireAnimationDuration_ = std::min(
-                0.22, std::max(0.08, profile.fireInterval * 0.45));
-            fireAnimationRemaining_ = fireAnimationDuration_;
-            state_ = Duke3DWeaponState::Firing;
-            return true;
-        }
-
-        const bool thrown = ThrowHeavyBomb();
-        if (thrown)
-        {
-            fireCooldown_ = profile.fireInterval;
-            fireAnimationDuration_ = std::min(
-                0.22, std::max(0.08, profile.fireInterval * 0.45));
-            fireAnimationRemaining_ = fireAnimationDuration_;
-            state_ = Duke3DWeaponState::Firing;
-        }
-        return thrown;
-    }
-
     Duke3DPlayerState &state = player_->GetMutableState();
     if (profile.ammoCost > 0 && !state.SpendAmmo(profile.ammo, profile.ammoCost))
     {
@@ -935,7 +916,7 @@ bool Duke3DWeaponSystem::FireCurrentWeapon()
     return true;
 }
 
-bool Duke3DWeaponSystem::ThrowHeavyBomb()
+bool Duke3DWeaponSystem::ThrowHeavyBomb(std::uint8_t holdDelay)
 {
     if (!imports_ || !imports_->world || !imports_->sprites || !imports_->geometry ||
         !player_ || heavyBombPickupTile_ < 0 || heavyBombStrength_ <= 0 ||
@@ -971,7 +952,11 @@ bool Duke3DWeaponSystem::ThrowHeavyBomb()
     bomb.yRepeat = 9;
     bomb.angle = static_cast<std::int16_t>(camera.angle & 2047);
     bomb.owner = static_cast<std::int16_t>(playerSpriteIndex);
-    bomb.xVelocity = static_cast<std::int16_t>(groundedCrouch ? 15 : 140);
+    const std::int32_t launchSpeed = (groundedCrouch ? 15 : 140) +
+        (static_cast<std::int32_t>(holdDelay) << 5);
+    bomb.xVelocity = static_cast<std::int16_t>(std::clamp(
+        launchSpeed, static_cast<std::int32_t>(INT16_MIN),
+        static_cast<std::int32_t>(INT16_MAX)));
     bomb.yVelocity = 0;
     bomb.zVelocity = static_cast<std::int16_t>(std::clamp(
         groundedCrouch ? (camera.horizon - 100) * 20
@@ -1007,7 +992,146 @@ bool Duke3DWeaponSystem::ThrowHeavyBomb()
     }
 
     heavyBombPickupAges_[static_cast<std::size_t>(spriteIndex)] = 0;
-    heavyBombRemoteMode_ = true;
+    return true;
+}
+
+bool Duke3DWeaponSystem::UpdateHeavyBombWeapon(double deltaSeconds)
+{
+    if (!player_ ||
+        player_->GetState().GetCurrentWeapon() != Duke3DWeapon::PipeBomb)
+        return false;
+
+    if (heavyBombWeaponPhase_ == HeavyBombWeaponPhase::Ready)
+    {
+        if (heavyBombNeedsFireRelease_)
+        {
+            if (!fireHeld_) heavyBombNeedsFireRelease_ = false;
+            return true;
+        }
+        if (!(fireHeld_ || fireRequested_)) return false;
+        if (player_->IsTipActive() || player_->IsPstomping()) return true;
+
+        if (heavyBombRemoteMode_)
+            heavyBombWeaponPhase_ = HeavyBombWeaponPhase::RemoteTriggering;
+        else
+        {
+            if (!player_->GetState().OwnsWeapon(Duke3DWeapon::PipeBomb) ||
+                player_->GetState().GetAmmo(Duke3DAmmo::PipeBombs) <= 0)
+                return true;
+            heavyBombWeaponPhase_ = HeavyBombWeaponPhase::Throwing;
+            heavyBombHoldDelay_ = 0;
+            heavyBombRapidFireHold_ = false;
+        }
+
+        heavyBombWeaponFrame_ = 1;
+        heavyBombWeaponTicAccumulator_ = 0.0;
+        fireAnimationDuration_ = 20.0 / 26.0;
+        fireAnimationRemaining_ = fireAnimationDuration_;
+        fireCooldown_ = 0.0;
+        state_ = Duke3DWeaponState::Firing;
+        fireRequested_ = false;
+    }
+
+    constexpr double WeaponTicSeconds = 1.0 / 26.0;
+    heavyBombWeaponTicAccumulator_ += std::clamp(deltaSeconds, 0.0, 0.25);
+    while (heavyBombWeaponTicAccumulator_ + 1.0e-9 >= WeaponTicSeconds)
+    {
+        if (heavyBombWeaponPhase_ == HeavyBombWeaponPhase::Throwing)
+        {
+            if (heavyBombRapidFireHold_)
+            {
+                if (fireHeld_)
+                {
+                    heavyBombWeaponTicAccumulator_ = 0.0;
+                    break;
+                }
+                heavyBombRapidFireHold_ = false;
+            }
+
+            // The original hand-bomb animation pauses at frame six while fire
+            // is held. Releasing fire lets the throw animation continue.
+            if (heavyBombWeaponFrame_ == 6 && fireHeld_)
+            {
+                heavyBombRapidFireHold_ = true;
+                heavyBombWeaponTicAccumulator_ = 0.0;
+                break;
+            }
+
+            ++heavyBombWeaponFrame_;
+            if (heavyBombWeaponFrame_ == 12)
+            {
+                if (!ThrowHeavyBomb(heavyBombHoldDelay_))
+                {
+                    heavyBombWeaponPhase_ = HeavyBombWeaponPhase::Ready;
+                    heavyBombWeaponFrame_ = 0;
+                    heavyBombWeaponTicAccumulator_ = 0.0;
+                    heavyBombNeedsFireRelease_ = true;
+                    state_ = Duke3DWeaponState::Ready;
+                    return true;
+                }
+                PlaySound("pipebomb_throw");
+            } else if (heavyBombWeaponFrame_ < 12 && fireHeld_ &&
+                       heavyBombHoldDelay_ < UINT8_MAX)
+            {
+                ++heavyBombHoldDelay_;
+            }
+
+            if (heavyBombWeaponFrame_ > 19)
+            {
+                // Atomic finishes the hand-bomb animation before showing the
+                // remote. A fresh press is needed to trigger the remote.
+                heavyBombRemoteMode_ = true;
+                heavyBombWeaponPhase_ = HeavyBombWeaponPhase::Ready;
+                heavyBombWeaponFrame_ = 0;
+                heavyBombWeaponTicAccumulator_ = 0.0;
+                heavyBombNeedsFireRelease_ = true;
+                fireCooldown_ = 0.0;
+                fireAnimationRemaining_ = 0.0;
+                state_ = Duke3DWeaponState::Ready;
+                return true;
+            }
+        } else if (heavyBombWeaponPhase_ == HeavyBombWeaponPhase::RemoteTriggering)
+        {
+            ++heavyBombWeaponFrame_;
+            if (heavyBombWeaponFrame_ == 2)
+                DetonateOwnedHeavyBombs();
+
+            if (heavyBombWeaponFrame_ == 10)
+            {
+                heavyBombRemoteMode_ = false;
+                heavyBombWeaponPhase_ = HeavyBombWeaponPhase::Ready;
+                heavyBombWeaponFrame_ = 0;
+                heavyBombWeaponTicAccumulator_ = 0.0;
+                heavyBombNeedsFireRelease_ = true;
+                fireCooldown_ = 0.0;
+                fireAnimationRemaining_ = 0.0;
+                state_ = Duke3DWeaponState::Ready;
+
+                if (player_->GetState().GetAmmo(Duke3DAmmo::PipeBombs) <= 0)
+                {
+                    Duke3DPlayerState &playerState = player_->GetMutableState();
+                    for (std::int32_t candidateIndex =
+                             static_cast<std::int32_t>(Duke3DWeapon::PipeBomb) - 1;
+                         candidateIndex >= 0; --candidateIndex)
+                    {
+                        const Duke3DWeapon candidate =
+                            static_cast<Duke3DWeapon>(candidateIndex);
+                        const WeaponProfile candidateProfile = GetProfile(candidate);
+                        if (!playerState.OwnsWeapon(candidate) ||
+                            (candidateProfile.ammoCost > 0 &&
+                             playerState.GetAmmo(candidateProfile.ammo) <= 0))
+                            continue;
+                        if (playerState.SelectWeapon(candidate)) break;
+                    }
+                }
+                return true;
+            }
+        }
+
+        heavyBombWeaponTicAccumulator_ -= WeaponTicSeconds;
+    }
+
+    state_ = Duke3DWeaponState::Firing;
     return true;
 }
 
