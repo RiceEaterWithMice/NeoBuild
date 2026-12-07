@@ -4442,6 +4442,8 @@ static void TestPlutoRuntime()
         }));
     Require(visibleGlassCount == 0,
             "status-five glass completes its three bounces and is removed");
+    runtime.UnbindGameplaySystems();
+    heavyBombWeapons.Shutdown();
     tossedPickups.Shutdown();
     actors.Shutdown();
 
