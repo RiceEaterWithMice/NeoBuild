@@ -1806,6 +1806,32 @@ static void TestActorsWeaponsAndPickups()
                 settledBouncePipeBomb->xVelocity == 0,
             "HEAVYHBOMB completes its three native bounces and settles on the floor");
 
+    BuildSprite wallBouncePipeBomb;
+    wallBouncePipeBomb.position = { 4000.0, 0.0, bombPickupPlayer.position.z };
+    wallBouncePipeBomb.sector = bombPickupPlayer.sector;
+    wallBouncePipeBomb.status = 2;
+    wallBouncePipeBomb.clipDistance = 0;
+    wallBouncePipeBomb.texture = 362;
+    wallBouncePipeBomb.shade = -17;
+    wallBouncePipeBomb.xRepeat = 9;
+    wallBouncePipeBomb.yRepeat = 9;
+    wallBouncePipeBomb.yVelocity = 4;
+    wallBouncePipeBomb.flags = 257u;
+    wallBouncePipeBomb.angle = 0;
+    wallBouncePipeBomb.xVelocity = 128;
+    wallBouncePipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(wallBouncePipeBomb);
+    const std::int32_t wallBouncePipeBombIndex = imports.sprites->Create(wallBouncePipeBomb);
+    Require(wallBouncePipeBombIndex >= 0,
+            "native HEAVYHBOMB is created near a wall for reflection testing");
+    advancePipeBombTic();
+    const BuildSprite *reflectedWallPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(wallBouncePipeBombIndex));
+    Require(reflectedWallPipeBomb && reflectedWallPipeBomb->angle == 1024 &&
+                reflectedWallPipeBomb->xVelocity < 64 &&
+                reflectedWallPipeBomb->position.x <= 4096.0,
+            "HEAVYHBOMB reflects its direction and loses half its speed after a wall hit");
+
     const std::int32_t pipeBombAmmoBeforeDrop =
         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
     BuildSprite droppedPipeBomb;
