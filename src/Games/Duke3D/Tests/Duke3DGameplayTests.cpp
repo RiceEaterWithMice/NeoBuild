@@ -1734,6 +1734,71 @@ static void TestActorStateMachine()
     engine.Shutdown();
 }
 
+static void TestBossDifficultyThreshold()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
+    Require(engine.Initialize(), "engine initializes for boss difficulty test");
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    BuildSprite boss;
+    boss.position = { 500.0, 0.0, 8192.0 };
+    boss.sector = 0;
+    boss.status = 1;
+    boss.texture = 10;
+    boss.flags = 1;
+    boss.xRepeat = 16;
+    boss.yRepeat = 32;
+    boss.clipDistance = 32;
+    const std::int32_t bossIndex = imports.sprites->Create(boss);
+    Require(bossIndex >= 0, "boss sprite is created");
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for boss difficulty test");
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for boss difficulty test");
+
+    Duke3DActorDefinition definition;
+    definition.tile = 10;
+    definition.health = 100;
+    definition.moveSpeed = 0.0;
+    definition.contactDamage = 0;
+    definition.attackRange = 1024.0;
+    definition.collisionRadius = 64.0;
+    definition.detectionRange = 2048.0;
+    definition.attackInterval = 1.0;
+    definition.painDuration = 0.0;
+    definition.attackType = Duke3DActorAttackType::Ranged;
+    definition.projectileSpeed = 1.0;
+    definition.projectileDamage = 10;
+    definition.role = Duke3DActorRole::Boss;
+    Require(actors.RegisterDefinition(definition), "boss definition is accepted");
+    Require(actors.BuildActorsFromMap() == 1, "boss is registered");
+
+    actors.SetDifficulty(0);
+    Require(actors.GetHealth(static_cast<std::size_t>(bossIndex)) == 75,
+            "easy difficulty applies its reduced maximum boss health");
+    Require(actors.ApplyDamage(static_cast<std::size_t>(bossIndex), 35) &&
+                actors.GetHealth(static_cast<std::size_t>(bossIndex)) == 40,
+            "boss can be damaged to just above half of its adjusted maximum health");
+
+    for (int tic = 0; tic < 20; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    Require(actors.GetActiveProjectileCount() == 1,
+            "boss launches its first projectile after detecting the player");
+
+    for (int tic = 0; tic < 18; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    Require(actors.GetActiveProjectileCount() == 1,
+            "boss above half of difficulty-adjusted health keeps its normal attack interval");
+
+    actors.Shutdown();
+    player.Shutdown();
+    engine.Shutdown();
+}
+
 static void TestBuiltInActorTileMappings()
 {
     BuildEngine engine;
@@ -5972,6 +6037,7 @@ int RunDuke3DGameplayTests()
     TestTraversalRules();
     TestActorsWeaponsAndPickups();
     TestActorStateMachine();
+    TestBossDifficultyThreshold();
     TestBuiltInActorTileMappings();
     TestRewardScatterCollision();
     TestWeaponAndInventoryFramework();

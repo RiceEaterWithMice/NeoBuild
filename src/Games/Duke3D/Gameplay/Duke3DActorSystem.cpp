@@ -1667,7 +1667,7 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
             {
                 LaunchProjectile(actor, *sprite, *definition, targetPosition);
                 const bool enragedBoss = definition->role == Duke3DActorRole::Boss &&
-                    actor.health * 2 <= definition->health;
+                    actor.health <= actor.maximumHealth / 2;
                 actor.attackCooldown = definition->attackInterval *
                     (enragedBoss ? 0.65 : 1.0);
             } else if (definition->contactDamage > 0)
@@ -1798,7 +1798,7 @@ void Duke3DActorSystem::LaunchProjectile(const Actor &actor,
     projectile.sector = sprite.sector;
     projectile.ownerSprite = actor.spriteIndex;
     const bool enragedBoss = definition.role == Duke3DActorRole::Boss &&
-        actor.health * 2 <= definition.health;
+        actor.health <= actor.maximumHealth / 2;
     static constexpr double DamageScale[] = { 0.65, 1.0, 1.25, 1.5 };
     const std::int32_t baseDamage = static_cast<std::int32_t>(
         std::ceil(definition.projectileDamage * DamageScale[difficulty_]));
