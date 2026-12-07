@@ -38,6 +38,7 @@
 #include <array>
 #include <algorithm>
 #include <memory>
+#include <utility>
 #include <limits>
 
 static void Require(bool condition, const char *message)
@@ -118,6 +119,7 @@ static void TestDuke3DQuoteHud()
     imports.assets = engine.GetImports().assets;
     RecordingGameView view;
     imports.view = &view;
+    Require(imports.assets != nullptr, "quote HUD test receives the engine asset manager");
     BuildWorld &world = engine.GetWorld();
     world.viewport.width = 320;
     world.viewport.height = 200;

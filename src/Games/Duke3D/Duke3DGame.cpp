@@ -1919,15 +1919,6 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
 {
     if (!imports_ || !initialized_ || !sessionStarted_ || menu_.IsOpen()) return;
 
-    // Messages stay up for 100 game tics (30 per second), restarting whenever a
-    // new one is posted.
-    if (pluto_.GetMessageSerial() != shownMessageSerial_)
-    {
-        shownMessageSerial_ = pluto_.GetMessageSerial();
-        messageSecondsRemaining_ = MessageDisplaySeconds;
-    }
-    messageSecondsRemaining_ = std::max(0.0, messageSecondsRemaining_ - deltaSeconds);
-
     // Relative mouse input is enabled only while the player is in the level.
     imports_->view->SetMouseCapture(true);
     const bool wasPlayingDmo = dmo_->GetMode() == BuildDemoSystem::Mode::Playback;
@@ -2073,6 +2064,15 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
     }
 
     pluto_.FixedUpdate(deltaSeconds);
+
+    // Start the timer on the same update that a script posts the quote.
+    if (pluto_.GetMessageSerial() != shownMessageSerial_)
+    {
+        shownMessageSerial_ = pluto_.GetMessageSerial();
+        messageSecondsRemaining_ = MessageDisplaySeconds;
+    } else
+        messageSecondsRemaining_ = std::max(0.0, messageSecondsRemaining_ - deltaSeconds);
+
     interactions_.FixedUpdate(deltaSeconds);
     worldSimulation_.FixedUpdate(deltaSeconds);
 
