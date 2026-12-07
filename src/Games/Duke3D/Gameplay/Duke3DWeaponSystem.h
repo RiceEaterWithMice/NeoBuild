@@ -36,6 +36,7 @@ public:
     void Shutdown() noexcept;
     void HandleInput(const BuildInputEvent &event) noexcept;
     void FixedUpdate(double deltaSeconds);
+    void UpdateHeavyBombPickups(double deltaSeconds);
     void ResetTransientState() noexcept;
     void SetHeavyBombPickupTile(std::int32_t tile) noexcept;
     void ClearFireInput() noexcept;
@@ -118,7 +119,6 @@ private:
                           std::int32_t projectileTile = -1,
                           std::int32_t impactTile = -1);
     void UpdateProjectiles(double deltaSeconds);
-    void UpdateHeavyBombPickups(double deltaSeconds);
     void Explode(const Projectile &projectile);
     std::int32_t AcquireProjectileSprite(std::int32_t tile,
                                          const BuildVector3 &position,
