@@ -3005,6 +3005,7 @@ static void TestWeaponAndInventoryFramework()
     detonatedMapBomb.status = 2;
     detonatedMapBomb.texture = 362;
     detonatedMapBomb.owner = -1;
+    detonatedMapBomb.xVelocity = 32;
     detonatedMapBomb.flags = 257u;
     detonatedMapBomb.clipDistance = 0;
     detonatedMapBomb.shade = -17;
@@ -3023,8 +3024,11 @@ static void TestWeaponAndInventoryFramework()
     detonatedMapBombOwner->owner = static_cast<std::int16_t>(detonatedMapBombIndex);
 
     fire(BuildKey::Digit2);
-    Require(weapons.GetPendingHeavyBombDetonationCount() == 1,
-            "a weapon hits the map-owned HEAVYHBOMB and starts its detonation state");
+    const BuildSprite *stoppedDetonatedMapBomb = imports.sprites->Get(
+        static_cast<std::size_t>(detonatedMapBombIndex));
+    Require(weapons.GetPendingHeavyBombDetonationCount() == 1 &&
+                stoppedDetonatedMapBomb && stoppedDetonatedMapBomb->xVelocity == 0,
+            "a weapon hit starts bomb detonation and immediately stops horizontal movement");
     for (int tic = 0; tic < 21; ++tic)
         weapons.UpdateHeavyBombPickups(1.0 / 26.0);
     const BuildSprite *hiddenDetonatedMapBomb = imports.sprites->Get(
