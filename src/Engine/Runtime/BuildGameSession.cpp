@@ -127,6 +127,9 @@ void BuildGameSession::Update(double deltaSeconds, double fixedUpdateSeconds,
     if (engineImports.debugOverlay)
         engineImports.debugOverlay->PrepareFrame(deltaSeconds);
 
+    if (imports.audio)
+        imports.audio->Update();
+
     if (consoleOpen)
     {
         accumulator_ = 0.0;
@@ -149,9 +152,6 @@ void BuildGameSession::Update(double deltaSeconds, double fixedUpdateSeconds,
 
         game.Update(deltaSeconds);
     }
-
-    if (imports.audio)
-        imports.audio->Update();
 
     (void)frameNumber;
 }

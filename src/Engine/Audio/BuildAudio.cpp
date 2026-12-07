@@ -103,10 +103,12 @@ void BuildAudio::Shutdown() noexcept
         voices_.clear();
         sounds_.clear();
         finished_.clear();
+        finishedListeners_.clear();
+        nextVoiceFinishedListenerId_ = 1;
+        finishedCallback_ = nullptr;
         reverbBuffer_.clear();
         reverbPosition_ = 0;
     }
-    finishedCallback_ = nullptr;
     paused_ = false;
     music_.Shutdown();
     BuildModule::Shutdown();
@@ -241,7 +243,7 @@ void BuildAudio::BeginStopLocked(Voice &voice)
     voice.stopping = true;
     voice.targetLeft = 0.0f;
     voice.targetRight = 0.0f;
-    finished_.push_back(voice.userData);
+    finished_.push_back({ voice.handle, voice.userData });
 }
 
 void BuildAudio::RefreshGainsLocked()
@@ -526,6 +528,32 @@ void BuildAudio::SetVoiceFinishedCallback(VoiceFinishedCallback callback)
     finishedCallback_ = std::move(callback);
 }
 
+BuildAudio::VoiceFinishedListenerId BuildAudio::AddVoiceFinishedListener(
+    VoiceFinishedEventCallback callback)
+{
+    if (!callback) return 0;
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (nextVoiceFinishedListenerId_ == 0) nextVoiceFinishedListenerId_ = 1;
+    const VoiceFinishedListenerId listenerId = nextVoiceFinishedListenerId_++;
+    if (nextVoiceFinishedListenerId_ == 0) nextVoiceFinishedListenerId_ = 1;
+    finishedListeners_.push_back({ listenerId, std::move(callback) });
+    return listenerId;
+}
+
+bool BuildAudio::RemoveVoiceFinishedListener(VoiceFinishedListenerId listenerId)
+{
+    if (listenerId == 0) return false;
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto listener = std::find_if(finishedListeners_.begin(), finishedListeners_.end(),
+        [listenerId](const VoiceFinishedListener &entry)
+        {
+            return entry.id == listenerId;
+        });
+    if (listener == finishedListeners_.end()) return false;
+    finishedListeners_.erase(listener);
+    return true;
+}
+
 void BuildAudio::SubmitBackendStateLocked()
 {
     if (!backend_ || !backend_->UsesNativeVoices()) return;
@@ -558,8 +586,9 @@ void BuildAudio::Update()
     if (backend_ && backend_->UsesNativeVoices())
         backend_->CollectFinishedVoices(completed);
 
-    std::vector<std::uint64_t> pending;
+    std::vector<VoiceFinishedEvent> pending;
     VoiceFinishedCallback callback;
+    std::vector<VoiceFinishedEventCallback> listeners;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         for (const std::int32_t handle : completed)
@@ -567,16 +596,27 @@ void BuildAudio::Update()
             const auto voice = std::find_if(voices_.begin(), voices_.end(),
                 [handle](const Voice &item) { return item.handle == handle; });
             if (voice == voices_.end()) continue;
-            if (!voice->stopping) finished_.push_back(voice->userData);
+            if (!voice->stopping)
+                finished_.push_back({ voice->handle, voice->userData });
             voices_.erase(voice);
         }
         SubmitBackendStateLocked();
         pending.swap(finished_);
-        callback = finishedCallback_;
+        if (!pending.empty())
+        {
+            callback = finishedCallback_;
+            listeners.reserve(finishedListeners_.size());
+            for (const VoiceFinishedListener &listener : finishedListeners_)
+                listeners.push_back(listener.callback);
+        }
     }
     // Callbacks run outside the lock so they may call back into the mixer.
-    if (!callback) return;
-    for (const std::uint64_t userData : pending) callback(userData);
+    for (const VoiceFinishedEvent &event : pending)
+    {
+        if (callback) callback(event.userData);
+        for (const VoiceFinishedEventCallback &listener : listeners)
+            listener(event.handle, event.userData);
+    }
 }
 
 void BuildAudio::RenderVoicesLocked(float *mix, std::uint32_t frames)
@@ -656,7 +696,7 @@ void BuildAudio::RenderVoicesLocked(float *mix, std::uint32_t frames)
             voice.stopping = true;
             voice.targetLeft = voice.targetRight = 0.0f;
             voice.gainLeft = voice.gainRight = 0.0f;
-            finished_.push_back(voice.userData);
+            finished_.push_back({ voice.handle, voice.userData });
         }
     }
 

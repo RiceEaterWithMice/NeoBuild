@@ -155,8 +155,12 @@ global audio setting behind for the next game module.
 
 
 The Duke3D sound bank tracks live mixer handles, their number/alias, source
-owner, metadata and positional state. It prunes handles stolen or completed by
-the engine, updates the pan of active positional emitters, and can stop one
+owner, metadata and positional state. It subscribes to mixer voice-finished
+events and removes the exact voice reported by each event. Numbered sprite
+sounds update the ordered SoundOwner count in event-delivery order, even when
+voices finish in a different order from the order they were started. The
+game session delivers these events before its fixed gameplay updates. The
+bank also updates the pan of active positional emitters and can stop one
 managed voice without stopping unrelated sounds.
 
 Positioned `xyzsound` calls check the existing owner count before playback and

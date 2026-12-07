@@ -51,6 +51,9 @@ class BUILD_ENGINE_API BuildAudio : public BuildModule
 {
 public:
     using VoiceFinishedCallback = std::function<void(std::uint64_t userData)>;
+    using VoiceFinishedListenerId = std::uint64_t;
+    using VoiceFinishedEventCallback =
+        std::function<void(BuildVoiceHandle handle, std::uint64_t userData)>;
 
     BuildAudio();
     ~BuildAudio() override;
@@ -116,6 +119,8 @@ public:
     static constexpr std::int32_t GetMaxReverbDelay() noexcept { return 255; }
 
     void SetVoiceFinishedCallback(VoiceFinishedCallback callback);
+    VoiceFinishedListenerId AddVoiceFinishedListener(VoiceFinishedEventCallback callback);
+    bool RemoveVoiceFinishedListener(VoiceFinishedListenerId listenerId);
     // Delivers queued voice-finished callbacks. Call once per frame.
     void Update();
 
@@ -127,6 +132,18 @@ public:
     void Render(float *interleavedStereo, std::uint32_t frames);
 
 private:
+    struct VoiceFinishedEvent
+    {
+        BuildVoiceHandle handle = 0;
+        std::uint64_t userData = 0;
+    };
+
+    struct VoiceFinishedListener
+    {
+        VoiceFinishedListenerId id = 0;
+        VoiceFinishedEventCallback callback;
+    };
+
     struct Voice
     {
         BuildVoiceHandle handle = 0;
@@ -169,8 +186,10 @@ private:
     mutable std::mutex mutex_;
     std::vector<std::shared_ptr<const BuildSound>> sounds_;
     std::vector<Voice> voices_;
-    std::vector<std::uint64_t> finished_;
+    std::vector<VoiceFinishedEvent> finished_;
     VoiceFinishedCallback finishedCallback_;
+    std::vector<VoiceFinishedListener> finishedListeners_;
+    VoiceFinishedListenerId nextVoiceFinishedListenerId_ = 1;
     BuildVoiceHandle nextHandle_ = 1;
 
     std::int32_t masterVolume_ = 255;
