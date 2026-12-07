@@ -973,7 +973,8 @@ bool Duke3DGame::StartGameplaySystems()
             pluto_.GetDefineValue("HANDBOMB_WEAPON_STRENGTH"),
             pluto_.GetDefineValue("EXPLOSION2"),
             pluto_.GetDefineValue("EXPLOSION2BOT"),
-            pluto_.GetDefineValue("HANDREMOTE")))
+            pluto_.GetDefineValue("HANDREMOTE"),
+            pluto_.GetDefineValue("SCRAP6")))
     {
         std::cerr << "Duke3D: required pipe-bomb radius, strength and presentation definitions are invalid\n";
         ShutdownGameplaySystems();
