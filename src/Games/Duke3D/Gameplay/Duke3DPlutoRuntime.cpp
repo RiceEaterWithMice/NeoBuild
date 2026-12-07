@@ -1539,7 +1539,7 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     {
         const std::int32_t sound = sprite->yVelocity;
         if (sounds_ && sound >= 0 && sounds_->FindNumberedSound(sound) &&
-            !sounds_->HasActiveNumberedSound(sound))
+            !sounds_->HasActivePositionalNumberedSound(sound))
             sounds_->PlayNumberedAt(sound, sprite->position, sprite->sector, {},
                                     false, static_cast<std::int32_t>(spriteIndex));
         return 0;
@@ -1978,7 +1978,8 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
         {
             const std::int32_t sound = static_cast<std::int32_t>(number(0, -1));
             if (sound >= 0 &&
-                (command != "soundonce" || !sounds_->HasActiveNumberedSound(sound)))
+                (command != "soundonce" ||
+                    !sounds_->HasActivePositionalNumberedSound(sound)))
             {
                 if (command == "globalsound")
                 {
@@ -2004,7 +2005,8 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     } else if (command == "stopsound")
     {
         if (sounds_)
-            sounds_->StopNumbered(static_cast<std::int32_t>(number(0, -1)));
+            sounds_->StopLatestPositionalNumbered(
+                static_cast<std::int32_t>(number(0, -1)));
     } else if (command == "cstat")
     {
         sprite->flags = static_cast<std::uint16_t>(std::clamp(number(0), 0.0, 65535.0));

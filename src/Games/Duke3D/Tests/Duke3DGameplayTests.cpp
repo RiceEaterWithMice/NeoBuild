@@ -6232,11 +6232,16 @@ static void TestDuke3DSoundBankPlayback()
     Require(sounds.UpdateVoicePosition(positional,
         { 1536.0, 512.0, -1536.0 }, 0),
         "active positional aliases update their pan and distance");
-
-    sounds.StopVoice(positional);
-    Require(!imports.audio->IsActive(positional) &&
-            imports.audio->IsActive(directVoice),
-            "stopping managed positional voices leaves direct sound() voices active");
+    Require(sounds.HasActiveNumberedSound(2) &&
+                sounds.HasActivePositionalNumberedSound(2),
+            "the sound bank distinguishes an active sprite voice from a direct voice");
+    Require(sounds.StopLatestPositionalNumbered(2) &&
+                !imports.audio->IsActive(positional) &&
+                imports.audio->IsActive(directVoice),
+            "CON stopsound stops the latest sprite voice without stopping direct sound() playback");
+    Require(!sounds.HasActivePositionalNumberedSound(2) &&
+                sounds.HasActiveNumberedSound(2),
+            "direct mixer voices do not count toward Atomic's Sound[num].num");
     sounds.StopVoice(directVoice);
 
     const BuildVoiceHandle oldestVoice = sounds.PlayAt(

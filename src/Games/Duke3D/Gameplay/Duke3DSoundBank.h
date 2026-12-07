@@ -157,6 +157,23 @@ public:
         return true;
     }
 
+    // CON stops the latest sprite-positioned instance, not direct mixer voices.
+    bool StopLatestPositionalNumbered(std::int32_t number) noexcept
+    {
+        if (!audio_ || number < 0) return false;
+        PruneVoices();
+        const auto latest = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
+            [number](const ActiveVoice &voice)
+            {
+                return voice.number == number && voice.positional;
+            });
+        if (latest == activeVoices_.rend()) return false;
+
+        const BuildVoiceHandle handle = latest->handle;
+        StopVoice(handle);
+        return true;
+    }
+
     bool StopNumberedFromOwner(std::int32_t number, std::int32_t owner) noexcept
     {
         if (!audio_ || number < 0 || owner < 0) return false;
@@ -363,6 +380,18 @@ public:
             [number](const ActiveVoice &voice)
             {
                 return voice.number == number;
+            });
+    }
+
+    // Sound[num].num in Atomic counts sprite-positioned voices only.
+    bool HasActivePositionalNumberedSound(std::int32_t number)
+    {
+        if (!audio_ || number < 0) return false;
+        PruneVoices();
+        return std::any_of(activeVoices_.begin(), activeVoices_.end(),
+            [number](const ActiveVoice &voice)
+            {
+                return voice.number == number && voice.positional;
             });
     }
 
