@@ -86,7 +86,7 @@ bool Duke3DPickupSystem::Initialize(const BuildGameImports &imports)
     definitions_.clear();
     collectedCount_ = 0;
     pickupTicAccumulator_ = 0.0;
-    conWeaponPickupHandling_ = false;
+    conWeaponPickupTiles_.clear();
     pickupAges_.clear();
 
     // These are the standard Duke3D tile numbers. The optional text file
@@ -295,10 +295,15 @@ bool Duke3DPickupSystem::RegisterWeaponPickup(std::int32_t tile,
                                 static_cast<std::int32_t>(weapon) });
 }
 
-void Duke3DPickupSystem::SetConWeaponPickupHandling(bool enabled) noexcept
+void Duke3DPickupSystem::SetConWeaponPickupTiles(
+    const std::vector<std::int32_t> &tiles)
 {
-    if (conWeaponPickupHandling_ == enabled) return;
-    conWeaponPickupHandling_ = enabled;
+    conWeaponPickupTiles_.clear();
+    for (const std::int32_t tile : tiles)
+    {
+        if (tile >= 0 && tile <= std::numeric_limits<std::int16_t>::max())
+            conWeaponPickupTiles_.insert(tile);
+    }
     pickupAges_.clear();
 }
 
@@ -315,9 +320,9 @@ bool Duke3DPickupSystem::IsPickupSprite(const BuildSprite *sprite) const noexcep
     if (definition == definitions_.end())
         return false;
 
-    // Atomic weapon actors perform their own pickup checks and CON commands.
-    return !conWeaponPickupHandling_ ||
-        definition->second.kind != Duke3DPickupKind::Weapon;
+    // Only original CON-defined weapon actors bypass the generic pickup path.
+    return definition->second.kind != Duke3DPickupKind::Weapon ||
+        conWeaponPickupTiles_.find(sprite->texture) == conWeaponPickupTiles_.end();
 }
 
 std::size_t Duke3DPickupSystem::FixedUpdate(Duke3DPlayerController &player,
