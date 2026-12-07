@@ -3064,6 +3064,14 @@ static void TestWeaponAndInventoryFramework()
                     }),
             "native pipe-bomb detonation creates eight Atomic RANDOMSCRAP fragments");
 
+    const std::int16_t bombVelocityDuringExplosion = detonatingPipeBomb->xVelocity;
+    weapons.UpdateHeavyBombPickups(1.0 / 26.0);
+    const BuildSprite *movingInvisiblePipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(thrownPipeBombIndex));
+    Require(movingInvisiblePipeBomb && movingInvisiblePipeBomb->yRepeat == 0 &&
+                movingInvisiblePipeBomb->xVelocity < bombVelocityDuringExplosion,
+            "an invisible HEAVYHBOMB continues losing horizontal speed during its detonation delay");
+
     Duke3DActorDefinition transporterStarDefinition;
     transporterStarDefinition.tile = 1630;
     transporterStarDefinition.scriptControlled = true;
