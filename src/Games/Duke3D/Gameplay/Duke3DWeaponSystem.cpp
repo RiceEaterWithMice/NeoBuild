@@ -1864,6 +1864,40 @@ void Duke3DWeaponSystem::ApplyHeavyBombBlast(
             (target->flags & HiddenSpriteFlag) != 0)
             continue;
 
+        // Atomic's hitradius() only visits these seven sprite status lists.
+        const std::int16_t status = target->status;
+        const bool unconditionalStatus =
+            status == 0 || status == 2 || status == 5;
+        const bool conditionalStatus =
+            status == 1 || status == 6 || status == 10 || status == 12;
+        if (!unconditionalStatus && !conditionalStatus)
+            continue;
+
+        const auto hasConfiguredTile = [this, target](std::size_t first,
+                                                       std::size_t last)
+        {
+            for (std::size_t tileIndex = first; tileIndex < last; ++tileIndex)
+                if (heavyBombBlastTargetTiles_[tileIndex] >= 0 &&
+                    target->texture == heavyBombBlastTargetTiles_[tileIndex])
+                    return true;
+            return false;
+        };
+
+        const bool flammable = conditionalStatus && hasConfiguredTile(4, 9);
+        if (conditionalStatus && !flammable)
+        {
+            const bool specialTarget =
+                target->texture == heavyBombBlastTargetTiles_[0] ||
+                target->texture == heavyBombBlastTargetTiles_[1] ||
+                target->texture == heavyBombBlastTargetTiles_[2] ||
+                target->texture == heavyBombBlastTargetTiles_[3];
+            const bool eligible = target->extra >= 0 &&
+                (specialTarget || actors_->IsBadGuy(targetIndex) ||
+                 (target->flags & 257u) != 0);
+            if (!eligible)
+                continue;
+        }
+
         const bool targetIsPlayer = playerSpriteTile_ >= 0 &&
             target->texture == playerSpriteTile_;
         const double distance = distanceFromBomb(target->position, targetIsPlayer);
