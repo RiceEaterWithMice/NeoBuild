@@ -3057,8 +3057,11 @@ static void TestWeaponAndInventoryFramework()
                 std::all_of(pipeBombScrap.begin(), pipeBombScrap.end(),
                     [](const BuildSprite &scrap)
                     {
+                        const BuildSprite *bomb = nullptr;
+                        (void)bomb;
                         return scrap.xRepeat == 48 && scrap.yRepeat == 48 &&
                             scrap.shade == -8 && scrap.clipDistance == 32 &&
+                            scrap.angle >= 0 && scrap.angle < 2048 &&
                             scrap.xVelocity >= 64 && scrap.xVelocity <= 127 &&
                             scrap.zVelocity >= -2559 && scrap.zVelocity <= -512;
                     }),
