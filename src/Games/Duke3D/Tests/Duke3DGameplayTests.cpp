@@ -3803,9 +3803,11 @@ static void TestWorldObjectsAndKeycards()
     Require(engine.Initialize(), "engine initializes for world object test");
     BuildWorld &world = engine.GetWorld();
     BuildTestRoom(world);
-    world.tiles.resize(4);
+    world.tiles.resize(6);
     world.tiles[3].width = 64;
     world.tiles[3].height = 128;
+    world.tiles[5].width = 64;
+    world.tiles[5].height = 128;
     world.sectors[0].lotag = 20;
     world.sectors[0].hitag = 0;
     BuildGameImports imports = MakeGameImports(engine.GetImports());
@@ -3859,6 +3861,17 @@ static void TestWorldObjectsAndKeycards()
     nearbyBarrel.position.x = 1400.0;
     const std::int32_t nearbyBarrelIndex = engine.GetImports().sprites->Create(nearbyBarrel);
     Require(nearbyBarrelIndex >= 0, "second explosive barrel sprite is created");
+
+    BuildSprite projectileBarrel = barrel;
+    projectileBarrel.position = { 800.0, 0.0, -1000.0 };
+    projectileBarrel.flags = 1;
+    projectileBarrel.xRepeat = 64;
+    projectileBarrel.yRepeat = 64;
+    const std::int32_t projectileBarrelIndex =
+        engine.GetImports().sprites->Create(projectileBarrel);
+    Require(projectileBarrelIndex >= 0,
+            "blocking explosive barrel is created behind the breakable prop");
+
     BuildSprite barrelTarget;
     barrelTarget.position = { 1300.0, 900.0, 8192.0 };
     barrelTarget.sector = 0;
@@ -3932,14 +3945,18 @@ static void TestWorldObjectsAndKeycards()
     Require(actors.TrackActorSprite(static_cast<std::size_t>(projectileEnemyIndex)),
             "enemy projectile source is registered");
 
-    for (int tic = 0; tic < 10; ++tic)
+    for (int tic = 0; tic < 20; ++tic)
         actors.FixedUpdate(1.0 / 26.0, player);
     const BuildSprite *projectileProp =
         imports.sprites->Get(static_cast<std::size_t>(projectileBreakableIndex));
+    const BuildSprite *projectileExplosive =
+        imports.sprites->Get(static_cast<std::size_t>(projectileBarrelIndex));
     Require(projectileProp && (projectileProp->flags & 0x8000u) != 0,
             "enemy projectile damage destroys and hides a configured breakable prop");
+    Require(projectileExplosive && (projectileExplosive->flags & 0x8000u) != 0,
+            "the next enemy projectile detonates the explosive barrel behind the breakable");
     Require(player.GetState().GetHealth() == 100,
-            "the breakable prop absorbs the enemy projectile before it reaches the player");
+            "the breakable and explosive props absorb enemy projectiles before they reach the player");
 
     const Duke3DWorldObjectSystem::SaveState intactState = objects.CaptureSaveState();
 
