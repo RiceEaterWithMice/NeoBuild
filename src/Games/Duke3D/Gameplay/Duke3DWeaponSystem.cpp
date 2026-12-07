@@ -1020,7 +1020,6 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
         BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
         if (!sprite || sprite->status != 2 ||
             sprite->texture != heavyBombPickupTile_ ||
-            sprite->xRepeat == 0 || sprite->yRepeat == 0 ||
             (sprite->flags & HiddenSpriteFlag) != 0 ||
             sprite->sector < 0 ||
             static_cast<std::size_t>(sprite->sector) >= world.sectors.size())
@@ -1031,11 +1030,13 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
             // Atomic's map spawn setup makes the sprite its own owner.
             sprite->owner = static_cast<std::int16_t>(spriteIndex);
             sprite->shade = -17;
+            sprite->clipDistance = 0;
             sprite->xRepeat = 9;
             sprite->yRepeat = 9;
             sprite->yVelocity = 4;
             sprite->flags = static_cast<std::uint16_t>(sprite->flags | 257u);
-        }
+        } else if (sprite->xRepeat == 0 || sprite->yRepeat == 0)
+            continue;
 
         const BuildSector &sector =
             world.sectors[static_cast<std::size_t>(sprite->sector)];
