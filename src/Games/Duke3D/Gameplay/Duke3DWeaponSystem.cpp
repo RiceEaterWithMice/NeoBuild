@@ -1125,7 +1125,7 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
                 const std::size_t spriteIndex = static_cast<std::size_t>(hit.sprite);
                 const BuildSprite *hitSprite = imports_->sprites->Get(spriteIndex);
                 if (hitSprite && hitSprite->texture == heavyBombPickupTile_)
-                    StartHeavyBombDetonation(spriteIndex);
+                    StartHeavyBombDetonation(spriteIndex, true);
                 else if (projectile.explosionRadius <= 0.0 &&
                     !actors_->ApplyDamage(spriteIndex, projectile.damage) && worldObjects_)
                     worldObjects_->ApplyDamage(spriteIndex, projectile.damage);
