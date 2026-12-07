@@ -198,6 +198,12 @@ void Duke3DWeaponSystem::Shutdown() noexcept
     heavyBombPickupTile_ = -1;
     waterSplashTile_ = -1;
     waterSplashSlimeTile_ = -1;
+    heavyBombBlastRadius_ = 0;
+    heavyBombStrength_ = 0;
+    explosionTile_ = -1;
+    explosionBottomTile_ = -1;
+    handRemoteTile_ = -1;
+    heavyBombScrapTile_ = -1;
     heavyBombRespawnItemTime_ = 0;
     playerSpriteTile_ = -1;
     respawnMarkerRedTile_ = -1;
