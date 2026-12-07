@@ -1403,6 +1403,13 @@ std::int32_t Duke3DActorSystem::GetHealth(std::size_t spriteIndex) const noexcep
     return actor ? actor->health : 0;
 }
 
+std::int32_t Duke3DActorSystem::GetRadialKnockbackVelocity(
+    std::size_t spriteIndex) const noexcept
+{
+    const Actor *actor = FindActor(spriteIndex);
+    return actor && actor->alive ? actor->knockbackVelocity : 0;
+}
+
 Duke3DActorState Duke3DActorSystem::GetState(std::size_t spriteIndex) const noexcept
 {
     const Actor *actor = FindActor(spriteIndex);
