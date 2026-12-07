@@ -1742,10 +1742,11 @@ static void TestActorsWeaponsAndPickups()
             "the landed tossed RPG uses the regular pickup path and grants Atomic rocket ammo");
 
     weapons.SetHeavyBombPickupTile(362);
-    const auto advancePipeBombTic = [&weapons]()
+    const auto advancePipeBombTic = [&weapons, &actors, &player]()
     {
         constexpr double ActorTic = 1.0 / 26.0;
         weapons.FixedUpdate(ActorTic);
+        actors.FixedUpdate(ActorTic, player);
         weapons.UpdateHeavyBombPickups(ActorTic);
     };
     const BuildSprite *bombPickupPlayerReference = imports.sprites->Get(
@@ -3581,10 +3582,11 @@ static void TestPlutoRuntime()
     Require(heavyBombWeapons.Initialize(imports, player, actors, nullptr, &sounds),
             "weapon system initializes for the dropped pipe-bomb pickup regression");
     heavyBombWeapons.SetHeavyBombPickupTile(runtime.GetDefineValue("HEAVYHBOMB"));
-    const auto advanceRuntimePipeBombTic = [&heavyBombWeapons]()
+    const auto advanceRuntimePipeBombTic = [&heavyBombWeapons, &actors, &player]()
     {
         constexpr double ActorTic = 1.0 / 26.0;
         heavyBombWeapons.FixedUpdate(ActorTic);
+        actors.FixedUpdate(ActorTic, player);
         heavyBombWeapons.UpdateHeavyBombPickups(ActorTic);
     };
     Require(runtime.BindGameplaySystems(actors, nullptr, &sounds, &error),
