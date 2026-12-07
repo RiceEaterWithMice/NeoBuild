@@ -152,7 +152,8 @@ private:
     void UpdateHeavyBombActorTic();
     bool ThrowHeavyBomb();
     void DetonateOwnedHeavyBombs() noexcept;
-    bool StartHeavyBombDetonation(std::size_t spriteIndex) noexcept;
+    bool StartHeavyBombDetonation(std::size_t spriteIndex,
+                                  bool stopHorizontalMovement = false) noexcept;
     void UpdateHeavyBombDetonations();
     bool CreateHeavyBombRespawnMarker(std::size_t spriteIndex,
                                       const BuildSprite &bomb);
