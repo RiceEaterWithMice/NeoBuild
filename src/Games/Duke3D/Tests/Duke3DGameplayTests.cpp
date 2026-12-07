@@ -1626,6 +1626,15 @@ static void TestActorsWeaponsAndPickups()
 
     Duke3DWeaponSystem weapons;
     Require(weapons.Initialize(imports, player, actors), "weapon system initializes");
+    imports.assets = engine.GetImports().assets;
+    Require(imports.assets != nullptr,
+            "HEAVYHBOMB clip test receives the engine ART asset manager");
+    BuildTile heavyBombArtTile;
+    heavyBombArtTile.width = 16;
+    heavyBombArtTile.height = 16;
+    heavyBombArtTile.pixels.resize(16u * 16u);
+    Require(imports.assets->StoreTile(362, std::move(heavyBombArtTile)),
+            "HEAVYHBOMB clip test stores the tile height used by Atomic's movesprite");
     for (std::uint8_t index = 0; index < static_cast<std::uint8_t>(Duke3DWeapon::Count); ++index)
         Require(Duke3DWeaponSystem::IsWeaponSupported(static_cast<Duke3DWeapon>(index)),
                 "every declared weapon has a firing profile");
@@ -1761,6 +1770,52 @@ static void TestActorsWeaponsAndPickups()
         sprite.position.z = imports.geometry->GetFloorZ(
             sprite.sector, sprite.position.x, sprite.position.y) - 256.0;
     };
+
+    const std::vector<BuildSector> originalPortalTestSectors = world.sectors;
+    const std::vector<BuildWall> originalPortalTestWalls = world.walls;
+    BuildSector adjacentPortalSector;
+    adjacentPortalSector.firstWall = 4;
+    adjacentPortalSector.wallCount = 4;
+    adjacentPortalSector.ceilingZ = world.sectors[0].ceilingZ;
+    adjacentPortalSector.floorZ = world.sectors[0].floorZ;
+    world.sectors.push_back(adjacentPortalSector);
+    world.walls[1].nextWall = 7;
+    world.walls[1].nextSector = 1;
+    world.walls.push_back(BuildWall{ 4096, 4096, 5 });
+    world.walls.push_back(BuildWall{ 12288, 4096, 6 });
+    world.walls.push_back(BuildWall{ 12288, -4096, 7 });
+    world.walls.push_back(BuildWall{ 4096, -4096, 4 });
+    world.walls[7].nextWall = 1;
+    world.walls[7].nextSector = 0;
+
+    BuildSprite portalPipeBomb;
+    portalPipeBomb.position = { 4088.25, 0.0,
+        static_cast<double>(world.sectors[0].floorZ) - 900.0 };
+    portalPipeBomb.sector = 0;
+    portalPipeBomb.status = 2;
+    portalPipeBomb.clipDistance = 0;
+    portalPipeBomb.texture = 362;
+    portalPipeBomb.shade = -17;
+    portalPipeBomb.xRepeat = 9;
+    portalPipeBomb.yRepeat = 9;
+    portalPipeBomb.yVelocity = 4;
+    portalPipeBomb.flags = 257u;
+    portalPipeBomb.angle = 0;
+    portalPipeBomb.xVelocity = 16;
+    portalPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    const std::int32_t portalPipeBombIndex = imports.sprites->Create(portalPipeBomb);
+    Require(portalPipeBombIndex >= 0,
+            "a HEAVYHBOMB is created immediately before a portal with narrow floor clearance");
+    advancePipeBombTic();
+    const BuildSprite *portalMovedPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(portalPipeBombIndex));
+    Require(portalMovedPipeBomb && portalMovedPipeBomb->sector == 1 &&
+                portalMovedPipeBomb->position.x > 4096.0,
+            "HEAVYHBOMB crosses the portal using its ART-height sprite-top clip origin");
+    Require(imports.sprites->Destroy(static_cast<std::size_t>(portalPipeBombIndex)),
+            "the portal collision fixture is removed");
+    world.sectors = originalPortalTestSectors;
+    world.walls = originalPortalTestWalls;
 
     BuildSprite nearbyCollisionPipeBomb;
     nearbyCollisionPipeBomb.position = { bombPickupPlayer.position.x + 500.0,
