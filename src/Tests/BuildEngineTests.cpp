@@ -1222,6 +1222,19 @@ static void TestPortalWallSpanGeometry()
         2048.0, 4096.0, 2048.0, 4096.0);
     assert(!noStep.visible);
 
+    BuildPortalWallSpanPiece pieces[2];
+    assert(BuildPortalWallSpanGeometry::CreatePieces(4096.0, 4096.0, 2048.0, 2048.0, pieces) == 1);
+    assert(std::abs(pieces[0].start) < 1.0e-9 && std::abs(pieces[0].end - 1.0) < 1.0e-9);
+
+    // A sloped floor crossing a flat neighbor splits at the crossing so each
+    // piece's edges stay on the two real floor edges.
+    assert(BuildPortalWallSpanGeometry::CreatePieces(0.0, 4096.0, 1024.0, 1024.0, pieces) == 2);
+    assert(std::abs(pieces[0].end - 0.25) < 1.0e-9 && std::abs(pieces[1].start - 0.25) < 1.0e-9);
+    assert(std::abs(pieces[0].span.top1) < 1.0e-9 && std::abs(pieces[0].span.bottom1 - 1024.0) < 1.0e-9);
+    assert(std::abs(pieces[0].span.top2 - 1024.0) < 1.0e-9 && std::abs(pieces[0].span.bottom2 - 1024.0) < 1.0e-9);
+    assert(std::abs(pieces[1].span.top1 - 1024.0) < 1.0e-9 && std::abs(pieces[1].span.bottom1 - 1024.0) < 1.0e-9);
+    assert(std::abs(pieces[1].span.top2 - 1024.0) < 1.0e-9 && std::abs(pieces[1].span.bottom2 - 4096.0) < 1.0e-9);
+
     BuildWall wall;
     wall.x = 10;
     wall.y = 0;
@@ -1425,6 +1438,25 @@ static void TestPortalVisibilityAndCollision(BuildEngine &engine)
         }
     }
     assert(includesFractionalPortalEdges);
+
+    // Slanted portal edges must not turn into one draw per few columns.
+    for (std::int16_t angle = 0; angle < 2048; angle += 64)
+    {
+        world.camera.position = { 1769.0, 2048.5, 0.0 };
+        world.camera.angle = angle;
+        if (!portalVisibility->Scan(world.camera, world.viewport)) continue;
+        for (std::size_t sector = 0; sector < 2; ++sector)
+        {
+            const auto &swept = portalVisibility->GetScissorRectangles(sector);
+            assert(swept.size() <= 6);
+            for (std::size_t first = 0; first < swept.size(); ++first)
+                for (std::size_t second = first + 1; second < swept.size(); ++second)
+                    assert(swept[first].x + swept[first].width <= swept[second].x ||
+                           swept[second].x + swept[second].width <= swept[first].x ||
+                           swept[first].y + swept[first].height <= swept[second].y ||
+                           swept[second].y + swept[second].height <= swept[first].y);
+        }
+    }
 
     // Move the camera close enough that a portal endpoint crosses the near plane.
     world.camera.position = { 4015.25, 2048.5, 0.0 };

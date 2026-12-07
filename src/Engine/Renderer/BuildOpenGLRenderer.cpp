@@ -584,7 +584,8 @@ void BuildOpenGLRenderer::DrawWallSpan(
     double x1, double y1, double x2, double y2,
     double top1, double top2, double bottom1, double bottom2,
     double referenceTop1, double referenceTop2,
-    double referenceBottom1, double referenceBottom2)
+    double referenceBottom1, double referenceBottom2,
+    double uStart, double uEnd)
 {
     if (bottom1 <= top1 && bottom2 <= top2)
         return;
@@ -609,8 +610,10 @@ void BuildOpenGLRenderer::DrawWallSpan(
             textureWall, top1, top2, bottom1, bottom2,
             referenceTop1, referenceTop2, referenceBottom1, referenceBottom2,
             static_cast<double>(tile->width), static_cast<double>(tile->height));
-        u0 = coordinates.u0;
-        u1 = coordinates.u1;
+        // The mapping covers the whole wall; a piece uses the part of it
+        // between uStart and uEnd.
+        u0 = coordinates.u0 + (coordinates.u1 - coordinates.u0) * uStart;
+        u1 = coordinates.u0 + (coordinates.u1 - coordinates.u0) * uEnd;
         vTop1 = coordinates.vTop1;
         vTop2 = coordinates.vTop2;
         vBottom1 = coordinates.vBottom1;
@@ -1089,21 +1092,38 @@ void BuildOpenGLRenderer::DrawSectorWalls(std::size_t sectorIndex)
         const bool skyFloorPortal = (sector.floorFlags & 1u) != 0 &&
             (neighbor.floorFlags & 1u) != 0;
 
-        const BuildPortalWallSpan upperSpan = BuildPortalWallSpanGeometry::Create(
-            ceiling1, ceiling2, neighborCeiling1, neighborCeiling2);
-        if ((tile < BuildMaxTiles || editorRendering_) &&
-            (!skyCeilingPortal || editorRendering_) && upperSpan.visible)
+        const auto lerp = [](double from, double to, double fraction)
         {
-            DrawWallSpan(wall, tile, wall.palette, wall.shade, false, 1.0,
-                         x1, y1, x2, y2,
-                         upperSpan.top1, upperSpan.top2,
-                         upperSpan.bottom1, upperSpan.bottom2,
-                         neighborCeiling1, neighborCeiling2, ceiling1, ceiling2);
+            return from + (to - from) * fraction;
+        };
+
+        BuildPortalWallSpanPiece upperPieces[2];
+        const std::size_t upperPieceCount = BuildPortalWallSpanGeometry::CreatePieces(
+            ceiling1, ceiling2, neighborCeiling1, neighborCeiling2, upperPieces);
+        if ((tile < BuildMaxTiles || editorRendering_) &&
+            (!skyCeilingPortal || editorRendering_))
+        {
+            for (std::size_t piece = 0; piece < upperPieceCount; ++piece)
+            {
+                const BuildPortalWallSpanPiece &part = upperPieces[piece];
+                if (!part.span.visible) continue;
+                DrawWallSpan(wall, tile, wall.palette, wall.shade, false, 1.0,
+                             lerp(x1, x2, part.start), lerp(y1, y2, part.start),
+                             lerp(x1, x2, part.end), lerp(y1, y2, part.end),
+                             part.span.top1, part.span.top2,
+                             part.span.bottom1, part.span.bottom2,
+                             lerp(neighborCeiling1, neighborCeiling2, part.start),
+                             lerp(neighborCeiling1, neighborCeiling2, part.end),
+                             lerp(ceiling1, ceiling2, part.start),
+                             lerp(ceiling1, ceiling2, part.end),
+                             part.start, part.end);
+            }
         }
 
-        const BuildPortalWallSpan lowerSpan = BuildPortalWallSpanGeometry::Create(
-            floor1, floor2, neighborFloor1, neighborFloor2);
-        if ((!skyFloorPortal || editorRendering_) && lowerSpan.visible)
+        BuildPortalWallSpanPiece lowerPieces[2];
+        const std::size_t lowerPieceCount = BuildPortalWallSpanGeometry::CreatePieces(
+            floor1, floor2, neighborFloor1, neighborFloor2, lowerPieces);
+        if (!skyFloorPortal || editorRendering_)
         {
             BuildWall mappingWall = wall;
             std::size_t lowerTile = tile;
@@ -1124,11 +1144,21 @@ void BuildOpenGLRenderer::DrawSectorWalls(std::size_t sectorIndex)
             }
             if (lowerTile < BuildMaxTiles || editorRendering_)
             {
-                DrawWallSpan(mappingWall, lowerTile, lowerPalette, lowerShade, false, 1.0,
-                             x1, y1, x2, y2,
-                             lowerSpan.top1, lowerSpan.top2,
-                             lowerSpan.bottom1, lowerSpan.bottom2,
-                             neighborFloor1, neighborFloor2, ceiling1, ceiling2);
+                for (std::size_t piece = 0; piece < lowerPieceCount; ++piece)
+                {
+                    const BuildPortalWallSpanPiece &part = lowerPieces[piece];
+                    if (!part.span.visible) continue;
+                    DrawWallSpan(mappingWall, lowerTile, lowerPalette, lowerShade, false, 1.0,
+                                 lerp(x1, x2, part.start), lerp(y1, y2, part.start),
+                                 lerp(x1, x2, part.end), lerp(y1, y2, part.end),
+                                 part.span.top1, part.span.top2,
+                                 part.span.bottom1, part.span.bottom2,
+                                 lerp(neighborFloor1, neighborFloor2, part.start),
+                                 lerp(neighborFloor1, neighborFloor2, part.end),
+                                 lerp(ceiling1, ceiling2, part.start),
+                                 lerp(ceiling1, ceiling2, part.end),
+                                 part.start, part.end);
+                }
             }
         }
     }
