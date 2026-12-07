@@ -135,6 +135,7 @@ private:
                           std::int32_t projectileTile = -1,
                           std::int32_t impactTile = -1);
     void UpdateProjectiles(double deltaSeconds);
+    void UpdateHeavyBombActorTic();
     void Explode(const Projectile &projectile);
     std::int32_t AcquireProjectileSprite(std::int32_t tile,
                                          const BuildVector3 &position,
