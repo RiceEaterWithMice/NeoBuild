@@ -79,7 +79,8 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
         std::int32_t health, double speed, std::int32_t contactDamage,
         double attackRange, double radius, Duke3DActorAttackType attackType,
         double projectileSpeed, std::int32_t projectileDamage,
-        Duke3DActorRole role = Duke3DActorRole::Chaser)
+        Duke3DActorRole role = Duke3DActorRole::Chaser,
+        bool receivesRadialKnockback = true)
     {
         for (std::size_t index = 0; index < count; ++index)
         {
@@ -95,6 +96,7 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
             definition.projectileSpeed = projectileSpeed;
             definition.projectileDamage = projectileDamage;
             definition.role = role;
+            definition.receivesRadialKnockback = receivesRadialKnockback;
             definition.attackInterval = 1.0;
             definition.detectionRange = 4096.0;
             RegisterDefinition(definition);
@@ -128,9 +130,9 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
     addActors(commanderTiles, std::size(commanderTiles), 120, 55.0, 12, 900.0, 112.0,
               Duke3DActorAttackType::Ranged, 560.0, 12);
     addActors(reconTiles, std::size(reconTiles), 100, 65.0, 10, 1024.0, 128.0,
-              Duke3DActorAttackType::Ranged, 720.0, 12, Duke3DActorRole::Guard);
+              Duke3DActorAttackType::Ranged, 720.0, 12, Duke3DActorRole::Guard, false);
     addActors(tankTiles, std::size(tankTiles), 250, 28.0, 18, 1200.0, 192.0,
-              Duke3DActorAttackType::Ranged, 520.0, 22, Duke3DActorRole::Boss);
+              Duke3DActorAttackType::Ranged, 520.0, 22, Duke3DActorRole::Boss, false);
     addActors(pigcopTiles, std::size(pigcopTiles), 80, 60.0, 10, 760.0, 112.0,
               Duke3DActorAttackType::Ranged, 640.0, 10);
     addActors(lizmanTiles, std::size(lizmanTiles), 90, 85.0, 12, 112.0, 112.0,
@@ -146,7 +148,7 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
     addActors(bossFourTiles, std::size(bossFourTiles), 650, 52.0, 32, 1024.0, 176.0,
               Duke3DActorAttackType::Ranged, 580.0, 28, Duke3DActorRole::Boss);
     addActors(rotateGunTiles, std::size(rotateGunTiles), 120, 0.0, 0, 1100.0, 96.0,
-              Duke3DActorAttackType::Ranged, 650.0, 12, Duke3DActorRole::Guard);
+              Duke3DActorAttackType::Ranged, 650.0, 12, Duke3DActorRole::Guard, false);
 
     std::string definitionText;
     if (Duke3DReadTextFile(imports, "DUKE3D.ACTORS", definitionText))
@@ -483,7 +485,8 @@ bool Duke3DActorSystem::ApplyRadiusKnockback(std::size_t spriteIndex,
         ? imports_->sprites->Get(spriteIndex) : nullptr;
     const Duke3DActorDefinition *definition = sprite
         ? FindDefinition(sprite->texture) : nullptr;
-    if (!definition || definition->role == Duke3DActorRole::Boss)
+    if (!definition || definition->role == Duke3DActorRole::Boss ||
+        !definition->receivesRadialKnockback)
         return false;
 
     const std::int32_t currentVelocity = std::max(0, actor->knockbackVelocity);
