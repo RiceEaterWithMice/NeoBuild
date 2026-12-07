@@ -4133,6 +4133,44 @@ static void TestPlutoRuntime()
                 spawnedPipeBombDrop->flags == 257u &&
                 spawnedPipeBombDrop->clipDistance == 0,
             "tossweapon uses Atomic's native HEAVYHBOMB spawn position, size and actor fields");
+
+    const std::size_t pipeBombExplosionStart = world.sprites.size();
+    std::int32_t spawnedPipeBombExplosionIndex = -1;
+    for (int attempt = 0; attempt < 64 && spawnedPipeBombExplosionIndex < 0; ++attempt)
+    {
+        std::map<std::string, std::int32_t> pipeBombExplosionMode = runtime.GetVariables();
+        pipeBombExplosionMode["TEST_TOSSWEAPON_MODE"] = 1;
+        Require(runtime.RestoreVariables(pipeBombExplosionMode),
+                "CON pipe-bomb explosion test mode is enabled");
+        runtime.FixedUpdate(1.0 / 26.0);
+        for (std::size_t index = pipeBombExplosionStart;
+             index < world.sprites.size(); ++index)
+        {
+            const BuildSprite &candidate = world.sprites[index];
+            if (candidate.owner == player.GetPlayerSpriteIndex() &&
+                candidate.texture == 360 && candidate.status == 5)
+            {
+                spawnedPipeBombExplosionIndex = static_cast<std::int32_t>(index);
+                break;
+            }
+        }
+    }
+    Require(spawnedPipeBombExplosionIndex >= 0,
+            "Atomic tossweapon creates the pipe-bomb explosion alternative");
+    const BuildSprite *spawnedPipeBombExplosion = imports.sprites->Get(
+        static_cast<std::size_t>(spawnedPipeBombExplosionIndex));
+    const double pipeBombExplosionFloor = imports.geometry->GetFloorZ(
+        tossPlayerSprite.sector, tossPlayerSprite.position.x, tossPlayerSprite.position.y);
+    Require(spawnedPipeBombExplosion &&
+                std::abs(spawnedPipeBombExplosion->position.z -
+                    std::min(tossPlayerSprite.position.z,
+                             pipeBombExplosionFloor - 12.0 * 256.0)) < 0.01 &&
+                spawnedPipeBombExplosion->xRepeat == 48 &&
+                spawnedPipeBombExplosion->yRepeat == 48 &&
+                spawnedPipeBombExplosion->shade == -127 &&
+                (spawnedPipeBombExplosion->flags & 128u) != 0 &&
+                spawnedPipeBombExplosion->clipDistance == 0,
+            "pipe-bomb tossweapon explosion uses the same Atomic floor and presentation rules");
     player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol);
 
     const auto setScubaMode = [&runtime](std::int32_t mode)
