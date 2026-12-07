@@ -2821,7 +2821,7 @@ static void TestPlutoRuntime()
                         "define MONEY 330\ndefine MAIL 331\ndefine PAPER 332\n"
                         "define GLASSPIECES 340\n"
                         "define RPGSPRITE 350\ndefine CHAINGUNSPRITE 351\n"
-                        "define EXPLOSION2 360\n"
+                        "define EXPLOSION2 360\ndefine SHRINKERSPRITE 361\n"
                         "define DEVISTATORAMMO 352\ndefine RPGAMMO 353\n"
                         "define JETPACK 354\ndefine SHIELD 355\ndefine FIRSTAID 356\n"
                         "define STEROIDS 357\ndefine FREEZESPRITE 358\n"
@@ -3487,6 +3487,29 @@ static void TestPlutoRuntime()
                     std::abs(spawnedTossWeapon->position.z -
                         (tossPlayerSprite.position.z - 32.0 * 256.0)) < 0.01),
             "tossweapon effects use the player sprite and the original pickup height");
+
+    player.GetMutableState().UnlockWeapon(Duke3DWeapon::Shrinker);
+    Require(player.GetMutableState().SelectWeapon(Duke3DWeapon::Expander),
+            "the Atomic Grow weapon slot is selectable after unlocking the Shrinker");
+    const std::size_t expanderDropStart = world.sprites.size();
+    for (int attempt = 0; attempt < 64; ++attempt)
+    {
+        std::map<std::string, std::int32_t> expanderTossMode = runtime.GetVariables();
+        expanderTossMode["TEST_TOSSWEAPON_MODE"] = 1;
+        Require(runtime.RestoreVariables(expanderTossMode),
+                "CON Expander toss test mode is enabled");
+        runtime.FixedUpdate(1.0 / 26.0);
+    }
+    const auto spawnedExpanderDrop = std::find_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(expanderDropStart),
+        world.sprites.end(),
+        [playerSpriteIndex = player.GetPlayerSpriteIndex()](const BuildSprite &candidate)
+        {
+            return candidate.owner == playerSpriteIndex && candidate.texture == 361 &&
+                candidate.status == 1;
+        });
+    Require(spawnedExpanderDrop != world.sprites.end(),
+            "Atomic Grow weapon slot 11 drops the shared Shrinker/Expander pickup sprite");
     player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol);
 
     const auto setScubaMode = [&runtime](std::int32_t mode)
