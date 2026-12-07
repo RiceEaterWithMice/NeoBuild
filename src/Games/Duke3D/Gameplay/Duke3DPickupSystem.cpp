@@ -86,6 +86,7 @@ bool Duke3DPickupSystem::Initialize(const BuildGameImports &imports)
     definitions_.clear();
     collectedCount_ = 0;
     pickupTicAccumulator_ = 0.0;
+    conWeaponPickupHandling_ = false;
     pickupAges_.clear();
 
     // These are the standard Duke3D tile numbers. The optional text file
@@ -242,6 +243,7 @@ void Duke3DPickupSystem::Shutdown() noexcept
     definitions_.clear();
     collectedCount_ = 0;
     pickupTicAccumulator_ = 0.0;
+    conWeaponPickupHandling_ = false;
     pickupAges_.clear();
 }
 
@@ -293,14 +295,29 @@ bool Duke3DPickupSystem::RegisterWeaponPickup(std::int32_t tile,
                                 static_cast<std::int32_t>(weapon) });
 }
 
+void Duke3DPickupSystem::SetConWeaponPickupHandling(bool enabled) noexcept
+{
+    if (conWeaponPickupHandling_ == enabled) return;
+    conWeaponPickupHandling_ = enabled;
+    pickupAges_.clear();
+}
+
 bool Duke3DPickupSystem::IsPickupSprite(const BuildSprite *sprite) const noexcept
 {
-    return sprite && sprite->status == 1 && sprite->texture >= 0 &&
-        sprite->sector >= 0 &&
-        static_cast<std::size_t>(sprite->sector) < imports_->world->sectors.size() &&
-        sprite->xRepeat != 0 && sprite->yRepeat != 0 &&
-        (sprite->flags & HiddenSpriteFlag) == 0 &&
-        definitions_.find(sprite->texture) != definitions_.end();
+    if (!sprite || sprite->status != 1 || sprite->texture < 0 ||
+        sprite->sector < 0 ||
+        static_cast<std::size_t>(sprite->sector) >= imports_->world->sectors.size() ||
+        sprite->xRepeat == 0 || sprite->yRepeat == 0 ||
+        (sprite->flags & HiddenSpriteFlag) != 0)
+        return false;
+
+    const auto definition = definitions_.find(sprite->texture);
+    if (definition == definitions_.end())
+        return false;
+
+    // Atomic weapon actors perform their own pickup checks and CON commands.
+    return !conWeaponPickupHandling_ ||
+        definition->second.kind != Duke3DPickupKind::Weapon;
 }
 
 std::size_t Duke3DPickupSystem::FixedUpdate(Duke3DPlayerController &player,
