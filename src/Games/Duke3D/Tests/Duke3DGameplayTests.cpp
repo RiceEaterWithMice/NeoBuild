@@ -3684,6 +3684,10 @@ static void TestPlutoRuntime()
     Require(heavyBombWeapons.Initialize(imports, player, actors, nullptr, &sounds),
             "weapon system initializes for the dropped pipe-bomb pickup regression");
     heavyBombWeapons.SetHeavyBombPickupTile(runtime.GetDefineValue("HEAVYHBOMB"));
+    Require(heavyBombWeapons.SetHeavyBombRespawnOptions(false,
+                runtime.GetDefineValue("RESPAWNITEMTIME"),
+                runtime.GetDefineValue("APLAYER")),
+            "runtime HEAVYHBOMB ownership uses the original APLAYER tile");
     const auto advanceRuntimePipeBombTic = [&heavyBombWeapons, &actors, &player]()
     {
         constexpr double ActorTic = 1.0 / 26.0;
