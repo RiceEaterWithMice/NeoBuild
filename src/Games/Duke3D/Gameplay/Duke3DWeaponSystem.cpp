@@ -1802,8 +1802,23 @@ void Duke3DWeaponSystem::ApplyHeavyBombBlast(
     const std::int32_t damage4 = strength;
     const double radius = static_cast<double>(heavyBombBlastRadius_);
 
-    actors_->ApplyRadiusDamage(bomb.position, bomb.sector, radius,
-        damage1, damage2, damage3, damage4);
+    const auto distanceFromBomb = [&bomb](const BuildVector3 &position,
+                                           bool playerSprite)
+    {
+        // Atomic's dist() compresses the vertical delta before FindDistance3D.
+        // Its APLAYER sprites are lowered by PHEIGHT for the distance test.
+        const std::int64_t dx = static_cast<std::int64_t>(position.x) -
+            static_cast<std::int64_t>(bomb.position.x);
+        const std::int64_t dy = static_cast<std::int64_t>(position.y) -
+            static_cast<std::int64_t>(bomb.position.y);
+        const std::int64_t playerHeight = playerSprite ? 38 * 256 : 0;
+        const std::int64_t dz = static_cast<std::int64_t>(position.z) -
+            static_cast<std::int64_t>(bomb.position.z) - playerHeight;
+        const std::int64_t scaledZ = ShiftRightArithmetic(dz, 4);
+        return std::sqrt(static_cast<double>(dx) * static_cast<double>(dx) +
+                         static_cast<double>(dy) * static_cast<double>(dy) +
+                         static_cast<double>(scaledZ) * static_cast<double>(scaledZ));
+    };
 
     const auto damageAtDistance = [this, radius, damage1, damage2,
                                     damage3, damage4](double distance)
@@ -1825,10 +1840,15 @@ void Duke3DWeaponSystem::ApplyHeavyBombBlast(
             damage1, upper - 1)(heavyBombRandom_);
     };
 
+    const std::int32_t playerSpriteIndex = player_
+        ? player_->GetPlayerSpriteIndex() : -1;
     const std::size_t spriteCount = imports_->world->sprites.size();
     for (std::size_t targetIndex = 0; targetIndex < spriteCount; ++targetIndex)
     {
-        if (targetIndex == spriteIndex) continue;
+        if (targetIndex == spriteIndex ||
+            static_cast<std::int32_t>(targetIndex) == playerSpriteIndex)
+            continue;
+
         BuildSprite *target = imports_->sprites->Get(targetIndex);
         if (!target || target->sector < 0 ||
             static_cast<std::size_t>(target->sector) >= imports_->world->sectors.size() ||
@@ -1836,9 +1856,9 @@ void Duke3DWeaponSystem::ApplyHeavyBombBlast(
             (target->flags & HiddenSpriteFlag) != 0)
             continue;
 
-        const double dx = target->position.x - bomb.position.x;
-        const double dy = target->position.y - bomb.position.y;
-        const double distance = std::hypot(dx, dy);
+        const bool targetIsPlayer = playerSpriteTile_ >= 0 &&
+            target->texture == playerSpriteTile_;
+        const double distance = distanceFromBomb(target->position, targetIsPlayer);
         if (distance >= radius) continue;
 
         const BuildVector3 targetEye{
@@ -1851,37 +1871,38 @@ void Duke3DWeaponSystem::ApplyHeavyBombBlast(
                 targetEye, target->sector, blastEye, bomb.sector))
             continue;
 
-        if (worldObjects_)
-            worldObjects_->ApplyDamage(targetIndex, damageAtDistance(distance));
+        const std::int32_t damage = damageAtDistance(distance);
+        if (actors_->IsActor(targetIndex))
+            actors_->ApplyDamage(targetIndex, damage);
+        else if (worldObjects_)
+            worldObjects_->ApplyDamage(targetIndex, damage);
     }
 
-    if (player_ && imports_->world)
+    if (player_ && playerSpriteIndex >= 0)
     {
-        const BuildCamera &camera = imports_->world->camera;
-        if (camera.sector >= 0 &&
-            static_cast<std::size_t>(camera.sector) < imports_->world->sectors.size())
+        const BuildSprite *playerSprite = imports_->sprites->Get(
+            static_cast<std::size_t>(playerSpriteIndex));
+        if (playerSprite && playerSprite->sector >= 0 &&
+            static_cast<std::size_t>(playerSprite->sector) < imports_->world->sectors.size())
         {
-            const double dx = camera.position.x - bomb.position.x;
-            const double dy = camera.position.y - bomb.position.y;
-            const double distance = std::hypot(dx, dy);
+            const double distance = distanceFromBomb(playerSprite->position, true);
             if (distance < radius)
             {
                 const BuildVector3 playerEye{
-                    camera.position.x, camera.position.y,
-                    camera.position.z - 8.0 * 256.0
+                    playerSprite->position.x, playerSprite->position.y,
+                    playerSprite->position.z - 8.0 * 256.0
                 };
                 const BuildVector3 blastEye{
                     bomb.position.x, bomb.position.y,
                     bomb.position.z - 12.0 * 256.0
                 };
                 if (imports_->geometry->CanSee(
-                        playerEye, camera.sector, blastEye, bomb.sector))
+                        playerEye, playerSprite->sector, blastEye, bomb.sector))
                     player_->Damage(damageAtDistance(distance),
                                     Duke3DDamageType::Explosion);
             }
         }
     }
-
 }
 
 void Duke3DWeaponSystem::SpawnHeavyBombBlastEffects(
