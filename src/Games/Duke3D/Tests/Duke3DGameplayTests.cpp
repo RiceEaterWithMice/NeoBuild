@@ -1827,6 +1827,37 @@ static void TestActorsWeaponsAndPickups()
     Require(distantPipeBombSprite && distantPipeBombSprite->texture == 362,
             "the dedicated HEAVYHBOMB pickup keeps the original shorter 788-unit range");
 
+    const std::int32_t pipeBombAmmoBeforeLongWait =
+        player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
+    BuildSprite longWaitingPipeBomb;
+    longWaitingPipeBomb.position = { bombPickupPlayer.position.x + 900.0,
+                                     bombPickupPlayer.position.y,
+                                     bombPickupPlayer.position.z };
+    longWaitingPipeBomb.sector = bombPickupPlayer.sector;
+    longWaitingPipeBomb.status = 1;
+    longWaitingPipeBomb.texture = 362;
+    longWaitingPipeBomb.xRepeat = 32;
+    longWaitingPipeBomb.yRepeat = 32;
+    longWaitingPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    const std::int32_t longWaitingPipeBombIndex =
+        imports.sprites->Create(longWaitingPipeBomb);
+    Require(longWaitingPipeBombIndex >= 0,
+            "long-wait HEAVYHBOMB pickup is created outside the pickup range");
+    for (int tic = 0; tic < 250; ++tic)
+        weapons.FixedUpdate(1.0 / 26.0);
+    BuildSprite *longWaitingPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(longWaitingPipeBombIndex));
+    Require(longWaitingPipeBombSprite && longWaitingPipeBombSprite->texture == 362,
+            "an owned HEAVYHBOMB remains available while it waits outside pickup range");
+    longWaitingPipeBombSprite->position.x = bombPickupPlayer.position.x + 96.0;
+    weapons.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *collectedLongWaitingPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(longWaitingPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
+                pipeBombAmmoBeforeLongWait + 1 &&
+                collectedLongWaitingPipeBomb && collectedLongWaitingPipeBomb->texture == -1,
+            "a long-wait HEAVYHBOMB remains eligible after its eight-tic age has elapsed");
+
     BuildSprite unownedPipeBomb;
     unownedPipeBomb.position = { bombPickupPlayer.position.x + 96.0,
                                  bombPickupPlayer.position.y,
@@ -1862,21 +1893,43 @@ static void TestActorsWeaponsAndPickups()
     fullAmmoPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
     const std::int32_t fullAmmoPipeBombIndex = imports.sprites->Create(fullAmmoPipeBomb);
     Require(fullAmmoPipeBombIndex >= 0, "full-ammo HEAVYHBOMB fixture is created");
+
+    BuildSprite secondFullAmmoPipeBomb = fullAmmoPipeBomb;
+    secondFullAmmoPipeBomb.position.x += 32.0;
+    const std::int32_t secondFullAmmoPipeBombIndex =
+        imports.sprites->Create(secondFullAmmoPipeBomb);
+    Require(secondFullAmmoPipeBombIndex > fullAmmoPipeBombIndex,
+            "a second full-ammo HEAVYHBOMB fixture follows the first in sprite order");
+
     for (int tic = 0; tic < 9; ++tic)
         weapons.FixedUpdate(1.0 / 26.0);
     const BuildSprite *fullAmmoPipeBombSprite = imports.sprites->Get(
         static_cast<std::size_t>(fullAmmoPipeBombIndex));
+    const BuildSprite *secondFullAmmoPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(secondFullAmmoPipeBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == maximumPipeBombAmmo &&
-                fullAmmoPipeBombSprite && fullAmmoPipeBombSprite->texture == 362,
-            "a tossed HEAVYHBOMB remains in the world when pipe-bomb ammo is full");
+                fullAmmoPipeBombSprite && fullAmmoPipeBombSprite->texture == 362 &&
+                secondFullAmmoPipeBombSprite && secondFullAmmoPipeBombSprite->texture == 362,
+            "tossed HEAVYHBOMB pickups remain in the world when pipe-bomb ammo is full");
     Require(player.GetMutableState().SpendAmmo(Duke3DAmmo::PipeBombs, 1),
-            "one pipe bomb can be spent before retrying the waiting pickup");
+            "one pipe bomb can be spent before retrying the waiting pickups");
     weapons.FixedUpdate(1.0 / 26.0);
     const BuildSprite *collectedAfterAmmoSpace = imports.sprites->Get(
         static_cast<std::size_t>(fullAmmoPipeBombIndex));
+    secondFullAmmoPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(secondFullAmmoPipeBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == maximumPipeBombAmmo &&
-                collectedAfterAmmoSpace && collectedAfterAmmoSpace->texture == -1,
-            "a waiting tossed HEAVYHBOMB is collected once ammo capacity becomes available");
+                collectedAfterAmmoSpace && collectedAfterAmmoSpace->texture == -1 &&
+                secondFullAmmoPipeBombSprite && secondFullAmmoPipeBombSprite->texture == 362,
+            "simultaneous pipe-bomb pickups resolve in sprite order when only one ammo slot is free");
+    Require(player.GetMutableState().SpendAmmo(Duke3DAmmo::PipeBombs, 1),
+            "a second pipe bomb can be spent before retrying the remaining pickup");
+    weapons.FixedUpdate(1.0 / 26.0);
+    secondFullAmmoPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(secondFullAmmoPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == maximumPipeBombAmmo &&
+                secondFullAmmoPipeBombSprite && secondFullAmmoPipeBombSprite->texture == -1,
+            "the remaining tossed HEAVYHBOMB is collected after another ammo slot opens");
 
     const std::int32_t deadPlayerPickup = createDefaultPickup(1, 0, 64.0);
     Require(deadPlayerPickup >= 0, "dead-player pickup fixture is created");
