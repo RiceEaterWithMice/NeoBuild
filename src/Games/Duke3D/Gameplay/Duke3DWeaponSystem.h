@@ -39,6 +39,8 @@ public:
     void UpdateHeavyBombPickups(double deltaSeconds);
     void ResetTransientState() noexcept;
     void SetHeavyBombPickupTile(std::int32_t tile) noexcept;
+    bool SetHeavyBombRespawnOptions(bool enabled, std::int32_t respawnTics,
+                                    std::int32_t playerSpriteTile) noexcept;
     void ClearFireInput() noexcept;
     void SelectDmoWeapon(Duke3DWeapon weapon) noexcept;
     void SelectWeaponFromScript(Duke3DWeapon weapon) noexcept;
@@ -137,8 +139,12 @@ private:
     std::vector<Projectile> projectiles_;
     std::vector<Projectile> impacts_;
     std::unordered_map<std::size_t, std::uint8_t> heavyBombPickupAges_;
+    std::unordered_map<std::size_t, std::int32_t> heavyBombRespawnTics_;
     double heavyBombPickupTicAccumulator_ = 0.0;
     std::int32_t heavyBombPickupTile_ = -1;
+    std::int32_t heavyBombRespawnItemTime_ = 0;
+    std::int32_t playerSpriteTile_ = -1;
+    bool respawnItems_ = false;
     std::vector<WeaponVisual> visuals_;
     std::array<bool, static_cast<std::size_t>(Duke3DWeapon::Count)> visualOverrides_{};
     double fireCooldown_ = 0.0;
