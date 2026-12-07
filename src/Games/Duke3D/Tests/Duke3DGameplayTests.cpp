@@ -3288,9 +3288,6 @@ static void TestWeaponAndInventoryFramework()
             "the boss blast target is registered as a live actor");
     const std::int32_t bossHealthBeforeBlast = actors.GetHealth(
         static_cast<std::size_t>(bossBlastTargetIndex));
-    const BuildVector3 bossPositionBeforeBlast = imports.sprites->Get(
-        static_cast<std::size_t>(bossBlastTargetIndex))->position;
-
     weapons.SetHeavyBombBlastTargetTiles({
         -1, -1, -1, -1, 1012, -1, -1, -1, -1
     });
@@ -3419,23 +3416,15 @@ static void TestWeaponAndInventoryFramework()
     Require(verticalBlastDamage >= 70 && verticalBlastDamage <= 104,
             "HEAVYHBOMB uses Atomic's one-sixteenth vertical distance for mid-radius damage");
 
-    const BuildSprite *targetBeforeBlastImpulse = imports.sprites->Get(
-        static_cast<std::size_t>(targetIndex));
-    Require(targetBeforeBlastImpulse != nullptr,
-            "the blast target remains available before knockback movement");
-    const double targetXBeforeBlastImpulse = targetBeforeBlastImpulse->position.x;
-    actors.FixedUpdate(1.0 / 26.0, player);
-    const BuildSprite *knockedBackBlastTarget = imports.sprites->Get(
-        static_cast<std::size_t>(targetIndex));
-    Require(knockedBackBlastTarget &&
-                knockedBackBlastTarget->position.x >= targetXBeforeBlastImpulse + 500.0,
-            "HEAVYHBOMB applies the Atomic radial impulse to a living non-boss actor");
-    const BuildSprite *bossAfterBlastImpulse = imports.sprites->Get(
-        static_cast<std::size_t>(bossBlastTargetIndex));
-    Require(bossAfterBlastImpulse &&
-                bossAfterBlastImpulse->position.x == bossPositionBeforeBlast.x &&
-                bossAfterBlastImpulse->position.y == bossPositionBeforeBlast.y,
+    Require(actors.GetRadialKnockbackVelocity(
+                static_cast<std::size_t>(targetIndex)) == 560,
+            "HEAVYHBOMB applies Atomic's strength-times-four radial impulse to a non-boss actor");
+    Require(actors.GetRadialKnockbackVelocity(
+                static_cast<std::size_t>(bossBlastTargetIndex)) == 0,
             "Atomic boss targets receive no radial knockback");
+    Require(actors.GetRadialKnockbackVelocity(
+                static_cast<std::size_t>(flammableStatusOneIndex)) == 0,
+            "Atomic unconditional flammable targets receive damage without the conditional knockback");
     world.sectors[0].ceilingZ = originalBlastTestCeiling;
     world.sectors[0].floorZ = originalBlastTestFloor;
 
