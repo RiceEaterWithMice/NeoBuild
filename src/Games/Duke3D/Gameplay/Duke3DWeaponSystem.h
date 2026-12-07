@@ -139,7 +139,7 @@ private:
                           std::int32_t impactTile = -1);
     void UpdateProjectiles(double deltaSeconds);
     void UpdateHeavyBombActorTic();
-    void UpdateHeavyBombWaterSplashActors();
+    void UpdateHeavyBombWaterSplashActors(std::size_t spriteCount);
     void Explode(const Projectile &projectile);
     std::int32_t AcquireProjectileSprite(std::int32_t tile,
                                          const BuildVector3 &position,
