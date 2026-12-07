@@ -1742,6 +1742,8 @@ static void TestActorsWeaponsAndPickups()
             "the landed tossed RPG uses the regular pickup path and grants Atomic rocket ammo");
 
     weapons.SetHeavyBombPickupTile(362);
+    Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405),
+            "Atomic APLAYER and item-respawn settings are configured for pipe bombs");
     const auto advancePipeBombTic = [&weapons, &actors, &player]()
     {
         constexpr double ActorTic = 1.0 / 26.0;
@@ -1917,12 +1919,55 @@ static void TestActorsWeaponsAndPickups()
                 collectedMapPipeBomb->owner == mapOwnedPipeBombIndex,
             "a map-owned HEAVYHBOMB grants ammo, flashes green and keeps the current weapon");
 
+    Require(weapons.SetHeavyBombRespawnOptions(true, 768, 1405),
+            "Atomic item respawn is enabled for map-owned pipe bombs");
+    BuildSprite respawningMapPipeBomb;
+    respawningMapPipeBomb.position = { bombPickupPlayer.position.x + 96.0,
+                                       bombPickupPlayer.position.y,
+                                       bombPickupPlayer.position.z };
+    respawningMapPipeBomb.sector = bombPickupPlayer.sector;
+    respawningMapPipeBomb.status = 2;
+    respawningMapPipeBomb.clipDistance = 0;
+    respawningMapPipeBomb.texture = 362;
+    respawningMapPipeBomb.shade = -17;
+    respawningMapPipeBomb.xRepeat = 9;
+    respawningMapPipeBomb.yRepeat = 9;
+    respawningMapPipeBomb.yVelocity = 4;
+    respawningMapPipeBomb.flags = 257u;
+    const std::int32_t respawningMapPipeBombIndex =
+        imports.sprites->Create(respawningMapPipeBomb);
+    Require(respawningMapPipeBombIndex >= 0,
+            "a map-owned HEAVYHBOMB is created for item respawn testing");
+    for (int tic = 0; tic < 9; ++tic)
+        advancePipeBombTic();
+    const BuildSprite *hiddenRespawningPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(respawningMapPipeBombIndex));
+    Require(hiddenRespawningPipeBomb && hiddenRespawningPipeBomb->texture == 362 &&
+                hiddenRespawningPipeBomb->flags == 0x8000u,
+            "collecting a map-owned HEAVYHBOMB hides it without deleting its tile");
+    for (int tic = 0; tic < 767; ++tic)
+        advancePipeBombTic();
+    hiddenRespawningPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(respawningMapPipeBombIndex));
+    Require(hiddenRespawningPipeBomb && hiddenRespawningPipeBomb->texture == 362 &&
+                hiddenRespawningPipeBomb->flags == 0x8000u,
+            "a map-owned HEAVYHBOMB remains hidden until its 768-tic respawn timer expires");
+    advancePipeBombTic();
+    BuildSprite *reappearedMapPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(respawningMapPipeBombIndex));
+    Require(reappearedMapPipeBomb && reappearedMapPipeBomb->texture == 362 &&
+                reappearedMapPipeBomb->flags == 257u,
+            "a map-owned HEAVYHBOMB returns with Atomic's visible and hittable cstat");
+    reappearedMapPipeBomb->position.x += 900.0;
+    Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405),
+            "item respawn is disabled again after the map-bomb lifecycle test");
+
     player.SetPaletteFlash(0, 0, 0, 0);
     BuildSprite otherPlayerOwner;
     otherPlayerOwner.position = bombPickupPlayer.position;
     otherPlayerOwner.sector = bombPickupPlayer.sector;
     otherPlayerOwner.status = 10;
-    otherPlayerOwner.texture = bombPickupPlayer.texture;
+    otherPlayerOwner.texture = 1405;
     otherPlayerOwner.xRepeat = 32;
     otherPlayerOwner.yRepeat = 32;
     const std::int32_t otherPlayerOwnerIndex = imports.sprites->Create(otherPlayerOwner);
