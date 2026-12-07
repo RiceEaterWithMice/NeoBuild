@@ -3011,6 +3011,8 @@ static void TestWeaponAndInventoryFramework()
     remotePress.mouseButton = 1;
     weapons.HandleInput(remotePress);
     weapons.FixedUpdate(1.0 / 26.0);
+    Require(weapons.GetPendingHeavyBombDetonationCount() == 0,
+            "the Hand Remote does not trigger on its first animation frame");
     weapons.FixedUpdate(1.0 / 26.0);
     BuildInputEvent remoteRelease;
     remoteRelease.type = BuildInputEventType::MouseButtonUp;
