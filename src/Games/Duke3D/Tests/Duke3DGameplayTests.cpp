@@ -2822,6 +2822,7 @@ static void TestPlutoRuntime()
                         "define GLASSPIECES 340\n"
                         "define RPGSPRITE 350\ndefine CHAINGUNSPRITE 351\n"
                         "define EXPLOSION2 360\ndefine SHRINKERSPRITE 361\n"
+                        "define HEAVYHBOMB 362\n"
                         "define DEVISTATORAMMO 352\ndefine RPGAMMO 353\n"
                         "define JETPACK 354\ndefine SHIELD 355\ndefine FIRSTAID 356\n"
                         "define STEROIDS 357\ndefine FREEZESPRITE 358\n"
@@ -3531,6 +3532,30 @@ static void TestPlutoRuntime()
                 player.GetState().GetAmmo(Duke3DAmmo::Rockets) ==
                     rocketsBeforeTossPickup + 5,
             "the landed CON-defined RPG is collected for Atomic ammo through the normal pickup path");
+
+    BuildSprite pipeBombPickup;
+    pipeBombPickup.position = {
+        world.camera.position.x + 96.0,
+        world.camera.position.y,
+        world.camera.position.z + 40.0 * 256.0
+    };
+    pipeBombPickup.sector = world.camera.sector;
+    pipeBombPickup.status = 1;
+    pipeBombPickup.texture = static_cast<std::int16_t>(
+        runtime.GetDefineValue("HEAVYHBOMB"));
+    pipeBombPickup.xRepeat = 32;
+    pipeBombPickup.yRepeat = 32;
+    const std::int32_t pipeBombPickupIndex = imports.sprites->Create(pipeBombPickup);
+    Require(pipeBombPickupIndex >= 0 && pipeBombPickup.texture == 362,
+            "CON HEAVYHBOMB sprite is available for its dedicated actor regression");
+    std::size_t genericPipeBombCollections = 0;
+    for (int tic = 0; tic < 6; ++tic)
+        genericPipeBombCollections += tossedPickups.FixedUpdate(player, 1.0 / 26.0);
+    const BuildSprite *unhandledPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(pipeBombPickupIndex));
+    Require(genericPipeBombCollections == 0 && unhandledPipeBomb &&
+                unhandledPipeBomb->texture == pipeBombPickup.texture,
+            "HEAVYHBOMB is not consumed through generic weapon pickup rules");
 
     player.GetMutableState().UnlockWeapon(Duke3DWeapon::Shrinker);
     Require(player.GetMutableState().SelectWeapon(Duke3DWeapon::Expander),

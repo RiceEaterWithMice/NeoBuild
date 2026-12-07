@@ -951,7 +951,6 @@ bool Duke3DGame::StartGameplaySystems()
         { "SHOTGUNSPRITE", Duke3DWeapon::Shotgun, 10 },
         { "CHAINGUNSPRITE", Duke3DWeapon::Chaingun, 50 },
         { "RPGSPRITE", Duke3DWeapon::RPG, 5 },
-        { "HEAVYHBOMB", Duke3DWeapon::PipeBomb, 5 },
         { "SHRINKERSPRITE", Duke3DWeapon::Shrinker, 10 },
         { "DEVISTATORSPRITE", Duke3DWeapon::Devastator, 15 },
         { "TRIPBOMBSPRITE", Duke3DWeapon::TripMine, 1 },
