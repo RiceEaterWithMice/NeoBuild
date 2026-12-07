@@ -7672,6 +7672,8 @@ static void TestSaveAndLoad()
     Require(actors.ApplyEffect(static_cast<std::size_t>(enemyIndex),
                 Duke3DActorEffect::Shrunk, 8.0),
             "save test applies an actor condition");
+    Require(actors.ApplyRadiusKnockback(static_cast<std::size_t>(enemyIndex), 512, 160),
+            "save test gives the actor a pending radial blast impulse");
 
     Duke3DPickupSystem pickups;
     Require(pickups.Initialize(imports), "pickup system initializes for save test");
@@ -7803,6 +7805,8 @@ static void TestSaveAndLoad()
                             pickups, scripts, worldSimulation, worldObjects, episode,
                             weapons, savePath.string(), &error),
             "game state is saved");
+    Require(actors.ApplyRadiusKnockback(static_cast<std::size_t>(enemyIndex), 1024, 400),
+            "save test changes the actor's live knockback after writing the save");
 
     const double savedCameraX = world.camera.position.x;
     const std::int32_t savedCeiling = world.sectors[0].ceilingZ;
@@ -7912,6 +7916,26 @@ static void TestSaveAndLoad()
             "load restores actor status effects");
     Require(!actors.IsActor(static_cast<std::size_t>(transientTransporterStarIndex)),
             "load drops the transient transporter-star actor instead of keeping a stale sprite reference");
+    const auto restoredActorStates = actors.CaptureSaveState();
+    const auto restoredEnemyState = std::find_if(
+        restoredActorStates.begin(), restoredActorStates.end(),
+        [enemyIndex](const Duke3DActorSaveState &entry)
+        {
+            return entry.spriteIndex == static_cast<std::size_t>(enemyIndex);
+        });
+    Require(restoredEnemyState != restoredActorStates.end() &&
+                restoredEnemyState->knockbackVelocity == 160 &&
+                restoredEnemyState->knockbackAngle == 512,
+            "load restores the saved actor radial impulse and direction");
+    const double restoredEnemyY = imports.sprites->Get(
+        static_cast<std::size_t>(enemyIndex))->position.y;
+    actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *knockedBackRestoredEnemy = imports.sprites->Get(
+        static_cast<std::size_t>(enemyIndex));
+    Require(knockedBackRestoredEnemy &&
+                knockedBackRestoredEnemy->position.y >= restoredEnemyY + 150.0,
+            "the restored actor continues its saved blast impulse after loading");
+
     const auto restoredRespawnTimers = weapons.CaptureHeavyBombRespawnSaveState();
     const BuildSprite *restoredRespawningPipeBomb = imports.sprites->Get(
         static_cast<std::size_t>(savedRespawningPipeBombIndex));
