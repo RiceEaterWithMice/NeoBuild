@@ -925,104 +925,115 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
     const std::int32_t playerSpriteIndex = player_->GetPlayerSpriteIndex();
     if (playerSpriteIndex < 0) return;
 
+    const BuildCamera &camera = imports_->world->camera;
+    const bool cameraSectorValid = camera.sector >= 0 &&
+        static_cast<std::size_t>(camera.sector) < imports_->world->sectors.size();
+    Duke3DPlayerState &state = player_->GetMutableState();
+    const std::int32_t maximumAmmo = state.GetMaximumAmmo(Duke3DAmmo::PipeBombs);
+
     while (heavyBombPickupTicAccumulator_ + 1.0e-9 >= ActorTicSeconds)
     {
-        for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
+        // Atomic checks temp_data[0] before increasing it at the end of the
+        // actor update. Keeping that order makes the first pickup possible
+        // on the ninth update, when the stored count is already greater than 7.
+        if (cameraSectorValid &&
+            state.GetAmmo(Duke3DAmmo::PipeBombs) < maximumAmmo)
         {
-            const BuildSprite *sprite = imports_->sprites->Get(index);
-            if (!sprite || sprite->status != 1 || sprite->texture != heavyBombPickupTile_ ||
-                sprite->owner != playerSpriteIndex || sprite->xRepeat == 0 ||
-                sprite->yRepeat == 0 || (sprite->flags & HiddenSpriteFlag) != 0)
+            // Resolve simultaneous pickups in sprite order, like the game
+            // actor loop. This also makes a single remaining ammo slot stable.
+            for (std::size_t spriteIndex = 0;
+                 spriteIndex < imports_->world->sprites.size(); ++spriteIndex)
             {
-                heavyBombPickupAges_.erase(index);
+                auto age = heavyBombPickupAges_.find(spriteIndex);
+                if (age == heavyBombPickupAges_.end() ||
+                    age->second <= PickupDelayTics)
+                    continue;
+
+                BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+                if (!sprite || sprite->status != 2 ||
+                    sprite->texture != heavyBombPickupTile_ ||
+                    sprite->xRepeat == 0 || sprite->yRepeat == 0 ||
+                    (sprite->flags & HiddenSpriteFlag) != 0)
+                {
+                    heavyBombPickupAges_.erase(age);
+                    continue;
+                }
+                if (sprite->xVelocity != 0)
+                    continue;
+
+                const double dx = std::abs(sprite->position.x - camera.position.x);
+                const double dy = std::abs(sprite->position.y - camera.position.y);
+                const double major = std::max(dx, dy);
+                const double minor = std::min(dx, dy);
+                const double distance = major * (125.0 / 128.0) +
+                    minor * (53.0 / 128.0);
+                if (distance >= PickupRange ||
+                    !imports_->geometry->CanSee(
+                        { sprite->position.x, sprite->position.y,
+                          sprite->position.z - 8.0 * 256.0 },
+                        sprite->sector, camera.position, camera.sector))
+                    continue;
+
+                const Duke3DSoundBank::NumberedSound *pickupSound = nullptr;
+                const BuildSprite *pickupPlayer = nullptr;
+                if (sounds_)
+                {
+                    pickupSound = sounds_->FindAliasDefinition("DUKE_GET");
+                    pickupPlayer = imports_->sprites->Get(
+                        static_cast<std::size_t>(playerSpriteIndex));
+                    if (!pickupSound || pickupSound->number < 0 || !pickupPlayer)
+                        throw std::runtime_error(
+                            "Duke3D is missing the required DUKE_GET pickup sound definition");
+                }
+
+                const std::int32_t ammoBefore = state.GetAmmo(Duke3DAmmo::PipeBombs);
+                state.AddAmmo(Duke3DAmmo::PipeBombs, 1);
+                if (state.GetAmmo(Duke3DAmmo::PipeBombs) == ammoBefore)
+                    continue;
+
+                if (sounds_)
+                {
+                    // Atomic plays DUKE_GET from the player's sprite on pickup.
+                    sounds_->PlayNumberedAt(pickupSound->number, pickupPlayer->position,
+                        pickupPlayer->sector, {}, false, playerSpriteIndex);
+                }
+
+                // Atomic only selects the pipe-bomb weapon for a new weapon
+                // grant or when the player is reclaiming their own dropped bomb.
+                if (!state.OwnsWeapon(Duke3DWeapon::PipeBomb) ||
+                    sprite->owner == playerSpriteIndex)
+                {
+                    state.UnlockWeapon(Duke3DWeapon::PipeBomb);
+                    SelectWeaponFromScript(Duke3DWeapon::PipeBomb);
+                }
+
+                sprite->texture = -1;
+                sprite->flags = static_cast<std::uint16_t>(
+                    sprite->flags | HiddenSpriteFlag);
+                heavyBombPickupAges_.erase(age);
+            }
+        }
+
+        // The source actor raises its age after trying the pickup. Keep
+        // tracking every native HEAVYHBOMB actor, including map-owned bombs.
+        for (std::size_t spriteIndex = 0;
+             spriteIndex < imports_->world->sprites.size(); ++spriteIndex)
+        {
+            const BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+            if (!sprite || sprite->status != 2 ||
+                sprite->texture != heavyBombPickupTile_ ||
+                sprite->xRepeat == 0 || sprite->yRepeat == 0 ||
+                (sprite->flags & HiddenSpriteFlag) != 0)
+            {
+                heavyBombPickupAges_.erase(spriteIndex);
                 continue;
             }
 
-            std::uint8_t &age = heavyBombPickupAges_[index];
+            std::uint8_t &age = heavyBombPickupAges_[spriteIndex];
             if (age < PickupDelayTics) ++age;
         }
+
         heavyBombPickupTicAccumulator_ -= ActorTicSeconds;
-    }
-
-    if (player_->GetState().GetHealth() <= 0 || player_->GetPlayerSpriteXRepeat() < 32)
-        return;
-
-    const BuildCamera &camera = imports_->world->camera;
-    if (camera.sector < 0 ||
-        static_cast<std::size_t>(camera.sector) >= imports_->world->sectors.size())
-        return;
-
-    Duke3DPlayerState &state = player_->GetMutableState();
-    const std::int32_t maximumAmmo = state.GetMaximumAmmo(Duke3DAmmo::PipeBombs);
-    if (state.GetAmmo(Duke3DAmmo::PipeBombs) >= maximumAmmo) return;
-
-    for (auto age = heavyBombPickupAges_.begin(); age != heavyBombPickupAges_.end();)
-    {
-        if (age->first >= imports_->world->sprites.size())
-            age = heavyBombPickupAges_.erase(age);
-        else
-            ++age;
-    }
-
-    // Resolve simultaneous pickups in sprite order, like the rest of the game
-    // world. This also keeps a limited remaining ammo slot deterministic.
-    for (std::size_t spriteIndex = 0;
-         spriteIndex < imports_->world->sprites.size(); ++spriteIndex)
-    {
-        auto age = heavyBombPickupAges_.find(spriteIndex);
-        if (age == heavyBombPickupAges_.end()) continue;
-
-        BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
-        if (!sprite || sprite->status != 1 || sprite->texture != heavyBombPickupTile_ ||
-            sprite->owner != playerSpriteIndex || sprite->xRepeat == 0 ||
-            sprite->yRepeat == 0 || (sprite->flags & HiddenSpriteFlag) != 0)
-        {
-            heavyBombPickupAges_.erase(age);
-            continue;
-        }
-        if (age->second < PickupDelayTics || sprite->xVelocity != 0)
-            continue;
-
-        const double dx = std::abs(sprite->position.x - camera.position.x);
-        const double dy = std::abs(sprite->position.y - camera.position.y);
-        const double major = std::max(dx, dy);
-        const double minor = std::min(dx, dy);
-        const double distance = major * (125.0 / 128.0) + minor * (53.0 / 128.0);
-        if (distance >= PickupRange ||
-            !imports_->geometry->CanSee(
-                { sprite->position.x, sprite->position.y, sprite->position.z - 8.0 * 256.0 },
-                sprite->sector, camera.position, camera.sector))
-            continue;
-
-        const Duke3DSoundBank::NumberedSound *pickupSound = nullptr;
-        const BuildSprite *pickupPlayer = nullptr;
-        if (sounds_)
-        {
-            pickupSound = sounds_->FindAliasDefinition("DUKE_GET");
-            pickupPlayer = imports_->sprites->Get(
-                static_cast<std::size_t>(playerSpriteIndex));
-            if (!pickupSound || pickupSound->number < 0 || !pickupPlayer)
-                throw std::runtime_error(
-                    "Duke3D is missing the required DUKE_GET pickup sound definition");
-        }
-
-        const std::int32_t ammoBefore = state.GetAmmo(Duke3DAmmo::PipeBombs);
-        state.AddAmmo(Duke3DAmmo::PipeBombs, 1);
-        if (state.GetAmmo(Duke3DAmmo::PipeBombs) == ammoBefore)
-            continue;
-
-        if (sounds_)
-        {
-            // Atomic plays DUKE_GET from the player's sprite when a dropped bomb is collected.
-            sounds_->PlayNumberedAt(pickupSound->number, pickupPlayer->position,
-                pickupPlayer->sector, {}, false, playerSpriteIndex);
-        }
-
-        state.UnlockWeapon(Duke3DWeapon::PipeBomb);
-        SelectWeaponFromScript(Duke3DWeapon::PipeBomb);
-        sprite->texture = -1;
-        sprite->flags = static_cast<std::uint16_t>(sprite->flags | HiddenSpriteFlag);
-        heavyBombPickupAges_.erase(age);
     }
 }
 
