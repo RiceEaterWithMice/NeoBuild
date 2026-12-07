@@ -1416,6 +1416,9 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
         } else
             sprite->position.z = nextZ;
 
+        const BuildSector &movedSector =
+            world.sectors[static_cast<std::size_t>(sprite->sector)];
+
         // Atomic offsets a settled bomb by 32 BUILD units in surface water.
         if (movedSector.lotag == 1 && sprite->zVelocity == 0)
         {
@@ -1442,8 +1445,6 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
         } else
             heavyBombInWater_.erase(spriteIndex);
 
-        const BuildSector &movedSector =
-            world.sectors[static_cast<std::size_t>(sprite->sector)];
         if (sprite->xVelocity > 0)
         {
             const std::int32_t friction = 5 + (movedSector.lotag == 2 ? 10 : 0);
