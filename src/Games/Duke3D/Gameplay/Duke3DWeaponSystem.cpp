@@ -1726,7 +1726,9 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
     if (!imports_ || !imports_->world || !imports_->sprites || !imports_->geometry ||
         !player_ || heavyBombPickupTile_ < 0 ||
         ((!heavyBombRespawnTics_.empty() || respawnItems_) &&
-            (!actors_ || transporterStarTile_ < 0)) ||
+            (!actors_ || transporterStarTile_ < 0 ||
+             respawnMarkerRedTile_ < 0 || respawnMarkerYellowTile_ < 0 ||
+             respawnMarkerGreenTile_ < 0)) ||
         !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
         return;
 
@@ -1753,6 +1755,49 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
 
         // Move native bomb actors before testing their pickup conditions.
         UpdateHeavyBombActorTic();
+
+        // Atomic's respawn marker changes from red to yellow to green while
+        // its bomb counts down. Store the actor age in a sprite field so it
+        // survives the normal world-sprite save path.
+        if (heavyBombRespawnItemTime_ > 0 &&
+            respawnMarkerRedTile_ >= 0 && respawnMarkerYellowTile_ >= 0 &&
+            respawnMarkerGreenTile_ >= 0)
+        {
+            const std::size_t markerCount = imports_->world->sprites.size();
+            for (std::size_t markerIndex = 0; markerIndex < markerCount; ++markerIndex)
+            {
+                BuildSprite *marker = imports_->sprites->Get(markerIndex);
+                if (!marker || marker->status != 1 ||
+                    (marker->texture != respawnMarkerRedTile_ &&
+                     marker->texture != respawnMarkerYellowTile_ &&
+                     marker->texture != respawnMarkerGreenTile_) ||
+                    marker->owner < 0)
+                    continue;
+
+                const BuildSprite *owner = imports_->sprites->Get(
+                    static_cast<std::size_t>(marker->owner));
+                if (!owner || owner->texture != heavyBombPickupTile_)
+                    continue;
+
+                if (marker->hitag < INT16_MAX) ++marker->hitag;
+                if (marker->hitag > heavyBombRespawnItemTime_)
+                {
+                    marker->texture = -1;
+                    marker->flags = HiddenSpriteFlag;
+                    marker->xRepeat = 0;
+                    marker->yRepeat = 0;
+                    continue;
+                }
+
+                const std::int32_t yellowStart = heavyBombRespawnItemTime_ >> 1;
+                const std::int32_t greenStart = yellowStart +
+                    (heavyBombRespawnItemTime_ >> 2);
+                if (marker->hitag >= yellowStart && marker->hitag < greenStart)
+                    marker->texture = static_cast<std::int16_t>(respawnMarkerYellowTile_);
+                else if (marker->hitag > greenStart)
+                    marker->texture = static_cast<std::int16_t>(respawnMarkerGreenTile_);
+            }
+        }
 
         // A collected map bomb stays hidden until its item-respawn timer ends.
         for (std::size_t spriteIndex = 0;
@@ -1905,8 +1950,29 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
                     respawnItems_)
                 {
                     // Map bombs respawn in place; tossed player bombs are removed.
+                    const BuildSprite bombSnapshot = *sprite;
                     sprite->flags = HiddenSpriteFlag;
                     heavyBombRespawnTics_[spriteIndex] = heavyBombRespawnItemTime_;
+
+                    BuildSprite marker;
+                    marker.position = bombSnapshot.position;
+                    marker.position.z = imports_->geometry->GetFloorZ(
+                        bombSnapshot.sector, bombSnapshot.position.x,
+                        bombSnapshot.position.y);
+                    marker.sector = bombSnapshot.sector;
+                    marker.status = 1;
+                    marker.texture = static_cast<std::int16_t>(respawnMarkerRedTile_);
+                    marker.flags = 0;
+                    marker.shade = 0;
+                    marker.clipDistance = 0;
+                    marker.xRepeat = 24;
+                    marker.yRepeat = 24;
+                    marker.owner = static_cast<std::int16_t>(spriteIndex);
+                    marker.lotag = 0;
+                    marker.hitag = 0;
+                    if (imports_->sprites->Create(marker) < 0)
+                        throw std::runtime_error(
+                            "Duke3D could not create the HEAVYHBOMB respawn marker");
                 } else
                 {
                     sprite->texture = -1;
