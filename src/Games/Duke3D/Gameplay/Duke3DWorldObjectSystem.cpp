@@ -169,6 +169,10 @@ bool Duke3DWorldObjectSystem::RegisterBreakableTile(std::int32_t tile,
             continue;
         breakables_.push_back({ index, health, brokenTile, false,
             sprite.texture, sprite.flags });
+        if (BuildSprite *registered = imports_->sprites->Get(index);
+            registered && registered->extra < 0)
+            registered->extra = static_cast<std::int16_t>(
+                std::min(health, static_cast<std::int32_t>(INT16_MAX)));
         found = true;
     }
     return found;
@@ -193,6 +197,10 @@ bool Duke3DWorldObjectSystem::RegisterExplosiveTile(std::int32_t tile,
             continue;
         explosives_.push_back({ index, health, damage, radius, false,
             sprite.texture, sprite.flags });
+        if (BuildSprite *registered = imports_->sprites->Get(index);
+            registered && registered->extra < 0)
+            registered->extra = static_cast<std::int16_t>(
+                std::min(health, static_cast<std::int32_t>(INT16_MAX)));
         found = true;
     }
     return found;
