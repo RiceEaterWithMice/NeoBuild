@@ -1619,6 +1619,7 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
             BuildSprite dropped;
             dropped.position = playerSprite->position;
             dropped.sector = playerSprite->sector;
+            dropped.clipDistance = 0;
             dropped.status = 1;
             dropped.texture = static_cast<std::int16_t>(tile);
             dropped.owner = static_cast<std::int16_t>(playerSpriteIndex);
@@ -1660,6 +1661,7 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
             BuildSprite explosion;
             explosion.position = playerSprite->position;
             explosion.sector = playerSprite->sector;
+            explosion.clipDistance = 0;
             explosion.angle = playerSprite->angle;
             const double floorZ = imports_->geometry->GetFloorZ(
                 explosion.sector, explosion.position.x, explosion.position.y);
