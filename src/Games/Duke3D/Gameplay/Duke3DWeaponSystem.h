@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 struct Duke3DHeavyBombRespawnSaveState
@@ -45,6 +46,7 @@ public:
     void UpdateHeavyBombPickups(double deltaSeconds);
     void ResetTransientState() noexcept;
     void SetHeavyBombPickupTile(std::int32_t tile) noexcept;
+    void SetHeavyBombWaterSplashTile(std::int32_t tile) noexcept;
     std::size_t InitializeHeavyBombMapActors();
     bool SetHeavyBombRespawnOptions(bool enabled, std::int32_t respawnTics,
                                     std::int32_t playerSpriteTile,
@@ -137,6 +139,7 @@ private:
                           std::int32_t impactTile = -1);
     void UpdateProjectiles(double deltaSeconds);
     void UpdateHeavyBombActorTic();
+    void UpdateHeavyBombWaterSplashActors();
     void Explode(const Projectile &projectile);
     std::int32_t AcquireProjectileSprite(std::int32_t tile,
                                          const BuildVector3 &position,
@@ -158,6 +161,8 @@ private:
     std::unordered_map<std::size_t, std::int32_t> heavyBombRespawnTics_;
     double heavyBombPickupTicAccumulator_ = 0.0;
     std::int32_t heavyBombPickupTile_ = -1;
+    std::int32_t waterSplashTile_ = -1;
+    std::unordered_set<std::size_t> heavyBombInWater_;
     std::int32_t heavyBombRespawnItemTime_ = 0;
     std::int32_t playerSpriteTile_ = -1;
     std::int32_t transporterStarTile_ = -1;
