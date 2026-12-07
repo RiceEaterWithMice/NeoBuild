@@ -58,6 +58,7 @@ private:
 
     const BuildGameImports *imports_ = nullptr;
     std::unordered_map<std::int32_t, Duke3DPickupDefinition> definitions_;
+    std::unordered_set<std::int32_t> explicitPickupTiles_;
     std::size_t collectedCount_ = 0;
     double pickupTicAccumulator_ = 0.0;
     std::unordered_set<std::int32_t> conWeaponPickupTiles_;
