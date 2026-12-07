@@ -6354,16 +6354,30 @@ static void TestDuke3DSoundBankPlayback()
     sounds.StopVoice(directVoice);
 
     const BuildVoiceHandle directDukeTagVoice = sounds.PlayNumbered(117);
-    const BuildVoiceHandle spriteDukeTagVoice = sounds.PlayNumberedAt(
-        117, { 1024.0, 512.0, -1536.0 }, 0, {}, false, 44);
-    Require(directDukeTagVoice > 0 && spriteDukeTagVoice > 0 &&
-                sounds.HasActiveSpriteNumberedSound(117),
-            "non-panning Duke-tag sounds still belong to the sprite sound list");
-    Require(sounds.StopLatestSpriteNumbered(117) &&
-                !imports.audio->IsActive(spriteDukeTagVoice) &&
-                imports.audio->IsActive(directDukeTagVoice),
-            "CON stopsound stops a non-panning sprite sound without touching direct playback");
+    std::array<BuildVoiceHandle, 5> spriteDukeTagVoices{};
+    for (std::size_t index = 0; index < spriteDukeTagVoices.size(); ++index)
+    {
+        spriteDukeTagVoices[index] = sounds.PlayNumberedAt(117,
+            { 1024.0 + static_cast<double>(index * 64), 512.0, -1536.0 },
+            0, {}, false, static_cast<std::int32_t>(44 + index));
+    }
+    const bool allDukeTagVoicesActive = std::all_of(
+        spriteDukeTagVoices.begin(), spriteDukeTagVoices.end(),
+        [&imports](BuildVoiceHandle handle)
+        {
+            return handle > 0 && imports.audio->IsActive(handle);
+        });
+    Require(directDukeTagVoice > 0 && allDukeTagVoicesActive &&
+                !sounds.HasActiveSpriteNumberedSound(117) &&
+                !sounds.HasActiveVoiceForOwner(44) &&
+                sounds.HasActiveNumberedSound(117),
+            "DukeTag xyzsound calls use direct playback without creating SoundOwner entries");
+    Require(!sounds.StopLatestSpriteNumbered(117) &&
+                imports.audio->IsActive(directDukeTagVoice) && allDukeTagVoicesActive,
+            "CON stopsound cannot stop DukeTag voices that Atomic never records as sprite-owned");
     sounds.StopVoice(directDukeTagVoice);
+    for (BuildVoiceHandle handle : spriteDukeTagVoices)
+        sounds.StopVoice(handle);
 
     const BuildVoiceHandle oldestVoice = sounds.PlayAt(
         "pistol_fire", { 1024.0, 512.0, -1536.0 }, 0, {}, 70);

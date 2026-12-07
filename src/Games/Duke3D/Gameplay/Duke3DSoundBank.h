@@ -1172,9 +1172,10 @@ private:
         if ((definition.flags & ParentalLockFlag) != 0 && parentalLock_) return 0;
 
         PruneVoices();
-        const bool spriteOwned = position != nullptr;
-        const bool positional = spriteOwned &&
+        const bool spriteCall = position != nullptr;
+        const bool spriteOwned = spriteCall &&
             (definition.flags & DukeTagFlag) == 0;
+        const bool positional = spriteOwned;
         if (positional && (definition.flags & PlayerVoiceFlag) != 0)
         {
             for (const ActiveVoice &voice : activeVoices_)
@@ -1191,9 +1192,9 @@ private:
             if (voice.spriteOwned && matching(voice)) ++matchingSpriteVoices;
         }
 
-        // Atomic keeps every sprite sound in SoundOwner, even when its flags
-        // make it play without positional panning. Direct sound() calls are separate.
-        if (spriteOwned &&
+        // Every xyzsound call checks the existing owner count before playback.
+        // DukeTag-flagged calls then use sound() and do not add a SoundOwner entry.
+        if (spriteCall &&
             matchingSpriteVoices >= static_cast<std::size_t>(MaximumSoundInstances))
             return 0;
 
@@ -1261,7 +1262,7 @@ private:
         active.handle = handle;
         active.number = number;
         active.alias = alias;
-        active.owner = owner;
+        active.owner = spriteOwned ? owner : -1;
         active.definition = definition;
         active.ambience = ambience;
         active.spriteOwned = spriteOwned;
