@@ -835,6 +835,12 @@ void Duke3DGame::ApplySettings() noexcept
     pluto_.SetMonstersOff(settings_.monstersOff);
     pluto_.SetRespawnOptions(settings_.respawnMonsters, settings_.respawnItems,
                              settings_.respawnInventory);
+    const std::int32_t playerSpriteTile = pluto_.GetDefineValue("APLAYER");
+    const std::int32_t respawnItemTime = pluto_.GetDefineValue("RESPAWNITEMTIME");
+    if (playerSpriteTile >= 0 &&
+        (!settings_.respawnItems || respawnItemTime > 0))
+        weapons_.SetHeavyBombRespawnOptions(settings_.respawnItems,
+            respawnItemTime, playerSpriteTile);
 
     if (!imports_) return;
     if (imports_->palette)
@@ -941,6 +947,14 @@ bool Duke3DGame::StartGameplaySystems()
         return false;
     }
     weapons_.SetHeavyBombPickupTile(pluto_.GetDefineValue("HEAVYHBOMB"));
+    if (!weapons_.SetHeavyBombRespawnOptions(settings_.respawnItems,
+            pluto_.GetDefineValue("RESPAWNITEMTIME"),
+            pluto_.GetDefineValue("APLAYER")))
+    {
+        std::cerr << "Duke3D: required APLAYER or RESPAWNITEMTIME definition is invalid\n";
+        ShutdownGameplaySystems();
+        return false;
+    }
     pickups_.SetConWeaponPickupTiles({
         pluto_.GetDefineValue("FIRSTGUNSPRITE"),
         pluto_.GetDefineValue("SHOTGUNSPRITE"),
