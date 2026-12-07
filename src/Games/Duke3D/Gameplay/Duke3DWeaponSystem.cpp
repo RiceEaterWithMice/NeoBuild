@@ -978,17 +978,19 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
 
                 const BuildSprite *pickupPlayer = imports_->sprites->Get(
                     static_cast<std::size_t>(playerSpriteIndex));
+                if (!pickupPlayer) return;
+
                 const BuildSprite *ownerSprite = sprite->owner >= 0
                     ? imports_->sprites->Get(static_cast<std::size_t>(sprite->owner))
                     : nullptr;
-                const bool ownerIsPlayer = pickupPlayer && ownerSprite &&
+                const bool ownerIsPlayer = ownerSprite &&
                     ownerSprite->texture == pickupPlayer->texture;
 
                 const Duke3DSoundBank::NumberedSound *pickupSound = nullptr;
                 if (sounds_)
                 {
                     pickupSound = sounds_->FindAliasDefinition("DUKE_GET");
-                    if (!pickupSound || pickupSound->number < 0 || !pickupPlayer)
+                    if (!pickupSound || pickupSound->number < 0)
                         throw std::runtime_error(
                             "Duke3D is missing the required DUKE_GET pickup sound definition");
                 }
