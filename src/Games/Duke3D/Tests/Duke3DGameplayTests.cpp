@@ -3882,6 +3882,11 @@ static void TestPlutoRuntime()
         static_cast<std::size_t>(spawnedRpgDropIndex));
     Require(actors.IsActor(static_cast<std::size_t>(spawnedRpgDropIndex)),
             "tossweapon registers the dropped RPG so its original CON actor script runs");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.IsFalling(static_cast<std::size_t>(spawnedRpgDropIndex)),
+            "the dropped RPG executes its CON fall command on the next actor tic");
+    spawnedRpgDrop = imports.sprites->Get(
+        static_cast<std::size_t>(spawnedRpgDropIndex));
     Require(spawnedRpgDrop && spawnedRpgDrop->sector == tossPlayerSprite.sector &&
                 spawnedRpgDrop->position.x == tossPlayerSprite.position.x &&
                 spawnedRpgDrop->position.y == tossPlayerSprite.position.y &&
