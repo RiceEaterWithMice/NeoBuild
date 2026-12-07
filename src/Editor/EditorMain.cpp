@@ -823,10 +823,10 @@ int main(int argc, char **argv)
                 SDL_SetWindowTitle(window, lastTitle.c_str());
             }
 
-            int drawableWidth = 0;
-            int drawableHeight = 0;
-            SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);
-            glViewport(0, 0, drawableWidth, drawableHeight);
+            int frameDrawableWidth = 0;
+            int frameDrawableHeight = 0;
+            SDL_GL_GetDrawableSize(window, &frameDrawableWidth, &frameDrawableHeight);
+            glViewport(0, 0, frameDrawableWidth, frameDrawableHeight);
             glDisable(GL_SCISSOR_TEST);
             glClearColor(0.08f, 0.08f, 0.09f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -847,20 +847,20 @@ int main(int argc, char **argv)
                     const std::array<float, 4> &bounds = ui.GetThreeDViewportBounds();
                     const ImGuiIO &io = ImGui::GetIO();
                     const double scaleX = io.DisplaySize.x > 0.0f
-                        ? static_cast<double>(drawableWidth) / io.DisplaySize.x : 1.0;
+                        ? static_cast<double>(frameDrawableWidth) / io.DisplaySize.x : 1.0;
                     const double scaleY = io.DisplaySize.y > 0.0f
-                        ? static_cast<double>(drawableHeight) / io.DisplaySize.y : 1.0;
+                        ? static_cast<double>(frameDrawableHeight) / io.DisplaySize.y : 1.0;
                     const int viewportX = std::clamp(
-                        static_cast<int>(std::lround(bounds[0] * scaleX)), 0, drawableWidth);
+                        static_cast<int>(std::lround(bounds[0] * scaleX)), 0, frameDrawableWidth);
                     const int viewportTop = std::clamp(
-                        static_cast<int>(std::lround(bounds[1] * scaleY)), 0, drawableHeight);
+                        static_cast<int>(std::lround(bounds[1] * scaleY)), 0, frameDrawableHeight);
                     const int viewportWidth = std::clamp(
                         static_cast<int>(std::lround(bounds[2] * scaleX)),
-                        0, drawableWidth - viewportX);
+                        0, frameDrawableWidth - viewportX);
                     const int viewportHeight = std::clamp(
                         static_cast<int>(std::lround(bounds[3] * scaleY)),
-                        0, drawableHeight - viewportTop);
-                    const int viewportY = drawableHeight - viewportTop - viewportHeight;
+                        0, frameDrawableHeight - viewportTop);
+                    const int viewportY = frameDrawableHeight - viewportTop - viewportHeight;
                     if (viewportWidth <= 0 || viewportHeight <= 0)
                         renderStatus = "The 3D map viewport has no drawable area";
                     else if (!view->SetViewport(
@@ -895,20 +895,20 @@ int main(int argc, char **argv)
                 const auto &bounds = ui.GetGameViewportBounds();
                 const ImGuiIO &io = ImGui::GetIO();
                 const double scaleX = io.DisplaySize.x > 0.0f
-                    ? static_cast<double>(drawableWidth) / io.DisplaySize.x : 1.0;
+                    ? static_cast<double>(frameDrawableWidth) / io.DisplaySize.x : 1.0;
                 const double scaleY = io.DisplaySize.y > 0.0f
-                    ? static_cast<double>(drawableHeight) / io.DisplaySize.y : 1.0;
+                    ? static_cast<double>(frameDrawableHeight) / io.DisplaySize.y : 1.0;
                 const int viewportX = std::clamp(
-                    static_cast<int>(std::lround(bounds[0] * scaleX)), 0, drawableWidth);
+                    static_cast<int>(std::lround(bounds[0] * scaleX)), 0, frameDrawableWidth);
                 const int viewportTop = std::clamp(
-                    static_cast<int>(std::lround(bounds[1] * scaleY)), 0, drawableHeight);
+                    static_cast<int>(std::lround(bounds[1] * scaleY)), 0, frameDrawableHeight);
                 const int viewportWidth = std::clamp(
                     static_cast<int>(std::lround(bounds[2] * scaleX)),
-                    0, drawableWidth - viewportX);
+                    0, frameDrawableWidth - viewportX);
                 const int viewportHeight = std::clamp(
                     static_cast<int>(std::lround(bounds[3] * scaleY)),
-                    0, drawableHeight - viewportTop);
-                const int viewportY = drawableHeight - viewportTop - viewportHeight;
+                    0, frameDrawableHeight - viewportTop);
+                const int viewportY = frameDrawableHeight - viewportTop - viewportHeight;
                 const std::array<std::uint32_t, 4> viewport = {
                     static_cast<std::uint32_t>(viewportX),
                     static_cast<std::uint32_t>(viewportY),
@@ -999,7 +999,7 @@ int main(int argc, char **argv)
             ++frame;
             if (maximumFrames > 0 && frame >= maximumFrames)
             {
-                if (!screenshotPath.empty() && !SaveScreenshot(screenshotPath, drawableWidth, drawableHeight))
+                if (!screenshotPath.empty() && !SaveScreenshot(screenshotPath, frameDrawableWidth, frameDrawableHeight))
                 {
                     std::cerr << "BuildEditor: could not write " << screenshotPath << '\n';
                     exitCode = 1;

@@ -38,6 +38,7 @@ set(RUNTIME_SOURCES
 file(GLOB_RECURSE RUNTIME_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
 
 add_library(BuildEngineRuntime SHARED ${RUNTIME_SOURCES} ${RUNTIME_HEADERS})
+build_engine_enable_warnings(BuildEngineRuntime)
 
 # OpenAL Soft headers are vendored. The backend loads the matching runtime
 # library at startup so headless and cross-compiled builds need no import SDK.
@@ -213,16 +214,20 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_draw.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_tables.cpp"
             "${BUILD_ENGINE_IMGUI_DIR}/imgui_widgets.cpp")
-        target_sources(BuildEngineRuntime PRIVATE ${BUILD_ENGINE_IMGUI_SOURCES})
+        add_library(BuildEngineImGuiCore OBJECT ${BUILD_ENGINE_IMGUI_SOURCES})
+        set_target_properties(BuildEngineImGuiCore PROPERTIES POSITION_INDEPENDENT_CODE ON)
+        target_include_directories(BuildEngineImGuiCore PRIVATE "${BUILD_ENGINE_IMGUI_DIR}")
+        target_compile_definitions(BuildEngineImGuiCore PRIVATE IMGUI_USE_WCHAR32=1)
+        if(MSVC)
+            target_compile_options(BuildEngineImGuiCore PRIVATE /w)
+        else()
+            target_compile_options(BuildEngineImGuiCore PRIVATE -w)
+        endif()
+        target_link_libraries(BuildEngineRuntime PRIVATE BuildEngineImGuiCore)
         target_include_directories(BuildEngineRuntime PUBLIC
             "$<BUILD_INTERFACE:${BUILD_ENGINE_IMGUI_DIR}>")
         target_compile_definitions(BuildEngineRuntime
             PUBLIC BUILD_ENGINE_HAS_IMGUI=1 IMGUI_USE_WCHAR32=1)
-        if(MSVC)
-            set_source_files_properties(${BUILD_ENGINE_IMGUI_SOURCES} PROPERTIES COMPILE_OPTIONS /w)
-        else()
-            set_source_files_properties(${BUILD_ENGINE_IMGUI_SOURCES} PROPERTIES COMPILE_OPTIONS -w)
-        endif()
 
         set(imgui_DIR "${CMAKE_CURRENT_LIST_DIR}/../cmake")
         set(IMSLUG_IMGUI_DIR "" CACHE PATH "Use the engine-owned Dear ImGui core" FORCE)
@@ -233,7 +238,10 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
         set(IMSLUG_BACKEND_VULKAN OFF CACHE BOOL "" FORCE)
         set(IMSLUG_BACKEND_OPENGL3 ON CACHE BOOL "" FORCE)
         set(IMSLUG_TTF_PARSER ON CACHE BOOL "" FORCE)
-        set(IMSLUG_WCHAR32 ON CACHE BOOL "" FORCE)
+        # The caller-provided imgui::imgui interface target from src/cmake/imguiConfig.cmake
+        # already exports IMGUI_USE_WCHAR32=1. Keep imslug from warning that it
+        # cannot alter a caller-owned target.
+        set(IMSLUG_WCHAR32 OFF CACHE BOOL "" FORCE)
         add_subdirectory(
             "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/imslug"
             "${CMAKE_BINARY_DIR}/ThirdParty/imslug")
@@ -333,10 +341,6 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
         message(STATUS "Dear ImGui overlay requested but disabled: enable BUILD_ENGINE_ENABLE_OPENGL_RENDERER")
     endif()
 endif()
-
-build_engine_enable_source_warnings(${RUNTIME_SOURCES}
-    Renderer/BuildOpenGLRenderer.cpp
-    Renderer/BuildGLCore.cpp)
 
 if(BUILD_ENGINE_BUILD_HOST)
     set(HOST_SOURCES Host/Main.cpp)

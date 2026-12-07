@@ -75,7 +75,7 @@ bool WritePaletteFixture(const std::filesystem::path &path)
 bool WriteLookupFixture(const std::filesystem::path &path)
 {
     std::vector<std::uint8_t> bytes = { 2 };
-    for (const std::uint8_t palette : { 21, 23 })
+    for (const std::uint8_t palette : { std::uint8_t{21}, std::uint8_t{23} })
     {
         bytes.push_back(palette);
         bytes.insert(bytes.end(), 256, 0);
