@@ -142,6 +142,7 @@ public:
             activeVoices_.end());
         ambienceVoices_.erase(std::remove(ambienceVoices_.begin(),
             ambienceVoices_.end(), handle), ambienceVoices_.end());
+        RefreshFirstSpriteOwners();
     }
 
     bool StopNumbered(std::int32_t number) noexcept
@@ -372,6 +373,18 @@ public:
             });
     }
 
+    // Atomic ifnosounds checks SoundOwner[number][0], not every owner slot.
+    bool HasFirstSpriteOwnerForActor(std::int32_t owner)
+    {
+        if (!audio_ || owner < 0) return false;
+        PruneVoices();
+        return std::any_of(firstSpriteOwners_.begin(), firstSpriteOwners_.end(),
+            [owner](const auto &entry)
+            {
+                return entry.first > 0 && entry.second == owner;
+            });
+    }
+
     bool HasActiveNumberedSound(std::int32_t number)
     {
         if (!audio_ || number < 0) return false;
@@ -570,6 +583,7 @@ public:
         }
         activeVoices_.clear();
         ambienceVoices_.clear();
+        firstSpriteOwners_.clear();
     }
 
     void PauseMusic() noexcept
@@ -1087,6 +1101,25 @@ private:
             {
                 return !audio_ || !audio_->IsActive(handle);
             }), ambienceVoices_.end());
+        RefreshFirstSpriteOwners();
+    }
+
+    void RefreshFirstSpriteOwners() noexcept
+    {
+        for (auto owner = firstSpriteOwners_.begin();
+             owner != firstSpriteOwners_.end();)
+        {
+            const bool hasRemainingVoice = std::any_of(
+                activeVoices_.begin(), activeVoices_.end(),
+                [number = owner->first](const ActiveVoice &voice)
+                {
+                    return voice.spriteOwned && voice.number == number;
+                });
+            if (hasRemainingVoice)
+                ++owner;
+            else
+                owner = firstSpriteOwners_.erase(owner);
+        }
     }
 
     std::int32_t PickPitch(const NumberedSound &definition)
@@ -1200,13 +1233,25 @@ private:
 
         if (spriteOwned && !ambience)
         {
-            const auto first = std::find_if(activeVoices_.begin(), activeVoices_.end(),
-                [&matching](const ActiveVoice &voice)
-                {
-                    return voice.spriteOwned && matching(voice);
-                });
-            if (first != activeVoices_.end() &&
-                (first->owner == owner || matchingSpriteVoices > 1))
+            std::int32_t firstOwner = -1;
+            if (number >= 0)
+            {
+                const auto first = firstSpriteOwners_.find(number);
+                if (first != firstSpriteOwners_.end())
+                    firstOwner = first->second;
+            } else
+            {
+                const auto first = std::find_if(activeVoices_.begin(), activeVoices_.end(),
+                    [&matching](const ActiveVoice &voice)
+                    {
+                        return voice.spriteOwned && matching(voice);
+                    });
+                if (first != activeVoices_.end())
+                    firstOwner = first->owner;
+            }
+
+            if (firstOwner >= 0 &&
+                (firstOwner == owner || matchingSpriteVoices > 1))
             {
                 const auto latest = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
                     [&matching](const ActiveVoice &voice)
@@ -1218,6 +1263,7 @@ private:
                     audio_->Stop(latest->handle);
                     activeVoices_.erase(std::next(latest).base());
                     --matchingSpriteVoices;
+                    RefreshFirstSpriteOwners();
                 }
             }
         }
@@ -1274,6 +1320,8 @@ private:
         active.attenuationRadius = attenuationRadius;
         active.baseVolume = baseVolume;
         activeVoices_.push_back(std::move(active));
+        if (spriteOwned && number >= 0)
+            firstSpriteOwners_.try_emplace(number, owner);
         if (ambience) ambienceVoices_.push_back(handle);
         return handle;
     }
@@ -1288,6 +1336,7 @@ private:
     std::unordered_set<std::string> explicitAliasMetadata_;
     std::vector<ActiveVoice> activeVoices_;
     std::vector<BuildVoiceHandle> ambienceVoices_;
+    std::unordered_map<std::int32_t, std::int32_t> firstSpriteOwners_;
     bool soundEnabled_ = true;
     bool musicEnabled_ = true;
     bool voicesEnabled_ = true;

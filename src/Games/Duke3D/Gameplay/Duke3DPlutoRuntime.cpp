@@ -2547,7 +2547,8 @@ bool Duke3DPlutoRuntime::EvaluateCondition(lua_State *state)
         return respawnItems_;
     }
     if (condition == "ifnosounds")
-        return !sounds_ || !sounds_->HasActiveVoiceForOwner(static_cast<std::int32_t>(spriteIndex));
+        return !sounds_ || !sounds_->HasFirstSpriteOwnerForActor(
+            static_cast<std::int32_t>(spriteIndex));
     if (condition == "ifawayfromwall")
     {
         const BuildVector2 corners[] = {

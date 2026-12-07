@@ -3660,19 +3660,37 @@ static void TestPlutoRuntime()
     runtime.FixedUpdate(1.0 / 26.0);
     Require(sounds.HasActiveVoiceForOwner(soundOnceFirstActorIndex) &&
                 sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex) &&
+                sounds.HasFirstSpriteOwnerForActor(soundOnceFirstActorIndex) &&
+                !sounds.HasFirstSpriteOwnerForActor(soundOwnerConditionActorIndex) &&
                 actors.GetHealth(static_cast<std::size_t>(soundOwnerConditionActorIndex)) == 29,
-            "ifnosounds allows playback when only another actor owns the same sound number");
-    runtime.FixedUpdate(1.0 / 26.0);
-    Require(actors.GetHealth(static_cast<std::size_t>(soundOwnerConditionActorIndex)) == 13,
-            "ifnosounds becomes false while the calling actor owns an active voice");
-    Require(sounds.StopNumberedFromOwner(42, soundOwnerConditionActorIndex) &&
-                sounds.HasActiveVoiceForOwner(soundOnceFirstActorIndex) &&
-                !sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex),
-            "stopping the numbered sound by owner leaves the other actor's voice intact");
+            "ifnosounds checks the first SoundOwner slot and ignores a later owner");
     runtime.FixedUpdate(1.0 / 26.0);
     Require(actors.GetHealth(static_cast<std::size_t>(soundOwnerConditionActorIndex)) == 29 &&
-                sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex),
-            "ifnosounds becomes true again when the calling actor's voice is stopped");
+                sounds.HasFirstSpriteOwnerForActor(soundOnceFirstActorIndex),
+            "the first owner's SoundOwner slot remains first while the later actor repeats its sound");
+    Require(sounds.StopNumberedFromOwner(42, soundOwnerConditionActorIndex) &&
+                sounds.HasActiveVoiceForOwner(soundOnceFirstActorIndex) &&
+                !sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex) &&
+                sounds.HasFirstSpriteOwnerForActor(soundOnceFirstActorIndex),
+            "stopping a later owner's voice does not change the first SoundOwner slot");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(soundOwnerConditionActorIndex)) == 29 &&
+                sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex) &&
+                sounds.HasFirstSpriteOwnerForActor(soundOnceFirstActorIndex),
+            "ifnosounds continues to see the first other owner while the caller's sound restarts");
+
+    Require(sounds.StopNumberedFromOwner(42, soundOwnerConditionActorIndex) &&
+                sounds.StopNumberedFromOwner(42, soundOnceFirstActorIndex) &&
+                !sounds.HasFirstSpriteOwnerForActor(soundOnceFirstActorIndex),
+            "the first owner slot is released when the last voice for that sound ends");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(soundOwnerConditionActorIndex)) == 29 &&
+                sounds.HasFirstSpriteOwnerForActor(soundOwnerConditionActorIndex),
+            "the calling actor becomes the first SoundOwner after the previous list empties");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(soundOwnerConditionActorIndex)) == 13 &&
+                sounds.HasFirstSpriteOwnerForActor(soundOwnerConditionActorIndex),
+            "ifnosounds becomes false when the caller owns the first SoundOwner slot");
     sounds.StopAllSounds();
     Require(setSoundMode(0), "numbered sound test actors are returned to idle");
 
