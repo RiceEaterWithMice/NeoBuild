@@ -20,6 +20,7 @@
 #include "../Gameplay/Duke3DSpawnRules.h"
 #include "../Gameplay/Duke3DMapEventSystem.h"
 #include "../Gameplay/Duke3DSoundBank.h"
+#include "../Gameplay/Duke3DHud.h"
 #include <Systems/BuildDemoSystem.h>
 #include <Assets/BuildAssetManager.h>
 #include <Core/BuildEngine.h>
@@ -59,6 +60,7 @@ public:
 
     bool DrawText(float, float, std::string_view, std::uint8_t, bool) override
     {
+        ++drawTextCount;
         return true;
     }
 
@@ -69,14 +71,15 @@ public:
         float centerY = 0.0f;
         float width = 0.0f;
         float height = 0.0f;
+        bool translucent = false;
     };
 
     bool DrawRotatedTile(std::uint32_t tile, std::uint8_t, std::int8_t,
                          float centerX, float centerY, float width, float height,
-                         float, bool, bool, bool) override
+                         float, bool, bool, bool translucent) override
     {
         drawnTiles.push_back(tile);
-        tileDraws.push_back({ tile, centerX, centerY, width, height });
+        tileDraws.push_back({ tile, centerX, centerY, width, height, translucent });
         return true;
     }
 
@@ -84,6 +87,7 @@ public:
 
     std::vector<std::uint32_t> drawnTiles;
     std::vector<TileDraw> tileDraws;
+    std::size_t drawTextCount = 0;
 
 private:
     BuildCamera camera_;
@@ -102,6 +106,98 @@ static BuildGameImports MakeGameImports(const BuildEngineImports &engine)
     imports.audio = engine.audio;
     imports.demos = engine.demos;
     return imports;
+}
+
+static void TestDuke3DQuoteHud()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
+    Require(engine.Initialize(), "engine initializes for the quote HUD test");
+
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+    imports.assets = engine.GetImports().assets;
+    RecordingGameView view;
+    imports.view = &view;
+    BuildWorld &world = engine.GetWorld();
+    world.viewport.width = 320;
+    world.viewport.height = 200;
+
+    const auto storeTile = [assets = imports.assets](std::size_t index,
+                                                      std::uint32_t width,
+                                                      std::uint32_t height)
+    {
+        BuildTile tile;
+        tile.width = width;
+        tile.height = height;
+        tile.pixels.resize(static_cast<std::size_t>(width) * height);
+        Require(assets->StoreTile(index, std::move(tile)),
+                "quote HUD test font tile is stored");
+    };
+
+    storeTile(2462, 320, 34);
+    for (std::size_t index = 2472; index <= 2481; ++index)
+        storeTile(index, 8, 8);
+    for (std::size_t index = 3010; index <= 3020; ++index)
+        storeTile(index, 4, 5);
+    storeTile(2854, 6, 8);
+    storeTile(2855, 7, 8);
+    storeTile(2838, 8, 8);
+    storeTile(2839, 8, 8);
+
+    Duke3DPlayerState player;
+    Duke3DHud hud;
+    hud.Render(imports, player, true, "AB 12", nullptr,
+               0.0f, 14, 0.0f, 0, 0, 0, 0, -1, 0, -1, 100);
+
+    Require(view.drawTextCount == 0,
+            "CON quote presentation no longer uses the engine debug text font");
+    Require(view.tileDraws.size() >= 4,
+            "CON quote presentation draws the four printable ART font glyphs");
+    const std::size_t firstQuoteDraw = view.tileDraws.size() - 4;
+    const RecordingGameView::TileDraw &letterA = view.tileDraws[firstQuoteDraw];
+    const RecordingGameView::TileDraw &letterB = view.tileDraws[firstQuoteDraw + 1];
+    const RecordingGameView::TileDraw &digitOne = view.tileDraws[firstQuoteDraw + 2];
+    const RecordingGameView::TileDraw &digitTwo = view.tileDraws[firstQuoteDraw + 3];
+    Require(letterA.tile == 2854 && letterB.tile == 2855 &&
+                digitOne.tile == 2838 && digitTwo.tile == 2839,
+            "CON quote characters map to the original STARTALPHANUM ART tile range");
+    Require(std::abs(letterA.centerX - 146.0f) < 0.01f &&
+                std::abs(letterB.centerX - 152.5f) < 0.01f &&
+                std::abs(digitOne.centerX - 165.0f) < 0.01f &&
+                std::abs(digitTwo.centerX - 173.0f) < 0.01f,
+            "CON quote text is centered using ART glyph widths, five-pixel spaces and eight-pixel digits");
+    Require(!letterA.translucent && !letterB.translucent &&
+                !digitOne.translucent && !digitTwo.translucent,
+            "FTA quote text stays opaque outside its final fade tics");
+
+    view.drawnTiles.clear();
+    view.tileDraws.clear();
+    hud.Render(imports, player, true, "AB 12", nullptr,
+               0.0f, 14, 0.0f, 0, 0, 0, 0, -1, 0, -1, 4);
+    Require(view.tileDraws.size() >= 4,
+            "FTA quote remains visible during its last four tics");
+    const std::size_t fadingQuoteDraw = view.tileDraws.size() - 4;
+    Require(std::all_of(view.tileDraws.begin() + static_cast<std::ptrdiff_t>(fadingQuoteDraw),
+                        view.tileDraws.end(),
+                        [](const RecordingGameView::TileDraw &draw)
+                        {
+                            return draw.translucent;
+                        }),
+            "the final four FTA quote tics use translucent ART drawing");
+
+    view.drawnTiles.clear();
+    view.tileDraws.clear();
+    hud.Render(imports, player, true, "AB 12", nullptr,
+               0.0f, 14, 0.0f, 0, 0, 0, 0, -1, 0, -1, 1);
+    Require(std::none_of(view.tileDraws.begin(), view.tileDraws.end(),
+                         [](const RecordingGameView::TileDraw &draw)
+                         {
+                             return draw.tile == 2854 || draw.tile == 2855 ||
+                                 draw.tile == 2838 || draw.tile == 2839;
+                         }),
+            "FTA quote is hidden when its timer reaches one tic");
+
+    engine.Shutdown();
 }
 
 static void TestPlayerState()
@@ -6251,6 +6347,7 @@ int RunDuke3DGameplayTests()
     TestDuke3DSoundBankPlayback();
     TestMapEventVehicle();
     TestSpawnRules();
+    TestDuke3DQuoteHud();
     TestPlayerState();
     TestPlayerActionTimers();
     TestHoloDukeDecoy();

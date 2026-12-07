@@ -2125,7 +2125,9 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
                     player_.GetPaletteFlashAlpha(), player_.GetPaletteFlashRed(),
                     player_.GetPaletteFlashGreen(), player_.GetPaletteFlashBlue(),
                     player_.GetTipTimer(), pluto_.GetDefineValue("TIP"),
-                    player_.GetKneeTics(), pluto_.GetDefineValue("KNEE"));
+                    player_.GetKneeTics(), pluto_.GetDefineValue("KNEE"),
+                    static_cast<std::int32_t>(std::clamp(
+                        std::ceil(messageSecondsRemaining_ * 30.0), 0.0, 100.0)));
     }
 
     if (menu_.IsOpen())

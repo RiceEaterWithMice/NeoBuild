@@ -13,6 +13,8 @@ namespace
 {
 constexpr std::uint32_t BottomStatusBarTile = 2462;
 constexpr std::uint32_t DigitalNumberTile = 2472;
+constexpr std::uint32_t StartAlphaNumTile = 2822;
+constexpr std::uint32_t EndAlphaNumTile = 2915;
 // The bottom bar is 34 pixels tall in the 320x200 layout.
 constexpr float StatusBarTop = 166.0f;
 constexpr std::uint32_t CrosshairTile = 2523;
@@ -136,6 +138,76 @@ void DrawWeaponCell(BuildGameView &view, BuildAssetManager *assets,
 }
 }
 
+void Duke3DHud::DrawQuote(const BuildGameImports &imports,
+                          const std::string &message,
+                          float scale,
+                          float offsetX,
+                          float offsetY,
+                          std::int32_t messageTicsRemaining) const
+{
+    if (message.empty() || messageTicsRemaining <= 1) return;
+    if (!imports.world || !imports.view) return;
+    if (!imports.assets)
+        throw std::runtime_error("Duke3D quote display requires the asset manager");
+
+    BuildAssetManager *assets = imports.assets;
+    BuildGameView &view = *imports.view;
+    float quoteWidth = 0.0f;
+
+    // First measure the same printable characters that the original game accepts.
+    for (unsigned char character : message)
+    {
+        if (character == ' ')
+        {
+            quoteWidth += 5.0f;
+            continue;
+        }
+        const std::int32_t tileIndex = static_cast<std::int32_t>(StartAlphaNumTile) +
+            static_cast<std::int32_t>(character) - static_cast<std::int32_t>('!');
+        if (tileIndex < static_cast<std::int32_t>(StartAlphaNumTile) ||
+            tileIndex > static_cast<std::int32_t>(EndAlphaNumTile))
+            break;
+
+        const BuildTile *tile = assets->GetTile(static_cast<std::size_t>(tileIndex));
+        if (!tile || tile->width == 0 || tile->height == 0)
+            throw std::runtime_error("Duke3D is missing required quote font ART tile " +
+                                     std::to_string(tileIndex));
+        quoteWidth += character >= '0' && character <= '9'
+            ? 8.0f : static_cast<float>(tile->width);
+    }
+
+    float positionX = (320.0f - quoteWidth) * 0.5f;
+    const bool translucent = messageTicsRemaining <= 4;
+    for (unsigned char character : message)
+    {
+        if (character == ' ')
+        {
+            positionX += 5.0f;
+            continue;
+        }
+        const std::int32_t tileIndex = static_cast<std::int32_t>(StartAlphaNumTile) +
+            static_cast<std::int32_t>(character) - static_cast<std::int32_t>('!');
+        if (tileIndex < static_cast<std::int32_t>(StartAlphaNumTile) ||
+            tileIndex > static_cast<std::int32_t>(EndAlphaNumTile))
+            break;
+
+        const BuildTile *tile = assets->GetTile(static_cast<std::size_t>(tileIndex));
+        if (!tile || tile->width == 0 || tile->height == 0)
+            throw std::runtime_error("Duke3D is missing required quote font ART tile " +
+                                     std::to_string(tileIndex));
+
+        const float glyphWidth = character >= '0' && character <= '9'
+            ? 8.0f : static_cast<float>(tile->width);
+        const float glyphHeight = static_cast<float>(tile->height);
+        const float centerX = offsetX + (positionX + glyphWidth * 0.5f) * scale;
+        const float centerY = offsetY + glyphHeight * scale * 0.5f;
+        view.DrawRotatedTile(static_cast<std::uint32_t>(tileIndex), 0, 0,
+                             centerX, centerY, glyphWidth * scale,
+                             glyphHeight * scale, 0.0f, false, false, translucent);
+        positionX += glyphWidth;
+    }
+}
+
 void Duke3DHud::Render(const BuildGameImports &imports,
                        const Duke3DPlayerState &player,
                        bool showAutomap,
@@ -150,7 +222,8 @@ void Duke3DHud::Render(const BuildGameImports &imports,
                        std::int32_t tipTics,
                        std::int32_t tipTile,
                        std::int32_t kneeTics,
-                       std::int32_t kneeTile) const
+                       std::int32_t kneeTile,
+                       std::int32_t messageTicsRemaining) const
 {
     if (!imports.world || !imports.view) return;
 
@@ -324,6 +397,5 @@ void Duke3DHud::Render(const BuildGameImports &imports,
     drawKey(player.HasKeycard(Duke3DKeycard::Blue), 21, StatusBarTop + 23.0f);
     drawKey(player.HasKeycard(Duke3DKeycard::Yellow), 0, StatusBarTop + 30.0f);
 
-    if (!message.empty())
-        view.DrawText(12.0f, 12.0f, message, 31, false);
+    DrawQuote(imports, message, scale, offsetX, offsetY, messageTicsRemaining);
 }

@@ -3,6 +3,8 @@
 #include "../Duke3DPlayerState.h"
 #include <SDK/BuildGame.h>
 
+#include <string>
+
 class Duke3DWeaponSystem;
 
 class Duke3DHud final
@@ -22,5 +24,14 @@ public:
                 std::int32_t tipTics = 0,
                 std::int32_t tipTile = -1,
                 std::int32_t kneeTics = 0,
-                std::int32_t kneeTile = -1) const;
+                std::int32_t kneeTile = -1,
+                std::int32_t messageTicsRemaining = 100) const;
+
+private:
+    void DrawQuote(const BuildGameImports &imports,
+                   const std::string &message,
+                   float scale,
+                   float offsetX,
+                   float offsetY,
+                   std::int32_t messageTicsRemaining) const;
 };
