@@ -133,6 +133,13 @@ private:
         bool active = true;
     };
 
+    enum class HeavyBombWeaponPhase : std::uint8_t
+    {
+        Ready,
+        Throwing,
+        RemoteTriggering
+    };
+
     static WeaponProfile GetProfile(Duke3DWeapon weapon) noexcept;
     static const char *GetDefaultFireSound(Duke3DWeapon weapon) noexcept;
     static bool ParseWeaponName(const std::string &name, Duke3DWeapon &weapon) noexcept;
@@ -150,7 +157,8 @@ private:
                           std::int32_t impactTile = -1);
     void UpdateProjectiles(double deltaSeconds);
     void UpdateHeavyBombActorTic();
-    bool ThrowHeavyBomb();
+    bool ThrowHeavyBomb(std::uint8_t holdDelay);
+    bool UpdateHeavyBombWeapon(double deltaSeconds);
     void DetonateOwnedHeavyBombs() noexcept;
     bool StartHeavyBombDetonation(std::size_t spriteIndex,
                                   bool stopHorizontalMovement = false) noexcept;
@@ -198,6 +206,12 @@ private:
     std::mt19937 heavyBombRandom_{ 0x48424f4du };
     bool respawnItems_ = false;
     bool heavyBombRemoteMode_ = false;
+    HeavyBombWeaponPhase heavyBombWeaponPhase_ = HeavyBombWeaponPhase::Ready;
+    double heavyBombWeaponTicAccumulator_ = 0.0;
+    std::uint8_t heavyBombWeaponFrame_ = 0;
+    std::uint8_t heavyBombHoldDelay_ = 0;
+    bool heavyBombRapidFireHold_ = false;
+    bool heavyBombNeedsFireRelease_ = false;
     std::vector<WeaponVisual> visuals_;
     std::array<bool, static_cast<std::size_t>(Duke3DWeapon::Count)> visualOverrides_{};
     double fireCooldown_ = 0.0;
