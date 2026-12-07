@@ -843,6 +843,9 @@ void Duke3DGame::ApplySettings() noexcept
             (!settings_.respawnItems || respawnItemTime > 0) &&
             weapons_.SetHeavyBombRespawnOptions(settings_.respawnItems,
                 respawnItemTime, playerSpriteTile,
+                pluto_.GetDefineValue("RESPAWNMARKERRED"),
+                pluto_.GetDefineValue("RESPAWNMARKERYELLOW"),
+                pluto_.GetDefineValue("RESPAWNMARKERGREEN"),
                 pluto_.GetDefineValue("TRANSPORTERSTAR"));
         if (!respawnOptionsValid)
         {
@@ -978,6 +981,9 @@ bool Duke3DGame::StartGameplaySystems()
     if (!weapons_.SetHeavyBombRespawnOptions(settings_.respawnItems,
             pluto_.GetDefineValue("RESPAWNITEMTIME"),
             pluto_.GetDefineValue("APLAYER"),
+            pluto_.GetDefineValue("RESPAWNMARKERRED"),
+            pluto_.GetDefineValue("RESPAWNMARKERYELLOW"),
+            pluto_.GetDefineValue("RESPAWNMARKERGREEN"),
             pluto_.GetDefineValue("TRANSPORTERSTAR")))
     {
         std::cerr << "Duke3D: required APLAYER, RESPAWNITEMTIME or TRANSPORTERSTAR definition is invalid\n";
