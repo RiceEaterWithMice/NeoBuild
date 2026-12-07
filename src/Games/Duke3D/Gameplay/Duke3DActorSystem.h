@@ -120,6 +120,9 @@ public:
     bool IsFalling(std::size_t spriteIndex) const noexcept;
     void UpdateScriptActorVerticalMovement(std::size_t spriteIndex,
                                            double deltaSeconds, bool falling);
+    std::size_t SpawnPipeBombScrap(std::size_t sourceSprite,
+                                   std::int32_t scrapTile, std::int32_t count,
+                                   std::mt19937 &random);
     std::size_t SpawnDebris(std::size_t sourceSprite, std::int32_t tile,
                             std::int32_t count, std::int32_t blimpTile = -1,
                             std::int32_t scrapTile = -1,
