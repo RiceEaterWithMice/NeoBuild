@@ -24,7 +24,7 @@
 
 namespace
 {
-constexpr std::uint32_t SaveVersion = 12;
+constexpr std::uint32_t SaveVersion = 13;
 constexpr std::size_t MaximumSaveSize = 32u * 1024u * 1024u;
 constexpr std::uint32_t MaximumVariableCount = 64;
 constexpr std::uint32_t MaximumActorCount = 4096;
@@ -422,6 +422,8 @@ bool Duke3DSaveSystem::Save(const BuildGameImports &imports,
         writer.U8(static_cast<std::uint8_t>(actor.state));
         writer.U8(static_cast<std::uint8_t>(actor.effect));
         writer.U8(actor.alive ? 1 : 0);
+        writer.I32(actor.knockbackVelocity);
+        writer.I32(actor.knockbackAngle);
     }
 
     const auto motionState = interactions.CaptureSaveState();
@@ -690,6 +692,13 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
                 !scriptDeathState) ||
             (alive == 0 && state != static_cast<std::uint8_t>(Duke3DActorState::Dead)))
             return Fail(error, "actor data is invalid");
+        if (version >= 13 &&
+            (!reader.I32(actor.knockbackVelocity) ||
+             !reader.I32(actor.knockbackAngle) ||
+             actor.knockbackVelocity < 0 || actor.knockbackVelocity > INT16_MAX ||
+             actor.knockbackAngle < 0 || actor.knockbackAngle > 2047))
+            return Fail(error, "actor knockback data is invalid");
+
         actor.spriteIndex = spriteIndex;
         actor.state = static_cast<Duke3DActorState>(state);
         actor.effect = static_cast<Duke3DActorEffect>(effect);
