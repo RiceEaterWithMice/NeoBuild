@@ -3032,13 +3032,15 @@ static void TestPlutoRuntime()
                         "define DEVISTATORAMMO 352\ndefine RPGAMMO 353\n"
                         "define JETPACK 354\ndefine SHIELD 355\ndefine FIRSTAID 356\n"
                         "define STEROIDS 357\ndefine FREEZESPRITE 358\n"
-                        "define FREEZEAMMO 359\ndefine COMMANDER 115\ndefine TEST_SOUND 42\n")),
+                        "define FREEZEAMMO 359\ndefine COMMANDER 115\n"
+                        "define DUKE_GET 210\ndefine TEST_SOUND 42\n")),
             "test DEFS.CON is written");
     Require(fileSystem->WriteFile("USER.CON",
                 toBytes("definequote 0 TEST QUOTE\n"
                         "definequote 115 KILL PRIORITY\n"
                         "definequote 116 DEATH PRIORITY\n"
                         "definesound TEST_SOUND TEST.WAV 0 0 3 0 0\n"
+                        "definesound DUKE_GET TEST.WAV -64 64 255 0 0\n"
                         "definelevelname 1 0 TRACKMAP.MAP 1:00 1:00 TEST LEVEL ONE\n"
                         "definelevelname 1 1 TRACKMAP2.MAP 1:00 1:00 TEST LEVEL TWO\n"
                         "music 0 TITLE_TEST.MID\n"
@@ -3437,8 +3439,51 @@ static void TestPlutoRuntime()
 
     Duke3DActorSystem actors;
     Require(actors.Initialize(imports), "actor system initializes for CON actor test");
-    Require(runtime.BindGameplaySystems(actors, nullptr, &sounds, &error),
-            "Pluto registers the CON actor with the Duke3D actor system");
+    Duke3DWeaponSystem heavyBombWeapons;
+    Require(heavyBombWeapons.Initialize(imports, player, actors, nullptr, &sounds),
+            "weapon system initializes for the dropped pipe-bomb pickup regression");
+    heavyBombWeapons.SetHeavyBombPickupTile(runtime.GetDefineValue("HEAVYHBOMB"));
+    Require(runtime.BindGameplaySystems(actors, &heavyBombWeapons, &sounds, &error),
+            "Pluto registers the CON actor and weapon systems");
+
+    const Duke3DSoundBank::NumberedSound *dukeGetSound =
+        sounds.FindAliasDefinition("DUKE_GET");
+    Require(dukeGetSound && dukeGetSound->number == 210,
+            "the Atomic DUKE_GET alias resolves to its original numbered sound");
+
+    const std::int32_t heavyBombPlayerIndex = player.GetPlayerSpriteIndex();
+    const BuildSprite *heavyBombPlayerReference = imports.sprites->Get(
+        static_cast<std::size_t>(heavyBombPlayerIndex));
+    Require(heavyBombPlayerIndex >= 0 && heavyBombPlayerReference &&
+                heavyBombPlayerReference->sector >= 0,
+            "dropped pipe-bomb pickup has a valid local player sprite");
+    const BuildSprite heavyBombPlayer = *heavyBombPlayerReference;
+    BuildSprite droppedHeavyBomb;
+    droppedHeavyBomb.position = { heavyBombPlayer.position.x + 96.0,
+                                  heavyBombPlayer.position.y,
+                                  heavyBombPlayer.position.z };
+    droppedHeavyBomb.sector = heavyBombPlayer.sector;
+    droppedHeavyBomb.status = 1;
+    droppedHeavyBomb.texture = static_cast<std::int16_t>(
+        runtime.GetDefineValue("HEAVYHBOMB"));
+    droppedHeavyBomb.xRepeat = 32;
+    droppedHeavyBomb.yRepeat = 32;
+    droppedHeavyBomb.owner = static_cast<std::int16_t>(heavyBombPlayerIndex);
+    const std::int32_t droppedHeavyBombIndex = imports.sprites->Create(droppedHeavyBomb);
+    Require(droppedHeavyBombIndex >= 0,
+            "a player-owned HEAVYHBOMB sprite is created for pickup testing");
+    const std::int32_t pipeBombAmmoBeforePickup =
+        player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
+    for (int tic = 0; tic < 8; ++tic)
+        heavyBombWeapons.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *collectedHeavyBomb = imports.sprites->Get(
+        static_cast<std::size_t>(droppedHeavyBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
+                pipeBombAmmoBeforePickup + 1 &&
+                collectedHeavyBomb && collectedHeavyBomb->texture == -1,
+            "a dropped HEAVYHBOMB grants one pipe bomb after the eight-tic delay");
+    Require(sounds.HasActiveSpriteNumberedSound(dukeGetSound->number),
+            "collecting a dropped HEAVYHBOMB plays the player-owned Atomic DUKE_GET sound");
     Require(player.GetState().GetMaximumHealth() == 150 &&
                 player.GetState().GetStartingArmor() == 50,
             "gamestartup applies MAXPLAYERHEALTH and STARTARMORHEALTH");
@@ -3762,6 +3807,7 @@ static void TestPlutoRuntime()
         runtime.GetDefineValue("HEAVYHBOMB"));
     pipeBombPickup.xRepeat = 32;
     pipeBombPickup.yRepeat = 32;
+    pipeBombPickup.owner = -1;
     const std::int32_t pipeBombPickupIndex = imports.sprites->Create(pipeBombPickup);
     Require(pipeBombPickupIndex >= 0 && pipeBombPickup.texture == 362,
             "CON HEAVYHBOMB sprite is available for its dedicated actor regression");
