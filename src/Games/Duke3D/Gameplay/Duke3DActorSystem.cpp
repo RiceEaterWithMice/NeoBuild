@@ -1700,7 +1700,8 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
 
     // Atomic keeps radius-blast momentum separate from the actor's facing
     // angle. Apply that impulse before AI or CON logic can change direction.
-    if (actor.knockbackVelocity > 0)
+    if (actor.knockbackVelocity > 0 && sprite->sector >= 0 &&
+        static_cast<std::size_t>(sprite->sector) < imports_->world->sectors.size())
     {
         const std::int32_t angle = actor.knockbackAngle & 2047;
         const std::int64_t xProduct =
@@ -1736,7 +1737,8 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
             imports_->world->sectors[static_cast<std::size_t>(sprite->sector)].lotag == 2;
         const std::int32_t friction = underwater ? 10 : 5;
         actor.knockbackVelocity = std::max(0, actor.knockbackVelocity - friction);
-    }
+    } else if (actor.knockbackVelocity > 0)
+        actor.knockbackVelocity = 0;
 
     if (definition->scriptControlled)
         return;
