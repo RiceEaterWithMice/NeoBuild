@@ -57,6 +57,9 @@ public:
     std::size_t InitializeHeavyBombMapActors();
     bool SetHeavyBombRespawnOptions(bool enabled, std::int32_t respawnTics,
                                     std::int32_t playerSpriteTile,
+                                    std::int32_t respawnMarkerRedTile,
+                                    std::int32_t respawnMarkerYellowTile,
+                                    std::int32_t respawnMarkerGreenTile,
                                     std::int32_t transporterStarTile) noexcept;
     std::vector<Duke3DHeavyBombRespawnSaveState>
         CaptureHeavyBombRespawnSaveState() const;
@@ -178,6 +181,9 @@ private:
     std::unordered_map<std::size_t, std::uint8_t> heavyBombDetonationTics_;
     std::int32_t heavyBombRespawnItemTime_ = 0;
     std::int32_t playerSpriteTile_ = -1;
+    std::int32_t respawnMarkerRedTile_ = -1;
+    std::int32_t respawnMarkerYellowTile_ = -1;
+    std::int32_t respawnMarkerGreenTile_ = -1;
     std::int32_t transporterStarTile_ = -1;
     std::int32_t heavyBombBlastRadius_ = 0;
     std::int32_t heavyBombStrength_ = 0;
