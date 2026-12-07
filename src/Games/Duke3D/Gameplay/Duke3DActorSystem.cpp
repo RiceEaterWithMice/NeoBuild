@@ -1384,6 +1384,11 @@ std::vector<Duke3DActorSaveState> Duke3DActorSystem::CaptureSaveState() const
     state.reserve(actors_.size());
     for (const Actor &actor : actors_)
     {
+        const BuildSprite *sprite = imports_ && imports_->sprites
+            ? imports_->sprites->Get(actor.spriteIndex) : nullptr;
+        // The save file stores map sprites and leaves short-lived visual actors out.
+        if (!sprite || sprite->extra == INT16_MIN) continue;
+
         state.push_back({ actor.spriteIndex, actor.health, actor.attackCooldown,
             actor.stateTimer, actor.effectRemaining, actor.state, actor.effect,
             actor.alive });
@@ -1394,12 +1399,21 @@ std::vector<Duke3DActorSaveState> Duke3DActorSystem::CaptureSaveState() const
 bool Duke3DActorSystem::RestoreSaveState(
     const std::vector<Duke3DActorSaveState> &state) noexcept
 {
+    // The saved sprite list omits transient effects. Remove their actor records
+    // before matching the persistent actors that remain in the loaded world.
+    if (!imports_ || !imports_->sprites) return false;
+    actors_.erase(std::remove_if(actors_.begin(), actors_.end(),
+        [this](const Actor &actor)
+        {
+            const BuildSprite *sprite = imports_->sprites->Get(actor.spriteIndex);
+            return !sprite || sprite->extra == INT16_MIN;
+        }), actors_.end());
+
     if (state.size() != actors_.size()) return false;
     for (std::size_t index = 0; index < state.size(); ++index)
     {
         const Duke3DActorSaveState &saved = state[index];
-        const BuildSprite *savedSprite = imports_ && imports_->sprites
-            ? imports_->sprites->Get(saved.spriteIndex) : nullptr;
+        const BuildSprite *savedSprite = imports_->sprites->Get(saved.spriteIndex);
         const Duke3DActorDefinition *savedDefinition = savedSprite
             ? FindDefinition(savedSprite->texture) : nullptr;
         const bool scriptDeathState = saved.alive && saved.health == 0 &&
