@@ -3892,6 +3892,43 @@ static void TestPlutoRuntime()
         });
     Require(spawnedExpanderDrop != world.sprites.end(),
             "Atomic Grow weapon slot 11 drops the shared Shrinker/Expander pickup sprite");
+
+    player.GetMutableState().UnlockWeapon(Duke3DWeapon::PipeBomb);
+    Require(player.GetMutableState().SelectWeapon(Duke3DWeapon::PipeBomb),
+            "the pipe-bomb slot can be selected for its tossweapon spawn test");
+    const std::size_t pipeBombDropStart = world.sprites.size();
+    std::int32_t spawnedPipeBombDropIndex = -1;
+    const std::int32_t heavyBombTile = runtime.GetDefineValue("HEAVYHBOMB");
+    for (int attempt = 0; attempt < 64 && spawnedPipeBombDropIndex < 0; ++attempt)
+    {
+        std::map<std::string, std::int32_t> pipeBombTossMode = runtime.GetVariables();
+        pipeBombTossMode["TEST_TOSSWEAPON_MODE"] = 1;
+        Require(runtime.RestoreVariables(pipeBombTossMode),
+                "CON pipe-bomb toss test mode is enabled");
+        runtime.FixedUpdate(1.0 / 26.0);
+        for (std::size_t index = pipeBombDropStart; index < world.sprites.size(); ++index)
+        {
+            const BuildSprite &candidate = world.sprites[index];
+            if (candidate.owner == player.GetPlayerSpriteIndex() &&
+                candidate.texture == heavyBombTile && candidate.status == 2)
+            {
+                spawnedPipeBombDropIndex = static_cast<std::int32_t>(index);
+                break;
+            }
+        }
+    }
+    Require(spawnedPipeBombDropIndex >= 0,
+            "tossweapon creates the native HEAVYHBOMB actor for the pipe-bomb slot");
+    const BuildSprite *spawnedPipeBombDrop = imports.sprites->Get(
+        static_cast<std::size_t>(spawnedPipeBombDropIndex));
+    Require(spawnedPipeBombDrop &&
+                spawnedPipeBombDrop->position.x == tossPlayerSprite.position.x &&
+                spawnedPipeBombDrop->position.y == tossPlayerSprite.position.y &&
+                spawnedPipeBombDrop->position.z == tossPlayerSprite.position.z &&
+                spawnedPipeBombDrop->xRepeat == 9 && spawnedPipeBombDrop->yRepeat == 9 &&
+                spawnedPipeBombDrop->yVelocity == 4 && spawnedPipeBombDrop->shade == -17 &&
+                spawnedPipeBombDrop->flags == 257u,
+            "tossweapon uses Atomic's native HEAVYHBOMB spawn position, size and actor fields");
     player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol);
 
     const auto setScubaMode = [&runtime](std::int32_t mode)
