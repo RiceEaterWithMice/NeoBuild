@@ -3348,16 +3348,19 @@ static void TestPlutoRuntime()
                 player.GetState().GetAmmo(Duke3DAmmo::Shells) == shotgunAmmoBeforeScript + 15,
             "CON addweapon unlocks, gives ammo and selects the requested weapon");
     Require(setWeaponMode(0), "CON addweapon test mode is disabled");
-    player.GetMutableState().SelectWeapon(Duke3DWeapon::RPG);
+    player.GetMutableState().UnlockWeapon(Duke3DWeapon::RPG);
+    Require(player.GetMutableState().SelectWeapon(Duke3DWeapon::RPG),
+            "the tossweapon test selects the owned RPG");
 
-    const BuildSprite *tossPlayerSprite = imports.sprites->Get(
+    const BuildSprite *tossPlayerSpriteRef = imports.sprites->Get(
         static_cast<std::size_t>(player.GetPlayerSpriteIndex()));
-    Require(tossPlayerSprite != nullptr, "tossweapon test has a local player sprite");
+    Require(tossPlayerSpriteRef != nullptr, "tossweapon test has a local player sprite");
+    const BuildSprite tossPlayerSprite = *tossPlayerSpriteRef;
     BuildSprite tossWeaponActor;
-    tossWeaponActor.position = { tossPlayerSprite->position.x + 128.0,
-                                 tossPlayerSprite->position.y,
-                                 tossPlayerSprite->position.z };
-    tossWeaponActor.sector = tossPlayerSprite->sector;
+    tossWeaponActor.position = { tossPlayerSprite.position.x + 128.0,
+                                 tossPlayerSprite.position.y,
+                                 tossPlayerSprite.position.z };
+    tossWeaponActor.sector = tossPlayerSprite.sector;
     tossWeaponActor.status = 1;
     tossWeaponActor.texture = 146;
     tossWeaponActor.extra = 50;
@@ -3386,12 +3389,12 @@ static void TestPlutoRuntime()
         });
     Require(spawnedTossWeapon != world.sprites.end(),
             "Atomic tossweapon drops the selected RPG or its explosion alternative");
-    Require(spawnedTossWeapon->sector == tossPlayerSprite->sector &&
-                spawnedTossWeapon->position.x == tossPlayerSprite->position.x &&
-                spawnedTossWeapon->position.y == tossPlayerSprite->position.y &&
+    Require(spawnedTossWeapon->sector == tossPlayerSprite.sector &&
+                spawnedTossWeapon->position.x == tossPlayerSprite.position.x &&
+                spawnedTossWeapon->position.y == tossPlayerSprite.position.y &&
                 (spawnedTossWeapon->texture == 360 ||
                     std::abs(spawnedTossWeapon->position.z -
-                        (tossPlayerSprite->position.z - 32.0 * 256.0)) < 0.01),
+                        (tossPlayerSprite.position.z - 32.0 * 256.0)) < 0.01),
             "tossweapon effects use the player sprite and the original pickup height");
     player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol);
 
