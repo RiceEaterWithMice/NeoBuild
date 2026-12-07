@@ -79,6 +79,7 @@ struct Duke3DActorDefinition
     std::int32_t impactTile = -1;
     bool scriptControlled = false;
     bool badGuy = false;
+    bool receivesRadialKnockback = true;
     Duke3DActorAttackType attackType = Duke3DActorAttackType::Melee;
     Duke3DActorRole role = Duke3DActorRole::Chaser;
     double patrolRadius = 512.0;
