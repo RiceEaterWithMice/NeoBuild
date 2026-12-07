@@ -2007,7 +2007,7 @@ static void TestActorsWeaponsAndPickups()
     Require(removedThrownWhileRespawning && removedThrownWhileRespawning->texture == -1,
             "player-thrown HEAVYHBOMB pickups are removed rather than respawned");
 
-    Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405),
+    Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405, -1),
             "item respawn is disabled again after the map-bomb lifecycle test");
 
     player.SetPaletteFlash(0, 0, 0, 0);
