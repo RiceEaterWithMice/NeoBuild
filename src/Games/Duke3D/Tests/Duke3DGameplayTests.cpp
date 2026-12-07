@@ -2071,6 +2071,39 @@ static void TestActorsWeaponsAndPickups()
             "custom weapon pickups still use the generic pickup system");
     conOwnedPickups.Shutdown();
 
+    Require(player.GetMutableState().SpendAmmo(Duke3DAmmo::PipeBombs, 1),
+            "one pipe bomb is spent before checking pickups after player death");
+    BuildSprite deadPlayerPipeBomb;
+    deadPlayerPipeBomb.position = { bombPickupPlayer.position.x + 96.0,
+                                    bombPickupPlayer.position.y,
+                                    bombPickupPlayer.position.z };
+    deadPlayerPipeBomb.sector = bombPickupPlayer.sector;
+    deadPlayerPipeBomb.status = 2;
+    deadPlayerPipeBomb.clipDistance = 0;
+    deadPlayerPipeBomb.texture = 362;
+    deadPlayerPipeBomb.shade = -17;
+    deadPlayerPipeBomb.xRepeat = 9;
+    deadPlayerPipeBomb.yRepeat = 9;
+    deadPlayerPipeBomb.yVelocity = 4;
+    deadPlayerPipeBomb.flags = 257u;
+    deadPlayerPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    const std::int32_t deadPlayerPipeBombIndex =
+        imports.sprites->Create(deadPlayerPipeBomb);
+    Require(deadPlayerPipeBombIndex >= 0,
+            "HEAVYHBOMB is created before the player death pickup check");
+    const std::int32_t pipeBombAmmoBeforeDeath = player.GetState().GetAmmo(
+        Duke3DAmmo::PipeBombs);
+    player.Damage(100, Duke3DDamageType::Generic);
+    Require(player.GetState().GetHealth() <= 0,
+            "the pipe-bomb pickup regression player is dead");
+    for (int tic = 0; tic < 9; ++tic)
+        advancePipeBombTic();
+    const BuildSprite *deadPlayerPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(deadPlayerPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == pipeBombAmmoBeforeDeath &&
+                deadPlayerPipeBombSprite && deadPlayerPipeBombSprite->texture == 362,
+            "a HEAVYHBOMB remains in the world and grants no ammo after the player dies");
+
     const std::int32_t deadPlayerPickup = createDefaultPickup(1, 0, 64.0);
     Require(deadPlayerPickup >= 0, "dead-player pickup fixture is created");
     player.Damage(100, Duke3DDamageType::Generic);
