@@ -33,6 +33,13 @@ constexpr std::uint16_t HiddenSpriteFlag = 0x8000u;
 constexpr std::int16_t TransientSpriteExtra = INT16_MIN;
 constexpr double ImpactDuration = 0.18;
 constexpr std::size_t WeaponCount = static_cast<std::size_t>(Duke3DWeapon::Count);
+
+std::int64_t ShiftRightArithmetic(std::int64_t value, unsigned int shift) noexcept
+{
+    const std::int64_t divisor = std::int64_t{ 1 } << shift;
+    if (value >= 0) return value / divisor;
+    return -(((-value) + divisor - 1) / divisor);
+}
 }
 
 bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
@@ -1598,12 +1605,14 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
         moved.position = sprite->position;
         moved.sector = sprite->sector;
         const std::int32_t angle = sprite->angle & 2047;
-        const std::int64_t moveX =
+        const std::int64_t moveX = ShiftRightArithmetic(
             static_cast<std::int64_t>(sprite->xVelocity) *
-            world.sineTable[static_cast<std::size_t>((angle + 512) & 2047)] / 16384;
-        const std::int64_t moveY =
+                world.sineTable[static_cast<std::size_t>((angle + 512) & 2047)],
+            14);
+        const std::int64_t moveY = ShiftRightArithmetic(
             static_cast<std::int64_t>(sprite->xVelocity) *
-            world.sineTable[static_cast<std::size_t>(angle)] / 16384;
+                world.sineTable[static_cast<std::size_t>(angle)],
+            14);
         if (moveX != 0 || moveY != 0)
         {
             moved = imports_->geometry->ClipMove(
