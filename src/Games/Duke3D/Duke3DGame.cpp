@@ -963,6 +963,17 @@ bool Duke3DGame::StartGameplaySystems()
         ShutdownGameplaySystems();
         return false;
     }
+    if (!weapons_.SetHeavyBombDetonationOptions(
+            pluto_.GetDefineValue("PIPEBOMBRADIUS"),
+            pluto_.GetDefineValue("HANDBOMB_WEAPON_STRENGTH"),
+            pluto_.GetDefineValue("EXPLOSION2"),
+            pluto_.GetDefineValue("EXPLOSION2BOT"),
+            pluto_.GetDefineValue("HANDREMOTE")))
+    {
+        std::cerr << "Duke3D: required pipe-bomb radius, strength and presentation definitions are invalid\n";
+        ShutdownGameplaySystems();
+        return false;
+    }
     weapons_.InitializeHeavyBombMapActors();
     if (!weapons_.SetHeavyBombRespawnOptions(settings_.respawnItems,
             pluto_.GetDefineValue("RESPAWNITEMTIME"),
