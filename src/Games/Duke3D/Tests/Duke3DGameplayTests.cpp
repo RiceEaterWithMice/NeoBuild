@@ -3010,7 +3010,7 @@ static void TestWeaponAndInventoryFramework()
     remotePress.type = BuildInputEventType::MouseButtonDown;
     remotePress.mouseButton = 1;
     weapons.HandleInput(remotePress);
-    weapons.FixedUpdate(0.01);
+    weapons.FixedUpdate(2.0 / 26.0);
     BuildInputEvent remoteRelease;
     remoteRelease.type = BuildInputEventType::MouseButtonUp;
     remoteRelease.mouseButton = 1;
@@ -3021,7 +3021,12 @@ static void TestWeaponAndInventoryFramework()
                 weapons.GetHudTile() == 2570 &&
                 remoteTriggeredPipeBomb &&
                 remoteTriggeredPipeBomb->xVelocity == thrownPipeBombVelocity,
-            "the Hand Remote starts detonation without stopping normal bomb movement");
+            "the Hand Remote triggers at its second animation frame without stopping bomb movement");
+    for (int tic = 0; tic < 8; ++tic)
+        weapons.FixedUpdate(1.0 / 26.0);
+    Require(player.GetState().GetCurrentWeapon() == Duke3DWeapon::Pistol &&
+                weapons.GetHudTile() != 2570,
+            "the Hand Remote returns to an available weapon on its tenth animation frame");
     weapons.UpdateHeavyBombPickups(1.0 / 26.0);
     weapons.UpdateHeavyBombPickups(1.0 / 26.0);
     const BuildSprite *detonatingPipeBomb = imports.sprites->Get(
