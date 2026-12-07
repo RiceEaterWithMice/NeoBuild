@@ -3308,6 +3308,32 @@ static void TestWeaponAndInventoryFramework()
                     static_cast<std::size_t>(unarmedStatusOneIndex), true),
             "a status-one actor without a blocking cstat is registered");
 
+    Duke3DActorDefinition missingExtraDefinition;
+    missingExtraDefinition.tile = 1013;
+    missingExtraDefinition.health = 400;
+    missingExtraDefinition.attackType = Duke3DActorAttackType::Passive;
+    Require(actors.RegisterDefinition(missingExtraDefinition),
+            "an actor definition is registered for missing extra eligibility testing");
+    BuildSprite missingExtraStatusOne;
+    missingExtraStatusOne.position = verticalBlastTarget->position;
+    missingExtraStatusOne.sector = verticalBlastTarget->sector;
+    missingExtraStatusOne.status = 1;
+    missingExtraStatusOne.texture = 1013;
+    missingExtraStatusOne.flags = 257u;
+    missingExtraStatusOne.xRepeat = 16;
+    missingExtraStatusOne.yRepeat = 32;
+    const std::int32_t missingExtraStatusOneIndex =
+        imports.sprites->Create(missingExtraStatusOne);
+    Require(missingExtraStatusOneIndex >= 0 &&
+                actors.TrackActorSprite(
+                    static_cast<std::size_t>(missingExtraStatusOneIndex), true),
+            "a status-one blocking actor is registered");
+    BuildSprite *missingExtraSprite = imports.sprites->Get(
+        static_cast<std::size_t>(missingExtraStatusOneIndex));
+    Require(missingExtraSprite != nullptr,
+            "the status-one blocking actor remains available");
+    missingExtraSprite->extra = -1;
+
     Duke3DActorDefinition unsupportedStatusDefinition;
     unsupportedStatusDefinition.tile = 1011;
     unsupportedStatusDefinition.health = 400;
@@ -3333,6 +3359,8 @@ static void TestWeaponAndInventoryFramework()
         actors.GetHealth(static_cast<std::size_t>(flammableStatusOneIndex));
     const std::int32_t unarmedHealthBeforeBlast =
         actors.GetHealth(static_cast<std::size_t>(unarmedStatusOneIndex));
+    const std::int32_t missingExtraHealthBeforeBlast =
+        actors.GetHealth(static_cast<std::size_t>(missingExtraStatusOneIndex));
     const std::int32_t unsupportedHealthBeforeBlast =
         actors.GetHealth(static_cast<std::size_t>(unsupportedStatusIndex));
     weapons.UpdateHeavyBombPickups(1.0 / 26.0);
@@ -3344,6 +3372,8 @@ static void TestWeaponAndInventoryFramework()
             "Atomic flammable tile exceptions bypass the status-one cstat and extra checks");
     Require(actors.GetHealth(static_cast<std::size_t>(unarmedStatusOneIndex)) ==
                 unarmedHealthBeforeBlast &&
+                actors.GetHealth(static_cast<std::size_t>(missingExtraStatusOneIndex)) ==
+                    missingExtraHealthBeforeBlast &&
                 actors.GetHealth(static_cast<std::size_t>(unsupportedStatusIndex)) ==
                     unsupportedHealthBeforeBlast,
             "HEAVYHBOMB ignores non-bad-guy sprites without cstat and unsupported stat lists");
