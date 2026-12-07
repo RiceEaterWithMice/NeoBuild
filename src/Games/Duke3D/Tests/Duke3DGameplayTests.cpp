@@ -3257,6 +3257,35 @@ static void TestWeaponAndInventoryFramework()
             verticalBlastTarget->position.z - bombForVerticalBlast->position.z) >> 4;
     Require(targetDistanceFromBomb == 64,
             "the vertical blast fixture is halfway through the 128-unit Atomic radius");
+    weapons.SetHeavyBombBlastTargetTiles({
+        -1, -1, -1, -1, 1012, -1, -1, -1, -1
+    });
+
+    Duke3DActorDefinition flammableActorDefinition;
+    flammableActorDefinition.tile = 1012;
+    flammableActorDefinition.health = 400;
+    flammableActorDefinition.attackType = Duke3DActorAttackType::Passive;
+    Require(actors.RegisterDefinition(flammableActorDefinition),
+            "a configured flammable actor definition is registered");
+    BuildSprite flammableStatusOne;
+    flammableStatusOne.position = verticalBlastTarget->position;
+    flammableStatusOne.sector = verticalBlastTarget->sector;
+    flammableStatusOne.status = 1;
+    flammableStatusOne.texture = 1012;
+    flammableStatusOne.flags = 0;
+    flammableStatusOne.xRepeat = 16;
+    flammableStatusOne.yRepeat = 32;
+    const std::int32_t flammableStatusOneIndex =
+        imports.sprites->Create(flammableStatusOne);
+    Require(flammableStatusOneIndex >= 0 &&
+                actors.TrackActorSprite(
+                    static_cast<std::size_t>(flammableStatusOneIndex), true),
+            "a status-one flammable sprite is registered without blocking cstat");
+    BuildSprite *flammableStatusOneSprite = imports.sprites->Get(
+        static_cast<std::size_t>(flammableStatusOneIndex));
+    Require(flammableStatusOneSprite != nullptr,
+            "the flammable status-one sprite remains available");
+    flammableStatusOneSprite->extra = -1;
 
     Duke3DActorDefinition unarmedActorDefinition;
     unarmedActorDefinition.tile = 1010;
@@ -3300,6 +3329,8 @@ static void TestWeaponAndInventoryFramework()
                     static_cast<std::size_t>(unsupportedStatusIndex), true),
             "an actor outside Atomic's seven radius-damage stat lists is registered");
 
+    const std::int32_t flammableHealthBeforeBlast =
+        actors.GetHealth(static_cast<std::size_t>(flammableStatusOneIndex));
     const std::int32_t unarmedHealthBeforeBlast =
         actors.GetHealth(static_cast<std::size_t>(unarmedStatusOneIndex));
     const std::int32_t unsupportedHealthBeforeBlast =
@@ -3308,6 +3339,9 @@ static void TestWeaponAndInventoryFramework()
     weapons.UpdateHeavyBombPickups(1.0 / 26.0);
     const std::int32_t targetHealthAfterVerticalBlast = actors.GetHealth(
         static_cast<std::size_t>(targetIndex));
+    Require(actors.GetHealth(static_cast<std::size_t>(flammableStatusOneIndex)) <
+                flammableHealthBeforeBlast,
+            "Atomic flammable tile exceptions bypass the status-one cstat and extra checks");
     Require(actors.GetHealth(static_cast<std::size_t>(unarmedStatusOneIndex)) ==
                 unarmedHealthBeforeBlast &&
                 actors.GetHealth(static_cast<std::size_t>(unsupportedStatusIndex)) ==
