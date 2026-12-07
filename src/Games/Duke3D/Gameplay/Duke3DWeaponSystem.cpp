@@ -945,6 +945,8 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
                  spriteIndex < imports_->world->sprites.size(); ++spriteIndex)
             {
                 auto age = heavyBombPickupAges_.find(spriteIndex);
+                if (state.GetAmmo(Duke3DAmmo::PipeBombs) >= maximumAmmo)
+                    break;
                 if (age == heavyBombPickupAges_.end() ||
                     age->second < PickupDelayTics)
                     continue;
@@ -1006,6 +1008,8 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
                     state.UnlockWeapon(Duke3DWeapon::PipeBomb);
                     SelectWeaponFromScript(Duke3DWeapon::PipeBomb);
                 }
+                if (sprite->owner != playerSpriteIndex)
+                    player_->SetPaletteFlash(32, 0, 32, 0);
 
                 sprite->texture = -1;
                 sprite->flags = static_cast<std::uint16_t>(
