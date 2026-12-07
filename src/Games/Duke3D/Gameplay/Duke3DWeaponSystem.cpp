@@ -1015,7 +1015,7 @@ std::size_t Duke3DWeaponSystem::InitializeHeavyBombMapActors()
             sprite->sector < 0 ||
             static_cast<std::size_t>(sprite->sector) >= imports_->world->sectors.size() ||
             (sprite->flags & HiddenSpriteFlag) != 0 ||
-            sprite->status > 2)
+            sprite->status > 2 || (sprite->status == 2 && sprite->owner >= 0))
             continue;
 
         // Atomic's map spawn path moves HEAVYHBOMB into the normal actor list.
