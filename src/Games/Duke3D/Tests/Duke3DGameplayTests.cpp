@@ -6180,8 +6180,10 @@ static void TestDuke3DSoundBankPlayback()
         userSounds << "definesound TEST_SOUND_" << index
                    << " TEST.WAV 0 0 10 0 0\n";
     }
-    definitions << "define TEST_HIGH_PRIORITY 116\n";
-    userSounds << "definesound TEST_HIGH_PRIORITY TEST.WAV 0 0 255 0 0\n";
+    definitions << "define TEST_HIGH_PRIORITY 116\n"
+                << "define DUKE_TAG_TEST 117\n";
+    userSounds << "definesound TEST_HIGH_PRIORITY TEST.WAV 0 0 255 0 0\n"
+               << "definesound DUKE_TAG_TEST TEST.WAV 0 0 10 128 0\n";
 
     const auto bytes = [](const std::string &value)
     {
@@ -6233,16 +6235,28 @@ static void TestDuke3DSoundBankPlayback()
         { 1536.0, 512.0, -1536.0 }, 0),
         "active positional aliases update their pan and distance");
     Require(sounds.HasActiveNumberedSound(2) &&
-                sounds.HasActivePositionalNumberedSound(2),
+                sounds.HasActiveSpriteNumberedSound(2),
             "the sound bank distinguishes an active sprite voice from a direct voice");
-    Require(sounds.StopLatestPositionalNumbered(2) &&
+    Require(sounds.StopLatestSpriteNumbered(2) &&
                 !imports.audio->IsActive(positional) &&
                 imports.audio->IsActive(directVoice),
             "CON stopsound stops the latest sprite voice without stopping direct sound() playback");
-    Require(!sounds.HasActivePositionalNumberedSound(2) &&
+    Require(!sounds.HasActiveSpriteNumberedSound(2) &&
                 sounds.HasActiveNumberedSound(2),
             "direct mixer voices do not count toward Atomic's Sound[num].num");
     sounds.StopVoice(directVoice);
+
+    const BuildVoiceHandle directDukeTagVoice = sounds.PlayNumbered(117);
+    const BuildVoiceHandle spriteDukeTagVoice = sounds.PlayNumberedAt(
+        117, { 1024.0, 512.0, -1536.0 }, 0, {}, false, 44);
+    Require(directDukeTagVoice > 0 && spriteDukeTagVoice > 0 &&
+                sounds.HasActiveSpriteNumberedSound(117),
+            "non-panning Duke-tag sounds still belong to the sprite sound list");
+    Require(sounds.StopLatestSpriteNumbered(117) &&
+                !imports.audio->IsActive(spriteDukeTagVoice) &&
+                imports.audio->IsActive(directDukeTagVoice),
+            "CON stopsound stops a non-panning sprite sound without touching direct playback");
+    sounds.StopVoice(directDukeTagVoice);
 
     const BuildVoiceHandle oldestVoice = sounds.PlayAt(
         "pistol_fire", { 1024.0, 512.0, -1536.0 }, 0, {}, 70);

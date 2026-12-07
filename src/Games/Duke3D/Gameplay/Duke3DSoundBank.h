@@ -158,14 +158,14 @@ public:
     }
 
     // CON stops the latest sprite-positioned instance, not direct mixer voices.
-    bool StopLatestPositionalNumbered(std::int32_t number) noexcept
+    bool StopLatestSpriteNumbered(std::int32_t number) noexcept
     {
         if (!audio_ || number < 0) return false;
         PruneVoices();
         const auto latest = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
             [number](const ActiveVoice &voice)
             {
-                return voice.number == number && voice.positional;
+                return voice.number == number && voice.spriteOwned;
             });
         if (latest == activeVoices_.rend()) return false;
 
@@ -384,14 +384,14 @@ public:
     }
 
     // Sound[num].num in Atomic counts sprite-positioned voices only.
-    bool HasActivePositionalNumberedSound(std::int32_t number)
+    bool HasActiveSpriteNumberedSound(std::int32_t number)
     {
         if (!audio_ || number < 0) return false;
         PruneVoices();
         return std::any_of(activeVoices_.begin(), activeVoices_.end(),
             [number](const ActiveVoice &voice)
             {
-                return voice.number == number && voice.positional;
+                return voice.number == number && voice.spriteOwned;
             });
     }
 
@@ -1066,6 +1066,7 @@ private:
         std::int32_t owner = -1;
         NumberedSound definition;
         bool ambience = false;
+        bool spriteOwned = false;
         bool positional = false;
         bool playerVoiceChannel = false;
         BuildVector3 position{};
@@ -1171,7 +1172,8 @@ private:
         if ((definition.flags & ParentalLockFlag) != 0 && parentalLock_) return 0;
 
         PruneVoices();
-        const bool positional = position &&
+        const bool spriteOwned = position != nullptr;
+        const bool positional = spriteOwned &&
             (definition.flags & DukeTagFlag) == 0;
         if (positional && (definition.flags & PlayerVoiceFlag) != 0)
         {
@@ -1179,47 +1181,48 @@ private:
                 if (voice.playerVoiceChannel) return 0;
         }
 
-        std::size_t matchingPositionalVoices = 0;
+        std::size_t matchingSpriteVoices = 0;
         const auto matching = [number, &alias](const ActiveVoice &voice)
         {
             return number >= 0 ? voice.number == number :
                 (!alias.empty() && voice.alias == alias);
         };
-        for (const ActiveVoice &voice : activeVoices_)
-            if (voice.positional && matching(voice)) ++matchingPositionalVoices;
+        for (const ActiveVoice &voice : activeVoices_) {
+            if (voice.spriteOwned && matching(voice)) ++matchingSpriteVoices;
+        }
 
-        // xyzsound limits positional instances per sound number. Direct
-        // sound() voices use the engine-wide mixer limit and do not count.
-        if (positional &&
-            matchingPositionalVoices >= static_cast<std::size_t>(MaximumSoundInstances))
+        // Atomic keeps every sprite sound in SoundOwner, even when its flags
+        // make it play without positional panning. Direct sound() calls are separate.
+        if (spriteOwned &&
+            matchingSpriteVoices >= static_cast<std::size_t>(MaximumSoundInstances))
             return 0;
 
-        if (positional && !ambience)
+        if (spriteOwned && !ambience)
         {
             const auto first = std::find_if(activeVoices_.begin(), activeVoices_.end(),
                 [&matching](const ActiveVoice &voice)
                 {
-                    return voice.positional && matching(voice);
+                    return voice.spriteOwned && matching(voice);
                 });
             if (first != activeVoices_.end() &&
-                (first->owner == owner || matchingPositionalVoices > 1))
+                (first->owner == owner || matchingSpriteVoices > 1))
             {
                 const auto latest = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
                     [&matching](const ActiveVoice &voice)
                     {
-                        return voice.positional && matching(voice);
+                        return voice.spriteOwned && matching(voice);
                     });
                 if (latest != activeVoices_.rend())
                 {
                     audio_->Stop(latest->handle);
                     activeVoices_.erase(std::next(latest).base());
-                    --matchingPositionalVoices;
+                    --matchingSpriteVoices;
                 }
             }
         }
 
-        if (positional && (definition.flags & LoopFlag) != 0 &&
-            matchingPositionalVoices != 0) return 0;
+        if (spriteOwned && (definition.flags & LoopFlag) != 0 &&
+            matchingSpriteVoices != 0) return 0;
 
         params.priority = std::max(params.priority, definition.priority);
         params.pitchCents += PickPitch(definition);
@@ -1261,6 +1264,7 @@ private:
         active.owner = owner;
         active.definition = definition;
         active.ambience = ambience;
+        active.spriteOwned = spriteOwned;
         active.positional = positional;
         active.playerVoiceChannel = positional &&
             (definition.flags & PlayerVoiceFlag) != 0;
