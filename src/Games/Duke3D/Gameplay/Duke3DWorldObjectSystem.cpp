@@ -166,7 +166,8 @@ bool Duke3DWorldObjectSystem::RegisterBreakableTile(std::int32_t tile,
         if (sprite.texture != tile || sprite.status < 0 ||
             (sprite.flags & HiddenSpriteFlag) != 0)
             continue;
-        breakables_.push_back({ index, health, brokenTile, false });
+        breakables_.push_back({ index, health, brokenTile, false,
+            sprite.texture, sprite.flags });
         found = true;
     }
     return found;
@@ -189,7 +190,8 @@ bool Duke3DWorldObjectSystem::RegisterExplosiveTile(std::int32_t tile,
         if (sprite.texture != tile || sprite.status < 0 ||
             (sprite.flags & HiddenSpriteFlag) != 0)
             continue;
-        explosives_.push_back({ index, health, damage, radius, false });
+        explosives_.push_back({ index, health, damage, radius, false,
+            sprite.texture, sprite.flags });
         found = true;
     }
     return found;
@@ -372,16 +374,43 @@ bool Duke3DWorldObjectSystem::ValidateSaveState(const SaveState &state) const no
 bool Duke3DWorldObjectSystem::RestoreSaveState(const SaveState &state) noexcept
 {
     if (!ValidateSaveState(state) || !imports_ || !imports_->sprites) return false;
+
+    // Check every saved sprite before changing any of the object state.
+    for (const Breakable &entry : breakables_)
+        if (!imports_->sprites->Get(entry.spriteIndex)) return false;
+    for (const Explosive &entry : explosives_)
+        if (!imports_->sprites->Get(entry.spriteIndex)) return false;
+
     for (std::size_t index = 0; index < breakables_.size(); ++index)
     {
         Breakable &entry = breakables_[index];
         entry.health = state.breakables[index].health;
         entry.destroyed = state.breakables[index].destroyed;
+
+        BuildSprite *sprite = imports_->sprites->Get(entry.spriteIndex);
+        sprite->texture = entry.originalTexture;
+        sprite->flags = entry.originalFlags;
+        if (entry.destroyed)
+        {
+            if (entry.brokenTile >= 0)
+                sprite->texture = static_cast<std::int16_t>(entry.brokenTile);
+            else
+                sprite->flags = static_cast<std::uint16_t>(
+                    sprite->flags | HiddenSpriteFlag);
+        }
     }
     for (std::size_t index = 0; index < explosives_.size(); ++index)
     {
-        explosives_[index].health = state.explosives[index].health;
-        explosives_[index].exploded = state.explosives[index].exploded;
+        Explosive &entry = explosives_[index];
+        entry.health = state.explosives[index].health;
+        entry.exploded = state.explosives[index].exploded;
+
+        BuildSprite *sprite = imports_->sprites->Get(entry.spriteIndex);
+        sprite->texture = entry.originalTexture;
+        sprite->flags = entry.originalFlags;
+        if (entry.exploded)
+            sprite->flags = static_cast<std::uint16_t>(
+                sprite->flags | HiddenSpriteFlag);
     }
     for (std::size_t index = 0; index < switches_.size(); ++index)
         switches_[index].used = state.usedSwitches[index];

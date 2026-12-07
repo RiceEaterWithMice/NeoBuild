@@ -3762,6 +3762,12 @@ static void TestWorldObjectsAndKeycards()
     const std::int32_t breakableIndex = imports.sprites->Create(breakable);
     Require(breakableIndex >= 0, "breakable map sprite is created");
 
+    BuildSprite brokenTileProp = breakable;
+    brokenTileProp.position.x = 1000.0;
+    brokenTileProp.texture = 7;
+    const std::int32_t brokenTilePropIndex = imports.sprites->Create(brokenTileProp);
+    Require(brokenTilePropIndex >= 0, "breakable with a replacement tile is created");
+
     BuildSprite barrel;
     barrel.position = { 1200.0, 900.0, -1536.0 };
     barrel.sector = 0;
@@ -3813,8 +3819,11 @@ static void TestWorldObjectsAndKeycards()
             "one-use switch rule is accepted");
     Require(objects.RegisterBreakableTile(3, 35, -1),
             "breakable tile rule finds the map sprite");
+    Require(objects.RegisterBreakableTile(7, 20, 8),
+            "broken-tile prop rule finds its map sprite");
     Require(objects.RegisterExplosiveTile(5, 20, 80, 512.0),
             "explosive tile rule finds map barrels");
+    const Duke3DWorldObjectSystem::SaveState intactState = objects.CaptureSaveState();
 
     Duke3DPickupSystem pickups;
     Require(pickups.Initialize(imports), "keycard pickup system initializes");
@@ -3855,6 +3864,10 @@ static void TestWorldObjectsAndKeycards()
             "second weapon hit destroys the breakable");
     Require((imports.sprites->Get(static_cast<std::size_t>(breakableIndex))->flags & 0x8000u) != 0,
             "destroyed breakable sprite is hidden");
+    Require(objects.ApplyDamage(static_cast<std::size_t>(brokenTilePropIndex), 20),
+            "weapon hit breaks a prop that uses a replacement tile");
+    Require(imports.sprites->Get(static_cast<std::size_t>(brokenTilePropIndex))->texture == 8,
+            "broken prop switches to its configured replacement tile");
     Require(objects.ApplyDamage(static_cast<std::size_t>(barrelIndex), 25),
             "weapon hit detonates an explosive barrel");
     const auto *firstBarrel = imports.sprites->Get(static_cast<std::size_t>(barrelIndex));
@@ -3870,6 +3883,38 @@ static void TestWorldObjectsAndKeycards()
     invalid.breakables[0].health = 10;
     Require(!objects.ValidateSaveState(invalid),
             "world object system rejects inconsistent destroyed state");
+
+    Require(objects.RestoreSaveState(intactState),
+            "loading an intact save restores the original prop and barrel sprites");
+    const BuildSprite *restoredBreakable =
+        imports.sprites->Get(static_cast<std::size_t>(breakableIndex));
+    const BuildSprite *restoredBrokenTileProp =
+        imports.sprites->Get(static_cast<std::size_t>(brokenTilePropIndex));
+    const BuildSprite *restoredBarrel =
+        imports.sprites->Get(static_cast<std::size_t>(barrelIndex));
+    const BuildSprite *restoredNearbyBarrel =
+        imports.sprites->Get(static_cast<std::size_t>(nearbyBarrelIndex));
+    Require(restoredBreakable && restoredBreakable->texture == 3 &&
+                (restoredBreakable->flags & 0x8000u) == 0 &&
+                restoredBrokenTileProp && restoredBrokenTileProp->texture == 7 &&
+                (restoredBrokenTileProp->flags & 0x8000u) == 0 &&
+                restoredBarrel && restoredBarrel->texture == 5 &&
+                (restoredBarrel->flags & 0x8000u) == 0 &&
+                restoredNearbyBarrel && restoredNearbyBarrel->texture == 5 &&
+                (restoredNearbyBarrel->flags & 0x8000u) == 0,
+            "intact save restores original textures and visibility for all configured props");
+
+    Require(objects.RestoreSaveState(saved),
+            "loading a destroyed save reapplies breakable and explosive sprite states");
+    restoredBreakable = imports.sprites->Get(static_cast<std::size_t>(breakableIndex));
+    restoredBrokenTileProp = imports.sprites->Get(static_cast<std::size_t>(brokenTilePropIndex));
+    restoredBarrel = imports.sprites->Get(static_cast<std::size_t>(barrelIndex));
+    restoredNearbyBarrel = imports.sprites->Get(static_cast<std::size_t>(nearbyBarrelIndex));
+    Require(restoredBreakable && (restoredBreakable->flags & 0x8000u) != 0 &&
+                restoredBrokenTileProp && restoredBrokenTileProp->texture == 8 &&
+                restoredBarrel && (restoredBarrel->flags & 0x8000u) != 0 &&
+                restoredNearbyBarrel && (restoredNearbyBarrel->flags & 0x8000u) != 0,
+            "destroyed save restores hidden props, replacement tiles and chain-detonated barrels");
 
     objects.Shutdown();
     actors.Shutdown();

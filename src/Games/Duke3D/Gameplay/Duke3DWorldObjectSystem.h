@@ -89,6 +89,8 @@ private:
         std::int32_t health = 0;
         std::int32_t brokenTile = -1;
         bool destroyed = false;
+        std::int16_t originalTexture = -1;
+        std::uint16_t originalFlags = 0;
     };
 
     struct Explosive
@@ -98,6 +100,8 @@ private:
         std::int32_t damage = 0;
         double radius = 0.0;
         bool exploded = false;
+        std::int16_t originalTexture = -1;
+        std::uint16_t originalFlags = 0;
     };
 
     const BuildGameImports *imports_ = nullptr;
