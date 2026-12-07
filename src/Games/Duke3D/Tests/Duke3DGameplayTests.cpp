@@ -1426,6 +1426,33 @@ static void TestActorsWeaponsAndPickups()
     Require(actors.RegisterDefinition(enemyDefinition), "actor definition is accepted");
     Require(actors.BuildActorsFromMap() == 1, "map sprite is registered as an actor");
 
+    const double droppedWeaponFloor = imports.geometry->GetFloorZ(0, 2000.0, 2000.0);
+    BuildSprite droppedWeapon;
+    droppedWeapon.position = { 2000.0, 2000.0, droppedWeaponFloor - 32.0 * 256.0 };
+    droppedWeapon.sector = 0;
+    droppedWeapon.status = 1;
+    droppedWeapon.texture = 23;
+    droppedWeapon.xRepeat = 32;
+    droppedWeapon.yRepeat = 32;
+    droppedWeapon.zVelocity = -1024;
+    const std::int32_t droppedWeaponIndex = imports.sprites->Create(droppedWeapon);
+    Require(droppedWeaponIndex >= 0 &&
+                !actors.IsActor(static_cast<std::size_t>(droppedWeaponIndex)),
+            "dropped RPG sprite is a pickup rather than a registered CON actor");
+    const double droppedWeaponStartZ = droppedWeapon.position.z;
+    actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *risingDroppedWeapon = imports.sprites->Get(
+        static_cast<std::size_t>(droppedWeaponIndex));
+    Require(risingDroppedWeapon && risingDroppedWeapon->position.z < droppedWeaponStartZ,
+            "a loose dropped weapon follows its upward toss before gravity reverses it");
+    for (int tic = 0; tic < 120; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *landedDroppedWeapon = imports.sprites->Get(
+        static_cast<std::size_t>(droppedWeaponIndex));
+    Require(landedDroppedWeapon && landedDroppedWeapon->zVelocity == 0 &&
+                std::abs(landedDroppedWeapon->position.z - droppedWeaponFloor) <= 1024.0,
+            "a loose dropped weapon falls and settles on the sector floor");
+
     Duke3DPickupSystem pickups;
     Require(pickups.Initialize(imports), "pickup system initializes");
     const auto advancePickupTics = [&pickups, &player](int tics = 6)

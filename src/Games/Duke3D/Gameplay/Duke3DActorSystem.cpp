@@ -1248,7 +1248,7 @@ void Duke3DActorSystem::FixedUpdate(double deltaSeconds,
                                     Duke3DPlayerController &player)
 {
     if (!imports_ || !imports_->world || !imports_->geometry ||
-        !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
+        !imports_->sprites || !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
         return;
 
     actorTicAccumulator_ += std::clamp(deltaSeconds, 0.0, 0.1);
@@ -1261,6 +1261,30 @@ void Duke3DActorSystem::FixedUpdate(double deltaSeconds,
             if (actor.alive)
                 UpdateActor(actor, ActorPhysicsTicSeconds, player);
         UpdateTransientEffects(ActorPhysicsTicSeconds);
+
+        // Dropped weapons and loose pickups are ordinary status-1 sprites, not
+        // CON actors. Give any such sprite with vertical speed the same gravity
+        // update as an actor, while leaving the player and registered actors alone.
+        const std::int32_t playerSpriteIndex = player.GetPlayerSpriteIndex();
+        for (std::size_t spriteIndex = 0;
+             spriteIndex < imports_->world->sprites.size(); ++spriteIndex)
+        {
+            if (static_cast<std::int32_t>(spriteIndex) == playerSpriteIndex ||
+                FindActor(spriteIndex))
+                continue;
+
+            BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+            if (!sprite || sprite->status != 1 || sprite->texture < 0 ||
+                sprite->zVelocity == 0 || sprite->xRepeat == 0 || sprite->yRepeat == 0 ||
+                (sprite->flags & HiddenSpriteFlag) != 0)
+                continue;
+
+            Actor looseSprite;
+            looseSprite.spriteIndex = spriteIndex;
+            looseSprite.falling = true;
+            UpdateVerticalMovement(looseSprite, *sprite, ActorPhysicsTicSeconds);
+        }
+
         UpdateProjectiles(ActorPhysicsTicSeconds, player);
     }
 }
