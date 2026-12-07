@@ -7033,7 +7033,8 @@ static void TestSaveAndLoad()
     const std::int16_t originalWallTexture = world.walls[0].texture;
     world.walls[0].texture = static_cast<std::int16_t>(originalWallTexture + 1);
     Require(!saveSystem.Load(imports, player.GetMutableState(), actors, interactions,
-                             pickups, scripts, worldSimulation, worldObjects, episode, savePath.string(), &error),
+                             pickups, scripts, worldSimulation, worldObjects, episode, weapons,
+                             savePath.string(), &error),
             "load rejects a save when the map layout changed");
     world.walls[0].texture = originalWallTexture;
 
@@ -7045,7 +7046,8 @@ static void TestSaveAndLoad()
             "damaged save test data can be written");
     const std::int32_t healthBeforeDamagedLoad = player.GetState().GetHealth();
     Require(!saveSystem.Load(imports, player.GetMutableState(), actors, interactions,
-                             pickups, scripts, worldSimulation, worldObjects, episode, savePath.string(), &error),
+                             pickups, scripts, worldSimulation, worldObjects, episode, weapons,
+                             savePath.string(), &error),
             "load rejects a save with a broken check value");
     Require(player.GetState().GetHealth() == healthBeforeDamagedLoad,
             "rejected damaged load does not change player state");
