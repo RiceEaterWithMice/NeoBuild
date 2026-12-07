@@ -1622,10 +1622,13 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
 
             if (weaponSlot == 5)
             {
-                // HEAVYHBOMB uses the normal actor setup, not the weapon-pickup setup.
-                dropped.xRepeat = 1;
-                dropped.yRepeat = 1;
-                dropped.clipDistance = 40;
+                // Atomic creates HEAVYHBOMB as a native status-two actor.
+                dropped.status = 2;
+                dropped.shade = -17;
+                dropped.xRepeat = 9;
+                dropped.yRepeat = 9;
+                dropped.yVelocity = 4;
+                dropped.flags = 257u;
             } else
             {
                 // These weapon sprites use the raised, falling pickup setup.
