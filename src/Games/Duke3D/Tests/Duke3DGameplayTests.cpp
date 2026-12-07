@@ -3224,8 +3224,44 @@ static void TestWeaponAndInventoryFramework()
     Require(player.GetState().GetCurrentWeapon() == Duke3DWeapon::Pistol &&
                 weapons.GetHudTile() != 2570,
             "the Hand Remote returns to an available weapon on its tenth animation frame");
+
+    BuildSprite *bombForVerticalBlast = imports.sprites->Get(
+        static_cast<std::size_t>(thrownPipeBombIndex));
+    BuildSprite *verticalBlastTarget = imports.sprites->Get(
+        static_cast<std::size_t>(targetIndex));
+    Require(bombForVerticalBlast && verticalBlastTarget,
+            "the vertical blast-distance regression has both sprites available");
+    const std::int32_t targetHealthBeforeVerticalBlast = actors.GetHealth(
+        static_cast<std::size_t>(targetIndex));
+    const std::int32_t originalBlastTestCeiling =
+        world.sectors[0].ceilingZ;
+    const std::int32_t originalBlastTestFloor =
+        world.sectors[0].floorZ;
+    world.sectors[0].ceilingZ = static_cast<std::int32_t>(
+        bombForVerticalBlast->position.z - 160000.0);
+    world.sectors[0].floorZ = static_cast<std::int32_t>(
+        bombForVerticalBlast->position.z + 160000.0);
+    verticalBlastTarget->position = {
+        bombForVerticalBlast->position.x,
+        bombForVerticalBlast->position.y,
+        bombForVerticalBlast->position.z + 102400.0
+    };
+    const std::int32_t targetDistanceFromBomb =
+        static_cast<std::int32_t>(
+            verticalBlastTarget->position.z - bombForVerticalBlast->position.z) >> 4;
+    Require(targetDistanceFromBomb == 6400,
+            "the vertical blast fixture is halfway through Atomic's scaled z radius");
     weapons.UpdateHeavyBombPickups(1.0 / 26.0);
     weapons.UpdateHeavyBombPickups(1.0 / 26.0);
+    const std::int32_t targetHealthAfterVerticalBlast = actors.GetHealth(
+        static_cast<std::size_t>(targetIndex));
+    const std::int32_t verticalBlastDamage =
+        targetHealthBeforeVerticalBlast - targetHealthAfterVerticalBlast;
+    Require(verticalBlastDamage >= 70 && verticalBlastDamage <= 104,
+            "HEAVYHBOMB uses Atomic's one-sixteenth vertical distance for mid-radius damage");
+    world.sectors[0].ceilingZ = originalBlastTestCeiling;
+    world.sectors[0].floorZ = originalBlastTestFloor;
+
     const BuildSprite *detonatingPipeBomb = imports.sprites->Get(
         static_cast<std::size_t>(thrownPipeBombIndex));
     const bool spawnedPipeBombExplosion = std::any_of(
