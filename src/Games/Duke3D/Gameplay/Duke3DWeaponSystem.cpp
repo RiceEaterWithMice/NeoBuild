@@ -1023,6 +1023,7 @@ bool Duke3DWeaponSystem::UpdateHeavyBombWeapon(double deltaSeconds)
             heavyBombRapidFireHold_ = false;
         }
 
+        // The input tic sets kb=1; the animation advances on the next tic.
         heavyBombWeaponFrame_ = 1;
         heavyBombWeaponTicAccumulator_ = 0.0;
         fireAnimationDuration_ = 20.0 / 26.0;
@@ -1030,6 +1031,7 @@ bool Duke3DWeaponSystem::UpdateHeavyBombWeapon(double deltaSeconds)
         fireCooldown_ = 0.0;
         state_ = Duke3DWeaponState::Firing;
         fireRequested_ = false;
+        return true;
     }
 
     constexpr double WeaponTicSeconds = 1.0 / 26.0;
