@@ -1761,6 +1761,51 @@ static void TestActorsWeaponsAndPickups()
         sprite.position.z = imports.geometry->GetFloorZ(
             sprite.sector, sprite.position.x, sprite.position.y) - 256.0;
     };
+
+    BuildSprite bouncingPipeBomb;
+    bouncingPipeBomb.position = { bombPickupPlayer.position.x + 900.0,
+                                  bombPickupPlayer.position.y,
+                                  bombPickupPlayer.position.z };
+    bouncingPipeBomb.sector = bombPickupPlayer.sector;
+    bouncingPipeBomb.status = 2;
+    bouncingPipeBomb.clipDistance = 0;
+    bouncingPipeBomb.texture = 362;
+    bouncingPipeBomb.shade = -17;
+    bouncingPipeBomb.xRepeat = 9;
+    bouncingPipeBomb.yRepeat = 9;
+    bouncingPipeBomb.yVelocity = 0;
+    bouncingPipeBomb.flags = 257u;
+    bouncingPipeBomb.angle = 0;
+    bouncingPipeBomb.xVelocity = 16;
+    bouncingPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(bouncingPipeBomb);
+    const double bouncingPipeBombFloor = imports.geometry->GetFloorZ(
+        bouncingPipeBomb.sector, bouncingPipeBomb.position.x, bouncingPipeBomb.position.y);
+    const std::int32_t bouncingPipeBombIndex = imports.sprites->Create(bouncingPipeBomb);
+    Require(bouncingPipeBombIndex >= 0,
+            "native HEAVYHBOMB actor is created for gravity and bounce testing");
+    advancePipeBombTic();
+    const BuildSprite *firstBouncePipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(bouncingPipeBombIndex));
+    Require(firstBouncePipeBomb && firstBouncePipeBomb->yVelocity == 1 &&
+                firstBouncePipeBomb->zVelocity == -1024 &&
+                std::abs(firstBouncePipeBomb->position.z -
+                    (bouncingPipeBombFloor - 256.0 - 128.0)) < 0.01 &&
+                firstBouncePipeBomb->position.x == bouncingPipeBomb.position.x + 16.0 &&
+                firstBouncePipeBomb->xVelocity == 11 &&
+                (firstBouncePipeBomb->flags & 4u) != 0,
+            "HEAVYHBOMB performs its first floor bounce, moves horizontally and damps x velocity");
+    for (int tic = 0; tic < 120; ++tic)
+        advancePipeBombTic();
+    const BuildSprite *settledBouncePipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(bouncingPipeBombIndex));
+    Require(settledBouncePipeBomb && settledBouncePipeBomb->yVelocity == 3 &&
+                settledBouncePipeBomb->zVelocity == 0 &&
+                std::abs(settledBouncePipeBomb->position.z -
+                    (bouncingPipeBombFloor - 256.0)) < 0.01 &&
+                settledBouncePipeBomb->xVelocity == 0,
+            "HEAVYHBOMB completes its three native bounces and settles on the floor");
+
     const std::int32_t pipeBombAmmoBeforeDrop =
         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
     BuildSprite droppedPipeBomb;
