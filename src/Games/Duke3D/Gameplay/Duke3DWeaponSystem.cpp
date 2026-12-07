@@ -1782,6 +1782,8 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
     while (heavyBombPickupTicAccumulator_ + 1.0e-9 >= ActorTicSeconds)
     {
         std::vector<std::size_t> respawnedThisTic;
+        // New marker actors created during the bomb pass begin updating next tic.
+        const std::size_t markerCountAtTicStart = imports_->world->sprites.size();
 
         // Move native bomb actors before testing their pickup conditions.
         UpdateHeavyBombActorTic();
@@ -1793,8 +1795,8 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
             respawnMarkerRedTile_ >= 0 && respawnMarkerYellowTile_ >= 0 &&
             respawnMarkerGreenTile_ >= 0)
         {
-            const std::size_t markerCount = imports_->world->sprites.size();
-            for (std::size_t markerIndex = 0; markerIndex < markerCount; ++markerIndex)
+            for (std::size_t markerIndex = 0;
+                 markerIndex < markerCountAtTicStart; ++markerIndex)
             {
                 BuildSprite *marker = imports_->sprites->Get(markerIndex);
                 if (!marker || marker->status != 1 ||
