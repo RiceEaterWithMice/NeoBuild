@@ -1762,6 +1762,74 @@ static void TestActorsWeaponsAndPickups()
             sprite.sector, sprite.position.x, sprite.position.y) - 256.0;
     };
 
+    Require(weapons.SetHeavyBombWaterSplashTile(1600),
+            "water splash animation tile is configured for the native actor test");
+    BuildSector &pipeBombWaterSector =
+        world.sectors[static_cast<std::size_t>(bombPickupPlayer.sector)];
+    const std::int16_t originalPipeBombSectorLotag = pipeBombWaterSector.lotag;
+    pipeBombWaterSector.lotag = 1;
+    BuildSprite waterPipeBomb;
+    waterPipeBomb.position = { bombPickupPlayer.position.x + 900.0,
+                               bombPickupPlayer.position.y,
+                               bombPickupPlayer.position.z };
+    waterPipeBomb.sector = bombPickupPlayer.sector;
+    waterPipeBomb.status = 2;
+    waterPipeBomb.clipDistance = 0;
+    waterPipeBomb.texture = 362;
+    waterPipeBomb.shade = -17;
+    waterPipeBomb.xRepeat = 9;
+    waterPipeBomb.yRepeat = 9;
+    waterPipeBomb.yVelocity = 4;
+    waterPipeBomb.flags = 257u;
+    waterPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(waterPipeBomb);
+    const double waterPipeBombFloor = imports.geometry->GetFloorZ(
+        waterPipeBomb.sector, waterPipeBomb.position.x, waterPipeBomb.position.y);
+    const std::int32_t waterPipeBombIndex = imports.sprites->Create(waterPipeBomb);
+    Require(waterPipeBombIndex >= 0,
+            "native HEAVYHBOMB is created in a surface-water sector");
+    const std::size_t waterSplashStart = world.sprites.size();
+    advancePipeBombTic();
+    const BuildSprite *floatingWaterPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(waterPipeBombIndex));
+    Require(floatingWaterPipeBomb &&
+                std::abs(floatingWaterPipeBomb->position.z -
+                    (waterPipeBombFloor - 256.0 + 32.0 * 256.0)) < 0.01,
+            "a settled HEAVYHBOMB moves by 32 BUILD units in surface water");
+    const auto firstWaterSplash = std::find_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(waterSplashStart),
+        world.sprites.end(),
+        [waterPipeBombIndex](const BuildSprite &candidate)
+        {
+            return candidate.owner == waterPipeBombIndex && candidate.texture == 1600 &&
+                candidate.status == 5;
+        });
+    Require(firstWaterSplash != world.sprites.end() &&
+                firstWaterSplash->flags == 128u && firstWaterSplash->shade == -16 &&
+                firstWaterSplash->xRepeat == 12 && firstWaterSplash->yRepeat == 12 &&
+                firstWaterSplash->extra == std::numeric_limits<std::int16_t>::min() &&
+                std::abs(firstWaterSplash->position.z - waterPipeBombFloor) < 0.01,
+            "surface-water HEAVYHBOMB creates a transient WATERSPLASH2 sprite");
+    for (int tic = 0; tic < 3; ++tic)
+        advancePipeBombTic();
+    const std::size_t repeatedWaterSplashes = static_cast<std::size_t>(std::count_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(waterSplashStart),
+        world.sprites.end(),
+        [waterPipeBombIndex](const BuildSprite &candidate)
+        {
+            return candidate.owner == waterPipeBombIndex && candidate.texture >= 1600 &&
+                candidate.texture <= 1604;
+        }));
+    Require(repeatedWaterSplashes == 1 &&
+                firstWaterSplash->texture == 1601,
+            "HEAVYHBOMB emits one splash on water entry and advances its native splash frames");
+    for (int tic = 0; tic < 12; ++tic)
+        advancePipeBombTic();
+    Require(firstWaterSplash->texture == -1,
+            "the WATERSPLASH2 actor completes its five-frame transient lifecycle");
+    pipeBombWaterSector.lotag = originalPipeBombSectorLotag;
+    weapons.SetHeavyBombWaterSplashTile(-1);
+
     BuildSprite bouncingPipeBomb;
     bouncingPipeBomb.position = { bombPickupPlayer.position.x + 900.0,
                                   bombPickupPlayer.position.y,
