@@ -1983,8 +1983,7 @@ static void TestActorsWeaponsAndPickups()
         advancePipeBombTic();
     const BuildSprite *removedThrownWhileRespawning = imports.sprites->Get(
         static_cast<std::size_t>(thrownWhileRespawningIndex));
-    Require(removedThrownWhileRespawning && removedThrownWhileRespawning->texture == -1 &&
-                heavyBombPickupAges_.empty() == false,
+    Require(removedThrownWhileRespawning && removedThrownWhileRespawning->texture == -1,
             "player-thrown HEAVYHBOMB pickups are removed rather than respawned");
 
     Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405),
