@@ -347,18 +347,35 @@ bool BuildPortalVisibility::Scan(const BuildCamera &camera, const BuildViewport 
                                    nextCeiling, nextFloor))
                     continue;
 
+                const double spanStart = currentCeiling[2];
+                const double spanEnd = currentCeiling[3];
+                const double spanWidth = spanEnd - spanStart;
+                // Evaluate a pixel column across its whole width rather than at
+                // its left edge. A slanted portal edge moves several rows inside
+                // one column, and sampling only the left edge clips away a one
+                // pixel staircase of the sector that is visible through it.
+                const auto openingAt = [&](double screenX, double &openTop, double &openBottom)
+                {
+                    const double amount = std::clamp((screenX - spanStart) / spanWidth, 0.0, 1.0);
+                    openTop = std::max(
+                        BuildPortalLerp(currentCeiling[0], currentCeiling[1], amount),
+                        BuildPortalLerp(nextCeiling[0], nextCeiling[1], amount));
+                    openBottom = std::min(
+                        BuildPortalLerp(currentFloor[0], currentFloor[1], amount),
+                        BuildPortalLerp(nextFloor[0], nextFloor[1], amount));
+                };
+
                 for (std::int32_t x = x0; x <= x1; ++x)
                 {
-                    const double amount = (static_cast<double>(x) - currentCeiling[2]) /
-                        (currentCeiling[3] - currentCeiling[2]);
+                    double leftTop = 0.0, leftBottom = 0.0, rightTop = 0.0, rightBottom = 0.0;
+                    openingAt(static_cast<double>(x), leftTop, leftBottom);
+                    openingAt(static_cast<double>(x) + 1.0, rightTop, rightBottom);
                     // Keep the portal clip conservative so fractional edge pixels
                     // are not discarded as the camera moves.
-                    const std::int32_t top = BuildPortalClampScreenTop(std::max(
-                        BuildPortalLerp(currentCeiling[0], currentCeiling[1], amount),
-                        BuildPortalLerp(nextCeiling[0], nextCeiling[1], amount)), viewport.height);
-                    const std::int32_t bottom = BuildPortalClampScreenBottom(std::min(
-                        BuildPortalLerp(currentFloor[0], currentFloor[1], amount),
-                        BuildPortalLerp(nextFloor[0], nextFloor[1], amount)), viewport.height);
+                    const std::int32_t top = BuildPortalClampScreenTop(
+                        std::min(leftTop, rightTop), viewport.height);
+                    const std::int32_t bottom = BuildPortalClampScreenBottom(
+                        std::max(leftBottom, rightBottom), viewport.height);
                     if (bottom <= top) continue;
                     for (const BuildPortalInterval &parentInterval :
                          parent.columns[static_cast<std::size_t>(x)].intervals)
@@ -386,6 +403,59 @@ bool BuildPortalVisibility::Scan(const BuildCamera &camera, const BuildViewport 
 
     BuildScissorRectangles();
     return true;
+}
+
+namespace
+{
+constexpr std::size_t BuildMaxScissorRectanglesPerSector = 6;
+
+// A slanted portal edge produces one rectangle per few pixel columns, and the
+// renderer submits the whole sector once per rectangle. The depth buffer already
+// resolves anything drawn outside the exact visible area, so a few vertical
+// bands are enough and keep the draw count bounded. Bands never overlap, so
+// translucent surfaces are not blended twice.
+void CoalesceScissorRectangles(std::vector<BuildPortalScissor> &rectangles)
+{
+    if (rectangles.size() <= BuildMaxScissorRectanglesPerSector) return;
+
+    std::int32_t minX = rectangles.front().x;
+    std::int32_t maxX = rectangles.front().x + rectangles.front().width;
+    for (const BuildPortalScissor &rectangle : rectangles)
+    {
+        minX = std::min(minX, rectangle.x);
+        maxX = std::max(maxX, rectangle.x + rectangle.width);
+    }
+
+    const std::int32_t span = maxX - minX;
+    const std::int32_t bandCount = static_cast<std::int32_t>(std::min<std::size_t>(
+        BuildMaxScissorRectanglesPerSector, static_cast<std::size_t>(span)));
+    std::vector<BuildPortalScissor> merged;
+    merged.reserve(static_cast<std::size_t>(bandCount));
+    for (std::int32_t band = 0; band < bandCount; ++band)
+    {
+        const std::int32_t bandLeft = minX + span * band / bandCount;
+        const std::int32_t bandRight = minX + span * (band + 1) / bandCount;
+        std::int32_t top = 0;
+        std::int32_t bottom = 0;
+        bool any = false;
+        for (const BuildPortalScissor &rectangle : rectangles)
+        {
+            if (rectangle.x >= bandRight || rectangle.x + rectangle.width <= bandLeft) continue;
+            if (!any)
+            {
+                top = rectangle.y;
+                bottom = rectangle.y + rectangle.height;
+                any = true;
+            } else
+            {
+                top = std::min(top, rectangle.y);
+                bottom = std::max(bottom, rectangle.y + rectangle.height);
+            }
+        }
+        if (any) merged.push_back({ bandLeft, top, bandRight - bandLeft, bottom - top });
+    }
+    rectangles.swap(merged);
+}
 }
 
 void BuildPortalVisibility::BuildScissorRectangles()
@@ -451,6 +521,8 @@ void BuildPortalVisibility::BuildScissorRectangles()
             }
             active.swap(next);
         }
+
+        CoalesceScissorRectangles(rectangles);
     }
 }
 

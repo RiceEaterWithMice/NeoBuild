@@ -80,7 +80,8 @@ private:
                       double alpha, double x1, double y1, double x2, double y2,
                       double top1, double top2, double bottom1, double bottom2,
                       double referenceTop1, double referenceTop2,
-                      double referenceBottom1, double referenceBottom2);
+                      double referenceBottom1, double referenceBottom2,
+                      double uStart = 0.0, double uEnd = 1.0);
     void DrawSpriteShadows(const BuildWorld &world);
     void DrawSprites(const BuildWorld &world);
     void SetScissor(std::int32_t x, std::int32_t y,
