@@ -227,7 +227,6 @@ void Duke3DWeaponSystem::FixedUpdate(double deltaSeconds)
     fireAnimationRemaining_ = std::max(0.0, fireAnimationRemaining_ - step);
     switchRemaining_ = std::max(0.0, switchRemaining_ - step);
     UpdateProjectiles(step);
-    UpdateHeavyBombPickups(step);
 
     if (state_ == Duke3DWeaponState::Switching)
     {
