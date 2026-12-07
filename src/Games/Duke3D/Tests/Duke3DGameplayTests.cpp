@@ -3803,6 +3803,9 @@ static void TestWorldObjectsAndKeycards()
     Require(engine.Initialize(), "engine initializes for world object test");
     BuildWorld &world = engine.GetWorld();
     BuildTestRoom(world);
+    world.tiles.resize(4);
+    world.tiles[3].width = 64;
+    world.tiles[3].height = 128;
     world.sectors[0].lotag = 20;
     world.sectors[0].hitag = 0;
     BuildGameImports imports = MakeGameImports(engine.GetImports());
@@ -3832,6 +3835,16 @@ static void TestWorldObjectsAndKeycards()
     brokenTileProp.texture = 7;
     const std::int32_t brokenTilePropIndex = imports.sprites->Create(brokenTileProp);
     Require(brokenTilePropIndex >= 0, "breakable with a replacement tile is created");
+
+    BuildSprite projectileBreakable = breakable;
+    projectileBreakable.position = { 800.0, 0.0, -1000.0 };
+    projectileBreakable.flags = 1;
+    projectileBreakable.xRepeat = 64;
+    projectileBreakable.yRepeat = 64;
+    const std::int32_t projectileBreakableIndex =
+        imports.sprites->Create(projectileBreakable);
+    Require(projectileBreakableIndex >= 0,
+            "blocking breakable prop is created in the enemy projectile path");
 
     BuildSprite barrel;
     barrel.position = { 1200.0, 900.0, -1536.0 };
@@ -3888,6 +3901,46 @@ static void TestWorldObjectsAndKeycards()
             "broken-tile prop rule finds its map sprite");
     Require(objects.RegisterExplosiveTile(5, 20, 80, 512.0),
             "explosive tile rule finds map barrels");
+    actors.SetWorldObjectSystem(&objects);
+
+    BuildSprite projectileEnemy;
+    projectileEnemy.position = { 1100.0, 0.0, 8192.0 };
+    projectileEnemy.sector = 0;
+    projectileEnemy.status = 1;
+    projectileEnemy.texture = 10;
+    projectileEnemy.flags = 1;
+    projectileEnemy.xRepeat = 16;
+    projectileEnemy.yRepeat = 32;
+    projectileEnemy.clipDistance = 32;
+    const std::int32_t projectileEnemyIndex = imports.sprites->Create(projectileEnemy);
+    Require(projectileEnemyIndex >= 0, "enemy that fires at the blocking prop is created");
+    Duke3DActorDefinition projectileEnemyDefinition;
+    projectileEnemyDefinition.tile = 10;
+    projectileEnemyDefinition.health = 50;
+    projectileEnemyDefinition.moveSpeed = 0.0;
+    projectileEnemyDefinition.contactDamage = 0;
+    projectileEnemyDefinition.attackRange = 2048.0;
+    projectileEnemyDefinition.collisionRadius = 64.0;
+    projectileEnemyDefinition.detectionRange = 4096.0;
+    projectileEnemyDefinition.attackInterval = 0.25;
+    projectileEnemyDefinition.painDuration = 0.0;
+    projectileEnemyDefinition.attackType = Duke3DActorAttackType::Ranged;
+    projectileEnemyDefinition.projectileSpeed = 50000.0;
+    projectileEnemyDefinition.projectileDamage = 40;
+    Require(actors.RegisterDefinition(projectileEnemyDefinition),
+            "enemy projectile definition is accepted");
+    Require(actors.TrackActorSprite(static_cast<std::size_t>(projectileEnemyIndex)),
+            "enemy projectile source is registered");
+
+    for (int tic = 0; tic < 10; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *projectileProp =
+        imports.sprites->Get(static_cast<std::size_t>(projectileBreakableIndex));
+    Require(projectileProp && (projectileProp->flags & 0x8000u) != 0,
+            "enemy projectile damage destroys and hides a configured breakable prop");
+    Require(player.GetState().GetHealth() == 100,
+            "the breakable prop absorbs the enemy projectile before it reaches the player");
+
     const Duke3DWorldObjectSystem::SaveState intactState = objects.CaptureSaveState();
 
     Duke3DPickupSystem pickups;

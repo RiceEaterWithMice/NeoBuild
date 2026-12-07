@@ -3,6 +3,7 @@
 #include "Duke3DDataFile.h"
 #include "Duke3DSpawnRules.h"
 #include "Duke3DPlayerController.h"
+#include "Duke3DWorldObjectSystem.h"
 
 #include <Core/BuildWorld.h>
 #include <Geometry/BuildGeometry.h>
@@ -61,6 +62,7 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
 
     imports_ = &imports;
     sounds_ = sounds;
+    worldObjects_ = nullptr;
     actors_.clear();
     projectiles_.clear();
     impacts_.clear();
@@ -208,6 +210,7 @@ void Duke3DActorSystem::Shutdown() noexcept
 {
     imports_ = nullptr;
     sounds_ = nullptr;
+    worldObjects_ = nullptr;
     definitions_.clear();
     actors_.clear();
     projectiles_.clear();
@@ -1894,7 +1897,11 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
             impactSector = hit.sector;
             if (hit.type == BuildRayHit::Type::Sprite && hit.sprite >= 0 &&
                 static_cast<std::size_t>(hit.sprite) != projectile.ownerSprite)
-                ApplyDamage(static_cast<std::size_t>(hit.sprite), projectile.damage);
+            {
+                const std::size_t hitSprite = static_cast<std::size_t>(hit.sprite);
+                if (!ApplyDamage(hitSprite, projectile.damage) && worldObjects_)
+                    worldObjects_->ApplyDamage(hitSprite, projectile.damage);
+            }
             impacted = true;
         }
 

@@ -13,6 +13,7 @@
 #include <vector>
 
 class Duke3DPlayerController;
+class Duke3DWorldObjectSystem;
 
 enum class Duke3DActorState : std::uint8_t
 {
@@ -155,6 +156,10 @@ public:
     bool HasProjectileWithinRadius(const BuildVector3 &position,
                                    double radius) const noexcept;
     void FixedUpdate(double deltaSeconds, Duke3DPlayerController &player);
+    void SetWorldObjectSystem(Duke3DWorldObjectSystem *objects) noexcept
+    {
+        worldObjects_ = objects;
+    }
 
     bool IsActor(std::size_t spriteIndex) const noexcept;
     bool IsBadGuy(std::size_t spriteIndex) const noexcept;
@@ -248,6 +253,7 @@ private:
 
     const BuildGameImports *imports_ = nullptr;
     Duke3DSoundBank *sounds_ = nullptr;
+    Duke3DWorldObjectSystem *worldObjects_ = nullptr;
     std::unordered_map<std::int32_t, Duke3DActorDefinition> definitions_;
     std::vector<Actor> actors_;
     std::vector<Projectile> projectiles_;

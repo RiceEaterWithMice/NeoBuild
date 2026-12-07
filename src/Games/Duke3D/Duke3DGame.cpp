@@ -941,6 +941,7 @@ bool Duke3DGame::StartGameplaySystems()
     }
     worldSimulation_.SetMapEventSystem(&mapEvents_);
     player_.SetActorSystem(&actors_);
+    actors_.SetWorldObjectSystem(&worldObjects_);
     actors_.SetDifficulty(difficulty_);
 
     std::string conBindingError;
