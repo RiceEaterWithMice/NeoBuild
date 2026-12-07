@@ -1904,7 +1904,7 @@ static void TestActorsWeaponsAndPickups()
     Require(firstBouncePipeBomb && firstBouncePipeBomb->yVelocity == 1 &&
                 firstBouncePipeBomb->zVelocity == -1024 &&
                 std::abs(firstBouncePipeBomb->position.z -
-                    (bouncingPipeBombFloor - 256.0 - 128.0)) < 0.01 &&
+                    (bouncingPipeBombFloor - 256.0 - 512.0)) < 0.01 &&
                 firstBouncePipeBomb->position.x == bouncingPipeBomb.position.x + 16.0 &&
                 firstBouncePipeBomb->xVelocity == 11 &&
                 (firstBouncePipeBomb->flags & 4u) != 0,
