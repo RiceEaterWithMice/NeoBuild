@@ -1000,6 +1000,161 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
         [](const Projectile &impact) { return impact.spriteIndex < 0; }), impacts_.end());
 }
 
+void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
+{
+    if (!imports_ || !imports_->world || !imports_->sprites || !imports_->geometry ||
+        !actors_ || heavyBombPickupTile_ < 0)
+        return;
+
+    constexpr std::uint32_t BombClipMask = 0x00010001u;
+    constexpr double FloorClearance = 1.0 * 256.0;
+    constexpr double MovementClearance = 4.0 * 256.0;
+    constexpr double ZRangeDistance = 127.0;
+    constexpr std::int32_t MaximumFallSpeed = 6144;
+    constexpr std::int32_t WaterFallSpeed = 3144;
+
+    const BuildWorld &world = *imports_->world;
+    const std::size_t spriteCount = world.sprites.size();
+    for (std::size_t spriteIndex = 0; spriteIndex < spriteCount; ++spriteIndex)
+    {
+        BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+        if (!sprite || sprite->status != 2 ||
+            sprite->texture != heavyBombPickupTile_ ||
+            sprite->xRepeat == 0 || sprite->yRepeat == 0 ||
+            (sprite->flags & HiddenSpriteFlag) != 0 ||
+            sprite->sector < 0 ||
+            static_cast<std::size_t>(sprite->sector) >= world.sectors.size())
+            continue;
+
+        if (sprite->owner < 0)
+        {
+            // Atomic's map spawn setup makes the sprite its own owner.
+            sprite->owner = static_cast<std::int16_t>(spriteIndex);
+            sprite->shade = -17;
+            sprite->xRepeat = 9;
+            sprite->yRepeat = 9;
+            sprite->yVelocity = 4;
+            sprite->flags = static_cast<std::uint16_t>(sprite->flags | 257u);
+        }
+
+        const BuildSector &sector =
+            world.sectors[static_cast<std::size_t>(sprite->sector)];
+        const BuildVector3 rangePosition{
+            sprite->position.x, sprite->position.y,
+            sprite->position.z - FloorClearance
+        };
+        const BuildVerticalRange range = imports_->geometry->GetZRange(
+            rangePosition, sprite->sector, ZRangeDistance, BombClipMask);
+        if (!std::isfinite(range.floorZ) || !std::isfinite(range.ceilingZ) ||
+            range.floorZ < range.ceilingZ)
+            continue;
+
+        const double floorLimit = range.floorZ - FloorClearance;
+        std::int32_t gravity = actors_->GetGravityConstant();
+        if (sector.lotag == 2) gravity /= 6;
+
+        if (sprite->position.z < floorLimit)
+        {
+            if (sector.lotag == 2 && sprite->zVelocity > 3122)
+                sprite->zVelocity = static_cast<std::int16_t>(WaterFallSpeed);
+
+            if (sprite->zVelocity < MaximumFallSpeed)
+                sprite->zVelocity = static_cast<std::int16_t>(std::min(
+                    MaximumFallSpeed,
+                    static_cast<std::int32_t>(sprite->zVelocity) + gravity));
+            else
+                sprite->zVelocity = static_cast<std::int16_t>(MaximumFallSpeed);
+        }
+
+        // The native actor allows three floor bounces. HEAVYHBOMB starts with
+        // yvel 4, so ordinary map and tossed bombs settle without extra bounces.
+        if (sector.lotag != 1 && sprite->position.z >= floorLimit &&
+            sprite->yVelocity < 3)
+        {
+            if (sprite->yVelocity > 0 ||
+                std::abs(range.floorZ - static_cast<double>(sector.floorZ)) < 0.01)
+            {
+                if (sounds_)
+                {
+                    const Duke3DSoundBank::NumberedSound *bounceSound =
+                        sounds_->FindAliasDefinition("PIPEBOMB_BOUNCE");
+                    if (bounceSound && bounceSound->number >= 0)
+                        sounds_->PlayNumberedAt(bounceSound->number, sprite->position,
+                            sprite->sector, {}, false, static_cast<std::int32_t>(spriteIndex));
+                }
+            }
+
+            sprite->zVelocity = static_cast<std::int16_t>(
+                -((4 - sprite->yVelocity) << 8));
+            if (sector.lotag == 2) sprite->zVelocity >>= 2;
+            ++sprite->yVelocity;
+        }
+
+        if (sprite->position.z < range.ceilingZ)
+        {
+            sprite->position.z = range.ceilingZ + 3.0 * 256.0;
+            sprite->zVelocity = 0;
+        }
+
+        BuildMoveResult moved;
+        moved.position = sprite->position;
+        moved.sector = sprite->sector;
+        const std::int32_t angle = sprite->angle & 2047;
+        const std::int64_t moveX =
+            static_cast<std::int64_t>(sprite->xVelocity) *
+            world.sineTable[static_cast<std::size_t>((angle + 512) & 2047)] / 16384;
+        const std::int64_t moveY =
+            static_cast<std::int64_t>(sprite->xVelocity) *
+            world.sineTable[static_cast<std::size_t>(angle)] / 16384;
+        if (moveX != 0 || moveY != 0)
+        {
+            moved = imports_->geometry->ClipMove(
+                sprite->position, sprite->sector,
+                { static_cast<double>(moveX), static_cast<double>(moveY) },
+                static_cast<double>(sprite->clipDistance) * 4.0,
+                MovementClearance, MovementClearance, BombClipMask);
+            sprite->position = moved.position;
+            if (moved.sector >= 0 &&
+                static_cast<std::size_t>(moved.sector) < world.sectors.size())
+                sprite->sector = static_cast<std::int16_t>(moved.sector);
+        }
+
+        // movesprite applies one eighth of zvel per actor tic.
+        const double nextZ = sprite->position.z +
+            static_cast<double>(static_cast<std::int32_t>(sprite->zVelocity) >> 3);
+        if (nextZ > floorLimit && sprite->zVelocity >= 0)
+        {
+            sprite->position.z = floorLimit;
+            sprite->zVelocity = 0;
+        } else
+            sprite->position.z = nextZ;
+
+        if (sprite->xVelocity > 0)
+        {
+            const std::int32_t friction = 5 + (sector.lotag == 2 ? 10 : 0);
+            sprite->xVelocity = static_cast<std::int16_t>(std::max(
+                0, static_cast<std::int32_t>(sprite->xVelocity) - friction));
+            if ((sprite->xVelocity & 8) != 0)
+                sprite->flags = static_cast<std::uint16_t>(sprite->flags ^ 4u);
+        }
+
+        if (moved.hitWall >= 0 &&
+            static_cast<std::size_t>(moved.hitWall) < world.walls.size())
+        {
+            const BuildWall &wall = world.walls[static_cast<std::size_t>(moved.hitWall)];
+            if (wall.point2 < world.walls.size())
+            {
+                const BuildWall &nextWall = world.walls[wall.point2];
+                const std::int32_t wallAngle = imports_->geometry->GetAngle(
+                    nextWall.x - wall.x, nextWall.y - wall.y);
+                sprite->angle = static_cast<std::int16_t>(
+                    ((wallAngle << 1) - sprite->angle) & 2047);
+                sprite->xVelocity >>= 1;
+            }
+        }
+    }
+}
+
 void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
 {
     if (!imports_ || !imports_->world || !imports_->sprites || !imports_->geometry ||
@@ -1028,6 +1183,9 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
 
     while (heavyBombPickupTicAccumulator_ + 1.0e-9 >= ActorTicSeconds)
     {
+        // Move native bomb actors before testing their pickup conditions.
+        UpdateHeavyBombActorTic();
+
         // A collected map bomb stays hidden until its item-respawn timer ends.
         for (std::size_t spriteIndex = 0;
              spriteIndex < imports_->world->sprites.size(); ++spriteIndex)
@@ -1048,7 +1206,8 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
 
             sprite->flags = 257u;
             heavyBombRespawnTics_.erase(respawn);
-            heavyBombPickupAges_[spriteIndex] = 0;
+            // A bomb keeps the age it had when Atomic hid it for respawn.
+            heavyBombPickupAges_[spriteIndex] = PickupDelayTics;
 
             if (sounds_)
             {
