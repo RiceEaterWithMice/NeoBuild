@@ -93,7 +93,8 @@ public:
     // Skill used to decide which map actors exist. Set before Initialize.
     void SetSpawnSkill(std::uint8_t skill) noexcept { spawnSkill_ = skill; }
     std::size_t BuildActorsFromMap();
-    bool TrackActorSprite(std::size_t spriteIndex);
+    bool TrackActorSprite(std::size_t spriteIndex,
+                          bool preserveSpriteProperties = false);
     void SetMonstersOff(bool enabled) noexcept { monstersOff_ = enabled; }
     void SetGravityConstant(std::int32_t gravity) noexcept
     {
