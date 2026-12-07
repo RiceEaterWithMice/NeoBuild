@@ -2291,6 +2291,7 @@ static void TestPlutoRuntime()
                         "gamevar TEST_SOUND_MODE 0 0\n"
                         "gamevar TEST_QUOTE_MODE 0 0\n"
                         "gamevar TEST_WEAPON_MODE 0 0\n"
+                        "gamevar TEST_TOSSWEAPON_MODE 0 0\n"
                         "gamevar TEST_SCUBA_MODE 0 0\n"
                         "gamevar TEST_FIRSTAID_MODE 0 0\n"
                         "gamearray TEST_ARRAY 4 2\n"
@@ -2417,6 +2418,11 @@ static void TestPlutoRuntime()
                         "state TEST_ADD_WEAPON\n"
                         "    ifvare TEST_WEAPON_MODE 1\n"
                         "        addweapon 2 15\n"
+                        "ends\n"
+                        "state TEST_TOSSWEAPON\n"
+                        "    ifvare TEST_TOSSWEAPON_MODE 1\n"
+                        "        tossweapon\n"
+                        "    set TEST_TOSSWEAPON_MODE 0\n"
                         "ends\n"
                         "state TEST_SCUBA\n"
                         "    ifvare TEST_SCUBA_MODE 1\n"
@@ -2716,6 +2722,9 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 145 50\n"
                         "    state TEST_FIRSTAID\n"
+                        "enda\n"
+                        "actor 146 50\n"
+                        "    state TEST_TOSSWEAPON\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -2730,6 +2739,7 @@ static void TestPlutoRuntime()
                         "define MONEY 330\ndefine MAIL 331\ndefine PAPER 332\n"
                         "define GLASSPIECES 340\n"
                         "define RPGSPRITE 350\ndefine CHAINGUNSPRITE 351\n"
+                        "define EXPLOSION2 360\n"
                         "define DEVISTATORAMMO 352\ndefine RPGAMMO 353\n"
                         "define JETPACK 354\ndefine SHIELD 355\ndefine FIRSTAID 356\n"
                         "define STEROIDS 357\ndefine FREEZESPRITE 358\n"
@@ -3338,6 +3348,51 @@ static void TestPlutoRuntime()
                 player.GetState().GetAmmo(Duke3DAmmo::Shells) == shotgunAmmoBeforeScript + 15,
             "CON addweapon unlocks, gives ammo and selects the requested weapon");
     Require(setWeaponMode(0), "CON addweapon test mode is disabled");
+    player.GetMutableState().SelectWeapon(Duke3DWeapon::RPG);
+
+    const BuildSprite *tossPlayerSprite = imports.sprites->Get(
+        static_cast<std::size_t>(player.GetPlayerSpriteIndex()));
+    Require(tossPlayerSprite != nullptr, "tossweapon test has a local player sprite");
+    BuildSprite tossWeaponActor;
+    tossWeaponActor.position = { tossPlayerSprite->position.x + 128.0,
+                                 tossPlayerSprite->position.y,
+                                 tossPlayerSprite->position.z };
+    tossWeaponActor.sector = tossPlayerSprite->sector;
+    tossWeaponActor.status = 1;
+    tossWeaponActor.texture = 146;
+    tossWeaponActor.extra = 50;
+    tossWeaponActor.xRepeat = 16;
+    tossWeaponActor.yRepeat = 32;
+    tossWeaponActor.yVelocity = 0;
+    const std::int32_t tossWeaponActorIndex = imports.sprites->Create(tossWeaponActor);
+    Require(tossWeaponActorIndex >= 0 &&
+                actors.TrackActorSprite(static_cast<std::size_t>(tossWeaponActorIndex)),
+            "tossweapon test actor is registered for player zero through yvel");
+
+    const std::size_t tossWeaponSpriteStart = world.sprites.size();
+    std::map<std::string, std::int32_t> tossWeaponMode = runtime.GetVariables();
+    tossWeaponMode["TEST_TOSSWEAPON_MODE"] = 1;
+    Require(runtime.RestoreVariables(tossWeaponMode),
+            "CON tossweapon test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+
+    const auto spawnedTossWeapon = std::find_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(tossWeaponSpriteStart),
+        world.sprites.end(),
+        [playerSpriteIndex = player.GetPlayerSpriteIndex()](const BuildSprite &candidate)
+        {
+            return candidate.owner == playerSpriteIndex &&
+                (candidate.texture == 350 || candidate.texture == 360);
+        });
+    Require(spawnedTossWeapon != world.sprites.end(),
+            "Atomic tossweapon drops the selected RPG or its explosion alternative");
+    Require(spawnedTossWeapon->sector == tossPlayerSprite->sector &&
+                spawnedTossWeapon->position.x == tossPlayerSprite->position.x &&
+                spawnedTossWeapon->position.y == tossPlayerSprite->position.y &&
+                (spawnedTossWeapon->texture == 360 ||
+                    std::abs(spawnedTossWeapon->position.z -
+                        (tossPlayerSprite->position.z - 32.0 * 256.0)) < 0.01),
+            "tossweapon effects use the player sprite and the original pickup height");
     player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol);
 
     const auto setScubaMode = [&runtime](std::int32_t mode)
