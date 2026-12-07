@@ -1762,6 +1762,7 @@ static void TestActorsWeaponsAndPickups()
                                  bombPickupPlayer.position.z };
     droppedPipeBomb.sector = bombPickupPlayer.sector;
     droppedPipeBomb.status = 2;
+    droppedPipeBomb.clipDistance = 0;
     droppedPipeBomb.texture = 362;
     droppedPipeBomb.shade = -17;
     droppedPipeBomb.xRepeat = 9;
@@ -1796,6 +1797,7 @@ static void TestActorsWeaponsAndPickups()
                                 bombPickupPlayer.position.z };
     movingPipeBomb.sector = bombPickupPlayer.sector;
     movingPipeBomb.status = 2;
+    movingPipeBomb.clipDistance = 0;
     movingPipeBomb.texture = 362;
     movingPipeBomb.shade = -17;
     movingPipeBomb.xRepeat = 9;
@@ -1827,6 +1829,7 @@ static void TestActorsWeaponsAndPickups()
                                   bombPickupPlayer.position.z };
     distantPipeBomb.sector = bombPickupPlayer.sector;
     distantPipeBomb.status = 2;
+    distantPipeBomb.clipDistance = 0;
     distantPipeBomb.texture = 362;
     distantPipeBomb.shade = -17;
     distantPipeBomb.xRepeat = 9;
@@ -1851,6 +1854,7 @@ static void TestActorsWeaponsAndPickups()
                                      bombPickupPlayer.position.z };
     longWaitingPipeBomb.sector = bombPickupPlayer.sector;
     longWaitingPipeBomb.status = 2;
+    longWaitingPipeBomb.clipDistance = 0;
     longWaitingPipeBomb.texture = 362;
     longWaitingPipeBomb.shade = -17;
     longWaitingPipeBomb.xRepeat = 9;
@@ -1884,6 +1888,7 @@ static void TestActorsWeaponsAndPickups()
                                   bombPickupPlayer.position.z };
     mapOwnedPipeBomb.sector = bombPickupPlayer.sector;
     mapOwnedPipeBomb.status = 2;
+    mapOwnedPipeBomb.clipDistance = 0;
     mapOwnedPipeBomb.texture = 362;
     mapOwnedPipeBomb.shade = -17;
     mapOwnedPipeBomb.xRepeat = 9;
@@ -1929,6 +1934,7 @@ static void TestActorsWeaponsAndPickups()
                                      bombPickupPlayer.position.z };
     otherPlayerPipeBomb.sector = bombPickupPlayer.sector;
     otherPlayerPipeBomb.status = 2;
+    otherPlayerPipeBomb.clipDistance = 0;
     otherPlayerPipeBomb.texture = 362;
     otherPlayerPipeBomb.shade = -17;
     otherPlayerPipeBomb.xRepeat = 9;
@@ -1964,6 +1970,7 @@ static void TestActorsWeaponsAndPickups()
                                   bombPickupPlayer.position.z };
     fullAmmoPipeBomb.sector = bombPickupPlayer.sector;
     fullAmmoPipeBomb.status = 2;
+    fullAmmoPipeBomb.clipDistance = 0;
     fullAmmoPipeBomb.texture = 362;
     fullAmmoPipeBomb.shade = -17;
     fullAmmoPipeBomb.xRepeat = 9;
@@ -3610,6 +3617,7 @@ static void TestPlutoRuntime()
                                   heavyBombPlayer.position.z };
     droppedHeavyBomb.sector = heavyBombPlayer.sector;
     droppedHeavyBomb.status = 2;
+    droppedHeavyBomb.clipDistance = 0;
     droppedHeavyBomb.texture = static_cast<std::int16_t>(
         runtime.GetDefineValue("HEAVYHBOMB"));
     droppedHeavyBomb.shade = -17;
@@ -3993,6 +4001,7 @@ static void TestPlutoRuntime()
     };
     pipeBombPickup.sector = world.camera.sector;
     pipeBombPickup.status = 2;
+    pipeBombPickup.clipDistance = 0;
     pipeBombPickup.texture = static_cast<std::int16_t>(
         runtime.GetDefineValue("HEAVYHBOMB"));
     pipeBombPickup.shade = -17;
@@ -4070,7 +4079,8 @@ static void TestPlutoRuntime()
                 spawnedPipeBombDrop->position.z == tossPlayerSprite.position.z &&
                 spawnedPipeBombDrop->xRepeat == 9 && spawnedPipeBombDrop->yRepeat == 9 &&
                 spawnedPipeBombDrop->yVelocity == 4 && spawnedPipeBombDrop->shade == -17 &&
-                spawnedPipeBombDrop->flags == 257u,
+                spawnedPipeBombDrop->flags == 257u &&
+                spawnedPipeBombDrop->clipDistance == 0,
             "tossweapon uses Atomic's native HEAVYHBOMB spawn position, size and actor fields");
     player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol);
 
