@@ -3555,8 +3555,9 @@ static void TestPlutoRuntime()
                 pipeBombAmmoBeforePickup + 1 &&
                 collectedHeavyBomb && collectedHeavyBomb->texture == -1,
             "a dropped HEAVYHBOMB grants one pipe bomb on the ninth actor update");
-    Require(sounds.HasActiveSpriteNumberedSound(dukeGetSound->number),
-            "collecting a dropped HEAVYHBOMB plays the player-owned Atomic DUKE_GET sound");
+    Require(sounds.HasActiveSpriteNumberedSound(dukeGetSound->number) &&
+                sounds.HasActiveVoiceForOwner(heavyBombPlayerIndex),
+            "collecting a dropped HEAVYHBOMB plays DUKE_GET from the player sprite");
     Require(player.GetState().GetMaximumHealth() == 150 &&
                 player.GetState().GetStartingArmor() == 50,
             "gamestartup applies MAXPLAYERHEALTH and STARTARMORHEALTH");
