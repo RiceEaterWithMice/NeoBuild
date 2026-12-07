@@ -276,7 +276,8 @@ std::size_t Duke3DActorSystem::BuildActorsFromMap()
     return actors_.size();
 }
 
-bool Duke3DActorSystem::TrackActorSprite(std::size_t spriteIndex)
+bool Duke3DActorSystem::TrackActorSprite(std::size_t spriteIndex,
+                                            bool preserveSpriteProperties)
 {
     if (!imports_ || !imports_->sprites) return false;
     BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
@@ -295,10 +296,13 @@ bool Duke3DActorSystem::TrackActorSprite(std::size_t spriteIndex)
         return false;
     }
 
-    sprite->flags = static_cast<std::uint16_t>(sprite->flags | 1u);
-    if (sprite->xRepeat == 0) sprite->xRepeat = 16;
-    if (sprite->yRepeat == 0) sprite->yRepeat = 32;
-    if (sprite->clipDistance == 0) sprite->clipDistance = 32;
+    if (!preserveSpriteProperties)
+    {
+        sprite->flags = static_cast<std::uint16_t>(sprite->flags | 1u);
+        if (sprite->xRepeat == 0) sprite->xRepeat = 16;
+        if (sprite->yRepeat == 0) sprite->yRepeat = 32;
+        if (sprite->clipDistance == 0) sprite->clipDistance = 32;
+    }
 
     Actor actor;
     actor.spriteIndex = spriteIndex;
