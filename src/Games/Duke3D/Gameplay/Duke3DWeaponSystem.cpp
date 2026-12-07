@@ -1986,8 +1986,18 @@ void Duke3DWeaponSystem::ApplyHeavyBombBlast(
                 };
                 if (imports_->geometry->CanSee(
                         playerEye, playerSprite->sector, blastEye, bomb.sector))
-                    player_->Damage(damageAtDistance(distance),
-                                    Duke3DDamageType::Explosion);
+                {
+                    const std::int32_t damage = damageAtDistance(distance);
+                    const std::int32_t knockbackAngle = imports_->geometry->GetAngle(
+                        static_cast<std::int32_t>(
+                            playerSprite->position.x - bomb.position.x),
+                        static_cast<std::int32_t>(
+                            playerSprite->position.y - bomb.position.y));
+                    // ifhitbyweapon adds the radius damage to player momentum
+                    // even when that hit reduces health to zero.
+                    player_->ApplyRadiusKnockback(knockbackAngle, damage);
+                    player_->Damage(damage, Duke3DDamageType::Explosion);
+                }
             }
         }
     }
