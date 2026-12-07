@@ -1742,7 +1742,7 @@ static void TestActorsWeaponsAndPickups()
             "the landed tossed RPG uses the regular pickup path and grants Atomic rocket ammo");
 
     weapons.SetHeavyBombPickupTile(362);
-    Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405),
+    Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405, -1),
             "Atomic APLAYER and item-respawn settings are configured for pipe bombs");
     const auto advancePipeBombTic = [&weapons, &actors, &player]()
     {
@@ -1919,7 +1919,12 @@ static void TestActorsWeaponsAndPickups()
                 collectedMapPipeBomb->owner == mapOwnedPipeBombIndex,
             "a map-owned HEAVYHBOMB grants ammo, flashes green and keeps the current weapon");
 
-    Require(weapons.SetHeavyBombRespawnOptions(true, 768, 1405),
+    Duke3DActorDefinition transporterStarDefinition;
+    transporterStarDefinition.tile = 1630;
+    transporterStarDefinition.scriptControlled = true;
+    Require(actors.RegisterDefinition(transporterStarDefinition),
+            "the CON transporter-star actor definition is registered for respawn tests");
+    Require(weapons.SetHeavyBombRespawnOptions(true, 768, 1405, 1630),
             "Atomic item respawn is enabled for map-owned pipe bombs");
     BuildSprite respawningMapPipeBomb;
     respawningMapPipeBomb.position = { bombPickupPlayer.position.x + 96.0,
@@ -1952,12 +1957,28 @@ static void TestActorsWeaponsAndPickups()
     Require(hiddenRespawningPipeBomb && hiddenRespawningPipeBomb->texture == 362 &&
                 hiddenRespawningPipeBomb->flags == 0x8000u,
             "a map-owned HEAVYHBOMB remains hidden until its 768-tic respawn timer expires");
+    const std::size_t respawnStarStart = world.sprites.size();
     advancePipeBombTic();
     BuildSprite *reappearedMapPipeBomb = imports.sprites->Get(
         static_cast<std::size_t>(respawningMapPipeBombIndex));
     Require(reappearedMapPipeBomb && reappearedMapPipeBomb->texture == 362 &&
                 reappearedMapPipeBomb->flags == 257u,
             "a map-owned HEAVYHBOMB returns with Atomic's visible and hittable cstat");
+    const auto transporterStar = std::find_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(respawnStarStart),
+        world.sprites.end(),
+        [respawningMapPipeBombIndex](const BuildSprite &candidate)
+        {
+            return candidate.texture == 1630 && candidate.status == 5 &&
+                candidate.owner == respawningMapPipeBombIndex;
+        });
+    Require(transporterStar != world.sprites.end() &&
+                transporterStar->flags == 130u && transporterStar->shade == -127 &&
+                transporterStar->xRepeat == 48 && transporterStar->yRepeat == 64 &&
+                transporterStar->xVelocity == 128 &&
+                actors.IsActor(static_cast<std::size_t>(
+                    std::distance(world.sprites.begin(), transporterStar))),
+            "map bomb respawn creates a registered Atomic transporter-star actor");
     reappearedMapPipeBomb->position.x += 900.0;
 
     BuildSprite thrownWhileRespawning;
@@ -3713,7 +3734,8 @@ static void TestPlutoRuntime()
     heavyBombWeapons.SetHeavyBombPickupTile(runtime.GetDefineValue("HEAVYHBOMB"));
     Require(heavyBombWeapons.SetHeavyBombRespawnOptions(false,
                 runtime.GetDefineValue("RESPAWNITEMTIME"),
-                runtime.GetDefineValue("APLAYER")),
+                runtime.GetDefineValue("APLAYER"),
+                runtime.GetDefineValue("TRANSPORTERSTAR")),
             "runtime HEAVYHBOMB ownership uses the original APLAYER tile");
     const auto advanceRuntimePipeBombTic = [&heavyBombWeapons, &actors, &player]()
     {
