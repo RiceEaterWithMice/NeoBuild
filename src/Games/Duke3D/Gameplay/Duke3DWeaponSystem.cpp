@@ -1534,6 +1534,32 @@ void Duke3DWeaponSystem::DetonateOwnedHeavyBombs() noexcept
     }
 }
 
+bool Duke3DWeaponSystem::CreateHeavyBombRespawnMarker(
+    std::size_t spriteIndex, const BuildSprite &bomb)
+{
+    if (!imports_ || !imports_->sprites || !imports_->geometry ||
+        respawnMarkerRedTile_ < 0 || bomb.sector < 0 ||
+        static_cast<std::size_t>(bomb.sector) >= imports_->world->sectors.size())
+        return false;
+
+    BuildSprite marker;
+    marker.position = bomb.position;
+    marker.position.z = imports_->geometry->GetFloorZ(
+        bomb.sector, bomb.position.x, bomb.position.y);
+    marker.sector = bomb.sector;
+    marker.status = 1;
+    marker.texture = static_cast<std::int16_t>(respawnMarkerRedTile_);
+    marker.flags = 0;
+    marker.shade = 0;
+    marker.clipDistance = 0;
+    marker.xRepeat = 24;
+    marker.yRepeat = 24;
+    marker.owner = static_cast<std::int16_t>(spriteIndex);
+    marker.lotag = 0;
+    marker.hitag = 0;
+    return imports_->sprites->Create(marker) >= 0;
+}
+
 void Duke3DWeaponSystem::ApplyHeavyBombBlast(
     std::size_t spriteIndex, const BuildSprite &bomb)
 {
@@ -1694,9 +1720,13 @@ void Duke3DWeaponSystem::UpdateHeavyBombDetonations()
             if (sprite->owner == static_cast<std::int32_t>(spriteIndex) &&
                 respawnItems_)
             {
+                const BuildSprite bombSnapshot = *sprite;
                 sprite->flags = HiddenSpriteFlag;
                 heavyBombRespawnTics_[spriteIndex] = heavyBombRespawnItemTime_;
                 heavyBombPickupAges_.erase(spriteIndex);
+                if (!CreateHeavyBombRespawnMarker(spriteIndex, bombSnapshot))
+                    throw std::runtime_error(
+                        "Duke3D could not create the detonated HEAVYHBOMB respawn marker");
             } else
             {
                 sprite->texture = -1;
@@ -1953,24 +1983,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
                     const BuildSprite bombSnapshot = *sprite;
                     sprite->flags = HiddenSpriteFlag;
                     heavyBombRespawnTics_[spriteIndex] = heavyBombRespawnItemTime_;
-
-                    BuildSprite marker;
-                    marker.position = bombSnapshot.position;
-                    marker.position.z = imports_->geometry->GetFloorZ(
-                        bombSnapshot.sector, bombSnapshot.position.x,
-                        bombSnapshot.position.y);
-                    marker.sector = bombSnapshot.sector;
-                    marker.status = 1;
-                    marker.texture = static_cast<std::int16_t>(respawnMarkerRedTile_);
-                    marker.flags = 0;
-                    marker.shade = 0;
-                    marker.clipDistance = 0;
-                    marker.xRepeat = 24;
-                    marker.yRepeat = 24;
-                    marker.owner = static_cast<std::int16_t>(spriteIndex);
-                    marker.lotag = 0;
-                    marker.hitag = 0;
-                    if (imports_->sprites->Create(marker) < 0)
+                    if (!CreateHeavyBombRespawnMarker(spriteIndex, bombSnapshot))
                         throw std::runtime_error(
                             "Duke3D could not create the HEAVYHBOMB respawn marker");
                 } else
