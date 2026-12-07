@@ -136,13 +136,20 @@ public:
     void StopVoice(BuildVoiceHandle handle) noexcept
     {
         if (!audio_ || handle <= 0) return;
+        const auto active = std::find_if(activeVoices_.begin(), activeVoices_.end(),
+            [handle](const ActiveVoice &voice) { return voice.handle == handle; });
+        const bool releasesSpriteSlot = active != activeVoices_.end() &&
+            active->spriteOwned && active->number >= 0;
+        const std::int32_t number = active == activeVoices_.end()
+            ? -1 : active->number;
+
         audio_->Stop(handle);
         activeVoices_.erase(std::remove_if(activeVoices_.begin(), activeVoices_.end(),
             [handle](const ActiveVoice &voice) { return voice.handle == handle; }),
             activeVoices_.end());
         ambienceVoices_.erase(std::remove(ambienceVoices_.begin(),
             ambienceVoices_.end(), handle), ambienceVoices_.end());
-        RefreshFirstSpriteOwners();
+        if (releasesSpriteSlot) CompleteSpriteSound(number);
     }
 
     bool StopNumbered(std::int32_t number) noexcept
@@ -158,20 +165,30 @@ public:
         return true;
     }
 
-    // CON stops the latest sprite-positioned instance, not direct mixer voices.
+    // CON stops the voice stored in the final SoundOwner slot.
     bool StopLatestSpriteNumbered(std::int32_t number) noexcept
     {
         if (!audio_ || number < 0) return false;
         PruneVoices();
-        const auto latest = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
-            [number](const ActiveVoice &voice)
-            {
-                return voice.number == number && voice.spriteOwned;
-            });
-        if (latest == activeVoices_.rend()) return false;
+        const auto found = spriteSoundOwners_.find(number);
+        if (found == spriteSoundOwners_.end() || found->second.count == 0)
+            return false;
 
-        const BuildVoiceHandle handle = latest->handle;
-        StopVoice(handle);
+        const BuildVoiceHandle handle =
+            found->second.slots[found->second.count - 1].handle;
+        const auto active = std::find_if(activeVoices_.begin(), activeVoices_.end(),
+            [handle, number](const ActiveVoice &voice)
+            {
+                return voice.handle == handle && voice.number == number &&
+                    voice.spriteOwned;
+            });
+        if (active != activeVoices_.end())
+            StopVoice(handle);
+        else
+        {
+            if (handle > 0) audio_->Stop(handle);
+            CompleteSpriteSound(number);
+        }
         return true;
     }
 
@@ -179,15 +196,29 @@ public:
     {
         if (!audio_ || number < 0 || owner < 0) return false;
         PruneVoices();
-        const auto latest = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
-            [number, owner](const ActiveVoice &voice)
-            {
-                return voice.number == number && voice.owner == owner;
-            });
-        if (latest == activeVoices_.rend()) return false;
+        const auto found = spriteSoundOwners_.find(number);
+        if (found == spriteSoundOwners_.end() || found->second.count == 0)
+            return false;
 
-        const BuildVoiceHandle handle = latest->handle;
-        StopVoice(handle);
+        const auto slotEnd = found->second.slots.begin() + found->second.count;
+        const auto slot = std::find_if(found->second.slots.begin(), slotEnd,
+            [owner](const SpriteSoundOwnerSlot &entry)
+            {
+                return entry.owner == owner;
+            });
+        if (slot == slotEnd) return false;
+
+        const BuildVoiceHandle handle = slot->handle;
+        const auto active = std::find_if(activeVoices_.begin(), activeVoices_.end(),
+            [handle, number](const ActiveVoice &voice)
+            {
+                return voice.handle == handle && voice.number == number &&
+                    voice.spriteOwned;
+            });
+        if (active != activeVoices_.end())
+            StopVoice(handle);
+        else if (handle > 0)
+            audio_->Stop(handle);
         return true;
     }
 
@@ -205,10 +236,23 @@ public:
         };
 
         std::vector<SourceVoice> sources;
-        for (const ActiveVoice &voice : activeVoices_)
+        for (const auto &entry : spriteSoundOwners_)
         {
-            if (voice.positional && voice.owner >= 0)
-                sources.push_back({ voice.handle, voice.owner, voice.attenuationRadius });
+            const SpriteSoundOwnerList &ownerList = entry.second;
+            for (std::size_t slotIndex = 0; slotIndex < ownerList.count; ++slotIndex)
+            {
+                const SpriteSoundOwnerSlot &slot = ownerList.slots[slotIndex];
+                if (slot.owner < 0 || slot.handle <= 0) continue;
+
+                const auto active = std::find_if(activeVoices_.begin(), activeVoices_.end(),
+                    [&slot](const ActiveVoice &voice)
+                    {
+                        return voice.handle == slot.handle && voice.positional;
+                    });
+                const double attenuationRadius = active == activeVoices_.end()
+                    ? 0.0 : active->attenuationRadius;
+                sources.push_back({ slot.handle, slot.owner, attenuationRadius });
+            }
         }
 
         std::uint32_t updated = 0;
@@ -373,16 +417,19 @@ public:
             });
     }
 
-    // Atomic ifnosounds checks SoundOwner[number][0], not every owner slot.
+    // Atomic ifnosounds checks slot zero for each numbered sound.
     bool HasFirstSpriteOwnerForActor(std::int32_t owner)
     {
         if (!audio_ || owner < 0) return false;
         PruneVoices();
-        return std::any_of(firstSpriteOwners_.begin(), firstSpriteOwners_.end(),
-            [owner](const auto &entry)
-            {
-                return entry.first > 0 && entry.second == owner;
-            });
+        for (const auto &entry : spriteSoundOwners_)
+        {
+            const SpriteSoundOwnerList &ownerList = entry.second;
+            if (entry.first > 0 && ownerList.count > 0 &&
+                ownerList.slots[0].owner == owner)
+                return true;
+        }
+        return false;
     }
 
     bool HasActiveNumberedSound(std::int32_t number)
@@ -396,16 +443,12 @@ public:
             });
     }
 
-    // Sound[num].num in Atomic counts sprite-positioned voices only.
+    // Sound[num].num in Atomic is the number of occupied owner slots.
     bool HasActiveSpriteNumberedSound(std::int32_t number)
     {
         if (!audio_ || number < 0) return false;
         PruneVoices();
-        return std::any_of(activeVoices_.begin(), activeVoices_.end(),
-            [number](const ActiveVoice &voice)
-            {
-                return voice.number == number && voice.spriteOwned;
-            });
+        return GetSpriteSoundCount(number) > 0;
     }
 
     BuildVoiceHandle Play(const std::string &name, BuildVoiceParams params = {})
@@ -583,7 +626,7 @@ public:
         }
         activeVoices_.clear();
         ambienceVoices_.clear();
-        firstSpriteOwners_.clear();
+        spriteSoundOwners_.clear();
     }
 
     void PauseMusic() noexcept
@@ -1089,37 +1132,56 @@ private:
         std::int32_t baseVolume = DirectSoundVolume;
     };
 
+    struct SpriteSoundOwnerSlot
+    {
+        std::int32_t owner = -1;
+        BuildVoiceHandle handle = 0;
+    };
+
+    struct SpriteSoundOwnerList
+    {
+        std::array<SpriteSoundOwnerSlot,
+            static_cast<std::size_t>(MaximumSoundInstances)> slots{};
+        std::size_t count = 0;
+    };
+
+    std::size_t GetSpriteSoundCount(std::int32_t number) const noexcept
+    {
+        const auto found = spriteSoundOwners_.find(number);
+        return found == spriteSoundOwners_.end() ? 0 : found->second.count;
+    }
+
+    void CompleteSpriteSound(std::int32_t number) noexcept
+    {
+        const auto found = spriteSoundOwners_.find(number);
+        if (found == spriteSoundOwners_.end() || found->second.count == 0)
+            return;
+
+        --found->second.count;
+        found->second.slots[found->second.count] = {};
+        if (found->second.count == 0)
+            spriteSoundOwners_.erase(found);
+    }
+
     void PruneVoices()
     {
-        activeVoices_.erase(std::remove_if(activeVoices_.begin(), activeVoices_.end(),
-            [this](const ActiveVoice &voice)
+        for (auto voice = activeVoices_.begin(); voice != activeVoices_.end();)
+        {
+            if (!audio_ || !audio_->IsActive(voice->handle))
             {
-                return !audio_ || !audio_->IsActive(voice.handle);
-            }), activeVoices_.end());
+                const bool releasesSpriteSlot = voice->spriteOwned && voice->number >= 0;
+                const std::int32_t number = voice->number;
+                voice = activeVoices_.erase(voice);
+                if (releasesSpriteSlot) CompleteSpriteSound(number);
+            } else
+                ++voice;
+        }
+
         ambienceVoices_.erase(std::remove_if(ambienceVoices_.begin(), ambienceVoices_.end(),
             [this](BuildVoiceHandle handle)
             {
                 return !audio_ || !audio_->IsActive(handle);
             }), ambienceVoices_.end());
-        RefreshFirstSpriteOwners();
-    }
-
-    void RefreshFirstSpriteOwners() noexcept
-    {
-        for (auto owner = firstSpriteOwners_.begin();
-             owner != firstSpriteOwners_.end();)
-        {
-            const bool hasRemainingVoice = std::any_of(
-                activeVoices_.begin(), activeVoices_.end(),
-                [number = owner->first](const ActiveVoice &voice)
-                {
-                    return voice.spriteOwned && voice.number == number;
-                });
-            if (hasRemainingVoice)
-                ++owner;
-            else
-                owner = firstSpriteOwners_.erase(owner);
-        }
     }
 
     std::int32_t PickPitch(const NumberedSound &definition)
@@ -1215,14 +1277,16 @@ private:
                 if (voice.playerVoiceChannel) return 0;
         }
 
-        std::size_t matchingSpriteVoices = 0;
+        std::size_t matchingSpriteVoices = GetSpriteSoundCount(number);
         const auto matching = [number, &alias](const ActiveVoice &voice)
         {
             return number >= 0 ? voice.number == number :
                 (!alias.empty() && voice.alias == alias);
         };
-        for (const ActiveVoice &voice : activeVoices_) {
-            if (voice.spriteOwned && matching(voice)) ++matchingSpriteVoices;
+        if (number < 0)
+        {
+            for (const ActiveVoice &voice : activeVoices_)
+                if (voice.spriteOwned && matching(voice)) ++matchingSpriteVoices;
         }
 
         // Every xyzsound call checks the existing owner count before playback.
@@ -1236,9 +1300,9 @@ private:
             std::int32_t firstOwner = -1;
             if (number >= 0)
             {
-                const auto first = firstSpriteOwners_.find(number);
-                if (first != firstSpriteOwners_.end())
-                    firstOwner = first->second;
+                const auto found = spriteSoundOwners_.find(number);
+                if (found != spriteSoundOwners_.end() && found->second.count > 0)
+                    firstOwner = found->second.slots[0].owner;
             } else
             {
                 const auto first = std::find_if(activeVoices_.begin(), activeVoices_.end(),
@@ -1253,17 +1317,22 @@ private:
             if (firstOwner >= 0 &&
                 (firstOwner == owner || matchingSpriteVoices > 1))
             {
-                const auto latest = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
-                    [&matching](const ActiveVoice &voice)
-                    {
-                        return voice.spriteOwned && matching(voice);
-                    });
-                if (latest != activeVoices_.rend())
+                if (number >= 0)
                 {
-                    audio_->Stop(latest->handle);
-                    activeVoices_.erase(std::next(latest).base());
-                    --matchingSpriteVoices;
-                    RefreshFirstSpriteOwners();
+                    StopLatestSpriteNumbered(number);
+                    matchingSpriteVoices = GetSpriteSoundCount(number);
+                } else
+                {
+                    const auto latest = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
+                        [&matching](const ActiveVoice &voice)
+                        {
+                            return voice.spriteOwned && matching(voice);
+                        });
+                    if (latest != activeVoices_.rend())
+                    {
+                        StopVoice(latest->handle);
+                        --matchingSpriteVoices;
+                    }
                 }
             }
         }
@@ -1321,7 +1390,14 @@ private:
         active.baseVolume = baseVolume;
         activeVoices_.push_back(std::move(active));
         if (spriteOwned && number >= 0)
-            firstSpriteOwners_.try_emplace(number, owner);
+        {
+            SpriteSoundOwnerList &ownerList = spriteSoundOwners_[number];
+            if (ownerList.count < ownerList.slots.size())
+            {
+                ownerList.slots[ownerList.count] = { owner, handle };
+                ++ownerList.count;
+            }
+        }
         if (ambience) ambienceVoices_.push_back(handle);
         return handle;
     }
@@ -1336,7 +1412,7 @@ private:
     std::unordered_set<std::string> explicitAliasMetadata_;
     std::vector<ActiveVoice> activeVoices_;
     std::vector<BuildVoiceHandle> ambienceVoices_;
-    std::unordered_map<std::int32_t, std::int32_t> firstSpriteOwners_;
+    std::unordered_map<std::int32_t, SpriteSoundOwnerList> spriteSoundOwners_;
     bool soundEnabled_ = true;
     bool musicEnabled_ = true;
     bool voicesEnabled_ = true;
