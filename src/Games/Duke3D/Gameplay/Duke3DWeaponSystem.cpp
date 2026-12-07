@@ -288,6 +288,7 @@ void Duke3DWeaponSystem::SetHeavyBombPickupTile(std::int32_t tile) noexcept
     if (heavyBombPickupTile_ == configuredTile) return;
     heavyBombPickupTile_ = configuredTile;
     heavyBombPickupAges_.clear();
+    heavyBombRespawnTics_.clear();
     heavyBombPickupTicAccumulator_ = 0.0;
 }
 
@@ -1073,6 +1074,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
             transporterStar.angle = sprite->angle;
             transporterStar.owner = static_cast<std::int16_t>(spriteIndex);
             transporterStar.xVelocity = 128;
+            transporterStar.extra = INT16_MIN;
             const std::int32_t starIndex = imports_->sprites->Create(transporterStar);
             if (starIndex < 0 ||
                 !actors_->TrackActorSprite(static_cast<std::size_t>(starIndex), true))
