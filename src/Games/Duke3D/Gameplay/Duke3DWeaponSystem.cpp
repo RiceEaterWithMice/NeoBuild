@@ -515,6 +515,8 @@ std::int32_t Duke3DWeaponSystem::GetHudTile() const noexcept
     if (holstered_ || !player_ || visuals_.size() != WeaponCount) return -1;
     const std::size_t index = static_cast<std::size_t>(player_->GetState().GetCurrentWeapon());
     if (index >= visuals_.size()) return -1;
+    if (heavyBombRemoteMode_ && player_->GetState().GetCurrentWeapon() == Duke3DWeapon::PipeBomb)
+        return handRemoteTile_;
     const WeaponVisual &visual = visuals_[index];
     return state_ == Duke3DWeaponState::Firing && visual.fireTile >= 0
         ? visual.fireTile : visual.idleTile;
@@ -834,6 +836,32 @@ bool Duke3DWeaponSystem::FireCurrentWeapon()
         visuals_[visualIndex].idleTile < 0)
         return false;
 
+    if (weapon == Duke3DWeapon::PipeBomb)
+    {
+        if (heavyBombRemoteMode_)
+        {
+            DetonateOwnedHeavyBombs();
+            heavyBombRemoteMode_ = false;
+            fireCooldown_ = profile.fireInterval;
+            fireAnimationDuration_ = std::min(
+                0.22, std::max(0.08, profile.fireInterval * 0.45));
+            fireAnimationRemaining_ = fireAnimationDuration_;
+            state_ = Duke3DWeaponState::Firing;
+            return true;
+        }
+
+        const bool thrown = ThrowHeavyBomb();
+        if (thrown)
+        {
+            fireCooldown_ = profile.fireInterval;
+            fireAnimationDuration_ = std::min(
+                0.22, std::max(0.08, profile.fireInterval * 0.45));
+            fireAnimationRemaining_ = fireAnimationDuration_;
+            state_ = Duke3DWeaponState::Firing;
+        }
+        return thrown;
+    }
+
     Duke3DPlayerState &state = player_->GetMutableState();
     if (profile.ammoCost > 0 && !state.SpendAmmo(profile.ammo, profile.ammoCost))
     {
@@ -863,6 +891,82 @@ bool Duke3DWeaponSystem::FireCurrentWeapon()
     {
         FireHitscan(profile);
     }
+    return true;
+}
+
+bool Duke3DWeaponSystem::ThrowHeavyBomb()
+{
+    if (!imports_ || !imports_->world || !imports_->sprites || !imports_->geometry ||
+        !player_ || heavyBombPickupTile_ < 0 || heavyBombStrength_ <= 0 ||
+        !player_->GetState().OwnsWeapon(Duke3DWeapon::PipeBomb) ||
+        player_->GetState().GetAmmo(Duke3DAmmo::PipeBombs) <= 0)
+        return false;
+
+    const std::int32_t playerSpriteIndex = player_->GetPlayerSpriteIndex();
+    if (playerSpriteIndex < 0) return false;
+    const BuildSprite *playerSprite = imports_->sprites->Get(
+        static_cast<std::size_t>(playerSpriteIndex));
+    if (!playerSprite || playerSprite->sector < 0 ||
+        static_cast<std::size_t>(playerSprite->sector) >= imports_->world->sectors.size())
+        return false;
+
+    const BuildCamera &camera = imports_->world->camera;
+    const double angle = static_cast<double>(camera.angle & 2047) *
+        (6.28318530717958647692 / 2048.0);
+    const bool groundedCrouch = player_->IsGrounded() && player_->IsCrouching();
+
+    BuildSprite bomb;
+    bomb.position = {
+        playerSprite->position.x + std::cos(angle) * 256.0,
+        playerSprite->position.y + std::sin(angle) * 256.0,
+        playerSprite->position.z
+    };
+    bomb.sector = playerSprite->sector;
+    bomb.status = 2;
+    bomb.texture = static_cast<std::int16_t>(heavyBombPickupTile_);
+    bomb.shade = -16;
+    bomb.clipDistance = 0;
+    bomb.xRepeat = 9;
+    bomb.yRepeat = 9;
+    bomb.angle = static_cast<std::int16_t>(camera.angle & 2047);
+    bomb.owner = static_cast<std::int16_t>(playerSpriteIndex);
+    bomb.xVelocity = static_cast<std::int16_t>(groundedCrouch ? 15 : 140);
+    bomb.yVelocity = 0;
+    bomb.zVelocity = static_cast<std::int16_t>(std::clamp(
+        groundedCrouch ? (camera.horizon - 100) * 20
+            : -512 - (camera.horizon - 100) * 20,
+        static_cast<int>(INT16_MIN), static_cast<int>(INT16_MAX)));
+    bomb.flags = 257u;
+    bomb.extra = static_cast<std::int16_t>(std::clamp(
+        heavyBombStrength_, 0, static_cast<std::int32_t>(INT16_MAX)));
+    if (groundedCrouch)
+    {
+        bomb.yVelocity = 3;
+        bomb.position.z += 8.0 * 256.0;
+    }
+
+    const BuildVector3 direction{ std::cos(angle), std::sin(angle), 0.0 };
+    const BuildRayHit nearHit = imports_->geometry->HitScan(
+        playerSprite->position, playerSprite->sector, direction, 512.0, true,
+        ProjectileClipMask);
+    if (nearHit.hit)
+    {
+        bomb.angle = static_cast<std::int16_t>((bomb.angle + 1024) & 2047);
+        bomb.zVelocity = static_cast<std::int16_t>(bomb.zVelocity / 3);
+        bomb.xVelocity = static_cast<std::int16_t>(bomb.xVelocity / 3);
+    }
+
+    const std::int32_t spriteIndex = imports_->sprites->Create(bomb);
+    if (spriteIndex < 0)
+        throw std::runtime_error("Duke3D could not create the native HEAVYHBOMB actor");
+    if (!player_->GetMutableState().SpendAmmo(Duke3DAmmo::PipeBombs, 1))
+    {
+        imports_->sprites->Destroy(static_cast<std::size_t>(spriteIndex));
+        return false;
+    }
+
+    heavyBombPickupAges_[static_cast<std::size_t>(spriteIndex)] = 0;
+    heavyBombRemoteMode_ = true;
     return true;
 }
 
