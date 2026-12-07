@@ -3819,6 +3819,11 @@ static void TestPlutoRuntime()
                 heavyBombPlayerReference->sector >= 0,
             "dropped pipe-bomb pickup has a valid local player sprite");
     const BuildSprite heavyBombPlayer = *heavyBombPlayerReference;
+    const auto placeRuntimePipeBombOnFloor = [&imports](BuildSprite &sprite)
+    {
+        sprite.position.z = imports.geometry->GetFloorZ(
+            sprite.sector, sprite.position.x, sprite.position.y) - 256.0;
+    };
     BuildSprite droppedHeavyBomb;
     droppedHeavyBomb.position = { heavyBombPlayer.position.x + 96.0,
                                   heavyBombPlayer.position.y,
@@ -3834,6 +3839,7 @@ static void TestPlutoRuntime()
     droppedHeavyBomb.yVelocity = 4;
     droppedHeavyBomb.flags = 257u;
     droppedHeavyBomb.owner = static_cast<std::int16_t>(heavyBombPlayerIndex);
+    placeRuntimePipeBombOnFloor(droppedHeavyBomb);
     const std::int32_t droppedHeavyBombIndex = imports.sprites->Create(droppedHeavyBomb);
     Require(droppedHeavyBombIndex >= 0,
             "a player-owned HEAVYHBOMB sprite is created for pickup testing");
@@ -4219,6 +4225,7 @@ static void TestPlutoRuntime()
     pipeBombPickup.yVelocity = 4;
     pipeBombPickup.flags = 257u;
     pipeBombPickup.owner = -1;
+    placeRuntimePipeBombOnFloor(pipeBombPickup);
     const std::int32_t pipeBombPickupIndex = imports.sprites->Create(pipeBombPickup);
     Require(pipeBombPickupIndex >= 0 && pipeBombPickup.texture == 362,
             "native status-two HEAVYHBOMB is available for its dedicated actor regression");
