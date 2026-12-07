@@ -167,6 +167,7 @@ private:
     bool CreateHeavyBombRespawnMarker(std::size_t spriteIndex,
                                       const BuildSprite &bomb);
     void ApplyHeavyBombBlast(std::size_t spriteIndex, const BuildSprite &bomb);
+    void SpawnHeavyBombBlastEffects(std::size_t spriteIndex, const BuildSprite &bomb);
     void UpdateHeavyBombWaterSplashActors(std::size_t spriteCount);
     void Explode(const Projectile &projectile);
     std::int32_t AcquireProjectileSprite(std::int32_t tile,
