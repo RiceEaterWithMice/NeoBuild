@@ -37,6 +37,7 @@ public:
     void InvalidateTextures() noexcept;
 
 private:
+    struct SectorSurfaceCache;
     struct MirrorTexture
     {
         unsigned int handle = 0;
@@ -70,6 +71,7 @@ private:
     bool ConfigureMirrorClipPlane(const BuildWorld &world, std::int32_t wallIndex,
                                   const BuildCamera &sourceCamera);
     void DrawMirrorSurfaces(const std::vector<MirrorDraw> &mirrors);
+    const SectorSurfaceCache &GetSectorSurface(const BuildWorld &world, std::size_t sectorIndex);
     void DrawVoxelSprite(const BuildWorld &world, const BuildSprite &sprite);
     void DrawParallaxSky(const BuildWorld &world);
     void DrawSectorSurface(std::size_t sectorIndex, bool ceiling);
@@ -99,4 +101,5 @@ private:
     bool reflectedView_ = false;
     bool editorRendering_ = false;
     bool frameActive_ = false;
+    std::unordered_map<std::size_t, std::shared_ptr<SectorSurfaceCache>> sectorSurfaceCache_;
 };

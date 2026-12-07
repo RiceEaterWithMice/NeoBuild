@@ -354,6 +354,40 @@ static std::vector<std::vector<BuildGLPoint2>> BuildGLCollectSectorContours(
     return contours;
 }
 
+// Outline and triangulation of a sector surface. They depend only on the wall
+// positions, so they are rebuilt when the signature changes instead of on every
+// draw of every portal scissor rectangle.
+struct BuildOpenGLRenderer::SectorSurfaceCache
+{
+    std::uint64_t signature = 0;
+    bool valid = false;
+    std::vector<std::vector<BuildGLPoint2>> contours;
+    std::vector<std::array<std::size_t, 3>> earTriangles;
+    bool earClipUsable = false;
+};
+
+static std::uint64_t BuildGLSectorSignature(const BuildWorld &world, const BuildSector &sector) noexcept
+{
+    std::uint64_t hash = 1469598103934665603ull;
+    const auto mix = [&hash](std::uint64_t value)
+    {
+        hash ^= value;
+        hash *= 1099511628211ull;
+    };
+    mix(sector.firstWall);
+    mix(sector.wallCount);
+    const std::uint64_t end = static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount;
+    if (end > world.walls.size()) return hash;
+    for (std::uint64_t index = sector.firstWall; index < end; ++index)
+    {
+        const BuildWall &wall = world.walls[static_cast<std::size_t>(index)];
+        mix(static_cast<std::uint64_t>(static_cast<std::uint32_t>(wall.x)));
+        mix(static_cast<std::uint64_t>(static_cast<std::uint32_t>(wall.y)));
+        mix(static_cast<std::uint64_t>(wall.point2));
+    }
+    return hash;
+}
+
 static float BuildGLShade(std::int8_t shade) noexcept
 {
     return std::clamp(1.0f - static_cast<float>(shade) / 64.0f, 0.18f, 1.25f);
@@ -849,6 +883,28 @@ void BuildOpenGLRenderer::DrawParallaxSky(const BuildWorld &world)
     gl_->PopState();
 }
 
+const BuildOpenGLRenderer::SectorSurfaceCache &BuildOpenGLRenderer::GetSectorSurface(
+    const BuildWorld &world, std::size_t sectorIndex)
+{
+    const BuildSector &sector = world.sectors[sectorIndex];
+    std::shared_ptr<SectorSurfaceCache> &entry = sectorSurfaceCache_[sectorIndex];
+    if (!entry) entry = std::make_shared<SectorSurfaceCache>();
+    const std::uint64_t signature = BuildGLSectorSignature(world, sector);
+    if (entry->valid && entry->signature == signature) return *entry;
+
+    entry->signature = signature;
+    entry->valid = true;
+    entry->contours = BuildGLCollectSectorContours(world, sector);
+    entry->earTriangles.clear();
+    entry->earClipUsable = false;
+    if (entry->contours.size() == 1)
+    {
+        entry->earTriangles = BuildGLTriangulate(entry->contours.front());
+        entry->earClipUsable = BuildGLTrianglesCoverPolygon(entry->contours.front(), entry->earTriangles);
+    }
+    return *entry;
+}
+
 void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceiling)
 {
     if (!imports_ || !imports_->world || !imports_->geometry) return;
@@ -862,8 +918,8 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
     const std::uint16_t surfaceFlags = ceiling ? sector.ceilingFlags : sector.floorFlags;
     if ((surfaceFlags & 1u) != 0) return;
 
-    const std::vector<std::vector<BuildGLPoint2>> contours =
-        BuildGLCollectSectorContours(world, sector);
+    const SectorSurfaceCache &surface = GetSectorSurface(world, sectorIndex);
+    const std::vector<std::vector<BuildGLPoint2>> &contours = surface.contours;
     if (contours.empty()) return;
 
     const std::int16_t texture = ceiling ? sector.ceilingTexture : sector.floorTexture;
@@ -932,13 +988,8 @@ void BuildOpenGLRenderer::DrawSectorSurface(std::size_t sectorIndex, bool ceilin
         gl_->PopState();
     };
 
-    std::vector<std::array<std::size_t, 3>> earTriangles;
-    bool earClipUsable = false;
-    if (contours.size() == 1)
-    {
-        earTriangles = BuildGLTriangulate(contours.front());
-        earClipUsable = BuildGLTrianglesCoverPolygon(contours.front(), earTriangles);
-    }
+    const std::vector<std::array<std::size_t, 3>> &earTriangles = surface.earTriangles;
+    const bool earClipUsable = surface.earClipUsable;
 
 #if defined(BUILD_ENGINE_HAS_GLU)
     if (!earClipUsable)

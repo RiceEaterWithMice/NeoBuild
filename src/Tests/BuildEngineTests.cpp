@@ -1472,6 +1472,22 @@ static void TestPortalVisibilityAndCollision(BuildEngine &engine)
         assert(rectangle.width > 0);
         assert(rectangle.x + rectangle.width <= static_cast<std::int32_t>(world.viewport.width));
     }
+
+    // A sector seen on one scan must not keep stale intervals on the next scan
+    // once the camera turns away from it.
+    world.camera.position = { 2048.0, 2048.0, 0.0 };
+    world.camera.angle = 0;
+    assert(portalVisibility->Scan(world.camera, world.viewport));
+    assert(portalVisibility->GetSectorState(1)->visible);
+    assert(!portalVisibility->GetScissorRectangles(1).empty());
+    world.camera.angle = 1024;
+    assert(portalVisibility->Scan(world.camera, world.viewport));
+    assert(!portalVisibility->GetSectorState(1)->visible);
+    assert(portalVisibility->GetScissorRectangles(1).empty());
+    world.camera.angle = 0;
+    assert(portalVisibility->Scan(world.camera, world.viewport));
+    assert(portalVisibility->GetSectorState(1)->visible);
+    assert(!portalVisibility->GetScissorRectangles(1).empty());
 }
 
 static void TestTimerScheduler(BuildEngine &engine)

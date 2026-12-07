@@ -266,10 +266,17 @@ bool BuildPortalVisibility::Scan(const BuildCamera &camera, const BuildViewport 
     scissorRectangles_.resize(world.sectors.size());
     for (BuildPortalSectorState &state : sectorStates_)
     {
+        // Only a sector that was visible on the last scan holds intervals, so
+        // the per-column reset is skipped for the rest of the map.
+        if (state.columns.size() != viewport.width)
+        {
+            state.columns.assign(viewport.width, BuildPortalColumn{});
+        } else if (state.visible)
+        {
+            for (BuildPortalColumn &column : state.columns)
+                column.intervals.clear();
+        }
         state.visible = false;
-        state.columns.resize(viewport.width);
-        for (BuildPortalColumn &column : state.columns)
-            column.intervals.clear();
     }
     for (auto &rectangles : scissorRectangles_)
         rectangles.clear();
@@ -479,6 +486,7 @@ void BuildPortalVisibility::BuildScissorRectangles()
         rectangles.clear();
         active.clear();
         next.clear();
+        if (!sectorStates_[sector].visible) continue;
 
         for (std::int32_t x = 0; x <= static_cast<std::int32_t>(scannedWidth_); ++x)
         {
