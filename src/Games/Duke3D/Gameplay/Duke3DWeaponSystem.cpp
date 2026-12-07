@@ -994,6 +994,18 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
                 sprite->sector, camera.position, camera.sector))
             continue;
 
+        const Duke3DSoundBank::NumberedSound *pickupSound = nullptr;
+        const BuildSprite *pickupPlayer = nullptr;
+        if (sounds_)
+        {
+            pickupSound = sounds_->FindAliasDefinition("DUKE_GET");
+            pickupPlayer = imports_->sprites->Get(
+                static_cast<std::size_t>(playerSpriteIndex));
+            if (!pickupSound || pickupSound->number < 0 || !pickupPlayer)
+                throw std::runtime_error(
+                    "Duke3D is missing the required DUKE_GET pickup sound definition");
+        }
+
         const std::int32_t ammoBefore = state.GetAmmo(Duke3DAmmo::PipeBombs);
         state.AddAmmo(Duke3DAmmo::PipeBombs, 1);
         if (state.GetAmmo(Duke3DAmmo::PipeBombs) == ammoBefore)
@@ -1001,17 +1013,9 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
 
         if (sounds_)
         {
-            const Duke3DSoundBank::NumberedSound *pickupSound =
-                sounds_->FindAliasDefinition("DUKE_GET");
-            const BuildSprite *playerSprite = imports_->sprites->Get(
-                static_cast<std::size_t>(playerSpriteIndex));
-            if (!pickupSound || pickupSound->number < 0 || !playerSprite)
-                throw std::runtime_error(
-                    "Duke3D is missing the required DUKE_GET pickup sound definition");
-
             // Atomic plays DUKE_GET from the player's sprite when a dropped bomb is collected.
-            sounds_->PlayNumberedAt(pickupSound->number, playerSprite->position,
-                playerSprite->sector, {}, false, playerSpriteIndex);
+            sounds_->PlayNumberedAt(pickupSound->number, pickupPlayer->position,
+                pickupPlayer->sector, {}, false, playerSpriteIndex);
         }
 
         state.UnlockWeapon(Duke3DWeapon::PipeBomb);
