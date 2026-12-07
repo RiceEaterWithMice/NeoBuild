@@ -1856,6 +1856,11 @@ void Duke3DWeaponSystem::ApplyHeavyBombBlast(
         }
     }
 
+}
+
+void Duke3DWeaponSystem::SpawnHeavyBombBlastEffects(
+    std::size_t spriteIndex, const BuildSprite &bomb)
+{
     if (sounds_)
     {
         const Duke3DSoundBank::NumberedSound *explosionSound =
@@ -1880,7 +1885,13 @@ void Duke3DWeaponSystem::UpdateHeavyBombDetonations()
         !actors_ || explosionTile_ < 0 || explosionBottomTile_ < 0)
         return;
 
+    struct PendingBlast
+    {
+        std::size_t spriteIndex = 0;
+        BuildSprite bomb;
+    };
     std::vector<BuildSprite> pendingExplosions;
+    std::vector<PendingBlast> pendingBlasts;
     for (auto it = heavyBombDetonationTics_.begin();
          it != heavyBombDetonationTics_.end(); )
     {
@@ -1899,6 +1910,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombDetonations()
             sprite->yRepeat = 0;
             const BuildSprite bomb = *sprite;
             ApplyHeavyBombBlast(spriteIndex, bomb);
+            pendingBlasts.push_back({ spriteIndex, bomb });
 
             BuildSprite explosion;
             explosion.position = bomb.position;
@@ -1958,6 +1970,11 @@ void Duke3DWeaponSystem::UpdateHeavyBombDetonations()
             throw std::runtime_error(
                 "Duke3D could not start the CON explosion actor for a pipe bomb");
     }
+
+    // Atomic creates both explosion sprites before playing the sound and
+    // creating its eight RANDOMSCRAP fragments.
+    for (const PendingBlast &blast : pendingBlasts)
+        SpawnHeavyBombBlastEffects(blast.spriteIndex, blast.bomb);
 }
 
 void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
