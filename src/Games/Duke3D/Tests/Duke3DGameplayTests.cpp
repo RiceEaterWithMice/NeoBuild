@@ -4100,6 +4100,19 @@ static void TestExplosiveBlastThroughPortals()
     const std::int32_t remoteBarrelIndex = imports.sprites->Create(remoteBarrel);
     Require(remoteBarrelIndex >= 0, "chain barrel is created across the open portal");
 
+    BuildSprite remoteBreakable = source;
+    remoteBreakable.position = { 4600.0, -1200.0, -1536.0 };
+    remoteBreakable.sector = 1;
+    remoteBreakable.texture = 9;
+    const std::int32_t remoteBreakableIndex = imports.sprites->Create(remoteBreakable);
+    Require(remoteBreakableIndex >= 0, "breakable prop is placed across the open portal");
+
+    BuildSprite blockedBreakable = remoteBreakable;
+    blockedBreakable.position = { 4600.0, -2200.0, -1536.0 };
+    blockedBreakable.texture = 10;
+    const std::int32_t blockedBreakableIndex = imports.sprites->Create(blockedBreakable);
+    Require(blockedBreakableIndex >= 0, "breakable prop is placed behind the masked portal");
+
     Duke3DPlayerController player;
     Require(player.Initialize(imports), "player initializes in the adjacent sector");
     Duke3DWorldInteraction interactions;
@@ -4117,6 +4130,10 @@ static void TestExplosiveBlastThroughPortals()
             "source barrel rule is registered");
     Require(objects.RegisterExplosiveTile(6, 10, 100, 2000.0),
             "remote barrel rule is registered");
+    Require(objects.RegisterBreakableTile(9, 10),
+            "remote breakable rule is registered");
+    Require(objects.RegisterBreakableTile(10, 10),
+            "blocked breakable rule is registered");
     Require(imports.geometry->CanSee(source.position, 0, world.camera.position, 1),
             "the two sectors are visible through their open portal");
 
@@ -4126,9 +4143,14 @@ static void TestExplosiveBlastThroughPortals()
         imports.sprites->Get(static_cast<std::size_t>(sourceIndex));
     const BuildSprite *remoteSprite =
         imports.sprites->Get(static_cast<std::size_t>(remoteBarrelIndex));
+    const BuildSprite *remoteBreakableSprite =
+        imports.sprites->Get(static_cast<std::size_t>(remoteBreakableIndex));
     Require(sourceSprite && (sourceSprite->flags & 0x8000u) != 0 &&
                 remoteSprite && (remoteSprite->flags & 0x8000u) != 0,
             "an explosion chain crosses an open portal into the adjacent sector");
+    Require(remoteBreakableSprite &&
+                (remoteBreakableSprite->flags & 0x8000u) != 0,
+            "barrel blast damage destroys a breakable prop across an open portal");
     Require(player.GetState().GetHealth() < 100,
             "an explosion damages the player across an open portal");
 
@@ -4156,8 +4178,13 @@ static void TestExplosiveBlastThroughPortals()
             "weapon damage detonates the source barrel behind a masked portal");
     const BuildSprite *blockedChainSprite =
         imports.sprites->Get(static_cast<std::size_t>(blockedChainIndex));
+    const BuildSprite *blockedBreakableSprite =
+        imports.sprites->Get(static_cast<std::size_t>(blockedBreakableIndex));
     Require(blockedChainSprite && (blockedChainSprite->flags & 0x8000u) == 0,
             "a masked portal stops the explosive chain reaction");
+    Require(blockedBreakableSprite &&
+                (blockedBreakableSprite->flags & 0x8000u) == 0,
+            "a masked portal also stops barrel blast damage to breakable props");
     Require(player.GetState().GetHealth() == 100,
             "a masked portal stops blast damage from reaching the player");
 

@@ -302,6 +302,28 @@ void Duke3DWorldObjectSystem::DetonateExplosive(std::size_t explosiveIndex) noex
 
         if (actors_) actors_->ApplyRadiusDamage(origin, sector, radius, damage);
 
+        // Blast damage also reaches configured breakable props through open portals.
+        for (const Breakable &breakable : breakables_)
+        {
+            if (breakable.destroyed) continue;
+            BuildSprite *targetSprite = imports_->sprites->Get(breakable.spriteIndex);
+            if (!targetSprite || targetSprite->sector < 0 ||
+                (targetSprite->flags & HiddenSpriteFlag) != 0)
+                continue;
+
+            const BuildVector3 targetPosition = targetSprite->position;
+            const double dx = targetPosition.x - origin.x;
+            const double dy = targetPosition.y - origin.y;
+            const double dz = (targetPosition.z - origin.z) * 0.25;
+            if (dx * dx + dy * dy + dz * dz > radius * radius)
+                continue;
+            if (!imports_->geometry->CanSee(
+                    origin, sector, targetPosition, targetSprite->sector))
+                continue;
+
+            ApplyDamage(breakable.spriteIndex, damage);
+        }
+
         if (player_ && imports_->world)
         {
             const BuildCamera &camera = imports_->world->camera;
