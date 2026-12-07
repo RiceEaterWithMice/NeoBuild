@@ -957,7 +957,12 @@ bool Duke3DGame::StartGameplaySystems()
         return false;
     }
     weapons_.SetHeavyBombPickupTile(pluto_.GetDefineValue("HEAVYHBOMB"));
-    weapons_.SetHeavyBombWaterSplashTile(pluto_.GetDefineValue("WATERSPLASH2"));
+    if (!weapons_.SetHeavyBombWaterSplashTile(pluto_.GetDefineValue("WATERSPLASH2")))
+    {
+        std::cerr << "Duke3D: required WATERSPLASH2 definition is invalid\n";
+        ShutdownGameplaySystems();
+        return false;
+    }
     weapons_.InitializeHeavyBombMapActors();
     if (!weapons_.SetHeavyBombRespawnOptions(settings_.respawnItems,
             pluto_.GetDefineValue("RESPAWNITEMTIME"),
