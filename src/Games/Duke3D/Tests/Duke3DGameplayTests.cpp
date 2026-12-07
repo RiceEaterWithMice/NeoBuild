@@ -1965,7 +1965,7 @@ static void TestActorsWeaponsAndPickups()
     Duke3DPickupSystem conOwnedPickups;
     Require(conOwnedPickups.Initialize(imports),
             "CON-owned pickup system initializes");
-    conOwnedPickups.SetConWeaponPickupHandling(true);
+    conOwnedPickups.SetConWeaponPickupTiles({ 21 });
     BuildSprite conWeaponPickup;
     conWeaponPickup.position = { bombPickupPlayer.position.x + 64.0,
                                  bombPickupPlayer.position.y,
@@ -1985,6 +1985,34 @@ static void TestActorsWeaponsAndPickups()
     Require(conOwnedCollections == 0 && conWeaponPickupSprite &&
                 conWeaponPickupSprite->texture == 21,
             "CON-owned weapon sprites are not consumed by the generic pickup system");
+
+    Require(conOwnedPickups.RegisterWeaponPickup(650, Duke3DWeapon::RPG, 5),
+            "a custom weapon pickup can be registered beside the original CON tiles");
+    BuildSprite customWeaponPickup;
+    customWeaponPickup.position = { bombPickupPlayer.position.x + 64.0,
+                                    bombPickupPlayer.position.y,
+                                    bombPickupPlayer.position.z };
+    customWeaponPickup.sector = bombPickupPlayer.sector;
+    customWeaponPickup.status = 1;
+    customWeaponPickup.texture = 650;
+    customWeaponPickup.xRepeat = 32;
+    customWeaponPickup.yRepeat = 32;
+    const std::int32_t customWeaponPickupIndex =
+        imports.sprites->Create(customWeaponPickup);
+    Require(customWeaponPickupIndex >= 0,
+            "custom weapon pickup sprite is created");
+    const std::int32_t customWeaponRocketsBefore =
+        player.GetState().GetAmmo(Duke3DAmmo::Rockets);
+    std::size_t customWeaponCollections = 0;
+    for (int tic = 0; tic < 6; ++tic)
+        customWeaponCollections += conOwnedPickups.FixedUpdate(player, 1.0 / 26.0);
+    const BuildSprite *customWeaponPickupSprite = imports.sprites->Get(
+        static_cast<std::size_t>(customWeaponPickupIndex));
+    Require(customWeaponCollections == 1 && customWeaponPickupSprite &&
+                customWeaponPickupSprite->texture == -1 &&
+                player.GetState().GetAmmo(Duke3DAmmo::Rockets) ==
+                    customWeaponRocketsBefore + 5,
+            "custom weapon pickups still use the generic pickup system");
     conOwnedPickups.Shutdown();
 
     const std::int32_t deadPlayerPickup = createDefaultPickup(1, 0, 64.0);
