@@ -316,13 +316,11 @@ bool Duke3DPickupSystem::IsPickupSprite(const BuildSprite *sprite) const noexcep
         (sprite->flags & HiddenSpriteFlag) != 0)
         return false;
 
-    const auto definition = definitions_.find(sprite->texture);
-    if (definition == definitions_.end())
+    // Original weapon actors always own their pickup checks and CON commands.
+    if (conWeaponPickupTiles_.find(sprite->texture) != conWeaponPickupTiles_.end())
         return false;
 
-    // Only original CON-defined weapon actors bypass the generic pickup path.
-    return definition->second.kind != Duke3DPickupKind::Weapon ||
-        conWeaponPickupTiles_.find(sprite->texture) == conWeaponPickupTiles_.end();
+    return definitions_.find(sprite->texture) != definitions_.end();
 }
 
 std::size_t Duke3DPickupSystem::FixedUpdate(Duke3DPlayerController &player,
