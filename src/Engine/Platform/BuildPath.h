@@ -11,8 +11,8 @@ inline std::filesystem::path BuildPathFromUtf8(std::string_view utf8Path)
 
     std::u8string pathText;
     pathText.reserve(utf8Path.size());
-    for (const unsigned char value : utf8Path)
-        pathText.push_back(static_cast<char8_t>(value));
+    for (const char value : utf8Path)
+        pathText.push_back(static_cast<char8_t>(static_cast<unsigned char>(value)));
     return std::filesystem::path(pathText);
 }
 
