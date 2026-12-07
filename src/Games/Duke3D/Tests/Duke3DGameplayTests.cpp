@@ -1898,8 +1898,11 @@ static void TestActorsWeaponsAndPickups()
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
                 pipeBombAmmoBeforeMapPickup + 1 &&
                 player.GetState().GetCurrentWeapon() == Duke3DWeapon::Pistol &&
+                player.GetPaletteFlashRed() == 0 &&
+                player.GetPaletteFlashGreen() == 32 &&
+                player.GetPaletteFlashBlue() == 0 &&
                 collectedMapPipeBomb && collectedMapPipeBomb->texture == -1,
-            "a map-owned HEAVYHBOMB grants ammo without switching an already-owned weapon");
+            "a map-owned HEAVYHBOMB grants ammo, flashes green and keeps the current weapon");
 
     const std::int32_t maximumPipeBombAmmo =
         player.GetState().GetMaximumAmmo(Duke3DAmmo::PipeBombs);
