@@ -1536,14 +1536,17 @@ bool Duke3DWeaponSystem::StartHeavyBombDetonation(
         heavyBombBlastRadius_ <= 0 || heavyBombStrength_ <= 0)
         return false;
 
-    const BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+    BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
     if (!sprite || sprite->status != 2 ||
         sprite->texture != heavyBombPickupTile_ ||
         sprite->xRepeat == 0 || sprite->yRepeat == 0 ||
         (sprite->flags & HiddenSpriteFlag) != 0)
         return false;
 
-    return heavyBombDetonationTics_.emplace(spriteIndex, 0u).second;
+    const bool started = heavyBombDetonationTics_.emplace(spriteIndex, 0u).second;
+    if (started)
+        sprite->xVelocity = 0;
+    return started;
 }
 
 void Duke3DWeaponSystem::DetonateOwnedHeavyBombs() noexcept
