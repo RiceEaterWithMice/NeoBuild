@@ -1552,24 +1552,43 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     }
     if (command == "tossweapon")
     {
-        if (!player_ || !imports_->sprites) return 0;
-        const std::int32_t weapon = static_cast<std::int32_t>(
-            player_->GetState().GetCurrentWeapon());
-        if (weapon < 1 || weapon >= 12) return 0;
-        static const std::array<const char *, 12> WeaponTiles = {
-            "KNEE", "FIRSTGUNSPRITE", "SHOTGUNSPRITE", "CHAINGUNSPRITE",
-            "RPGSPRITE", "HEAVYHBOMB", "SHRINKERSPRITE", "DEVISTATORSPRITE",
-            "TRIPBOMBSPRITE", "FREEZESPRITE", "HEAVYHBOMB", "SHRINKERSPRITE"
-        };
+        // Atomic selects the player through the actor sprite's yvel field.
+        if (!player_ || !imports_->sprites || sprite->yVelocity != 0) return 0;
+
         const std::int32_t playerSpriteIndex = player_->GetPlayerSpriteIndex();
         const BuildSprite *playerSprite = playerSpriteIndex >= 0
             ? imports_->sprites->Get(static_cast<std::size_t>(playerSpriteIndex)) : nullptr;
         if (!playerSprite || playerSprite->sector < 0) return 0;
 
+        // The original weapon table has a Hand Remote slot which this player
+        // model does not expose. Expander maps to Atomic's final GROW_WEAPON slot.
+        std::int32_t weaponSlot = 0;
+        switch (player_->GetState().GetCurrentWeapon())
+        {
+        case Duke3DWeapon::Pistol: weaponSlot = 1; break;
+        case Duke3DWeapon::Shotgun: weaponSlot = 2; break;
+        case Duke3DWeapon::Chaingun: weaponSlot = 3; break;
+        case Duke3DWeapon::RPG: weaponSlot = 4; break;
+        case Duke3DWeapon::PipeBomb: weaponSlot = 5; break;
+        case Duke3DWeapon::Shrinker: weaponSlot = 6; break;
+        case Duke3DWeapon::Devastator: weaponSlot = 7; break;
+        case Duke3DWeapon::TripMine: weaponSlot = 8; break;
+        case Duke3DWeapon::FreezeRay: weaponSlot = 9; break;
+        case Duke3DWeapon::Expander: weaponSlot = 11; break;
+        default: return 0;
+        }
+
+        static constexpr std::array<const char *, 12> WeaponTiles = {
+            "KNEE", "FIRSTGUNSPRITE", "SHOTGUNSPRITE", "CHAINGUNSPRITE",
+            "RPGSPRITE", "HEAVYHBOMB", "SHRINKERSPRITE", "DEVISTATORSPRITE",
+            "TRIPBOMBSPRITE", "FREEZESPRITE", "HEAVYHBOMB", "SHRINKERSPRITE"
+        };
+
+        // Atomic randomly drops the weapon or makes an RPG/pipe-bomb explosion.
         if ((random_() & 1u) != 0)
         {
             const std::int32_t tile = getTile(
-                WeaponTiles[static_cast<std::size_t>(weapon)]);
+                WeaponTiles[static_cast<std::size_t>(weaponSlot)]);
             if (tile < 0) return 0;
 
             BuildSprite dropped;
@@ -1578,14 +1597,17 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
             dropped.sector = playerSprite->sector;
             dropped.status = 1;
             dropped.texture = static_cast<std::int16_t>(tile);
+            dropped.palette = 0;
             dropped.shade = -17;
             dropped.xRepeat = 32;
             dropped.yRepeat = 32;
             dropped.zVelocity = -1024;
             dropped.flags = static_cast<std::uint16_t>(random_() & 4u);
             dropped.owner = static_cast<std::int16_t>(playerSpriteIndex);
-            imports_->sprites->Create(dropped);
-        } else if (weapon == 4 || weapon == 5)
+            const std::int32_t droppedIndex = imports_->sprites->Create(dropped);
+            if (droppedIndex >= 0 && actors_)
+                actors_->TrackActorSprite(static_cast<std::size_t>(droppedIndex));
+        } else if (weaponSlot == 4 || weaponSlot == 5)
         {
             const std::int32_t explosionTile = getTile("EXPLOSION2");
             if (explosionTile < 0) return 0;
