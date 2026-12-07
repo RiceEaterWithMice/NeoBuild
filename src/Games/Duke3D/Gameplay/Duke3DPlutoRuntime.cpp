@@ -1645,7 +1645,8 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
                 throw std::runtime_error("Duke3D could not create the tossed weapon sprite");
 
             if (weaponSlot != 5 &&
-                (!actors_ || !actors_->TrackActorSprite(static_cast<std::size_t>(droppedIndex))))
+                (!actors_ || !actors_->TrackActorSprite(
+                    static_cast<std::size_t>(droppedIndex), true)))
                 throw std::runtime_error(
                     "Duke3D could not register the tossed weapon's CON actor");
         } else if (weaponSlot == 4 || weaponSlot == 5)
