@@ -6825,6 +6825,37 @@ static void TestSaveAndLoad()
             "save test explosive barrel rule is registered");
     Require(worldObjects.RegisterBreakableTile(12, 40, 13),
             "save test breakable rule is registered");
+
+    Duke3DWeaponSystem weapons;
+    Require(weapons.Initialize(imports, player, actors, &worldObjects),
+            "weapon system initializes for save test");
+    weapons.SetHeavyBombPickupTile(362);
+    Require(weapons.SetHeavyBombRespawnOptions(true, 768, 1405, 1630),
+            "save test enables map-owned pipe-bomb respawn");
+
+    BuildSprite savedRespawningPipeBomb;
+    savedRespawningPipeBomb.position = { 3800.0, 3000.0, -1536.0 };
+    savedRespawningPipeBomb.sector = 0;
+    savedRespawningPipeBomb.status = 2;
+    savedRespawningPipeBomb.texture = 362;
+    savedRespawningPipeBomb.flags = 0x8000u;
+    savedRespawningPipeBomb.clipDistance = 0;
+    savedRespawningPipeBomb.xRepeat = 9;
+    savedRespawningPipeBomb.yRepeat = 9;
+    const std::int32_t savedRespawningPipeBombIndex =
+        imports.sprites->Create(savedRespawningPipeBomb);
+    Require(savedRespawningPipeBombIndex >= 0,
+            "save test creates a hidden map-owned HEAVYHBOMB");
+    BuildSprite *savedRespawningPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(savedRespawningPipeBombIndex));
+    Require(savedRespawningPipeBombSprite != nullptr,
+            "save test can access the hidden map-owned HEAVYHBOMB");
+    savedRespawningPipeBombSprite->owner =
+        static_cast<std::int16_t>(savedRespawningPipeBombIndex);
+    Require(weapons.RestoreHeavyBombRespawnSaveState({
+                { static_cast<std::size_t>(savedRespawningPipeBombIndex), 321 } }),
+            "save test sets a remaining item-respawn countdown");
+
     Require(worldSimulation.RegisterWallMover(5, 2, 1, 1024.0, 0.0, 512.0),
             "save test moving wall rule is accepted");
     Require(worldSimulation.ActivateByTag(5, 2), "save test starts a moving wall");
@@ -6862,7 +6893,7 @@ static void TestSaveAndLoad()
     const std::filesystem::path savePath = "Duke3D_SaveLoad_Test.sav";
     Require(saveSystem.Save(imports, player.GetState(), actors, interactions,
                             pickups, scripts, worldSimulation, worldObjects, episode,
-                            savePath.string(), &error),
+                            weapons, savePath.string(), &error),
             "game state is saved");
 
     const double savedCameraX = world.camera.position.x;
@@ -6903,9 +6934,12 @@ static void TestSaveAndLoad()
     pickups.RestoreCollectedCount(0);
     scripts.RestoreVariables({ { "quest_stage", 99 } });
 
+    Require(weapons.RestoreHeavyBombRespawnSaveState({
+                { static_cast<std::size_t>(savedRespawningPipeBombIndex), 100 } }),
+            "save test changes the live HEAVYHBOMB respawn countdown before loading");
     const bool loaded = saveSystem.Load(imports, player.GetMutableState(), actors, interactions,
                                         pickups, scripts, worldSimulation, worldObjects, episode,
-                                        savePath.string(), &error);
+                                        weapons, savePath.string(), &error);
     if (!loaded) std::cerr << "Save load error: " << error << '\n';
     Require(loaded, "game state is loaded");
     Require(player.GetState().GetHealth() == 80, "load restores player health");
@@ -6960,14 +6994,25 @@ static void TestSaveAndLoad()
     Require(world.walls[1].x == savedWallX, "load restores moving wall positions");
     Require(worldSimulation.GetActiveWallMoverCount() == 1,
             "load restores moving wall motion progress");
-    Require(world.sprites.size() == 4,
-            "save data excludes transient projectiles but keeps map, barrel, breakable and player sprites");
+    Require(world.sprites.size() == 5,
+            "save data excludes transient projectiles but keeps map, barrel, breakable, player and pipe-bomb sprites");
     Require(imports.sprites->Get(static_cast<std::size_t>(enemyIndex))->position.x == savedEnemyX,
             "load restores map sprite positions");
     Require(actors.GetHealth(static_cast<std::size_t>(enemyIndex)) == savedActorHealth,
             "load restores actor health");
     Require(actors.GetEffect(static_cast<std::size_t>(enemyIndex)) == Duke3DActorEffect::Shrunk,
             "load restores actor status effects");
+    const auto restoredRespawnTimers = weapons.CaptureHeavyBombRespawnSaveState();
+    const BuildSprite *restoredRespawningPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(savedRespawningPipeBombIndex));
+    Require(restoredRespawnTimers.size() == 1 &&
+                restoredRespawnTimers[0].spriteIndex ==
+                    static_cast<std::size_t>(savedRespawningPipeBombIndex) &&
+                restoredRespawnTimers[0].ticsRemaining == 321 &&
+                restoredRespawningPipeBomb &&
+                restoredRespawningPipeBomb->texture == 362 &&
+                (restoredRespawningPipeBomb->flags & 0x8000u) != 0,
+            "load restores both the hidden map pipe bomb and its remaining respawn countdown");
     Require(pickups.GetCollectedCount() == 3, "load restores the pickup count");
     Require(scripts.GetVariables().at("quest_stage") == 17,
             "load restores script variables");
@@ -6978,7 +7023,8 @@ static void TestSaveAndLoad()
     const std::int32_t healthBeforeWrongMapLoad = player.GetState().GetHealth();
     world.mapName = "another-map.map";
     Require(!saveSystem.Load(imports, player.GetMutableState(), actors, interactions,
-                             pickups, scripts, worldSimulation, worldObjects, episode, savePath.string(), &error),
+                             pickups, scripts, worldSimulation, worldObjects, episode, weapons,
+                             savePath.string(), &error),
             "load rejects a save from another map");
     Require(player.GetState().GetHealth() == healthBeforeWrongMapLoad,
             "rejected map load does not change player state");
@@ -7007,6 +7053,7 @@ static void TestSaveAndLoad()
     std::error_code removeError;
     std::filesystem::remove(savePath, removeError);
     scripts.Shutdown();
+    weapons.Shutdown();
     worldObjects.Shutdown();
     worldSimulation.Shutdown();
     interactions.Shutdown();
