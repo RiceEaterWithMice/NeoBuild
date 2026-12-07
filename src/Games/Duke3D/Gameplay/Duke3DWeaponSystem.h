@@ -45,6 +45,7 @@ public:
     void UpdateHeavyBombPickups(double deltaSeconds);
     void ResetTransientState() noexcept;
     void SetHeavyBombPickupTile(std::int32_t tile) noexcept;
+    std::size_t InitializeHeavyBombMapActors();
     bool SetHeavyBombRespawnOptions(bool enabled, std::int32_t respawnTics,
                                     std::int32_t playerSpriteTile,
                                     std::int32_t transporterStarTile) noexcept;
