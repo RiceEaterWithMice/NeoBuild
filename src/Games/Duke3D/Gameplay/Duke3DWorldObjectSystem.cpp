@@ -6,6 +6,7 @@
 #include "Duke3DWorldSimulation.h"
 
 #include <Core/BuildWorld.h>
+#include <Geometry/BuildGeometry.h>
 #include <Geometry/BuildSpriteSystem.h>
 
 #include <algorithm>
@@ -274,7 +275,9 @@ bool Duke3DWorldObjectSystem::ApplyDamage(std::size_t spriteIndex,
 
 void Duke3DWorldObjectSystem::DetonateExplosive(std::size_t explosiveIndex) noexcept
 {
-    if (!imports_ || !imports_->sprites || explosiveIndex >= explosives_.size()) return;
+    if (!imports_ || !imports_->sprites || !imports_->geometry ||
+        explosiveIndex >= explosives_.size())
+        return;
 
     // Use a queue so a chain reaction cannot call itself forever.
     std::deque<std::size_t> pending;
@@ -299,14 +302,16 @@ void Duke3DWorldObjectSystem::DetonateExplosive(std::size_t explosiveIndex) noex
 
         if (actors_) actors_->ApplyRadiusDamage(origin, sector, radius, damage);
 
-        if (player_ && imports_->world && imports_->world->camera.sector == sector)
+        if (player_ && imports_->world)
         {
-            const BuildVector3 playerPosition = imports_->world->camera.position;
+            const BuildCamera &camera = imports_->world->camera;
+            const BuildVector3 playerPosition = camera.position;
             const double dx = playerPosition.x - origin.x;
             const double dy = playerPosition.y - origin.y;
             const double dz = (playerPosition.z - origin.z) * 0.25;
             const double distanceSquared = dx * dx + dy * dy + dz * dz;
-            if (distanceSquared <= radius * radius)
+            if (distanceSquared <= radius * radius &&
+                imports_->geometry->CanSee(origin, sector, playerPosition, camera.sector))
             {
                 const double distance = std::sqrt(distanceSquared);
                 const double scale = std::clamp(1.0 - distance / radius, 0.0, 1.0);
@@ -320,11 +325,14 @@ void Duke3DWorldObjectSystem::DetonateExplosive(std::size_t explosiveIndex) noex
         {
             if (otherIndex == index || explosives_[otherIndex].exploded) continue;
             BuildSprite *otherSprite = imports_->sprites->Get(explosives_[otherIndex].spriteIndex);
-            if (!otherSprite || otherSprite->sector != sector) continue;
-            const double otherX = otherSprite->position.x - origin.x;
-            const double otherY = otherSprite->position.y - origin.y;
-            const double otherZ = (otherSprite->position.z - origin.z) * 0.25;
-            if (otherX * otherX + otherY * otherY + otherZ * otherZ <= radius * radius)
+            if (!otherSprite || otherSprite->sector < 0) continue;
+
+            const BuildVector3 otherPosition = otherSprite->position;
+            const double otherX = otherPosition.x - origin.x;
+            const double otherY = otherPosition.y - origin.y;
+            const double otherZ = (otherPosition.z - origin.z) * 0.25;
+            if (otherX * otherX + otherY * otherY + otherZ * otherZ <= radius * radius &&
+                imports_->geometry->CanSee(origin, sector, otherPosition, otherSprite->sector))
             {
                 explosives_[otherIndex].health = 0;
                 pending.push_back(otherIndex);

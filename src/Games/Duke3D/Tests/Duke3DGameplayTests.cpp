@@ -3839,7 +3839,7 @@ static void TestWorldObjectsAndKeycards()
     Require(brokenTilePropIndex >= 0, "breakable with a replacement tile is created");
 
     BuildSprite projectileBreakable = breakable;
-    projectileBreakable.position = { 800.0, 0.0, -1000.0 };
+    projectileBreakable.position = { 850.0, 0.0, -1000.0 };
     projectileBreakable.flags = 1;
     projectileBreakable.xRepeat = 64;
     projectileBreakable.yRepeat = 64;
@@ -4054,6 +4054,115 @@ static void TestWorldObjectsAndKeycards()
     objects.Shutdown();
     actors.Shutdown();
     pickups.Shutdown();
+    simulation.Shutdown();
+    interactions.Shutdown();
+    player.Shutdown();
+    engine.Shutdown();
+}
+
+static void TestExplosiveBlastThroughPortals()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
+    Require(engine.Initialize(), "engine initializes for portal blast test");
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+
+    BuildSector adjacent = world.sectors[0];
+    adjacent.firstWall = 4;
+    adjacent.wallCount = 4;
+    world.sectors.push_back(adjacent);
+    world.walls.push_back(BuildWall{ 4096, -4096, 5 });
+    world.walls.push_back(BuildWall{ 12288, -4096, 6 });
+    world.walls.push_back(BuildWall{ 12288, 4096, 7 });
+    world.walls.push_back(BuildWall{ 4096, 4096, 4 });
+    world.walls[1].nextSector = 1;
+    world.walls[7].nextSector = 0;
+
+    world.camera.position = { 5000.0, 0.0, -1536.0 };
+    world.camera.sector = 1;
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    BuildSprite source;
+    source.position = { 3500.0, 0.0, -1536.0 };
+    source.sector = 0;
+    source.status = 1;
+    source.texture = 5;
+    source.xRepeat = 16;
+    source.yRepeat = 16;
+    const std::int32_t sourceIndex = imports.sprites->Create(source);
+    Require(sourceIndex >= 0, "source barrel is created in the first sector");
+
+    BuildSprite remoteBarrel = source;
+    remoteBarrel.position = { 4600.0, 1200.0, -1536.0 };
+    remoteBarrel.sector = 1;
+    remoteBarrel.texture = 6;
+    const std::int32_t remoteBarrelIndex = imports.sprites->Create(remoteBarrel);
+    Require(remoteBarrelIndex >= 0, "chain barrel is created across the open portal");
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes in the adjacent sector");
+    Duke3DWorldInteraction interactions;
+    Require(interactions.Initialize(imports), "world interactions initialize");
+    Duke3DWorldSimulation simulation;
+    Require(simulation.Initialize(imports, player, interactions),
+            "world simulation initializes for portal blast test");
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for portal blast test");
+    Duke3DWorldObjectSystem objects;
+    Require(objects.Initialize(imports, player, simulation, actors),
+            "world object system initializes for portal blast test");
+
+    Require(objects.RegisterExplosiveTile(5, 10, 100, 2000.0),
+            "source barrel rule is registered");
+    Require(objects.RegisterExplosiveTile(6, 10, 100, 2000.0),
+            "remote barrel rule is registered");
+    Require(imports.geometry->CanSee(source.position, 0, world.camera.position, 1),
+            "the two sectors are visible through their open portal");
+
+    Require(objects.ApplyDamage(static_cast<std::size_t>(sourceIndex), 10),
+            "weapon damage detonates the source barrel");
+    const BuildSprite *sourceSprite =
+        imports.sprites->Get(static_cast<std::size_t>(sourceIndex));
+    const BuildSprite *remoteSprite =
+        imports.sprites->Get(static_cast<std::size_t>(remoteBarrelIndex));
+    Require(sourceSprite && (sourceSprite->flags & 0x8000u) != 0 &&
+                remoteSprite && (remoteSprite->flags & 0x8000u) != 0,
+            "an explosion chain crosses an open portal into the adjacent sector");
+    Require(player.GetState().GetHealth() < 100,
+            "an explosion damages the player across an open portal");
+
+    player.GetMutableState().StartNewGame();
+    world.walls[1].flags = static_cast<std::uint16_t>(world.walls[1].flags | 32u);
+    Require(!imports.geometry->CanSee(source.position, 0, world.camera.position, 1),
+            "a masked portal blocks visibility between the sectors");
+
+    BuildSprite blockedSource = source;
+    blockedSource.position = { 3500.0, -1200.0, -1536.0 };
+    blockedSource.texture = 7;
+    const std::int32_t blockedSourceIndex = imports.sprites->Create(blockedSource);
+    Require(blockedSourceIndex >= 0, "blocked source barrel is created");
+    BuildSprite blockedChain = remoteBarrel;
+    blockedChain.position = { 4600.0, -1200.0, -1536.0 };
+    blockedChain.texture = 8;
+    const std::int32_t blockedChainIndex = imports.sprites->Create(blockedChain);
+    Require(blockedChainIndex >= 0, "blocked chain barrel is created in the other sector");
+
+    Require(objects.RegisterExplosiveTile(7, 10, 100, 2000.0),
+            "blocked source barrel rule is registered");
+    Require(objects.RegisterExplosiveTile(8, 10, 100, 2000.0),
+            "blocked chain barrel rule is registered");
+    Require(objects.ApplyDamage(static_cast<std::size_t>(blockedSourceIndex), 10),
+            "weapon damage detonates the source barrel behind a masked portal");
+    const BuildSprite *blockedChainSprite =
+        imports.sprites->Get(static_cast<std::size_t>(blockedChainIndex));
+    Require(blockedChainSprite && (blockedChainSprite->flags & 0x8000u) == 0,
+            "a masked portal stops the explosive chain reaction");
+    Require(player.GetState().GetHealth() == 100,
+            "a masked portal stops blast damage from reaching the player");
+
+    objects.Shutdown();
+    actors.Shutdown();
     simulation.Shutdown();
     interactions.Shutdown();
     player.Shutdown();
@@ -6115,6 +6224,7 @@ int RunDuke3DGameplayTests()
     TestPlutoRuntime();
     TestWorldSimulation();
     TestWorldObjectsAndKeycards();
+    TestExplosiveBlastThroughPortals();
     TestEpisodeProgression();
     TestPlayerSettingsControls();
     TestParentalLockWallFiltering();
