@@ -1904,6 +1904,47 @@ static void TestActorsWeaponsAndPickups()
                 collectedMapPipeBomb && collectedMapPipeBomb->texture == -1,
             "a map-owned HEAVYHBOMB grants ammo, flashes green and keeps the current weapon");
 
+    player.SetPaletteFlash(0, 0, 0, 0);
+    BuildSprite otherPlayerOwner;
+    otherPlayerOwner.position = bombPickupPlayer.position;
+    otherPlayerOwner.sector = bombPickupPlayer.sector;
+    otherPlayerOwner.status = 10;
+    otherPlayerOwner.texture = bombPickupPlayer.texture;
+    otherPlayerOwner.xRepeat = 32;
+    otherPlayerOwner.yRepeat = 32;
+    const std::int32_t otherPlayerOwnerIndex = imports.sprites->Create(otherPlayerOwner);
+    Require(otherPlayerOwnerIndex >= 0,
+            "a second player sprite is created as a pipe-bomb owner fixture");
+    BuildSprite otherPlayerPipeBomb;
+    otherPlayerPipeBomb.position = { bombPickupPlayer.position.x + 96.0,
+                                     bombPickupPlayer.position.y,
+                                     bombPickupPlayer.position.z };
+    otherPlayerPipeBomb.sector = bombPickupPlayer.sector;
+    otherPlayerPipeBomb.status = 2;
+    otherPlayerPipeBomb.texture = 362;
+    otherPlayerPipeBomb.shade = -17;
+    otherPlayerPipeBomb.xRepeat = 9;
+    otherPlayerPipeBomb.yRepeat = 9;
+    otherPlayerPipeBomb.yVelocity = 4;
+    otherPlayerPipeBomb.flags = 257u;
+    otherPlayerPipeBomb.owner = static_cast<std::int16_t>(otherPlayerOwnerIndex);
+    const std::int32_t otherPlayerPipeBombIndex =
+        imports.sprites->Create(otherPlayerPipeBomb);
+    Require(otherPlayerPipeBombIndex >= 0,
+            "a pipe bomb owned by another player sprite is created");
+    const std::int32_t pipeBombAmmoBeforeOtherPlayerPickup =
+        player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
+    for (int tic = 0; tic < 9; ++tic)
+        weapons.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *collectedOtherPlayerPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(otherPlayerPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
+                pipeBombAmmoBeforeOtherPlayerPickup + 1 &&
+                player.GetState().GetCurrentWeapon() == Duke3DWeapon::Pistol &&
+                player.GetPaletteFlashGreen() == 0 &&
+                collectedOtherPlayerPipeBomb && collectedOtherPlayerPipeBomb->texture == -1,
+            "a bomb owned by another APLAYER grants ammo without the map-item green flash or a weapon switch");
+
     const std::int32_t maximumPipeBombAmmo =
         player.GetState().GetMaximumAmmo(Duke3DAmmo::PipeBombs);
     player.GetMutableState().AddAmmo(
