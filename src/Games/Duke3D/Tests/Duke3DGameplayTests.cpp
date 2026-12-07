@@ -3849,24 +3849,42 @@ static void TestPlutoRuntime()
         {
             const BuildSprite &candidate = world.sprites[index];
             if (candidate.owner != playerSpriteIndex) continue;
-            if (candidate.texture == rpgPickupTile && candidate.status == 1)
+            if (candidate.texture == rpgPickupTile && candidate.status == 1 &&
+                spawnedRpgDropIndex < 0)
                 spawnedRpgDropIndex = static_cast<std::int32_t>(index);
-            else if (candidate.texture == 360 && candidate.status == 5)
+            else if (candidate.texture == 360 && candidate.status == 5 &&
+                     spawnedRpgExplosionIndex < 0)
                 spawnedRpgExplosionIndex = static_cast<std::int32_t>(index);
         }
     };
-    for (int attempt = 0; attempt < 64 &&
-         (spawnedRpgDropIndex < 0 || spawnedRpgExplosionIndex < 0); ++attempt)
+    for (int attempt = 0; attempt < 64 && spawnedRpgDropIndex < 0; ++attempt)
     {
         std::map<std::string, std::int32_t> tossWeaponMode = runtime.GetVariables();
         tossWeaponMode["TEST_TOSSWEAPON_MODE"] = 1;
         Require(runtime.RestoreVariables(tossWeaponMode),
-                "CON tossweapon test mode is enabled");
+                "CON tossweapon drop test mode is enabled");
         runtime.FixedUpdate(1.0 / 26.0);
         inspectTossWeaponResults();
     }
-    Require(spawnedRpgDropIndex >= 0 && spawnedRpgExplosionIndex >= 0,
-            "Atomic tossweapon exercises both the CON-defined RPG drop and explosion alternatives");
+    Require(spawnedRpgDropIndex >= 0,
+            "Atomic tossweapon creates the CON-defined RPG pickup alternative");
+    Require(actors.IsActor(static_cast<std::size_t>(spawnedRpgDropIndex)) &&
+                !actors.IsFalling(static_cast<std::size_t>(spawnedRpgDropIndex)),
+            "a newly tossed RPG is registered but waits for the next actor tic");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.IsFalling(static_cast<std::size_t>(spawnedRpgDropIndex)),
+            "the dropped RPG executes its CON fall command on the next actor tic");
+    for (int attempt = 0; attempt < 64 && spawnedRpgExplosionIndex < 0; ++attempt)
+    {
+        std::map<std::string, std::int32_t> tossWeaponMode = runtime.GetVariables();
+        tossWeaponMode["TEST_TOSSWEAPON_MODE"] = 1;
+        Require(runtime.RestoreVariables(tossWeaponMode),
+                "CON tossweapon explosion test mode is enabled");
+        runtime.FixedUpdate(1.0 / 26.0);
+        inspectTossWeaponResults();
+    }
+    Require(spawnedRpgExplosionIndex >= 0,
+            "Atomic tossweapon creates the RPG explosion alternative");
     const BuildSprite *spawnedRpgExplosion = imports.sprites->Get(
         static_cast<std::size_t>(spawnedRpgExplosionIndex));
     const double tossExplosionFloor = imports.geometry->GetFloorZ(
@@ -3879,13 +3897,6 @@ static void TestPlutoRuntime()
                 (spawnedRpgExplosion->flags & 128u) != 0,
             "tossweapon clamps RPG explosions above the floor and uses Atomic explosion presentation");
     const BuildSprite *spawnedRpgDrop = imports.sprites->Get(
-        static_cast<std::size_t>(spawnedRpgDropIndex));
-    Require(actors.IsActor(static_cast<std::size_t>(spawnedRpgDropIndex)),
-            "tossweapon registers the dropped RPG so its original CON actor script runs");
-    runtime.FixedUpdate(1.0 / 26.0);
-    Require(actors.IsFalling(static_cast<std::size_t>(spawnedRpgDropIndex)),
-            "the dropped RPG executes its CON fall command on the next actor tic");
-    spawnedRpgDrop = imports.sprites->Get(
         static_cast<std::size_t>(spawnedRpgDropIndex));
     Require(spawnedRpgDrop && spawnedRpgDrop->sector == tossPlayerSprite.sector &&
                 spawnedRpgDrop->position.x == tossPlayerSprite.position.x &&
