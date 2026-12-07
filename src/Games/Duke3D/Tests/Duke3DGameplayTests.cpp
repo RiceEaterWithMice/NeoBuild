@@ -2952,9 +2952,16 @@ static void TestWeaponAndInventoryFramework()
                 3190, 3200, 3210, 1630),
             "item respawn is enabled for the native detonation regression");
 
+    world.camera.angle = 0;
+    world.camera.horizon = 100;
+    imports.view->SetCamera(world.camera);
+    Require(world.camera.sector >= 0,
+            "weapon-hit respawn test has a valid player camera sector");
     BuildSprite detonatedMapBomb;
-    detonatedMapBomb.position = { 400.0, 0.0, 8192.0 };
-    detonatedMapBomb.sector = 0;
+    detonatedMapBomb.position = { world.camera.position.x + 400.0,
+                                  world.camera.position.y,
+                                  world.camera.position.z };
+    detonatedMapBomb.sector = world.camera.sector;
     detonatedMapBomb.status = 2;
     detonatedMapBomb.texture = 362;
     detonatedMapBomb.owner = -1;
@@ -2993,8 +3000,9 @@ static void TestWeaponAndInventoryFramework()
                 hiddenDetonatedMapBomb->flags == 0x8000u &&
                 detonatedMapRespawnMarker != world.sprites.end() &&
                 detonatedMapRespawnMarker->xRepeat == 24 &&
-                detonatedMapRespawnMarker->yRepeat == 24,
-            "a detonated map-owned HEAVYHBOMB creates the same red respawn marker as a pickup");
+                detonatedMapRespawnMarker->yRepeat == 24 &&
+                detonatedMapRespawnMarker->hitag == 0,
+            "a detonated map-owned HEAVYHBOMB creates its red marker without advancing it in the creation tic");
 
     state.UnlockWeapon(Duke3DWeapon::Devastator);
     state.AddAmmo(Duke3DAmmo::DevastatorRounds, 2);
