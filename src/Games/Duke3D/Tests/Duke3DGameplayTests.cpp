@@ -2082,6 +2082,37 @@ static void TestActorsWeaponsAndPickups()
                     negativeFractionPipeBomb.position.y - 1.0,
             "Atomic arithmetic shifting preserves a negative one-unit bomb movement step");
 
+    BuildSprite negativeVerticalPipeBomb;
+    negativeVerticalPipeBomb.position = { bombPickupPlayer.position.x + 900.0,
+                                          bombPickupPlayer.position.y + 900.0,
+                                          0.0 };
+    negativeVerticalPipeBomb.sector = bombPickupPlayer.sector;
+    negativeVerticalPipeBomb.status = 2;
+    negativeVerticalPipeBomb.clipDistance = 0;
+    negativeVerticalPipeBomb.texture = 362;
+    negativeVerticalPipeBomb.shade = -17;
+    negativeVerticalPipeBomb.xRepeat = 9;
+    negativeVerticalPipeBomb.yRepeat = 9;
+    negativeVerticalPipeBomb.yVelocity = 4;
+    negativeVerticalPipeBomb.zVelocity = -177;
+    negativeVerticalPipeBomb.flags = 257u;
+    negativeVerticalPipeBomb.owner =
+        static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    const std::int32_t negativeVerticalPipeBombIndex =
+        imports.sprites->Create(negativeVerticalPipeBomb);
+    Require(negativeVerticalPipeBombIndex >= 0,
+            "a HEAVYHBOMB is created with a one-unit negative vertical remainder");
+    advancePipeBombTic();
+    const BuildSprite *negativeVerticalPipeBombResult = imports.sprites->Get(
+        static_cast<std::size_t>(negativeVerticalPipeBombIndex));
+    Require(negativeVerticalPipeBombResult &&
+                negativeVerticalPipeBombResult->zVelocity == -1 &&
+                negativeVerticalPipeBombResult->position.z == -1.0,
+            "Atomic vertical TICSPERFRAME integration preserves negative fractional movement");
+    Require(imports.sprites->Destroy(
+                static_cast<std::size_t>(negativeVerticalPipeBombIndex)),
+            "the negative vertical movement fixture is removed");
+
     const std::int32_t pipeBombAmmoBeforeDrop =
         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
     BuildSprite droppedPipeBomb;
