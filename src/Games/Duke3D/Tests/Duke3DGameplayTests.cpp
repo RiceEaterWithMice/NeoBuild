@@ -5389,8 +5389,10 @@ static void TestSaveAndLoad()
     world.walls[1].x += 256;
     imports.sprites->Get(static_cast<std::size_t>(enemyIndex))->position.x = 2400.0;
     actors.ApplyDamage(static_cast<std::size_t>(enemyIndex), 10);
-    Require(worldObjects.ApplyDamage(static_cast<std::size_t>(savedBarrelIndex), 10),
-            "save test changes explosive health before loading");
+    Require(worldObjects.ApplyDamage(static_cast<std::size_t>(savedBarrelIndex), 30),
+            "save test detonates the explosive barrel after saving");
+    Require((imports.sprites->Get(static_cast<std::size_t>(savedBarrelIndex))->flags & 0x8000u) != 0,
+            "save test hides the detonated barrel before loading");
     Require(worldObjects.ApplyDamage(static_cast<std::size_t>(savedBreakableIndex), 40),
             "save test breaks a configured prop after saving");
     Require(imports.sprites->Get(static_cast<std::size_t>(savedBreakableIndex))->texture == 13,
@@ -5431,9 +5433,15 @@ static void TestSaveAndLoad()
         worldObjects.CaptureSaveState();
     const BuildSprite *loadedBreakable =
         imports.sprites->Get(static_cast<std::size_t>(savedBreakableIndex));
+    const BuildSprite *loadedBarrel =
+        imports.sprites->Get(static_cast<std::size_t>(savedBarrelIndex));
     Require(loadedObjectState.explosives.size() == 1 &&
-                loadedObjectState.explosives[0].health == 30,
-            "load restores explosive barrel health");
+                loadedObjectState.explosives[0].health == 30 &&
+                !loadedObjectState.explosives[0].exploded,
+            "load restores the explosive barrel's intact health");
+    Require(loadedBarrel && loadedBarrel->texture == 11 &&
+                (loadedBarrel->flags & 0x8000u) == 0,
+            "load restores the barrel sprite after an explosion hid it");
     Require(loadedObjectState.breakables.size() == 1 &&
                 loadedObjectState.breakables[0].health == 40 &&
                 !loadedObjectState.breakables[0].destroyed &&
