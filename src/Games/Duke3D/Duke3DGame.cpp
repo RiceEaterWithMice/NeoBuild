@@ -960,7 +960,9 @@ bool Duke3DGame::StartGameplaySystems()
         return false;
     }
     weapons_.SetHeavyBombPickupTile(pluto_.GetDefineValue("HEAVYHBOMB"));
-    if (!weapons_.SetHeavyBombWaterSplashTile(pluto_.GetDefineValue("WATERSPLASH2")))
+    if (!weapons_.SetHeavyBombWaterSplashTile(
+            pluto_.GetDefineValue("WATERSPLASH2"),
+            pluto_.GetDefineValue("FLOORSLIME")))
     {
         std::cerr << "Duke3D: required WATERSPLASH2 definition is invalid\n";
         ShutdownGameplaySystems();
