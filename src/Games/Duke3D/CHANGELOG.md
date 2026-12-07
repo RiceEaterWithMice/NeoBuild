@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add the original surface-water HEAVYHBOMB offset and one-entry splash
+  effect. WATERSPLASH2 advances through five frames, plays ITEM_SPLASH on its
+  first actor tic, and is excluded from persistent save data. The splash
+  repeat size is fixed rather than driven by Atomic's random range.
 - Initialize map-placed HEAVYHBOMB sprites as native status-two actors and
   advance their movement on the 26 Hz actor clock. The movement slice applies
   Atomic's vertical scale, bounded floor bounces, bounce sound, horizontal
