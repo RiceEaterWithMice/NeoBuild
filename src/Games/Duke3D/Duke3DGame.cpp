@@ -2240,7 +2240,8 @@ bool Duke3DGame::SaveGame(const std::string &path, std::string *error) const
         return false;
     }
     return saveSystem_.Save(*imports_, player_.GetState(), actors_, interactions_,
-                            pickups_, pluto_, worldSimulation_, worldObjects_, episode_, path, error);
+                            pickups_, pluto_, worldSimulation_, worldObjects_, episode_,
+                            weapons_, path, error);
 }
 
 bool Duke3DGame::LoadGame(const std::string &path, std::string *error)
@@ -2288,7 +2289,7 @@ bool Duke3DGame::LoadGame(const std::string &path, std::string *error)
                 std::string restoreError;
                 restored = saveSystem_.Load(*imports_, player_.GetMutableState(), actors_,
                     interactions_, pickups_, pluto_, worldSimulation_, worldObjects_,
-                    episode_, rollbackPath, &restoreError);
+                    episode_, weapons_, rollbackPath, &restoreError);
                 if (restored)
                 {
                     weapons_.ResetTransientState();
@@ -2351,7 +2352,7 @@ bool Duke3DGame::LoadGame(const std::string &path, std::string *error)
 
     if (!saveSystem_.Load(*imports_, player_.GetMutableState(), actors_,
                           interactions_, pickups_, pluto_, worldSimulation_,
-                          worldObjects_, episode_, path, error))
+                          worldObjects_, episode_, weapons_, path, error))
     {
         const std::string loadError = error ? *error : "save data is invalid";
         const bool restored = restorePreviousState();
