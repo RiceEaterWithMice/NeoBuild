@@ -941,10 +941,18 @@ bool Duke3DGame::StartGameplaySystems()
         return false;
     }
     weapons_.SetHeavyBombPickupTile(pluto_.GetDefineValue("HEAVYHBOMB"));
-    pickups_.SetConWeaponPickupHandling(true);
+    pickups_.SetConWeaponPickupTiles({
+        pluto_.GetDefineValue("FIRSTGUNSPRITE"),
+        pluto_.GetDefineValue("SHOTGUNSPRITE"),
+        pluto_.GetDefineValue("CHAINGUNSPRITE"),
+        pluto_.GetDefineValue("RPGSPRITE"),
+        pluto_.GetDefineValue("SHRINKERSPRITE"),
+        pluto_.GetDefineValue("DEVISTATORSPRITE"),
+        pluto_.GetDefineValue("TRIPBOMBSPRITE"),
+        pluto_.GetDefineValue("FREEZESPRITE")
+    });
 
-    // Weapon pickups are registered CON actors. Let their scripts handle the
-    // original pickup checks, weapon grants, quotes and respawn behavior.
+    // These original weapons have CON actors that own their pickup behavior.
 
     worldSimulation_.SetMapEventSystem(&mapEvents_);
     player_.SetActorSystem(&actors_);
