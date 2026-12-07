@@ -2912,7 +2912,7 @@ static void TestWeaponAndInventoryFramework()
                 player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
             for (int tic = 0; tic < 5; ++tic)
                 weapons.FixedUpdate(WeaponTic);
-            weapons.FixedUpdate(WeaponTic);
+            weapons.FixedUpdate(2.0 * WeaponTic);
             Require(world.sprites.size() == spritesBeforeThrow &&
                         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == ammoBeforeThrow,
                     "the Hand Bomb waits at animation frame six while fire remains held");
@@ -3010,7 +3010,8 @@ static void TestWeaponAndInventoryFramework()
     remotePress.type = BuildInputEventType::MouseButtonDown;
     remotePress.mouseButton = 1;
     weapons.HandleInput(remotePress);
-    weapons.FixedUpdate(2.0 / 26.0);
+    weapons.FixedUpdate(1.0 / 26.0);
+    weapons.FixedUpdate(1.0 / 26.0);
     BuildInputEvent remoteRelease;
     remoteRelease.type = BuildInputEventType::MouseButtonUp;
     remoteRelease.mouseButton = 1;
