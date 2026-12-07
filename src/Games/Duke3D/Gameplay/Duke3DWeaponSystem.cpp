@@ -53,9 +53,16 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     heavyBombPickupAges_.clear();
     heavyBombRespawnTics_.clear();
     heavyBombInWater_.clear();
+    heavyBombDetonationTics_.clear();
     heavyBombPickupTicAccumulator_ = 0.0;
     heavyBombPickupTile_ = -1;
     waterSplashTile_ = -1;
+    heavyBombBlastRadius_ = 0;
+    heavyBombStrength_ = 0;
+    explosionTile_ = -1;
+    explosionBottomTile_ = -1;
+    handRemoteTile_ = -1;
+    heavyBombRemoteMode_ = false;
     heavyBombRespawnItemTime_ = 0;
     playerSpriteTile_ = -1;
     transporterStarTile_ = -1;
@@ -276,7 +283,9 @@ void Duke3DWeaponSystem::ResetTransientState() noexcept
     impacts_.clear();
     heavyBombPickupAges_.clear();
     heavyBombInWater_.clear();
+    heavyBombDetonationTics_.clear();
     heavyBombPickupTicAccumulator_ = 0.0;
+    heavyBombRemoteMode_ = false;
     fireCooldown_ = 0.0;
     fireAnimationRemaining_ = 0.0;
     switchRemaining_ = 0.0;
@@ -295,7 +304,34 @@ void Duke3DWeaponSystem::SetHeavyBombPickupTile(std::int32_t tile) noexcept
     heavyBombPickupAges_.clear();
     heavyBombRespawnTics_.clear();
     heavyBombInWater_.clear();
+    heavyBombDetonationTics_.clear();
+    heavyBombRemoteMode_ = false;
     heavyBombPickupTicAccumulator_ = 0.0;
+}
+
+bool Duke3DWeaponSystem::SetHeavyBombDetonationOptions(
+    std::int32_t blastRadius, std::int32_t strength,
+    std::int32_t explosionTile, std::int32_t explosionBottomTile,
+    std::int32_t handRemoteTile) noexcept
+{
+    if (blastRadius <= 0 || blastRadius > 32767 ||
+        strength <= 0 || strength > 32767 ||
+        explosionTile < 0 || explosionTile > INT16_MAX ||
+        explosionBottomTile < 0 || explosionBottomTile > INT16_MAX ||
+        handRemoteTile < 0 || handRemoteTile > INT16_MAX)
+        return false;
+
+    heavyBombBlastRadius_ = blastRadius;
+    heavyBombStrength_ = strength;
+    explosionTile_ = explosionTile;
+    explosionBottomTile_ = explosionBottomTile;
+    handRemoteTile_ = handRemoteTile;
+    return true;
+}
+
+std::size_t Duke3DWeaponSystem::GetPendingHeavyBombDetonationCount() const noexcept
+{
+    return heavyBombDetonationTics_.size();
 }
 
 bool Duke3DWeaponSystem::SetHeavyBombRespawnOptions(
