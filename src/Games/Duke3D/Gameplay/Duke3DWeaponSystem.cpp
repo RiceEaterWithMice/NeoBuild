@@ -293,6 +293,7 @@ void Duke3DWeaponSystem::SetHeavyBombPickupTile(std::int32_t tile) noexcept
     heavyBombPickupTile_ = configuredTile;
     heavyBombPickupAges_.clear();
     heavyBombRespawnTics_.clear();
+    heavyBombInWater_.clear();
     heavyBombPickupTicAccumulator_ = 0.0;
 }
 
@@ -1006,7 +1007,7 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
 
 void Duke3DWeaponSystem::SetHeavyBombWaterSplashTile(std::int32_t tile) noexcept
 {
-    waterSplashTile_ = tile >= 0 && tile <= INT16_MAX ? tile : -1;
+    waterSplashTile_ = tile >= 0 && tile <= INT16_MAX - 4 ? tile : -1;
     heavyBombInWater_.clear();
 }
 
