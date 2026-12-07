@@ -1146,6 +1146,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
 
     const BuildWorld &world = *imports_->world;
     const std::size_t spriteCount = world.sprites.size();
+    std::vector<BuildSprite> pendingWaterSplashes;
     for (std::size_t spriteIndex = 0; spriteIndex < spriteCount; ++spriteIndex)
     {
         BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
@@ -1286,8 +1287,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
                 splash.extra = TransientSpriteExtra;
                 splash.position.z = imports_->geometry->GetFloorZ(
                     sprite->sector, sprite->position.x, sprite->position.y);
-                if (imports_->sprites->Create(splash) < 0)
-                    throw std::runtime_error("Duke3D could not create the HEAVYHBOMB water splash");
+                pendingWaterSplashes.push_back(splash);
             }
         } else
             heavyBombInWater_.erase(spriteIndex);
@@ -1316,6 +1316,12 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
             }
         }
     }
+
+    // Add effects after the actor loop so sprite-vector growth cannot invalidate
+    // the bomb pointer while its movement and collision state are still in use.
+    for (const BuildSprite &splash : pendingWaterSplashes)
+        if (imports_->sprites->Create(splash) < 0)
+            throw std::runtime_error("Duke3D could not create the HEAVYHBOMB water splash");
 
     // Sprites created by the bomb actor begin their own updates next tic.
     UpdateHeavyBombWaterSplashActors(spriteCount);
