@@ -66,6 +66,7 @@ bool Duke3DActorSystem::Initialize(const BuildGameImports &imports, Duke3DSoundB
     impacts_.clear();
     transientEffects_.clear();
     definitions_.clear();
+    actorTicAccumulator_ = 0.0;
     killCount_ = 0;
     difficulty_ = 1;
     gravityConstant_ = 176;
@@ -212,6 +213,7 @@ void Duke3DActorSystem::Shutdown() noexcept
     projectiles_.clear();
     impacts_.clear();
     transientEffects_.clear();
+    actorTicAccumulator_ = 0.0;
     killCount_ = 0;
 }
 
@@ -265,6 +267,7 @@ std::size_t Duke3DActorSystem::BuildActorsFromMap()
     if (!imports_ || !imports_->world) return 0;
 
     actors_.clear();
+    actorTicAccumulator_ = 0.0;
     for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
         TrackActorSprite(index);
     return actors_.size();
@@ -1241,14 +1244,22 @@ void Duke3DActorSystem::UpdateTransientEffects(double deltaSeconds)
 void Duke3DActorSystem::FixedUpdate(double deltaSeconds,
                                     Duke3DPlayerController &player)
 {
-    if (!imports_ || !imports_->world || !imports_->geometry || deltaSeconds <= 0.0)
+    if (!imports_ || !imports_->world || !imports_->geometry ||
+        !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
         return;
 
-    const double step = std::clamp(deltaSeconds, 0.0, 0.1);
-    for (Actor &actor : actors_)
-        if (actor.alive) UpdateActor(actor, step, player);
-    UpdateTransientEffects(step);
-    UpdateProjectiles(step, player);
+    actorTicAccumulator_ += std::clamp(deltaSeconds, 0.0, 0.1);
+    while (actorTicAccumulator_ + 1.0e-9 >= ActorPhysicsTicSeconds)
+    {
+        actorTicAccumulator_ -= ActorPhysicsTicSeconds;
+
+        // Keep AI, enemy shots and temporary effects on the same game clock.
+        for (Actor &actor : actors_)
+            if (actor.alive)
+                UpdateActor(actor, ActorPhysicsTicSeconds, player);
+        UpdateTransientEffects(ActorPhysicsTicSeconds);
+        UpdateProjectiles(ActorPhysicsTicSeconds, player);
+    }
 }
 
 bool Duke3DActorSystem::IsActor(std::size_t spriteIndex) const noexcept
@@ -1314,6 +1325,7 @@ std::size_t Duke3DActorSystem::GetActiveProjectileCount() const noexcept
 
 void Duke3DActorSystem::ResetTransientState() noexcept
 {
+    actorTicAccumulator_ = 0.0;
     for (Actor &actor : actors_)
         actor.verticalTicAccumulator = 0.0;
     for (const Projectile &projectile : projectiles_)

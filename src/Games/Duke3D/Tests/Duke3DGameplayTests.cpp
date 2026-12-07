@@ -1710,6 +1710,25 @@ static void TestActorStateMachine()
                 healthBeforeExpandedHit - 3,
             "expanded actor takes increased damage");
 
+    const BuildVector3 patrolInitialPosition{ 1600.0, 600.0, 8192.0 };
+    const auto simulatePatrol = [&](double frameStep, int frameCount)
+    {
+        actors.ResetTransientState();
+        BuildSprite *patrolSprite = imports.sprites->Get(
+            static_cast<std::size_t>(patrolIndex));
+        Require(patrolSprite != nullptr,
+                "patrol sprite remains available for the actor clock test");
+        patrolSprite->position = patrolInitialPosition;
+        for (int frame = 0; frame < frameCount; ++frame)
+            actors.FixedUpdate(frameStep, player);
+        return patrolSprite->position;
+    };
+    const BuildVector3 atThirtyUpdates = simulatePatrol(1.0 / 30.0, 30);
+    const BuildVector3 atSixtyUpdates = simulatePatrol(1.0 / 60.0, 60);
+    Require(std::abs(atThirtyUpdates.x - atSixtyUpdates.x) < 0.001 &&
+                std::abs(atThirtyUpdates.y - atSixtyUpdates.y) < 0.001,
+            "native actor movement advances on the same 26 Hz clock at 30 and 60 updates per second");
+
     actors.Shutdown();
     player.Shutdown();
     engine.Shutdown();

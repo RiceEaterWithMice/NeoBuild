@@ -253,6 +253,7 @@ private:
     std::vector<Projectile> projectiles_;
     std::vector<ImpactEffect> impacts_;
     std::vector<TransientEffect> transientEffects_;
+    double actorTicAccumulator_ = 0.0;
     std::size_t killCount_ = 0;
     std::mt19937 random_{ 0x44554b45u };
     std::uint8_t difficulty_ = 1;
