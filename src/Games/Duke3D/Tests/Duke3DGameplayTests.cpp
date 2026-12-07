@@ -1742,6 +1742,12 @@ static void TestActorsWeaponsAndPickups()
             "the landed tossed RPG uses the regular pickup path and grants Atomic rocket ammo");
 
     weapons.SetHeavyBombPickupTile(362);
+    const auto advancePipeBombTic = [&weapons]()
+    {
+        constexpr double ActorTic = 1.0 / 26.0;
+        weapons.FixedUpdate(ActorTic);
+        weapons.UpdateHeavyBombPickups(ActorTic);
+    };
     const BuildSprite *bombPickupPlayerReference = imports.sprites->Get(
         static_cast<std::size_t>(player.GetPlayerSpriteIndex()));
     Require(bombPickupPlayerReference && bombPickupPlayerReference->sector >= 0,
@@ -1766,13 +1772,13 @@ static void TestActorsWeaponsAndPickups()
     Require(droppedPipeBombIndex >= 0,
             "tossweapon-style HEAVYHBOMB sprite is created for its dedicated pickup path");
     for (int tic = 0; tic < 8; ++tic)
-        weapons.FixedUpdate(1.0 / 26.0);
+        advancePipeBombTic();
     const BuildSprite *youngPipeBomb = imports.sprites->Get(
         static_cast<std::size_t>(droppedPipeBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == pipeBombAmmoBeforeDrop &&
                 youngPipeBomb && youngPipeBomb->texture == 362,
             "a thrown HEAVYHBOMB is not collectible during its first eight actor updates");
-    weapons.FixedUpdate(1.0 / 26.0);
+    advancePipeBombTic();
     const BuildSprite *collectedPipeBomb = imports.sprites->Get(
         static_cast<std::size_t>(droppedPipeBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == pipeBombAmmoBeforeDrop + 1 &&
@@ -1800,14 +1806,14 @@ static void TestActorsWeaponsAndPickups()
     const std::int32_t movingPipeBombIndex = imports.sprites->Create(movingPipeBomb);
     Require(movingPipeBombIndex >= 0, "moving HEAVYHBOMB pickup is created");
     for (int tic = 0; tic < 8; ++tic)
-        weapons.FixedUpdate(1.0 / 26.0);
+        advancePipeBombTic();
     BuildSprite *movingPipeBombSprite = imports.sprites->Get(
         static_cast<std::size_t>(movingPipeBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == pipeBombAmmoBeforeStop &&
                 movingPipeBombSprite && movingPipeBombSprite->texture == 362,
             "a thrown HEAVYHBOMB waits while it still has horizontal motion");
     movingPipeBombSprite->xVelocity = 0;
-    weapons.FixedUpdate(1.0 / 26.0);
+    advancePipeBombTic();
     const BuildSprite *collectedMovingPipeBomb = imports.sprites->Get(
         static_cast<std::size_t>(movingPipeBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == pipeBombAmmoBeforeStop + 1 &&
@@ -1830,7 +1836,7 @@ static void TestActorsWeaponsAndPickups()
     const std::int32_t distantPipeBombIndex = imports.sprites->Create(distantPipeBomb);
     Require(distantPipeBombIndex >= 0, "distant tossed pipe bomb is created");
     for (int tic = 0; tic < 9; ++tic)
-        weapons.FixedUpdate(1.0 / 26.0);
+        advancePipeBombTic();
     const BuildSprite *distantPipeBombSprite = imports.sprites->Get(
         static_cast<std::size_t>(distantPipeBombIndex));
     Require(distantPipeBombSprite && distantPipeBombSprite->texture == 362,
@@ -1856,13 +1862,13 @@ static void TestActorsWeaponsAndPickups()
     Require(longWaitingPipeBombIndex >= 0,
             "long-wait HEAVYHBOMB pickup is created outside the pickup range");
     for (int tic = 0; tic < 250; ++tic)
-        weapons.FixedUpdate(1.0 / 26.0);
+        advancePipeBombTic();
     BuildSprite *longWaitingPipeBombSprite = imports.sprites->Get(
         static_cast<std::size_t>(longWaitingPipeBombIndex));
     Require(longWaitingPipeBombSprite && longWaitingPipeBombSprite->texture == 362,
             "an owned HEAVYHBOMB remains available while it waits outside pickup range");
     longWaitingPipeBombSprite->position.x = bombPickupPlayer.position.x + 96.0;
-    weapons.FixedUpdate(1.0 / 26.0);
+    advancePipeBombTic();
     const BuildSprite *collectedLongWaitingPipeBomb = imports.sprites->Get(
         static_cast<std::size_t>(longWaitingPipeBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
@@ -1892,7 +1898,7 @@ static void TestActorsWeaponsAndPickups()
     const std::int32_t pipeBombAmmoBeforeMapPickup =
         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
     for (int tic = 0; tic < 9; ++tic)
-        weapons.FixedUpdate(1.0 / 26.0);
+        advancePipeBombTic();
     const BuildSprite *collectedMapPipeBomb = imports.sprites->Get(
         static_cast<std::size_t>(mapOwnedPipeBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
@@ -1936,7 +1942,7 @@ static void TestActorsWeaponsAndPickups()
     const std::int32_t pipeBombAmmoBeforeOtherPlayerPickup =
         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
     for (int tic = 0; tic < 9; ++tic)
-        weapons.FixedUpdate(1.0 / 26.0);
+        advancePipeBombTic();
     const BuildSprite *collectedOtherPlayerPipeBomb = imports.sprites->Get(
         static_cast<std::size_t>(otherPlayerPipeBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
@@ -1975,7 +1981,7 @@ static void TestActorsWeaponsAndPickups()
             "a second full-ammo HEAVYHBOMB fixture follows the first in sprite order");
 
     for (int tic = 0; tic < 9; ++tic)
-        weapons.FixedUpdate(1.0 / 26.0);
+        advancePipeBombTic();
     const BuildSprite *fullAmmoPipeBombSprite = imports.sprites->Get(
         static_cast<std::size_t>(fullAmmoPipeBombIndex));
     const BuildSprite *secondFullAmmoPipeBombSprite = imports.sprites->Get(
@@ -1986,7 +1992,7 @@ static void TestActorsWeaponsAndPickups()
             "tossed HEAVYHBOMB pickups remain in the world when pipe-bomb ammo is full");
     Require(player.GetMutableState().SpendAmmo(Duke3DAmmo::PipeBombs, 1),
             "one pipe bomb can be spent before retrying the waiting pickups");
-    weapons.FixedUpdate(1.0 / 26.0);
+    advancePipeBombTic();
     const BuildSprite *collectedAfterAmmoSpace = imports.sprites->Get(
         static_cast<std::size_t>(fullAmmoPipeBombIndex));
     secondFullAmmoPipeBombSprite = imports.sprites->Get(
@@ -1997,7 +2003,7 @@ static void TestActorsWeaponsAndPickups()
             "simultaneous pipe-bomb pickups resolve in sprite order when only one ammo slot is free");
     Require(player.GetMutableState().SpendAmmo(Duke3DAmmo::PipeBombs, 1),
             "a second pipe bomb can be spent before retrying the remaining pickup");
-    weapons.FixedUpdate(1.0 / 26.0);
+    advancePipeBombTic();
     secondFullAmmoPipeBombSprite = imports.sprites->Get(
         static_cast<std::size_t>(secondFullAmmoPipeBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == maximumPipeBombAmmo &&
