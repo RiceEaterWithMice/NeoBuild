@@ -2780,7 +2780,7 @@ static void TestWeaponAndInventoryFramework()
     Duke3DWeaponSystem weapons;
     Require(weapons.Initialize(imports, player, actors), "weapon system initializes for framework test");
     weapons.SetHeavyBombPickupTile(362);
-    Require(weapons.SetHeavyBombDetonationOptions(2500, 140, 360, 2219, 2570),
+    Require(weapons.SetHeavyBombDetonationOptions(128, 140, 360, 2219, 2570),
             "native pipe bombs use the Atomic blast, strength and Hand Remote definitions");
     Duke3DActorDefinition explosionDefinition;
     explosionDefinition.tile = 360;
