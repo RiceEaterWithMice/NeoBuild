@@ -928,6 +928,8 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
     const bool cameraSectorValid = camera.sector >= 0 &&
         static_cast<std::size_t>(camera.sector) < imports_->world->sectors.size();
     Duke3DPlayerState &state = player_->GetMutableState();
+    const bool playerCanCollect = state.GetHealth() > 0 &&
+        player_->GetPlayerSpriteXRepeat() >= 32;
     const std::int32_t maximumAmmo = state.GetMaximumAmmo(Duke3DAmmo::PipeBombs);
 
     while (heavyBombPickupTicAccumulator_ + 1.0e-9 >= ActorTicSeconds)
@@ -935,7 +937,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
         // Atomic checks temp_data[0] before increasing it at the end of the
         // actor update. Keeping that order makes the first pickup possible
         // on the ninth update, when the stored count is already greater than 7.
-        if (cameraSectorValid &&
+        if (playerCanCollect && cameraSectorValid &&
             state.GetAmmo(Duke3DAmmo::PipeBombs) < maximumAmmo)
         {
             // Resolve simultaneous pickups in sprite order, like the game
