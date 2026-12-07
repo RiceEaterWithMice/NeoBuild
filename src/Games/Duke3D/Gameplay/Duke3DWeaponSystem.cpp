@@ -1946,8 +1946,16 @@ void Duke3DWeaponSystem::ApplyHeavyBombBlast(
 
         const std::int32_t damage = damageAtDistance(distance);
         if (actors_->IsActor(targetIndex))
+        {
             actors_->ApplyDamage(targetIndex, damage);
-        else if (worldObjects_)
+            const std::int32_t knockbackAngle = imports_->geometry->GetAngle(
+                static_cast<std::int32_t>(dx), static_cast<std::int32_t>(dy));
+            const std::int32_t knockbackVelocity = static_cast<std::int32_t>(
+                std::min<std::int64_t>(INT16_MAX,
+                    static_cast<std::int64_t>(strength) << 2));
+            actors_->ApplyRadiusKnockback(
+                targetIndex, knockbackAngle, knockbackVelocity);
+        } else if (worldObjects_)
             worldObjects_->ApplyDamage(targetIndex, damage);
     }
 
