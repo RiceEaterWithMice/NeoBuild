@@ -84,6 +84,7 @@ bool Duke3DPickupSystem::Initialize(const BuildGameImports &imports)
 
     imports_ = &imports;
     definitions_.clear();
+    explicitPickupTiles_.clear();
     collectedCount_ = 0;
     pickupTicAccumulator_ = 0.0;
     conWeaponPickupTiles_.clear();
@@ -148,6 +149,10 @@ bool Duke3DPickupSystem::Initialize(const BuildGameImports &imports)
                          static_cast<std::int32_t>(Duke3DInventoryItem::ProtectiveBoots) });
 
     RegisterDefinition({ 60, Duke3DPickupKind::Keycard, 1, -1, true });
+
+    // The built-in rules are defaults. Only entries read from DUKE3D.PICKUPS
+    // or registered afterward count as explicit overrides.
+    explicitPickupTiles_.clear();
 
     std::string definitionText;
     if (!Duke3DReadTextFile(imports, "DUKE3D.PICKUPS", definitionText))
@@ -243,7 +248,7 @@ void Duke3DPickupSystem::Shutdown() noexcept
     definitions_.clear();
     collectedCount_ = 0;
     pickupTicAccumulator_ = 0.0;
-    conWeaponPickupHandling_ = false;
+    conWeaponPickupTiles_.clear();
     pickupAges_.clear();
 }
 
@@ -277,6 +282,7 @@ bool Duke3DPickupSystem::RegisterDefinition(const Duke3DPickupDefinition &defini
         return false;
 
     definitions_[definition.tile] = definition;
+    explicitPickupTiles_.insert(definition.tile);
     return true;
 }
 
@@ -301,7 +307,8 @@ void Duke3DPickupSystem::SetConWeaponPickupTiles(
     conWeaponPickupTiles_.clear();
     for (const std::int32_t tile : tiles)
     {
-        if (tile >= 0 && tile <= std::numeric_limits<std::int16_t>::max())
+        if (tile >= 0 && tile <= std::numeric_limits<std::int16_t>::max() &&
+            explicitPickupTiles_.find(tile) == explicitPickupTiles_.end())
             conWeaponPickupTiles_.insert(tile);
     }
     pickupAges_.clear();
