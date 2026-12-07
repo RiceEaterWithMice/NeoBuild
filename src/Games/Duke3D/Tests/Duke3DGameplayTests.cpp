@@ -1885,10 +1885,10 @@ static void TestActorsWeaponsAndPickups()
     mapOwnedPipeBomb.flags = 257u;
     const std::int32_t mapOwnedPipeBombIndex = imports.sprites->Create(mapOwnedPipeBomb);
     Require(mapOwnedPipeBombIndex >= 0, "map-owned HEAVYHBOMB actor is created");
-    BuildSprite *mapOwnedPipeBombSprite = imports.sprites->Get(
+    const BuildSprite *mapOwnedPipeBombSprite = imports.sprites->Get(
         static_cast<std::size_t>(mapOwnedPipeBombIndex));
-    Require(mapOwnedPipeBombSprite != nullptr, "map-owned HEAVYHBOMB sprite is available");
-    mapOwnedPipeBombSprite->owner = static_cast<std::int16_t>(mapOwnedPipeBombIndex);
+    Require(mapOwnedPipeBombSprite && mapOwnedPipeBombSprite->owner == -1,
+            "map-owned HEAVYHBOMB begins without an owner from the map file");
     const std::int32_t pipeBombAmmoBeforeMapPickup =
         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
     for (int tic = 0; tic < 9; ++tic)
@@ -1901,7 +1901,8 @@ static void TestActorsWeaponsAndPickups()
                 player.GetPaletteFlashRed() == 0 &&
                 player.GetPaletteFlashGreen() == 32 &&
                 player.GetPaletteFlashBlue() == 0 &&
-                collectedMapPipeBomb && collectedMapPipeBomb->texture == -1,
+                collectedMapPipeBomb && collectedMapPipeBomb->texture == -1 &&
+                collectedMapPipeBomb->owner == mapOwnedPipeBombIndex,
             "a map-owned HEAVYHBOMB grants ammo, flashes green and keeps the current weapon");
 
     player.SetPaletteFlash(0, 0, 0, 0);
