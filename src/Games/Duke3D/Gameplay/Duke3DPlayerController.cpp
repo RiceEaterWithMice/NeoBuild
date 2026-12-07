@@ -86,6 +86,7 @@ bool Duke3DPlayerController::Initialize(const BuildGameImports &imports)
     actors_ = nullptr;
 
     BuildWorld &world = *imports.world;
+    previousPosition_ = world.camera.position;
     if (world.camera.sector < 0 ||
         static_cast<std::size_t>(world.camera.sector) >= world.sectors.size())
         return false;
@@ -101,6 +102,8 @@ bool Duke3DPlayerController::Initialize(const BuildGameImports &imports)
     player.status = PlayerSpriteStatus;
     player.texture = -1;
     player.clipDistance = static_cast<std::uint8_t>(PlayerClipRadius);
+    player.xRepeat = 64;
+    player.yRepeat = 64;
     player.owner = -1;
 
     playerSprite_ = imports.sprites->Create(player);
@@ -115,12 +118,16 @@ bool Duke3DPlayerController::Initialize(const BuildGameImports &imports)
 
 void Duke3DPlayerController::Shutdown() noexcept
 {
+    RemoveHoloDukeSprite();
     if (imports_ && playerSprite_ >= 0 && imports_->sprites)
         imports_->sprites->Destroy(static_cast<std::size_t>(playerSprite_));
 
     imports_ = nullptr;
     actors_ = nullptr;
     playerSprite_ = -1;
+    holoDukeSprite_ = -1;
+    holoDukeTile_ = -1;
+    previousPosition_ = {};
     keysDown_.fill(false);
     mouseDeltaX_ = 0;
     mouseDeltaY_ = 0;
@@ -132,6 +139,21 @@ void Duke3DPlayerController::Shutdown() noexcept
     gravityScale_ = 1.0;
     ladderClimbSpeed_ = 0.0;
     damageFlashRemaining_ = 0.0;
+    paletteFlashRemainingTics_ = 0;
+    paletteFlashTicAccumulator_ = 0.0;
+    paletteFlashRed_ = 0;
+    paletteFlashGreen_ = 0;
+    paletteFlashBlue_ = 0;
+    quickKickRemaining_ = 0.0;
+    actionTicAccumulator_ = 0.0;
+    quickKickTicsRemaining_ = 0;
+    tipTicsRemaining_ = 0;
+    quickKickFireRequested_ = false;
+    kneeTics_ = 0;
+    kneeTargetSprite_ = -1;
+    pendingPstompTarget_ = -1;
+    endGameTicsRemaining_ = 0;
+    endGameRequested_ = false;
     lastDamageType_ = Duke3DDamageType::Generic;
     verticalSpeed_ = 0.0;
     verticalVelocity_ = 0;
@@ -151,6 +173,70 @@ void Duke3DPlayerController::Shutdown() noexcept
     spawnPosition_ = {};
     spawnAngle_ = 0;
 }
+
+void Duke3DPlayerController::StartQuickKick() noexcept
+{
+    quickKickTicsRemaining_ = 14;
+    quickKickRemaining_ = 14.0 / 26.0;
+    quickKickFireRequested_ = false;
+}
+
+bool Duke3DPlayerController::ConsumeQuickKickFireRequest() noexcept
+{
+    const bool requested = quickKickFireRequested_;
+    quickKickFireRequested_ = false;
+    return requested;
+}
+
+bool Duke3DPlayerController::TryStartPstomp(std::size_t actorSpriteIndex) noexcept
+{
+    if (!imports_ || !imports_->world || !imports_->geometry || !imports_->sprites ||
+        kneeTics_ != 0 || playerSprite_ < 0)
+        return false;
+
+    const BuildSprite *playerSprite = imports_->sprites->Get(
+        static_cast<std::size_t>(playerSprite_));
+    const BuildSprite *actor = imports_->sprites->Get(actorSpriteIndex);
+    if (!playerSprite || !actor || playerSprite->xRepeat < 40 ||
+        playerSprite->sector < 0 || actor->sector < 0)
+        return false;
+
+    const BuildCamera &camera = imports_->world->camera;
+    const BuildVector3 actorEye{
+        actor->position.x,
+        actor->position.y,
+        actor->position.z - 4.0 * 256.0
+    };
+    const BuildVector3 playerTarget{
+        camera.position.x,
+        camera.position.y,
+        camera.position.z + 16.0 * 256.0
+    };
+    if (!imports_->geometry->CanSee(actorEye, actor->sector,
+                                    playerTarget, camera.sector))
+        return false;
+
+    kneeTics_ = 1;
+    kneeTargetSprite_ = static_cast<std::int32_t>(std::min<std::size_t>(
+        actorSpriteIndex, static_cast<std::size_t>(INT32_MAX)));
+    if (kneeTargetSprite_ < 0) kneeTargetSprite_ = -1;
+    return kneeTargetSprite_ >= 0;
+}
+
+std::int32_t Duke3DPlayerController::ConsumePstompTarget() noexcept
+{
+    const std::int32_t target = pendingPstompTarget_;
+    pendingPstompTarget_ = -1;
+    return target;
+}
+
+bool Duke3DPlayerController::ConsumeEndGameRequest() noexcept
+{
+    const bool requested = endGameRequested_;
+    endGameRequested_ = false;
+    return requested;
+}
+
 
 void Duke3DPlayerController::SetMovementOptions(bool alwaysRun, double mouseSensitivity,
                                                 bool invertMouse,
@@ -211,9 +297,25 @@ bool Duke3DPlayerController::Respawn() noexcept
     hardLandingCounter_ = 0;
     grounded_ = false;
     damageFlashRemaining_ = 0.0;
+    paletteFlashRemainingTics_ = 0;
+    paletteFlashTicAccumulator_ = 0.0;
+    paletteFlashRed_ = 0;
+    paletteFlashGreen_ = 0;
+    paletteFlashBlue_ = 0;
+    quickKickRemaining_ = 0.0;
+    actionTicAccumulator_ = 0.0;
+    quickKickTicsRemaining_ = 0;
+    tipTicsRemaining_ = 0;
+    quickKickFireRequested_ = false;
+    kneeTics_ = 0;
+    kneeTargetSprite_ = -1;
+    pendingPstompTarget_ = -1;
+    endGameTicsRemaining_ = 0;
+    endGameRequested_ = false;
     lastDamageType_ = Duke3DDamageType::Generic;
     selectedInventoryItem_ = Duke3DInventoryItem::Medkit;
     state_.PrepareRespawn();
+    RemoveHoloDukeSprite();
     return true;
 }
 
@@ -254,15 +356,67 @@ void Duke3DPlayerController::HandleInput(const BuildInputEvent &event) noexcept
     }
 }
 
+void Duke3DPlayerController::UpdateActionTimers(double deltaSeconds) noexcept
+{
+    if (!std::isfinite(deltaSeconds) || deltaSeconds <= 0.0) return;
+    actionTicAccumulator_ += std::min(deltaSeconds, 0.1) * 26.0;
+    while (actionTicAccumulator_ + 1.0e-9 >= 1.0)
+    {
+        actionTicAccumulator_ -= 1.0;
+        if (tipTicsRemaining_ > 0)
+            --tipTicsRemaining_;
+        if (quickKickTicsRemaining_ > 0)
+        {
+            --quickKickTicsRemaining_;
+            if (quickKickTicsRemaining_ == 8)
+                quickKickFireRequested_ = true;
+        }
+        if (kneeTics_ > 0)
+        {
+            const BuildSprite *target = kneeTargetSprite_ >= 0 && imports_ && imports_->sprites
+                ? imports_->sprites->Get(static_cast<std::size_t>(kneeTargetSprite_))
+                : nullptr;
+            if (target && imports_->world && imports_->geometry)
+            {
+                const std::int32_t targetAngle = imports_->geometry->GetAngle(
+                    static_cast<std::int32_t>(target->position.x - imports_->world->camera.position.x),
+                    static_cast<std::int32_t>(target->position.y - imports_->world->camera.position.y));
+                std::int32_t angleDelta = (targetAngle - imports_->world->camera.angle) & 2047;
+                if (angleDelta > 1023) angleDelta -= 2048;
+                imports_->world->camera.angle =
+                    (imports_->world->camera.angle + angleDelta / 4) & 2047;
+            }
+            ++kneeTics_;
+            if (kneeTics_ > 15)
+            {
+                pendingPstompTarget_ = kneeTargetSprite_;
+                kneeTargetSprite_ = -1;
+                kneeTics_ = 0;
+            }
+        }
+        if (endGameTicsRemaining_ > 0)
+        {
+            --endGameTicsRemaining_;
+            if (endGameTicsRemaining_ == 0)
+                endGameRequested_ = true;
+        }
+        state_.AdvanceHoloDukeTic();
+        UpdateHoloDukeSprite(true);
+    }
+    quickKickRemaining_ = static_cast<double>(quickKickTicsRemaining_) / 26.0;
+}
+
 void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
 {
     if (!imports_ || !imports_->world || !imports_->geometry) return;
 
     const double step = std::clamp(deltaSeconds, 0.0, 0.1);
     if (step <= 0.0) return;
+    AdvancePaletteFlash(step);
 
     if (state_.GetHealth() <= 0)
     {
+        previousPosition_ = imports_->world->camera.position;
         ClearInputState();
         horizontalVelocityX_ = 0;
         horizontalVelocityY_ = 0;
@@ -270,6 +424,17 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
         verticalSpeed_ = 0.0;
         movementTicAccumulator_ = 0.0;
         hardLandingCounter_ = 0;
+        actionTicAccumulator_ = 0.0;
+        quickKickTicsRemaining_ = 0;
+        quickKickRemaining_ = 0.0;
+        tipTicsRemaining_ = 0;
+        quickKickFireRequested_ = false;
+        kneeTics_ = 0;
+        kneeTargetSprite_ = -1;
+        pendingPstompTarget_ = -1;
+        endGameTicsRemaining_ = 0;
+        endGameRequested_ = false;
+        DestroyHoloDuke();
         UpdatePlayerSprite();
         imports_->view->SetCamera(imports_->world->camera);
         return;
@@ -277,11 +442,14 @@ void Duke3DPlayerController::FixedUpdate(double deltaSeconds)
 
     state_.UpdateTimedEffects(step, false);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
+    UpdateHoloDukeSprite();
+    UpdateActionTimers(step);
     UpdateLook(step);
 
     movementTicAccumulator_ += step;
     while (movementTicAccumulator_ + 1.0e-9 >= PlayerPhysicsTicSeconds)
     {
+        previousPosition_ = imports_->world->camera.position;
         // Duke3D resolves floor/ceiling contact before applying horizontal thrust.
         UpdateVerticalMovement(PlayerPhysicsTicSeconds);
         if (state_.GetHealth() <= 0)
@@ -352,12 +520,14 @@ void Duke3DPlayerController::ApplyDmoInput(const BuildDmoInput &input,
 
     const double step = std::clamp(deltaSeconds, 0.0, 0.1);
     if (step <= 0.0) return;
+    AdvancePaletteFlash(step);
     constexpr double DmoTicsPerSecond = 26.0;
     const double ticScale = step * DmoTicsPerSecond;
 
     ApplyDmoActionKeys(input.bits);
 
     BuildCamera &camera = imports_->world->camera;
+    previousPosition_ = camera.position;
     camera.angle = (camera.angle + static_cast<std::int32_t>(
         std::lround(static_cast<double>(input.angle) * ticScale))) & 2047;
     camera.horizon = std::clamp(camera.horizon + static_cast<std::int32_t>(
@@ -382,6 +552,8 @@ void Duke3DPlayerController::ApplyDmoInput(const BuildDmoInput &input,
 
     state_.UpdateTimedEffects(step);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - step);
+    UpdateActionTimers(step);
+    UpdateHoloDukeSprite();
     UpdateVerticalMovement(step);
     UpdatePlayerSprite();
     imports_->view->SetCamera(camera);
@@ -398,6 +570,8 @@ void Duke3DPlayerController::ApplyDmoActionKeys(std::uint32_t bits)
         (bits & ((1u << 3) | (1u << 13))) != 0;
     keysDown_[static_cast<std::size_t>(BuildKey::PageDown)] =
         (bits & ((1u << 4) | (1u << 14))) != 0;
+    keysDown_[static_cast<std::size_t>(BuildKey::E)] =
+        (bits & (1u << 29)) != 0;
     jumpRequested_ = jumpDown && !wasJumpDown;
 }
 
@@ -414,6 +588,7 @@ void Duke3DPlayerController::ApplyLegacyDmoTic(const BuildDmoInput &input)
     ApplyDmoActionKeys(input.bits);
 
     BuildCamera &camera = imports_->world->camera;
+    previousPosition_ = camera.position;
 
     // Turning is the recorded value doubled per tic, reduced by an eighth
     // under water. Vertical look only follows the recording at half strength.
@@ -423,8 +598,11 @@ void Duke3DPlayerController::ApplyLegacyDmoTic(const BuildDmoInput &input)
     camera.horizon = std::clamp(camera.horizon + (static_cast<std::int32_t>(input.horizon) >> 1),
                                 20, 180);
 
+    AdvancePaletteFlash(PlayerPhysicsTicSeconds);
     state_.UpdateTimedEffects(PlayerPhysicsTicSeconds);
     damageFlashRemaining_ = std::max(0.0, damageFlashRemaining_ - PlayerPhysicsTicSeconds);
+    UpdateActionTimers(PlayerPhysicsTicSeconds);
+    UpdateHoloDukeSprite();
     UpdateVerticalMovement(PlayerPhysicsTicSeconds);
     if (state_.GetHealth() > 0 && !IsHorizontalMovementSuppressed())
         ApplyHorizontalThrust(input.forward, input.sideways);
@@ -447,6 +625,28 @@ bool Duke3DPlayerController::IsGrounded() const noexcept
     return grounded_;
 }
 
+BuildVector3 Duke3DPlayerController::GetHorizontalVelocity() const noexcept
+{
+    return {
+        static_cast<double>(horizontalVelocityX_) / PlayerVelocityPositionScale,
+        static_cast<double>(horizontalVelocityY_) / PlayerVelocityPositionScale,
+        0.0
+    };
+}
+
+bool Duke3DPlayerController::IsCrouching() const noexcept
+{
+    return IsDown(BuildKey::LeftControl) || IsDown(BuildKey::RightControl);
+}
+
+std::uint8_t Duke3DPlayerController::GetPlayerSpriteXRepeat() const noexcept
+{
+    if (!imports_ || !imports_->sprites || playerSprite_ < 0) return 0;
+    const BuildSprite *sprite = imports_->sprites->Get(
+        static_cast<std::size_t>(playerSprite_));
+    return sprite ? sprite->xRepeat : 0;
+}
+
 std::uint8_t Duke3DPlayerController::GetHardLandingCounter() const noexcept
 {
     return hardLandingCounter_;
@@ -455,6 +655,17 @@ std::uint8_t Duke3DPlayerController::GetHardLandingCounter() const noexcept
 std::uint8_t Duke3DPlayerController::GetFallingCounter() const noexcept
 {
     return static_cast<std::uint8_t>(std::clamp(fallingCounter_, 0, 255));
+}
+
+void Duke3DPlayerController::WackView() noexcept
+{
+    if (!imports_ || !imports_->world || !imports_->view) return;
+
+    // Atomic's forceplayerangle raises the view horizon before the next
+    // player-look update. The current camera interface has no roll field.
+    BuildCamera &camera = imports_->world->camera;
+    camera.horizon = std::clamp(camera.horizon + 64, 0, 200);
+    imports_->view->SetCamera(camera);
 }
 
 void Duke3DPlayerController::Damage(std::int32_t amount, Duke3DDamageType type) noexcept
@@ -501,6 +712,58 @@ std::uint8_t Duke3DPlayerController::GetDamageFlashColor() const noexcept
     }
 }
 
+void Duke3DPlayerController::AdvancePaletteFlash(double deltaSeconds) noexcept
+{
+    if (paletteFlashRemainingTics_ <= 0 || !std::isfinite(deltaSeconds) ||
+        deltaSeconds <= 0.0)
+        return;
+
+    paletteFlashTicAccumulator_ += deltaSeconds * 26.0;
+    const double elapsedTics = std::floor(paletteFlashTicAccumulator_ + 1.0e-9);
+    if (elapsedTics <= 0.0) return;
+
+    const std::int32_t wholeTics = static_cast<std::int32_t>(std::min(
+        elapsedTics, static_cast<double>(INT32_MAX)));
+    paletteFlashRemainingTics_ = std::max(0, paletteFlashRemainingTics_ - wholeTics);
+    paletteFlashTicAccumulator_ = paletteFlashRemainingTics_ > 0
+        ? std::max(0.0, paletteFlashTicAccumulator_ - wholeTics) : 0.0;
+}
+
+void Duke3DPlayerController::SetPaletteFlash(std::int32_t durationTics,
+                                             std::int32_t red,
+                                             std::int32_t green,
+                                             std::int32_t blue) noexcept
+{
+    paletteFlashRemainingTics_ = std::max(0, durationTics);
+    paletteFlashTicAccumulator_ = 0.0;
+    paletteFlashRed_ = static_cast<std::uint8_t>(std::clamp(red, 0, 255));
+    paletteFlashGreen_ = static_cast<std::uint8_t>(std::clamp(green, 0, 255));
+    paletteFlashBlue_ = static_cast<std::uint8_t>(std::clamp(blue, 0, 255));
+}
+
+float Duke3DPlayerController::GetPaletteFlashAlpha() const noexcept
+{
+    if (paletteFlashRemainingTics_ <= 0) return 0.0f;
+    const std::uint32_t remainingTics = static_cast<std::uint32_t>(
+        std::min(paletteFlashRemainingTics_, 255));
+    return static_cast<float>((remainingTics | 128u) / 256.0);
+}
+
+std::uint8_t Duke3DPlayerController::GetPaletteFlashRed() const noexcept
+{
+    return paletteFlashRed_;
+}
+
+std::uint8_t Duke3DPlayerController::GetPaletteFlashGreen() const noexcept
+{
+    return paletteFlashGreen_;
+}
+
+std::uint8_t Duke3DPlayerController::GetPaletteFlashBlue() const noexcept
+{
+    return paletteFlashBlue_;
+}
+
 void Duke3DPlayerController::Heal(std::int32_t amount) noexcept
 {
     state_.AddHealth(amount);
@@ -522,6 +785,7 @@ bool Duke3DPlayerController::TeleportTo(const BuildVector3 &position,
 
     BuildCamera &camera = imports_->world->camera;
     camera.position = position;
+    previousPosition_ = position;
     camera.sector = actualSector;
     camera.angle = angle & 2047;
     verticalSpeed_ = 0.0;
@@ -537,6 +801,212 @@ bool Duke3DPlayerController::TeleportTo(const BuildVector3 &position,
     grounded_ = false;
     UpdatePlayerSprite();
     imports_->view->SetCamera(camera);
+    return true;
+}
+
+const BuildSprite *Duke3DPlayerController::GetHoloDukeSprite() const noexcept
+{
+    if (!imports_ || !imports_->sprites || !state_.IsHoloDukeOn() ||
+        holoDukeSprite_ < 0)
+        return nullptr;
+    const BuildSprite *sprite = imports_->sprites->Get(
+        static_cast<std::size_t>(holoDukeSprite_));
+    if (!sprite || sprite->status != 10 || sprite->texture != holoDukeTile_ ||
+        sprite->hitag != HoloDukeSpriteTag)
+        return nullptr;
+    return sprite;
+}
+
+void Duke3DPlayerController::DestroyHoloDuke() noexcept
+{
+    state_.SetHoloDukeOn(false);
+    RemoveHoloDukeSprite();
+}
+
+void Duke3DPlayerController::SetHoloDukeTile(std::int32_t tile) noexcept
+{
+    holoDukeTile_ = tile >= 0 && tile <= INT16_MAX ? tile : -1;
+    if (holoDukeTile_ < 0)
+    {
+        state_.SetHoloDukeOn(false);
+        RemoveHoloDukeSprite();
+    }
+}
+
+void Duke3DPlayerController::RemoveHoloDukeSprite() noexcept
+{
+    if (imports_ && imports_->sprites && holoDukeSprite_ >= 0)
+    {
+        BuildSprite *sprite = imports_->sprites->Get(static_cast<std::size_t>(holoDukeSprite_));
+        if (sprite && sprite->status == 10 && sprite->hitag == HoloDukeSpriteTag)
+        {
+            // Keep the slot stable because actor and projectile systems store sprite indexes.
+            sprite->texture = -1;
+            sprite->flags = static_cast<std::uint16_t>(sprite->flags | 0x8000u);
+            sprite->xRepeat = 0;
+            sprite->yRepeat = 0;
+            sprite->xVelocity = 0;
+            sprite->zVelocity = 0;
+            sprite->extra = 0;
+        }
+    }
+    holoDukeSprite_ = -1;
+}
+
+bool Duke3DPlayerController::UpdateHoloDukeSprite(bool advanceTic)
+{
+    if (!imports_ || !imports_->world || !imports_->sprites || !imports_->geometry)
+        return false;
+    if (!state_.IsHoloDukeOn())
+    {
+        RemoveHoloDukeSprite();
+        return true;
+    }
+    if (holoDukeTile_ < 0 || playerSprite_ < 0) return false;
+
+    BuildSprite *hologram = nullptr;
+    if (holoDukeSprite_ >= 0)
+        hologram = imports_->sprites->Get(static_cast<std::size_t>(holoDukeSprite_));
+    if (!hologram || hologram->status != 10 ||
+        hologram->texture != holoDukeTile_ ||
+        hologram->hitag != HoloDukeSpriteTag)
+    {
+        holoDukeSprite_ = -1;
+
+        // A saved hologram is already in the restored map; find it before creating another one.
+        for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
+        {
+            BuildSprite *candidate = imports_->sprites->Get(index);
+            if (candidate && candidate->status == 10 &&
+                candidate->hitag == HoloDukeSpriteTag)
+            {
+                hologram = candidate;
+                holoDukeSprite_ = static_cast<std::int32_t>(index);
+                if (candidate->texture < 0)
+                {
+                    const BuildSprite *player = imports_->sprites->Get(
+                        static_cast<std::size_t>(playerSprite_));
+                    if (!player || player->sector < 0) return false;
+                    candidate->position = player->position;
+                    candidate->sector = player->sector;
+                    candidate->texture = static_cast<std::int16_t>(holoDukeTile_);
+                    candidate->shade = player->shade;
+                    candidate->palette = player->palette;
+                    candidate->clipDistance = 40;
+                    candidate->xRepeat = 0;
+                    candidate->yRepeat = 0;
+                    candidate->flags = 0;
+                    candidate->angle = player->angle;
+                    candidate->owner = -1;
+                    candidate->extra = 0;
+                    candidate->yVelocity = static_cast<std::int16_t>(
+                        std::min<std::int32_t>(playerSprite_, INT16_MAX));
+                }
+                break;
+            }
+        }
+    }
+
+    if (!hologram)
+    {
+        const BuildSprite *player = imports_->sprites->Get(
+            static_cast<std::size_t>(playerSprite_));
+        if (!player || player->sector < 0) return false;
+
+        BuildSprite newHologram;
+        newHologram.position = player->position;
+        newHologram.sector = player->sector;
+        newHologram.status = 10;
+        newHologram.texture = static_cast<std::int16_t>(holoDukeTile_);
+        newHologram.shade = player->shade;
+        newHologram.palette = player->palette;
+        newHologram.clipDistance = 40;
+        newHologram.xRepeat = 0;
+        newHologram.yRepeat = 0;
+        newHologram.angle = player->angle;
+        newHologram.owner = -1;
+        newHologram.extra = 0;
+        newHologram.yVelocity = static_cast<std::int16_t>(std::min<std::int32_t>(
+            playerSprite_, INT16_MAX));
+        newHologram.hitag = HoloDukeSpriteTag;
+        const std::int32_t created = imports_->sprites->Create(newHologram);
+        if (created < 0) return false;
+        holoDukeSprite_ = created;
+        hologram = imports_->sprites->Get(static_cast<std::size_t>(created));
+        if (!hologram) return false;
+    }
+
+    if (!advanceTic) return true;
+
+    const BuildSprite *player = imports_->sprites->Get(
+        static_cast<std::size_t>(playerSprite_));
+    if (!player || hologram->sector < 0 ||
+        static_cast<std::size_t>(hologram->sector) >= imports_->world->sectors.size())
+        return false;
+
+    hologram->flags = 0;
+    if (hologram->xRepeat < 42)
+    {
+        hologram->xRepeat = static_cast<std::uint8_t>(
+            std::min(42, static_cast<int>(hologram->xRepeat) + 4));
+        hologram->flags = static_cast<std::uint16_t>(hologram->flags | 2u);
+    } else
+        hologram->xRepeat = 42;
+
+    if (hologram->yRepeat < 36)
+        hologram->yRepeat = static_cast<std::uint8_t>(
+            std::min(36, static_cast<int>(hologram->yRepeat) + 4));
+    else
+    {
+        hologram->yRepeat = 36;
+        const BuildSector &sector =
+            imports_->world->sectors[static_cast<std::size_t>(hologram->sector)];
+        if (sector.lotag != 2)
+        {
+            BuildVerticalRange range;
+            const BuildVector3 rangePosition{
+                hologram->position.x, hologram->position.y,
+                hologram->position.z - 1.0 * 256.0
+            };
+            range = imports_->geometry->GetZRange(
+                rangePosition, hologram->sector, 127.0, PlayerClipMask);
+            if (std::isfinite(range.floorZ))
+            {
+                const double floorLimit = range.floorZ - 1.0 * 256.0;
+                if (hologram->position.z < floorLimit)
+                {
+                    const std::int32_t gravity = actors_
+                        ? actors_->GetGravityConstant() : 176;
+                    if (hologram->zVelocity < 6144)
+                        hologram->zVelocity = static_cast<std::int16_t>(
+                            std::min(6144, static_cast<int>(hologram->zVelocity) + gravity));
+                    else
+                        hologram->zVelocity = 6144;
+                    hologram->position.z += hologram->zVelocity;
+                }
+                if (hologram->position.z >= floorLimit)
+                {
+                    hologram->position.z = floorLimit;
+                    hologram->zVelocity = 0;
+                }
+            }
+        }
+        if (hologram->zVelocity == 0 && sector.lotag == 1)
+            hologram->position.z += 32.0 * 256.0;
+    }
+
+    if (hologram->extra < 8)
+    {
+        hologram->xVelocity = 128;
+        hologram->angle = player->angle;
+        ++hologram->extra;
+    } else
+        hologram->angle = static_cast<std::int16_t>((2047 - player->angle) & 2047);
+
+    const std::int32_t updatedSector = imports_->geometry->FindSector(
+        { hologram->position.x, hologram->position.y }, hologram->sector);
+    if (updatedSector >= 0)
+        hologram->sector = static_cast<std::int16_t>(updatedSector);
     return true;
 }
 
@@ -557,8 +1027,24 @@ bool Duke3DPlayerController::CycleInventoryItem(bool reverse) noexcept
     return false;
 }
 
-bool Duke3DPlayerController::UseSelectedInventoryItem() noexcept
+bool Duke3DPlayerController::UseSelectedInventoryItem()
 {
+    if (selectedInventoryItem_ == Duke3DInventoryItem::HoloDuke)
+    {
+        if (holoDukeTile_ < 0 || !imports_ || !imports_->world ||
+            !imports_->sprites || !state_.GetHoloDukeAmount())
+            return false;
+        const bool used = state_.UseInventoryItem(selectedInventoryItem_);
+        if (!used) return false;
+        if (!UpdateHoloDukeSprite())
+        {
+            state_.SetHoloDukeOn(false);
+            RemoveHoloDukeSprite();
+            return false;
+        }
+        return true;
+    }
+
     const bool used = state_.UseInventoryItem(selectedInventoryItem_);
     if (used && !state_.HasInventoryItem(selectedInventoryItem_))
         CycleInventoryItem();

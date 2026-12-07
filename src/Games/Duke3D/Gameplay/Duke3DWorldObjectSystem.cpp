@@ -6,6 +6,7 @@
 #include "Duke3DWorldSimulation.h"
 
 #include <Core/BuildWorld.h>
+#include <Geometry/BuildGeometry.h>
 #include <Geometry/BuildSpriteSystem.h>
 
 #include <algorithm>
@@ -166,7 +167,8 @@ bool Duke3DWorldObjectSystem::RegisterBreakableTile(std::int32_t tile,
         if (sprite.texture != tile || sprite.status < 0 ||
             (sprite.flags & HiddenSpriteFlag) != 0)
             continue;
-        breakables_.push_back({ index, health, brokenTile, false });
+        breakables_.push_back({ index, health, brokenTile, false,
+            sprite.texture, sprite.flags });
         found = true;
     }
     return found;
@@ -189,7 +191,8 @@ bool Duke3DWorldObjectSystem::RegisterExplosiveTile(std::int32_t tile,
         if (sprite.texture != tile || sprite.status < 0 ||
             (sprite.flags & HiddenSpriteFlag) != 0)
             continue;
-        explosives_.push_back({ index, health, damage, radius, false });
+        explosives_.push_back({ index, health, damage, radius, false,
+            sprite.texture, sprite.flags });
         found = true;
     }
     return found;
@@ -272,7 +275,9 @@ bool Duke3DWorldObjectSystem::ApplyDamage(std::size_t spriteIndex,
 
 void Duke3DWorldObjectSystem::DetonateExplosive(std::size_t explosiveIndex) noexcept
 {
-    if (!imports_ || !imports_->sprites || explosiveIndex >= explosives_.size()) return;
+    if (!imports_ || !imports_->sprites || !imports_->geometry ||
+        explosiveIndex >= explosives_.size())
+        return;
 
     // Use a queue so a chain reaction cannot call itself forever.
     std::deque<std::size_t> pending;
@@ -297,14 +302,38 @@ void Duke3DWorldObjectSystem::DetonateExplosive(std::size_t explosiveIndex) noex
 
         if (actors_) actors_->ApplyRadiusDamage(origin, sector, radius, damage);
 
-        if (player_ && imports_->world && imports_->world->camera.sector == sector)
+        // Blast damage also reaches configured breakable props through open portals.
+        for (const Breakable &breakable : breakables_)
         {
-            const BuildVector3 playerPosition = imports_->world->camera.position;
+            if (breakable.destroyed) continue;
+            BuildSprite *targetSprite = imports_->sprites->Get(breakable.spriteIndex);
+            if (!targetSprite || targetSprite->sector < 0 ||
+                (targetSprite->flags & HiddenSpriteFlag) != 0)
+                continue;
+
+            const BuildVector3 targetPosition = targetSprite->position;
+            const double dx = targetPosition.x - origin.x;
+            const double dy = targetPosition.y - origin.y;
+            const double dz = (targetPosition.z - origin.z) * 0.25;
+            if (dx * dx + dy * dy + dz * dz > radius * radius)
+                continue;
+            if (!imports_->geometry->CanSee(
+                    origin, sector, targetPosition, targetSprite->sector))
+                continue;
+
+            ApplyDamage(breakable.spriteIndex, damage);
+        }
+
+        if (player_ && imports_->world)
+        {
+            const BuildCamera &camera = imports_->world->camera;
+            const BuildVector3 playerPosition = camera.position;
             const double dx = playerPosition.x - origin.x;
             const double dy = playerPosition.y - origin.y;
             const double dz = (playerPosition.z - origin.z) * 0.25;
             const double distanceSquared = dx * dx + dy * dy + dz * dz;
-            if (distanceSquared <= radius * radius)
+            if (distanceSquared <= radius * radius &&
+                imports_->geometry->CanSee(origin, sector, playerPosition, camera.sector))
             {
                 const double distance = std::sqrt(distanceSquared);
                 const double scale = std::clamp(1.0 - distance / radius, 0.0, 1.0);
@@ -318,11 +347,14 @@ void Duke3DWorldObjectSystem::DetonateExplosive(std::size_t explosiveIndex) noex
         {
             if (otherIndex == index || explosives_[otherIndex].exploded) continue;
             BuildSprite *otherSprite = imports_->sprites->Get(explosives_[otherIndex].spriteIndex);
-            if (!otherSprite || otherSprite->sector != sector) continue;
-            const double otherX = otherSprite->position.x - origin.x;
-            const double otherY = otherSprite->position.y - origin.y;
-            const double otherZ = (otherSprite->position.z - origin.z) * 0.25;
-            if (otherX * otherX + otherY * otherY + otherZ * otherZ <= radius * radius)
+            if (!otherSprite || otherSprite->sector < 0) continue;
+
+            const BuildVector3 otherPosition = otherSprite->position;
+            const double otherX = otherPosition.x - origin.x;
+            const double otherY = otherPosition.y - origin.y;
+            const double otherZ = (otherPosition.z - origin.z) * 0.25;
+            if (otherX * otherX + otherY * otherY + otherZ * otherZ <= radius * radius &&
+                imports_->geometry->CanSee(origin, sector, otherPosition, otherSprite->sector))
             {
                 explosives_[otherIndex].health = 0;
                 pending.push_back(otherIndex);
@@ -372,16 +404,43 @@ bool Duke3DWorldObjectSystem::ValidateSaveState(const SaveState &state) const no
 bool Duke3DWorldObjectSystem::RestoreSaveState(const SaveState &state) noexcept
 {
     if (!ValidateSaveState(state) || !imports_ || !imports_->sprites) return false;
+
+    // Check every saved sprite before changing any of the object state.
+    for (const Breakable &entry : breakables_)
+        if (!imports_->sprites->Get(entry.spriteIndex)) return false;
+    for (const Explosive &entry : explosives_)
+        if (!imports_->sprites->Get(entry.spriteIndex)) return false;
+
     for (std::size_t index = 0; index < breakables_.size(); ++index)
     {
         Breakable &entry = breakables_[index];
         entry.health = state.breakables[index].health;
         entry.destroyed = state.breakables[index].destroyed;
+
+        BuildSprite *sprite = imports_->sprites->Get(entry.spriteIndex);
+        sprite->texture = entry.originalTexture;
+        sprite->flags = entry.originalFlags;
+        if (entry.destroyed)
+        {
+            if (entry.brokenTile >= 0)
+                sprite->texture = static_cast<std::int16_t>(entry.brokenTile);
+            else
+                sprite->flags = static_cast<std::uint16_t>(
+                    sprite->flags | HiddenSpriteFlag);
+        }
     }
     for (std::size_t index = 0; index < explosives_.size(); ++index)
     {
-        explosives_[index].health = state.explosives[index].health;
-        explosives_[index].exploded = state.explosives[index].exploded;
+        Explosive &entry = explosives_[index];
+        entry.health = state.explosives[index].health;
+        entry.exploded = state.explosives[index].exploded;
+
+        BuildSprite *sprite = imports_->sprites->Get(entry.spriteIndex);
+        sprite->texture = entry.originalTexture;
+        sprite->flags = entry.originalFlags;
+        if (entry.exploded)
+            sprite->flags = static_cast<std::uint16_t>(
+                sprite->flags | HiddenSpriteFlag);
     }
     for (std::size_t index = 0; index < switches_.size(); ++index)
         switches_[index].used = state.usedSwitches[index];

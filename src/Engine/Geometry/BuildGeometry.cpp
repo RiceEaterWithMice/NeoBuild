@@ -672,7 +672,8 @@ BuildRayHit BuildCollision::HitScan(const BuildVector3 &origin, std::int32_t sta
 BuildMoveResult BuildCollision::ClipMove(const BuildVector3 &position, std::int32_t sectorIndex,
                                         const BuildVector2 &delta, double radius,
                                         double ceilingClearance, double floorClearance,
-                                        std::uint32_t clipType) const noexcept
+                                        std::uint32_t clipType,
+                                        std::int32_t ignoredSprite) const noexcept
 {
     BuildMoveResult result{ position, sectorIndex, false, -1 };
     if (!imports_ || !imports_->world || sectorIndex < 0 ||
@@ -683,19 +684,21 @@ BuildMoveResult BuildCollision::ClipMove(const BuildVector3 &position, std::int3
     const double maximumStep = std::max(1.0, std::max(0.0, radius) * 0.5);
     const int steps = static_cast<int>(std::min(256.0, std::ceil(length / maximumStep)));
     if (steps <= 1) return ClipMoveStep(position, sectorIndex, delta, radius,
-                                        ceilingClearance, floorClearance, clipType);
+                                        ceilingClearance, floorClearance, clipType, ignoredSprite);
 
     const BuildVector2 stepDelta{ delta.x / steps, delta.y / steps };
     for (int step = 0; step < steps; ++step)
     {
         const BuildMoveResult next = ClipMoveStep(result.position, result.sector, stepDelta, radius,
-                                                  ceilingClearance, floorClearance, clipType);
+                                                  ceilingClearance, floorClearance, clipType,
+                                                  ignoredSprite);
         result.position = next.position;
         result.sector = next.sector;
         if (next.collided)
         {
             result.collided = true;
             result.hitWall = next.hitWall;
+            result.hitSprite = next.hitSprite;
         }
     }
     return result;
@@ -704,7 +707,8 @@ BuildMoveResult BuildCollision::ClipMove(const BuildVector3 &position, std::int3
 BuildMoveResult BuildCollision::ClipMoveStep(const BuildVector3 &position, std::int32_t sectorIndex,
                                             const BuildVector2 &delta, double radius,
                                             double ceilingClearance, double floorClearance,
-                                            std::uint32_t clipType) const noexcept
+                                            std::uint32_t clipType,
+                                            std::int32_t ignoredSprite) const noexcept
 {
     BuildMoveResult result{ position, sectorIndex, false, -1 };
     if (!imports_ || !imports_->world || !imports_->geometry || sectorIndex < 0 ||
@@ -727,6 +731,7 @@ BuildMoveResult BuildCollision::ClipMoveStep(const BuildVector3 &position, std::
         double earliest = 1.0;
         BuildVector2 collisionNormal{};
         std::int32_t collisionWall = -1;
+        std::int32_t collisionSprite = -1;
         const BuildSector &sector = world.sectors[static_cast<std::size_t>(result.sector)];
         const std::uint64_t endWall = static_cast<std::uint64_t>(sector.firstWall) + sector.wallCount;
 
@@ -825,6 +830,7 @@ BuildMoveResult BuildCollision::ClipMoveStep(const BuildVector3 &position, std::
         {
             for (std::size_t spriteIndex = 0; spriteIndex < world.sprites.size(); ++spriteIndex)
             {
+                if (static_cast<std::int32_t>(spriteIndex) == ignoredSprite) continue;
                 const BuildSprite &sprite = world.sprites[spriteIndex];
                 if (sprite.sector != result.sector || (sprite.flags & spriteClipMask) == 0 ||
                     (sprite.flags & 32u) != 0 ||
@@ -847,6 +853,7 @@ BuildMoveResult BuildCollision::ClipMoveStep(const BuildVector3 &position, std::
                     earliest = spriteT;
                     collisionNormal = spriteNormal;
                     collisionWall = -1;
+                    collisionSprite = static_cast<std::int32_t>(spriteIndex);
                 }
             }
         }
@@ -863,7 +870,15 @@ BuildMoveResult BuildCollision::ClipMoveStep(const BuildVector3 &position, std::
         }
 
         result.collided = true;
-        if (collisionWall >= 0) result.hitWall = collisionWall;
+        if (collisionWall >= 0)
+        {
+            result.hitWall = collisionWall;
+            result.hitSprite = -1;
+        } else if (collisionSprite >= 0)
+        {
+            result.hitWall = -1;
+            result.hitSprite = collisionSprite;
+        }
         const double safeT = std::max(0.0, earliest - 0.5 / remainingLength);
         current.x += remaining.x * safeT;
         current.y += remaining.y * safeT;
@@ -994,7 +1009,8 @@ BuildMoveResult BuildCollision::PushMove(const BuildVector3 &position, std::int3
 }
 
 BuildVerticalRange BuildCollision::GetZRange(const BuildVector3 &position, std::int32_t sectorIndex,
-                                             double wallDistance, std::uint32_t clipType) const noexcept
+                                             double wallDistance, std::uint32_t clipType,
+                                             std::int32_t ignoredSprite) const noexcept
 {
     BuildVerticalRange range;
     if (!imports_ || !imports_->world || !imports_->geometry || sectorIndex < 0 ||
@@ -1073,8 +1089,10 @@ BuildVerticalRange BuildCollision::GetZRange(const BuildVector3 &position, std::
 
     if (spriteClipMask != 0)
     {
-        for (const BuildSprite &sprite : world.sprites)
+        for (std::size_t spriteIndex = 0; spriteIndex < world.sprites.size(); ++spriteIndex)
         {
+            if (static_cast<std::int32_t>(spriteIndex) == ignoredSprite) continue;
+            const BuildSprite &sprite = world.sprites[spriteIndex];
             if (sprite.sector < 0 || static_cast<std::size_t>(sprite.sector) >= visited.size() ||
                 !visited[static_cast<std::size_t>(sprite.sector)] ||
                 (sprite.flags & spriteClipMask) == 0 || sprite.texture < 0 ||

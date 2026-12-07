@@ -417,6 +417,14 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
         Shutdown();
         return false;
     }
+    std::string plutoError;
+    if (!pluto_.Initialize(imports, player_, interactions_, &plutoError))
+    {
+        std::cerr << "Duke3D: " << plutoError << '\n';
+        Shutdown();
+        return false;
+    }
+
     if (!LoadGameSounds(&resourceError))
     {
         std::cerr << "Duke3D: " << resourceError << '\n';
@@ -430,6 +438,7 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
         settings_ = {};
     }
     ApplySettings();
+    pluto_.SetMessagesEnabled(settings_.messagesEnabled);
     gameFlow_.Reset();
     sessionStarted_ = false;
     showAutomap_ = false;
@@ -813,7 +822,7 @@ bool Duke3DGame::LoadGameResources(std::string *error)
 
 bool Duke3DGame::LoadGameSounds(std::string *error)
 {
-    return imports_ && sounds_.Initialize(*imports_, error);
+    return imports_ && sounds_.Initialize(*imports_, error, &pluto_);
 }
 
 void Duke3DGame::ApplySettings() noexcept
@@ -823,6 +832,28 @@ void Duke3DGame::ApplySettings() noexcept
     sounds_.SetVoicesEnabled(settings_.dukeTalkEnabled);
     sounds_.SetAmbienceEnabled(settings_.ambienceEnabled);
     sounds_.SetParentalLock(settings_.parentalLock);
+    pluto_.SetMonstersOff(settings_.monstersOff);
+    pluto_.SetRespawnOptions(settings_.respawnMonsters, settings_.respawnItems,
+                             settings_.respawnInventory);
+    if (sessionStarted_)
+    {
+        const std::int32_t playerSpriteTile = pluto_.GetDefineValue("APLAYER");
+        const std::int32_t respawnItemTime = pluto_.GetDefineValue("RESPAWNITEMTIME");
+        const bool respawnOptionsValid = playerSpriteTile >= 0 &&
+            (!settings_.respawnItems || respawnItemTime > 0) &&
+            weapons_.SetHeavyBombRespawnOptions(settings_.respawnItems,
+                respawnItemTime, playerSpriteTile,
+                pluto_.GetDefineValue("RESPAWNMARKERRED"),
+                pluto_.GetDefineValue("RESPAWNMARKERYELLOW"),
+                pluto_.GetDefineValue("RESPAWNMARKERGREEN"),
+                pluto_.GetDefineValue("TRANSPORTERSTAR"));
+        if (!respawnOptionsValid)
+        {
+            std::cerr << "Duke3D: item respawn settings could not be applied; "
+                         "the current map is missing required CON definitions\n";
+            menuMessage_ = "Item respawn settings could not be applied.";
+        }
+    }
 
     if (!imports_) return;
     if (imports_->palette)
@@ -910,10 +941,23 @@ void Duke3DGame::PrepareMapSpritesForRendering() noexcept
 
 bool Duke3DGame::StartGameplaySystems()
 {
-    if (!imports_ || !player_.Initialize(*imports_)) return false;
+    if (!imports_) return false;
+
+    const std::int32_t heavyBombTile = pluto_.GetDefineValue("HEAVYHBOMB");
+    const BuildTile *heavyBombArt = imports_->assets && heavyBombTile >= 0
+        ? imports_->assets->GetTile(static_cast<std::size_t>(heavyBombTile)) : nullptr;
+    if (!heavyBombArt || heavyBombArt->width == 0 || heavyBombArt->height == 0)
+    {
+        std::cerr << "Duke3D: required HEAVYHBOMB ART tile is missing or invalid\\n";
+        return false;
+    }
+
+    if (!player_.Initialize(*imports_)) return false;
+    player_.SetHoloDukeTile(pluto_.GetDefineValue("APLAYER"));
     actors_.SetSpawnSkill(difficulty_);
     player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
                                settings_.invertMouse, settings_.screenTilting);
+    actors_.SetMonstersOff(settings_.monstersOff);
     if (!traversal_.Initialize(*imports_, player_) ||
         !actors_.Initialize(*imports_, &sounds_) ||
         !pickups_.Initialize(*imports_) ||
@@ -921,15 +965,71 @@ bool Duke3DGame::StartGameplaySystems()
         !worldSimulation_.Initialize(*imports_, player_, interactions_, &sounds_) ||
         !worldObjects_.Initialize(*imports_, player_, worldSimulation_, actors_) ||
         !weapons_.Initialize(*imports_, player_, actors_, &worldObjects_, &sounds_) ||
-        !scripts_.Initialize(*imports_, player_, interactions_) ||
         !mapEvents_.Initialize(*imports_, &sounds_))
     {
         ShutdownGameplaySystems();
         return false;
     }
+    weapons_.SetHeavyBombPickupTile(heavyBombTile);
+    if (!weapons_.SetHeavyBombWaterSplashTile(
+            pluto_.GetDefineValue("WATERSPLASH2"),
+            pluto_.GetDefineValue("FLOORSLIME")))
+    {
+        std::cerr << "Duke3D: required WATERSPLASH2 definition is invalid\n";
+        ShutdownGameplaySystems();
+        return false;
+    }
+    if (!weapons_.SetHeavyBombDetonationOptions(
+            pluto_.GetDefineValue("PIPEBOMBRADIUS"),
+            pluto_.GetDefineValue("HANDBOMB_WEAPON_STRENGTH"),
+            pluto_.GetDefineValue("EXPLOSION2"),
+            pluto_.GetDefineValue("EXPLOSION2BOT"),
+            pluto_.GetDefineValue("HANDREMOTE"),
+            pluto_.GetDefineValue("SCRAP6")))
+    {
+        std::cerr << "Duke3D: required pipe-bomb radius, strength and presentation definitions are invalid\n";
+        ShutdownGameplaySystems();
+        return false;
+    }
+    weapons_.InitializeHeavyBombMapActors();
+    if (!weapons_.SetHeavyBombRespawnOptions(settings_.respawnItems,
+            pluto_.GetDefineValue("RESPAWNITEMTIME"),
+            pluto_.GetDefineValue("APLAYER"),
+            pluto_.GetDefineValue("RESPAWNMARKERRED"),
+            pluto_.GetDefineValue("RESPAWNMARKERYELLOW"),
+            pluto_.GetDefineValue("RESPAWNMARKERGREEN"),
+            pluto_.GetDefineValue("TRANSPORTERSTAR")))
+    {
+        std::cerr << "Duke3D: required APLAYER, RESPAWNITEMTIME or TRANSPORTERSTAR definition is invalid\n";
+        ShutdownGameplaySystems();
+        return false;
+    }
+    pickups_.SetConWeaponPickupTiles({
+        pluto_.GetDefineValue("FIRSTGUNSPRITE"),
+        pluto_.GetDefineValue("SHOTGUNSPRITE"),
+        pluto_.GetDefineValue("CHAINGUNSPRITE"),
+        pluto_.GetDefineValue("RPGSPRITE"),
+        pluto_.GetDefineValue("SHRINKERSPRITE"),
+        pluto_.GetDefineValue("DEVISTATORSPRITE"),
+        pluto_.GetDefineValue("TRIPBOMBSPRITE"),
+        pluto_.GetDefineValue("FREEZESPRITE")
+    });
+
+    // These original weapons have CON actors that own their pickup behavior.
+
     worldSimulation_.SetMapEventSystem(&mapEvents_);
     player_.SetActorSystem(&actors_);
+    actors_.SetWorldObjectSystem(&worldObjects_);
     actors_.SetDifficulty(difficulty_);
+
+    std::string conBindingError;
+    if (!pluto_.BindGameplaySystems(actors_, &weapons_, &sounds_, &conBindingError))
+    {
+        std::cerr << "Duke3D: " << conBindingError << '\n';
+        ShutdownGameplaySystems();
+        return false;
+    }
+
     observedKillCount_ = actors_.GetKillCount();
     observedPickupCount_ = pickups_.GetCollectedCount();
     return true;
@@ -937,10 +1037,10 @@ bool Duke3DGame::StartGameplaySystems()
 
 void Duke3DGame::ShutdownGameplaySystems() noexcept
 {
+    pluto_.UnbindGameplaySystems();
     mapEvents_.Shutdown();
     weapons_.Shutdown();
     traversal_.Shutdown();
-    scripts_.Shutdown();
     worldObjects_.Shutdown();
     worldSimulation_.Shutdown();
     interactions_.Shutdown();
@@ -976,7 +1076,8 @@ bool Duke3DGame::StartMap(const std::string &mapName)
         return false;
     }
     episode_.BeginLevel(imports_->world->mapName);
-    scripts_.TriggerMapStart();
+    pluto_.ClearQuotePriority();
+    pluto_.TriggerMapStart();
     showAutomap_ = false;
     automap_.Reset();
     messageSecondsRemaining_ = 0.0;
@@ -1105,7 +1206,7 @@ bool Duke3DGame::CompletePendingMenuOperation()
         gameFlow_.CompleteRespawn();
     }
     if (operation == PendingMenuOperation::LoadGame)
-        scripts_.SetMessage("Game loaded.");
+        pluto_.SetMessage("Game loaded.");
 
     menu_.Close();
     menuMessage_.clear();
@@ -1430,6 +1531,7 @@ void Duke3DGame::Shutdown() noexcept
         if (!EndDmoRecording(&error)) dmo_->Stop();
     } else if (dmoPlaybackActive_)
         StopDmoPlayback();
+    pluto_.Shutdown();
     ShutdownGameplaySystems();
     parentalLockSystem_.Reset();
     episode_.Shutdown();
@@ -1501,16 +1603,16 @@ void Duke3DGame::ActivateNearTag()
 
     if (episode_.TryExit(tag.lotag, tag.hitag))
     {
-        scripts_.SetMessage("Level complete. Press Enter to continue.");
+        pluto_.SetMessage("Level complete. Press Enter to continue.");
         return;
     }
 
-    bool handled = scripts_.TriggerUse(tag.lotag, tag.hitag);
+    bool handled = pluto_.TriggerUse(tag.lotag, tag.hitag);
     if (!handled)
     {
         std::string message;
         handled = worldObjects_.ActivateByTag(tag.lotag, tag.hitag, &message);
-        if (!message.empty()) scripts_.SetMessage(std::move(message));
+        if (!message.empty()) pluto_.SetMessage(std::move(message));
     }
     if (!handled) worldSimulation_.ActivateByTag(tag.lotag, tag.hitag);
 }
@@ -1764,6 +1866,17 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
 
     if (!sessionStarted_) return;
 
+    if (event.type == BuildInputEventType::KeyDown && !event.repeat &&
+        event.key == BuildKey::F8)
+    {
+        settings_.messagesEnabled = !settings_.messagesEnabled;
+        pluto_.SetMessagesEnabled(settings_.messagesEnabled);
+        pluto_.SetMessage(settings_.messagesEnabled
+            ? "MESSAGES: ON" : "MESSAGES: OFF", true);
+        SaveMenuSettings();
+        return;
+    }
+
     if (episode_.GetStage() == Duke3DEpisodeSystem::Stage::Intermission)
     {
         if (event.type == BuildInputEventType::KeyDown && !event.repeat &&
@@ -1775,7 +1888,7 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
                 if (episode_.ConsumeTransition(nextMap))
                     QueueMapStart(nextMap);
             } else
-                scripts_.SetMessage("Episode complete.");
+                pluto_.SetMessage("Episode complete.");
         }
         return;
     }
@@ -1830,8 +1943,8 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
         else if (event.key == BuildKey::F5)
         {
             std::string error;
-            if (SaveGame(QuickSavePath, &error)) scripts_.SetMessage("Game saved.");
-            else scripts_.SetMessage("Save failed: " + error);
+            if (SaveGame(QuickSavePath, &error)) pluto_.SetMessage("Game saved.");
+            else pluto_.SetMessage("Save failed: " + error);
         } else if (event.key == BuildKey::F9)
         {
             QueueGameLoad(QuickSavePath);
@@ -1896,15 +2009,6 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
 {
     if (!imports_ || !initialized_ || !sessionStarted_ || menu_.IsOpen()) return;
 
-    // Messages stay up for 100 game tics (30 per second), restarting whenever a
-    // new one is posted.
-    if (scripts_.GetMessageSerial() != shownMessageSerial_)
-    {
-        shownMessageSerial_ = scripts_.GetMessageSerial();
-        messageSecondsRemaining_ = MessageDisplaySeconds;
-    }
-    messageSecondsRemaining_ = std::max(0.0, messageSecondsRemaining_ - deltaSeconds);
-
     // Relative mouse input is enabled only while the player is in the level.
     imports_->view->SetMouseCapture(true);
     const bool wasPlayingDmo = dmo_->GetMode() == BuildDemoSystem::Mode::Playback;
@@ -1967,6 +2071,21 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
     } else
         player_.FixedUpdate(deltaSeconds);
 
+    const std::int32_t pstompTarget = player_.ConsumePstompTarget();
+    if (pstompTarget >= 0)
+        actors_.ApplyPstompHit(static_cast<std::size_t>(pstompTarget),
+            static_cast<std::size_t>(std::max(0, player_.GetPlayerSpriteIndex())),
+            pluto_.GetDefineValue("JIBS6"), pluto_.GetDefineValue("BLOODPOOL"),
+            pluto_.GetDefineValue("FECES"), pluto_.GetDefineValue("NUKEBARREL"),
+            pluto_.GetDefineValue("TIRE"));
+    if (player_.ConsumeEndGameRequest())
+    {
+        episode_.EndGame();
+        sounds_.StopAllSounds();
+        sounds_.PauseMusic();
+        return;
+    }
+
     if (dmo_->GetMode() == BuildDemoSystem::Mode::Recording)
     {
         const BuildCamera &cameraAfter = imports_->world->camera;
@@ -2010,14 +2129,17 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
         }
     }
 
+    if (player_.ConsumeQuickKickFireRequest())
+        weapons_.QuickKick();
     weapons_.FixedUpdate(deltaSeconds);
     actors_.FixedUpdate(deltaSeconds, player_);
-    pickups_.FixedUpdate(player_);
+    weapons_.UpdateHeavyBombPickups(deltaSeconds);
+    pickups_.FixedUpdate(player_, deltaSeconds);
 
     const std::size_t killCount = actors_.GetKillCount();
     while (observedKillCount_ < killCount)
     {
-        scripts_.TriggerActorKilled();
+        pluto_.TriggerActorKilled();
         episode_.AddKill();
         player_.GetMutableState().AddScore(100);
         ++observedKillCount_;
@@ -2026,13 +2148,26 @@ void Duke3DGame::FixedUpdate(double deltaSeconds)
     const std::size_t pickupCount = pickups_.GetCollectedCount();
     while (observedPickupCount_ < pickupCount)
     {
-        scripts_.TriggerPickupCollected();
+        pluto_.TriggerPickupCollected();
         episode_.AddPickup();
         player_.GetMutableState().AddScore(25);
         ++observedPickupCount_;
     }
 
-    scripts_.FixedUpdate(deltaSeconds);
+    pluto_.FixedUpdate(deltaSeconds);
+
+    // Start the timer on the same update that a script posts the quote.
+    if (pluto_.GetMessageSerial() != shownMessageSerial_)
+    {
+        shownMessageSerial_ = pluto_.GetMessageSerial();
+        messageSecondsRemaining_ = MessageDisplaySeconds;
+    } else
+    {
+        messageSecondsRemaining_ = std::max(0.0, messageSecondsRemaining_ - deltaSeconds);
+        if (messageSecondsRemaining_ <= 0.0)
+            pluto_.ClearQuotePriority();
+    }
+
     interactions_.FixedUpdate(deltaSeconds);
     worldSimulation_.FixedUpdate(deltaSeconds);
 
@@ -2080,8 +2215,14 @@ void Duke3DGame::Render(const BuildGameFrameContext &context)
         if (imports_->world)
             automap_.Update(*imports_->world, imports_->world->camera.sector);
         hud_.Render(*imports_, player_.GetState(), showAutomap_,
-                    messageSecondsRemaining_ > 0.0 ? scripts_.GetMessage() : std::string(),
-                    &weapons_, player_.GetDamageFlashAlpha(), player_.GetDamageFlashColor());
+                    messageSecondsRemaining_ > 0.0 ? pluto_.GetMessage() : std::string(),
+                    &weapons_, player_.GetDamageFlashAlpha(), player_.GetDamageFlashColor(),
+                    player_.GetPaletteFlashAlpha(), player_.GetPaletteFlashRed(),
+                    player_.GetPaletteFlashGreen(), player_.GetPaletteFlashBlue(),
+                    player_.GetTipTimer(), pluto_.GetDefineValue("TIP"),
+                    player_.GetKneeTics(), pluto_.GetDefineValue("KNEE"),
+                    static_cast<std::int32_t>(std::clamp(
+                        std::ceil(messageSecondsRemaining_ * 30.0), 0.0, 100.0)));
     }
 
     if (menu_.IsOpen())
@@ -2146,7 +2287,8 @@ bool Duke3DGame::SaveGame(const std::string &path, std::string *error) const
         return false;
     }
     return saveSystem_.Save(*imports_, player_.GetState(), actors_, interactions_,
-                            pickups_, scripts_, worldSimulation_, worldObjects_, episode_, path, error);
+                            pickups_, pluto_, worldSimulation_, worldObjects_, episode_,
+                            weapons_, path, error);
 }
 
 bool Duke3DGame::LoadGame(const std::string &path, std::string *error)
@@ -2193,8 +2335,8 @@ bool Duke3DGame::LoadGame(const std::string &path, std::string *error)
             {
                 std::string restoreError;
                 restored = saveSystem_.Load(*imports_, player_.GetMutableState(), actors_,
-                    interactions_, pickups_, scripts_, worldSimulation_, worldObjects_,
-                    episode_, rollbackPath, &restoreError);
+                    interactions_, pickups_, pluto_, worldSimulation_, worldObjects_,
+                    episode_, weapons_, rollbackPath, &restoreError);
                 if (restored)
                 {
                     weapons_.ResetTransientState();
@@ -2256,8 +2398,8 @@ bool Duke3DGame::LoadGame(const std::string &path, std::string *error)
     }
 
     if (!saveSystem_.Load(*imports_, player_.GetMutableState(), actors_,
-                          interactions_, pickups_, scripts_, worldSimulation_,
-                          worldObjects_, episode_, path, error))
+                          interactions_, pickups_, pluto_, worldSimulation_,
+                          worldObjects_, episode_, weapons_, path, error))
     {
         const std::string loadError = error ? *error : "save data is invalid";
         const bool restored = restorePreviousState();

@@ -3,6 +3,7 @@
 #include <Audio/BuildAudio.h>
 #include <SDK/BuildGame.h>
 #include <Resources/BuildFileSystem.h>
+#include "Duke3DPlutoRuntime.h"
 #include <Core/BuildWorld.h>
 #include <Geometry/BuildGeometry.h>
 
@@ -26,7 +27,8 @@ class Duke3DSoundBank final
 public:
     static constexpr std::uint32_t DefaultMaximumVoices = 8;
 
-    bool Initialize(const BuildGameImports &imports, std::string *error = nullptr)
+    bool Initialize(const BuildGameImports &imports, std::string *error = nullptr,
+                    const Duke3DPlutoRuntime *conRuntime = nullptr)
     {
         Shutdown();
         if (!imports.audio || !imports.fileSystem)
@@ -41,6 +43,9 @@ public:
         hasOriginalMaximumVoices_ = true;
         audio_->SetMaximumVoices(DefaultMaximumVoices);
         fileSystem_ = imports.fileSystem;
+        conRuntime_ = conRuntime;
+        conMusicDefinitionsAvailable_ =
+            conRuntime_ && conRuntime_->HasMusicDefinitions();
         LoadLegacySoundDefinitions();
 
         std::vector<std::uint8_t> data;
@@ -65,6 +70,17 @@ public:
         }
         LoadLegacyMenuSounds();
         ApplyLegacyAliasMetadata();
+        voiceFinishedListenerId_ = audio_->AddVoiceFinishedListener(
+            [this](BuildVoiceHandle handle, std::uint64_t)
+            {
+                HandleVoiceFinished(handle);
+            });
+        if (voiceFinishedListenerId_ == 0)
+        {
+            if (error) *error = "could not register the Duke3D sound completion listener";
+            Shutdown();
+            return false;
+        }
         if (error) error->clear();
         return true;
     }
@@ -131,18 +147,25 @@ public:
     void StopVoice(BuildVoiceHandle handle) noexcept
     {
         if (!audio_ || handle <= 0) return;
+        const auto active = std::find_if(activeVoices_.begin(), activeVoices_.end(),
+            [handle](const ActiveVoice &voice) { return voice.handle == handle; });
+        const bool releasesSpriteSlot = active != activeVoices_.end() &&
+            active->spriteOwned && active->number >= 0;
+        const std::int32_t number = active == activeVoices_.end()
+            ? -1 : active->number;
+
         audio_->Stop(handle);
         activeVoices_.erase(std::remove_if(activeVoices_.begin(), activeVoices_.end(),
             [handle](const ActiveVoice &voice) { return voice.handle == handle; }),
             activeVoices_.end());
         ambienceVoices_.erase(std::remove(ambienceVoices_.begin(),
             ambienceVoices_.end(), handle), ambienceVoices_.end());
+        if (releasesSpriteSlot) CompleteSpriteSound(number);
     }
 
     bool StopNumbered(std::int32_t number) noexcept
     {
         if (!audio_ || number < 0) return false;
-        PruneVoices();
         const auto latest = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
             [number](const ActiveVoice &voice) { return voice.number == number; });
         if (latest == activeVoices_.rend()) return false;
@@ -152,19 +175,49 @@ public:
         return true;
     }
 
+    // CON stops the voice stored in the final SoundOwner slot.
+    bool StopLatestSpriteNumbered(std::int32_t number) noexcept
+    {
+        if (!audio_ || number < 0) return false;
+        const auto found = spriteSoundOwners_.find(number);
+        if (found == spriteSoundOwners_.end() || found->second.count == 0)
+            return false;
+
+        const BuildVoiceHandle handle =
+            found->second.slots[found->second.count - 1].handle;
+        const auto active = std::find_if(activeVoices_.begin(), activeVoices_.end(),
+            [handle, number](const ActiveVoice &voice)
+            {
+                return voice.handle == handle && voice.number == number &&
+                    voice.spriteOwned;
+            });
+        if (active != activeVoices_.end())
+            StopVoice(handle);
+        else
+        {
+            if (handle > 0) audio_->Stop(handle);
+            CompleteSpriteSound(number);
+        }
+        return true;
+    }
+
     bool StopNumberedFromOwner(std::int32_t number, std::int32_t owner) noexcept
     {
         if (!audio_ || number < 0 || owner < 0) return false;
-        PruneVoices();
-        const auto latest = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
-            [number, owner](const ActiveVoice &voice)
-            {
-                return voice.number == number && voice.owner == owner;
-            });
-        if (latest == activeVoices_.rend()) return false;
+        const auto found = spriteSoundOwners_.find(number);
+        if (found == spriteSoundOwners_.end() || found->second.count == 0)
+            return false;
 
-        const BuildVoiceHandle handle = latest->handle;
-        StopVoice(handle);
+        const auto slotEnd = found->second.slots.begin() + found->second.count;
+        const auto slot = std::find_if(found->second.slots.begin(), slotEnd,
+            [owner](const SpriteSoundOwnerSlot &entry)
+            {
+                return entry.owner == owner;
+            });
+        if (slot == slotEnd) return false;
+
+        const BuildVoiceHandle handle = slot->handle;
+        if (handle > 0) audio_->Stop(handle);
         return true;
     }
 
@@ -172,8 +225,6 @@ public:
     std::uint32_t UpdateOwnedVoices()
     {
         if (!imports_ || !imports_->world || !audio_) return 0;
-        PruneVoices();
-
         struct SourceVoice
         {
             BuildVoiceHandle handle = 0;
@@ -182,10 +233,23 @@ public:
         };
 
         std::vector<SourceVoice> sources;
-        for (const ActiveVoice &voice : activeVoices_)
+        for (const auto &entry : spriteSoundOwners_)
         {
-            if (voice.positional && voice.owner >= 0)
-                sources.push_back({ voice.handle, voice.owner, voice.attenuationRadius });
+            const SpriteSoundOwnerList &ownerList = entry.second;
+            for (std::size_t slotIndex = 0; slotIndex < ownerList.count; ++slotIndex)
+            {
+                const SpriteSoundOwnerSlot &slot = ownerList.slots[slotIndex];
+                if (slot.owner < 0 || slot.handle <= 0) continue;
+
+                const auto active = std::find_if(activeVoices_.begin(), activeVoices_.end(),
+                    [&slot](const ActiveVoice &voice)
+                    {
+                        return voice.handle == slot.handle && voice.positional;
+                    });
+                const double attenuationRadius = active == activeVoices_.end()
+                    ? 0.0 : active->attenuationRadius;
+                sources.push_back({ slot.handle, slot.owner, attenuationRadius });
+            }
         }
 
         std::uint32_t updated = 0;
@@ -274,7 +338,6 @@ public:
                              std::int32_t sector, double attenuationRadius = 0.0)
     {
         if (!audio_) return false;
-        PruneVoices();
         bool beyondAudibleRange = false;
         for (ActiveVoice &voice : activeVoices_)
         {
@@ -300,6 +363,9 @@ public:
 
     void Shutdown() noexcept
     {
+        if (audio_ && voiceFinishedListenerId_ != 0)
+            audio_->RemoveVoiceFinishedListener(voiceFinishedListenerId_);
+        voiceFinishedListenerId_ = 0;
         StopMusic();
         StopAllSounds();
         if (audio_)
@@ -319,6 +385,7 @@ public:
         musicTracks_.clear();
         ambienceVoices_.clear();
         musicManifestRequired_ = false;
+        conMusicDefinitionsAvailable_ = false;
         soundEnabled_ = true;
         musicEnabled_ = true;
         voicesEnabled_ = true;
@@ -330,12 +397,54 @@ public:
         hasOriginalMaximumVoices_ = false;
         imports_ = nullptr;
         fileSystem_ = nullptr;
+        conRuntime_ = nullptr;
         audio_ = nullptr;
     }
 
     bool HasSound(const std::string &name) const noexcept
     {
         return sounds_.find(name) != sounds_.end();
+    }
+
+    bool HasActiveVoiceForOwner(std::int32_t owner) const noexcept
+    {
+        if (!audio_ || owner < 0) return false;
+        return std::any_of(activeVoices_.begin(), activeVoices_.end(),
+            [this, owner](const ActiveVoice &voice)
+            {
+                return voice.owner == owner && audio_->IsActive(voice.handle);
+            });
+    }
+
+    // Atomic ifnosounds checks slot zero for each numbered sound.
+    bool HasFirstSpriteOwnerForActor(std::int32_t owner)
+    {
+        if (!audio_ || owner < 0) return false;
+        for (const auto &entry : spriteSoundOwners_)
+        {
+            const SpriteSoundOwnerList &ownerList = entry.second;
+            if (entry.first > 0 && ownerList.count > 0 &&
+                ownerList.slots[0].owner == owner)
+                return true;
+        }
+        return false;
+    }
+
+    bool HasActiveNumberedSound(std::int32_t number)
+    {
+        if (!audio_ || number < 0) return false;
+        return std::any_of(activeVoices_.begin(), activeVoices_.end(),
+            [number](const ActiveVoice &voice)
+            {
+                return voice.number == number;
+            });
+    }
+
+    // Sound[num].num in Atomic is the number of occupied owner slots.
+    bool HasActiveSpriteNumberedSound(std::int32_t number)
+    {
+        if (!audio_ || number < 0) return false;
+        return GetSpriteSoundCount(number) > 0;
     }
 
     BuildVoiceHandle Play(const std::string &name, BuildVoiceParams params = {})
@@ -371,15 +480,29 @@ public:
     {
         ambienceEnabled_ = enabled;
         if (enabled || !audio_) return;
-        for (ActiveVoice &voice : activeVoices_)
-            if (voice.ambience) audio_->Stop(voice.handle);
-        PruneVoices();
+        for (std::size_t index = activeVoices_.size(); index > 0; --index)
+            if (activeVoices_[index - 1].ambience)
+                StopVoice(activeVoices_[index - 1].handle);
     }
 
     bool IsAmbienceEnabled() const noexcept { return ambienceEnabled_; }
     bool IsSoundEnabled() const noexcept { return soundEnabled_; }
 
     void SetParentalLock(bool enabled) noexcept { parentalLock_ = enabled; }
+
+    bool GetMusicTrackForMap(const std::string &mapName, std::string &track) const
+    {
+        track.clear();
+        const auto found = musicTracks_.find(NormalizeMapName(mapName));
+        if (found != musicTracks_.end())
+        {
+            track = found->second;
+            return true;
+        }
+        if (musicManifestRequired_ || !conMusicDefinitionsAvailable_ || !conRuntime_)
+            return false;
+        return conRuntime_->GetMusicTrackForMap(mapName, track);
+    }
 
     bool PlayMusic(const std::string &mapName, std::string *error = nullptr)
     {
@@ -395,8 +518,8 @@ public:
             if (error) error->clear();
             return true;
         }
-        const auto found = musicTracks_.find(NormalizeMapName(mapName));
-        if (found == musicTracks_.end())
+        std::string track;
+        if (!GetMusicTrackForMap(mapName, track))
         {
             if (musicManifestRequired_)
             {
@@ -406,20 +529,32 @@ public:
             if (error) error->clear();
             return true;
         }
+        if (!IsSafeAssetPath(track))
+        {
+            if (error) *error = "CON music definition for " + mapName +
+                " contains an unsafe MIDI path";
+            return false;
+        }
 
         std::vector<std::uint8_t> data;
-        if (!fileSystem_->ReadFile(found->second, data) &&
-            !fileSystem_->ReadGroupEntry(found->second, data))
+        if (!fileSystem_->ReadFile(track, data) &&
+            !fileSystem_->ReadGroupEntry(track, data))
         {
-            if (error) *error = "required MIDI asset '" + found->second +
+            if (error) *error = "required MIDI asset '" + track +
                 "' for " + mapName + " is missing";
+            return false;
+        }
+        if (BuildMusic::MeasureMidi(data.data(), data.size()) == 0)
+        {
+            if (error) *error = "required MIDI asset '" + track +
+                "' for " + mapName + " is invalid";
             return false;
         }
 
         std::string musicError;
         if (!audio_->Music().Play(data.data(), data.size(), true, &musicError))
         {
-            if (error) *error = "required MIDI asset '" + found->second +
+            if (error) *error = "required MIDI asset '" + track +
                 "' for " + mapName + " is invalid: " + musicError;
             return false;
         }
@@ -446,7 +581,8 @@ public:
         std::vector<std::uint8_t> data;
         if (!ReadAsset(path, data))
         {
-            if (path != "GRABBAG.MID" && ReadAsset("GRABBAG.MID", data))
+            if (!conMusicDefinitionsAvailable_ &&
+                path != "GRABBAG.MID" && ReadAsset("GRABBAG.MID", data))
             {
                 // GRABBAG.MID is the first environment track in the original shareware data.
             } else
@@ -486,6 +622,7 @@ public:
         }
         activeVoices_.clear();
         ambienceVoices_.clear();
+        spriteSoundOwners_.clear();
     }
 
     void PauseMusic() noexcept
@@ -499,10 +636,34 @@ public:
     }
 
 private:
+    void HandleVoiceFinished(BuildVoiceHandle handle) noexcept
+    {
+        const auto active = std::find_if(activeVoices_.begin(), activeVoices_.end(),
+            [handle](const ActiveVoice &voice)
+            {
+                return voice.handle == handle;
+            });
+        if (active == activeVoices_.end()) return;
+
+        const bool releasesSpriteSlot = active->spriteOwned && active->number >= 0;
+        const std::int32_t number = active->number;
+        activeVoices_.erase(active);
+        ambienceVoices_.erase(std::remove(ambienceVoices_.begin(),
+            ambienceVoices_.end(), handle), ambienceVoices_.end());
+        if (releasesSpriteSlot) CompleteSpriteSound(number);
+    }
+
     std::string FindTitleMusicTrack() const
     {
+        if (conMusicDefinitionsAvailable_ && conRuntime_)
+        {
+            std::string track;
+            if (conRuntime_->GetMusicTrack(0, 0, track) && IsSafeAssetPath(track))
+                return track;
+        }
+
         std::vector<std::uint8_t> defs;
-        if (ReadAsset("DEFS.CON", defs))
+        if (ReadLegacyConAsset("DEFS.CON", defs))
         {
             std::istringstream input(std::string(defs.begin(), defs.end()));
             std::string line;
@@ -565,6 +726,17 @@ private:
             (fileSystem_->ReadFile(path, data) || fileSystem_->ReadGroupEntry(path, data));
     }
 
+    bool ReadLegacyConAsset(const std::string &path, std::vector<std::uint8_t> &data) const
+    {
+        if (ReadAsset(path, data)) return true;
+        if (!conRuntime_) return false;
+
+        std::string source;
+        if (!conRuntime_->GetConFileText(path, source)) return false;
+        data.assign(source.begin(), source.end());
+        return true;
+    }
+
     BuildSoundId ResolveNumbered(std::int32_t number)
     {
         const auto loaded = numberedLoaded_.find(number);
@@ -589,10 +761,10 @@ private:
     {
         std::vector<std::uint8_t> defs;
         std::vector<std::uint8_t> user;
-        if (!ReadAsset("USER.CON", user)) return;
+        if (!ReadLegacyConAsset("USER.CON", user)) return;
 
         std::unordered_map<std::string, std::int32_t> numbers;
-        if (ReadAsset("DEFS.CON", defs))
+        if (ReadLegacyConAsset("DEFS.CON", defs))
         {
             std::istringstream input(std::string(defs.begin(), defs.end()));
             std::string line;
@@ -864,7 +1036,14 @@ private:
 
         std::vector<std::uint8_t> data;
         if (!ReadAsset("DUKE3D.MUSIC", data))
+        {
+            if (conMusicDefinitionsAvailable_)
+            {
+                if (error) error->clear();
+                return true;
+            }
             return LoadSharewareMusic(error);
+        }
 
         musicManifestRequired_ = true;
         const std::string text(data.begin(), data.end());
@@ -957,6 +1136,7 @@ private:
         std::int32_t owner = -1;
         NumberedSound definition;
         bool ambience = false;
+        bool spriteOwned = false;
         bool positional = false;
         bool playerVoiceChannel = false;
         BuildVector3 position{};
@@ -965,18 +1145,35 @@ private:
         std::int32_t baseVolume = DirectSoundVolume;
     };
 
-    void PruneVoices()
+    struct SpriteSoundOwnerSlot
     {
-        activeVoices_.erase(std::remove_if(activeVoices_.begin(), activeVoices_.end(),
-            [this](const ActiveVoice &voice)
-            {
-                return !audio_ || !audio_->IsActive(voice.handle);
-            }), activeVoices_.end());
-        ambienceVoices_.erase(std::remove_if(ambienceVoices_.begin(), ambienceVoices_.end(),
-            [this](BuildVoiceHandle handle)
-            {
-                return !audio_ || !audio_->IsActive(handle);
-            }), ambienceVoices_.end());
+        std::int32_t owner = -1;
+        BuildVoiceHandle handle = 0;
+    };
+
+    struct SpriteSoundOwnerList
+    {
+        std::array<SpriteSoundOwnerSlot,
+            static_cast<std::size_t>(MaximumSoundInstances)> slots{};
+        std::size_t count = 0;
+    };
+
+    std::size_t GetSpriteSoundCount(std::int32_t number) const noexcept
+    {
+        const auto found = spriteSoundOwners_.find(number);
+        return found == spriteSoundOwners_.end() ? 0 : found->second.count;
+    }
+
+    void CompleteSpriteSound(std::int32_t number) noexcept
+    {
+        const auto found = spriteSoundOwners_.find(number);
+        if (found == spriteSoundOwners_.end() || found->second.count == 0)
+            return;
+
+        --found->second.count;
+        found->second.slots[found->second.count] = {};
+        if (found->second.count == 0)
+            spriteSoundOwners_.erase(found);
     }
 
     std::int32_t PickPitch(const NumberedSound &definition)
@@ -1060,57 +1257,78 @@ private:
         if (ambience && !ambienceEnabled_) return 0;
         if ((definition.flags & PlayerVoiceFlag) != 0 && !voicesEnabled_) return 0;
         if ((definition.flags & ParentalLockFlag) != 0 && parentalLock_) return 0;
-
-        PruneVoices();
-        const bool positional = position &&
+        const bool spriteCall = position != nullptr;
+        const bool spriteOwned = spriteCall &&
             (definition.flags & DukeTagFlag) == 0;
+        const bool positional = spriteOwned;
         if (positional && (definition.flags & PlayerVoiceFlag) != 0)
         {
             for (const ActiveVoice &voice : activeVoices_)
                 if (voice.playerVoiceChannel) return 0;
         }
 
-        std::size_t matchingPositionalVoices = 0;
+        std::size_t matchingSpriteVoices = GetSpriteSoundCount(number);
         const auto matching = [number, &alias](const ActiveVoice &voice)
         {
             return number >= 0 ? voice.number == number :
                 (!alias.empty() && voice.alias == alias);
         };
-        for (const ActiveVoice &voice : activeVoices_)
-            if (voice.positional && matching(voice)) ++matchingPositionalVoices;
+        if (number < 0)
+        {
+            for (const ActiveVoice &voice : activeVoices_)
+                if (voice.spriteOwned && matching(voice)) ++matchingSpriteVoices;
+        }
 
-        // xyzsound limits positional instances per sound number. Direct
-        // sound() voices use the engine-wide mixer limit and do not count.
-        if (positional &&
-            matchingPositionalVoices >= static_cast<std::size_t>(MaximumSoundInstances))
+        // Every xyzsound call checks the existing owner count before playback.
+        // DukeTag-flagged calls then use sound() and do not add a SoundOwner entry.
+        if (spriteCall &&
+            matchingSpriteVoices >= static_cast<std::size_t>(MaximumSoundInstances))
             return 0;
 
-        if (positional && !ambience)
+        if (spriteOwned && !ambience)
         {
-            const auto first = std::find_if(activeVoices_.begin(), activeVoices_.end(),
-                [&matching](const ActiveVoice &voice)
-                {
-                    return voice.positional && matching(voice);
-                });
-            if (first != activeVoices_.end() &&
-                (first->owner == owner || matchingPositionalVoices > 1))
+            std::int32_t firstOwner = -1;
+            if (number >= 0)
             {
-                const auto latest = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
+                const auto found = spriteSoundOwners_.find(number);
+                if (found != spriteSoundOwners_.end() && found->second.count > 0)
+                    firstOwner = found->second.slots[0].owner;
+            } else
+            {
+                const auto first = std::find_if(activeVoices_.begin(), activeVoices_.end(),
                     [&matching](const ActiveVoice &voice)
                     {
-                        return voice.positional && matching(voice);
+                        return voice.spriteOwned && matching(voice);
                     });
-                if (latest != activeVoices_.rend())
+                if (first != activeVoices_.end())
+                    firstOwner = first->owner;
+            }
+
+            if (firstOwner >= 0 &&
+                (firstOwner == owner || matchingSpriteVoices > 1))
+            {
+                if (number >= 0)
                 {
-                    audio_->Stop(latest->handle);
-                    activeVoices_.erase(std::next(latest).base());
-                    --matchingPositionalVoices;
+                    StopLatestSpriteNumbered(number);
+                    matchingSpriteVoices = GetSpriteSoundCount(number);
+                } else
+                {
+                    const auto latest = std::find_if(activeVoices_.rbegin(), activeVoices_.rend(),
+                        [&matching](const ActiveVoice &voice)
+                        {
+                            return voice.spriteOwned && matching(voice);
+                        });
+                    if (latest != activeVoices_.rend())
+                    {
+                        StopVoice(latest->handle);
+                        --matchingSpriteVoices;
+                    }
                 }
             }
         }
 
-        if (positional && (definition.flags & LoopFlag) != 0 &&
-            matchingPositionalVoices != 0) return 0;
+        if (spriteOwned && (definition.flags & LoopFlag) != 0 &&
+            matchingSpriteVoices != 0) return 0;
 
         params.priority = std::max(params.priority, definition.priority);
         params.pitchCents += PickPitch(definition);
@@ -1149,9 +1367,10 @@ private:
         active.handle = handle;
         active.number = number;
         active.alias = alias;
-        active.owner = owner;
+        active.owner = spriteOwned ? owner : -1;
         active.definition = definition;
         active.ambience = ambience;
+        active.spriteOwned = spriteOwned;
         active.positional = positional;
         active.playerVoiceChannel = positional &&
             (definition.flags & PlayerVoiceFlag) != 0;
@@ -1160,19 +1379,31 @@ private:
         active.attenuationRadius = attenuationRadius;
         active.baseVolume = baseVolume;
         activeVoices_.push_back(std::move(active));
+        if (spriteOwned && number >= 0)
+        {
+            SpriteSoundOwnerList &ownerList = spriteSoundOwners_[number];
+            if (ownerList.count < ownerList.slots.size())
+            {
+                ownerList.slots[ownerList.count] = { owner, handle };
+                ++ownerList.count;
+            }
+        }
         if (ambience) ambienceVoices_.push_back(handle);
         return handle;
     }
 
     const BuildGameImports *imports_ = nullptr;
     BuildAudio *audio_ = nullptr;
+    BuildAudio::VoiceFinishedListenerId voiceFinishedListenerId_ = 0;
     BuildFileSystem *fileSystem_ = nullptr;
+    const Duke3DPlutoRuntime *conRuntime_ = nullptr;
     std::unordered_map<std::string, BuildSoundId> sounds_;
     std::unordered_map<std::string, NumberedSound> aliasDefinitions_;
     std::unordered_map<std::string, NumberedSound> legacyDefinitions_;
     std::unordered_set<std::string> explicitAliasMetadata_;
     std::vector<ActiveVoice> activeVoices_;
     std::vector<BuildVoiceHandle> ambienceVoices_;
+    std::unordered_map<std::int32_t, SpriteSoundOwnerList> spriteSoundOwners_;
     bool soundEnabled_ = true;
     bool musicEnabled_ = true;
     bool voicesEnabled_ = true;
@@ -1183,6 +1414,7 @@ private:
     std::unordered_map<std::int32_t, BuildSoundId> numberedLoaded_;
     std::unordered_map<std::string, std::string> musicTracks_;
     bool musicManifestRequired_ = false;
+    bool conMusicDefinitionsAvailable_ = false;
     std::uint32_t originalMaximumVoices_ = 0;
     bool hasOriginalMaximumVoices_ = false;
 };

@@ -7,8 +7,17 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <random>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
+
+struct Duke3DHeavyBombRespawnSaveState
+{
+    std::size_t spriteIndex = 0;
+    std::int32_t ticsRemaining = 0;
+};
 
 class Duke3DActorSystem;
 class Duke3DPlayerController;
@@ -35,9 +44,35 @@ public:
     void Shutdown() noexcept;
     void HandleInput(const BuildInputEvent &event) noexcept;
     void FixedUpdate(double deltaSeconds);
+    void UpdateHeavyBombPickups(double deltaSeconds);
     void ResetTransientState() noexcept;
+    void SetHeavyBombPickupTile(std::int32_t tile) noexcept;
+    bool SetHeavyBombWaterSplashTile(std::int32_t tile,
+                                     std::int32_t slimeTile = -1) noexcept;
+    bool SetHeavyBombDetonationOptions(std::int32_t blastRadius,
+                                       std::int32_t strength,
+                                       std::int32_t explosionTile,
+                                       std::int32_t explosionBottomTile,
+                                       std::int32_t handRemoteTile,
+                                       std::int32_t scrapTile) noexcept;
+    std::size_t GetPendingHeavyBombDetonationCount() const noexcept;
+    std::size_t InitializeHeavyBombMapActors();
+    bool SetHeavyBombRespawnOptions(bool enabled, std::int32_t respawnTics,
+                                    std::int32_t playerSpriteTile,
+                                    std::int32_t respawnMarkerRedTile,
+                                    std::int32_t respawnMarkerYellowTile,
+                                    std::int32_t respawnMarkerGreenTile,
+                                    std::int32_t transporterStarTile) noexcept;
+    std::vector<Duke3DHeavyBombRespawnSaveState>
+        CaptureHeavyBombRespawnSaveState() const;
+    bool ValidateHeavyBombRespawnSaveState(
+        const std::vector<Duke3DHeavyBombRespawnSaveState> &state,
+        const std::vector<BuildSprite> &sprites) const noexcept;
+    bool RestoreHeavyBombRespawnSaveState(
+        const std::vector<Duke3DHeavyBombRespawnSaveState> &state);
     void ClearFireInput() noexcept;
     void SelectDmoWeapon(Duke3DWeapon weapon) noexcept;
+    void SelectWeaponFromScript(Duke3DWeapon weapon) noexcept;
     void ToggleHolster() noexcept;
     bool IsHolstered() const noexcept;
     void QuickKick();
@@ -99,6 +134,13 @@ private:
         bool active = true;
     };
 
+    enum class HeavyBombWeaponPhase : std::uint8_t
+    {
+        Ready,
+        Throwing,
+        RemoteTriggering
+    };
+
     static WeaponProfile GetProfile(Duke3DWeapon weapon) noexcept;
     static const char *GetDefaultFireSound(Duke3DWeapon weapon) noexcept;
     static bool ParseWeaponName(const std::string &name, Duke3DWeapon &weapon) noexcept;
@@ -115,6 +157,18 @@ private:
                           std::int32_t projectileTile = -1,
                           std::int32_t impactTile = -1);
     void UpdateProjectiles(double deltaSeconds);
+    void UpdateHeavyBombActorTic();
+    bool ThrowHeavyBomb(std::uint8_t holdDelay);
+    bool UpdateHeavyBombWeapon(double deltaSeconds);
+    void DetonateOwnedHeavyBombs() noexcept;
+    bool StartHeavyBombDetonation(std::size_t spriteIndex,
+                                  bool stopHorizontalMovement = false) noexcept;
+    void UpdateHeavyBombDetonations();
+    bool CreateHeavyBombRespawnMarker(std::size_t spriteIndex,
+                                      const BuildSprite &bomb);
+    void ApplyHeavyBombBlast(std::size_t spriteIndex, const BuildSprite &bomb);
+    void SpawnHeavyBombBlastEffects(std::size_t spriteIndex, const BuildSprite &bomb);
+    void UpdateHeavyBombWaterSplashActors(std::size_t spriteCount);
     void Explode(const Projectile &projectile);
     std::int32_t AcquireProjectileSprite(std::int32_t tile,
                                          const BuildVector3 &position,
@@ -132,6 +186,35 @@ private:
     Duke3DWorldObjectSystem *worldObjects_ = nullptr;
     std::vector<Projectile> projectiles_;
     std::vector<Projectile> impacts_;
+    std::unordered_map<std::size_t, std::uint8_t> heavyBombPickupAges_;
+    std::unordered_map<std::size_t, std::int32_t> heavyBombRespawnTics_;
+    double heavyBombPickupTicAccumulator_ = 0.0;
+    std::int32_t heavyBombPickupTile_ = -1;
+    std::int32_t waterSplashTile_ = -1;
+    std::int32_t waterSplashSlimeTile_ = -1;
+    std::unordered_set<std::size_t> heavyBombInWater_;
+    std::unordered_map<std::size_t, std::uint8_t> heavyBombDetonationTics_;
+    std::int32_t heavyBombRespawnItemTime_ = 0;
+    std::int32_t playerSpriteTile_ = -1;
+    std::int32_t respawnMarkerRedTile_ = -1;
+    std::int32_t respawnMarkerYellowTile_ = -1;
+    std::int32_t respawnMarkerGreenTile_ = -1;
+    std::int32_t transporterStarTile_ = -1;
+    std::int32_t heavyBombBlastRadius_ = 0;
+    std::int32_t heavyBombStrength_ = 0;
+    std::int32_t explosionTile_ = -1;
+    std::int32_t explosionBottomTile_ = -1;
+    std::int32_t handRemoteTile_ = -1;
+    std::int32_t heavyBombScrapTile_ = -1;
+    std::mt19937 heavyBombRandom_{ 0x48424f4du };
+    bool respawnItems_ = false;
+    bool heavyBombRemoteMode_ = false;
+    HeavyBombWeaponPhase heavyBombWeaponPhase_ = HeavyBombWeaponPhase::Ready;
+    double heavyBombWeaponTicAccumulator_ = 0.0;
+    std::uint8_t heavyBombWeaponFrame_ = 0;
+    std::uint8_t heavyBombHoldDelay_ = 0;
+    bool heavyBombRapidFireHold_ = false;
+    bool heavyBombNeedsFireRelease_ = false;
     std::vector<WeaponVisual> visuals_;
     std::array<bool, static_cast<std::size_t>(Duke3DWeapon::Count)> visualOverrides_{};
     double fireCooldown_ = 0.0;

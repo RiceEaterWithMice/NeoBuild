@@ -127,7 +127,10 @@ bool Duke3DSettings::LoadFromText(const std::string &source, std::string *error)
                    key == "detail_high" || key == "shadows_enabled" ||
                    key == "sound_enabled" || key == "music_enabled" ||
                    key == "duke_talk_enabled" || key == "ambience_enabled" ||
-                   key == "reverse_stereo" || key == "parental_lock")
+                   key == "reverse_stereo" || key == "parental_lock" ||
+                   key == "monsters_off" || key == "respawn_monsters" ||
+                   key == "respawn_items" || key == "respawn_inventory" ||
+                   key == "messages_enabled")
         {
             if (!ReadBoolean(row, boolean))
             {
@@ -144,6 +147,11 @@ bool Duke3DSettings::LoadFromText(const std::string &source, std::string *error)
             else if (key == "duke_talk_enabled") parsed.dukeTalkEnabled = boolean;
             else if (key == "ambience_enabled") parsed.ambienceEnabled = boolean;
             else if (key == "reverse_stereo") parsed.reverseStereo = boolean;
+            else if (key == "monsters_off") parsed.monstersOff = boolean;
+            else if (key == "respawn_monsters") parsed.respawnMonsters = boolean;
+            else if (key == "respawn_items") parsed.respawnItems = boolean;
+            else if (key == "respawn_inventory") parsed.respawnInventory = boolean;
+            else if (key == "messages_enabled") parsed.messagesEnabled = boolean;
             else parsed.parentalLock = boolean;
         } else if (key == "screen_tilting")
         {
@@ -214,6 +222,11 @@ bool Duke3DSettings::LoadFromText(const std::string &source, std::string *error)
     ambienceEnabled = parsed.ambienceEnabled;
     reverseStereo = parsed.reverseStereo;
     parentalLock = parsed.parentalLock;
+    monstersOff = parsed.monstersOff;
+    respawnMonsters = parsed.respawnMonsters;
+    respawnItems = parsed.respawnItems;
+    respawnInventory = parsed.respawnInventory;
+    messagesEnabled = parsed.messagesEnabled;
     parentalPassword = parsed.parentalPassword;
     recordingDemo = false;
     if (error) error->clear();
@@ -240,7 +253,12 @@ std::string Duke3DSettings::ToText() const
            << "duke_talk_enabled " << (dukeTalkEnabled ? 1 : 0) << '\n'
            << "ambience_enabled " << (ambienceEnabled ? 1 : 0) << '\n'
            << "reverse_stereo " << (reverseStereo ? 1 : 0) << '\n'
-           << "parental_lock " << (parentalLock ? 1 : 0) << '\n';
+           << "parental_lock " << (parentalLock ? 1 : 0) << '\n'
+           << "monsters_off " << (monstersOff ? 1 : 0) << '\n'
+           << "respawn_monsters " << (respawnMonsters ? 1 : 0) << '\n'
+           << "respawn_items " << (respawnItems ? 1 : 0) << '\n'
+           << "respawn_inventory " << (respawnInventory ? 1 : 0) << '\n'
+           << "messages_enabled " << (messagesEnabled ? 1 : 0) << '\n';
     if (!parentalPassword.empty())
         output << "parental_password " << parentalPassword << '\n';
     return output.str();

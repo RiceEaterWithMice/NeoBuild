@@ -55,4 +55,20 @@ public:
         (void)drawHeight;
         return false;
     }
+
+    // Draws a blended solid color over a screen-space rectangle.
+    virtual bool DrawColorOverlay(float x, float y, float width, float height,
+                                  std::uint8_t red, std::uint8_t green,
+                                  std::uint8_t blue, float alpha)
+    {
+        (void)x;
+        (void)y;
+        (void)width;
+        (void)height;
+        (void)red;
+        (void)green;
+        (void)blue;
+        (void)alpha;
+        return false;
+    }
 };

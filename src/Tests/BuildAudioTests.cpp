@@ -335,6 +335,65 @@ static void TestMixer()
     audio.Shutdown();
 }
 
+static void TestVoiceFinishedListeners()
+{
+    BuildAudio audio;
+    BuildAudioOptions options;
+    options.maxVoices = 4;
+    audio.SetOptions(options);
+    assert(audio.Initialize(SharedEngine().GetImports()));
+
+    const BuildSoundId longSound = audio.AddSound(ConstantSound(200, 8192));
+    const BuildSoundId shortSound = audio.AddSound(ConstantSound(100, 8192));
+    assert(longSound >= 0 && shortSound >= 0);
+
+    std::vector<std::pair<BuildVoiceHandle, std::uint64_t>> completed;
+    int legacyFinished = 0;
+    audio.SetVoiceFinishedCallback([&legacyFinished](std::uint64_t)
+    {
+        ++legacyFinished;
+    });
+    const BuildAudio::VoiceFinishedListenerId listenerId =
+        audio.AddVoiceFinishedListener([&completed](BuildVoiceHandle handle,
+                                                    std::uint64_t userData)
+        {
+            completed.emplace_back(handle, userData);
+        });
+    int secondListenerCount = 0;
+    const BuildAudio::VoiceFinishedListenerId secondListenerId =
+        audio.AddVoiceFinishedListener([&secondListenerCount](BuildVoiceHandle, std::uint64_t)
+        {
+            ++secondListenerCount;
+        });
+    assert(listenerId != 0 && secondListenerId != 0);
+
+    BuildVoiceParams longParams;
+    longParams.userData = 11;
+    BuildVoiceParams shortParams;
+    shortParams.userData = 22;
+    const BuildVoiceHandle longHandle = audio.Play(longSound, longParams);
+    const BuildVoiceHandle shortHandle = audio.Play(shortSound, shortParams);
+    assert(longHandle > 0 && shortHandle > 0);
+
+    std::vector<float> output(256 * 2);
+    audio.Render(output.data(), 256);
+    assert(!audio.IsActive(longHandle) && !audio.IsActive(shortHandle));
+    audio.Update();
+    assert(completed.size() == 2 && completed[0].first == shortHandle &&
+           completed[0].second == 22 && completed[1].first == longHandle &&
+           completed[1].second == 11 && legacyFinished == 2 &&
+           secondListenerCount == 2);
+
+    assert(audio.RemoveVoiceFinishedListener(listenerId));
+    assert(audio.RemoveVoiceFinishedListener(secondListenerId));
+    assert(!audio.RemoveVoiceFinishedListener(listenerId));
+    const BuildVoiceHandle stoppedHandle = audio.Play(shortSound);
+    assert(stoppedHandle > 0 && audio.Stop(stoppedHandle));
+    audio.Update();
+    assert(completed.size() == 2 && legacyFinished == 3 && secondListenerCount == 2);
+    audio.Shutdown();
+}
+
 static void TestReverbAndStereoSources()
 {
     BuildAudio audio;
@@ -645,6 +704,7 @@ int RunBuildAudioTests()
     TestVocDecoding();
     TestDecoderFuzz();
     TestMixer();
+    TestVoiceFinishedListeners();
     TestReverbAndStereoSources();
     TestMusic();
     TestSoundFont();

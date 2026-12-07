@@ -91,6 +91,10 @@ endif()
 
 add_subdirectory(Engine)
 
+if(BUILD_ENGINE_BUILD_DUKE3D_GAME)
+	add_subdirectory(ThirdParty/Pluto)
+endif()
+
 if(BUILD_ENGINE_BUILD_SAMPLE_GAME)
 	add_subdirectory(Games/SampleGame)
 endif()

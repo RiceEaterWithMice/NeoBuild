@@ -15,7 +15,7 @@
 #include "Gameplay/Duke3DSettings.h"
 #include "Gameplay/Duke3DPlayerController.h"
 #include "Gameplay/Duke3DTraversalSystem.h"
-#include "Gameplay/Duke3DScriptRuntime.h"
+#include "Gameplay/Duke3DPlutoRuntime.h"
 #include "Gameplay/Duke3DMapEventSystem.h"
 #include "Gameplay/Duke3DSaveSystem.h"
 #include "Gameplay/Duke3DSaveSlots.h"
@@ -96,7 +96,7 @@ private:
     Duke3DGameFlow gameFlow_;
     Duke3DMenuSystem menu_;
     Duke3DSettings settings_;
-    Duke3DScriptRuntime scripts_;
+    Duke3DPlutoRuntime pluto_;
     Duke3DMapEventSystem mapEvents_;
     Duke3DSaveSystem saveSystem_;
     BuildDemoSystem *dmo_ = nullptr;

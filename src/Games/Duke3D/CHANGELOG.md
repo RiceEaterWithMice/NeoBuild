@@ -2,6 +2,112 @@
 
 ## Unreleased
 
+- Add the original surface-water HEAVYHBOMB offset and one-entry splash
+  effect. WATERSPLASH2 advances through five frames, plays ITEM_SPLASH on its
+  first actor tic, and is excluded from persistent save data. The splash
+  repeat size is fixed rather than driven by Atomic's random range.
+- Initialize map-placed HEAVYHBOMB sprites as native status-two actors and
+  advance their movement on the 26 Hz actor clock. The movement slice applies
+  Atomic's vertical scale, bounded floor bounces, bounce sound, horizontal
+  friction and wall-hit angle reflection. It does not yet reproduce the
+  original water-surface behavior or detonation lifecycle.
+- Match the native HEAVYHBOMB map-owned pickup and item-respawn slice:
+  preserve self ownership, the ninth-update age gate, the 788-unit range,
+  player-owner detection through the APLAYER tile, DUKE_GET feedback, and the
+  original map-item green flash and weapon-selection rules.
+- Restore map-owned HEAVYHBOMB items after RESPAWNITEMTIME. The respawn plays
+  TELEPORTER and creates the original TRANSPORTERSTAR sprite so its existing
+  TRANSFOWARD/TRANSBACK CON actor controls the visual lifetime. Thrown bombs
+  are still removed rather than respawned.
+- Store remaining map-bomb respawn countdowns in save format version 12.
+  Save versions 7 through 11 remain readable; temporary transporter-star
+  sprites are excluded from persistent actor state.
+- Add regressions for the 768-tic item-respawn countdown, transporter-star
+  creation, thrown-bomb removal, and save/load restoration of a hidden bomb's
+  remaining timer. These changes have not been built or run in this workspace.
+
+- Extend the executable Pluto CON slice with a context-aware integer expression
+  evaluator, global/per-actor gamevars and gamearrays, variable conditions,
+  array get/set/resize/sequence/copy operations and symbolic useractor types.
+  The expression/array language is a modern importer extension, not an Atomic
+  1.5 keyword-set change.
+- Run actor scripts on the original 26 Hz game-logic clock. Advance the
+  five-field action record by four TICSPERFRAME sub-ticks before executing the
+  actor's script, keep actor-local counters, and retain symbolic useractor
+  enemy/stay-put/rotation flags. addkills releases the enemystayput home-sector
+  restriction rather than changing the actor type.
+- Match additional Atomic conditions and timing: ifstrength is inclusive,
+  ifonwater checks the floor-distance threshold, ifinspace/ifinouterspace
+  check the original sky texture, palette and sector flags, and sizeto changes
+  each repeat by one on each actor tic.
+- Add the four-band hitradius damage path, Quick Kick activation, a
+  horizon-based wackplayer response, and native player-state handling for
+  addphealth, addammo, addweapon and addinventory. Timed addinventory items
+  are stored in the timed-effect fields that ifpinventory reads. Unsupported
+  debris/reward/toss commands no longer share a generic sprite-copy
+  implementation; only spawn uses that basic sprite creation path.
+- Add CON integration fixtures for integer expressions, global/per-actor
+  variable state, arrays, copy/sequence operations, variable conditions,
+  symbolic enemystayput registration, both sides of the ifpinventory less-than
+  comparison, palfrom's raw RGB/opacity values and one-tic countdown, and the
+  ifwasweapon owner-tile, distinct ifcanseetarget and wall/sprite-collision
+  ifnotmoving conditions. These fixtures are added but have not been built or
+  run in this workspace.
+- Implement the Atomic respawnhitag marker scan: status-11 RESPAWN markers
+  with the actor's matching respawn tag create a TRANSPORTERSTAR at the original
+  vertical offset and set the marker removal flag. The current settings API
+  does not expose monsters_off, so that filter remains incomplete.
+- Implement palfrom as an integer player-tic timer and raw RGB tint, rendered
+  through an alpha-blended full-screen color overlay. The opacity follows the
+  original (pals_time | 128) / 256 fade amount, with countdown at the original
+  26 Hz player update rate. ifpinventory compares represented inventory values
+  with the original strict less-than threshold. Pixel-level palette rounding
+  still needs reference comparison.
+- Keep ifcansee and ifcanseetarget separate: the latter traces from the actor
+  using the original randomized vertical offset, while ifwasweapon checks the
+  original owner sprite tile. ifcansee still lacks the original HoloDuke-target
+  preference.
+- Preserve the sprite index returned by BUILD clipmove alongside wall hits.
+  Encode wall and sprite collision results with the original high-bit values
+  and use those flags for ifnotmoving instead of checking zero velocity.
+  Add an actor fixture that approaches a blocking sprite over several tics.
+- Skip respawnhitag markers already carrying the original removal flag so the
+  actor state does not create duplicate transporter stars on later tics.
+- Remaining Atomic 1.5 CON work includes HoloDuke, complete
+  debris/guts/reward/toss-weapon behavior, full original movement/AI/fall
+  physics, remaining player/world commands and conditions, and edition-matched
+  end-to-end comparison. The CON subsystem remains partial.
+
+- Build the vendored Pluto runtime with CMake and replace the custom
+  DUKE3D.SCRIPT event interpreter with the embedded Pluto VM.
+- Import GAME.CON, DEFS.CON and USER.CON once, resolve nested includes and
+  compile recognized CON declarations, conditional blocks and actor statements
+  into executable Pluto modules. Register actor/useractor tiles with the
+  gameplay actor system and run named state/action/move/AI handlers against
+  live sprites. Bridge the implemented command/condition subset into player,
+  actor, sound and map-interaction services, and preserve script-controlled
+  actor death states in save files. Version the generated manifest so an older
+  token-only cache is rebuilt from original sources instead of being treated
+  as executable. Loose CON sources are still deleted only after a successful
+  generated set; GRP entries remain untouched. Full Atomic 1.5 command,
+  expression, useractor, actor-physics and timing parity remains incomplete.
+
+- Implemented the original `ifcanshoottarget` check: the single-player
+  `findplayer` proximity gate, three BUILD hitscan directions, enemy-only
+  origin offset and large-enemy angle/range rules, integer
+  `FindDistance2D` measurements, same-tile rejection, the original no-hit
+  endpoint and one-sided-wall sentinel. Regression coverage exercises the
+  short-range and normal/large-actor paths, angled blockers, same-tile hits,
+  and one-sided walls on both the forward and angled rays. This closes that
+  condition's visibility-only approximation; it does not complete the rest of
+  Atomic 1.5 CON compatibility.
+- Use the same original single-player `findplayer()` distance for the CON
+  `ifpdistl` and `ifpdistg` conditions. Their previous Euclidean XY estimate
+  no longer disagrees with the value used by the original actor runtime. Added
+  Pluto regression cases that distinguish the Manhattan/vertical calculation
+  from Euclidean distance.
+
+
 - Stretch title-screen metal panels, How to Order/Help/Credits pages and the
   original LOADSCREEN tile to the full window. New-game, map-transition and
   save-load paths now present the original ENTERING/LOADING screen before

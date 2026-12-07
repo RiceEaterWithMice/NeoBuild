@@ -74,28 +74,37 @@ reactions, knockback and death/respawn handling. This is still partial
 PLAYER.C parity; see [GAME_MODULE_PARITY.md](../../../doc/GAME_MODULE_PARITY.md)
 for the remaining differences.
 
-## Gameplay event scripts
+## Original CON files and Pluto
 
-Copy `Data/DUKE3D.SCRIPT.example` to `Data/DUKE3D.SCRIPT` and edit it for your
-map. The script runtime supports these event types:
+Duke3D imports its original CON files once when the game module starts. The
+loader begins with `GAME.CON`, `DEFS.CON` and `USER.CON`, follows their
+`include` statements, and creates one generated `.pluto` file for each source
+under `Scripts/CON/`. A generated `manifest.pluto` records the load order.
+The vendored Pluto VM loads those generated files; maps do not trigger another
+CON read or conversion.
 
-- `map_start`: once after the map and gameplay systems are ready
-- `use lotag [hitag]`: when the player uses a nearby tagged object
-- `actor_killed`: once for each actor death
-- `pickup_collected`: once for each collected item
-- `tick seconds`: repeated at the chosen time interval
+Loose `.con` files are deleted only after every generated file and the
+manifest have been written successfully. CON entries inside a mounted GRP
+archive remain in the archive: the engine does not rewrite or delete content
+from the user's original game archive. The Pluto runtime retains tokenized CON source records in memory. The sound bank
+uses those generated records to rebuild the legacy sound-number and alias tables
+on later launches, after the original loose CON files have been removed.
 
-Commands include `message`, `give health`, `give armor`, `give ammo`, `give
-weapon`, `give inventory`, `set`, `add`, `if_eq`, `else`, `endif` and `activate`.
-Inventory rewards accept `medkit`, `steroids` or `jetpack`, for example
-`give inventory medkit 1`. Variables are
-integer values that start at zero. A script can activate a matching rule from
-`DUKE3D.INTERACTIONS` by using `activate lotag hitag`.
+Generated modules contain executable Pluto code for the CON statements that
+the current compiler recognizes. The runtime registers `actor`/`useractor`
+definitions and named states, actions, moves and AI, then runs actor handlers
+against live map sprites on fixed updates. Conditions and implemented commands
+are bridged to Duke3D's player, actor, sound and map-interaction systems.
+Script-controlled actor health and death-state data are included in saves.
 
-The script loader checks input size, event count, command count, variable count
-and conditional depth. A delayed timer catches up by at most four runs per
-update. Scripts have no file access, native calls, loops or general code
-execution. This is a new format and does not provide CON compatibility.
+This is a substantial execution slice, not complete original CON compatibility.
+The entire Atomic 1.5 instruction set is not implemented: complex expressions,
+all array/variable forms, every conditional, every command, full useractor
+types, actor physics and the original action/movement timing still need
+source-backed implementation and comparison. Unsupported commands are reported
+instead of silently accepted. Older token-only generated caches are rejected
+and rebuilt from the original CON sources when those sources are still
+available.
 
 ## Save files
 

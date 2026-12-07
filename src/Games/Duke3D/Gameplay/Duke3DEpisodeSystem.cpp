@@ -151,6 +151,13 @@ bool Duke3DEpisodeSystem::Continue() noexcept
     return true;
 }
 
+void Duke3DEpisodeSystem::EndGame() noexcept
+{
+    pendingMap_.clear();
+    transitionPending_ = false;
+    stage_ = Stage::Complete;
+}
+
 bool Duke3DEpisodeSystem::ConsumeTransition(std::string &mapName)
 {
     if (!transitionPending_ || pendingMap_.empty()) return false;

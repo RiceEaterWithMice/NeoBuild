@@ -115,7 +115,7 @@ Creative VOC assets are supported by the engine decoder.
 | `4` | Player voice. Both playback paths respect the Duke Talk/voice setting. Positional `xyzsound` calls share one active player-voice channel, as in Atomic 1.5. |
 | `8` | Parental-lock sound. It is blocked while Parental Lock is enabled. |
 | `16` | Global-distance behavior: after the positional range test, the final sound distance is set to zero while direction/panning is retained. In `MUSICANDSFX`, it also skips the first `lotag` sample on sector activation. It is not a periodic or sector-random playback flag. |
-| `128` | DukeTag/direct `sound()` path. A positioned call carrying this bit bypasses positional distance, panning and per-sound positional voice limits. |
+| `128` | DukeTag/direct `sound()` path. A positioned call carrying this bit plays without positional distance or panning and is not added to `SoundOwner`; its initial `xyzsound` check still sees the existing owner count. |
 
 Flags are tested as bits and may be combined. Bit 1 loops a positioned sound
 and prevents a second positional loop of the same number; direct `sound()`
@@ -155,20 +155,28 @@ global audio setting behind for the next game module.
 
 
 The Duke3D sound bank tracks live mixer handles, their number/alias, source
-owner, metadata and positional state. It prunes handles stolen or completed by
-the engine, updates the pan of active positional emitters, and can stop one
+owner, metadata and positional state. It subscribes to mixer voice-finished
+events and removes the exact voice reported by each event. Numbered sprite
+sounds update the ordered SoundOwner count in event-delivery order, even when
+voices finish in a different order from the order they were started. The
+game session delivers these events before its fixed gameplay updates.
+`stopenvsound` waits for the matching voice's completion event to release its
+owner slot; `stopsound` keeps its explicit final-slot stop behavior. The bank
+also updates the pan of active positional emitters and can stop one
 managed voice without stopping unrelated sounds.
 
-Positioned `xyzsound` calls accept at most four active instances of one sound
-number. Outside map emitters, a repeated call checks the first recorded owner;
+Positioned `xyzsound` calls check the existing owner count before playback and
+reject a call when four instances of one sound number are already active.
+DukeTag-flagged calls take the direct `sound()` branch after that check and do
+not add an owner entry or consume a slot themselves. For ordinary positioned
+calls outside map emitters, a repeated call checks the first recorded owner;
 when that owner matches, or when more than one instance already exists, the
 most recently started voice is stopped before the new one is created. This
-ordinary replacement rule normally keeps non-ambient positioned sounds below
-the four-instance ceiling. Map-driven
-`MUSICANDSFX` playback skips that replacement rule but still uses the
-four-instance limit, allowing four marker-radius instances to overlap. Direct
-non-positional `sound()` calls use the engine-wide voice pool instead of the
-positional per-sound count. The player-voice bit mutes both paths when Duke
+replacement rule normally keeps non-ambient positioned sounds below the
+four-instance ceiling. Map-driven `MUSICANDSFX` playback skips that replacement
+rule but still uses the four-instance limit, allowing four marker-radius
+instances to overlap. Direct non-positional `sound()` calls use the engine-wide
+voice pool instead of the positional per-sound count. The player-voice bit mutes both paths when Duke
 Talk is disabled; positioned player-voice calls also share the original single
 active voice channel.
 

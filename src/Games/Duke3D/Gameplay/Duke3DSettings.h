@@ -33,6 +33,11 @@ struct Duke3DSettings
     bool ambienceEnabled = true;
     bool reverseStereo = false;
     bool parentalLock = false;
+    bool monstersOff = false;
+    bool respawnMonsters = false;
+    bool respawnItems = false;
+    bool respawnInventory = false;
+    bool messagesEnabled = true;
     std::string parentalPassword;
     bool recordingDemo = false;
 

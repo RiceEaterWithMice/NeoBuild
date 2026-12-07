@@ -39,6 +39,9 @@ public:
                           const std::uint8_t *rgbPalette,
                           float centerX, float centerY,
                           float drawWidth, float drawHeight) override;
+    bool DrawColorOverlay(float x, float y, float width, float height,
+                          std::uint8_t red, std::uint8_t green,
+                          std::uint8_t blue, float alpha) override;
     void ClearOverlay() noexcept;
     std::size_t GetPendingOverlayCount() const noexcept;
     bool CaptureScreenshot(const std::filesystem::path &path);

@@ -13,17 +13,20 @@
 #include "../Gameplay/Duke3DSettings.h"
 #include "../Gameplay/Duke3DParentalLockSystem.h"
 #include "../Gameplay/Duke3DMenuSystem.h"
-#include "../Gameplay/Duke3DScriptRuntime.h"
+#include "../Gameplay/Duke3DConCompiler.h"
+#include "../Gameplay/Duke3DPlutoRuntime.h"
 #include "../Gameplay/Duke3DSaveSystem.h"
 #include "../Gameplay/Duke3DSaveSlots.h"
 #include "../Gameplay/Duke3DSpawnRules.h"
 #include "../Gameplay/Duke3DMapEventSystem.h"
 #include "../Gameplay/Duke3DSoundBank.h"
+#include "../Gameplay/Duke3DHud.h"
 #include <Systems/BuildDemoSystem.h>
 #include <Assets/BuildAssetManager.h>
 #include <Core/BuildEngine.h>
 #include <Core/BuildGameInterfaces.h>
 #include <Core/BuildWorld.h>
+#include <Geometry/BuildSpriteSystem.h>
 
 #include <cstdlib>
 #include <cmath>
@@ -35,6 +38,7 @@
 #include <array>
 #include <algorithm>
 #include <memory>
+#include <utility>
 #include <limits>
 
 static void Require(bool condition, const char *message)
@@ -57,6 +61,7 @@ public:
 
     bool DrawText(float, float, std::string_view, std::uint8_t, bool) override
     {
+        ++drawTextCount;
         return true;
     }
 
@@ -67,14 +72,15 @@ public:
         float centerY = 0.0f;
         float width = 0.0f;
         float height = 0.0f;
+        bool translucent = false;
     };
 
     bool DrawRotatedTile(std::uint32_t tile, std::uint8_t, std::int8_t,
                          float centerX, float centerY, float width, float height,
-                         float, bool, bool, bool) override
+                         float, bool, bool, bool translucent) override
     {
         drawnTiles.push_back(tile);
-        tileDraws.push_back({ tile, centerX, centerY, width, height });
+        tileDraws.push_back({ tile, centerX, centerY, width, height, translucent });
         return true;
     }
 
@@ -82,6 +88,7 @@ public:
 
     std::vector<std::uint32_t> drawnTiles;
     std::vector<TileDraw> tileDraws;
+    std::size_t drawTextCount = 0;
 
 private:
     BuildCamera camera_;
@@ -100,6 +107,99 @@ static BuildGameImports MakeGameImports(const BuildEngineImports &engine)
     imports.audio = engine.audio;
     imports.demos = engine.demos;
     return imports;
+}
+
+static void TestDuke3DQuoteHud()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
+    Require(engine.Initialize(), "engine initializes for the quote HUD test");
+
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+    imports.assets = engine.GetImports().assets;
+    RecordingGameView view;
+    imports.view = &view;
+    Require(imports.assets != nullptr, "quote HUD test receives the engine asset manager");
+    BuildWorld &world = engine.GetWorld();
+    world.viewport.width = 320;
+    world.viewport.height = 200;
+
+    const auto storeTile = [assets = imports.assets](std::size_t index,
+                                                      std::uint32_t width,
+                                                      std::uint32_t height)
+    {
+        BuildTile tile;
+        tile.width = width;
+        tile.height = height;
+        tile.pixels.resize(static_cast<std::size_t>(width) * height);
+        Require(assets->StoreTile(index, std::move(tile)),
+                "quote HUD test font tile is stored");
+    };
+
+    storeTile(2462, 320, 34);
+    for (std::size_t index = 2472; index <= 2481; ++index)
+        storeTile(index, 8, 8);
+    for (std::size_t index = 3010; index <= 3020; ++index)
+        storeTile(index, 4, 5);
+    storeTile(2854, 6, 8);
+    storeTile(2855, 7, 8);
+    storeTile(2838, 8, 8);
+    storeTile(2839, 8, 8);
+
+    Duke3DPlayerState player;
+    Duke3DHud hud;
+    hud.Render(imports, player, true, "AB 12", nullptr,
+               0.0f, 14, 0.0f, 0, 0, 0, 0, -1, 0, -1, 100);
+
+    Require(view.drawTextCount == 0,
+            "CON quote presentation no longer uses the engine debug text font");
+    Require(view.tileDraws.size() >= 4,
+            "CON quote presentation draws the four printable ART font glyphs");
+    const std::size_t firstQuoteDraw = view.tileDraws.size() - 4;
+    const RecordingGameView::TileDraw &letterA = view.tileDraws[firstQuoteDraw];
+    const RecordingGameView::TileDraw &letterB = view.tileDraws[firstQuoteDraw + 1];
+    const RecordingGameView::TileDraw &digitOne = view.tileDraws[firstQuoteDraw + 2];
+    const RecordingGameView::TileDraw &digitTwo = view.tileDraws[firstQuoteDraw + 3];
+    Require(letterA.tile == 2854 && letterB.tile == 2855 &&
+                digitOne.tile == 2838 && digitTwo.tile == 2839,
+            "CON quote characters map to the original STARTALPHANUM ART tile range");
+    Require(std::abs(letterA.centerX - 146.0f) < 0.01f &&
+                std::abs(letterB.centerX - 152.5f) < 0.01f &&
+                std::abs(digitOne.centerX - 165.0f) < 0.01f &&
+                std::abs(digitTwo.centerX - 173.0f) < 0.01f,
+            "CON quote text is centered using ART glyph widths, five-pixel spaces and eight-pixel digits");
+    Require(!letterA.translucent && !letterB.translucent &&
+                !digitOne.translucent && !digitTwo.translucent,
+            "FTA quote text stays opaque outside its final fade tics");
+
+    view.drawnTiles.clear();
+    view.tileDraws.clear();
+    hud.Render(imports, player, true, "AB 12", nullptr,
+               0.0f, 14, 0.0f, 0, 0, 0, 0, -1, 0, -1, 4);
+    Require(view.tileDraws.size() >= 4,
+            "FTA quote remains visible during its last four tics");
+    const std::size_t fadingQuoteDraw = view.tileDraws.size() - 4;
+    Require(std::all_of(view.tileDraws.begin() + static_cast<std::ptrdiff_t>(fadingQuoteDraw),
+                        view.tileDraws.end(),
+                        [](const RecordingGameView::TileDraw &draw)
+                        {
+                            return draw.translucent;
+                        }),
+            "the final four FTA quote tics use translucent ART drawing");
+
+    view.drawnTiles.clear();
+    view.tileDraws.clear();
+    hud.Render(imports, player, true, "AB 12", nullptr,
+               0.0f, 14, 0.0f, 0, 0, 0, 0, -1, 0, -1, 1);
+    Require(std::none_of(view.tileDraws.begin(), view.tileDraws.end(),
+                         [](const RecordingGameView::TileDraw &draw)
+                         {
+                             return draw.tile == 2854 || draw.tile == 2855 ||
+                                 draw.tile == 2838 || draw.tile == 2839;
+                         }),
+            "FTA quote is hidden when its timer reaches one tic");
+
+    engine.Shutdown();
 }
 
 static void TestPlayerState()
@@ -132,15 +232,31 @@ static void TestPlayerState()
     Require(player.GetCurrentWeapon() == Duke3DWeapon::Shotgun, "selected weapon is stored");
     Require(!player.SelectWeapon(Duke3DWeapon::RPG), "locked weapon cannot be selected");
 
+    player.SetHoloDukeAmount(2400);
+    Require(player.GetMutableState().SetHoloDukeOn(true),
+            "HoloDuke can only activate when its energy timer is nonzero");
+    Duke3DPlayerState restoredHoloDuke;
+    Require(restoredHoloDuke.RestoreSaveData(player.CaptureSaveData()) &&
+                restoredHoloDuke.GetHoloDukeAmount() == 2400 &&
+                restoredHoloDuke.IsHoloDukeOn(),
+            "player save data retains both HoloDuke energy and activation state");
+    player.SetHoloDukeAmount(0);
+    Require(!player.GetState().IsHoloDukeOn(),
+            "clearing HoloDuke energy automatically disables the hologram");
+
     player.Damage(30);
-    player.AddInventory(Duke3DInventoryItem::Medkit, 2);
+    player.AddInventory(Duke3DInventoryItem::Medkit, 30);
     Require(player.UseInventoryItem(Duke3DInventoryItem::Medkit),
-            "medkit can be used while health is below its limit");
-    Require(player.GetHealth() == 100, "medkit restores health");
-    Require(player.GetInventoryCount(Duke3DInventoryItem::Medkit) == 1,
-            "using a medkit consumes one item");
+            "first aid can be used while health is below its limit");
+    Require(player.GetHealth() == 95 &&
+                player.GetInventoryCount(Duke3DInventoryItem::Medkit) == 5,
+            "first aid consumes the twenty-five health points it restores");
+    Require(player.UseInventoryItem(Duke3DInventoryItem::Medkit) &&
+                player.GetHealth() == 100 &&
+                player.GetInventoryCount(Duke3DInventoryItem::Medkit) == 0,
+            "first aid uses only the remaining five points needed to restore full health");
     Require(!player.UseInventoryItem(Duke3DInventoryItem::Medkit),
-            "medkit is not consumed when health is already full");
+            "first aid cannot be used when its health reserve is empty");
 
     player.AddInventory(Duke3DInventoryItem::Steroids, 1);
     player.AddInventory(Duke3DInventoryItem::Jetpack, 1);
@@ -173,6 +289,229 @@ static void TestPlayerState()
             "damage model allows fire-like damage to bypass most armor");
 }
 
+
+static void TestHoloDukeDecoy()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless HoloDuke test disables rendering");
+    Require(engine.Initialize(), "engine initializes for HoloDuke test");
+    BuildTestRoom(engine.GetWorld());
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for HoloDuke test");
+    player.SetHoloDukeTile(1405);
+    player.GetMutableState().SetHoloDukeAmount(100);
+    Require(player.CycleInventoryItem() &&
+                player.GetSelectedInventoryItem() == Duke3DInventoryItem::HoloDuke,
+            "the HoloDuke appears in the cycle when its energy is available");
+    Require(player.UseSelectedInventoryItem() && player.IsHoloDukeActive(),
+            "using the selected HoloDuke toggles the decoy on");
+    const BuildSprite *holo = player.GetHoloDukeSprite();
+    Require(holo && holo->status == 1 && holo->texture == 1405 &&
+                holo->owner == player.GetPlayerSpriteIndex() &&
+                holo->palette == 1 && holo->hitag == 0x484f,
+            "the active HoloDuke creates a translucent player-owned APLAYER sprite");
+
+    player.FixedUpdate(1.0 / 30.0);
+    Require(player.GetState().GetHoloDukeAmount() == 99,
+            "HoloDuke energy decreases on the original 26 Hz clock");
+
+    Require(player.UseSelectedInventoryItem() && !player.IsHoloDukeActive() &&
+                !player.GetHoloDukeSprite(),
+            "using the selected HoloDuke again switches off and removes its decoy sprite");
+    player.GetMutableState().SetHoloDukeAmount(1);
+    Require(player.GetMutableState().SetHoloDukeOn(true),
+            "HoloDuke can be activated with one tic remaining");
+    player.FixedUpdate(1.0 / 26.0);
+    Require(!player.IsHoloDukeActive() && !player.GetHoloDukeSprite(),
+            "HoloDuke energy expiry automatically removes the decoy");
+
+    player.GetMutableState().SetHoloDukeAmount(100);
+    Require(player.GetMutableState().SetHoloDukeOn(true),
+            "HoloDuke can be reactivated before the enemy target test");
+    player.FixedUpdate(1.0 / 30.0);
+    const BuildSprite *decoy = player.GetHoloDukeSprite();
+    Require(decoy != nullptr, "HoloDuke decoy exists before the enemy target test");
+    Require(player.TeleportTo({ 3000.0, 0.0, -1536.0 }, 0, 0),
+            "player moves away while the hologram remains at its deployment point");
+
+    BuildSprite enemy;
+    enemy.position = { 600.0, 0.0, 8192.0 };
+    enemy.sector = 0;
+    enemy.status = 1;
+    enemy.texture = 90;
+    enemy.xRepeat = 32;
+    enemy.yRepeat = 32;
+    const std::int32_t enemyIndex = imports.sprites->Create(enemy);
+    Require(enemyIndex >= 0, "HoloDuke target enemy sprite is created");
+
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for HoloDuke target test");
+    Duke3DActorDefinition enemyDefinition;
+    enemyDefinition.tile = 90;
+    enemyDefinition.health = 40;
+    enemyDefinition.moveSpeed = 0.0;
+    enemyDefinition.contactDamage = 8;
+    enemyDefinition.attackRange = 900.0;
+    enemyDefinition.detectionRange = 1200.0;
+    enemyDefinition.collisionRadius = 64.0;
+    enemyDefinition.attackType = Duke3DActorAttackType::Melee;
+    enemyDefinition.badGuy = true;
+    Require(actors.RegisterDefinition(enemyDefinition) &&
+                actors.TrackActorSprite(static_cast<std::size_t>(enemyIndex)),
+            "HoloDuke target enemy is registered");
+    const std::int32_t healthBeforeAttack = player.GetState().GetHealth();
+    for (int tic = 0; tic < 8; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    Require(player.GetState().GetHealth() == healthBeforeAttack &&
+                !player.IsHoloDukeActive() &&
+                !player.GetHoloDukeSprite(),
+            "enemy AI attacks the active decoy instead of damaging Duke");
+
+    actors.Shutdown();
+    player.Shutdown();
+    engine.Shutdown();
+}
+
+static void TestPlayerActionTimers()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless action-timer test disables rendering");
+    Require(engine.Initialize(), "engine initializes for player action-timer test");
+    BuildTestRoom(engine.GetWorld());
+
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for action-timer test");
+
+    player.SetTipTimer(26);
+    for (int tic = 0; tic < 6; ++tic)
+        player.FixedUpdate(1.0 / 26.0);
+    Require(player.IsTipActive() && player.GetTipTimer() == 20,
+            "tip remains active for twenty tics after six 26 Hz updates");
+    for (int tic = 0; tic < 20; ++tic)
+        player.FixedUpdate(1.0 / 26.0);
+    Require(!player.IsTipActive() && player.GetTipTimer() == 0,
+            "tip expires after exactly twenty-six 26 Hz updates");
+
+    player.StartQuickKick();
+    for (int tic = 0; tic < 5; ++tic)
+        player.FixedUpdate(1.0 / 26.0);
+    Require(player.IsQuickKickActive() && !player.ConsumeQuickKickFireRequest(),
+            "quick kick does not fire before its eighth-tic knee strike");
+    player.FixedUpdate(1.0 / 26.0);
+    Require(player.ConsumeQuickKickFireRequest(),
+            "quick kick requests the knee strike on its eighth remaining tic");
+    for (int tic = 0; tic < 8; ++tic)
+        player.FixedUpdate(1.0 / 26.0);
+    Require(!player.IsQuickKickActive(),
+            "quick kick finishes after its fourteen-tic animation");
+    player.SetEndGameTimer(3);
+    for (int tic = 0; tic < 2; ++tic)
+        player.ApplyDmoInput({}, 1.0 / 26.0);
+    Require(player.GetEndGameTimer() == 1 && !player.ConsumeEndGameRequest(),
+            "endofgame countdown advances during modern DMO playback");
+    player.ApplyDmoInput({}, 1.0 / 26.0);
+    Require(player.GetEndGameTimer() == 0 && player.ConsumeEndGameRequest(),
+            "modern DMO updates deliver the end-of-game request on the exact requested tic");
+
+    player.SetEndGameTimer(1);
+    player.ApplyLegacyDmoTic({});
+    Require(!player.ConsumeEndGameRequest(),
+            "legacy DMO action clock does not round up a partial player tic");
+    player.ApplyLegacyDmoTic({});
+    Require(player.ConsumeEndGameRequest(),
+            "legacy DMO updates advance Atomic action timers using their recorded tic rate");
+
+    player.SetHoloDukeTile(90);
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::HoloDuke, 12);
+    Require(player.CycleInventoryItem() &&
+                player.GetSelectedInventoryItem() == Duke3DInventoryItem::HoloDuke,
+            "the HoloDuke can be selected from the inventory wheel");
+    Require(player.UseSelectedInventoryItem() && player.IsHoloDukeActive(),
+            "using HoloDuke activates its player state and creates the hologram sprite");
+    const BuildSprite *hologram = player.GetHoloDukeSprite();
+    Require(hologram && hologram->texture == 90 && hologram->status == 10 &&
+                hologram->owner == -1 && hologram->hitag != 0 &&
+                hologram->xRepeat == 0 && hologram->yRepeat == 0,
+            "HoloDuke starts as its own status-ten player actor with an appearance sequence");
+    BuildSprite spriteAfterHolo;
+    spriteAfterHolo.position = { 512.0, 512.0, 8192.0 };
+    spriteAfterHolo.sector = 0;
+    spriteAfterHolo.status = 1;
+    spriteAfterHolo.texture = 91;
+    spriteAfterHolo.xRepeat = 32;
+    spriteAfterHolo.yRepeat = 32;
+    const std::int32_t spriteAfterHoloIndex = imports.sprites->Create(spriteAfterHolo);
+    Require(spriteAfterHoloIndex >= 0,
+            "a later world sprite is created after the HoloDuke");
+    for (int tic = 0; tic < 8; ++tic)
+        player.FixedUpdate(1.0 / 26.0);
+    hologram = player.GetHoloDukeSprite();
+    Require(hologram && hologram->extra == 8 && hologram->xRepeat == 32 &&
+                hologram->yRepeat == 32,
+            "the HoloDuke appearance sequence advances its actor size over eight game tics");
+    player.FixedUpdate(1.0 / 26.0);
+    hologram = player.GetHoloDukeSprite();
+    Require(hologram && hologram->xRepeat == 36 && hologram->yRepeat == 36 &&
+                hologram->angle == ((2047 - imports.world->camera.angle) & 2047),
+            "the completed HoloDuke faces away from the real player");
+    for (int tic = 0; tic < 2; ++tic)
+        player.FixedUpdate(1.0 / 26.0);
+    Require(player.IsHoloDukeActive() && player.GetState().GetHoloDukeAmount() == 1 &&
+                player.GetHoloDukeSprite() != nullptr,
+            "the HoloDuke remains active while its original player timer counts down");
+    player.FixedUpdate(1.0 / 26.0);
+    Require(!player.IsHoloDukeActive() && player.GetState().GetHoloDukeAmount() == 0 &&
+                player.GetHoloDukeSprite() == nullptr,
+            "HoloDuke timer expiry disables and removes the hologram sprite");
+    const BuildSprite *spriteAfterExpiry = imports.sprites->Get(
+        static_cast<std::size_t>(spriteAfterHoloIndex));
+    Require(spriteAfterExpiry && spriteAfterExpiry->texture == 91,
+            "HoloDuke expiry preserves later sprite indexes in the shared world");
+
+    BuildSprite stompingActor;
+    stompingActor.position = { 256.0, 0.0, 8192.0 };
+    stompingActor.sector = 0;
+    stompingActor.status = 1;
+    stompingActor.texture = 90;
+    stompingActor.xRepeat = 32;
+    stompingActor.yRepeat = 32;
+    const std::int32_t stompingActorIndex = imports.sprites->Create(stompingActor);
+    Require(stompingActorIndex >= 0, "pstomp target actor sprite is created");
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for pstomp action test");
+    Duke3DActorDefinition stompingDefinition;
+    stompingDefinition.tile = 90;
+    stompingDefinition.health = 40;
+    stompingDefinition.badGuy = true;
+    stompingDefinition.attackType = Duke3DActorAttackType::Passive;
+    Require(actors.RegisterDefinition(stompingDefinition) &&
+                actors.TrackActorSprite(static_cast<std::size_t>(stompingActorIndex)),
+            "pstomp target enters the actor system");
+
+    Require(player.TryStartPstomp(static_cast<std::size_t>(stompingActorIndex)) &&
+                player.IsPstomping(),
+            "pstomp starts only for a visible target while the player is standing");
+    for (int tic = 0; tic < 14; ++tic)
+        player.FixedUpdate(1.0 / 26.0);
+    Require(player.IsPstomping() && player.ConsumePstompTarget() < 0,
+            "pstomp holds the target through the fifteen-tic knee animation");
+    player.FixedUpdate(1.0 / 26.0);
+    const std::int32_t stompTarget = player.ConsumePstompTarget();
+    Require(stompTarget == stompingActorIndex && !player.IsPstomping(),
+            "pstomp releases the original actor target after its knee animation");
+    Require(actors.ApplyPstompHit(static_cast<std::size_t>(stompTarget),
+                static_cast<std::size_t>(player.GetPlayerSpriteIndex()), -1, -1) &&
+                !actors.IsActor(static_cast<std::size_t>(stompTarget)) &&
+                actors.GetKillCount() == 1,
+            "a close pstomp target is removed and counted as one bad-guy kill");
+
+    actors.Shutdown();
+    player.Shutdown();
+    engine.Shutdown();
+}
 
 static void TestTraversalRules()
 {
@@ -1087,8 +1426,42 @@ static void TestActorsWeaponsAndPickups()
     Require(actors.RegisterDefinition(enemyDefinition), "actor definition is accepted");
     Require(actors.BuildActorsFromMap() == 1, "map sprite is registered as an actor");
 
+    const double droppedWeaponFloor = imports.geometry->GetFloorZ(0, 2000.0, 2000.0);
+    BuildSprite droppedWeapon;
+    droppedWeapon.position = { 2000.0, 2000.0, droppedWeaponFloor - 32.0 * 256.0 };
+    droppedWeapon.sector = 0;
+    droppedWeapon.status = 1;
+    droppedWeapon.texture = 23;
+    droppedWeapon.xRepeat = 32;
+    droppedWeapon.yRepeat = 32;
+    droppedWeapon.zVelocity = -1024;
+    const std::int32_t droppedWeaponIndex = imports.sprites->Create(droppedWeapon);
+    Require(droppedWeaponIndex >= 0 &&
+                !actors.IsActor(static_cast<std::size_t>(droppedWeaponIndex)),
+            "dropped RPG sprite is a pickup rather than a registered CON actor");
+    const double droppedWeaponStartZ = droppedWeapon.position.z;
+    actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *risingDroppedWeapon = imports.sprites->Get(
+        static_cast<std::size_t>(droppedWeaponIndex));
+    Require(risingDroppedWeapon && risingDroppedWeapon->position.z < droppedWeaponStartZ,
+            "a loose dropped weapon follows its upward toss before gravity reverses it");
+    for (int tic = 0; tic < 120; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *landedDroppedWeapon = imports.sprites->Get(
+        static_cast<std::size_t>(droppedWeaponIndex));
+    Require(landedDroppedWeapon && landedDroppedWeapon->zVelocity == 0 &&
+                std::abs(landedDroppedWeapon->position.z - droppedWeaponFloor) <= 1024.0,
+            "a loose dropped weapon falls and settles on the sector floor");
+
     Duke3DPickupSystem pickups;
     Require(pickups.Initialize(imports), "pickup system initializes");
+    const auto advancePickupTics = [&pickups, &player](int tics = 6)
+    {
+        std::size_t collected = 0;
+        for (int tic = 0; tic < tics; ++tic)
+            collected += pickups.FixedUpdate(player, 1.0 / 26.0);
+        return collected;
+    };
     Duke3DPickupDefinition healthDefinition;
     healthDefinition.tile = 1;
     healthDefinition.kind = Duke3DPickupKind::Health;
@@ -1100,10 +1473,10 @@ static void TestActorsWeaponsAndPickups()
     inventoryDefinition.amount = 1;
     inventoryDefinition.item = static_cast<std::int32_t>(Duke3DInventoryItem::Medkit);
     Require(pickups.RegisterDefinition(inventoryDefinition), "inventory pickup definition is accepted");
-    Require(pickups.FixedUpdate(player) == 2, "nearby health and inventory pickups are collected");
+    Require(advancePickupTics() == 2, "nearby health and inventory pickups are collected after six actor tics");
     Require(player.GetState().GetHealth() == 100, "health pickup restores player health");
-    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 1,
-            "inventory pickup adds a medkit");
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 100,
+            "first-aid pickup sets the reserve to MAXPLAYERHEALTH");
     Require(imports.sprites->Get(static_cast<std::size_t>(inventoryPickupIndex))->texture == -1,
             "collected inventory pickup is hidden without erasing its sprite slot");
     Require(imports.sprites->Get(static_cast<std::size_t>(pickupIndex))->texture == -1,
@@ -1122,6 +1495,7 @@ static void TestActorsWeaponsAndPickups()
         sprite.yRepeat = 16;
         return imports.sprites->Create(sprite);
     };
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::Medkit, 1);
     Require(createDefaultPickup(53, 0, 88.0) >= 0,
             "standard first-aid pickup is created");
     Require(createDefaultPickup(41, 0, 96.0) >= 0,
@@ -1148,10 +1522,10 @@ static void TestActorsWeaponsAndPickups()
             "standard blue access card pickup is created");
     Require(createDefaultPickup(60, 23, 116.0) >= 0,
             "standard yellow access card pickup is created");
-    Require(pickups.FixedUpdate(player) == 13,
+    Require(advancePickupTics() == 13,
             "built-in Duke3D health, ammo and access-card pickups are recognized");
-    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 2,
-            "Duke3D first-aid tile adds a medkit charge");
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 100,
+            "Duke3D first-aid tile refills the Atomic first-aid health reserve");
     Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 68,
             "Duke3D battery ammo adds shared pistol and chaingun ammunition");
     Require(player.GetState().GetAmmo(Duke3DAmmo::Shells) == 35,
@@ -1168,6 +1542,80 @@ static void TestActorsWeaponsAndPickups()
                 player.GetState().HasKeycard(Duke3DKeycard::Blue) &&
                 player.GetState().HasKeycard(Duke3DKeycard::Yellow),
             "Duke3D access-card palettes select all three keycard colors");
+
+    player.Damage(25, Duke3DDamageType::Generic);
+    const std::int32_t mediumRangePickup = createDefaultPickup(1, 0, 500.0);
+    const std::int32_t beyondRangePickup = createDefaultPickup(1, 0, 900.0);
+    BuildSprite inactivePickup;
+    inactivePickup.position = { 40.0, 0.0, 8192.0 };
+    inactivePickup.sector = 0;
+    inactivePickup.status = 0;
+    inactivePickup.texture = 1;
+    inactivePickup.xRepeat = 16;
+    inactivePickup.yRepeat = 16;
+    const std::int32_t inactivePickupIndex = imports.sprites->Create(inactivePickup);
+    Require(mediumRangePickup >= 0 && beyondRangePickup >= 0 && inactivePickupIndex >= 0,
+            "pickup distance and inactive-sprite fixtures are created");
+    Require(advancePickupTics() == 1,
+            "Atomic's 844-unit pickup distance accepts a reachable item but rejects a farther one after six tics");
+    Require(imports.sprites->Get(static_cast<std::size_t>(mediumRangePickup))->texture == -1 &&
+                imports.sprites->Get(static_cast<std::size_t>(beyondRangePickup))->texture == 1,
+            "pickup range uses planar Build distance and does not collect outside its limit");
+    Require(imports.sprites->Get(static_cast<std::size_t>(inactivePickupIndex))->texture == 1,
+            "inactive sprite slots cannot be collected as map pickups");
+
+    BuildSprite *playerSprite = imports.sprites->Get(
+        static_cast<std::size_t>(player.GetPlayerSpriteIndex()));
+    Require(playerSprite != nullptr, "player sprite is available for shrunk-pickup test");
+    playerSprite->xRepeat = 16;
+    const std::int32_t shrunkPlayerPickup = createDefaultPickup(1, 0, 48.0);
+    Require(shrunkPlayerPickup >= 0 && advancePickupTics() == 0 &&
+                imports.sprites->Get(static_cast<std::size_t>(shrunkPlayerPickup))->texture == 1,
+            "Atomic pickup actors ignore Duke while the player is shrunk");
+    playerSprite->xRepeat = 64;
+    imports.sprites->Get(static_cast<std::size_t>(shrunkPlayerPickup))->texture = -1;
+
+    const std::array<std::pair<std::int32_t, double>, 10> weaponPickupFixtures = {{
+        { 21, 200.0 },
+        { 28, 208.0 },
+        { 28, 216.0 },
+        { 22, 224.0 },
+        { 23, 232.0 },
+        { 26, 240.0 },
+        { 25, 248.0 },
+        { 29, 256.0 },
+        { 27, 264.0 },
+        { 24, 272.0 }
+    }};
+    for (const auto &fixture : weaponPickupFixtures)
+        Require(createDefaultPickup(fixture.first, 0, fixture.second) >= 0,
+                "Atomic map weapon pickup fixture is created");
+    Require(advancePickupTics() == weaponPickupFixtures.size(),
+            "every standard Atomic weapon pickup, including a duplicate shotgun, is consumed");
+    Require(player.GetState().OwnsWeapon(Duke3DWeapon::Pistol) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::Shotgun) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::Chaingun) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::RPG) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::PipeBomb) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::Shrinker) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::Expander) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::Devastator) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::TripMine) &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::FreezeRay),
+            "Atomic weapon pickups grant their weapons and Shrinker also unlocks Expander");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 166 &&
+                player.GetState().GetAmmo(Duke3DAmmo::Shells) == 55 &&
+                player.GetState().GetAmmo(Duke3DAmmo::Rockets) == 55 &&
+                player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == 35 &&
+                player.GetState().GetAmmo(Duke3DAmmo::ShrinkerCells) == 20 &&
+                player.GetState().GetAmmo(Duke3DAmmo::DevastatorRounds) == 40 &&
+                player.GetState().GetAmmo(Duke3DAmmo::TripMines) == 1 &&
+                player.GetState().GetAmmo(Duke3DAmmo::FreezerCells) == 35,
+            "Atomic weapon pickup amounts are added, including ammo from a duplicate weapon");
+    Require(player.GetState().GetCurrentWeapon() == Duke3DWeapon::FreezeRay,
+            "collecting a map weapon selects it using Atomic addweapon behavior");
+    player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol);
+
     player.GetMutableState().AddInventory(Duke3DInventoryItem::Steroids, 1);
     Require(player.CycleInventoryItem(true) &&
                 player.GetSelectedInventoryItem() == Duke3DInventoryItem::Steroids,
@@ -1178,6 +1626,15 @@ static void TestActorsWeaponsAndPickups()
 
     Duke3DWeaponSystem weapons;
     Require(weapons.Initialize(imports, player, actors), "weapon system initializes");
+    imports.assets = engine.GetImports().assets;
+    Require(imports.assets != nullptr,
+            "HEAVYHBOMB clip test receives the engine ART asset manager");
+    BuildTile heavyBombArtTile;
+    heavyBombArtTile.width = 16;
+    heavyBombArtTile.height = 16;
+    heavyBombArtTile.pixels.resize(16u * 16u);
+    Require(imports.assets->StoreTile(362, std::move(heavyBombArtTile)),
+            "HEAVYHBOMB clip test stores the tile height used by Atomic's movesprite");
     for (std::uint8_t index = 0; index < static_cast<std::uint8_t>(Duke3DWeapon::Count); ++index)
         Require(Duke3DWeaponSystem::IsWeaponSupported(static_cast<Duke3DWeapon>(index)),
                 "every declared weapon has a firing profile");
@@ -1231,6 +1688,962 @@ static void TestActorsWeaponsAndPickups()
             "RPG launches a timed projectile");
     Require(player.GetState().GetAmmo(Duke3DAmmo::Rockets) == 50,
             "RPG launch spends one rocket from the built-in rocket-ammo pickup");
+
+    weapons.ResetTransientState();
+    player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol);
+    player.SetTipTimer(26);
+    const std::int32_t pistolAmmoBeforeTip = player.GetState().GetAmmo(Duke3DAmmo::Bullets);
+    const std::int32_t targetHealthBeforeTip = actors.GetHealth(
+        static_cast<std::size_t>(targetIndex));
+    BuildInputEvent tipFire;
+    tipFire.type = BuildInputEventType::MouseButtonDown;
+    tipFire.mouseButton = 1;
+    weapons.HandleInput(tipFire);
+    weapons.FixedUpdate(0.01);
+    BuildInputEvent tipRelease;
+    tipRelease.type = BuildInputEventType::MouseButtonUp;
+    tipRelease.mouseButton = 1;
+    weapons.HandleInput(tipRelease);
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == pistolAmmoBeforeTip &&
+                actors.GetHealth(static_cast<std::size_t>(targetIndex)) == targetHealthBeforeTip,
+            "tip blocks weapon fire and does not spend ammo while its animation is active");
+    player.SetTipTimer(0);
+    weapons.ResetTransientState();
+
+    const BuildSprite *droppedPickupPlayer = imports.sprites->Get(
+        static_cast<std::size_t>(player.GetPlayerSpriteIndex()));
+    Require(droppedPickupPlayer && droppedPickupPlayer->sector >= 0,
+            "tossed pickup test has a valid player sprite");
+    const double droppedPickupFloor = imports.geometry->GetFloorZ(
+        droppedPickupPlayer->sector, droppedPickupPlayer->position.x + 128.0,
+        droppedPickupPlayer->position.y);
+    BuildSprite droppedRpgPickup;
+    droppedRpgPickup.position = {
+        droppedPickupPlayer->position.x + 128.0,
+        droppedPickupPlayer->position.y,
+        droppedPickupFloor - 32.0 * 256.0
+    };
+    droppedRpgPickup.sector = droppedPickupPlayer->sector;
+    droppedRpgPickup.status = 1;
+    droppedRpgPickup.texture = 23;
+    droppedRpgPickup.xRepeat = 32;
+    droppedRpgPickup.yRepeat = 32;
+    droppedRpgPickup.zVelocity = -1024;
+    const std::int32_t droppedRpgPickupIndex = imports.sprites->Create(droppedRpgPickup);
+    Require(droppedRpgPickupIndex >= 0,
+            "a tossed RPG pickup is created as a normal status-one sprite");
+    const std::int32_t rocketsBeforeDroppedPickup =
+        player.GetState().GetAmmo(Duke3DAmmo::Rockets);
+    for (int tic = 0; tic < 120; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *landedRpgPickup = imports.sprites->Get(
+        static_cast<std::size_t>(droppedRpgPickupIndex));
+    Require(landedRpgPickup && landedRpgPickup->zVelocity == 0 &&
+                std::abs(landedRpgPickup->position.z - droppedPickupFloor) <= 1024.0,
+            "tossed RPG pickup receives gravity and settles before collection");
+    std::size_t droppedPickupCount = 0;
+    for (int tic = 0; tic < 6; ++tic)
+        droppedPickupCount += pickups.FixedUpdate(player, 1.0 / 26.0);
+    Require(droppedPickupCount == 1 &&
+                imports.sprites->Get(static_cast<std::size_t>(droppedRpgPickupIndex))->texture == -1 &&
+                player.GetState().GetAmmo(Duke3DAmmo::Rockets) ==
+                    rocketsBeforeDroppedPickup + 5,
+            "the landed tossed RPG uses the regular pickup path and grants Atomic rocket ammo");
+
+    weapons.SetHeavyBombPickupTile(362);
+    Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405, -1, -1, -1, -1),
+            "Atomic APLAYER and item-respawn settings are configured for pipe bombs");
+    const auto advancePipeBombTic = [&weapons, &actors, &player]()
+    {
+        constexpr double ActorTic = 1.0 / 26.0;
+        weapons.FixedUpdate(ActorTic);
+        actors.FixedUpdate(ActorTic, player);
+        weapons.UpdateHeavyBombPickups(ActorTic);
+    };
+    const BuildSprite *bombPickupPlayerReference = imports.sprites->Get(
+        static_cast<std::size_t>(player.GetPlayerSpriteIndex()));
+    Require(bombPickupPlayerReference && bombPickupPlayerReference->sector >= 0,
+            "dedicated pipe-bomb pickup has a valid local player");
+    const BuildSprite bombPickupPlayer = *bombPickupPlayerReference;
+    const auto placePipeBombOnFloor = [&imports](BuildSprite &sprite)
+    {
+        sprite.position.z = imports.geometry->GetFloorZ(
+            sprite.sector, sprite.position.x, sprite.position.y) - 256.0;
+    };
+
+    const std::vector<BuildSector> originalPortalTestSectors = world.sectors;
+    const std::vector<BuildWall> originalPortalTestWalls = world.walls;
+    BuildSector adjacentPortalSector;
+    adjacentPortalSector.firstWall = 4;
+    adjacentPortalSector.wallCount = 4;
+    adjacentPortalSector.ceilingZ = world.sectors[0].ceilingZ;
+    adjacentPortalSector.floorZ = world.sectors[0].floorZ;
+    world.sectors.push_back(adjacentPortalSector);
+    world.walls[1].nextWall = 7;
+    world.walls[1].nextSector = 1;
+    world.walls.push_back(BuildWall{ 4096, 4096, 5 });
+    world.walls.push_back(BuildWall{ 12288, 4096, 6 });
+    world.walls.push_back(BuildWall{ 12288, -4096, 7 });
+    world.walls.push_back(BuildWall{ 4096, -4096, 4 });
+    world.walls[7].nextWall = 1;
+    world.walls[7].nextSector = 0;
+
+    BuildSprite portalPipeBomb;
+    portalPipeBomb.position = { 4088.25, 0.0,
+        static_cast<double>(world.sectors[0].floorZ) - 900.0 };
+    portalPipeBomb.sector = 0;
+    portalPipeBomb.status = 2;
+    portalPipeBomb.clipDistance = 0;
+    portalPipeBomb.texture = 362;
+    portalPipeBomb.shade = -17;
+    portalPipeBomb.xRepeat = 9;
+    portalPipeBomb.yRepeat = 9;
+    portalPipeBomb.yVelocity = 4;
+    portalPipeBomb.flags = 257u;
+    portalPipeBomb.angle = 0;
+    portalPipeBomb.xVelocity = 16;
+    portalPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    const std::int32_t portalPipeBombIndex = imports.sprites->Create(portalPipeBomb);
+    Require(portalPipeBombIndex >= 0,
+            "a HEAVYHBOMB is created immediately before a portal with narrow floor clearance");
+    advancePipeBombTic();
+    const BuildSprite *portalMovedPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(portalPipeBombIndex));
+    Require(portalMovedPipeBomb && portalMovedPipeBomb->sector == 1 &&
+                portalMovedPipeBomb->position.x > 4096.0,
+            "HEAVYHBOMB crosses the portal using its ART-height sprite-top clip origin");
+    Require(imports.sprites->Destroy(static_cast<std::size_t>(portalPipeBombIndex)),
+            "the portal collision fixture is removed");
+    world.sectors = originalPortalTestSectors;
+    world.walls = originalPortalTestWalls;
+
+    BuildSprite nearbyCollisionPipeBomb;
+    nearbyCollisionPipeBomb.position = { bombPickupPlayer.position.x + 500.0,
+                                         bombPickupPlayer.position.y,
+                                         bombPickupPlayer.position.z };
+    nearbyCollisionPipeBomb.sector = bombPickupPlayer.sector;
+    nearbyCollisionPipeBomb.status = 2;
+    nearbyCollisionPipeBomb.clipDistance = 0;
+    nearbyCollisionPipeBomb.texture = 362;
+    nearbyCollisionPipeBomb.shade = -17;
+    nearbyCollisionPipeBomb.xRepeat = 9;
+    nearbyCollisionPipeBomb.yRepeat = 9;
+    nearbyCollisionPipeBomb.yVelocity = 4;
+    nearbyCollisionPipeBomb.flags = 257u | 4u;
+    nearbyCollisionPipeBomb.owner =
+        static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(nearbyCollisionPipeBomb);
+    const std::int32_t nearbyCollisionPipeBombIndex =
+        imports.sprites->Create(nearbyCollisionPipeBomb);
+    Require(nearbyCollisionPipeBombIndex >= 0,
+            "nearby HEAVYHBOMB fixture is created for its collision-state test");
+
+    BuildSprite distantCollisionPipeBomb = nearbyCollisionPipeBomb;
+    distantCollisionPipeBomb.position.x = bombPickupPlayer.position.x + 1200.0;
+    const std::int32_t distantCollisionPipeBombIndex =
+        imports.sprites->Create(distantCollisionPipeBomb);
+    Require(distantCollisionPipeBombIndex >= 0,
+            "distant HEAVYHBOMB fixture is created for its collision-state test");
+
+    advancePipeBombTic();
+    const BuildSprite *nearbyCollisionPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(nearbyCollisionPipeBombIndex));
+    const BuildSprite *distantCollisionPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(distantCollisionPipeBombIndex));
+    Require(nearbyCollisionPipeBombSprite &&
+                (nearbyCollisionPipeBombSprite->flags & 257u) == 0 &&
+                (nearbyCollisionPipeBombSprite->flags & 4u) != 0 &&
+                distantCollisionPipeBombSprite &&
+                (distantCollisionPipeBombSprite->flags & 257u) == 257u,
+            "HEAVYHBOMB clears collision bits within 1220 findplayer units and restores them beyond");
+
+    Require(weapons.SetHeavyBombWaterSplashTile(1600, 200),
+            "water splash animation and FLOORSLIME tiles are configured for the native actor test");
+    BuildSector &pipeBombWaterSector =
+        world.sectors[static_cast<std::size_t>(bombPickupPlayer.sector)];
+    const std::int16_t originalPipeBombSectorLotag = pipeBombWaterSector.lotag;
+    const std::int16_t originalPipeBombFloorTexture = pipeBombWaterSector.floorTexture;
+    pipeBombWaterSector.lotag = 1;
+    pipeBombWaterSector.floorTexture = 200;
+    BuildSprite waterPipeBomb;
+    waterPipeBomb.position = { bombPickupPlayer.position.x + 900.0,
+                               bombPickupPlayer.position.y,
+                               bombPickupPlayer.position.z };
+    waterPipeBomb.sector = bombPickupPlayer.sector;
+    waterPipeBomb.status = 2;
+    waterPipeBomb.clipDistance = 0;
+    waterPipeBomb.texture = 362;
+    waterPipeBomb.shade = -17;
+    waterPipeBomb.xRepeat = 9;
+    waterPipeBomb.yRepeat = 9;
+    waterPipeBomb.yVelocity = 4;
+    waterPipeBomb.flags = 257u;
+    waterPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(waterPipeBomb);
+    const double waterPipeBombFloor = imports.geometry->GetFloorZ(
+        waterPipeBomb.sector, waterPipeBomb.position.x, waterPipeBomb.position.y);
+    const std::int32_t waterPipeBombIndex = imports.sprites->Create(waterPipeBomb);
+    Require(waterPipeBombIndex >= 0,
+            "native HEAVYHBOMB is created in a surface-water sector");
+    const std::size_t waterSplashStart = world.sprites.size();
+    advancePipeBombTic();
+    const BuildSprite *floatingWaterPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(waterPipeBombIndex));
+    Require(floatingWaterPipeBomb &&
+                std::abs(floatingWaterPipeBomb->position.z -
+                    (waterPipeBombFloor - 256.0 + 32.0 * 256.0)) < 0.01,
+            "a settled HEAVYHBOMB moves by 32 BUILD units in surface water");
+    const auto firstWaterSplash = std::find_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(waterSplashStart),
+        world.sprites.end(),
+        [waterPipeBombIndex](const BuildSprite &candidate)
+        {
+            return candidate.owner == waterPipeBombIndex && candidate.texture == 1600 &&
+                candidate.status == 5;
+        });
+    Require(firstWaterSplash != world.sprites.end() &&
+                firstWaterSplash->flags == 128u && firstWaterSplash->shade == -16 &&
+                firstWaterSplash->xRepeat >= 8 && firstWaterSplash->xRepeat <= 15 &&
+                firstWaterSplash->xRepeat == firstWaterSplash->yRepeat &&
+                firstWaterSplash->palette == 7 &&
+                firstWaterSplash->extra == std::numeric_limits<std::int16_t>::min() &&
+                firstWaterSplash->clipDistance == 0 &&
+                std::abs(firstWaterSplash->position.z - waterPipeBombFloor) < 0.01,
+            "surface-water HEAVYHBOMB creates a random-sized slime-paletted WATERSPLASH2 sprite");
+    for (int tic = 0; tic < 3; ++tic)
+        advancePipeBombTic();
+    const std::size_t repeatedWaterSplashes = static_cast<std::size_t>(std::count_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(waterSplashStart),
+        world.sprites.end(),
+        [waterPipeBombIndex](const BuildSprite &candidate)
+        {
+            return candidate.owner == waterPipeBombIndex && candidate.texture >= 1600 &&
+                candidate.texture <= 1604;
+        }));
+    Require(repeatedWaterSplashes == 1 &&
+                firstWaterSplash->texture == 1601,
+            "HEAVYHBOMB emits one splash on water entry and advances its native splash frames");
+    for (int tic = 0; tic < 12; ++tic)
+        advancePipeBombTic();
+    Require(firstWaterSplash->texture == -1,
+            "the WATERSPLASH2 actor completes its five-frame transient lifecycle");
+    pipeBombWaterSector.lotag = originalPipeBombSectorLotag;
+    pipeBombWaterSector.floorTexture = originalPipeBombFloorTexture;
+    weapons.SetHeavyBombWaterSplashTile(-1);
+
+    BuildSprite bouncingPipeBomb;
+    bouncingPipeBomb.position = { bombPickupPlayer.position.x + 900.0,
+                                  bombPickupPlayer.position.y,
+                                  bombPickupPlayer.position.z };
+    bouncingPipeBomb.sector = bombPickupPlayer.sector;
+    bouncingPipeBomb.status = 2;
+    bouncingPipeBomb.clipDistance = 0;
+    bouncingPipeBomb.texture = 362;
+    bouncingPipeBomb.shade = -17;
+    bouncingPipeBomb.xRepeat = 9;
+    bouncingPipeBomb.yRepeat = 9;
+    bouncingPipeBomb.yVelocity = 0;
+    bouncingPipeBomb.flags = 257u;
+    bouncingPipeBomb.angle = 0;
+    bouncingPipeBomb.xVelocity = 16;
+    bouncingPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(bouncingPipeBomb);
+    const double bouncingPipeBombFloor = imports.geometry->GetFloorZ(
+        bouncingPipeBomb.sector, bouncingPipeBomb.position.x, bouncingPipeBomb.position.y);
+    const std::int32_t bouncingPipeBombIndex = imports.sprites->Create(bouncingPipeBomb);
+    Require(bouncingPipeBombIndex >= 0,
+            "native HEAVYHBOMB actor is created for gravity and bounce testing");
+    advancePipeBombTic();
+    const BuildSprite *firstBouncePipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(bouncingPipeBombIndex));
+    Require(firstBouncePipeBomb && firstBouncePipeBomb->yVelocity == 1 &&
+                firstBouncePipeBomb->zVelocity == -1024 &&
+                std::abs(firstBouncePipeBomb->position.z -
+                    (bouncingPipeBombFloor - 256.0 - 512.0)) < 0.01 &&
+                firstBouncePipeBomb->position.x == bouncingPipeBomb.position.x + 16.0 &&
+                firstBouncePipeBomb->xVelocity == 11 &&
+                (firstBouncePipeBomb->flags & 4u) != 0,
+            "HEAVYHBOMB performs its first floor bounce, moves horizontally and damps x velocity");
+    for (int tic = 0; tic < 120; ++tic)
+        advancePipeBombTic();
+    const BuildSprite *settledBouncePipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(bouncingPipeBombIndex));
+    Require(settledBouncePipeBomb && settledBouncePipeBomb->yVelocity == 3 &&
+                settledBouncePipeBomb->zVelocity == 0 &&
+                std::abs(settledBouncePipeBomb->position.z -
+                    (bouncingPipeBombFloor - 256.0)) < 0.01 &&
+                settledBouncePipeBomb->xVelocity == 0,
+            "HEAVYHBOMB completes its three native bounces and settles on the floor");
+
+    BuildSprite wallBouncePipeBomb;
+    wallBouncePipeBomb.position = { 4000.0, 0.0, bombPickupPlayer.position.z };
+    wallBouncePipeBomb.sector = bombPickupPlayer.sector;
+    wallBouncePipeBomb.status = 2;
+    wallBouncePipeBomb.clipDistance = 0;
+    wallBouncePipeBomb.texture = 362;
+    wallBouncePipeBomb.shade = -17;
+    wallBouncePipeBomb.xRepeat = 9;
+    wallBouncePipeBomb.yRepeat = 9;
+    wallBouncePipeBomb.yVelocity = 4;
+    wallBouncePipeBomb.flags = 257u;
+    wallBouncePipeBomb.angle = 0;
+    wallBouncePipeBomb.xVelocity = 128;
+    wallBouncePipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(wallBouncePipeBomb);
+    const std::int32_t wallBouncePipeBombIndex = imports.sprites->Create(wallBouncePipeBomb);
+    Require(wallBouncePipeBombIndex >= 0,
+            "native HEAVYHBOMB is created near a wall for reflection testing");
+    advancePipeBombTic();
+    const BuildSprite *reflectedWallPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(wallBouncePipeBombIndex));
+    Require(reflectedWallPipeBomb && reflectedWallPipeBomb->angle == 1024 &&
+                reflectedWallPipeBomb->xVelocity < 64 &&
+                reflectedWallPipeBomb->position.x <= 4096.0,
+            "HEAVYHBOMB reflects its direction and loses half its speed after a wall hit");
+
+    BuildSprite spriteCollisionBlocker;
+    spriteCollisionBlocker.position = { 2700.0, 0.0,
+        imports.geometry->GetFloorZ(0, 2700.0, 0.0) - 256.0 };
+    spriteCollisionBlocker.sector = 0;
+    spriteCollisionBlocker.status = 1;
+    spriteCollisionBlocker.texture = 0;
+    spriteCollisionBlocker.flags = 1u;
+    spriteCollisionBlocker.xRepeat = 16;
+    spriteCollisionBlocker.yRepeat = 32;
+    spriteCollisionBlocker.clipDistance = 32;
+    const std::int32_t spriteCollisionBlockerIndex =
+        imports.sprites->Create(spriteCollisionBlocker);
+    Require(spriteCollisionBlockerIndex >= 0,
+            "a clipping sprite is created for HEAVYHBOMB collision-type testing");
+
+    BuildSprite spriteCollisionPipeBomb;
+    spriteCollisionPipeBomb.position = { 2500.0, 0.0,
+        imports.geometry->GetFloorZ(0, 2500.0, 0.0) - 256.0 };
+    spriteCollisionPipeBomb.sector = 0;
+    spriteCollisionPipeBomb.status = 2;
+    spriteCollisionPipeBomb.clipDistance = 0;
+    spriteCollisionPipeBomb.texture = 362;
+    spriteCollisionPipeBomb.shade = -17;
+    spriteCollisionPipeBomb.xRepeat = 9;
+    spriteCollisionPipeBomb.yRepeat = 9;
+    spriteCollisionPipeBomb.yVelocity = 4;
+    spriteCollisionPipeBomb.flags = 257u;
+    spriteCollisionPipeBomb.angle = 0;
+    spriteCollisionPipeBomb.xVelocity = 128;
+    spriteCollisionPipeBomb.owner =
+        static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    const std::int32_t spriteCollisionPipeBombIndex =
+        imports.sprites->Create(spriteCollisionPipeBomb);
+    Require(spriteCollisionPipeBombIndex >= 0,
+            "HEAVYHBOMB is created with a sprite directly in its path");
+    advancePipeBombTic();
+    const BuildSprite *spriteCollisionPipeBombResult = imports.sprites->Get(
+        static_cast<std::size_t>(spriteCollisionPipeBombIndex));
+    Require(spriteCollisionPipeBombResult &&
+                spriteCollisionPipeBombResult->position.x < 2700.0 &&
+                spriteCollisionPipeBombResult->angle == 0,
+            "HEAVYHBOMB stops at a sprite without applying the wall-reflection response");
+    Require(imports.sprites->Destroy(
+                static_cast<std::size_t>(spriteCollisionPipeBombIndex)) &&
+                imports.sprites->Destroy(
+                    static_cast<std::size_t>(spriteCollisionBlockerIndex)),
+            "HEAVYHBOMB sprite-collision fixtures are removed");
+
+    BuildSprite negativeFractionPipeBomb;
+    negativeFractionPipeBomb.position = {
+        bombPickupPlayer.position.x + 900.0,
+        bombPickupPlayer.position.y + 900.0,
+        bombPickupPlayer.position.z
+    };
+    negativeFractionPipeBomb.sector = bombPickupPlayer.sector;
+    negativeFractionPipeBomb.status = 2;
+    negativeFractionPipeBomb.clipDistance = 0;
+    negativeFractionPipeBomb.texture = 362;
+    negativeFractionPipeBomb.shade = -17;
+    negativeFractionPipeBomb.xRepeat = 9;
+    negativeFractionPipeBomb.yRepeat = 9;
+    negativeFractionPipeBomb.yVelocity = 4;
+    negativeFractionPipeBomb.flags = 257u;
+    negativeFractionPipeBomb.angle = 1728;
+    negativeFractionPipeBomb.xVelocity = 1;
+    negativeFractionPipeBomb.owner =
+        static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(negativeFractionPipeBomb);
+    const std::int32_t negativeFractionPipeBombIndex =
+        imports.sprites->Create(negativeFractionPipeBomb);
+    Require(negativeFractionPipeBombIndex >= 0 &&
+                world.sineTable[1728] < 0 && world.sineTable[1728] > -16384,
+            "a one-unit pipe-bomb velocity produces a negative fractional fixed-point step");
+    advancePipeBombTic();
+    const BuildSprite *negativeFractionPipeBombResult = imports.sprites->Get(
+        static_cast<std::size_t>(negativeFractionPipeBombIndex));
+    Require(negativeFractionPipeBombResult &&
+                negativeFractionPipeBombResult->position.y ==
+                    negativeFractionPipeBomb.position.y - 1.0,
+            "Atomic arithmetic shifting preserves a negative one-unit bomb movement step");
+
+    BuildSprite negativeVerticalPipeBomb;
+    negativeVerticalPipeBomb.position = { bombPickupPlayer.position.x + 900.0,
+                                          bombPickupPlayer.position.y + 900.0,
+                                          0.0 };
+    negativeVerticalPipeBomb.sector = bombPickupPlayer.sector;
+    negativeVerticalPipeBomb.status = 2;
+    negativeVerticalPipeBomb.clipDistance = 0;
+    negativeVerticalPipeBomb.texture = 362;
+    negativeVerticalPipeBomb.shade = -17;
+    negativeVerticalPipeBomb.xRepeat = 9;
+    negativeVerticalPipeBomb.yRepeat = 9;
+    negativeVerticalPipeBomb.yVelocity = 4;
+    negativeVerticalPipeBomb.zVelocity = -177;
+    negativeVerticalPipeBomb.flags = 257u;
+    negativeVerticalPipeBomb.owner =
+        static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    const std::int32_t negativeVerticalPipeBombIndex =
+        imports.sprites->Create(negativeVerticalPipeBomb);
+    Require(negativeVerticalPipeBombIndex >= 0,
+            "a HEAVYHBOMB is created with a one-unit negative vertical remainder");
+    advancePipeBombTic();
+    const BuildSprite *negativeVerticalPipeBombResult = imports.sprites->Get(
+        static_cast<std::size_t>(negativeVerticalPipeBombIndex));
+    Require(negativeVerticalPipeBombResult &&
+                negativeVerticalPipeBombResult->zVelocity == -1 &&
+                negativeVerticalPipeBombResult->position.z == -1.0,
+            "Atomic vertical TICSPERFRAME integration preserves negative fractional movement");
+    Require(imports.sprites->Destroy(
+                static_cast<std::size_t>(negativeVerticalPipeBombIndex)),
+            "the negative vertical movement fixture is removed");
+
+    const std::int32_t pipeBombAmmoBeforeDrop =
+        player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
+    BuildSprite droppedPipeBomb;
+    droppedPipeBomb.position = { bombPickupPlayer.position.x + 128.0,
+                                 bombPickupPlayer.position.y,
+                                 bombPickupPlayer.position.z };
+    droppedPipeBomb.sector = bombPickupPlayer.sector;
+    droppedPipeBomb.status = 2;
+    droppedPipeBomb.clipDistance = 0;
+    droppedPipeBomb.texture = 362;
+    droppedPipeBomb.shade = -17;
+    droppedPipeBomb.xRepeat = 9;
+    droppedPipeBomb.yRepeat = 9;
+    droppedPipeBomb.yVelocity = 4;
+    droppedPipeBomb.flags = 257u;
+    droppedPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(droppedPipeBomb);
+    const std::int32_t droppedPipeBombIndex = imports.sprites->Create(droppedPipeBomb);
+    Require(droppedPipeBombIndex >= 0,
+            "tossweapon-style HEAVYHBOMB sprite is created for its dedicated pickup path");
+    for (int tic = 0; tic < 8; ++tic)
+        advancePipeBombTic();
+    const BuildSprite *youngPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(droppedPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == pipeBombAmmoBeforeDrop &&
+                youngPipeBomb && youngPipeBomb->texture == 362,
+            "a thrown HEAVYHBOMB is not collectible during its first eight actor updates");
+    advancePipeBombTic();
+    const BuildSprite *collectedPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(droppedPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == pipeBombAmmoBeforeDrop + 1 &&
+                player.GetState().GetCurrentWeapon() == Duke3DWeapon::PipeBomb &&
+                collectedPipeBomb && collectedPipeBomb->texture == -1 &&
+                (collectedPipeBomb->flags & 0x8000u) != 0,
+            "a tossed HEAVYHBOMB becomes collectible on the ninth actor update");
+
+    const std::int32_t pipeBombAmmoBeforeStop =
+        player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
+    BuildSprite movingPipeBomb;
+    movingPipeBomb.position = { bombPickupPlayer.position.x + 128.0,
+                                bombPickupPlayer.position.y,
+                                bombPickupPlayer.position.z };
+    movingPipeBomb.sector = bombPickupPlayer.sector;
+    movingPipeBomb.status = 2;
+    movingPipeBomb.clipDistance = 0;
+    movingPipeBomb.texture = 362;
+    movingPipeBomb.shade = -17;
+    movingPipeBomb.xRepeat = 9;
+    movingPipeBomb.yRepeat = 9;
+    movingPipeBomb.yVelocity = 4;
+    movingPipeBomb.flags = 257u;
+    movingPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    movingPipeBomb.xVelocity = 64;
+    placePipeBombOnFloor(movingPipeBomb);
+    const std::int32_t movingPipeBombIndex = imports.sprites->Create(movingPipeBomb);
+    Require(movingPipeBombIndex >= 0, "moving HEAVYHBOMB pickup is created");
+    for (int tic = 0; tic < 8; ++tic)
+        advancePipeBombTic();
+    BuildSprite *movingPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(movingPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == pipeBombAmmoBeforeStop &&
+                movingPipeBombSprite && movingPipeBombSprite->texture == 362,
+            "a thrown HEAVYHBOMB waits while it still has horizontal motion");
+    movingPipeBombSprite->xVelocity = 0;
+    advancePipeBombTic();
+    const BuildSprite *collectedMovingPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(movingPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == pipeBombAmmoBeforeStop + 1 &&
+                collectedMovingPipeBomb && collectedMovingPipeBomb->texture == -1,
+            "a moving HEAVYHBOMB becomes collectible when its horizontal velocity reaches zero");
+
+    BuildSprite distantPipeBomb;
+    distantPipeBomb.position = { bombPickupPlayer.position.x + 900.0,
+                                  bombPickupPlayer.position.y,
+                                  bombPickupPlayer.position.z };
+    distantPipeBomb.sector = bombPickupPlayer.sector;
+    distantPipeBomb.status = 2;
+    distantPipeBomb.clipDistance = 0;
+    distantPipeBomb.texture = 362;
+    distantPipeBomb.shade = -17;
+    distantPipeBomb.xRepeat = 9;
+    distantPipeBomb.yRepeat = 9;
+    distantPipeBomb.yVelocity = 4;
+    distantPipeBomb.flags = 257u;
+    distantPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(distantPipeBomb);
+    const std::int32_t distantPipeBombIndex = imports.sprites->Create(distantPipeBomb);
+    Require(distantPipeBombIndex >= 0, "distant tossed pipe bomb is created");
+    for (int tic = 0; tic < 9; ++tic)
+        advancePipeBombTic();
+    const BuildSprite *distantPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(distantPipeBombIndex));
+    Require(distantPipeBombSprite && distantPipeBombSprite->texture == 362,
+            "the dedicated HEAVYHBOMB pickup keeps the original shorter 788-unit range");
+
+    const std::int32_t pipeBombAmmoBeforeLongWait =
+        player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
+    BuildSprite longWaitingPipeBomb;
+    longWaitingPipeBomb.position = { bombPickupPlayer.position.x + 900.0,
+                                     bombPickupPlayer.position.y,
+                                     bombPickupPlayer.position.z };
+    longWaitingPipeBomb.sector = bombPickupPlayer.sector;
+    longWaitingPipeBomb.status = 2;
+    longWaitingPipeBomb.clipDistance = 0;
+    longWaitingPipeBomb.texture = 362;
+    longWaitingPipeBomb.shade = -17;
+    longWaitingPipeBomb.xRepeat = 9;
+    longWaitingPipeBomb.yRepeat = 9;
+    longWaitingPipeBomb.yVelocity = 4;
+    longWaitingPipeBomb.flags = 257u;
+    longWaitingPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(longWaitingPipeBomb);
+    const std::int32_t longWaitingPipeBombIndex =
+        imports.sprites->Create(longWaitingPipeBomb);
+    Require(longWaitingPipeBombIndex >= 0,
+            "long-wait HEAVYHBOMB pickup is created outside the pickup range");
+    for (int tic = 0; tic < 250; ++tic)
+        advancePipeBombTic();
+    BuildSprite *longWaitingPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(longWaitingPipeBombIndex));
+    Require(longWaitingPipeBombSprite && longWaitingPipeBombSprite->texture == 362,
+            "an owned HEAVYHBOMB remains available while it waits outside pickup range");
+    longWaitingPipeBombSprite->position.x = bombPickupPlayer.position.x + 96.0;
+    advancePipeBombTic();
+    const BuildSprite *collectedLongWaitingPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(longWaitingPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
+                pipeBombAmmoBeforeLongWait + 1 &&
+                collectedLongWaitingPipeBomb && collectedLongWaitingPipeBomb->texture == -1,
+            "a long-wait HEAVYHBOMB remains eligible after its eight-tic age has elapsed");
+
+    player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol);
+    BuildSprite mapOwnedPipeBomb;
+    mapOwnedPipeBomb.position = { bombPickupPlayer.position.x + 96.0,
+                                  bombPickupPlayer.position.y,
+                                  bombPickupPlayer.position.z };
+    mapOwnedPipeBomb.sector = bombPickupPlayer.sector;
+    mapOwnedPipeBomb.status = 0;
+    mapOwnedPipeBomb.texture = 362;
+    const std::int32_t mapOwnedPipeBombIndex = imports.sprites->Create(mapOwnedPipeBomb);
+    Require(mapOwnedPipeBombIndex >= 0, "map-owned HEAVYHBOMB sprite is created");
+    const BuildSprite *mapOwnedPipeBombBeforeSetup = imports.sprites->Get(
+        static_cast<std::size_t>(mapOwnedPipeBombIndex));
+    Require(mapOwnedPipeBombBeforeSetup && mapOwnedPipeBombBeforeSetup->owner == -1 &&
+                mapOwnedPipeBombBeforeSetup->xRepeat == 0,
+            "map-owned HEAVYHBOMB begins with uninitialized map spawn fields");
+    Require(weapons.InitializeHeavyBombMapActors() >= 1,
+            "native map HEAVYHBOMB sprites are initialized before the actor loop");
+    BuildSprite *mapOwnedPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(mapOwnedPipeBombIndex));
+    Require(mapOwnedPipeBombSprite && mapOwnedPipeBombSprite->status == 2 &&
+                mapOwnedPipeBombSprite->owner == mapOwnedPipeBombIndex &&
+                mapOwnedPipeBombSprite->xRepeat == 9 && mapOwnedPipeBombSprite->yRepeat == 9 &&
+                mapOwnedPipeBombSprite->shade == -17 &&
+                mapOwnedPipeBombSprite->clipDistance == 0 &&
+                mapOwnedPipeBombSprite->yVelocity == 4 &&
+                (mapOwnedPipeBombSprite->flags & 257u) == 257u,
+            "map HEAVYHBOMB receives Atomic's native owner, status, size and actor fields");
+    placePipeBombOnFloor(*mapOwnedPipeBombSprite);
+    const std::int32_t pipeBombAmmoBeforeMapPickup =
+        player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
+    for (int tic = 0; tic < 9; ++tic)
+        advancePipeBombTic();
+    const BuildSprite *collectedMapPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(mapOwnedPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
+                pipeBombAmmoBeforeMapPickup + 1 &&
+                player.GetState().GetCurrentWeapon() == Duke3DWeapon::Pistol &&
+                player.GetPaletteFlashRed() == 0 &&
+                player.GetPaletteFlashGreen() == 32 &&
+                player.GetPaletteFlashBlue() == 0 &&
+                collectedMapPipeBomb && collectedMapPipeBomb->texture == -1 &&
+                collectedMapPipeBomb->owner == mapOwnedPipeBombIndex,
+            "a map-owned HEAVYHBOMB grants ammo, flashes green and keeps the current weapon");
+
+    Duke3DActorDefinition transporterStarDefinition;
+    transporterStarDefinition.tile = 1630;
+    transporterStarDefinition.scriptControlled = true;
+    Require(actors.RegisterDefinition(transporterStarDefinition),
+            "the CON transporter-star actor definition is registered for respawn tests");
+    Require(!weapons.SetHeavyBombRespawnOptions(true, 32767, 1405,
+                3190, 3200, 3210, 1630),
+            "item respawn rejects a duration that cannot fit the marker's signed age field");
+    Require(weapons.SetHeavyBombRespawnOptions(true, 768, 1405, 3190, 3200, 3210, 1630),
+            "Atomic item respawn is enabled for map-owned pipe bombs");
+    BuildSprite respawningMapPipeBomb;
+    respawningMapPipeBomb.position = { bombPickupPlayer.position.x + 96.0,
+                                       bombPickupPlayer.position.y,
+                                       bombPickupPlayer.position.z };
+    respawningMapPipeBomb.sector = bombPickupPlayer.sector;
+    respawningMapPipeBomb.status = 2;
+    respawningMapPipeBomb.clipDistance = 0;
+    respawningMapPipeBomb.texture = 362;
+    respawningMapPipeBomb.shade = -17;
+    respawningMapPipeBomb.xRepeat = 9;
+    respawningMapPipeBomb.yRepeat = 9;
+    respawningMapPipeBomb.yVelocity = 4;
+    respawningMapPipeBomb.flags = 257u;
+    placePipeBombOnFloor(respawningMapPipeBomb);
+    const std::int32_t respawningMapPipeBombIndex =
+        imports.sprites->Create(respawningMapPipeBomb);
+    Require(respawningMapPipeBombIndex >= 0,
+            "a map-owned HEAVYHBOMB is created for item respawn testing");
+    const std::size_t respawnMarkerStart = world.sprites.size();
+    for (int tic = 0; tic < 9; ++tic)
+        advancePipeBombTic();
+    const BuildSprite *hiddenRespawningPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(respawningMapPipeBombIndex));
+    Require(hiddenRespawningPipeBomb && hiddenRespawningPipeBomb->texture == 362 &&
+                hiddenRespawningPipeBomb->flags == 0x8000u,
+            "collecting a map-owned HEAVYHBOMB hides it without deleting its tile");
+    auto respawnMarker = std::find_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(respawnMarkerStart),
+        world.sprites.end(),
+        [respawningMapPipeBombIndex](const BuildSprite &candidate)
+        {
+            return candidate.status == 1 && candidate.texture == 3190 &&
+                candidate.owner == respawningMapPipeBombIndex;
+        });
+    Require(respawnMarker != world.sprites.end() &&
+                respawnMarker->xRepeat == 24 && respawnMarker->yRepeat == 24 &&
+                respawnMarker->clipDistance == 0 && respawnMarker->hitag == 0,
+            "collecting a map-owned HEAVYHBOMB creates Atomic's red respawn marker");
+    const std::size_t respawnMarkerIndex = static_cast<std::size_t>(
+        std::distance(world.sprites.begin(), respawnMarker));
+
+    for (int tic = 0; tic < 383; ++tic)
+        advancePipeBombTic();
+    const BuildSprite *redRespawnMarker = imports.sprites->Get(respawnMarkerIndex);
+    Require(redRespawnMarker && redRespawnMarker->texture == 3190 &&
+                redRespawnMarker->hitag == 383,
+            "the Atomic respawn marker stays red through the first 383 tics");
+    advancePipeBombTic();
+    const BuildSprite *yellowRespawnMarker = imports.sprites->Get(respawnMarkerIndex);
+    Require(yellowRespawnMarker && yellowRespawnMarker->texture == 3200 &&
+                yellowRespawnMarker->hitag == 384,
+            "the Atomic respawn marker turns yellow at half the item timer");
+    for (int tic = 0; tic < 192; ++tic)
+        advancePipeBombTic();
+    yellowRespawnMarker = imports.sprites->Get(respawnMarkerIndex);
+    Require(yellowRespawnMarker && yellowRespawnMarker->texture == 3200 &&
+                yellowRespawnMarker->hitag == 576,
+            "the Atomic respawn marker remains yellow through three quarters of the timer");
+    advancePipeBombTic();
+    const BuildSprite *greenRespawnMarker = imports.sprites->Get(respawnMarkerIndex);
+    Require(greenRespawnMarker && greenRespawnMarker->texture == 3210 &&
+                greenRespawnMarker->hitag == 577,
+            "the Atomic respawn marker turns green after three quarters of the timer");
+    for (int tic = 0; tic < 190; ++tic)
+        advancePipeBombTic();
+    hiddenRespawningPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(respawningMapPipeBombIndex));
+    greenRespawnMarker = imports.sprites->Get(respawnMarkerIndex);
+    Require(hiddenRespawningPipeBomb && hiddenRespawningPipeBomb->texture == 362 &&
+                hiddenRespawningPipeBomb->flags == 0x8000u &&
+                greenRespawnMarker && greenRespawnMarker->texture == 3210 &&
+                greenRespawnMarker->hitag == 767,
+            "the map bomb and green respawn marker remain active one tic before respawn");
+    const std::size_t respawnStarStart = world.sprites.size();
+    advancePipeBombTic();
+    BuildSprite *reappearedMapPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(respawningMapPipeBombIndex));
+    Require(reappearedMapPipeBomb && reappearedMapPipeBomb->texture == 362 &&
+                reappearedMapPipeBomb->flags == 257u,
+            "a map-owned HEAVYHBOMB returns with Atomic's visible and hittable cstat");
+    const auto transporterStar = std::find_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(respawnStarStart),
+        world.sprites.end(),
+        [respawningMapPipeBombIndex](const BuildSprite &candidate)
+        {
+            return candidate.texture == 1630 && candidate.status == 5 &&
+                candidate.owner == respawningMapPipeBombIndex;
+        });
+    Require(transporterStar != world.sprites.end() &&
+                transporterStar->flags == 130u && transporterStar->shade == -127 &&
+                transporterStar->xRepeat == 48 && transporterStar->yRepeat == 64 &&
+                transporterStar->xVelocity == 128 &&
+                actors.IsActor(static_cast<std::size_t>(
+                    std::distance(world.sprites.begin(), transporterStar))),
+            "map bomb respawn creates a registered Atomic transporter-star actor");
+    reappearedMapPipeBomb->position.x += 900.0;
+    advancePipeBombTic();
+    const BuildSprite *expiredRespawnMarker = imports.sprites->Get(respawnMarkerIndex);
+    Require(expiredRespawnMarker && expiredRespawnMarker->texture == -1 &&
+                expiredRespawnMarker->xRepeat == 0 && expiredRespawnMarker->yRepeat == 0,
+            "the Atomic respawn marker is removed after the item respawn timer expires");
+
+    BuildSprite thrownWhileRespawning;
+    thrownWhileRespawning.position = { bombPickupPlayer.position.x + 96.0,
+                                       bombPickupPlayer.position.y,
+                                       bombPickupPlayer.position.z };
+    thrownWhileRespawning.sector = bombPickupPlayer.sector;
+    thrownWhileRespawning.status = 2;
+    thrownWhileRespawning.clipDistance = 0;
+    thrownWhileRespawning.texture = 362;
+    thrownWhileRespawning.shade = -17;
+    thrownWhileRespawning.xRepeat = 9;
+    thrownWhileRespawning.yRepeat = 9;
+    thrownWhileRespawning.yVelocity = 4;
+    thrownWhileRespawning.flags = 257u;
+    thrownWhileRespawning.owner =
+        static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(thrownWhileRespawning);
+    const std::int32_t thrownWhileRespawningIndex =
+        imports.sprites->Create(thrownWhileRespawning);
+    Require(thrownWhileRespawningIndex >= 0,
+            "a player-owned pipe bomb is created while item respawn is enabled");
+    for (int tic = 0; tic < 9; ++tic)
+        advancePipeBombTic();
+    const BuildSprite *removedThrownWhileRespawning = imports.sprites->Get(
+        static_cast<std::size_t>(thrownWhileRespawningIndex));
+    Require(removedThrownWhileRespawning && removedThrownWhileRespawning->texture == -1,
+            "player-thrown HEAVYHBOMB pickups are removed rather than respawned");
+
+    Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405, -1, -1, -1, -1),
+            "item respawn is disabled again after the map-bomb lifecycle test");
+
+    player.SetPaletteFlash(0, 0, 0, 0);
+    BuildSprite otherPlayerOwner;
+    otherPlayerOwner.position = bombPickupPlayer.position;
+    otherPlayerOwner.sector = bombPickupPlayer.sector;
+    otherPlayerOwner.status = 10;
+    otherPlayerOwner.texture = 1405;
+    otherPlayerOwner.xRepeat = 32;
+    otherPlayerOwner.yRepeat = 32;
+    const std::int32_t otherPlayerOwnerIndex = imports.sprites->Create(otherPlayerOwner);
+    Require(otherPlayerOwnerIndex >= 0,
+            "a second player sprite is created as a pipe-bomb owner fixture");
+    BuildSprite otherPlayerPipeBomb;
+    otherPlayerPipeBomb.position = { bombPickupPlayer.position.x + 96.0,
+                                     bombPickupPlayer.position.y,
+                                     bombPickupPlayer.position.z };
+    otherPlayerPipeBomb.sector = bombPickupPlayer.sector;
+    otherPlayerPipeBomb.status = 2;
+    otherPlayerPipeBomb.clipDistance = 0;
+    otherPlayerPipeBomb.texture = 362;
+    otherPlayerPipeBomb.shade = -17;
+    otherPlayerPipeBomb.xRepeat = 9;
+    otherPlayerPipeBomb.yRepeat = 9;
+    otherPlayerPipeBomb.yVelocity = 4;
+    otherPlayerPipeBomb.flags = 257u;
+    otherPlayerPipeBomb.owner = static_cast<std::int16_t>(otherPlayerOwnerIndex);
+    placePipeBombOnFloor(otherPlayerPipeBomb);
+    const std::int32_t otherPlayerPipeBombIndex =
+        imports.sprites->Create(otherPlayerPipeBomb);
+    Require(otherPlayerPipeBombIndex >= 0,
+            "a pipe bomb owned by another player sprite is created");
+    const std::int32_t pipeBombAmmoBeforeOtherPlayerPickup =
+        player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
+    for (int tic = 0; tic < 9; ++tic)
+        advancePipeBombTic();
+    const BuildSprite *collectedOtherPlayerPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(otherPlayerPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
+                pipeBombAmmoBeforeOtherPlayerPickup + 1 &&
+                player.GetState().GetCurrentWeapon() == Duke3DWeapon::Pistol &&
+                player.GetPaletteFlashGreen() == 0 &&
+                collectedOtherPlayerPipeBomb && collectedOtherPlayerPipeBomb->texture == -1,
+            "a bomb owned by another APLAYER grants ammo without the map-item green flash or a weapon switch");
+
+    const std::int32_t maximumPipeBombAmmo =
+        player.GetState().GetMaximumAmmo(Duke3DAmmo::PipeBombs);
+    player.GetMutableState().AddAmmo(
+        Duke3DAmmo::PipeBombs,
+        maximumPipeBombAmmo - player.GetState().GetAmmo(Duke3DAmmo::PipeBombs));
+    BuildSprite fullAmmoPipeBomb;
+    fullAmmoPipeBomb.position = { bombPickupPlayer.position.x + 96.0,
+                                  bombPickupPlayer.position.y,
+                                  bombPickupPlayer.position.z };
+    fullAmmoPipeBomb.sector = bombPickupPlayer.sector;
+    fullAmmoPipeBomb.status = 2;
+    fullAmmoPipeBomb.clipDistance = 0;
+    fullAmmoPipeBomb.texture = 362;
+    fullAmmoPipeBomb.shade = -17;
+    fullAmmoPipeBomb.xRepeat = 9;
+    fullAmmoPipeBomb.yRepeat = 9;
+    fullAmmoPipeBomb.yVelocity = 4;
+    fullAmmoPipeBomb.flags = 257u;
+    fullAmmoPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(fullAmmoPipeBomb);
+    const std::int32_t fullAmmoPipeBombIndex = imports.sprites->Create(fullAmmoPipeBomb);
+    Require(fullAmmoPipeBombIndex >= 0, "full-ammo HEAVYHBOMB fixture is created");
+
+    BuildSprite secondFullAmmoPipeBomb = fullAmmoPipeBomb;
+    secondFullAmmoPipeBomb.position.x += 32.0;
+    const std::int32_t secondFullAmmoPipeBombIndex =
+        imports.sprites->Create(secondFullAmmoPipeBomb);
+    Require(secondFullAmmoPipeBombIndex > fullAmmoPipeBombIndex,
+            "a second full-ammo HEAVYHBOMB fixture follows the first in sprite order");
+
+    for (int tic = 0; tic < 9; ++tic)
+        advancePipeBombTic();
+    const BuildSprite *fullAmmoPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(fullAmmoPipeBombIndex));
+    const BuildSprite *secondFullAmmoPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(secondFullAmmoPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == maximumPipeBombAmmo &&
+                fullAmmoPipeBombSprite && fullAmmoPipeBombSprite->texture == 362 &&
+                secondFullAmmoPipeBombSprite && secondFullAmmoPipeBombSprite->texture == 362,
+            "tossed HEAVYHBOMB pickups remain in the world when pipe-bomb ammo is full");
+    Require(player.GetMutableState().SpendAmmo(Duke3DAmmo::PipeBombs, 1),
+            "one pipe bomb can be spent before retrying the waiting pickups");
+    advancePipeBombTic();
+    const BuildSprite *collectedAfterAmmoSpace = imports.sprites->Get(
+        static_cast<std::size_t>(fullAmmoPipeBombIndex));
+    secondFullAmmoPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(secondFullAmmoPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == maximumPipeBombAmmo &&
+                collectedAfterAmmoSpace && collectedAfterAmmoSpace->texture == -1 &&
+                secondFullAmmoPipeBombSprite && secondFullAmmoPipeBombSprite->texture == 362,
+            "simultaneous pipe-bomb pickups resolve in sprite order when only one ammo slot is free");
+    Require(player.GetMutableState().SpendAmmo(Duke3DAmmo::PipeBombs, 1),
+            "a second pipe bomb can be spent before retrying the remaining pickup");
+    advancePipeBombTic();
+    secondFullAmmoPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(secondFullAmmoPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == maximumPipeBombAmmo &&
+                secondFullAmmoPipeBombSprite && secondFullAmmoPipeBombSprite->texture == -1,
+            "the remaining tossed HEAVYHBOMB is collected after another ammo slot opens");
+
+    Duke3DPickupSystem conOwnedPickups;
+    Require(conOwnedPickups.Initialize(imports),
+            "CON-owned pickup system initializes");
+    conOwnedPickups.SetConWeaponPickupTiles({ 21 });
+    BuildSprite conWeaponPickup;
+    conWeaponPickup.position = { bombPickupPlayer.position.x + 64.0,
+                                 bombPickupPlayer.position.y,
+                                 bombPickupPlayer.position.z };
+    conWeaponPickup.sector = bombPickupPlayer.sector;
+    conWeaponPickup.status = 1;
+    conWeaponPickup.texture = 21;
+    conWeaponPickup.xRepeat = 32;
+    conWeaponPickup.yRepeat = 32;
+    const std::int32_t conWeaponPickupIndex = imports.sprites->Create(conWeaponPickup);
+    Require(conWeaponPickupIndex >= 0, "CON-owned weapon pickup fixture is created");
+    std::size_t conOwnedCollections = 0;
+    for (int tic = 0; tic < 8; ++tic)
+        conOwnedCollections += conOwnedPickups.FixedUpdate(player, 1.0 / 26.0);
+    const BuildSprite *conWeaponPickupSprite = imports.sprites->Get(
+        static_cast<std::size_t>(conWeaponPickupIndex));
+    Require(conOwnedCollections == 0 && conWeaponPickupSprite &&
+                conWeaponPickupSprite->texture == 21,
+            "CON-owned weapon sprites are not consumed by the generic pickup system");
+
+    Require(conOwnedPickups.RegisterDefinition({
+                21, Duke3DPickupKind::Ammo, 5,
+                static_cast<std::int32_t>(Duke3DAmmo::Rockets) }),
+            "an explicit pickup rule can override a built-in CON weapon tile");
+    const std::int32_t overriddenWeaponRocketsBefore =
+        player.GetState().GetAmmo(Duke3DAmmo::Rockets);
+    std::size_t overriddenWeaponCollections = 0;
+    for (int tic = 0; tic < 6; ++tic)
+        overriddenWeaponCollections += conOwnedPickups.FixedUpdate(player, 1.0 / 26.0);
+    conWeaponPickupSprite = imports.sprites->Get(
+        static_cast<std::size_t>(conWeaponPickupIndex));
+    Require(overriddenWeaponCollections == 1 && conWeaponPickupSprite &&
+                conWeaponPickupSprite->texture == -1 &&
+                player.GetState().GetAmmo(Duke3DAmmo::Rockets) ==
+                    overriddenWeaponRocketsBefore + 5,
+            "an explicit pickup rule restores generic handling for its CON weapon tile");
+
+    Require(conOwnedPickups.RegisterWeaponPickup(650, Duke3DWeapon::RPG, 5),
+            "a custom weapon pickup can be registered beside the original CON tiles");
+    BuildSprite customWeaponPickup;
+    customWeaponPickup.position = { bombPickupPlayer.position.x + 64.0,
+                                    bombPickupPlayer.position.y,
+                                    bombPickupPlayer.position.z };
+    customWeaponPickup.sector = bombPickupPlayer.sector;
+    customWeaponPickup.status = 1;
+    customWeaponPickup.texture = 650;
+    customWeaponPickup.xRepeat = 32;
+    customWeaponPickup.yRepeat = 32;
+    const std::int32_t customWeaponPickupIndex =
+        imports.sprites->Create(customWeaponPickup);
+    Require(customWeaponPickupIndex >= 0,
+            "custom weapon pickup sprite is created");
+    const std::int32_t customWeaponRocketsBefore =
+        player.GetState().GetAmmo(Duke3DAmmo::Rockets);
+    std::size_t customWeaponCollections = 0;
+    for (int tic = 0; tic < 6; ++tic)
+        customWeaponCollections += conOwnedPickups.FixedUpdate(player, 1.0 / 26.0);
+    const BuildSprite *customWeaponPickupSprite = imports.sprites->Get(
+        static_cast<std::size_t>(customWeaponPickupIndex));
+    Require(customWeaponCollections == 1 && customWeaponPickupSprite &&
+                customWeaponPickupSprite->texture == -1 &&
+                player.GetState().GetAmmo(Duke3DAmmo::Rockets) ==
+                    customWeaponRocketsBefore + 5,
+            "custom weapon pickups still use the generic pickup system");
+    conOwnedPickups.Shutdown();
+
+    Require(player.GetMutableState().SpendAmmo(Duke3DAmmo::PipeBombs, 1),
+            "one pipe bomb is spent before checking pickups after player death");
+    BuildSprite deadPlayerPipeBomb;
+    deadPlayerPipeBomb.position = { bombPickupPlayer.position.x + 96.0,
+                                    bombPickupPlayer.position.y,
+                                    bombPickupPlayer.position.z };
+    deadPlayerPipeBomb.sector = bombPickupPlayer.sector;
+    deadPlayerPipeBomb.status = 2;
+    deadPlayerPipeBomb.clipDistance = 0;
+    deadPlayerPipeBomb.texture = 362;
+    deadPlayerPipeBomb.shade = -17;
+    deadPlayerPipeBomb.xRepeat = 9;
+    deadPlayerPipeBomb.yRepeat = 9;
+    deadPlayerPipeBomb.yVelocity = 4;
+    deadPlayerPipeBomb.flags = 257u;
+    deadPlayerPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(deadPlayerPipeBomb);
+    const std::int32_t deadPlayerPipeBombIndex =
+        imports.sprites->Create(deadPlayerPipeBomb);
+    Require(deadPlayerPipeBombIndex >= 0,
+            "HEAVYHBOMB is created before the player death pickup check");
+    const std::int32_t pipeBombAmmoBeforeDeath = player.GetState().GetAmmo(
+        Duke3DAmmo::PipeBombs);
+    player.Damage(100, Duke3DDamageType::Generic);
+    Require(player.GetState().GetHealth() <= 0,
+            "the pipe-bomb pickup regression player is dead");
+    for (int tic = 0; tic < 9; ++tic)
+        advancePipeBombTic();
+    const BuildSprite *deadPlayerPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(deadPlayerPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == pipeBombAmmoBeforeDeath &&
+                deadPlayerPipeBombSprite && deadPlayerPipeBombSprite->texture == 362,
+            "a HEAVYHBOMB remains in the world and grants no ammo after the player dies");
+
+    const std::int32_t deadPlayerPickup = createDefaultPickup(1, 0, 64.0);
+    Require(deadPlayerPickup >= 0, "dead-player pickup fixture is created");
+    player.Damage(100, Duke3DDamageType::Generic);
+    const BuildSprite *pickupAfterDeath = imports.sprites->Get(
+        static_cast<std::size_t>(deadPlayerPickup));
+    Require(advancePickupTics() == 0 && pickupAfterDeath && pickupAfterDeath->texture == 1,
+            "Atomic pickup actors ignore Duke after the player dies");
 
     weapons.Shutdown();
     pickups.Shutdown();
@@ -1359,6 +2772,90 @@ static void TestActorStateMachine()
                 healthBeforeExpandedHit - 3,
             "expanded actor takes increased damage");
 
+    const BuildVector3 patrolInitialPosition{ 1600.0, 600.0, 8192.0 };
+    const auto simulatePatrol = [&](double frameStep, int frameCount)
+    {
+        actors.ResetTransientState();
+        BuildSprite *patrolSprite = imports.sprites->Get(
+            static_cast<std::size_t>(patrolIndex));
+        Require(patrolSprite != nullptr,
+                "patrol sprite remains available for the actor clock test");
+        patrolSprite->position = patrolInitialPosition;
+        for (int frame = 0; frame < frameCount; ++frame)
+            actors.FixedUpdate(frameStep, player);
+        return patrolSprite->position;
+    };
+    const BuildVector3 atThirtyUpdates = simulatePatrol(1.0 / 30.0, 30);
+    const BuildVector3 atSixtyUpdates = simulatePatrol(1.0 / 60.0, 60);
+    Require(std::abs(atThirtyUpdates.x - atSixtyUpdates.x) < 0.001 &&
+                std::abs(atThirtyUpdates.y - atSixtyUpdates.y) < 0.001,
+            "native actor movement advances on the same 26 Hz clock at 30 and 60 updates per second");
+
+    actors.Shutdown();
+    player.Shutdown();
+    engine.Shutdown();
+}
+
+static void TestBossDifficultyThreshold()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
+    Require(engine.Initialize(), "engine initializes for boss difficulty test");
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    BuildSprite boss;
+    boss.position = { 500.0, 0.0, 8192.0 };
+    boss.sector = 0;
+    boss.status = 1;
+    boss.texture = 10;
+    boss.flags = 1;
+    boss.xRepeat = 16;
+    boss.yRepeat = 32;
+    boss.clipDistance = 32;
+    const std::int32_t bossIndex = imports.sprites->Create(boss);
+    Require(bossIndex >= 0, "boss sprite is created");
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for boss difficulty test");
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for boss difficulty test");
+
+    Duke3DActorDefinition definition;
+    definition.tile = 10;
+    definition.health = 100;
+    definition.moveSpeed = 0.0;
+    definition.contactDamage = 0;
+    definition.attackRange = 1024.0;
+    definition.collisionRadius = 64.0;
+    definition.detectionRange = 2048.0;
+    definition.attackInterval = 1.0;
+    definition.painDuration = 0.0;
+    definition.attackType = Duke3DActorAttackType::Ranged;
+    definition.projectileSpeed = 1.0;
+    definition.projectileDamage = 10;
+    definition.role = Duke3DActorRole::Boss;
+    Require(actors.RegisterDefinition(definition), "boss definition is accepted");
+    Require(actors.BuildActorsFromMap() == 1, "boss is registered");
+
+    actors.SetDifficulty(0);
+    Require(actors.GetHealth(static_cast<std::size_t>(bossIndex)) == 75,
+            "easy difficulty applies its reduced maximum boss health");
+    Require(actors.ApplyDamage(static_cast<std::size_t>(bossIndex), 35) &&
+                actors.GetHealth(static_cast<std::size_t>(bossIndex)) == 40,
+            "boss can be damaged to just above half of its adjusted maximum health");
+
+    for (int tic = 0; tic < 20; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    Require(actors.GetActiveProjectileCount() == 1,
+            "boss launches its first projectile after detecting the player");
+
+    for (int tic = 0; tic < 18; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    Require(actors.GetActiveProjectileCount() == 1,
+            "boss above half of difficulty-adjusted health keeps its normal attack interval");
+
     actors.Shutdown();
     player.Shutdown();
     engine.Shutdown();
@@ -1398,6 +2895,108 @@ static void TestBuiltInActorTileMappings()
     Require(actors.GetLivingActorCount() == 4,
             "all built-in enemy sprites enter the actor system");
 
+    BuildSprite fallingActor;
+    fallingActor.position = { 2500.0, 0.0, 4096.0 };
+    fallingActor.sector = 0;
+    fallingActor.status = 1;
+    fallingActor.texture = 99;
+    fallingActor.xRepeat = 16;
+    fallingActor.yRepeat = 32;
+    const std::int32_t fallingActorIndex = imports.sprites->Create(fallingActor);
+    Require(fallingActorIndex >= 0, "airborne actor test sprite is created");
+
+    Duke3DActorDefinition passive;
+    passive.tile = 99;
+    passive.attackType = Duke3DActorAttackType::Passive;
+    Require(actors.RegisterDefinition(passive), "passive falling actor definition is accepted");
+    Require(actors.TrackActorSprite(static_cast<std::size_t>(fallingActorIndex)),
+            "airborne actor is registered");
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for actor gravity test");
+    actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *fallingAfterFirstTic = imports.sprites->Get(
+        static_cast<std::size_t>(fallingActorIndex));
+    Require(fallingAfterFirstTic && fallingAfterFirstTic->position.z > 4096.0 &&
+                fallingAfterFirstTic->zVelocity == 176,
+            "actors gain vertical speed and fall on the original 26 Hz actor clock");
+
+    for (int tic = 0; tic < 100; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *landedActor = imports.sprites->Get(
+        static_cast<std::size_t>(fallingActorIndex));
+    Require(landedActor && std::abs(landedActor->position.z - (8192.0 - 1.0 * 256.0)) < 1.0 &&
+                landedActor->zVelocity == 0,
+            "falling actors stop one Atomic FOURSLEIGHT above the floor and clear their vertical speed");
+
+    player.Shutdown();
+    actors.Shutdown();
+
+    Duke3DActorSystem noMonsters;
+    noMonsters.SetMonstersOff(true);
+    Require(noMonsters.Initialize(imports),
+            "actor system initializes with monsters disabled");
+    Require(!noMonsters.IsActor(static_cast<std::size_t>(shark)) &&
+                !noMonsters.IsActor(static_cast<std::size_t>(recon)) &&
+                !noMonsters.IsActor(static_cast<std::size_t>(tank)) &&
+                !noMonsters.IsActor(static_cast<std::size_t>(turret)),
+            "monsters_off removes bad-guy map actors before they enter the actor list");
+    Require((imports.sprites->Get(static_cast<std::size_t>(shark))->flags & 0x8000u) != 0 &&
+                (imports.sprites->Get(static_cast<std::size_t>(recon))->flags & 0x8000u) != 0,
+            "monsters_off hides the original map sprites without changing their indexes");
+    noMonsters.Shutdown();
+    engine.Shutdown();
+}
+
+static void TestRewardScatterCollision()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless reward scatter test disables rendering");
+    Require(engine.Initialize(), "engine initializes for reward scatter test");
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    BuildSprite source;
+    source.position = { 3600.0, 0.0, 4096.0 };
+    source.sector = 0;
+    source.status = 1;
+    source.texture = 90;
+    source.xRepeat = 16;
+    source.yRepeat = 32;
+    const std::int32_t sourceIndex = imports.sprites->Create(source);
+    Require(sourceIndex >= 0, "reward scatter source sprite is created");
+
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for reward scatter test");
+    const std::size_t firstEffect = world.sprites.size();
+    const std::size_t created = actors.SpawnScatter(
+        static_cast<std::size_t>(sourceIndex), 330, 48);
+    Require(created == 48, "all requested money sprites are created");
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes for reward scatter test");
+    for (int tic = 0; tic < 260; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+
+    std::size_t visibleRewards = 0;
+    for (std::size_t index = firstEffect; index < world.sprites.size(); ++index)
+    {
+        const BuildSprite *reward = imports.sprites->Get(index);
+        if (!reward || reward->texture != 330 || reward->xRepeat == 0 ||
+            reward->yRepeat == 0)
+            continue;
+
+        ++visibleRewards;
+        Require(reward->sector == 0 &&
+                    std::abs(reward->position.x) <= 4096.0 &&
+                    std::abs(reward->position.y) <= 4096.0,
+                "reward movement clips at the room walls instead of leaving its sector");
+    }
+    Require(visibleRewards == created,
+            "reward sprites remain in the world after colliding with the room boundary");
+
+    player.Shutdown();
     actors.Shutdown();
     engine.Shutdown();
 }
@@ -1442,6 +3041,15 @@ static void TestWeaponAndInventoryFramework()
 
     Duke3DWeaponSystem weapons;
     Require(weapons.Initialize(imports, player, actors), "weapon system initializes for framework test");
+    weapons.SetHeavyBombPickupTile(362);
+    Require(weapons.SetHeavyBombDetonationOptions(128, 140, 360, 2219, 2570, 2390),
+            "native pipe bombs use the Atomic blast, strength and Hand Remote definitions");
+    Duke3DActorDefinition explosionDefinition;
+    explosionDefinition.tile = 360;
+    explosionDefinition.health = 1;
+    explosionDefinition.scriptControlled = true;
+    Require(actors.RegisterDefinition(explosionDefinition),
+            "the test registers the Atomic EXPLOSION2 CON actor");
     Require(weapons.GetState() == Duke3DWeaponState::Ready,
             "weapon starts in the ready state");
 
@@ -1462,12 +3070,52 @@ static void TestWeaponAndInventoryFramework()
         press.type = BuildInputEventType::MouseButtonDown;
         press.mouseButton = 1;
         weapons.HandleInput(press);
-        weapons.FixedUpdate(0.01);
 
-        BuildInputEvent release;
-        release.type = BuildInputEventType::MouseButtonUp;
-        release.mouseButton = 1;
-        weapons.HandleInput(release);
+        if (key == BuildKey::Digit6)
+        {
+            constexpr double WeaponTic = 1.0 / 26.0;
+            const std::size_t spritesBeforeThrow = world.sprites.size();
+            const std::int32_t ammoBeforeThrow =
+                player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
+            for (int tic = 0; tic < 5; ++tic)
+                weapons.FixedUpdate(WeaponTic);
+            weapons.FixedUpdate(2.0 * WeaponTic);
+            Require(world.sprites.size() == spritesBeforeThrow &&
+                        player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == ammoBeforeThrow,
+                    "the Hand Bomb waits at animation frame six while fire remains held");
+
+            BuildInputEvent release;
+            release.type = BuildInputEventType::MouseButtonUp;
+            release.mouseButton = 1;
+            weapons.HandleInput(release);
+            for (int tic = 0; tic < 6; ++tic)
+                weapons.FixedUpdate(WeaponTic);
+
+            const auto thrown = std::find_if(
+                world.sprites.begin() + static_cast<std::ptrdiff_t>(spritesBeforeThrow),
+                world.sprites.end(), [](const BuildSprite &candidate)
+                {
+                    return candidate.texture == 362 && candidate.status == 2;
+                });
+            Require(thrown != world.sprites.end() &&
+                        player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
+                            ammoBeforeThrow - 1 &&
+                        thrown->xVelocity == 100 &&
+                        thrown->zVelocity == -170 &&
+                        thrown->angle == ((world.camera.angle + 1024) & 2047) &&
+                        std::abs(thrown->position.z - world.camera.position.z) < 0.01,
+                    "a blocking sprite within 512 units reverses and slows the Atomic hand-bomb throw");
+
+            for (int tic = 0; tic < 8; ++tic)
+                weapons.FixedUpdate(WeaponTic);
+        } else
+        {
+            weapons.FixedUpdate(0.01);
+            BuildInputEvent release;
+            release.type = BuildInputEventType::MouseButtonUp;
+            release.mouseButton = 1;
+            weapons.HandleInput(release);
+        }
     };
 
     for (std::uint8_t index = 0; index < static_cast<std::uint8_t>(Duke3DWeapon::Count); ++index)
@@ -1504,9 +3152,286 @@ static void TestWeaponAndInventoryFramework()
 
     state.UnlockWeapon(Duke3DWeapon::PipeBomb);
     state.AddAmmo(Duke3DAmmo::PipeBombs, 1);
+    const BuildSprite *pipeBombThrowPlayer = imports.sprites->Get(
+        static_cast<std::size_t>(player.GetPlayerSpriteIndex()));
+    Require(pipeBombThrowPlayer != nullptr,
+            "pipe-bomb obstruction regression has a player sprite");
+    const double pipeBombThrowAngle = static_cast<double>(world.camera.angle & 2047) *
+        (6.28318530717958647692 / 2048.0);
+    BuildSprite shortRangeSpriteBlocker;
+    shortRangeSpriteBlocker.position = {
+        pipeBombThrowPlayer->position.x + std::cos(pipeBombThrowAngle) * 256.0,
+        pipeBombThrowPlayer->position.y + std::sin(pipeBombThrowAngle) * 256.0,
+        pipeBombThrowPlayer->position.z
+    };
+    shortRangeSpriteBlocker.sector = pipeBombThrowPlayer->sector;
+    shortRangeSpriteBlocker.status = 1;
+    shortRangeSpriteBlocker.texture = 0;
+    shortRangeSpriteBlocker.flags = 1u;
+    shortRangeSpriteBlocker.xRepeat = 32;
+    shortRangeSpriteBlocker.yRepeat = 32;
+    shortRangeSpriteBlocker.clipDistance = 32;
+    const std::int32_t shortRangeSpriteBlockerIndex =
+        imports.sprites->Create(shortRangeSpriteBlocker);
+    Require(shortRangeSpriteBlockerIndex >= 0,
+            "a sprite is placed in front of the pipe-bomb throw origin");
+    const std::size_t spritesBeforePipeBomb = world.sprites.size();
     fire(BuildKey::Digit6);
-    Require(weapons.GetActiveProjectileCount() == 1,
-            "pipe bomb creates one timed projectile");
+    Require(imports.sprites->Destroy(
+                static_cast<std::size_t>(shortRangeSpriteBlockerIndex)),
+            "the short-range sprite obstruction is removed after the throw regression");
+    std::int32_t thrownPipeBombIndex = -1;
+    for (std::size_t index = spritesBeforePipeBomb; index < world.sprites.size(); ++index)
+    {
+        const BuildSprite &candidate = world.sprites[index];
+        if (candidate.texture == 362 && candidate.status == 2 &&
+            candidate.owner == player.GetPlayerSpriteIndex())
+        {
+            thrownPipeBombIndex = static_cast<std::int32_t>(index);
+            break;
+        }
+    }
+    Require(thrownPipeBombIndex >= 0 && weapons.GetActiveProjectileCount() == 0 &&
+                weapons.GetHudTile() == 2570,
+            "pipe bomb creates a native HEAVYHBOMB and switches to the Hand Remote");
+
+    const BuildSprite *movingThrownPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(thrownPipeBombIndex));
+    Require(movingThrownPipeBomb && movingThrownPipeBomb->xVelocity > 0,
+            "the thrown HEAVYHBOMB retains its launch momentum before remote detonation");
+    const std::int16_t thrownPipeBombVelocity = movingThrownPipeBomb->xVelocity;
+
+    weapons.FixedUpdate(0.7);
+    BuildInputEvent remotePress;
+    remotePress.type = BuildInputEventType::MouseButtonDown;
+    remotePress.mouseButton = 1;
+    weapons.HandleInput(remotePress);
+    weapons.FixedUpdate(1.0 / 26.0);
+    Require(weapons.GetPendingHeavyBombDetonationCount() == 0,
+            "the Hand Remote does not trigger on its first animation frame");
+    weapons.FixedUpdate(1.0 / 26.0);
+    BuildInputEvent remoteRelease;
+    remoteRelease.type = BuildInputEventType::MouseButtonUp;
+    remoteRelease.mouseButton = 1;
+    weapons.HandleInput(remoteRelease);
+    const BuildSprite *remoteTriggeredPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(thrownPipeBombIndex));
+    Require(weapons.GetPendingHeavyBombDetonationCount() == 1 &&
+                weapons.GetHudTile() == 2570 &&
+                remoteTriggeredPipeBomb &&
+                remoteTriggeredPipeBomb->xVelocity == thrownPipeBombVelocity,
+            "the Hand Remote triggers at its second animation frame without stopping bomb movement");
+    for (int tic = 0; tic < 8; ++tic)
+        weapons.FixedUpdate(1.0 / 26.0);
+    Require(player.GetState().GetCurrentWeapon() == Duke3DWeapon::Pistol &&
+                weapons.GetHudTile() != 2570,
+            "the Hand Remote returns to an available weapon on its tenth animation frame");
+
+    BuildSprite *bombForVerticalBlast = imports.sprites->Get(
+        static_cast<std::size_t>(thrownPipeBombIndex));
+    BuildSprite *verticalBlastTarget = imports.sprites->Get(
+        static_cast<std::size_t>(targetIndex));
+    Require(bombForVerticalBlast && verticalBlastTarget,
+            "the vertical blast-distance regression has both sprites available");
+    const std::int32_t targetHealthBeforeVerticalBlast = actors.GetHealth(
+        static_cast<std::size_t>(targetIndex));
+    const std::int32_t originalBlastTestCeiling = world.sectors[0].ceilingZ;
+    const std::int32_t originalBlastTestFloor = world.sectors[0].floorZ;
+    // Keep the bomb stationary horizontally and start it just above the floor.
+    // Its small gravity step must still leave the target in the middle damage tier.
+    bombForVerticalBlast->xVelocity = 0;
+    bombForVerticalBlast->yVelocity = 3;
+    bombForVerticalBlast->zVelocity = 0;
+    bombForVerticalBlast->position.z = originalBlastTestFloor - 256.0;
+    world.sectors[0].ceilingZ = static_cast<std::int32_t>(
+        bombForVerticalBlast->position.z - 4096.0);
+    world.sectors[0].floorZ = static_cast<std::int32_t>(
+        bombForVerticalBlast->position.z + 4096.0);
+    verticalBlastTarget->position = {
+        bombForVerticalBlast->position.x,
+        bombForVerticalBlast->position.y,
+        bombForVerticalBlast->position.z + 1024.0
+    };
+    const std::int32_t targetDistanceFromBomb =
+        static_cast<std::int32_t>(
+            verticalBlastTarget->position.z - bombForVerticalBlast->position.z) >> 4;
+    Require(targetDistanceFromBomb == 64,
+            "the vertical blast fixture is halfway through the 128-unit Atomic radius");
+    weapons.UpdateHeavyBombPickups(1.0 / 26.0);
+    weapons.UpdateHeavyBombPickups(1.0 / 26.0);
+    const std::int32_t targetHealthAfterVerticalBlast = actors.GetHealth(
+        static_cast<std::size_t>(targetIndex));
+    const std::int32_t verticalBlastDamage =
+        targetHealthBeforeVerticalBlast - targetHealthAfterVerticalBlast;
+    Require(verticalBlastDamage >= 70 && verticalBlastDamage <= 104,
+            "HEAVYHBOMB uses Atomic's one-sixteenth vertical distance for mid-radius damage");
+    world.sectors[0].ceilingZ = originalBlastTestCeiling;
+    world.sectors[0].floorZ = originalBlastTestFloor;
+
+    const BuildSprite *detonatingPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(thrownPipeBombIndex));
+    const bool spawnedPipeBombExplosion = std::any_of(
+        world.sprites.begin(), world.sprites.end(), [thrownPipeBombIndex](const BuildSprite &sprite)
+        {
+            return sprite.texture == 360 && sprite.owner == thrownPipeBombIndex &&
+                sprite.status == 5;
+        });
+    const BuildSprite bombAtDetonation = detonatingPipeBomb
+        ? *detonatingPipeBomb : BuildSprite{};
+    const std::vector<BuildSprite> pipeBombScrap = [&world, thrownPipeBombIndex]()
+    {
+        std::vector<BuildSprite> result;
+        for (const BuildSprite &sprite : world.sprites)
+        {
+            if (sprite.owner == thrownPipeBombIndex && sprite.status == 5 &&
+                sprite.extra == std::numeric_limits<std::int16_t>::min() &&
+                sprite.texture >= 2390 && sprite.texture <= 2405)
+                result.push_back(sprite);
+        }
+        return result;
+    }();
+    Require(detonatingPipeBomb && detonatingPipeBomb->yRepeat == 0 &&
+                spawnedPipeBombExplosion && pipeBombScrap.size() == 8 &&
+                std::all_of(pipeBombScrap.begin(), pipeBombScrap.end(),
+                    [&bombAtDetonation](const BuildSprite &scrap)
+                    {
+                        const double zOffset =
+                            bombAtDetonation.position.z - scrap.position.z;
+                        return scrap.xRepeat == 48 && scrap.yRepeat == 48 &&
+                            scrap.shade == -8 && scrap.clipDistance == 32 &&
+                            scrap.angle >= 0 && scrap.angle < 2048 &&
+                            scrap.position.x >= bombAtDetonation.position.x - 128.0 &&
+                            scrap.position.x <= bombAtDetonation.position.x + 127.0 &&
+                            scrap.position.y >= bombAtDetonation.position.y - 128.0 &&
+                            scrap.position.y <= bombAtDetonation.position.y + 127.0 &&
+                            zOffset >= 2048.0 && zOffset <= 10239.0 &&
+                            scrap.xVelocity >= 64 && scrap.xVelocity <= 127 &&
+                            scrap.zVelocity >= -2559 && scrap.zVelocity <= -512;
+                    }),
+            "native pipe-bomb detonation creates eight Atomic RANDOMSCRAP fragments");
+
+    const std::int16_t bombVelocityDuringExplosion = detonatingPipeBomb->xVelocity;
+    weapons.UpdateHeavyBombPickups(1.0 / 26.0);
+    const BuildSprite *movingInvisiblePipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(thrownPipeBombIndex));
+    Require(movingInvisiblePipeBomb && movingInvisiblePipeBomb->yRepeat == 0 &&
+                movingInvisiblePipeBomb->xVelocity < bombVelocityDuringExplosion,
+            "an invisible HEAVYHBOMB continues losing horizontal speed during its detonation delay");
+
+    Duke3DActorDefinition transporterStarDefinition;
+    transporterStarDefinition.tile = 1630;
+    transporterStarDefinition.scriptControlled = true;
+    Require(actors.RegisterDefinition(transporterStarDefinition),
+            "the source CON transporter-star actor is registered for detonation respawn");
+    Require(weapons.SetHeavyBombRespawnOptions(true, 768, 1405,
+                3190, 3200, 3210, 1630),
+            "item respawn is enabled for the native detonation regression");
+
+    world.camera.angle = 0;
+    world.camera.horizon = 100;
+    imports.view->SetCamera(world.camera);
+    Require(world.camera.sector >= 0,
+            "weapon-hit respawn test has a valid player camera sector");
+    BuildSprite detonatedMapBomb;
+    detonatedMapBomb.position = { world.camera.position.x + 400.0,
+                                  world.camera.position.y,
+                                  world.camera.position.z };
+    detonatedMapBomb.sector = world.camera.sector;
+    detonatedMapBomb.status = 2;
+    detonatedMapBomb.texture = 362;
+    detonatedMapBomb.owner = -1;
+    detonatedMapBomb.xVelocity = 32;
+    detonatedMapBomb.flags = 257u;
+    detonatedMapBomb.clipDistance = 0;
+    detonatedMapBomb.shade = -17;
+    detonatedMapBomb.xRepeat = 9;
+    detonatedMapBomb.yRepeat = 9;
+    detonatedMapBomb.yVelocity = 4;
+    detonatedMapBomb.extra = 140;
+    const std::int32_t detonatedMapBombIndex =
+        imports.sprites->Create(detonatedMapBomb);
+    Require(detonatedMapBombIndex >= 0,
+            "a native map-owned bomb is created for weapon-hit respawn testing");
+    BuildSprite *detonatedMapBombOwner = imports.sprites->Get(
+        static_cast<std::size_t>(detonatedMapBombIndex));
+    Require(detonatedMapBombOwner != nullptr,
+            "the map-owned bomb has a writable owner field");
+    detonatedMapBombOwner->owner = static_cast<std::int16_t>(detonatedMapBombIndex);
+
+    fire(BuildKey::Digit2);
+    const BuildSprite *stoppedDetonatedMapBomb = imports.sprites->Get(
+        static_cast<std::size_t>(detonatedMapBombIndex));
+    Require(weapons.GetPendingHeavyBombDetonationCount() == 1 &&
+                stoppedDetonatedMapBomb && stoppedDetonatedMapBomb->xVelocity == 0,
+            "a weapon hit starts bomb detonation and immediately stops horizontal movement");
+    for (int tic = 0; tic < 21; ++tic)
+        weapons.UpdateHeavyBombPickups(1.0 / 26.0);
+    const BuildSprite *hiddenDetonatedMapBomb = imports.sprites->Get(
+        static_cast<std::size_t>(detonatedMapBombIndex));
+    const auto detonatedMapRespawnMarker = std::find_if(
+        world.sprites.begin(), world.sprites.end(),
+        [detonatedMapBombIndex](const BuildSprite &candidate)
+        {
+            return candidate.status == 1 && candidate.texture == 3190 &&
+                candidate.owner == detonatedMapBombIndex;
+        });
+    Require(hiddenDetonatedMapBomb && hiddenDetonatedMapBomb->texture == 362 &&
+                hiddenDetonatedMapBomb->flags == 0x8000u &&
+                hiddenDetonatedMapBomb->xRepeat == 9 &&
+                hiddenDetonatedMapBomb->yRepeat == 9 &&
+                detonatedMapRespawnMarker != world.sprites.end() &&
+                detonatedMapRespawnMarker->xRepeat == 24 &&
+                detonatedMapRespawnMarker->yRepeat == 24 &&
+                detonatedMapRespawnMarker->hitag == 0,
+            "a detonated map-owned HEAVYHBOMB restores its pickup height and creates a red marker");
+
+    const std::size_t detonatedMapRespawnMarkerIndex =
+        static_cast<std::size_t>(std::distance(world.sprites.begin(),
+                                               detonatedMapRespawnMarker));
+    const std::size_t detonatedMapRespawnStarStart = world.sprites.size();
+    for (int tic = 0; tic < 767; ++tic)
+        weapons.UpdateHeavyBombPickups(1.0 / 26.0);
+    hiddenDetonatedMapBomb = imports.sprites->Get(
+        static_cast<std::size_t>(detonatedMapBombIndex));
+    const BuildSprite *lastDetonationMarker = imports.sprites->Get(
+        detonatedMapRespawnMarkerIndex);
+    Require(hiddenDetonatedMapBomb && hiddenDetonatedMapBomb->texture == 362 &&
+                hiddenDetonatedMapBomb->flags == 0x8000u &&
+                hiddenDetonatedMapBomb->yRepeat == 9 &&
+                lastDetonationMarker && lastDetonationMarker->texture == 3210 &&
+                lastDetonationMarker->hitag == 767,
+            "a detonated map-owned bomb remains hidden through 767 full respawn tics");
+
+    weapons.UpdateHeavyBombPickups(1.0 / 26.0);
+    BuildSprite *reappearedDetonatedMapBomb = imports.sprites->Get(
+        static_cast<std::size_t>(detonatedMapBombIndex));
+    const auto detonatedMapTransporterStar = std::find_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(detonatedMapRespawnStarStart),
+        world.sprites.end(),
+        [detonatedMapBombIndex](const BuildSprite &candidate)
+        {
+            return candidate.texture == 1630 && candidate.status == 5 &&
+                candidate.owner == detonatedMapBombIndex;
+        });
+    Require(reappearedDetonatedMapBomb &&
+                reappearedDetonatedMapBomb->texture == 362 &&
+                reappearedDetonatedMapBomb->flags == 257u &&
+                reappearedDetonatedMapBomb->xRepeat == 9 &&
+                reappearedDetonatedMapBomb->yRepeat == 9 &&
+                detonatedMapTransporterStar != world.sprites.end(),
+            "a detonated map-owned bomb becomes functional again on respawn tic 768");
+    reappearedDetonatedMapBomb->position.x += 900.0;
+    weapons.UpdateHeavyBombPickups(1.0 / 26.0);
+    const BuildSprite *expiredDetonatedMapMarker = imports.sprites->Get(
+        detonatedMapRespawnMarkerIndex);
+    Require(expiredDetonatedMapMarker && expiredDetonatedMapMarker->texture == -1 &&
+                expiredDetonatedMapMarker->xRepeat == 0 &&
+                expiredDetonatedMapMarker->yRepeat == 0,
+            "the detonated bomb's respawn marker is removed after the full timer");
+
+    Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405,
+                -1, -1, -1, -1),
+            "the detonation respawn lifecycle test can disable further map item respawns");
 
     state.UnlockWeapon(Duke3DWeapon::Devastator);
     state.AddAmmo(Duke3DAmmo::DevastatorRounds, 2);
@@ -1525,7 +3450,7 @@ static void TestWeaponAndInventoryFramework()
     Require(weapons.GetActiveMineCount() == 0,
             "trip mine detonates after an actor enters its trigger radius");
 
-    state.AddInventory(Duke3DInventoryItem::Medkit, 1);
+    state.AddInventory(Duke3DInventoryItem::Medkit, 20);
     state.AddInventory(Duke3DInventoryItem::Steroids, 1);
     state.AddInventory(Duke3DInventoryItem::Jetpack, 1);
     player.Damage(20);
@@ -1536,7 +3461,7 @@ static void TestWeaponAndInventoryFramework()
     Require(state.GetHealth() == 100,
             "the selected medkit can be used through the game input");
     Require(state.GetInventoryCount(Duke3DInventoryItem::Medkit) == 0,
-            "using an inventory item removes one charge");
+            "using first aid consumes the health points it restores");
     player.HandleInput(use);
     Require(state.HasSteroidsActive(), "steroids activate from the inventory controls");
     player.HandleInput(use);
@@ -1585,113 +3510,2171 @@ static void TestTaggedWorldInteraction()
 }
 
 
-static void TestScriptRuntime()
+static std::vector<std::uint8_t> MakeSoundTestWav();
+
+static void TestPlutoRuntime()
 {
     BuildEngine engine;
     Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
-    Require(engine.Initialize(), "engine initializes for script test");
+    Require(engine.Initialize(), "engine initializes for Pluto runtime test");
 
     BuildWorld &world = engine.GetWorld();
     BuildTestRoom(world);
-    world.walls[1].lotag = 5;
-    world.walls[1].hitag = 2;
+    world.camera.position.z = -7000.0;
     BuildGameImports imports = MakeGameImports(engine.GetImports());
+    BuildFileSystem *fileSystem = imports.fileSystem;
+    Require(fileSystem != nullptr, "CON import receives the engine file system");
+
+    struct FileBackup
+    {
+        const char *path = nullptr;
+        std::vector<std::uint8_t> data;
+        bool existed = false;
+    };
+    std::array<FileBackup, 9> backups = {{
+        { "GAME.CON", {}, false },
+        { "DEFS.CON", {}, false },
+        { "USER.CON", {}, false },
+        { "DUKE3D.SOUNDS", {}, false },
+        { "TEST.WAV", {}, false },
+        { "Scripts/CON/manifest.pluto", {}, false },
+        { "Scripts/CON/GAME.pluto", {}, false },
+        { "Scripts/CON/defs.pluto", {}, false },
+        { "Scripts/CON/user.pluto", {}, false }
+    }};
+    for (FileBackup &backup : backups)
+    {
+        backup.existed = fileSystem->ReadFile(backup.path, backup.data);
+        fileSystem->DeleteFile(backup.path);
+    }
+
+    const auto toBytes = [](const std::string &source)
+    {
+        return std::vector<std::uint8_t>(source.begin(), source.end());
+    };
+
+    std::ostringstream soundManifest;
+    static constexpr const char *RequiredSoundAliases[] = {
+        "enemy_death", "enemy_pain", "player_pain", "kick_fire", "pistol_fire",
+        "shotgun_fire", "chaingun_fire", "rpg_fire", "pipebomb_throw",
+        "bullet_impact", "explosion"
+    };
+    for (const char *alias : RequiredSoundAliases)
+        soundManifest << alias << " TEST.WAV\n";
+    Require(fileSystem->WriteFile("DUKE3D.SOUNDS", toBytes(soundManifest.str())) &&
+                fileSystem->WriteFile("TEST.WAV", MakeSoundTestWav()),
+            "test numbered sound manifest and wave file are written");
+    Require(fileSystem->WriteFile("GAME.CON",
+                toBytes("include defs.con\n"
+                        "include user.con\n"
+                        "gamestartup 1 2 150 50 0 0 0 320 0 0 0 0 0 0 0 64 50 120 30 25 20 30 5 40 50 0 0 0 0 0\n"
+                        "gamevar TEST_GLOBAL 0 0\n"
+                        "gamevar TEST_START_FALL 0 0\n"
+                        "gamevar TEST_ACTOR 0 2\n"
+                        "gamevar TEST_RESULT 0 2\n"
+                        "gamevar TEST_SIZE 0 2\n"
+                        "gamevar TEST_COPYVAR 0 2\n"
+                        "gamevar TEST_SEQ1 0 2\n"
+                        "gamevar TEST_SEQ2 0 2\n"
+                        "gamevar TEST_FALL_DONE 0 2\n"
+                        "gamevar TEST_EFFECTS_START 0 0\n"
+                        "gamevar TEST_SOUND_MODE 0 0\n"
+                        "gamevar TEST_QUOTE_MODE 0 0\n"
+                        "gamevar TEST_WEAPON_MODE 0 0\n"
+                        "gamevar TEST_TOSSWEAPON_MODE 0 0\n"
+                        "gamevar TEST_SCUBA_MODE 0 0\n"
+                        "gamevar TEST_FIRSTAID_MODE 0 0\n"
+                        "gamearray TEST_ARRAY 4 2\n"
+                        "gamearray TEST_COPY 4 2\n"
+                        "state TEST_STATE\n"
+                        "    ifdead\n"
+                        "        killit\n"
+                        "    else\n"
+                        "        ifstrength 50\n"
+                        "            ifp 64\n"
+                        "                ifp 1024\n"
+                        "                    strength 10\n"
+                        "                else\n"
+                        "                    ifgapzl 65\n"
+                        "                        iffloordistl 10\n"
+                        "                            ifceilingdistl 60\n"
+                        "                                ifpinventory 1 0\n"
+                        "                                    ifgotweaponce 1\n"
+                        "                                        strength 18\n"
+                        "                                    else\n"
+                        "                                        strength 17\n"
+                        "                                else\n"
+                        "                                    strength 10\n"
+                        "                            else\n"
+                        "                                strength 10\n"
+                        "                        else\n"
+                        "                            strength 10\n"
+                        "                    else\n"
+                        "                        strength 10\n"
+                        "            else\n"
+                        "                strength 10\n"
+                        "            else\n"
+                        "                strength 10\n"
+                        "        else\n"
+                        "            strength 10\n"
+                        "    addphealth 5\n"
+                        "    addammo 0 10\n"
+                        "    addweapon 2 5\n"
+                        "    ifactioncount 1\n"
+                        "        strength 19\n"
+                        "    else\n"
+                        "        strength 4\n"
+                        "ends\n"
+                        "state TEST_HOLODUKE\n"
+                        "    addinventory 3 52\n"
+                        "    ifpinventory 3 52\n"
+                        "        strength 7\n"
+                        "    else\n"
+                        "        strength 17\n"
+                        "    ifpinventory 3 53\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "    ifpinventory 3 51\n"
+                        "        strength 30\n"
+                        "    else\n"
+                        "        strength 12\n"
+                        "ends\n"
+                        "state TEST_EFFECTS\n"
+                        "    ifvare TEST_EFFECTS_START 1\n"
+                        "        set TEST_EFFECTS_START 2\n"
+                        "        debris SCRAP1 2\n"
+                        "        debris TEST_DEBRIS 2\n"
+                        "        guts TEST_GUTS 2\n"
+                        "        money 2\n"
+                        "        mail 2\n"
+                        "        paper 2\n"
+                        "        lotsofglass 2\n"
+                        "        tip\n"
+                        "        pstomp\n"
+                        "    else\n"
+                        "        nullop\n"
+                        "ends\n"
+                        "state TEST_BREAKABLE\n"
+                        "    ifhitweapon\n"
+                        "    {\n"
+                        "        debris TEST_DEBRIS 2\n"
+                        "        killit\n"
+                        "    }\n"
+                        "ends\n"
+                        "state TEST_DODGE_MOVE\n"
+                        "    move TEST_MOVE 4096\n"
+                        "ends\n"
+                        "state TEST_FURTHEST_DIR\n"
+                        "    move TEST_MOVE 1024\n"
+                        "ends\n"
+                        "state TEST_FLEE_ENEMY\n"
+                        "    move TEST_MOVE 128\n"
+                        "ends\n"
+                        "state TEST_FACE_PLAYER\n"
+                        "    move TEST_MOVE 1\n"
+                        "ends\n"
+                        "state TEST_FACE_PLAYER_SLOW\n"
+                        "    move TEST_MOVE 16\n"
+                        "ends\n"
+                        "state TEST_FACE_PLAYER_SMART\n"
+                        "    move TEST_MOVE 64\n"
+                        "ends\n"
+                        "state TEST_SPIN\n"
+                        "    move TEST_MOVE 32\n"
+                        "ends\n"
+                        "state TEST_IFP_CROUCH\n"
+                        "    ifp 8\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_SOUND_ONCE\n"
+                        "    ifvare TEST_SOUND_MODE 1\n"
+                        "        soundonce 42\n"
+                        "ends\n"
+                        "state TEST_SOUND_SOURCE\n"
+                        "    ifvare TEST_SOUND_MODE 2\n"
+                        "        sound 42\n"
+                        "ends\n"
+                        "state TEST_SOUND_STOP\n"
+                        "    ifvare TEST_SOUND_MODE 3\n"
+                        "        stopsound 42\n"
+                        "ends\n"
+                        "state TEST_GLOBAL_SOUND\n"
+                        "    ifvare TEST_SOUND_MODE 4\n"
+                        "        globalsound 42\n"
+                        "ends\n"
+                        "state TEST_MIKE_SOUND\n"
+                        "    ifvare TEST_SOUND_MODE 6\n"
+                        "        mikesnd\n"
+                        "ends\n"
+                        "state TEST_IFNOSOUNDS\n"
+                        "    ifvare TEST_SOUND_MODE 5\n"
+                        "    {\n"
+                        "        ifnosounds\n"
+                        "        {\n"
+                        "            sound 42\n"
+                        "            strength 29\n"
+                        "        }\n"
+                        "        else\n"
+                        "            strength 13\n"
+                        "    }\n"
+                        "ends\n"
+                        "state TEST_ADD_WEAPON\n"
+                        "    ifvare TEST_WEAPON_MODE 1\n"
+                        "        addweapon 2 15\n"
+                        "ends\n"
+                        "state TEST_TOSSWEAPON\n"
+                        "    ifvare TEST_TOSSWEAPON_MODE 1\n"
+                        "        tossweapon\n"
+                        "    set TEST_TOSSWEAPON_MODE 0\n"
+                        "ends\n"
+                        "state TEST_SCUBA\n"
+                        "    ifvare TEST_SCUBA_MODE 1\n"
+                        "        addinventory 2 6400\n"
+                        "ends\n"
+                        "state TEST_FIRSTAID\n"
+                        "    ifvare TEST_FIRSTAID_MODE 1\n"
+                        "        addinventory 9 75\n"
+                        "    ifvare TEST_FIRSTAID_MODE 2\n"
+                        "        addinventory 9 0\n"
+                        "ends\n"
+                        "state TEST_QUOTE\n"
+                        "    ifvare TEST_QUOTE_MODE 5\n"
+                        "        quote 0\n"
+                        "    ifvare TEST_QUOTE_MODE 7\n"
+                        "        quote 115\n"
+                        "    ifvare TEST_QUOTE_MODE 9\n"
+                        "        quote 116\n"
+                        "ends\n"
+                        "state TEST_MISSING_QUOTE\n"
+                        "    ifvare TEST_QUOTE_MODE 6\n"
+                        "        quote 99\n"
+                        "    ifvare TEST_QUOTE_MODE 8\n"
+                        "        quote 0\n"
+                        "    ifvare TEST_QUOTE_MODE 10\n"
+                        "        quote 0\n"
+                        "ends\n"
+                        "state TEST_IFP_ENDGAME\n"
+                        "    ifp 16384\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_CEILINGSPACE\n"
+                        "    ifinspace\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_FLOORSPACE\n"
+                        "    ifinouterspace\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_HITSPACE\n"
+                        "    ifhitspace\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_IFRESPAWN\n"
+                        "    ifrespawn\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_BULLETNEAR\n"
+                        "    ifbulletnear\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_SQUISHED\n"
+                        "    ifsquished\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_FALL\n"
+                        "    ifvare TEST_START_FALL 1\n"
+                        "        ifvare TEST_FALL_DONE 0\n"
+                        "            set TEST_FALL_DONE 1\n"
+                        "            fall\n"
+                        "        else\n"
+                        "            nullop\n"
+                        "    else\n"
+                        "        nullop\n"
+                        "ends\n"
+                        "state TEST_SHOOT\n"
+                        "    ifcanshoottarget\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_PLAYERDIST_LT\n"
+                        "    ifpdistl 1024\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_PLAYERDIST_GT\n"
+                        "    ifpdistg 1024\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_RESPAWN\n"
+                        "    respawnhitag\n"
+                        "ends\n"
+                        "state TEST_WASWEAPON\n"
+                        "    ifwasweapon 100\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_SEETARGET\n"
+                        "    ifcanseetarget\n"
+                        "        strength 28\n"
+                        "    else\n"
+                        "        strength 12\n"
+                        "ends\n"
+                        "state TEST_NOTMOVING\n"
+                        "    ifnotmoving\n"
+                        "        strength 29\n"
+                        "    else\n"
+                        "        strength 13\n"
+                        "ends\n"
+                        "state TEST_VARIABLES\n"
+                        "    set TEST_GLOBAL 5 + 4\n"
+                        "    add TEST_GLOBAL 4\n"
+                        "    set TEST_ACTOR 33\n"
+                        "    setarray TEST_ARRAY 1 40 + 2\n"
+                        "    getarray TEST_RESULT TEST_ARRAY 1\n"
+                        "    resizearray TEST_ARRAY 5\n"
+                        "    getarraysize TEST_ARRAY TEST_SIZE\n"
+                        "    copyarray TEST_ARRAY 1 TEST_COPY 0 1\n"
+                        "    getarray TEST_COPYVAR TEST_COPY 0\n"
+                        "    setarraysequence TEST_ARRAY 2 TEST_GLOBAL TEST_ACTOR\n"
+                        "    getarraysequence TEST_ARRAY 2 TEST_SEQ1 TEST_SEQ2\n"
+                        "    ifvare TEST_GLOBAL 13\n"
+                        "        strength 27\n"
+                        "    else\n"
+                        "        strength 11\n"
+                        "    ifvare TEST_RESULT 42\n"
+                        "        strength 26\n"
+                        "    else\n"
+                        "        strength 10\n"
+                        "    ifvare TEST_SIZE 5\n"
+                        "        strength 25\n"
+                        "    else\n"
+                        "        strength 9\n"
+                        "    ifvare TEST_COPYVAR 42\n"
+                        "        strength 24\n"
+                        "    else\n"
+                        "        strength 8\n"
+                        "    ifvare TEST_SEQ1 13\n"
+                        "        strength 23\n"
+                        "    else\n"
+                        "        strength 7\n"
+                        "    ifvare TEST_SEQ2 33\n"
+                        "        strength 22\n"
+                        "    else\n"
+                        "        strength 6\n"
+                        "    ifvare TEST_ACTOR 33\n"
+                        "        strength 21\n"
+                        "    else\n"
+                        "        strength 5\n"
+                        "    addinventory 0 52\n"
+                        "    ifpinventory 0 52\n"
+                        "        strength 6\n"
+                        "    else\n"
+                        "        strength 20\n"
+                        "    ifpinventory 0 53\n"
+                        "        strength 18\n"
+                        "    else\n"
+                        "        strength 19\n"
+                        "    palfrom 26 5 64 5\n"
+                        "ends\n"
+                        "action TEST_ACTION 0 4 1 0 0\n"
+                        "move TEST_MOVE 100 0\n"
+                        "ai TEST_AI TEST_ACTION TEST_MOVE\n"
+                        "actor 100 50 TEST_ACTION TEST_MOVE face_player\n"
+                        "    ai TEST_AI\n"
+                        "    state TEST_STATE\n"
+                        "enda\n"
+                        "useractor 1 101 50\n"
+                        "    state TEST_SHOOT\n"
+                        "enda\n"
+                        "actor 102 50\n"
+                        "    state TEST_SHOOT\n"
+                        "enda\n"
+                        "actor 103 50\n"
+                        "    state TEST_PLAYERDIST_LT\n"
+                        "enda\n"
+                        "actor 104 50\n"
+                        "    state TEST_PLAYERDIST_GT\n"
+                        "enda\n"
+                        "actor 105 50\n"
+                        "    state TEST_VARIABLES\n"
+                        "enda\n"
+                        "useractor enemystayput 106 50\n"
+                        "    state TEST_VARIABLES\n"
+                        "enda\n"
+                        "actor 107 50\n"
+                        "    state TEST_RESPAWN\n"
+                        "enda\n"
+                        "actor 108 50\n"
+                        "    state TEST_WASWEAPON\n"
+                        "enda\n"
+                        "actor 109 50\n"
+                        "    state TEST_SEETARGET\n"
+                        "enda\n"
+                        "actor 110 50 TEST_ACTION TEST_MOVE\n"
+                        "    state TEST_NOTMOVING\n"
+                        "enda\n"
+                        "actor 111 50\n"
+                        "    state TEST_FALL\n"
+                        "enda\n"
+                        "useractor rotfixed 112 50\n"
+                        "    state TEST_VARIABLES\n"
+                        "enda\n"
+                        "actor 113 50\n"
+                        "    state TEST_HOLODUKE\n"
+                        "enda\n"
+                        "actor 114 50\n"
+                        "    state TEST_EFFECTS\n"
+                        "enda\n"
+                        "actor 115 50\n"
+                        "    state TEST_BULLETNEAR\n"
+                        "enda\n"
+                        "actor 116 50\n"
+                        "    state TEST_BULLETNEAR\n"
+                        "enda\n"
+                        "actor 117 50\n"
+                        "    state TEST_SQUISHED\n"
+                        "enda\n"
+                        "actor 118 50\n"
+                        "    state TEST_SQUISHED\n"
+                        "enda\n"
+                        "useractor enemy 119 50\n"
+                        "    state TEST_IFRESPAWN\n"
+                        "enda\n"
+                        "actor 357 50\n"
+                        "    state TEST_IFRESPAWN\n"
+                        "enda\n"
+                        "actor 122 50\n"
+                        "    state TEST_IFRESPAWN\n"
+                        "enda\n"
+                        "actor 123 50\n"
+                        "    state TEST_HITSPACE\n"
+                        "enda\n"
+                        "actor 124 50\n"
+                        "    state TEST_CEILINGSPACE\n"
+                        "enda\n"
+                        "actor 125 50\n"
+                        "    state TEST_FLOORSPACE\n"
+                        "enda\n"
+                        "actor 126 50\n"
+                        "    state TEST_IFP_ENDGAME\n"
+                        "enda\n"
+                        "actor 127 50\n"
+                        "    state TEST_IFP_CROUCH\n"
+                        "enda\n"
+                        "actor 128 50\n"
+                        "    state TEST_SOUND_ONCE\n"
+                        "enda\n"
+                        "actor 129 50\n"
+                        "    state TEST_SOUND_ONCE\n"
+                        "enda\n"
+                        "actor 130 50\n"
+                        "    state TEST_SOUND_SOURCE\n"
+                        "enda\n"
+                        "actor 131 50\n"
+                        "    state TEST_SOUND_STOP\n"
+                        "enda\n"
+                        "actor 132 50\n"
+                        "    state TEST_GLOBAL_SOUND\n"
+                        "enda\n"
+                        "actor 151 50\n"
+                        "    state TEST_MIKE_SOUND\n"
+                        "enda\n"
+                        "actor 150 50\n"
+                        "    state TEST_IFNOSOUNDS\n"
+                        "enda\n"
+                        "actor 133 50\n"
+                        "    state TEST_QUOTE\n"
+                        "enda\n"
+                        "actor 134 50\n"
+                        "    state TEST_MISSING_QUOTE\n"
+                        "enda\n"
+                        "actor 135 50\n"
+                        "    state TEST_BREAKABLE\n"
+                        "enda\n"
+                        "actor 136 50\n"
+                        "    state TEST_ADD_WEAPON\n"
+                        "enda\n"
+                        "actor 137 50\n"
+                        "    state TEST_DODGE_MOVE\n"
+                        "enda\n"
+                        "actor 138 50\n"
+                        "    state TEST_FURTHEST_DIR\n"
+                        "enda\n"
+                        "actor 139 50\n"
+                        "    state TEST_FLEE_ENEMY\n"
+                        "enda\n"
+                        "actor 140 50\n"
+                        "    state TEST_FACE_PLAYER\n"
+                        "enda\n"
+                        "actor 141 50\n"
+                        "    state TEST_FACE_PLAYER_SLOW\n"
+                        "enda\n"
+                        "actor 142 50\n"
+                        "    state TEST_FACE_PLAYER_SMART\n"
+                        "enda\n"
+                        "actor 143 50\n"
+                        "    state TEST_SPIN\n"
+                        "enda\n"
+                        "actor 144 50\n"
+                        "    state TEST_SCUBA\n"
+                        "enda\n"
+                        "actor 145 50\n"
+                        "    state TEST_FIRSTAID\n"
+                        "enda\n"
+                        "actor 146 50\n"
+                        "    state TEST_TOSSWEAPON\n"
+                        "enda\n"
+                        "actor 350 50\n"
+                        "    fall\n"
+                        "enda\n"
+                        "actor 361 50\n"
+                        "    fall\n"
+                        "enda\n")),
+            "test GAME.CON is written");
+    Require(fileSystem->WriteFile("DEFS.CON",
+                toBytes("define TEST_TILE 100\ndefine TEST_HEALTH 25\n"
+                        "define RESPAWN 200\ndefine TRANSPORTERSTAR 201\n"
+                        "define BLIMP 114\ndefine SCRAP1 300\n"
+                        "define SCRAP6 290\ndefine SCRAP5 316\n"
+                        "define MOONSKY1 500\ndefine BIGORBIT1 501\n"
+                        "define TEST_DEBRIS 310\ndefine TEST_GUTS 320\n"
+                        "define JIBS2 321\ndefine JIBS6 323\ndefine BLOODPOOL 324\n"
+                        "define DUKELEG 325\ndefine DUKETORSO 326\ndefine DUKEGUN 327\n"
+                        "define MONEY 330\ndefine MAIL 331\ndefine PAPER 332\n"
+                        "define GLASSPIECES 340\n"
+                        "define RPGSPRITE 350\ndefine CHAINGUNSPRITE 351\n"
+                        "define EXPLOSION2 360\ndefine SHRINKERSPRITE 361\n"
+                        "define HEAVYHBOMB 362\n"
+                        "define DEVISTATORAMMO 352\ndefine RPGAMMO 353\n"
+                        "define JETPACK 354\ndefine SHIELD 355\ndefine FIRSTAID 356\n"
+                        "define STEROIDS 357\ndefine FREEZESPRITE 358\n"
+                        "define FREEZEAMMO 359\ndefine COMMANDER 115\n"
+                        "define DUKE_GET 210\ndefine TEST_SOUND 42\n")),
+            "test DEFS.CON is written");
+    Require(fileSystem->WriteFile("USER.CON",
+                toBytes("definequote 0 TEST QUOTE\n"
+                        "definequote 115 KILL PRIORITY\n"
+                        "definequote 116 DEATH PRIORITY\n"
+                        "definesound TEST_SOUND TEST.WAV 0 0 3 0 0\n"
+                        "definesound DUKE_GET TEST.WAV -64 64 255 0 0\n"
+                        "definelevelname 1 0 TRACKMAP.MAP 1:00 1:00 TEST LEVEL ONE\n"
+                        "definelevelname 1 1 TRACKMAP2.MAP 1:00 1:00 TEST LEVEL TWO\n"
+                        "music 0 TITLE_TEST.MID\n"
+                        "music 1 TRACK0.MID TRACK1.MID\n")),
+            "test USER.CON is written");
 
     Duke3DPlayerController player;
-    Require(player.Initialize(imports), "player initializes for script test");
-    player.Damage(25);
-
+    Require(player.Initialize(imports), "player initializes for Pluto runtime test");
+    Require(player.GetPlayerSpriteXRepeat() == 64 && !player.IsCrouching(),
+            "the player starts at normal sprite size until crouch input is pressed");
+    Require(player.TeleportTo({ 0.0, 0.0, -2048.0 }, 0, 0),
+            "the ifp test player is placed directly on the room floor");
+    player.FixedUpdate(1.0 / 26.0);
+    Require(player.IsGrounded(),
+            "the player is grounded before checking the Atomic crouch condition");
     Duke3DWorldInteraction interactions;
-    Require(interactions.Initialize(imports), "interactions initialize for script test");
-    Require(interactions.RegisterRule(5, 2, true, -4096.0, 2000.0),
-            "script test interaction rule is accepted");
+    Require(interactions.Initialize(imports), "interactions initialize for Pluto runtime test");
 
-    const std::string source =
-        "event map_start\n"
-        "    message \"Welcome to the test map\"\n"
-        "    give health 10\n"
-        "    give armor 20\n"
-        "    give ammo bullets 12\n"
-        "    give weapon shotgun\n"
-        "    give inventory medkit 2\n"
-        "    give inventory jetpack 1\n"
-        "    set door_state 0\n"
-        "end\n"
-        "event use 5 2\n"
-        "    if_eq door_state 0\n"
-        "        message \"Opening door\"\n"
-        "        activate 5 2\n"
-        "        set door_state 1\n"
-        "    else\n"
-        "        message \"Closing door\"\n"
-        "        activate 5 2\n"
-        "        set door_state 0\n"
-        "    endif\n"
-        "end\n"
-        "event actor_killed\n"
-        "    add kills 1\n"
-        "end\n"
-        "event pickup_collected\n"
-        "    add pickups 1\n"
-        "end\n"
-        "event tick 1.0\n"
-        "    add ticks 1\n"
-        "end\n";
-
-    Duke3DScriptRuntime scripts;
+    Duke3DPlutoRuntime runtime;
     std::string error;
-    Require(scripts.LoadFromText(imports, player, interactions, source, &error),
-            "script source parses: " );
-    scripts.TriggerMapStart();
-    Require(player.GetState().GetHealth() == 85, "map_start grants health");
-    Require(player.GetState().GetArmor() == 20, "map_start grants armor");
-    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 60,
-            "map_start grants ammunition");
-    Require(player.GetState().OwnsWeapon(Duke3DWeapon::Shotgun),
-            "map_start unlocks a weapon");
-    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 2,
-            "map_start grants medkits");
-    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Jetpack) == 1,
-            "map_start grants a jetpack");
-    Require(scripts.GetMessage() == "Welcome to the test map",
-            "script message is kept for the HUD");
+    Require(runtime.Initialize(imports, player, interactions, &error),
+            "CON files convert to valid Pluto modules and load");
+    std::vector<std::uint8_t> originalSource;
+    Require(!fileSystem->ReadFile("GAME.CON", originalSource),
+            "loose GAME.CON is removed after successful conversion");
+    Require(!fileSystem->ReadFile("DEFS.CON", originalSource),
+            "loose DEFS.CON is removed after successful conversion");
+    Require(!fileSystem->ReadFile("USER.CON", originalSource),
+            "loose USER.CON is removed after successful conversion");
 
-    Require(scripts.TriggerUse(5, 2), "matching use event runs");
-    Require(scripts.GetVariables().at("door_state") == 1,
-            "if_eq takes the matching branch");
-    Require(interactions.HasActiveMotion(), "script can activate a tagged world interaction");
-    Require(scripts.GetMessage() == "Opening door", "first use branch sets its message");
+    std::vector<std::uint8_t> generated;
+    Require(fileSystem->ReadFile(Duke3DConCompiler::ManifestPath, generated),
+            "conversion writes a Pluto manifest");
+    Require(fileSystem->ReadFile("Scripts/CON/GAME.pluto", generated) &&
+                fileSystem->ReadFile("Scripts/CON/defs.pluto", generated) &&
+                fileSystem->ReadFile("Scripts/CON/user.pluto", generated),
+            "every included CON file receives its own Pluto output");
 
-    Require(scripts.TriggerUse(5, 2), "second matching use event runs");
-    Require(scripts.GetVariables().at("door_state") == 0,
-            "else branch runs when the condition is false");
-    Require(scripts.GetMessage() == "Closing door", "else branch sets its message");
+    Duke3DSoundBank sounds;
+    Require(sounds.Initialize(imports, &error, &runtime),
+            error.empty() ? "sound bank initializes from generated CON definitions" :
+                error.c_str());
 
-    scripts.TriggerActorKilled();
-    scripts.TriggerPickupCollected();
-    Require(scripts.GetVariables().at("kills") == 1, "actor_killed event updates a variable");
-    Require(scripts.GetVariables().at("pickups") == 1, "pickup event updates a variable");
-    for (int index = 0; index < 4; ++index) scripts.FixedUpdate(0.25);
-    Require(scripts.GetVariables().at("ticks") == 1, "tick event runs at its configured interval");
+    Duke3DPickupSystem tossedPickups;
+    Require(tossedPickups.Initialize(imports),
+            "pickup system initializes for tossed CON weapon sprites");
+    const std::int32_t rpgPickupTile = runtime.GetDefineValue("RPGSPRITE");
+    const std::int32_t shrinkerPickupTile = runtime.GetDefineValue("SHRINKERSPRITE");
+    Require(rpgPickupTile == 350 && shrinkerPickupTile == 361 &&
+                tossedPickups.RegisterWeaponPickup(rpgPickupTile, Duke3DWeapon::RPG, 5) &&
+                tossedPickups.RegisterWeaponPickup(
+                    shrinkerPickupTile, Duke3DWeapon::Shrinker, 10),
+            "standalone pickup tests can register the synthetic CON weapon tiles");
 
-    const std::string invalidSource =
-        "event map_start\n"
-        "    if_eq state 1\n"
-        "end\n";
-    Require(!scripts.LoadFromText(imports, player, interactions, invalidSource, &error),
-            "script loader rejects an unfinished conditional block");
+    std::string musicTrack;
+    Require(runtime.HasMusicDefinitions() &&
+                runtime.GetMusicTrack(1, 0, musicTrack) &&
+                musicTrack == "TRACK0.MID",
+            "CON music volume one uses zero-based level indexing");
+    Require(runtime.GetMusicTrack(1, 1, musicTrack) &&
+                musicTrack == "TRACK1.MID",
+            "CON music selects the second entry for level one");
+    Require(runtime.GetMusicTrack(0, 0, musicTrack) &&
+                musicTrack == "TITLE_TEST.MID",
+            "CON music volume zero supplies the title/environment track");
+    Require(runtime.GetMusicTrackForMap("trackmap2.map", musicTrack) &&
+                musicTrack == "TRACK1.MID",
+            "definelevelname connects map filenames to the correct CON music entry");
+    Require(sounds.GetMusicTrackForMap("TRACKMAP2.MAP", musicTrack) &&
+                musicTrack == "TRACK1.MID",
+            "Duke3D sound bank resolves map music from generated CON definitions");
+    Require(sounds.GetMusicTrackForMap("TRACKMAP.MAP", musicTrack) &&
+                musicTrack == "TRACK0.MID",
+            "Duke3D sound bank keeps volume and level selection separate");
 
-    const std::string invalidInventorySource =
-        "event map_start\n"
-        "    give inventory unknown_item 1\n"
-        "end\n";
-    Require(!scripts.LoadFromText(imports, player, interactions,
-                                  invalidInventorySource, &error),
-            "script loader rejects unknown inventory item names");
+    runtime.SetMessage("Pluto is running");
+    Require(runtime.GetMessage() == "Pluto is running" &&
+                runtime.GetMessageSerial() == 1,
+            "Pluto runtime messages remain available to the HUD");
 
-    scripts.Shutdown();
+    BuildSprite actorSprite;
+    actorSprite.position = { 512.0, 512.0, world.camera.position.z + 13000.0 };
+    actorSprite.sector = 0;
+    actorSprite.status = 1;
+    actorSprite.texture = 100;
+    actorSprite.extra = 40;
+    actorSprite.xRepeat = 16;
+    actorSprite.yRepeat = 32;
+    const std::int32_t actorIndex = imports.sprites->Create(actorSprite);
+    Require(actorIndex >= 0, "test CON actor sprite is created");
+
+    BuildSprite effectsActor;
+    effectsActor.position = { 3500.0, 1200.0, 8192.0 };
+    effectsActor.sector = 0;
+    effectsActor.status = 1;
+    effectsActor.texture = 114;
+    effectsActor.extra = 40;
+    effectsActor.xRepeat = 16;
+    effectsActor.yRepeat = 32;
+    const std::int32_t effectsActorIndex = imports.sprites->Create(effectsActor);
+    Require(effectsActorIndex >= 0, "CON effect source actor is created");
+
+    BuildSprite fallingConActor;
+    fallingConActor.position = { 3400.0, 3400.0, 4096.0 };
+    fallingConActor.sector = 0;
+    fallingConActor.status = 1;
+    fallingConActor.texture = 111;
+    fallingConActor.extra = 40;
+    fallingConActor.xRepeat = 16;
+    fallingConActor.yRepeat = 32;
+    const std::int32_t fallingConActorIndex = imports.sprites->Create(fallingConActor);
+    Require(fallingConActorIndex >= 0,
+            "CON-controlled actor for shared gravity test is created");
+
+    world.tiles.resize(202);
+    world.tiles[100].width = 64;
+    world.tiles[100].height = 128;
+    world.tiles[101].width = 64;
+    world.tiles[101].height = 128;
+    world.tiles[102].width = 64;
+    world.tiles[102].height = 128;
+    world.tiles[103].width = 64;
+    world.tiles[103].height = 128;
+    world.tiles[104].width = 64;
+    world.tiles[104].height = 128;
+    world.tiles[105].width = 64;
+    world.tiles[105].height = 128;
+    world.tiles[106].width = 64;
+    world.tiles[106].height = 128;
+    world.tiles[107].width = 64;
+    world.tiles[107].height = 128;
+    world.tiles[110].width = 64;
+    world.tiles[110].height = 128;
+    world.tiles[200].width = 64;
+    world.tiles[200].height = 64;
+    world.tiles[201].width = 64;
+    world.tiles[201].height = 64;
+
+    const auto createShootTestActor = [&imports](std::int16_t texture,
+                                                  BuildVector3 position,
+                                                  std::int16_t angle,
+                                                  std::uint8_t xRepeat)
+    {
+        BuildSprite shooter;
+        shooter.position = position;
+        shooter.sector = 0;
+        shooter.status = 1;
+        shooter.texture = texture;
+        shooter.extra = 40;
+        shooter.xRepeat = xRepeat;
+        shooter.yRepeat = 32;
+        shooter.angle = angle;
+        return imports.sprites->Create(shooter);
+    };
+    const double shooterZ = world.camera.position.z + 13000.0;
+    const double shortcutZ = world.camera.position.z + 28.0 * 256.0;
+    const std::int32_t closeShooterIndex = createShootTestActor(
+        102, { 512.0, 512.0, shortcutZ }, 0, 16);
+    const std::int32_t smallShooterIndex = createShootTestActor(
+        101, { 2000.0, 0.0, shooterZ }, 0, 16);
+    const std::int32_t largeShooterIndex = createShootTestActor(
+        101, { 0.0, 2000.0, shooterZ }, 512, 64);
+    const std::int32_t ordinaryLargeActorIndex = createShootTestActor(
+        102, { 0.0, -3000.0, shooterZ }, 1536, 64);
+    const std::int32_t edgeShooterIndex = createShootTestActor(
+        102, { 700.0, 400.0, shortcutZ }, 0, 16);
+    const std::int32_t playerDistanceLessIndex = createShootTestActor(
+        103, { 512.0, 512.0, shooterZ }, 0, 16);
+    const std::int32_t playerDistanceGreaterIndex = createShootTestActor(
+        104, { 512.0, 512.0, shooterZ }, 0, 16);
+    const std::int32_t variableActorIndex = createShootTestActor(
+        105, { 1200.0, 1200.0, shooterZ }, 0, 16);
+    const std::int32_t stayPutActorIndex = createShootTestActor(
+        106, { 1600.0, 1600.0, shooterZ }, 0, 16);
+    const std::int32_t rotfixedActorIndex = createShootTestActor(
+        112, { 3000.0, 3000.0, shooterZ }, 0, 16);
+    const std::int32_t holoInventoryActorIndex = createShootTestActor(
+        113, { 3400.0, 3000.0, shooterZ }, 0, 16);
+    const std::int32_t bulletNearActorIndex = createShootTestActor(
+        115, { 2800.0, 1800.0, shooterZ }, 0, 16);
+    const std::int32_t bulletAwayActorIndex = createShootTestActor(
+        116, { 2800.0, 2200.0, shooterZ }, 0, 16);
+    const std::int32_t squishedActorIndex = createShootTestActor(
+        117, { 2800.0, 2600.0, shooterZ }, 0, 16);
+    const std::int32_t paletteSquishedActorIndex = createShootTestActor(
+        118, { 2800.0, 3000.0, shooterZ }, 0, 16);
+    const std::int32_t respawnOptionActorIndex = createShootTestActor(
+        119, { 3000.0, 3300.0, shooterZ }, 0, 16);
+    const std::int32_t respawnInventoryActorIndex = createShootTestActor(
+        357, { 3200.0, 3300.0, shooterZ }, 0, 16);
+    const std::int32_t respawnItemActorIndex = createShootTestActor(
+        122, { 3400.0, 3300.0, shooterZ }, 0, 16);
+    const std::int32_t hitSpaceActorIndex = createShootTestActor(
+        123, { 3600.0, 3300.0, shooterZ }, 0, 16);
+    const std::int32_t ceilingSpaceActorIndex = createShootTestActor(
+        124, { 3600.0, 3500.0, shooterZ }, 0, 16);
+    const std::int32_t floorSpaceActorIndex = createShootTestActor(
+        125, { 3600.0, 3700.0, shooterZ }, 0, 16);
+    const std::int32_t endGamePlayerActorIndex = createShootTestActor(
+        126, { 3600.0, 3900.0, shooterZ }, 0, 16);
+    const std::int32_t crouchConditionActorIndex = createShootTestActor(
+        127, { 3600.0, 4050.0, shooterZ }, 0, 16);
+    const std::int32_t soundOnceFirstActorIndex = createShootTestActor(
+        128, { 3000.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t soundOnceSecondActorIndex = createShootTestActor(
+        129, { 3200.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t soundSourceActorIndex = createShootTestActor(
+        130, { 3400.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t soundStopActorIndex = createShootTestActor(
+        131, { 3600.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t globalSoundActorIndex = createShootTestActor(
+        132, { 3800.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t mikeSoundActorIndex = createShootTestActor(
+        151, { 4600.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t soundOwnerConditionActorIndex = createShootTestActor(
+        150, { 4400.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t quoteActorIndex = createShootTestActor(
+        133, { 4000.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t missingQuoteActorIndex = createShootTestActor(
+        134, { 4200.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t breakableActorIndex = createShootTestActor(
+        135, { 4000.0, 3600.0, shooterZ }, 0, 16);
+    const std::int32_t addWeaponActorIndex = createShootTestActor(
+        136, { 3800.0, 3600.0, shooterZ }, 0, 16);
+    const std::int32_t dodgeMoveActorIndex = createShootTestActor(
+        137, { 1000.0, 2500.0, shooterZ }, 0, 16);
+    const std::int32_t furthestDirectionActorIndex = createShootTestActor(
+        138, { 3500.0, 0.0, 4096.0 }, 0, 16);
+    const std::int32_t fleeEnemyActorIndex = createShootTestActor(
+        139, { 3500.0, -1600.0, 4096.0 }, 0, 16);
+    const std::int32_t facePlayerActorIndex = createShootTestActor(
+        140, { 1000.0, 1000.0, 4096.0 }, 0, 16);
+    const std::int32_t facePlayerSlowActorIndex = createShootTestActor(
+        141, { 2000.0, -500.0, 4096.0 }, 0, 16);
+    const std::int32_t facePlayerSmartActorIndex = createShootTestActor(
+        142, { -1200.0, 600.0, 4096.0 }, 0, 16);
+    const std::int32_t spinActorIndex = createShootTestActor(
+        143, { -1800.0, -1200.0, 4096.0 }, 256, 16);
+    const std::int32_t scubaActorIndex = createShootTestActor(
+        144, { -2400.0, -1600.0, 4096.0 }, 0, 16);
+    const std::int32_t firstAidActorIndex = createShootTestActor(
+        145, { -2800.0, -1800.0, 4096.0 }, 0, 16);
+    Require(closeShooterIndex >= 0 && smallShooterIndex >= 0 &&
+                largeShooterIndex >= 0 && ordinaryLargeActorIndex >= 0 &&
+                edgeShooterIndex >= 0 && playerDistanceLessIndex >= 0 &&
+                playerDistanceGreaterIndex >= 0 && variableActorIndex >= 0 &&
+                stayPutActorIndex >= 0 && rotfixedActorIndex >= 0 && holoInventoryActorIndex >= 0 &&
+                bulletNearActorIndex >= 0 && bulletAwayActorIndex >= 0 &&
+                squishedActorIndex >= 0 && paletteSquishedActorIndex >= 0 &&
+                respawnOptionActorIndex >= 0 && respawnInventoryActorIndex >= 0 &&
+                respawnItemActorIndex >= 0 && hitSpaceActorIndex >= 0 &&
+                ceilingSpaceActorIndex >= 0 && floorSpaceActorIndex >= 0 &&
+                endGamePlayerActorIndex >= 0 && crouchConditionActorIndex >= 0 &&
+                soundOnceFirstActorIndex >= 0 && soundOnceSecondActorIndex >= 0 &&
+                soundSourceActorIndex >= 0 && soundStopActorIndex >= 0 &&
+                globalSoundActorIndex >= 0 && mikeSoundActorIndex >= 0 &&
+                soundOwnerConditionActorIndex >= 0 &&
+                quoteActorIndex >= 0 &&
+                missingQuoteActorIndex >= 0 && breakableActorIndex >= 0 &&
+                addWeaponActorIndex >= 0 && dodgeMoveActorIndex >= 0 &&
+                furthestDirectionActorIndex >= 0 && fleeEnemyActorIndex >= 0 &&
+                facePlayerActorIndex >= 0 && facePlayerSlowActorIndex >= 0 &&
+                facePlayerSmartActorIndex >= 0 && spinActorIndex >= 0 &&
+                scubaActorIndex >= 0 && firstAidActorIndex >= 0 &&
+                ownerTileActorIndex >= 0 &&
+                seeTargetActorIndex >= 0 && notMovingActorIndex >= 0 &&
+                movementBlockerIndex >= 0,
+            "test sprites for Atomic target hitscan are created");
+
+    BuildSprite closeRangeBlocker;
+    closeRangeBlocker.position = { 600.0, 512.0, shortcutZ };
+    closeRangeBlocker.sector = 0;
+    closeRangeBlocker.status = 1;
+    closeRangeBlocker.texture = 1;
+    closeRangeBlocker.flags = 1;
+    closeRangeBlocker.xRepeat = 2;
+    closeRangeBlocker.yRepeat = 32;
+    const std::int32_t closeRangeBlockerIndex = imports.sprites->Create(closeRangeBlocker);
+    Require(closeRangeBlockerIndex >= 0, "short-range blocker sprite is created");
+
+    BuildSprite ownerTileActor;
+    ownerTileActor.position = { 1100.0, 1200.0, shooterZ };
+    ownerTileActor.sector = 0;
+    ownerTileActor.status = 1;
+    ownerTileActor.texture = 108;
+    ownerTileActor.extra = 40;
+    ownerTileActor.owner = static_cast<std::int16_t>(actorIndex);
+    ownerTileActor.xRepeat = 16;
+    ownerTileActor.yRepeat = 32;
+    const std::int32_t ownerTileActorIndex = imports.sprites->Create(ownerTileActor);
+
+    BuildSprite seeTargetActor;
+    seeTargetActor.position = { 1200.0, 1200.0, shooterZ };
+    seeTargetActor.sector = 0;
+    seeTargetActor.status = 1;
+    seeTargetActor.texture = 109;
+    seeTargetActor.extra = 40;
+    seeTargetActor.xRepeat = 16;
+    seeTargetActor.yRepeat = 32;
+    const std::int32_t seeTargetActorIndex = imports.sprites->Create(seeTargetActor);
+
+    BuildSprite notMovingActor;
+    notMovingActor.position = { 1000.0, 1000.0, shooterZ };
+    notMovingActor.sector = 0;
+    notMovingActor.status = 1;
+    notMovingActor.texture = 110;
+    notMovingActor.extra = 40;
+    notMovingActor.xRepeat = 16;
+    notMovingActor.yRepeat = 32;
+    notMovingActor.angle = 0;
+    const std::int32_t notMovingActorIndex = imports.sprites->Create(notMovingActor);
+
+    BuildSprite movementBlocker;
+    movementBlocker.position = { 1220.0, 1000.0, shooterZ };
+    movementBlocker.sector = 0;
+    movementBlocker.status = 1;
+    movementBlocker.texture = 1;
+    movementBlocker.flags = 1;
+    movementBlocker.clipDistance = 32;
+    movementBlocker.xRepeat = 16;
+    movementBlocker.yRepeat = 32;
+    const std::int32_t movementBlockerIndex = imports.sprites->Create(movementBlocker);
+    Require(ownerTileActorIndex >= 0 && seeTargetActorIndex >= 0 &&
+                notMovingActorIndex >= 0 && movementBlockerIndex >= 0,
+            "owner-tile, target-visibility and movement-collision fixture actors are created");
+
+    BuildSprite respawnActor;
+    respawnActor.position = { 2500.0, 1500.0, shooterZ };
+    respawnActor.sector = 0;
+    respawnActor.status = 1;
+    respawnActor.texture = 107;
+    respawnActor.extra = 40;
+    respawnActor.hitag = 22;
+    respawnActor.xRepeat = 16;
+    respawnActor.yRepeat = 32;
+    const std::int32_t respawnActorIndex = imports.sprites->Create(respawnActor);
+
+    BuildSprite respawnMarker;
+    respawnMarker.position = { 3000.0, 1500.0, shooterZ };
+    respawnMarker.sector = 0;
+    respawnMarker.status = 11;
+    respawnMarker.texture = 200;
+    respawnMarker.lotag = 22;
+    respawnMarker.xRepeat = 32;
+    respawnMarker.yRepeat = 32;
+    const std::int32_t respawnMarkerIndex = imports.sprites->Create(respawnMarker);
+    Require(respawnActorIndex >= 0 && respawnMarkerIndex >= 0,
+            "respawn actor and status-11 marker sprites are created");
+
+    BuildSprite edgeBlocker;
+    edgeBlocker.position = { 850.0, 400.0, shortcutZ };
+    edgeBlocker.sector = 0;
+    edgeBlocker.status = 1;
+    edgeBlocker.texture = 1;
+    edgeBlocker.flags = 1;
+    edgeBlocker.xRepeat = 2;
+    edgeBlocker.yRepeat = 32;
+    const std::int32_t edgeBlockerIndex = imports.sprites->Create(edgeBlocker);
+    Require(edgeBlockerIndex >= 0, "distance-threshold blocker sprite is created");
+
+    BuildSprite sideBlocker;
+    sideBlocker.position = { 2200.0, 10.0, shooterZ - 42.0 * 256.0 + 2048.0 };
+    sideBlocker.sector = 0;
+    sideBlocker.status = 1;
+    sideBlocker.texture = 1;
+    sideBlocker.flags = 1;
+    sideBlocker.xRepeat = 1;
+    sideBlocker.yRepeat = 32;
+    const std::int32_t sideBlockerIndex = imports.sprites->Create(sideBlocker);
+    Require(sideBlockerIndex >= 0, "offset-ray blocker sprite is created");
+
+    BuildSprite approachingWeapon;
+    approachingWeapon.position = { 1500.0, 2500.0, shooterZ };
+    approachingWeapon.sector = 0;
+    approachingWeapon.status = 4;
+    approachingWeapon.texture = 1;
+    approachingWeapon.angle = 1024;
+    approachingWeapon.owner = -1;
+    const std::int32_t approachingWeaponIndex = imports.sprites->Create(approachingWeapon);
+
+    BuildSprite recedingWeapon;
+    recedingWeapon.position = { 3300.0, 2200.0, shooterZ };
+    recedingWeapon.sector = 0;
+    recedingWeapon.status = 4;
+    recedingWeapon.texture = 1;
+    recedingWeapon.angle = 0;
+    recedingWeapon.owner = -1;
+    const std::int32_t recedingWeaponIndex = imports.sprites->Create(recedingWeapon);
+    Require(approachingWeaponIndex >= 0 && recedingWeaponIndex >= 0,
+            "approaching and receding weapon sprites are created for ifbulletnear");
+
+    BuildSprite *paletteSquishedActor = imports.sprites->Get(
+        static_cast<std::size_t>(paletteSquishedActorIndex));
+    Require(paletteSquishedActor != nullptr, "palette-sensitive squish actor is available");
+    paletteSquishedActor->palette = 1;
+
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for CON actor test");
+    Duke3DWeaponSystem heavyBombWeapons;
+    Require(heavyBombWeapons.Initialize(imports, player, actors, nullptr, &sounds),
+            "weapon system initializes for the dropped pipe-bomb pickup regression");
+    heavyBombWeapons.SetHeavyBombPickupTile(runtime.GetDefineValue("HEAVYHBOMB"));
+    Require(heavyBombWeapons.SetHeavyBombRespawnOptions(false,
+                runtime.GetDefineValue("RESPAWNITEMTIME"),
+                runtime.GetDefineValue("APLAYER"),
+                runtime.GetDefineValue("RESPAWNMARKERRED"),
+                runtime.GetDefineValue("RESPAWNMARKERYELLOW"),
+                runtime.GetDefineValue("RESPAWNMARKERGREEN"),
+                runtime.GetDefineValue("TRANSPORTERSTAR")),
+            "runtime HEAVYHBOMB ownership uses the original APLAYER tile");
+    const auto advanceRuntimePipeBombTic = [&heavyBombWeapons, &actors, &player]()
+    {
+        constexpr double ActorTic = 1.0 / 26.0;
+        heavyBombWeapons.FixedUpdate(ActorTic);
+        actors.FixedUpdate(ActorTic, player);
+        heavyBombWeapons.UpdateHeavyBombPickups(ActorTic);
+    };
+    Require(runtime.BindGameplaySystems(actors, nullptr, &sounds, &error),
+            "Pluto registers the CON actor system");
+
+    const Duke3DSoundBank::NumberedSound *dukeGetSound =
+        sounds.FindAliasDefinition("DUKE_GET");
+    Require(dukeGetSound && dukeGetSound->number == 210,
+            "the Atomic DUKE_GET alias resolves to its original numbered sound");
+
+    const std::int32_t heavyBombPlayerIndex = player.GetPlayerSpriteIndex();
+    const BuildSprite *heavyBombPlayerReference = imports.sprites->Get(
+        static_cast<std::size_t>(heavyBombPlayerIndex));
+    Require(heavyBombPlayerIndex >= 0 && heavyBombPlayerReference &&
+                heavyBombPlayerReference->sector >= 0,
+            "dropped pipe-bomb pickup has a valid local player sprite");
+    const BuildSprite heavyBombPlayer = *heavyBombPlayerReference;
+    const auto placeRuntimePipeBombOnFloor = [&imports](BuildSprite &sprite)
+    {
+        sprite.position.z = imports.geometry->GetFloorZ(
+            sprite.sector, sprite.position.x, sprite.position.y) - 256.0;
+    };
+    BuildSprite droppedHeavyBomb;
+    droppedHeavyBomb.position = { heavyBombPlayer.position.x + 96.0,
+                                  heavyBombPlayer.position.y,
+                                  heavyBombPlayer.position.z };
+    droppedHeavyBomb.sector = heavyBombPlayer.sector;
+    droppedHeavyBomb.status = 2;
+    droppedHeavyBomb.clipDistance = 0;
+    droppedHeavyBomb.texture = static_cast<std::int16_t>(
+        runtime.GetDefineValue("HEAVYHBOMB"));
+    droppedHeavyBomb.shade = -17;
+    droppedHeavyBomb.xRepeat = 9;
+    droppedHeavyBomb.yRepeat = 9;
+    droppedHeavyBomb.yVelocity = 4;
+    droppedHeavyBomb.flags = 257u;
+    droppedHeavyBomb.owner = static_cast<std::int16_t>(heavyBombPlayerIndex);
+    placeRuntimePipeBombOnFloor(droppedHeavyBomb);
+    const std::int32_t droppedHeavyBombIndex = imports.sprites->Create(droppedHeavyBomb);
+    Require(droppedHeavyBombIndex >= 0,
+            "a player-owned HEAVYHBOMB sprite is created for pickup testing");
+    const std::int32_t pipeBombAmmoBeforePickup =
+        player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
+    for (int tic = 0; tic < 8; ++tic)
+        advanceRuntimePipeBombTic();
+    const BuildSprite *youngHeavyBomb = imports.sprites->Get(
+        static_cast<std::size_t>(droppedHeavyBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
+                pipeBombAmmoBeforePickup &&
+                youngHeavyBomb && youngHeavyBomb->texture ==
+                    runtime.GetDefineValue("HEAVYHBOMB"),
+            "a dropped HEAVYHBOMB waits through its first eight actor updates");
+    advanceRuntimePipeBombTic();
+    const BuildSprite *collectedHeavyBomb = imports.sprites->Get(
+        static_cast<std::size_t>(droppedHeavyBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
+                pipeBombAmmoBeforePickup + 1 &&
+                collectedHeavyBomb && collectedHeavyBomb->texture == -1,
+            "a dropped HEAVYHBOMB grants one pipe bomb on the ninth actor update");
+    Require(sounds.HasActiveSpriteNumberedSound(dukeGetSound->number) &&
+                sounds.HasActiveVoiceForOwner(heavyBombPlayerIndex),
+            "collecting a dropped HEAVYHBOMB plays DUKE_GET from the player sprite");
+    Require(player.GetState().GetMaximumHealth() == 150 &&
+                player.GetState().GetStartingArmor() == 50,
+            "gamestartup applies MAXPLAYERHEALTH and STARTARMORHEALTH");
+    Require(player.GetState().GetMaximumAmmo(Duke3DAmmo::Bullets) == 120 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::Shells) == 50 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::Rockets) == 30 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::PipeBombs) == 25 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::ShrinkerCells) == 20 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::DevastatorRounds) == 30 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::TripMines) == 5 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::FreezerCells) == 40 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::ExpanderCells) == 50,
+            "gamestartup applies Atomic's per-weapon ammunition capacities");
+    player.GetMutableState().AddAmmo(Duke3DAmmo::Shells, 999);
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Shells) == 50,
+            "weapon and CON ammo grants respect their Atomic maximum");
+    player.GetMutableState().SetArmor(45);
+    player.GetMutableState().AddArmor(20);
+    Require(player.GetState().GetArmor() == 65,
+            "Atomic armour awards cap at MAXPLAYERHEALTH rather than STARTARMORHEALTH");
+    player.GetMutableState().AddHealth(100);
+    Require(player.GetState().GetHealth() == 150,
+            "Atomic MAXPLAYERHEALTH caps CON and pickup health awards");
+    player.GetMutableState().StartNewGame();
+    Require(player.GetState().GetHealth() == 150 &&
+                player.GetState().GetStartingArmor() == 50 &&
+                player.GetState().GetArmor() == 50 &&
+                player.GetState().GetMaximumAmmo(Duke3DAmmo::Shells) == 50 &&
+                player.GetState().GetAmmo(Duke3DAmmo::Shells) == 0,
+            "starting a new game applies STARTARMORHEALTH, preserves limits and resets ammo");
+    Duke3DPlayerState respawnLimits;
+    respawnLimits.SetMaximumHealth(150);
+    respawnLimits.SetStartingArmor(50);
+    respawnLimits.PrepareRespawn();
+    Require(respawnLimits.GetHealth() == 150,
+            "Atomic respawn restores the configured MAXPLAYERHEALTH value");
+    player.GetMutableState().SetArmor(0);
+    player.Damage(50, Duke3DDamageType::Generic);
+    Require(player.GetState().GetHealth() == 100,
+            "the startup maximum test leaves the existing runtime fixture at its original health");
+    Require(actors.IsActor(static_cast<std::size_t>(actorIndex)),
+            "CON actor tile is recognized as an actor");
+    Require(actors.IsActor(static_cast<std::size_t>(fallingConActorIndex)),
+            "CON actor fall fixture is registered before its script starts");
+    Require(!actors.IsFalling(static_cast<std::size_t>(fallingConActorIndex)),
+            "script-controlled actors do not fall until their CON program executes fall");
+    Require(actors.IsActor(static_cast<std::size_t>(respawnActorIndex)),
+            "the respawn test actor is registered from its CON definition");
+    Require(actors.IsActor(static_cast<std::size_t>(ownerTileActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(seeTargetActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(notMovingActorIndex)),
+            "the owner-tile, visibility and movement test actors are registered");
+    Require(actors.IsActor(static_cast<std::size_t>(stayPutActorIndex)) &&
+                actors.IsBadGuy(static_cast<std::size_t>(stayPutActorIndex)),
+            "symbolic enemystayput is retained as an enemy actor type");
+    Require(actors.IsActor(static_cast<std::size_t>(rotfixedActorIndex)) &&
+                !actors.IsBadGuy(static_cast<std::size_t>(rotfixedActorIndex)),
+            "rotfixed useractors keep the original non-enemy actor classification");
+    Require(actors.IsActor(static_cast<std::size_t>(holoInventoryActorIndex)),
+            "HoloDuke inventory condition actor is registered");
+    Require(actors.IsActor(static_cast<std::size_t>(bulletNearActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(bulletAwayActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(squishedActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(paletteSquishedActorIndex)),
+            "projectile dodge and squish test actors are registered");
+    Require(actors.IsBadGuy(static_cast<std::size_t>(respawnOptionActorIndex)),
+            "useractor enemy type is classified for ifrespawn");
+    Require(actors.IsActor(static_cast<std::size_t>(respawnInventoryActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(respawnItemActorIndex)),
+            "inventory and ordinary pickup tiles can host independent ifrespawn fixtures");
+    Require(actors.IsActor(static_cast<std::size_t>(hitSpaceActorIndex)),
+            "ifhitspace fixture actor is registered");
+    Require(actors.IsActor(static_cast<std::size_t>(ceilingSpaceActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(floorSpaceActorIndex)),
+            "ceiling-space and floor-space condition actors are registered");
+    Require(actors.IsActor(static_cast<std::size_t>(endGamePlayerActorIndex)),
+            "ifp end-game condition actor is registered");
+    Require(actors.IsActor(static_cast<std::size_t>(crouchConditionActorIndex)),
+            "ifp crouch condition actor is registered");
+    Require(actors.IsActor(static_cast<std::size_t>(soundOnceFirstActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(soundOnceSecondActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(soundSourceActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(soundStopActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(globalSoundActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(mikeSoundActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(soundOwnerConditionActorIndex)),
+            "sound command fixture actors are registered");
+    BuildSprite *mikeSoundSprite = imports.sprites->Get(
+        static_cast<std::size_t>(mikeSoundActorIndex));
+    Require(mikeSoundSprite != nullptr,
+            "mikesnd fixture actor has a live sprite");
+    mikeSoundSprite->yVelocity = 42;
+    Require(actors.IsActor(static_cast<std::size_t>(quoteActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(missingQuoteActorIndex)),
+            "quote command fixture actors are registered");
+    Require(actors.IsActor(static_cast<std::size_t>(breakableActorIndex)),
+            "CON breakable prop actor is registered with its weapon-hit script");
+    Require(actors.IsActor(static_cast<std::size_t>(addWeaponActorIndex)),
+            "CON addweapon fixture actor is registered");
+    Require(actors.IsActor(static_cast<std::size_t>(dodgeMoveActorIndex)),
+            "CON dodgebullet actor is registered");
+    Require(actors.IsActor(static_cast<std::size_t>(furthestDirectionActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(fleeEnemyActorIndex)),
+            "CON furthestdir and fleeenemy actors are registered");
+    Require(actors.IsActor(static_cast<std::size_t>(facePlayerActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(facePlayerSlowActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(facePlayerSmartActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(spinActorIndex)),
+            "CON face_player, face_player_slow, face_player_smart and spin actors are registered");
+    Require(actors.IsActor(static_cast<std::size_t>(scubaActorIndex)),
+            "CON scuba addinventory actor is registered");
+    Require(actors.IsActor(static_cast<std::size_t>(firstAidActorIndex)),
+            "CON first-aid addinventory actor is registered");
+
+    runtime.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *dodgingActor = imports.sprites->Get(
+        static_cast<std::size_t>(dodgeMoveActorIndex));
+    Require(dodgingActor && (dodgingActor->angle == 512 || dodgingActor->angle == 1536),
+            "Atomic dodgebullet turns away from a weapon travelling toward the actor");
+
+    const BuildSprite *facePlayerBefore = imports.sprites->Get(
+        static_cast<std::size_t>(facePlayerActorIndex));
+    const BuildSprite *facePlayerSlowBefore = imports.sprites->Get(
+        static_cast<std::size_t>(facePlayerSlowActorIndex));
+    const BuildSprite *facePlayerSmartBefore = imports.sprites->Get(
+        static_cast<std::size_t>(facePlayerSmartActorIndex));
+    const BuildSprite *spinBefore = imports.sprites->Get(
+        static_cast<std::size_t>(spinActorIndex));
+    Require(facePlayerBefore && facePlayerSlowBefore &&
+                facePlayerSmartBefore && spinBefore,
+            "Atomic movement turn fixtures are available before the first tic");
+    const auto expectedQuarterTurn = [&imports](const BuildSprite &source,
+                                                 const BuildVector3 &target)
+    {
+        const std::int32_t goal = imports.geometry->GetAngle(
+            static_cast<std::int32_t>(target.x - source.position.x),
+            static_cast<std::int32_t>(target.y - source.position.y)) & 2047;
+        std::int32_t difference = (goal - source.angle) & 2047;
+        if (difference > 1023) difference -= 2048;
+        const std::int32_t step = difference >= 0
+            ? difference / 4 : -((-difference + 3) / 4);
+        return (source.angle + (step > -8 && step < 0 ? 0 : step)) & 2047;
+    };
+    const std::int32_t expectedFacePlayerAngle = expectedQuarterTurn(
+        *facePlayerBefore, world.camera.position);
+    const std::int32_t expectedFacePlayerSlowAngle = (
+        facePlayerSlowBefore->angle +
+        (imports.geometry->GetAngle(
+            static_cast<std::int32_t>(world.camera.position.x - facePlayerSlowBefore->position.x),
+            static_cast<std::int32_t>(world.camera.position.y - facePlayerSlowBefore->position.y)) == facePlayerSlowBefore->angle
+            ? 0
+            : ((((imports.geometry->GetAngle(
+                static_cast<std::int32_t>(world.camera.position.x - facePlayerSlowBefore->position.x),
+                static_cast<std::int32_t>(world.camera.position.y - facePlayerSlowBefore->position.y)) -
+                facePlayerSlowBefore->angle) & 2047) > 1023) ? -32 : 32))) & 2047;
+    const BuildVector3 playerVelocity = player.GetHorizontalVelocity();
+    const std::int32_t expectedFacePlayerSmartAngle = expectedQuarterTurn(
+        *facePlayerSmartBefore,
+        { world.camera.position.x + playerVelocity.x / 768.0,
+          world.camera.position.y + playerVelocity.y / 768.0,
+          world.camera.position.z });
+    const std::int32_t expectedSpinAngle = (spinBefore->angle +
+        static_cast<std::int32_t>(std::floor(
+            std::sin(8.0 * 6.28318530717958647692 / 2048.0) * 256.0))) & 2047;
+    Require(facePlayerActorIndex >= 0 && facePlayerSlowActorIndex >= 0,
+            "Atomic movement turn actor indexes are valid");
+    Require(imports.sprites->Get(static_cast<std::size_t>(facePlayerActorIndex))->angle ==
+                expectedFacePlayerAngle &&
+                imports.sprites->Get(static_cast<std::size_t>(facePlayerSlowActorIndex))->angle ==
+                expectedFacePlayerSlowAngle &&
+                imports.sprites->Get(static_cast<std::size_t>(facePlayerSmartActorIndex))->angle ==
+                expectedFacePlayerSmartAngle &&
+                imports.sprites->Get(static_cast<std::size_t>(spinActorIndex))->angle ==
+                expectedSpinAngle,
+            "Atomic face_player, face_player_slow, face_player_smart and spin use their original turn steps");
+
+    for (int tic = 0; tic < 63; ++tic)
+        runtime.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *furthestDirectionActor = imports.sprites->Get(
+        static_cast<std::size_t>(furthestDirectionActorIndex));
+    const BuildSprite *fleeEnemyActor = imports.sprites->Get(
+        static_cast<std::size_t>(fleeEnemyActorIndex));
+    Require(furthestDirectionActor && fleeEnemyActor &&
+                furthestDirectionActor->angle == 1024 && fleeEnemyActor->angle == 1024 &&
+                furthestDirectionActor->position.x < 3500.0 &&
+                fleeEnemyActor->position.x < 3500.0,
+            "Atomic furthestdir and fleeenemy choose the longer of the two opposite paths");
+    Require(furthestDirectionActor->owner == player.GetPlayerSpriteIndex() &&
+                fleeEnemyActor->owner == -1,
+            "furthestdir records the player as owner while fleeenemy leaves ownership unchanged");
+    Require(actors.ApplyDamage(static_cast<std::size_t>(breakableActorIndex), 40),
+            "weapon damage reaches the script-controlled breakable prop");
+    Require(actors.IsActor(static_cast<std::size_t>(breakableActorIndex)) &&
+                actors.GetHealth(static_cast<std::size_t>(breakableActorIndex)) == 0,
+            "a lethal hit leaves the prop available for its Atomic ifhitweapon script");
+    const std::size_t breakableEffectStart = world.sprites.size();
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(!actors.IsActor(static_cast<std::size_t>(breakableActorIndex)),
+            "the breakable prop runs its CON killit command after the weapon hit");
+    const BuildSprite *removedBreakable = imports.sprites->Get(
+        static_cast<std::size_t>(breakableActorIndex));
+    Require(removedBreakable && removedBreakable->texture == -1 &&
+                (removedBreakable->flags & 0x8000u) != 0,
+            "CON killit keeps the removed actor hidden instead of writing back its stale sprite state");
+    const std::size_t breakableDebrisCount = static_cast<std::size_t>(std::count_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(breakableEffectStart),
+        world.sprites.end(),
+        [breakableActorIndex](const BuildSprite &candidate)
+        {
+            return candidate.status == 5 && candidate.owner == breakableActorIndex &&
+                candidate.texture >= 310 && candidate.texture <= 312;
+        }));
+    Require(breakableDebrisCount == 2,
+            "Atomic ifhitweapon creates the requested debris before removing the prop");
+
+    const auto setWeaponMode = [&runtime](std::int32_t mode)
+    {
+        std::map<std::string, std::int32_t> variables = runtime.GetVariables();
+        variables["TEST_WEAPON_MODE"] = mode;
+        return runtime.RestoreVariables(variables);
+    };
+    const std::int32_t shotgunAmmoBeforeScript = player.GetState().GetAmmo(Duke3DAmmo::Shells);
+    Require(setWeaponMode(1), "CON addweapon test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(player.GetState().OwnsWeapon(Duke3DWeapon::Shotgun) &&
+                player.GetState().GetCurrentWeapon() == Duke3DWeapon::Shotgun &&
+                player.GetState().GetAmmo(Duke3DAmmo::Shells) == shotgunAmmoBeforeScript + 15,
+            "CON addweapon unlocks, gives ammo and selects the requested weapon");
+    Require(setWeaponMode(0), "CON addweapon test mode is disabled");
+    player.GetMutableState().UnlockWeapon(Duke3DWeapon::RPG);
+    Require(player.GetMutableState().SelectWeapon(Duke3DWeapon::RPG),
+            "the tossweapon test selects the owned RPG");
+
+    const BuildSprite *tossPlayerSpriteRef = imports.sprites->Get(
+        static_cast<std::size_t>(player.GetPlayerSpriteIndex()));
+    Require(tossPlayerSpriteRef != nullptr, "tossweapon test has a local player sprite");
+    const BuildSprite tossPlayerSprite = *tossPlayerSpriteRef;
+    BuildSprite tossWeaponActor;
+    tossWeaponActor.position = { tossPlayerSprite.position.x + 128.0,
+                                 tossPlayerSprite.position.y,
+                                 tossPlayerSprite.position.z };
+    tossWeaponActor.sector = tossPlayerSprite.sector;
+    tossWeaponActor.status = 1;
+    tossWeaponActor.texture = 146;
+    tossWeaponActor.extra = 50;
+    tossWeaponActor.xRepeat = 16;
+    tossWeaponActor.yRepeat = 32;
+    tossWeaponActor.yVelocity = 0;
+    const std::int32_t tossWeaponActorIndex = imports.sprites->Create(tossWeaponActor);
+    Require(tossWeaponActorIndex >= 0 &&
+                actors.TrackActorSprite(static_cast<std::size_t>(tossWeaponActorIndex)),
+            "tossweapon test actor is registered for player zero through yvel");
+
+    const std::size_t tossWeaponSpriteStart = world.sprites.size();
+    const std::int32_t playerSpriteIndex = player.GetPlayerSpriteIndex();
+    std::int32_t spawnedRpgDropIndex = -1;
+    std::int32_t spawnedRpgExplosionIndex = -1;
+    const auto inspectTossWeaponResults = [&]()
+    {
+        for (std::size_t index = tossWeaponSpriteStart; index < world.sprites.size(); ++index)
+        {
+            const BuildSprite &candidate = world.sprites[index];
+            if (candidate.owner != playerSpriteIndex) continue;
+            if (candidate.texture == rpgPickupTile && candidate.status == 1 &&
+                spawnedRpgDropIndex < 0)
+                spawnedRpgDropIndex = static_cast<std::int32_t>(index);
+            else if (candidate.texture == 360 && candidate.status == 5 &&
+                     spawnedRpgExplosionIndex < 0)
+                spawnedRpgExplosionIndex = static_cast<std::int32_t>(index);
+        }
+    };
+    for (int attempt = 0; attempt < 64 && spawnedRpgDropIndex < 0; ++attempt)
+    {
+        std::map<std::string, std::int32_t> tossWeaponMode = runtime.GetVariables();
+        tossWeaponMode["TEST_TOSSWEAPON_MODE"] = 1;
+        Require(runtime.RestoreVariables(tossWeaponMode),
+                "CON tossweapon drop test mode is enabled");
+        runtime.FixedUpdate(1.0 / 26.0);
+        inspectTossWeaponResults();
+    }
+    Require(spawnedRpgDropIndex >= 0,
+            "Atomic tossweapon creates the CON-defined RPG pickup alternative");
+    Require(actors.IsActor(static_cast<std::size_t>(spawnedRpgDropIndex)) &&
+                !actors.IsFalling(static_cast<std::size_t>(spawnedRpgDropIndex)),
+            "a newly tossed RPG is registered but waits for the next actor tic");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.IsFalling(static_cast<std::size_t>(spawnedRpgDropIndex)),
+            "the dropped RPG executes its CON fall command on the next actor tic");
+    for (int attempt = 0; attempt < 64 && spawnedRpgExplosionIndex < 0; ++attempt)
+    {
+        std::map<std::string, std::int32_t> tossWeaponMode = runtime.GetVariables();
+        tossWeaponMode["TEST_TOSSWEAPON_MODE"] = 1;
+        Require(runtime.RestoreVariables(tossWeaponMode),
+                "CON tossweapon explosion test mode is enabled");
+        runtime.FixedUpdate(1.0 / 26.0);
+        inspectTossWeaponResults();
+    }
+    Require(spawnedRpgExplosionIndex >= 0,
+            "Atomic tossweapon creates the RPG explosion alternative");
+    const BuildSprite *spawnedRpgExplosion = imports.sprites->Get(
+        static_cast<std::size_t>(spawnedRpgExplosionIndex));
+    const double tossExplosionFloor = imports.geometry->GetFloorZ(
+        tossPlayerSprite.sector, tossPlayerSprite.position.x, tossPlayerSprite.position.y);
+    Require(spawnedRpgExplosion &&
+                std::abs(spawnedRpgExplosion->position.z -
+                    std::min(tossPlayerSprite.position.z, tossExplosionFloor - 12.0 * 256.0)) < 0.01 &&
+                spawnedRpgExplosion->xRepeat == 48 && spawnedRpgExplosion->yRepeat == 48 &&
+                spawnedRpgExplosion->shade == -127 &&
+                (spawnedRpgExplosion->flags & 128u) != 0 &&
+                spawnedRpgExplosion->clipDistance == 0,
+            "tossweapon clamps RPG explosions above the floor and uses Atomic explosion presentation");
+    const BuildSprite *spawnedRpgDrop = imports.sprites->Get(
+        static_cast<std::size_t>(spawnedRpgDropIndex));
+    Require(spawnedRpgDrop && spawnedRpgDrop->sector == tossPlayerSprite.sector &&
+                spawnedRpgDrop->position.x == tossPlayerSprite.position.x &&
+                spawnedRpgDrop->position.y == tossPlayerSprite.position.y &&
+                std::abs(spawnedRpgDrop->position.z -
+                    (tossPlayerSprite.position.z - 32.0 * 256.0)) < 0.01 &&
+                spawnedRpgDrop->xRepeat == 32 && spawnedRpgDrop->yRepeat == 32 &&
+                (spawnedRpgDrop->flags & ~4u) == 0 &&
+                spawnedRpgDrop->clipDistance == 0,
+            "tossweapon preserves the original RPG pickup size, cstat and clip distance");
+
+    const double droppedRpgFloor = imports.geometry->GetFloorZ(
+        spawnedRpgDrop->sector, spawnedRpgDrop->position.x, spawnedRpgDrop->position.y);
+    const std::int32_t rocketsBeforeTossPickup =
+        player.GetState().GetAmmo(Duke3DAmmo::Rockets);
+    for (int tic = 0; tic < 120; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *landedRpgDrop = imports.sprites->Get(
+        static_cast<std::size_t>(spawnedRpgDropIndex));
+    Require(landedRpgDrop && landedRpgDrop->zVelocity == 0 &&
+                std::abs(landedRpgDrop->position.z - droppedRpgFloor) <= 1024.0,
+            "the CON-defined dropped RPG falls and settles through loose-sprite gravity");
+    std::size_t collectedTossedRpgs = 0;
+    for (int tic = 0; tic < 6; ++tic)
+        collectedTossedRpgs += tossedPickups.FixedUpdate(player, 1.0 / 26.0);
+    Require(collectedTossedRpgs == 1 && landedRpgDrop->texture == -1 &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::RPG) &&
+                player.GetState().GetCurrentWeapon() == Duke3DWeapon::RPG &&
+                player.GetState().GetAmmo(Duke3DAmmo::Rockets) ==
+                    rocketsBeforeTossPickup + 5,
+            "the landed CON-defined RPG is collected for Atomic ammo through the normal pickup path");
+
+    BuildSprite pipeBombPickup;
+    pipeBombPickup.position = {
+        world.camera.position.x + 96.0,
+        world.camera.position.y,
+        world.camera.position.z + 40.0 * 256.0
+    };
+    pipeBombPickup.sector = world.camera.sector;
+    pipeBombPickup.status = 2;
+    pipeBombPickup.clipDistance = 0;
+    pipeBombPickup.texture = static_cast<std::int16_t>(
+        runtime.GetDefineValue("HEAVYHBOMB"));
+    pipeBombPickup.shade = -17;
+    pipeBombPickup.xRepeat = 9;
+    pipeBombPickup.yRepeat = 9;
+    pipeBombPickup.yVelocity = 4;
+    pipeBombPickup.flags = 257u;
+    pipeBombPickup.owner = -1;
+    placeRuntimePipeBombOnFloor(pipeBombPickup);
+    const std::int32_t pipeBombPickupIndex = imports.sprites->Create(pipeBombPickup);
+    Require(pipeBombPickupIndex >= 0 && pipeBombPickup.texture == 362,
+            "native status-two HEAVYHBOMB is available for its dedicated actor regression");
+    std::size_t genericPipeBombCollections = 0;
+    for (int tic = 0; tic < 6; ++tic)
+        genericPipeBombCollections += tossedPickups.FixedUpdate(player, 1.0 / 26.0);
+    const BuildSprite *unhandledPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(pipeBombPickupIndex));
+    Require(genericPipeBombCollections == 0 && unhandledPipeBomb &&
+                unhandledPipeBomb->texture == pipeBombPickup.texture,
+            "HEAVYHBOMB is not consumed through generic weapon pickup rules");
+
+    player.GetMutableState().UnlockWeapon(Duke3DWeapon::Shrinker);
+    Require(player.GetMutableState().SelectWeapon(Duke3DWeapon::Expander),
+            "the Atomic Grow weapon slot is selectable after unlocking the Shrinker");
+    const std::size_t expanderDropStart = world.sprites.size();
+    for (int attempt = 0; attempt < 64; ++attempt)
+    {
+        std::map<std::string, std::int32_t> expanderTossMode = runtime.GetVariables();
+        expanderTossMode["TEST_TOSSWEAPON_MODE"] = 1;
+        Require(runtime.RestoreVariables(expanderTossMode),
+                "CON Expander toss test mode is enabled");
+        runtime.FixedUpdate(1.0 / 26.0);
+    }
+    const auto spawnedExpanderDrop = std::find_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(expanderDropStart),
+        world.sprites.end(),
+        [playerSpriteIndex = player.GetPlayerSpriteIndex()](const BuildSprite &candidate)
+        {
+            return candidate.owner == playerSpriteIndex && candidate.texture == 361 &&
+                candidate.status == 1;
+        });
+    Require(spawnedExpanderDrop != world.sprites.end(),
+            "Atomic Grow weapon slot 11 drops the shared Shrinker/Expander pickup sprite");
+
+    player.GetMutableState().UnlockWeapon(Duke3DWeapon::PipeBomb);
+    Require(player.GetMutableState().SelectWeapon(Duke3DWeapon::PipeBomb),
+            "the pipe-bomb slot can be selected for its tossweapon spawn test");
+    const std::size_t pipeBombDropStart = world.sprites.size();
+    std::int32_t spawnedPipeBombDropIndex = -1;
+    const std::int32_t heavyBombTile = runtime.GetDefineValue("HEAVYHBOMB");
+    for (int attempt = 0; attempt < 64 && spawnedPipeBombDropIndex < 0; ++attempt)
+    {
+        std::map<std::string, std::int32_t> pipeBombTossMode = runtime.GetVariables();
+        pipeBombTossMode["TEST_TOSSWEAPON_MODE"] = 1;
+        Require(runtime.RestoreVariables(pipeBombTossMode),
+                "CON pipe-bomb toss test mode is enabled");
+        runtime.FixedUpdate(1.0 / 26.0);
+        for (std::size_t index = pipeBombDropStart; index < world.sprites.size(); ++index)
+        {
+            const BuildSprite &candidate = world.sprites[index];
+            if (candidate.owner == player.GetPlayerSpriteIndex() &&
+                candidate.texture == heavyBombTile && candidate.status == 2)
+            {
+                spawnedPipeBombDropIndex = static_cast<std::int32_t>(index);
+                break;
+            }
+        }
+    }
+    Require(spawnedPipeBombDropIndex >= 0,
+            "tossweapon creates the native HEAVYHBOMB actor for the pipe-bomb slot");
+    const BuildSprite *spawnedPipeBombDrop = imports.sprites->Get(
+        static_cast<std::size_t>(spawnedPipeBombDropIndex));
+    Require(spawnedPipeBombDrop &&
+                spawnedPipeBombDrop->position.x == tossPlayerSprite.position.x &&
+                spawnedPipeBombDrop->position.y == tossPlayerSprite.position.y &&
+                spawnedPipeBombDrop->position.z == tossPlayerSprite.position.z &&
+                spawnedPipeBombDrop->xRepeat == 9 && spawnedPipeBombDrop->yRepeat == 9 &&
+                spawnedPipeBombDrop->yVelocity == 4 && spawnedPipeBombDrop->shade == -17 &&
+                spawnedPipeBombDrop->flags == 257u &&
+                spawnedPipeBombDrop->clipDistance == 0,
+            "tossweapon uses Atomic's native HEAVYHBOMB spawn position, size and actor fields");
+
+    const std::size_t pipeBombExplosionStart = world.sprites.size();
+    std::int32_t spawnedPipeBombExplosionIndex = -1;
+    for (int attempt = 0; attempt < 64 && spawnedPipeBombExplosionIndex < 0; ++attempt)
+    {
+        std::map<std::string, std::int32_t> pipeBombExplosionMode = runtime.GetVariables();
+        pipeBombExplosionMode["TEST_TOSSWEAPON_MODE"] = 1;
+        Require(runtime.RestoreVariables(pipeBombExplosionMode),
+                "CON pipe-bomb explosion test mode is enabled");
+        runtime.FixedUpdate(1.0 / 26.0);
+        for (std::size_t index = pipeBombExplosionStart;
+             index < world.sprites.size(); ++index)
+        {
+            const BuildSprite &candidate = world.sprites[index];
+            if (candidate.owner == player.GetPlayerSpriteIndex() &&
+                candidate.texture == 360 && candidate.status == 5)
+            {
+                spawnedPipeBombExplosionIndex = static_cast<std::int32_t>(index);
+                break;
+            }
+        }
+    }
+    Require(spawnedPipeBombExplosionIndex >= 0,
+            "Atomic tossweapon creates the pipe-bomb explosion alternative");
+    const BuildSprite *spawnedPipeBombExplosion = imports.sprites->Get(
+        static_cast<std::size_t>(spawnedPipeBombExplosionIndex));
+    const double pipeBombExplosionFloor = imports.geometry->GetFloorZ(
+        tossPlayerSprite.sector, tossPlayerSprite.position.x, tossPlayerSprite.position.y);
+    Require(spawnedPipeBombExplosion &&
+                std::abs(spawnedPipeBombExplosion->position.z -
+                    std::min(tossPlayerSprite.position.z,
+                             pipeBombExplosionFloor - 12.0 * 256.0)) < 0.01 &&
+                spawnedPipeBombExplosion->xRepeat == 48 &&
+                spawnedPipeBombExplosion->yRepeat == 48 &&
+                spawnedPipeBombExplosion->shade == -127 &&
+                (spawnedPipeBombExplosion->flags & 128u) != 0 &&
+                spawnedPipeBombExplosion->clipDistance == 0,
+            "pipe-bomb tossweapon explosion uses the same Atomic floor and presentation rules");
+    player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol);
+
+    const auto setScubaMode = [&runtime](std::int32_t mode)
+    {
+        std::map<std::string, std::int32_t> variables = runtime.GetVariables();
+        variables["TEST_SCUBA_MODE"] = mode;
+        return runtime.RestoreVariables(variables);
+    };
+    Require(setScubaMode(1), "CON scuba inventory test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(std::abs(player.GetState().GetScubaRemaining() * 26.0 - 6400.0) < 0.01,
+            "Atomic addinventory preserves the full 6400-tic AIRTANK supply");
+    Require(setScubaMode(0), "CON scuba inventory test mode is disabled");
+    player.GetMutableState().SetScubaRemaining(0.0);
+
+    const auto setFirstAidMode = [&runtime](std::int32_t mode)
+    {
+        std::map<std::string, std::int32_t> variables = runtime.GetVariables();
+        variables["TEST_FIRSTAID_MODE"] = mode;
+        return runtime.RestoreVariables(variables);
+    };
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::Medkit, 20);
+    Require(setFirstAidMode(1), "CON first-aid inventory test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 75,
+            "Atomic addinventory 9 assigns FIRSTAID_AMOUNT instead of adding a charge");
+    Require(setFirstAidMode(2), "CON first-aid clearing mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 0,
+            "Atomic addinventory 9 can clear the first-aid reserve");
+    Require(setFirstAidMode(0), "CON first-aid test mode is disabled");
+
+    const auto setSoundMode = [&runtime](std::int32_t mode)
+    {
+        std::map<std::string, std::int32_t> variables = runtime.GetVariables();
+        variables["TEST_SOUND_MODE"] = mode;
+        return runtime.RestoreVariables(variables);
+    };
+
+    Require(setSoundMode(1), "soundonce test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(soundOnceFirstActorIndex) &&
+                !sounds.HasActiveVoiceForOwner(soundOnceSecondActorIndex) &&
+                sounds.HasActiveNumberedSound(42),
+            "soundonce blocks a second actor while the numbered sound is already active");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(!sounds.HasActiveVoiceForOwner(soundOnceSecondActorIndex),
+            "soundonce stays suppressed while any voice with that number is active");
+    Require(sounds.StopNumbered(42), "the active soundonce voice can be stopped");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(soundOnceFirstActorIndex) &&
+                !sounds.HasActiveVoiceForOwner(soundOnceSecondActorIndex),
+            "soundonce can play again after the previous numbered voice ends");
+    sounds.StopAllSounds();
+
+    Require(setSoundMode(2), "ordinary sound test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(soundSourceActorIndex),
+            "sound attaches the numbered voice to its calling actor");
+    Require(setSoundMode(3), "stopsound test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(!sounds.HasActiveNumberedSound(42),
+            "stopsound stops the latest numbered voice even when another actor owns it");
+    sounds.StopAllSounds();
+
+    Require(setSoundMode(4), "globalsound test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(player.GetPlayerSpriteIndex()),
+            "globalsound attaches its numbered voice to the player sprite");
+    sounds.StopAllSounds();
+
+    const BuildSprite *mikeSoundSource = imports.sprites->Get(
+        static_cast<std::size_t>(soundSourceActorIndex));
+    Require(mikeSoundSource && sounds.PlayNumberedAt(
+                42, mikeSoundSource->position, mikeSoundSource->sector, {},
+                false, soundSourceActorIndex) > 0,
+            "mikesnd test begins with the numbered sound owned by another actor");
+    Require(setSoundMode(6), "mikesnd test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(soundSourceActorIndex) &&
+                !sounds.HasActiveVoiceForOwner(mikeSoundActorIndex),
+            "mikesnd waits while another actor occupies the numbered SoundOwner slots");
+    Require(sounds.StopNumberedFromOwner(42, soundSourceActorIndex),
+            "the other actor requests a stop for its numbered sound");
+    Require(sounds.HasActiveSpriteNumberedSound(42),
+            "stopenvsound keeps its SoundOwner count until the mixer callback arrives");
+    Require(imports.audio != nullptr,
+            "mikesnd test has access to the engine audio update");
+    imports.audio->Update();
+    Require(!sounds.HasActiveSpriteNumberedSound(42),
+            "the mixer completion callback releases the stopped SoundOwner slot");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(mikeSoundActorIndex) &&
+                sounds.HasActiveSpriteNumberedSound(42),
+            "mikesnd plays the sound from sprite yvel after the owner count reaches zero");
+    sounds.StopAllSounds();
+    Require(setSoundMode(0), "mikesnd test mode is disabled");
+
+    const BuildSprite *otherSoundOwner = imports.sprites->Get(
+        static_cast<std::size_t>(soundOnceFirstActorIndex));
+    Require(otherSoundOwner && sounds.PlayNumberedAt(
+                42, otherSoundOwner->position, otherSoundOwner->sector, {},
+                false, soundOnceFirstActorIndex) > 0,
+            "a different actor starts a numbered sound before ifnosounds is evaluated");
+    Require(setSoundMode(5), "ifnosounds owner test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(soundOnceFirstActorIndex) &&
+                sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex) &&
+                sounds.HasFirstSpriteOwnerForActor(soundOnceFirstActorIndex) &&
+                !sounds.HasFirstSpriteOwnerForActor(soundOwnerConditionActorIndex) &&
+                actors.GetHealth(static_cast<std::size_t>(soundOwnerConditionActorIndex)) == 29,
+            "ifnosounds checks the first SoundOwner slot and ignores a later owner");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(soundOwnerConditionActorIndex)) == 29 &&
+                sounds.HasFirstSpriteOwnerForActor(soundOnceFirstActorIndex),
+            "the first owner's SoundOwner slot remains first while the later actor repeats its sound");
+    Require(sounds.StopNumberedFromOwner(42, soundOwnerConditionActorIndex) &&
+                sounds.HasActiveVoiceForOwner(soundOnceFirstActorIndex) &&
+                !sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex) &&
+                sounds.HasFirstSpriteOwnerForActor(soundOnceFirstActorIndex),
+            "stopping a later owner's voice leaves the first owner slot unchanged");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(soundOwnerConditionActorIndex)) == 29 &&
+                sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex) &&
+                sounds.HasFirstSpriteOwnerForActor(soundOnceFirstActorIndex),
+            "the later owner can restart while the original first slot remains");
+
+    Require(sounds.StopNumberedFromOwner(42, soundOnceFirstActorIndex) &&
+                !sounds.HasActiveVoiceForOwner(soundOnceFirstActorIndex) &&
+                sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex) &&
+                sounds.HasFirstSpriteOwnerForActor(soundOnceFirstActorIndex) &&
+                sounds.HasActiveSpriteNumberedSound(42),
+            "a non-final SoundOwner completion clears the last slot but leaves slot zero unchanged");
+    Require(sounds.StopLatestSpriteNumbered(42) &&
+                sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex) &&
+                !sounds.HasActiveSpriteNumberedSound(42) &&
+                !sounds.HasFirstSpriteOwnerForActor(soundOnceFirstActorIndex),
+            "stopsound follows the final slot even when it still names an ended voice");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(soundOwnerConditionActorIndex)) == 29 &&
+                sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex) &&
+                sounds.HasFirstSpriteOwnerForActor(soundOwnerConditionActorIndex) &&
+                sounds.HasActiveSpriteNumberedSound(42),
+            "the calling actor becomes the new first owner after the old SoundOwner count reaches zero");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(soundOwnerConditionActorIndex)) == 13 &&
+                sounds.HasFirstSpriteOwnerForActor(soundOwnerConditionActorIndex),
+            "ifnosounds becomes false when the caller owns SoundOwner slot zero");
+
+    Require(setSoundMode(1), "soundonce is re-enabled after the owner slots were emptied");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(soundOwnerConditionActorIndex) &&
+                sounds.HasActiveVoiceForOwner(soundOnceFirstActorIndex) &&
+                !sounds.HasActiveVoiceForOwner(soundOnceSecondActorIndex) &&
+                sounds.HasActiveSpriteNumberedSound(42),
+            "soundonce follows the zero SoundOwner count even while an orphaned mixer voice is still audible");
+    sounds.StopAllSounds();
+    Require(setSoundMode(0), "numbered sound test actors are returned to idle");
+
+    const auto setQuoteMode = [&runtime](std::int32_t mode)
+    {
+        std::map<std::string, std::int32_t> variables = runtime.GetVariables();
+        variables["TEST_QUOTE_MODE"] = mode;
+        return runtime.RestoreVariables(variables);
+    };
+    Require(setQuoteMode(5), "defined quote test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "TEST QUOTE",
+            "quote resolves the requested definequote text instead of displaying its numeric ID");
+    Require(setQuoteMode(7), "protected kill quote test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "KILL PRIORITY",
+            "CON quote 115 displays the original kill-priority message");
+    Require(setQuoteMode(8), "ordinary quote attempts to replace the protected kill quote");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "KILL PRIORITY",
+            "ordinary CON quotes cannot replace active quote 115");
+    Require(setQuoteMode(9), "protected death quote test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "DEATH PRIORITY",
+            "quote 116 can replace quote 115 while both use the protected priority");
+    Require(setQuoteMode(10), "ordinary quote attempts to replace the protected death quote");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "DEATH PRIORITY",
+            "ordinary CON quotes cannot replace active quote 116");
+    runtime.ClearQuotePriority();
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "TEST QUOTE",
+            "ordinary CON quotes can replace the protected quote after its display timer expires");
+    runtime.SetMessage("Keep this message");
+    Require(setQuoteMode(6), "missing quote test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "Keep this message",
+            "an undefined quote ID does not replace the current message with a number");
+    Require(setQuoteMode(0), "quote test actors are returned to idle");
+    const std::uint32_t messageSerialBeforeDisable = runtime.GetMessageSerial();
+    runtime.SetMessagesEnabled(false);
+    Require(setQuoteMode(5), "disabled CON quote test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "Keep this message" &&
+                runtime.GetMessageSerial() == messageSerialBeforeDisable,
+            "disabled FTA messages ignore CON quote commands");
+    runtime.SetMessage("This quote is suppressed");
+    Require(runtime.GetMessage() == "Keep this message" &&
+                runtime.GetMessageSerial() == messageSerialBeforeDisable,
+            "disabled FTA messages ignore ordinary message requests");
+    runtime.SetMessage("MESSAGES: OFF", true);
+    Require(runtime.GetMessage() == "MESSAGES: OFF" &&
+                runtime.GetMessageSerial() == messageSerialBeforeDisable + 1,
+            "the F8 disabled confirmation can bypass the message filter");
+    runtime.SetMessagesEnabled(true);
+    runtime.SetMessage("MESSAGES: ON");
+    Require(runtime.AreMessagesEnabled() && runtime.GetMessage() == "MESSAGES: ON",
+            "reenabling FTA messages restores normal CON quote delivery");
+    runtime.SetMessage("Pluto is running");
+
+    player.Damage(10, Duke3DDamageType::Generic);
+    runtime.SetMonstersOff(true);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(player.GetState().GetHealth() == 95,
+            "addphealth restores player health using the native player state");
+    BuildInputEvent jumpForCrouchTest;
+    jumpForCrouchTest.type = BuildInputEventType::KeyDown;
+    jumpForCrouchTest.key = BuildKey::Space;
+    player.HandleInput(jumpForCrouchTest);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(crouchConditionActorIndex)) == 13,
+            "Atomic ifp bit 8 does not treat jump input as crouching");
+    BuildInputEvent jumpForCrouchRelease = jumpForCrouchTest;
+    jumpForCrouchRelease.type = BuildInputEventType::KeyUp;
+    player.HandleInput(jumpForCrouchRelease);
+    BuildInputEvent crouchForConditionTest;
+    crouchForConditionTest.type = BuildInputEventType::KeyDown;
+    crouchForConditionTest.key = BuildKey::LeftControl;
+    player.HandleInput(crouchForConditionTest);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(crouchConditionActorIndex)) == 29,
+            "Atomic ifp bit 8 matches grounded crouch input");
+    BuildInputEvent crouchForConditionRelease = crouchForConditionTest;
+    crouchForConditionRelease.type = BuildInputEventType::KeyUp;
+    player.HandleInput(crouchForConditionRelease);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(crouchConditionActorIndex)) == 13,
+            "Atomic ifp bit 8 stops matching after crouch input is released");
+    runtime.SetRespawnOptions(true, false, false);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(respawnOptionActorIndex)) == 29,
+            "ifrespawn selects the respawn-monsters option for enemy actor types");
+    runtime.SetRespawnOptions(false, false, false);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(respawnOptionActorIndex)) == 13,
+            "ifrespawn returns false when the relevant respawn option is disabled");
+
+    runtime.SetRespawnOptions(false, false, true);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(respawnInventoryActorIndex)) == 29 &&
+                actors.GetHealth(static_cast<std::size_t>(respawnItemActorIndex)) == 13,
+            "Atomic inventory() tiles use respawn_inventory while ordinary items do not");
+    runtime.SetRespawnOptions(false, true, false);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(respawnInventoryActorIndex)) == 13 &&
+                actors.GetHealth(static_cast<std::size_t>(respawnItemActorIndex)) == 29,
+            "non-inventory tiles use respawn_items independently of respawn_inventory");
+    runtime.SetRespawnOptions(false, false, false);
+
+    world.sectors[0].ceilingPalette = 0;
+    world.sectors[0].ceilingTexture = 500;
+    world.sectors[0].floorTexture = 501;
+    world.sectors[0].ceilingFlags = 1;
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(ceilingSpaceActorIndex)) == 29 &&
+                actors.GetHealth(static_cast<std::size_t>(floorSpaceActorIndex)) == 13,
+            "ifinspace requires ceiling parallax, zero ceiling palette and an Atomic space sky tile");
+    world.sectors[0].ceilingTexture = 1;
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(ceilingSpaceActorIndex)) == 13,
+            "ifinspace rejects ceiling parallax when the ceiling texture is not a space sky");
+
+    world.sectors[0].ceilingFlags = 0;
+    world.sectors[0].floorFlags = 1;
+    world.sectors[0].floorTexture = 501;
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(floorSpaceActorIndex)) == 29,
+            "ifinouterspace requires floor parallax and an Atomic space sky tile");
+    world.sectors[0].ceilingPalette = 1;
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(floorSpaceActorIndex)) == 13,
+            "ifinouterspace rejects a space floor when the ceiling palette is nonzero");
+    world.sectors[0].ceilingPalette = 0;
+    world.sectors[0].floorFlags = 0;
+    world.sectors[0].floorTexture = 0;
+
+    player.SetEndGameTimer(2);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(endGamePlayerActorIndex)) == 13,
+            "ifp bit 16384 is false while endofgame has a remaining countdown");
+    player.FixedUpdate(1.0 / 26.0);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(endGamePlayerActorIndex)) == 13,
+            "ifp bit 16384 remains false until the end-game countdown expires");
+    player.FixedUpdate(1.0 / 26.0);
+    Require(player.ConsumeEndGameRequest(),
+            "ifp test consumes the end-of-game request after the final tic");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(endGamePlayerActorIndex)) == 29,
+            "ifp bit 16384 becomes true when the end-game countdown is zero");
+
+    BuildInputEvent useDown;
+    useDown.type = BuildInputEventType::KeyDown;
+    useDown.key = BuildKey::E;
+    player.HandleInput(useDown);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(hitSpaceActorIndex)) == 29,
+            "ifhitspace follows the held open/use action");
+    BuildInputEvent useUp;
+    useUp.type = BuildInputEventType::KeyUp;
+    useUp.key = BuildKey::E;
+    player.HandleInput(useUp);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(hitSpaceActorIndex)) == 13,
+            "ifhitspace clears when the open/use action is released");
+
+    BuildDmoInput dmoUse;
+    dmoUse.bits = 1u << 29;
+    player.ApplyLegacyDmoTic(dmoUse);
+    Require(player.IsUseHeld(),
+            "legacy DMO bit twenty-nine maps to the held CON use action");
+    dmoUse.bits = 0;
+    player.ApplyLegacyDmoTic(dmoUse);
+    Require(!player.IsUseHeld(),
+            "legacy DMO release clears the CON use action");
+
+    const BuildSprite *respawnMarkerAfterUse = imports.sprites->Get(
+        static_cast<std::size_t>(respawnMarkerIndex));
+    bool transporterStarCreated = false;
+    for (std::size_t index = 0; index < world.sprites.size(); ++index)
+    {
+        const BuildSprite *candidate = imports.sprites->Get(index);
+        if (candidate && candidate->status == 0 && candidate->texture == 201 &&
+            candidate->owner == respawnMarkerIndex &&
+            std::abs(candidate->position.z - (respawnMarker.position.z - 32.0 * 256.0)) < 1.0)
+            transporterStarCreated = true;
+    }
+    Require(!transporterStarCreated && respawnMarkerAfterUse &&
+                respawnMarkerAfterUse->extra != 54,
+            "monsters_off prevents respawnhitag from consuming markers or creating transporter stars");
+    Require(player.GetState().GetAmmo(Duke3DAmmo::Bullets) == 58 &&
+                player.GetState().OwnsWeapon(Duke3DWeapon::Shotgun) &&
+                player.GetState().GetAmmo(Duke3DAmmo::Shells) == 5,
+            "addammo and addweapon update ammunition and weapon ownership");
+    Require(actors.GetHealth(static_cast<std::size_t>(actorIndex)) == 19,
+            "Atomic action frames and ifactioncount advance before the actor script runs");
+    Require(actors.GetHealth(static_cast<std::size_t>(closeShooterIndex)) == 29,
+            "ifcanshoottarget succeeds at the 1024-unit findplayer limit despite a blocker");
+    Require(actors.GetHealth(static_cast<std::size_t>(edgeShooterIndex)) == 13,
+            "the original Manhattan findplayer distance prevents a false short-range shortcut");
+    Require(actors.GetHealth(static_cast<std::size_t>(playerDistanceLessIndex)) == 13,
+            "ifpdistl uses the original Manhattan and vertical findplayer distance");
+    Require(actors.GetHealth(static_cast<std::size_t>(playerDistanceGreaterIndex)) == 29,
+            "ifpdistg uses the same original findplayer distance");
+    Require(actors.GetHealth(static_cast<std::size_t>(ownerTileActorIndex)) == 29,
+            "ifwasweapon compares the original owner sprite tile, not the AI name");
+    Require(actors.GetHealth(static_cast<std::size_t>(seeTargetActorIndex)) == 28,
+            "ifcanseetarget traces from the actor's randomized source height to the player");
+    Require(actors.GetHealth(static_cast<std::size_t>(bulletNearActorIndex)) == 29 &&
+                actors.GetHealth(static_cast<std::size_t>(bulletAwayActorIndex)) == 13,
+            "ifbulletnear only reacts to a status-four weapon travelling toward the actor along its facing direction");
+    const BuildSprite *dodgingActor = imports.sprites->Get(
+        static_cast<std::size_t>(bulletNearActorIndex));
+    const BuildSprite *nonDodgingActor = imports.sprites->Get(
+        static_cast<std::size_t>(bulletAwayActorIndex));
+    Require(dodgingActor && dodgingActor->angle != 0 &&
+                nonDodgingActor && nonDodgingActor->angle == 0,
+            "ifbulletnear applies the original randomized 512-to-1536 degree dodge turn");
+    Require(actors.GetHealth(static_cast<std::size_t>(variableActorIndex)) == 18 &&
+                actors.GetHealth(static_cast<std::size_t>(stayPutActorIndex)) == 18,
+            "gamevars, per-actor variables, array commands and variable conditions execute");
+    Require(actors.GetHealth(static_cast<std::size_t>(holoInventoryActorIndex)) == 30 &&
+                player.GetState().GetHoloDukeAmount() == 52,
+            "ifpinventory uses Atomic's not-equal comparison for the stored HoloDuke timer");
+    const std::size_t spritesBeforeEffects = world.sprites.size();
+    Require(runtime.RestoreVariables({ { "TEST_EFFECTS_START", 1 } }),
+            "test enables original CON effect commands");
+    runtime.FixedUpdate(1.0 / 26.0);
+    const auto countEffects = [&world, spritesBeforeEffects](
+        std::int32_t tile, std::int16_t status)
+    {
+        return static_cast<std::size_t>(std::count_if(
+            world.sprites.begin() + static_cast<std::ptrdiff_t>(spritesBeforeEffects),
+            world.sprites.end(),
+            [tile, status](const BuildSprite &candidate)
+            {
+                return candidate.texture == tile && candidate.status == status;
+            }));
+    };
+    Require(countEffects(300, 5) == 2 &&
+                countEffects(310, 5) + countEffects(311, 5) +
+                    countEffects(312, 5) == 2,
+            "CON debris creates status-five fragments with the blimp scrap tile exception");
+    Require(countEffects(320, 5) == 2 && countEffects(330, 5) == 2 &&
+                countEffects(331, 5) == 2 && countEffects(332, 5) == 2 &&
+                countEffects(341, 5) + countEffects(342, 5) == 2,
+            "CON guts, money, mail, paper and glass commands create status-five sprites");
+    Require(player.GetTipTimer() == 26 && player.IsPstomping(),
+            "CON tip and pstomp start their original player action timers");
+    bool foundBlimpWeaponMapping = false;
+    for (std::size_t index = spritesBeforeEffects; index < world.sprites.size(); ++index)
+    {
+        const BuildSprite &candidate = world.sprites[index];
+        if (candidate.status == 5 && candidate.texture == 300 &&
+            (candidate.yVelocity == 350 || candidate.yVelocity == 351))
+            foundBlimpWeaponMapping = true;
+    }
+    Require(foundBlimpWeaponMapping,
+            "blimp scrap stores the matching original weapon/ammo sprite tile in yvel");
+    Require(player.GetState().GetSteroidsRemaining() == 2.0,
+            "addinventory stores steroids as the original timer duration for ifpinventory");
+    Require(std::abs(player.GetPaletteFlashAlpha() - (154.0f / 256.0f)) < 0.001f &&
+                player.GetPaletteFlashRed() == 5 &&
+                player.GetPaletteFlashGreen() == 64 &&
+                player.GetPaletteFlashBlue() == 5,
+            "palfrom retains its timer fade amount and raw RGB tint bytes");
+    player.FixedUpdate(1.0 / 26.0);
+    Require(std::abs(player.GetPaletteFlashAlpha() - (153.0f / 256.0f)) < 0.001f,
+            "the palfrom timer drops by exactly one unit on a 26 Hz player tic");
+    BuildViewSystem *view = engine.GetExports().view;
+    const std::size_t pendingOverlays = view->GetPendingOverlayCount();
+    Require(imports.view->DrawColorOverlay(0.0f, 0.0f, 640.0f, 480.0f,
+                                           20, 128, 20, 0.5f) &&
+                view->GetPendingOverlayCount() == pendingOverlays + 1,
+            "the game view accepts a blended full-screen palette overlay");
+    view->ClearOverlay();
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 13,
+            "ifcanshoottarget checks the positive angle ray, not only the center ray");
+    Require(actors.GetHealth(static_cast<std::size_t>(largeShooterIndex)) == 13,
+            "large enemies use the longer original hitscan distance threshold");
+    Require(actors.GetHealth(static_cast<std::size_t>(ordinaryLargeActorIndex)) == 29,
+            "a tall non-enemy actor keeps the standard hitscan threshold");
+
+    BuildSprite *mutableSideBlocker = imports.sprites->Get(
+        static_cast<std::size_t>(sideBlockerIndex));
+    Require(mutableSideBlocker != nullptr, "offset-ray blocker remains available");
+    mutableSideBlocker->flags = static_cast<std::uint16_t>(
+        mutableSideBlocker->flags | 0x8000u);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
+            "the small enemy can shoot when all three rays have a clear range");
+
+    BuildSprite matchingTile;
+    matchingTile.position = {
+        3000.0, 0.0, shooterZ - 42.0 * 256.0 + 2048.0
+    };
+    matchingTile.sector = 0;
+    matchingTile.status = 1;
+    matchingTile.texture = 101;
+    matchingTile.flags = 1;
+    matchingTile.xRepeat = 16;
+    matchingTile.yRepeat = 32;
+    const std::int32_t matchingTileIndex = imports.sprites->Create(matchingTile);
+    Require(matchingTileIndex >= 0, "same-tile hitscan obstruction is created");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 13,
+            "ifcanshoottarget rejects a hitscan that strikes the same actor tile");
+    BuildSprite *mutableMatchingTile = imports.sprites->Get(
+        static_cast<std::size_t>(matchingTileIndex));
+    Require(mutableMatchingTile != nullptr, "same-tile obstruction remains available");
+    mutableMatchingTile->flags = static_cast<std::uint16_t>(
+        mutableMatchingTile->flags | 0x8000u);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
+            "hiding the same-tile obstruction restores the clear hitscan result");
+
+    BuildSprite *mutableLargeShooter = imports.sprites->Get(
+        static_cast<std::size_t>(largeShooterIndex));
+    Require(mutableLargeShooter != nullptr, "large test enemy remains available");
+    mutableLargeShooter->position = { 500.0, 1000.0, shooterZ };
+    mutableLargeShooter->angle = 0;
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(largeShooterIndex)) == 29,
+            "large enemies can shoot when the forward and both offset rays exceed 3084 units");
+
+    BuildSprite *mutableSmallShooter = imports.sprites->Get(
+        static_cast<std::size_t>(smallShooterIndex));
+    Require(mutableSmallShooter != nullptr, "small test enemy remains available");
+    mutableSmallShooter->position = { 4000.0, 0.0, shooterZ };
+    world.walls[1].flags = 17;
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
+            "the original one-sided-wall hit exception still returns true");
+    world.walls[1].flags = 0;
+
+    // The right-angle retry can encounter the sentinel too. The center and
+    // left rays still clear the 768-unit threshold, so this must remain true.
+    mutableSmallShooter->position = { 3000.0, 4060.0, shooterZ };
+    mutableSmallShooter->angle = 0;
+    world.walls[2].flags = 17;
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(smallShooterIndex)) == 29,
+            "a one-sided wall on the positive-angle retry returns the original distant-hit sentinel");
+    world.walls[2].flags = 0;
+
+    runtime.FixedUpdate(1.0 / 26.0);
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(notMovingActorIndex)) == 29,
+            "ifnotmoving detects a movesprite wall or sprite collision through the original result bits");
+
+    const std::int32_t originalCeilingZ = world.sectors[0].ceilingZ;
+    world.sectors[0].ceilingZ = world.sectors[0].floorZ - 11 * 256;
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(squishedActorIndex)) == 29 &&
+                actors.GetHealth(static_cast<std::size_t>(paletteSquishedActorIndex)) == 13,
+            "ifsquished uses the twelve-unit clearance and the original palette-one exception");
+    world.sectors[0].lotag = 23;
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(actors.GetHealth(static_cast<std::size_t>(squishedActorIndex)) == 13,
+            "ifsquished ignores crushing sectors with lotag 23");
+    world.sectors[0].lotag = 0;
+    world.sectors[0].ceilingZ = originalCeilingZ;
+
+    Require(actors.ApplyDamage(static_cast<std::size_t>(actorIndex), 17) &&
+                actors.IsActor(static_cast<std::size_t>(actorIndex)) &&
+                actors.GetHealth(static_cast<std::size_t>(actorIndex)) == 0,
+            "script-controlled actors remain available while their death state runs");
+    const std::vector<Duke3DActorSaveState> actorDeathSave = actors.CaptureSaveState();
+    Require(actors.RestoreSaveState(actorDeathSave),
+            "a zero-health CON death state can be restored from actor save data");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(!actors.IsActor(static_cast<std::size_t>(actorIndex)) &&
+                actors.GetKillCount() == 1,
+            "the CON ifdead branch runs killit and records exactly one actor kill");
+
+    Require(runtime.RestoreVariables({ { "TEST_START_FALL", 1 } }),
+            "test enables the scripted actor fall after the other CON fixtures run");
+    runtime.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *fallingConAfterFirstTic = imports.sprites->Get(
+        static_cast<std::size_t>(fallingConActorIndex));
+    Require(fallingConAfterFirstTic &&
+                fallingConAfterFirstTic->zVelocity == 320 &&
+                std::abs(fallingConAfterFirstTic->position.z - 4416.0) < 1.0,
+            "CON fall uses gamestartup gravitationalconstant on the shared 26 Hz actor clock");
+    for (int tic = 0; tic < 100; ++tic)
+        runtime.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *landedConActor = imports.sprites->Get(
+        static_cast<std::size_t>(fallingConActorIndex));
+    Require(landedConActor &&
+                std::abs(landedConActor->position.z - (8192.0 - 1.0 * 256.0)) < 1.0 &&
+                landedConActor->zVelocity == 0,
+            "CON-controlled actors use the same fall and floor landing rules as native actors");
+
+    runtime.SetMonstersOff(false);
+    runtime.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *respawnMarkerAfterEnable = imports.sprites->Get(
+        static_cast<std::size_t>(respawnMarkerIndex));
+    bool respawnStarAfterEnable = false;
+    for (std::size_t index = 0; index < world.sprites.size(); ++index)
+    {
+        const BuildSprite *candidate = imports.sprites->Get(index);
+        if (candidate && candidate->status == 0 && candidate->texture == 201 &&
+            candidate->owner == respawnMarkerIndex)
+            respawnStarAfterEnable = true;
+    }
+    Require(respawnStarAfterEnable && respawnMarkerAfterEnable &&
+                respawnMarkerAfterEnable->extra == 54,
+            "reenabling monsters restores the original respawnhitag marker scan");
+
+    actors.SetMonstersOff(true);
+    actors.BuildActorsFromMap();
+    Require(!actors.IsActor(static_cast<std::size_t>(stayPutActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(rotfixedActorIndex)) &&
+                !actors.IsBadGuy(static_cast<std::size_t>(rotfixedActorIndex)),
+            "monsters_off filters CON enemy actor types but keeps rotfixed non-enemy actors");
+
+    for (std::size_t index = spritesBeforeEffects; index < world.sprites.size(); ++index)
+    {
+        BuildSprite *effectSprite = imports.sprites->Get(index);
+        if (effectSprite && effectSprite->status == 5 && effectSprite->texture == 300)
+            effectSprite->xVelocity = 0;
+    }
+    for (int tic = 0; tic < 400; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    const std::size_t droppedWeaponCount = static_cast<std::size_t>(std::count_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(spritesBeforeEffects),
+        world.sprites.end(),
+        [](const BuildSprite &candidate)
+        {
+            return candidate.status == 1 &&
+                (candidate.texture == 350 || candidate.texture == 351);
+        }));
+    Require(droppedWeaponCount == 2,
+            "landed BLIMP scrap releases the two matching weapon sprites after its fall");
+    const std::size_t visibleGlassCount = static_cast<std::size_t>(std::count_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(spritesBeforeEffects),
+        world.sprites.end(),
+        [](const BuildSprite &candidate)
+        {
+            return candidate.status == 5 &&
+                (candidate.texture == 341 || candidate.texture == 342);
+        }));
+    Require(visibleGlassCount == 0,
+            "status-five glass completes its three bounces and is removed");
+    runtime.UnbindGameplaySystems();
+    heavyBombWeapons.Shutdown();
+    tossedPickups.Shutdown();
+    actors.Shutdown();
+
+    std::string cachedUserCon;
+    Require(runtime.GetConFileText("USER.CON", cachedUserCon) &&
+                cachedUserCon.find("definesound TEST_SOUND TEST.WAV") != std::string::npos,
+            "sound metadata remains readable from generated Pluto modules after loose CON files are deleted");
+    Require(runtime.RestoreVariables({ { "quest_stage", 7 } }) &&
+                runtime.GetVariables().at("quest_stage") == 7,
+            "integer game variables are stored in the Pluto global table");
+
+    sounds.Shutdown();
+    runtime.Shutdown();
+
+    Duke3DPlutoRuntime secondRuntime;
+    Require(secondRuntime.Initialize(imports, player, interactions, &error),
+            "a later launch loads generated Pluto modules without original loose CON files");
+    std::string secondCachedUserCon;
+    Require(secondRuntime.GetConFileText("USER.CON", secondCachedUserCon) &&
+                secondCachedUserCon.find("definesound TEST_SOUND TEST.WAV") != std::string::npos,
+            "the generated CON cache survives a second runtime initialization");
+    secondRuntime.Shutdown();
+
     interactions.Shutdown();
     player.Shutdown();
+
+    // A failed include must leave the source in place for the next startup.
+    fileSystem->DeleteFile(Duke3DConCompiler::ManifestPath);
+    fileSystem->DeleteFile("Scripts/CON/GAME.pluto");
+    fileSystem->DeleteFile("Scripts/CON/defs.pluto");
+    fileSystem->DeleteFile("Scripts/CON/user.pluto");
+    Require(fileSystem->WriteFile("GAME.CON", toBytes("include missing.con\n")),
+            "malformed include fixture is written");
+    Duke3DConCompiler compiler;
+    Require(!compiler.Convert(imports, &error),
+            "CON import rejects a missing include");
+    Require(fileSystem->ReadFile("GAME.CON", originalSource),
+            "failed conversion does not delete original CON files");
+
+    for (FileBackup &backup : backups)
+    {
+        fileSystem->DeleteFile(backup.path);
+        if (backup.existed)
+            fileSystem->WriteFile(backup.path, backup.data);
+    }
     engine.Shutdown();
 }
 
@@ -1763,6 +5746,11 @@ static void TestWorldObjectsAndKeycards()
     Require(engine.Initialize(), "engine initializes for world object test");
     BuildWorld &world = engine.GetWorld();
     BuildTestRoom(world);
+    world.tiles.resize(6);
+    world.tiles[3].width = 64;
+    world.tiles[3].height = 128;
+    world.tiles[5].width = 64;
+    world.tiles[5].height = 128;
     world.sectors[0].lotag = 20;
     world.sectors[0].hitag = 0;
     BuildGameImports imports = MakeGameImports(engine.GetImports());
@@ -1787,6 +5775,22 @@ static void TestWorldObjectsAndKeycards()
     const std::int32_t breakableIndex = imports.sprites->Create(breakable);
     Require(breakableIndex >= 0, "breakable map sprite is created");
 
+    BuildSprite brokenTileProp = breakable;
+    brokenTileProp.position.x = 1000.0;
+    brokenTileProp.texture = 7;
+    const std::int32_t brokenTilePropIndex = imports.sprites->Create(brokenTileProp);
+    Require(brokenTilePropIndex >= 0, "breakable with a replacement tile is created");
+
+    BuildSprite projectileBreakable = breakable;
+    projectileBreakable.position = { 850.0, 0.0, -1000.0 };
+    projectileBreakable.flags = 1;
+    projectileBreakable.xRepeat = 64;
+    projectileBreakable.yRepeat = 64;
+    const std::int32_t projectileBreakableIndex =
+        imports.sprites->Create(projectileBreakable);
+    Require(projectileBreakableIndex >= 0,
+            "blocking breakable prop is created in the enemy projectile path");
+
     BuildSprite barrel;
     barrel.position = { 1200.0, 900.0, -1536.0 };
     barrel.sector = 0;
@@ -1800,6 +5804,17 @@ static void TestWorldObjectsAndKeycards()
     nearbyBarrel.position.x = 1400.0;
     const std::int32_t nearbyBarrelIndex = engine.GetImports().sprites->Create(nearbyBarrel);
     Require(nearbyBarrelIndex >= 0, "second explosive barrel sprite is created");
+
+    BuildSprite projectileBarrel = barrel;
+    projectileBarrel.position = { 800.0, 0.0, -1000.0 };
+    projectileBarrel.flags = 1;
+    projectileBarrel.xRepeat = 64;
+    projectileBarrel.yRepeat = 64;
+    const std::int32_t projectileBarrelIndex =
+        engine.GetImports().sprites->Create(projectileBarrel);
+    Require(projectileBarrelIndex >= 0,
+            "blocking explosive barrel is created behind the breakable prop");
+
     BuildSprite barrelTarget;
     barrelTarget.position = { 1300.0, 900.0, 8192.0 };
     barrelTarget.sector = 0;
@@ -1838,11 +5853,65 @@ static void TestWorldObjectsAndKeycards()
             "one-use switch rule is accepted");
     Require(objects.RegisterBreakableTile(3, 35, -1),
             "breakable tile rule finds the map sprite");
+    Require(objects.RegisterBreakableTile(7, 20, 8),
+            "broken-tile prop rule finds its map sprite");
     Require(objects.RegisterExplosiveTile(5, 20, 80, 512.0),
             "explosive tile rule finds map barrels");
+    actors.SetWorldObjectSystem(&objects);
+
+    BuildSprite projectileEnemy;
+    projectileEnemy.position = { 1100.0, 0.0, 8192.0 };
+    projectileEnemy.sector = 0;
+    projectileEnemy.status = 1;
+    projectileEnemy.texture = 10;
+    projectileEnemy.flags = 1;
+    projectileEnemy.xRepeat = 16;
+    projectileEnemy.yRepeat = 32;
+    projectileEnemy.clipDistance = 32;
+    const std::int32_t projectileEnemyIndex = imports.sprites->Create(projectileEnemy);
+    Require(projectileEnemyIndex >= 0, "enemy that fires at the blocking prop is created");
+    Duke3DActorDefinition projectileEnemyDefinition;
+    projectileEnemyDefinition.tile = 10;
+    projectileEnemyDefinition.health = 50;
+    projectileEnemyDefinition.moveSpeed = 0.0;
+    projectileEnemyDefinition.contactDamage = 0;
+    projectileEnemyDefinition.attackRange = 2048.0;
+    projectileEnemyDefinition.collisionRadius = 64.0;
+    projectileEnemyDefinition.detectionRange = 4096.0;
+    projectileEnemyDefinition.attackInterval = 0.25;
+    projectileEnemyDefinition.painDuration = 0.0;
+    projectileEnemyDefinition.attackType = Duke3DActorAttackType::Ranged;
+    projectileEnemyDefinition.projectileSpeed = 50000.0;
+    projectileEnemyDefinition.projectileDamage = 40;
+    Require(actors.RegisterDefinition(projectileEnemyDefinition),
+            "enemy projectile definition is accepted");
+    Require(actors.TrackActorSprite(static_cast<std::size_t>(projectileEnemyIndex)),
+            "enemy projectile source is registered");
+
+    for (int tic = 0; tic < 20; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *projectileProp =
+        imports.sprites->Get(static_cast<std::size_t>(projectileBreakableIndex));
+    const BuildSprite *projectileExplosive =
+        imports.sprites->Get(static_cast<std::size_t>(projectileBarrelIndex));
+    Require(projectileProp && (projectileProp->flags & 0x8000u) != 0,
+            "enemy projectile damage destroys and hides a configured breakable prop");
+    Require(projectileExplosive && (projectileExplosive->flags & 0x8000u) != 0,
+            "the next enemy projectile detonates the explosive barrel behind the breakable");
+    Require(player.GetState().GetHealth() == 100,
+            "the breakable and explosive props absorb enemy projectiles before they reach the player");
+
+    const Duke3DWorldObjectSystem::SaveState intactState = objects.CaptureSaveState();
 
     Duke3DPickupSystem pickups;
     Require(pickups.Initialize(imports), "keycard pickup system initializes");
+    const auto advanceKeycardPickupTics = [&pickups, &player]()
+    {
+        std::size_t collected = 0;
+        for (int tic = 0; tic < 6; ++tic)
+            collected += pickups.FixedUpdate(player, 1.0 / 26.0);
+        return collected;
+    };
     Duke3DPickupDefinition keyDefinition;
     keyDefinition.tile = 4;
     keyDefinition.kind = Duke3DPickupKind::Keycard;
@@ -1854,7 +5923,7 @@ static void TestWorldObjectsAndKeycards()
             "locked door handles use without its key");
     Require(message.find("red keycard") != std::string::npos,
             "locked door explains which key is missing");
-    Require(pickups.FixedUpdate(player) == 1, "player collects the red keycard pickup");
+    Require(advanceKeycardPickupTics() == 1, "player collects the red keycard pickup after six actor tics");
     Require(player.GetState().HasKeycard(Duke3DKeycard::Red),
             "collected keycard is added to player state");
     Require(objects.ActivateByTag(10, 1, &message),
@@ -1873,6 +5942,10 @@ static void TestWorldObjectsAndKeycards()
             "second weapon hit destroys the breakable");
     Require((imports.sprites->Get(static_cast<std::size_t>(breakableIndex))->flags & 0x8000u) != 0,
             "destroyed breakable sprite is hidden");
+    Require(objects.ApplyDamage(static_cast<std::size_t>(brokenTilePropIndex), 20),
+            "weapon hit breaks a prop that uses a replacement tile");
+    Require(imports.sprites->Get(static_cast<std::size_t>(brokenTilePropIndex))->texture == 8,
+            "broken prop switches to its configured replacement tile");
     Require(objects.ApplyDamage(static_cast<std::size_t>(barrelIndex), 25),
             "weapon hit detonates an explosive barrel");
     const auto *firstBarrel = imports.sprites->Get(static_cast<std::size_t>(barrelIndex));
@@ -1889,9 +5962,177 @@ static void TestWorldObjectsAndKeycards()
     Require(!objects.ValidateSaveState(invalid),
             "world object system rejects inconsistent destroyed state");
 
+    Require(objects.RestoreSaveState(intactState),
+            "loading an intact save restores the original prop and barrel sprites");
+    const BuildSprite *restoredBreakable =
+        imports.sprites->Get(static_cast<std::size_t>(breakableIndex));
+    const BuildSprite *restoredBrokenTileProp =
+        imports.sprites->Get(static_cast<std::size_t>(brokenTilePropIndex));
+    const BuildSprite *restoredBarrel =
+        imports.sprites->Get(static_cast<std::size_t>(barrelIndex));
+    const BuildSprite *restoredNearbyBarrel =
+        imports.sprites->Get(static_cast<std::size_t>(nearbyBarrelIndex));
+    Require(restoredBreakable && restoredBreakable->texture == 3 &&
+                (restoredBreakable->flags & 0x8000u) == 0 &&
+                restoredBrokenTileProp && restoredBrokenTileProp->texture == 7 &&
+                (restoredBrokenTileProp->flags & 0x8000u) == 0 &&
+                restoredBarrel && restoredBarrel->texture == 5 &&
+                (restoredBarrel->flags & 0x8000u) == 0 &&
+                restoredNearbyBarrel && restoredNearbyBarrel->texture == 5 &&
+                (restoredNearbyBarrel->flags & 0x8000u) == 0,
+            "intact save restores original textures and visibility for all configured props");
+
+    Require(objects.RestoreSaveState(saved),
+            "loading a destroyed save reapplies breakable and explosive sprite states");
+    restoredBreakable = imports.sprites->Get(static_cast<std::size_t>(breakableIndex));
+    restoredBrokenTileProp = imports.sprites->Get(static_cast<std::size_t>(brokenTilePropIndex));
+    restoredBarrel = imports.sprites->Get(static_cast<std::size_t>(barrelIndex));
+    restoredNearbyBarrel = imports.sprites->Get(static_cast<std::size_t>(nearbyBarrelIndex));
+    Require(restoredBreakable && (restoredBreakable->flags & 0x8000u) != 0 &&
+                restoredBrokenTileProp && restoredBrokenTileProp->texture == 8 &&
+                restoredBarrel && (restoredBarrel->flags & 0x8000u) != 0 &&
+                restoredNearbyBarrel && (restoredNearbyBarrel->flags & 0x8000u) != 0,
+            "destroyed save restores hidden props, replacement tiles and chain-detonated barrels");
+
     objects.Shutdown();
     actors.Shutdown();
     pickups.Shutdown();
+    simulation.Shutdown();
+    interactions.Shutdown();
+    player.Shutdown();
+    engine.Shutdown();
+}
+
+static void TestExplosiveBlastThroughPortals()
+{
+    BuildEngine engine;
+    Require(engine.ConfigureRenderer(nullptr), "headless test engine disables rendering");
+    Require(engine.Initialize(), "engine initializes for portal blast test");
+    BuildWorld &world = engine.GetWorld();
+    BuildTestRoom(world);
+
+    BuildSector adjacent = world.sectors[0];
+    adjacent.firstWall = 4;
+    adjacent.wallCount = 4;
+    world.sectors.push_back(adjacent);
+    world.walls.push_back(BuildWall{ 4096, -4096, 5 });
+    world.walls.push_back(BuildWall{ 12288, -4096, 6 });
+    world.walls.push_back(BuildWall{ 12288, 4096, 7 });
+    world.walls.push_back(BuildWall{ 4096, 4096, 4 });
+    world.walls[1].nextSector = 1;
+    world.walls[7].nextSector = 0;
+
+    world.camera.position = { 5000.0, 0.0, -1536.0 };
+    world.camera.sector = 1;
+    BuildGameImports imports = MakeGameImports(engine.GetImports());
+
+    BuildSprite source;
+    source.position = { 3500.0, 0.0, -1536.0 };
+    source.sector = 0;
+    source.status = 1;
+    source.texture = 5;
+    source.xRepeat = 16;
+    source.yRepeat = 16;
+    const std::int32_t sourceIndex = imports.sprites->Create(source);
+    Require(sourceIndex >= 0, "source barrel is created in the first sector");
+
+    BuildSprite remoteBarrel = source;
+    remoteBarrel.position = { 4600.0, 1200.0, -1536.0 };
+    remoteBarrel.sector = 1;
+    remoteBarrel.texture = 6;
+    const std::int32_t remoteBarrelIndex = imports.sprites->Create(remoteBarrel);
+    Require(remoteBarrelIndex >= 0, "chain barrel is created across the open portal");
+
+    BuildSprite remoteBreakable = source;
+    remoteBreakable.position = { 4600.0, -1200.0, -1536.0 };
+    remoteBreakable.sector = 1;
+    remoteBreakable.texture = 9;
+    const std::int32_t remoteBreakableIndex = imports.sprites->Create(remoteBreakable);
+    Require(remoteBreakableIndex >= 0, "breakable prop is placed across the open portal");
+
+    BuildSprite blockedBreakable = remoteBreakable;
+    blockedBreakable.position = { 4600.0, -2200.0, -1536.0 };
+    blockedBreakable.texture = 10;
+    const std::int32_t blockedBreakableIndex = imports.sprites->Create(blockedBreakable);
+    Require(blockedBreakableIndex >= 0, "breakable prop is placed behind the masked portal");
+
+    Duke3DPlayerController player;
+    Require(player.Initialize(imports), "player initializes in the adjacent sector");
+    Duke3DWorldInteraction interactions;
+    Require(interactions.Initialize(imports), "world interactions initialize");
+    Duke3DWorldSimulation simulation;
+    Require(simulation.Initialize(imports, player, interactions),
+            "world simulation initializes for portal blast test");
+    Duke3DActorSystem actors;
+    Require(actors.Initialize(imports), "actor system initializes for portal blast test");
+    Duke3DWorldObjectSystem objects;
+    Require(objects.Initialize(imports, player, simulation, actors),
+            "world object system initializes for portal blast test");
+
+    Require(objects.RegisterExplosiveTile(5, 10, 100, 2000.0),
+            "source barrel rule is registered");
+    Require(objects.RegisterExplosiveTile(6, 10, 100, 2000.0),
+            "remote barrel rule is registered");
+    Require(objects.RegisterBreakableTile(9, 10),
+            "remote breakable rule is registered");
+    Require(objects.RegisterBreakableTile(10, 10),
+            "blocked breakable rule is registered");
+    Require(imports.geometry->CanSee(source.position, 0, world.camera.position, 1),
+            "the two sectors are visible through their open portal");
+
+    Require(objects.ApplyDamage(static_cast<std::size_t>(sourceIndex), 10),
+            "weapon damage detonates the source barrel");
+    const BuildSprite *sourceSprite =
+        imports.sprites->Get(static_cast<std::size_t>(sourceIndex));
+    const BuildSprite *remoteSprite =
+        imports.sprites->Get(static_cast<std::size_t>(remoteBarrelIndex));
+    const BuildSprite *remoteBreakableSprite =
+        imports.sprites->Get(static_cast<std::size_t>(remoteBreakableIndex));
+    Require(sourceSprite && (sourceSprite->flags & 0x8000u) != 0 &&
+                remoteSprite && (remoteSprite->flags & 0x8000u) != 0,
+            "an explosion chain crosses an open portal into the adjacent sector");
+    Require(remoteBreakableSprite &&
+                (remoteBreakableSprite->flags & 0x8000u) != 0,
+            "barrel blast damage destroys a breakable prop across an open portal");
+    Require(player.GetState().GetHealth() < 100,
+            "an explosion damages the player across an open portal");
+
+    player.GetMutableState().StartNewGame();
+    world.walls[1].flags = static_cast<std::uint16_t>(world.walls[1].flags | 32u);
+    Require(!imports.geometry->CanSee(source.position, 0, world.camera.position, 1),
+            "a masked portal blocks visibility between the sectors");
+
+    BuildSprite blockedSource = source;
+    blockedSource.position = { 3500.0, -1200.0, -1536.0 };
+    blockedSource.texture = 7;
+    const std::int32_t blockedSourceIndex = imports.sprites->Create(blockedSource);
+    Require(blockedSourceIndex >= 0, "blocked source barrel is created");
+    BuildSprite blockedChain = remoteBarrel;
+    blockedChain.position = { 4600.0, -1200.0, -1536.0 };
+    blockedChain.texture = 8;
+    const std::int32_t blockedChainIndex = imports.sprites->Create(blockedChain);
+    Require(blockedChainIndex >= 0, "blocked chain barrel is created in the other sector");
+
+    Require(objects.RegisterExplosiveTile(7, 10, 100, 2000.0),
+            "blocked source barrel rule is registered");
+    Require(objects.RegisterExplosiveTile(8, 10, 100, 2000.0),
+            "blocked chain barrel rule is registered");
+    Require(objects.ApplyDamage(static_cast<std::size_t>(blockedSourceIndex), 10),
+            "weapon damage detonates the source barrel behind a masked portal");
+    const BuildSprite *blockedChainSprite =
+        imports.sprites->Get(static_cast<std::size_t>(blockedChainIndex));
+    const BuildSprite *blockedBreakableSprite =
+        imports.sprites->Get(static_cast<std::size_t>(blockedBreakableIndex));
+    Require(blockedChainSprite && (blockedChainSprite->flags & 0x8000u) == 0,
+            "a masked portal stops the explosive chain reaction");
+    Require(blockedBreakableSprite &&
+                (blockedBreakableSprite->flags & 0x8000u) == 0,
+            "a masked portal also stops barrel blast damage to breakable props");
+    Require(player.GetState().GetHealth() == 100,
+            "a masked portal stops blast damage from reaching the player");
+
+    objects.Shutdown();
+    actors.Shutdown();
     simulation.Shutdown();
     interactions.Shutdown();
     player.Shutdown();
@@ -1951,6 +6192,12 @@ static void TestEpisodeProgression()
     Require(episode.TryExit(100, 0), "last level exit starts intermission");
     Require(!episode.Continue() && episode.GetStage() == Duke3DEpisodeSystem::Stage::Complete,
             "episode ends when the last level has no next map");
+
+    episode.BeginLevel("E1L1.MAP");
+    episode.EndGame();
+    Require(episode.GetStage() == Duke3DEpisodeSystem::Stage::Complete &&
+                !episode.Continue() && !episode.ConsumeTransition(nextMap),
+            "Atomic endofgame completes the episode without queuing a map transition");
 
     Require(!episode.LoadFromText("start MISSING.MAP\nlevel E1L1.MAP \"Bad\" 20 - -\n", &error),
             "episode rejects a start map with no level entry");
@@ -2073,7 +6320,9 @@ static void TestGameFlowAndMenu()
         "detail_high 0\nshadows_enabled 0\nscreen_tilting 2\n"
         "screen_size 48\nbrightness 40\nsound_enabled 0\nmusic_enabled 0\n"
         "sound_volume 128\nmusic_volume 96\nduke_talk_enabled 0\n"
-        "ambience_enabled 0\nreverse_stereo 1\nparental_lock 1\nparental_password hunter2\n", &error),
+        "ambience_enabled 0\nreverse_stereo 1\nparental_lock 1\nmonsters_off 1\n"
+        "respawn_monsters 1\nrespawn_items 0\nrespawn_inventory 1\n"
+        "messages_enabled 0\nparental_password hunter2\n", &error),
         "player and audio/video settings parse");
     Require(settings.mouseSensitivity == 3.5 && settings.invertMouse && settings.alwaysRun &&
                 !settings.detailHigh && !settings.shadowsEnabled &&
@@ -2082,7 +6331,10 @@ static void TestGameFlowAndMenu()
                 !settings.musicEnabled && settings.soundVolume == 128 &&
                 settings.musicVolume == 96 && !settings.dukeTalkEnabled &&
                 !settings.ambienceEnabled && settings.reverseStereo &&
-                settings.parentalLock && settings.parentalPassword == "hunter2",
+                settings.parentalLock && settings.monstersOff &&
+                settings.respawnMonsters && !settings.respawnItems &&
+                settings.respawnInventory && !settings.messagesEnabled &&
+                settings.parentalPassword == "hunter2",
             "all original Options and Sounds controls and parental password load into runtime settings");
     const std::string savedSettings = settings.ToText();
     Require(savedSettings.find("parental_password hunter2\n") != std::string::npos &&
@@ -2107,6 +6359,11 @@ static void TestGameFlowAndMenu()
                 loadedSettings.ambienceEnabled == settings.ambienceEnabled &&
                 loadedSettings.reverseStereo == settings.reverseStereo &&
                 loadedSettings.parentalLock == settings.parentalLock &&
+                loadedSettings.monstersOff == settings.monstersOff &&
+                loadedSettings.respawnMonsters == settings.respawnMonsters &&
+                loadedSettings.respawnItems == settings.respawnItems &&
+                loadedSettings.respawnInventory == settings.respawnInventory &&
+                loadedSettings.messagesEnabled == settings.messagesEnabled &&
                 loadedSettings.parentalPassword == settings.parentalPassword &&
                 !loadedSettings.recordingDemo,
             "all persistent audio/video settings round trip without persisting live recording state");
@@ -2164,6 +6421,7 @@ static void TestGameFlowAndMenu()
                 !loadedSettings.LoadFromText("brightness 64\n", &error) &&
                 !loadedSettings.LoadFromText("screen_tilting 3\n", &error) &&
                 !loadedSettings.LoadFromText("sound_volume 300\n", &error) &&
+                !loadedSettings.LoadFromText("monsters_off 2\n", &error) &&
                 !loadedSettings.LoadFromText("parental_password " + std::string(20, 'x') + "\n", &error),
             "settings reject values outside their safe ranges, including oversized parental passwords");
 
@@ -2664,6 +6922,18 @@ static void TestEnemyProjectiles()
     const std::int32_t enemyIndex = imports.sprites->Create(enemy);
     Require(enemyIndex >= 0, "ranged enemy sprite is created");
 
+    BuildSprite blocker;
+    blocker.position = { 600.0, 0.0, -1000.0 };
+    blocker.sector = 0;
+    blocker.status = 1;
+    blocker.texture = 1;
+    blocker.flags = 1;
+    blocker.xRepeat = 64;
+    blocker.yRepeat = 64;
+    blocker.clipDistance = 32;
+    const std::int32_t blockerIndex = imports.sprites->Create(blocker);
+    Require(blockerIndex >= 0, "blocking sprite is created between the enemy and player");
+
     Duke3DPlayerController player;
     Require(player.Initialize(imports), "player initializes for enemy projectile test");
     Duke3DActorSystem actors;
@@ -2679,18 +6949,63 @@ static void TestEnemyProjectiles()
     ranged.attackInterval = 0.25;
     ranged.painDuration = 0.1;
     ranged.attackType = Duke3DActorAttackType::Ranged;
-    ranged.projectileSpeed = 18000.0;
+    ranged.projectileSpeed = 12000.0;
     ranged.projectileDamage = 9;
     Require(actors.RegisterDefinition(ranged), "ranged enemy definition is accepted");
     Require(actors.BuildActorsFromMap() == 1, "ranged enemy is registered");
+    const std::vector<Duke3DActorSaveState> initialActorState = actors.CaptureSaveState();
 
     for (int frame = 0; frame < 40; ++frame)
         actors.FixedUpdate(1.0 / 60.0, player);
 
-    Require(player.GetState().GetHealth() < 100,
-            "ranged enemy projectile can hit and damage the player");
+    Require(player.GetState().GetHealth() == 100,
+            "a blocking sprite stops an enemy projectile before it reaches the player");
     Require(actors.GetState(static_cast<std::size_t>(enemyIndex)) == Duke3DActorState::Attack,
             "ranged enemy enters its attack state");
+
+    BuildSprite *blockingSprite = imports.sprites->Get(
+        static_cast<std::size_t>(blockerIndex));
+    Require(blockingSprite != nullptr, "blocking sprite remains available for the open-path test");
+    blockingSprite->flags = static_cast<std::uint16_t>(blockingSprite->flags | 0x8000u);
+    blockingSprite->xRepeat = 0;
+    blockingSprite->yRepeat = 0;
+
+    actors.ResetTransientState();
+    Require(actors.RestoreSaveState(initialActorState),
+            "enemy returns to its initial state for the unobstructed projectile test");
+    player.GetMutableState().StartNewGame();
+    for (int frame = 0; frame < 40; ++frame)
+        actors.FixedUpdate(1.0 / 60.0, player);
+    const std::int32_t healthAtSixtyUpdates = player.GetState().GetHealth();
+    Require(healthAtSixtyUpdates < 100,
+            "an unobstructed enemy projectile can hit and damage the player");
+
+    actors.ResetTransientState();
+    Require(actors.RestoreSaveState(initialActorState),
+            "enemy returns to its initial state for the 30 Hz projectile comparison");
+    player.GetMutableState().StartNewGame();
+    for (int frame = 0; frame < 20; ++frame)
+        actors.FixedUpdate(1.0 / 30.0, player);
+    Require(player.GetState().GetHealth() == healthAtSixtyUpdates,
+            "enemy projectile damage is identical after equal elapsed time at 30 and 60 updates per second");
+
+    BuildSprite *endpointBlocker = imports.sprites->Get(
+        static_cast<std::size_t>(blockerIndex));
+    Require(endpointBlocker != nullptr,
+            "blocking sprite remains available for the segment endpoint test");
+    endpointBlocker->position = { 150.0, 0.0, -1536.0 };
+    endpointBlocker->flags = 1u;
+    endpointBlocker->xRepeat = 64;
+    endpointBlocker->yRepeat = 64;
+    endpointBlocker->clipDistance = 32;
+    actors.ResetTransientState();
+    Require(actors.RestoreSaveState(initialActorState),
+            "enemy returns to its initial state for the segment endpoint test");
+    player.GetMutableState().StartNewGame();
+    for (int frame = 0; frame < 40; ++frame)
+        actors.FixedUpdate(1.0 / 60.0, player);
+    Require(player.GetState().GetHealth() == 100,
+            "a blocker is hit before player contact when the projectile segment ends inside the hit sphere");
 
     actors.Shutdown();
     player.Shutdown();
@@ -2908,7 +7223,7 @@ static void TestAtomicDmoFiles()
     Require(dmo->RecordFrame(sharewareInput),
             "shareware DMO accepts a single input record");
     const std::filesystem::path sharewarePath =
-        std::filesystem::temp_directory_path() / "duke3d_shareware_v27.DMO";
+        std::filesystem::temp_directory_path() / "duke3d_shareware_v28.DMO";
     Require(dmo->EndRecording(sharewarePath.string(), &error),
             "shareware version-28 DMO file is written");
     Require(dmo->BeginPlayback(sharewarePath.string(), &error) &&
@@ -3196,11 +7511,15 @@ static void TestSaveAndLoad()
     player.Damage(20);
     player.GetMutableState().AddArmor(15);
     player.GetMutableState().AddAmmo(Duke3DAmmo::Shells, 9);
-    player.GetMutableState().AddInventory(Duke3DInventoryItem::Medkit, 2);
+    player.GetMutableState().SetMaximumHealth(150);
+    player.GetMutableState().AddInventory(Duke3DInventoryItem::Medkit, 120);
     player.GetMutableState().AddInventory(Duke3DInventoryItem::Steroids, 1);
     player.GetMutableState().AddInventory(Duke3DInventoryItem::Jetpack, 1);
     player.GetMutableState().AddInventory(Duke3DInventoryItem::ScubaGear, 1);
     player.GetMutableState().AddInventory(Duke3DInventoryItem::NightVision, 1);
+    player.GetMutableState().SetHoloDukeAmount(1234);
+    Require(player.GetMutableState().SetHoloDukeOn(true),
+            "save test activates the HoloDuke before saving");
     player.GetMutableState().AddInventory(Duke3DInventoryItem::ProtectiveBoots, 1);
     player.GetMutableState().AddKeycard(Duke3DKeycard::Red);
     player.GetMutableState().SetLives(2);
@@ -3249,17 +7568,59 @@ static void TestSaveAndLoad()
     savedBarrel.yRepeat = 16;
     const std::int32_t savedBarrelIndex = imports.sprites->Create(savedBarrel);
     Require(savedBarrelIndex >= 0, "save test explosive sprite is created");
+    BuildSprite savedBreakable;
+    savedBreakable.position = { 3400.0, 3000.0, 8192.0 };
+    savedBreakable.sector = 0;
+    savedBreakable.status = 1;
+    savedBreakable.texture = 12;
+    savedBreakable.xRepeat = 16;
+    savedBreakable.yRepeat = 16;
+    const std::int32_t savedBreakableIndex = imports.sprites->Create(savedBreakable);
+    Require(savedBreakableIndex >= 0, "save test breakable sprite is created");
     Duke3DWorldObjectSystem worldObjects;
     Require(worldObjects.Initialize(imports, player, worldSimulation, actors),
             "world object system initializes for save test");
     Require(worldObjects.RegisterExplosiveTile(11, 30, 75, 256.0),
             "save test explosive barrel rule is registered");
+    Require(worldObjects.RegisterBreakableTile(12, 40, 13),
+            "save test breakable rule is registered");
+
+    Duke3DWeaponSystem weapons;
+    Require(weapons.Initialize(imports, player, actors, &worldObjects),
+            "weapon system initializes for save test");
+    weapons.SetHeavyBombPickupTile(362);
+    Require(weapons.SetHeavyBombRespawnOptions(true, 768, 1405, 3190, 3200, 3210, 1630),
+            "save test enables map-owned pipe-bomb respawn");
+
+    BuildSprite savedRespawningPipeBomb;
+    savedRespawningPipeBomb.position = { 3800.0, 3000.0, -1536.0 };
+    savedRespawningPipeBomb.sector = 0;
+    savedRespawningPipeBomb.status = 2;
+    savedRespawningPipeBomb.texture = 362;
+    savedRespawningPipeBomb.flags = 0x8000u;
+    savedRespawningPipeBomb.clipDistance = 0;
+    savedRespawningPipeBomb.xRepeat = 9;
+    savedRespawningPipeBomb.yRepeat = 9;
+    const std::int32_t savedRespawningPipeBombIndex =
+        imports.sprites->Create(savedRespawningPipeBomb);
+    Require(savedRespawningPipeBombIndex >= 0,
+            "save test creates a hidden map-owned HEAVYHBOMB");
+    BuildSprite *savedRespawningPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(savedRespawningPipeBombIndex));
+    Require(savedRespawningPipeBombSprite != nullptr,
+            "save test can access the hidden map-owned HEAVYHBOMB");
+    savedRespawningPipeBombSprite->owner =
+        static_cast<std::int16_t>(savedRespawningPipeBombIndex);
+    Require(weapons.RestoreHeavyBombRespawnSaveState({
+                { static_cast<std::size_t>(savedRespawningPipeBombIndex), 321 } }),
+            "save test sets a remaining item-respawn countdown");
+
     Require(worldSimulation.RegisterWallMover(5, 2, 1, 1024.0, 0.0, 512.0),
             "save test moving wall rule is accepted");
     Require(worldSimulation.ActivateByTag(5, 2), "save test starts a moving wall");
     worldSimulation.FixedUpdate(0.1);
 
-    Duke3DScriptRuntime scripts;
+    Duke3DPlutoRuntime scripts;
     const std::string scriptSource =
         "event map_start\n"
         "    set quest_stage 17\n"
@@ -3268,6 +7629,27 @@ static void TestSaveAndLoad()
     Require(scripts.LoadFromText(imports, player, interactions, scriptSource, &error),
             "save test script parses");
     scripts.TriggerMapStart();
+
+    Duke3DActorDefinition transporterStarDefinition;
+    transporterStarDefinition.tile = 1630;
+    transporterStarDefinition.scriptControlled = true;
+    Require(actors.RegisterDefinition(transporterStarDefinition),
+            "save test registers the CON transporter-star actor");
+    BuildSprite transientTransporterStar;
+    transientTransporterStar.position = { 128.0, 128.0, 0.0 };
+    transientTransporterStar.sector = 0;
+    transientTransporterStar.status = 5;
+    transientTransporterStar.texture = 1630;
+    transientTransporterStar.flags = 130u;
+    transientTransporterStar.extra = std::numeric_limits<std::int16_t>::min();
+    transientTransporterStar.xRepeat = 48;
+    transientTransporterStar.yRepeat = 64;
+    const std::int32_t transientTransporterStarIndex =
+        imports.sprites->Create(transientTransporterStar);
+    Require(transientTransporterStarIndex >= 0 &&
+                actors.TrackActorSprite(static_cast<std::size_t>(
+                    transientTransporterStarIndex), true),
+            "save test registers a transient CON transporter-star actor");
 
     BuildSprite transientProjectile;
     transientProjectile.position = { 128.0, 128.0, 0.0 };
@@ -3291,7 +7673,7 @@ static void TestSaveAndLoad()
     const std::filesystem::path savePath = "Duke3D_SaveLoad_Test.sav";
     Require(saveSystem.Save(imports, player.GetState(), actors, interactions,
                             pickups, scripts, worldSimulation, worldObjects, episode,
-                            savePath.string(), &error),
+                            weapons, savePath.string(), &error),
             "game state is saved");
 
     const double savedCameraX = world.camera.position.x;
@@ -3309,6 +7691,9 @@ static void TestSaveAndLoad()
     const std::uint8_t savedJetpackStartup = player.GetState().GetJetpackStartupTic();
     const std::uint32_t savedFallDamageSeed =
         player.GetState().GetFallDamageRandomSeed();
+    const std::int32_t savedHoloDukeAmount =
+        player.GetState().GetHoloDukeAmount();
+    const bool savedHoloDukeOn = player.GetState().IsHoloDukeOn();
 
     player.GetMutableState().Damage(50);
     player.GetMutableState().UpdateTimedEffects(20.0);
@@ -3318,22 +7703,31 @@ static void TestSaveAndLoad()
     world.walls[1].x += 256;
     imports.sprites->Get(static_cast<std::size_t>(enemyIndex))->position.x = 2400.0;
     actors.ApplyDamage(static_cast<std::size_t>(enemyIndex), 10);
-    Require(worldObjects.ApplyDamage(static_cast<std::size_t>(savedBarrelIndex), 10),
-            "save test changes explosive health before loading");
+    Require(worldObjects.ApplyDamage(static_cast<std::size_t>(savedBarrelIndex), 30),
+            "save test detonates the explosive barrel after saving");
+    Require((imports.sprites->Get(static_cast<std::size_t>(savedBarrelIndex))->flags & 0x8000u) != 0,
+            "save test hides the detonated barrel before loading");
+    Require(worldObjects.ApplyDamage(static_cast<std::size_t>(savedBreakableIndex), 40),
+            "save test breaks a configured prop after saving");
+    Require(imports.sprites->Get(static_cast<std::size_t>(savedBreakableIndex))->texture == 13,
+            "save test changes the breakable's visible tile before loading");
     pickups.RestoreCollectedCount(0);
     scripts.RestoreVariables({ { "quest_stage", 99 } });
 
+    Require(weapons.RestoreHeavyBombRespawnSaveState({
+                { static_cast<std::size_t>(savedRespawningPipeBombIndex), 100 } }),
+            "save test changes the live HEAVYHBOMB respawn countdown before loading");
     const bool loaded = saveSystem.Load(imports, player.GetMutableState(), actors, interactions,
                                         pickups, scripts, worldSimulation, worldObjects, episode,
-                                        savePath.string(), &error);
+                                        weapons, savePath.string(), &error);
     if (!loaded) std::cerr << "Save load error: " << error << '\n';
     Require(loaded, "game state is loaded");
     Require(player.GetState().GetHealth() == 80, "load restores player health");
     Require(player.GetState().GetArmor() == 15, "load restores player armor");
     Require(player.GetState().GetAmmo(Duke3DAmmo::Shells) == 9,
             "load restores ammunition");
-    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 2,
-            "load restores inventory item counts");
+    Require(player.GetState().GetInventoryCount(Duke3DInventoryItem::Medkit) == 120,
+            "load restores first-aid health points above the old item-count limit");
     Require(player.GetState().HasSteroidsActive() &&
                 player.GetState().GetSteroidsRemaining() == savedSteroidsTime,
             "load restores timed inventory effects");
@@ -3348,9 +7742,29 @@ static void TestSaveAndLoad()
                 player.GetState().GetJetpackStartupTic() == savedJetpackStartup &&
                 player.GetState().GetFallDamageRandomSeed() == savedFallDamageSeed,
             "load restores oxygen, drowning progress, jetpack startup and fall-damage random state");
-    Require(worldObjects.CaptureSaveState().explosives.size() == 1 &&
-                worldObjects.CaptureSaveState().explosives[0].health == 30,
-            "load restores explosive barrel health");
+    Require(player.GetState().GetHoloDukeAmount() == savedHoloDukeAmount,
+            "load restores the raw HoloDuke inventory timer");
+    Require(player.GetState().IsHoloDukeOn() == savedHoloDukeOn,
+            "load restores whether the HoloDuke hologram is active");
+    const Duke3DWorldObjectSystem::SaveState loadedObjectState =
+        worldObjects.CaptureSaveState();
+    const BuildSprite *loadedBreakable =
+        imports.sprites->Get(static_cast<std::size_t>(savedBreakableIndex));
+    const BuildSprite *loadedBarrel =
+        imports.sprites->Get(static_cast<std::size_t>(savedBarrelIndex));
+    Require(loadedObjectState.explosives.size() == 1 &&
+                loadedObjectState.explosives[0].health == 30 &&
+                !loadedObjectState.explosives[0].exploded,
+            "load restores the explosive barrel's intact health");
+    Require(loadedBarrel && loadedBarrel->texture == 11 &&
+                (loadedBarrel->flags & 0x8000u) == 0,
+            "load restores the barrel sprite after an explosion hid it");
+    Require(loadedObjectState.breakables.size() == 1 &&
+                loadedObjectState.breakables[0].health == 40 &&
+                !loadedObjectState.breakables[0].destroyed &&
+                loadedBreakable && loadedBreakable->texture == 12 &&
+                (loadedBreakable->flags & 0x8000u) == 0,
+            "load restores breakable health and its original visible tile");
     Require(player.GetState().HasKeycard(Duke3DKeycard::Red),
             "load restores collected keycards");
     Require(player.GetState().GetLives() == 2 && player.GetState().GetScore() == 400,
@@ -3360,14 +7774,27 @@ static void TestSaveAndLoad()
     Require(world.walls[1].x == savedWallX, "load restores moving wall positions");
     Require(worldSimulation.GetActiveWallMoverCount() == 1,
             "load restores moving wall motion progress");
-    Require(world.sprites.size() == 3,
-            "save data excludes transient projectiles but keeps map, barrel and player sprites");
+    Require(world.sprites.size() == 5,
+            "save data excludes transient projectiles but keeps map, barrel, breakable, player and pipe-bomb sprites");
     Require(imports.sprites->Get(static_cast<std::size_t>(enemyIndex))->position.x == savedEnemyX,
             "load restores map sprite positions");
     Require(actors.GetHealth(static_cast<std::size_t>(enemyIndex)) == savedActorHealth,
             "load restores actor health");
     Require(actors.GetEffect(static_cast<std::size_t>(enemyIndex)) == Duke3DActorEffect::Shrunk,
             "load restores actor status effects");
+    Require(!actors.IsActor(static_cast<std::size_t>(transientTransporterStarIndex)),
+            "load drops the transient transporter-star actor instead of keeping a stale sprite reference");
+    const auto restoredRespawnTimers = weapons.CaptureHeavyBombRespawnSaveState();
+    const BuildSprite *restoredRespawningPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(savedRespawningPipeBombIndex));
+    Require(restoredRespawnTimers.size() == 1 &&
+                restoredRespawnTimers[0].spriteIndex ==
+                    static_cast<std::size_t>(savedRespawningPipeBombIndex) &&
+                restoredRespawnTimers[0].ticsRemaining == 321 &&
+                restoredRespawningPipeBomb &&
+                restoredRespawningPipeBomb->texture == 362 &&
+                (restoredRespawningPipeBomb->flags & 0x8000u) != 0,
+            "load restores both the hidden map pipe bomb and its remaining respawn countdown");
     Require(pickups.GetCollectedCount() == 3, "load restores the pickup count");
     Require(scripts.GetVariables().at("quest_stage") == 17,
             "load restores script variables");
@@ -3378,7 +7805,8 @@ static void TestSaveAndLoad()
     const std::int32_t healthBeforeWrongMapLoad = player.GetState().GetHealth();
     world.mapName = "another-map.map";
     Require(!saveSystem.Load(imports, player.GetMutableState(), actors, interactions,
-                             pickups, scripts, worldSimulation, worldObjects, episode, savePath.string(), &error),
+                             pickups, scripts, worldSimulation, worldObjects, episode, weapons,
+                             savePath.string(), &error),
             "load rejects a save from another map");
     Require(player.GetState().GetHealth() == healthBeforeWrongMapLoad,
             "rejected map load does not change player state");
@@ -3387,7 +7815,8 @@ static void TestSaveAndLoad()
     const std::int16_t originalWallTexture = world.walls[0].texture;
     world.walls[0].texture = static_cast<std::int16_t>(originalWallTexture + 1);
     Require(!saveSystem.Load(imports, player.GetMutableState(), actors, interactions,
-                             pickups, scripts, worldSimulation, worldObjects, episode, savePath.string(), &error),
+                             pickups, scripts, worldSimulation, worldObjects, episode, weapons,
+                             savePath.string(), &error),
             "load rejects a save when the map layout changed");
     world.walls[0].texture = originalWallTexture;
 
@@ -3399,7 +7828,8 @@ static void TestSaveAndLoad()
             "damaged save test data can be written");
     const std::int32_t healthBeforeDamagedLoad = player.GetState().GetHealth();
     Require(!saveSystem.Load(imports, player.GetMutableState(), actors, interactions,
-                             pickups, scripts, worldSimulation, worldObjects, episode, savePath.string(), &error),
+                             pickups, scripts, worldSimulation, worldObjects, episode, weapons,
+                             savePath.string(), &error),
             "load rejects a save with a broken check value");
     Require(player.GetState().GetHealth() == healthBeforeDamagedLoad,
             "rejected damaged load does not change player state");
@@ -3407,6 +7837,7 @@ static void TestSaveAndLoad()
     std::error_code removeError;
     std::filesystem::remove(savePath, removeError);
     scripts.Shutdown();
+    weapons.Shutdown();
     worldObjects.Shutdown();
     worldSimulation.Shutdown();
     interactions.Shutdown();
@@ -3626,8 +8057,10 @@ static void TestDuke3DSoundBankPlayback()
         userSounds << "definesound TEST_SOUND_" << index
                    << " TEST.WAV 0 0 10 0 0\n";
     }
-    definitions << "define TEST_HIGH_PRIORITY 116\n";
-    userSounds << "definesound TEST_HIGH_PRIORITY TEST.WAV 0 0 255 0 0\n";
+    definitions << "define TEST_HIGH_PRIORITY 116\n"
+                << "define DUKE_TAG_TEST 117\n";
+    userSounds << "definesound TEST_HIGH_PRIORITY TEST.WAV 0 0 255 0 0\n"
+               << "definesound DUKE_TAG_TEST TEST.WAV 0 0 10 128 0\n";
 
     const auto bytes = [](const std::string &value)
     {
@@ -3678,12 +8111,43 @@ static void TestDuke3DSoundBankPlayback()
     Require(sounds.UpdateVoicePosition(positional,
         { 1536.0, 512.0, -1536.0 }, 0),
         "active positional aliases update their pan and distance");
-
-    sounds.StopVoice(positional);
-    Require(!imports.audio->IsActive(positional) &&
-            imports.audio->IsActive(directVoice),
-            "stopping managed positional voices leaves direct sound() voices active");
+    Require(sounds.HasActiveNumberedSound(2) &&
+                sounds.HasActiveSpriteNumberedSound(2),
+            "the sound bank distinguishes an active sprite voice from a direct voice");
+    Require(sounds.StopLatestSpriteNumbered(2) &&
+                !imports.audio->IsActive(positional) &&
+                imports.audio->IsActive(directVoice),
+            "CON stopsound stops the latest sprite voice without stopping direct sound() playback");
+    Require(!sounds.HasActiveSpriteNumberedSound(2) &&
+                sounds.HasActiveNumberedSound(2),
+            "direct mixer voices do not count toward Atomic's Sound[num].num");
     sounds.StopVoice(directVoice);
+
+    const BuildVoiceHandle directDukeTagVoice = sounds.PlayNumbered(117);
+    std::array<BuildVoiceHandle, 5> spriteDukeTagVoices{};
+    for (std::size_t index = 0; index < spriteDukeTagVoices.size(); ++index)
+    {
+        spriteDukeTagVoices[index] = sounds.PlayNumberedAt(117,
+            { 1024.0 + static_cast<double>(index * 64), 512.0, -1536.0 },
+            0, {}, false, static_cast<std::int32_t>(44 + index));
+    }
+    const bool allDukeTagVoicesActive = std::all_of(
+        spriteDukeTagVoices.begin(), spriteDukeTagVoices.end(),
+        [&imports](BuildVoiceHandle handle)
+        {
+            return handle > 0 && imports.audio->IsActive(handle);
+        });
+    Require(directDukeTagVoice > 0 && allDukeTagVoicesActive &&
+                !sounds.HasActiveSpriteNumberedSound(117) &&
+                !sounds.HasActiveVoiceForOwner(44) &&
+                sounds.HasActiveNumberedSound(117),
+            "DukeTag xyzsound calls use direct playback without creating SoundOwner entries");
+    Require(!sounds.StopLatestSpriteNumbered(117) &&
+                imports.audio->IsActive(directDukeTagVoice) && allDukeTagVoicesActive,
+            "CON stopsound cannot stop DukeTag voices that Atomic never records as sprite-owned");
+    sounds.StopVoice(directDukeTagVoice);
+    for (BuildVoiceHandle handle : spriteDukeTagVoices)
+        sounds.StopVoice(handle);
 
     const BuildVoiceHandle oldestVoice = sounds.PlayAt(
         "pistol_fire", { 1024.0, 512.0, -1536.0 }, 0, {}, 70);
@@ -3837,7 +8301,10 @@ int RunDuke3DGameplayTests()
     TestDuke3DSoundBankPlayback();
     TestMapEventVehicle();
     TestSpawnRules();
+    TestDuke3DQuoteHud();
     TestPlayerState();
+    TestPlayerActionTimers();
+    TestHoloDukeDecoy();
     TestPlayerMovement();
     TestPlayerSpecialTraversalPhysics();
     TestPlayerFallReactions();
@@ -3845,12 +8312,15 @@ int RunDuke3DGameplayTests()
     TestTraversalRules();
     TestActorsWeaponsAndPickups();
     TestActorStateMachine();
+    TestBossDifficultyThreshold();
     TestBuiltInActorTileMappings();
+    TestRewardScatterCollision();
     TestWeaponAndInventoryFramework();
     TestTaggedWorldInteraction();
-    TestScriptRuntime();
+    TestPlutoRuntime();
     TestWorldSimulation();
     TestWorldObjectsAndKeycards();
+    TestExplosiveBlastThroughPortals();
     TestEpisodeProgression();
     TestPlayerSettingsControls();
     TestParentalLockWallFiltering();
