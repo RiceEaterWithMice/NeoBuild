@@ -1741,25 +1741,19 @@ static void TestActorsWeaponsAndPickups()
                     rocketsBeforeDroppedPickup + 5,
             "the landed tossed RPG uses the regular pickup path and grants Atomic rocket ammo");
 
-    const std::int32_t deadPlayerPickup = createDefaultPickup(1, 0, 64.0);
-    Require(deadPlayerPickup >= 0, "dead-player pickup fixture is created");
-    player.Damage(100, Duke3DDamageType::Generic);
-    Require(advancePickupTics() == 0 &&
-                imports.sprites->Get(static_cast<std::size_t>(deadPlayerPickup))->texture == 1,
-            "Atomic pickup actors ignore Duke after the player dies");
-
     weapons.SetHeavyBombPickupTile(362);
-    const BuildSprite *bombPickupPlayer = imports.sprites->Get(
+    const BuildSprite *bombPickupPlayerReference = imports.sprites->Get(
         static_cast<std::size_t>(player.GetPlayerSpriteIndex()));
-    Require(bombPickupPlayer && bombPickupPlayer->sector >= 0,
+    Require(bombPickupPlayerReference && bombPickupPlayerReference->sector >= 0,
             "dedicated pipe-bomb pickup has a valid local player");
+    const BuildSprite bombPickupPlayer = *bombPickupPlayerReference;
     const std::int32_t pipeBombAmmoBeforeDrop =
         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
     BuildSprite droppedPipeBomb;
-    droppedPipeBomb.position = { bombPickupPlayer->position.x + 128.0,
-                                 bombPickupPlayer->position.y,
-                                 bombPickupPlayer->position.z };
-    droppedPipeBomb.sector = bombPickupPlayer->sector;
+    droppedPipeBomb.position = { bombPickupPlayer.position.x + 128.0,
+                                 bombPickupPlayer.position.y,
+                                 bombPickupPlayer.position.z };
+    droppedPipeBomb.sector = bombPickupPlayer.sector;
     droppedPipeBomb.status = 1;
     droppedPipeBomb.texture = 362;
     droppedPipeBomb.xRepeat = 32;
@@ -1787,10 +1781,10 @@ static void TestActorsWeaponsAndPickups()
             "a settled tossed HEAVYHBOMB grants one pipe bomb and is hidden");
 
     BuildSprite distantPipeBomb;
-    distantPipeBomb.position = { bombPickupPlayer->position.x + 900.0,
-                                  bombPickupPlayer->position.y,
-                                  bombPickupPlayer->position.z };
-    distantPipeBomb.sector = bombPickupPlayer->sector;
+    distantPipeBomb.position = { bombPickupPlayer.position.x + 900.0,
+                                  bombPickupPlayer.position.y,
+                                  bombPickupPlayer.position.z };
+    distantPipeBomb.sector = bombPickupPlayer.sector;
     distantPipeBomb.status = 1;
     distantPipeBomb.texture = 362;
     distantPipeBomb.xRepeat = 32;
@@ -1802,6 +1796,29 @@ static void TestActorsWeaponsAndPickups()
         weapons.FixedUpdate(1.0 / 26.0);
     Require(imports.sprites->Get(static_cast<std::size_t>(distantPipeBombIndex))->texture == 362,
             "the dedicated HEAVYHBOMB pickup keeps the original shorter 788-unit range");
+
+    BuildSprite unownedPipeBomb;
+    unownedPipeBomb.position = { bombPickupPlayer.position.x + 96.0,
+                                 bombPickupPlayer.position.y,
+                                 bombPickupPlayer.position.z };
+    unownedPipeBomb.sector = bombPickupPlayer.sector;
+    unownedPipeBomb.status = 1;
+    unownedPipeBomb.texture = 362;
+    unownedPipeBomb.xRepeat = 32;
+    unownedPipeBomb.yRepeat = 32;
+    const std::int32_t unownedPipeBombIndex = imports.sprites->Create(unownedPipeBomb);
+    Require(unownedPipeBombIndex >= 0, "unowned HEAVYHBOMB sprite is created");
+    for (int tic = 0; tic < 9; ++tic)
+        weapons.FixedUpdate(1.0 / 26.0);
+    Require(imports.sprites->Get(static_cast<std::size_t>(unownedPipeBombIndex))->texture == 362,
+            "the local-player toss pickup path ignores map bombs without the player's owner");
+
+    const std::int32_t deadPlayerPickup = createDefaultPickup(1, 0, 64.0);
+    Require(deadPlayerPickup >= 0, "dead-player pickup fixture is created");
+    player.Damage(100, Duke3DDamageType::Generic);
+    Require(advancePickupTics() == 0 &&
+                imports.sprites->Get(static_cast<std::size_t>(deadPlayerPickup))->texture == 1,
+            "Atomic pickup actors ignore Duke after the player dies");
 
     weapons.Shutdown();
     pickups.Shutdown();
