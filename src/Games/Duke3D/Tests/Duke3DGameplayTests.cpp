@@ -1742,7 +1742,7 @@ static void TestActorsWeaponsAndPickups()
             "the landed tossed RPG uses the regular pickup path and grants Atomic rocket ammo");
 
     weapons.SetHeavyBombPickupTile(362);
-    Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405, -1),
+    Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405, -1, -1, -1, -1),
             "Atomic APLAYER and item-respawn settings are configured for pipe bombs");
     const auto advancePipeBombTic = [&weapons, &actors, &player]()
     {
@@ -2080,7 +2080,7 @@ static void TestActorsWeaponsAndPickups()
     transporterStarDefinition.scriptControlled = true;
     Require(actors.RegisterDefinition(transporterStarDefinition),
             "the CON transporter-star actor definition is registered for respawn tests");
-    Require(weapons.SetHeavyBombRespawnOptions(true, 768, 1405, 1630),
+    Require(weapons.SetHeavyBombRespawnOptions(true, 768, 1405, 3190, 3200, 3210, 1630),
             "Atomic item respawn is enabled for map-owned pipe bombs");
     BuildSprite respawningMapPipeBomb;
     respawningMapPipeBomb.position = { bombPickupPlayer.position.x + 96.0,
@@ -2165,7 +2165,7 @@ static void TestActorsWeaponsAndPickups()
     Require(removedThrownWhileRespawning && removedThrownWhileRespawning->texture == -1,
             "player-thrown HEAVYHBOMB pickups are removed rather than respawned");
 
-    Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405, -1),
+    Require(weapons.SetHeavyBombRespawnOptions(false, 768, 1405, -1, -1, -1, -1),
             "item respawn is disabled again after the map-bomb lifecycle test");
 
     player.SetPaletteFlash(0, 0, 0, 0);
@@ -3945,6 +3945,9 @@ static void TestPlutoRuntime()
     Require(heavyBombWeapons.SetHeavyBombRespawnOptions(false,
                 runtime.GetDefineValue("RESPAWNITEMTIME"),
                 runtime.GetDefineValue("APLAYER"),
+                runtime.GetDefineValue("RESPAWNMARKERRED"),
+                runtime.GetDefineValue("RESPAWNMARKERYELLOW"),
+                runtime.GetDefineValue("RESPAWNMARKERGREEN"),
                 runtime.GetDefineValue("TRANSPORTERSTAR")),
             "runtime HEAVYHBOMB ownership uses the original APLAYER tile");
     const auto advanceRuntimePipeBombTic = [&heavyBombWeapons, &actors, &player]()
@@ -7047,7 +7050,7 @@ static void TestSaveAndLoad()
     Require(weapons.Initialize(imports, player, actors, &worldObjects),
             "weapon system initializes for save test");
     weapons.SetHeavyBombPickupTile(362);
-    Require(weapons.SetHeavyBombRespawnOptions(true, 768, 1405, 1630),
+    Require(weapons.SetHeavyBombRespawnOptions(true, 768, 1405, 3190, 3200, 3210, 1630),
             "save test enables map-owned pipe-bomb respawn");
 
     BuildSprite savedRespawningPipeBomb;
