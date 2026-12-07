@@ -1959,6 +1959,31 @@ static void TestActorsWeaponsAndPickups()
                 secondFullAmmoPipeBombSprite && secondFullAmmoPipeBombSprite->texture == -1,
             "the remaining tossed HEAVYHBOMB is collected after another ammo slot opens");
 
+    Duke3DPickupSystem conOwnedPickups;
+    Require(conOwnedPickups.Initialize(imports),
+            "CON-owned pickup system initializes");
+    conOwnedPickups.SetConWeaponPickupHandling(true);
+    BuildSprite conWeaponPickup;
+    conWeaponPickup.position = { bombPickupPlayer.position.x + 64.0,
+                                 bombPickupPlayer.position.y,
+                                 bombPickupPlayer.position.z };
+    conWeaponPickup.sector = bombPickupPlayer.sector;
+    conWeaponPickup.status = 1;
+    conWeaponPickup.texture = 21;
+    conWeaponPickup.xRepeat = 32;
+    conWeaponPickup.yRepeat = 32;
+    const std::int32_t conWeaponPickupIndex = imports.sprites->Create(conWeaponPickup);
+    Require(conWeaponPickupIndex >= 0, "CON-owned weapon pickup fixture is created");
+    std::size_t conOwnedCollections = 0;
+    for (int tic = 0; tic < 8; ++tic)
+        conOwnedCollections += conOwnedPickups.FixedUpdate(player, 1.0 / 26.0);
+    const BuildSprite *conWeaponPickupSprite = imports.sprites->Get(
+        static_cast<std::size_t>(conWeaponPickupIndex));
+    Require(conOwnedCollections == 0 && conWeaponPickupSprite &&
+                conWeaponPickupSprite->texture == 21,
+            "CON-owned weapon sprites are not consumed by the generic pickup system");
+    conOwnedPickups.Shutdown();
+
     const std::int32_t deadPlayerPickup = createDefaultPickup(1, 0, 64.0);
     Require(deadPlayerPickup >= 0, "dead-player pickup fixture is created");
     player.Damage(100, Duke3DDamageType::Generic);
