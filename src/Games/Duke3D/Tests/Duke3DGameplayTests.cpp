@@ -5306,11 +5306,22 @@ static void TestSaveAndLoad()
     savedBarrel.yRepeat = 16;
     const std::int32_t savedBarrelIndex = imports.sprites->Create(savedBarrel);
     Require(savedBarrelIndex >= 0, "save test explosive sprite is created");
+    BuildSprite savedBreakable;
+    savedBreakable.position = { 3400.0, 3000.0, 8192.0 };
+    savedBreakable.sector = 0;
+    savedBreakable.status = 1;
+    savedBreakable.texture = 12;
+    savedBreakable.xRepeat = 16;
+    savedBreakable.yRepeat = 16;
+    const std::int32_t savedBreakableIndex = imports.sprites->Create(savedBreakable);
+    Require(savedBreakableIndex >= 0, "save test breakable sprite is created");
     Duke3DWorldObjectSystem worldObjects;
     Require(worldObjects.Initialize(imports, player, worldSimulation, actors),
             "world object system initializes for save test");
     Require(worldObjects.RegisterExplosiveTile(11, 30, 75, 256.0),
             "save test explosive barrel rule is registered");
+    Require(worldObjects.RegisterBreakableTile(12, 40, 13),
+            "save test breakable rule is registered");
     Require(worldSimulation.RegisterWallMover(5, 2, 1, 1024.0, 0.0, 512.0),
             "save test moving wall rule is accepted");
     Require(worldSimulation.ActivateByTag(5, 2), "save test starts a moving wall");
@@ -5380,6 +5391,10 @@ static void TestSaveAndLoad()
     actors.ApplyDamage(static_cast<std::size_t>(enemyIndex), 10);
     Require(worldObjects.ApplyDamage(static_cast<std::size_t>(savedBarrelIndex), 10),
             "save test changes explosive health before loading");
+    Require(worldObjects.ApplyDamage(static_cast<std::size_t>(savedBreakableIndex), 40),
+            "save test breaks a configured prop after saving");
+    Require(imports.sprites->Get(static_cast<std::size_t>(savedBreakableIndex))->texture == 13,
+            "save test changes the breakable's visible tile before loading");
     pickups.RestoreCollectedCount(0);
     scripts.RestoreVariables({ { "quest_stage", 99 } });
 
@@ -5412,9 +5427,19 @@ static void TestSaveAndLoad()
             "load restores the raw HoloDuke inventory timer");
     Require(player.GetState().IsHoloDukeOn() == savedHoloDukeOn,
             "load restores whether the HoloDuke hologram is active");
-    Require(worldObjects.CaptureSaveState().explosives.size() == 1 &&
-                worldObjects.CaptureSaveState().explosives[0].health == 30,
+    const Duke3DWorldObjectSystem::SaveState loadedObjectState =
+        worldObjects.CaptureSaveState();
+    const BuildSprite *loadedBreakable =
+        imports.sprites->Get(static_cast<std::size_t>(savedBreakableIndex));
+    Require(loadedObjectState.explosives.size() == 1 &&
+                loadedObjectState.explosives[0].health == 30,
             "load restores explosive barrel health");
+    Require(loadedObjectState.breakables.size() == 1 &&
+                loadedObjectState.breakables[0].health == 40 &&
+                !loadedObjectState.breakables[0].destroyed &&
+                loadedBreakable && loadedBreakable->texture == 12 &&
+                (loadedBreakable->flags & 0x8000u) == 0,
+            "load restores breakable health and its original visible tile");
     Require(player.GetState().HasKeycard(Duke3DKeycard::Red),
             "load restores collected keycards");
     Require(player.GetState().GetLives() == 2 && player.GetState().GetScore() == 400,
@@ -5424,8 +5449,8 @@ static void TestSaveAndLoad()
     Require(world.walls[1].x == savedWallX, "load restores moving wall positions");
     Require(worldSimulation.GetActiveWallMoverCount() == 1,
             "load restores moving wall motion progress");
-    Require(world.sprites.size() == 3,
-            "save data excludes transient projectiles but keeps map, barrel and player sprites");
+    Require(world.sprites.size() == 4,
+            "save data excludes transient projectiles but keeps map, barrel, breakable and player sprites");
     Require(imports.sprites->Get(static_cast<std::size_t>(enemyIndex))->position.x == savedEnemyX,
             "load restores map sprite positions");
     Require(actors.GetHealth(static_cast<std::size_t>(enemyIndex)) == savedActorHealth,
