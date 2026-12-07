@@ -50,6 +50,9 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     sounds_ = sounds;
     projectiles_.clear();
     impacts_.clear();
+    heavyBombPickupAges_.clear();
+    heavyBombPickupTicAccumulator_ = 0.0;
+    heavyBombPickupTile_ = -1;
     visuals_.assign(WeaponCount, WeaponVisual{});
     visualOverrides_.fill(false);
 
@@ -163,6 +166,9 @@ void Duke3DWeaponSystem::Shutdown() noexcept
     worldObjects_ = nullptr;
     sounds_ = nullptr;
     visuals_.clear();
+    heavyBombPickupAges_.clear();
+    heavyBombPickupTicAccumulator_ = 0.0;
+    heavyBombPickupTile_ = -1;
     fireCooldown_ = 0.0;
     fireAnimationRemaining_ = 0.0;
     switchRemaining_ = 0.0;
@@ -221,6 +227,7 @@ void Duke3DWeaponSystem::FixedUpdate(double deltaSeconds)
     fireAnimationRemaining_ = std::max(0.0, fireAnimationRemaining_ - step);
     switchRemaining_ = std::max(0.0, switchRemaining_ - step);
     UpdateProjectiles(step);
+    UpdateHeavyBombPickups(step);
 
     if (state_ == Duke3DWeaponState::Switching)
     {
@@ -255,6 +262,8 @@ void Duke3DWeaponSystem::ResetTransientState() noexcept
         HideProjectileSprite(impact.spriteIndex);
     projectiles_.clear();
     impacts_.clear();
+    heavyBombPickupAges_.clear();
+    heavyBombPickupTicAccumulator_ = 0.0;
     fireCooldown_ = 0.0;
     fireAnimationRemaining_ = 0.0;
     switchRemaining_ = 0.0;
@@ -263,6 +272,15 @@ void Duke3DWeaponSystem::ResetTransientState() noexcept
     fireHeld_ = false;
     fireRequested_ = false;
     holstered_ = false;
+}
+
+void Duke3DWeaponSystem::SetHeavyBombPickupTile(std::int32_t tile) noexcept
+{
+    const std::int32_t configuredTile = tile >= 0 && tile <= INT16_MAX ? tile : -1;
+    if (heavyBombPickupTile_ == configuredTile) return;
+    heavyBombPickupTile_ = configuredTile;
+    heavyBombPickupAges_.clear();
+    heavyBombPickupTicAccumulator_ = 0.0;
 }
 
 void Duke3DWeaponSystem::ClearFireInput() noexcept
@@ -889,6 +907,99 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
     }
     impacts_.erase(std::remove_if(impacts_.begin(), impacts_.end(),
         [](const Projectile &impact) { return impact.spriteIndex < 0; }), impacts_.end());
+}
+
+void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
+{
+    if (!imports_ || !imports_->world || !imports_->sprites || !imports_->geometry ||
+        !player_ || heavyBombPickupTile_ < 0 || !std::isfinite(deltaSeconds) ||
+        deltaSeconds <= 0.0)
+        return;
+
+    constexpr double ActorTicSeconds = 1.0 / 26.0;
+    constexpr std::uint8_t PickupDelayTics = 8;
+    constexpr double PickupRange = 788.0;
+    constexpr std::uint16_t HiddenSpriteFlag = 0x8000u;
+    heavyBombPickupTicAccumulator_ += std::min(deltaSeconds, 0.25);
+
+    const std::int32_t playerSpriteIndex = player_->GetPlayerSpriteIndex();
+    if (playerSpriteIndex < 0) return;
+
+    while (heavyBombPickupTicAccumulator_ + 1.0e-9 >= ActorTicSeconds)
+    {
+        for (std::size_t index = 0; index < imports_->world->sprites.size(); ++index)
+        {
+            const BuildSprite *sprite = imports_->sprites->Get(index);
+            if (!sprite || sprite->status != 1 || sprite->texture != heavyBombPickupTile_ ||
+                sprite->owner != playerSpriteIndex || sprite->xRepeat == 0 ||
+                sprite->yRepeat == 0 || (sprite->flags & HiddenSpriteFlag) != 0)
+            {
+                heavyBombPickupAges_.erase(index);
+                continue;
+            }
+
+            std::uint8_t &age = heavyBombPickupAges_[index];
+            if (age < PickupDelayTics) ++age;
+        }
+        heavyBombPickupTicAccumulator_ -= ActorTicSeconds;
+    }
+
+    if (player_->GetState().GetHealth() <= 0 || player_->GetPlayerSpriteXRepeat() < 32)
+        return;
+
+    const BuildCamera &camera = imports_->world->camera;
+    if (camera.sector < 0 ||
+        static_cast<std::size_t>(camera.sector) >= imports_->world->sectors.size())
+        return;
+
+    Duke3DPlayerState &state = player_->GetMutableState();
+    const std::int32_t maximumAmmo = state.GetMaximumAmmo(Duke3DAmmo::PipeBombs);
+    if (state.GetAmmo(Duke3DAmmo::PipeBombs) >= maximumAmmo) return;
+
+    for (auto age = heavyBombPickupAges_.begin(); age != heavyBombPickupAges_.end();)
+    {
+        BuildSprite *sprite = imports_->sprites->Get(age->first);
+        if (!sprite || sprite->status != 1 || sprite->texture != heavyBombPickupTile_ ||
+            sprite->owner != playerSpriteIndex || sprite->xRepeat == 0 ||
+            sprite->yRepeat == 0 || (sprite->flags & HiddenSpriteFlag) != 0)
+        {
+            age = heavyBombPickupAges_.erase(age);
+            continue;
+        }
+        if (age->second < PickupDelayTics || sprite->xVelocity != 0)
+        {
+            ++age;
+            continue;
+        }
+
+        const double dx = std::abs(sprite->position.x - camera.position.x);
+        const double dy = std::abs(sprite->position.y - camera.position.y);
+        const double major = std::max(dx, dy);
+        const double minor = std::min(dx, dy);
+        const double distance = major * (125.0 / 128.0) + minor * (53.0 / 128.0);
+        if (distance >= PickupRange ||
+            !imports_->geometry->CanSee(
+                { sprite->position.x, sprite->position.y, sprite->position.z - 8.0 * 256.0 },
+                sprite->sector, camera.position, camera.sector))
+        {
+            ++age;
+            continue;
+        }
+
+        const std::int32_t ammoBefore = state.GetAmmo(Duke3DAmmo::PipeBombs);
+        state.AddAmmo(Duke3DAmmo::PipeBombs, 1);
+        if (state.GetAmmo(Duke3DAmmo::PipeBombs) == ammoBefore)
+        {
+            ++age;
+            continue;
+        }
+
+        state.UnlockWeapon(Duke3DWeapon::PipeBomb);
+        SelectWeaponFromScript(Duke3DWeapon::PipeBomb);
+        sprite->texture = -1;
+        sprite->flags = static_cast<std::uint16_t>(sprite->flags | HiddenSpriteFlag);
+        age = heavyBombPickupAges_.erase(age);
+    }
 }
 
 void Duke3DWeaponSystem::Explode(const Projectile &projectile)

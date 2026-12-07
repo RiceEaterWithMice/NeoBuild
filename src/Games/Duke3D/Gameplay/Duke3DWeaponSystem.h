@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 class Duke3DActorSystem;
@@ -36,6 +37,7 @@ public:
     void HandleInput(const BuildInputEvent &event) noexcept;
     void FixedUpdate(double deltaSeconds);
     void ResetTransientState() noexcept;
+    void SetHeavyBombPickupTile(std::int32_t tile) noexcept;
     void ClearFireInput() noexcept;
     void SelectDmoWeapon(Duke3DWeapon weapon) noexcept;
     void SelectWeaponFromScript(Duke3DWeapon weapon) noexcept;
@@ -116,6 +118,7 @@ private:
                           std::int32_t projectileTile = -1,
                           std::int32_t impactTile = -1);
     void UpdateProjectiles(double deltaSeconds);
+    void UpdateHeavyBombPickups(double deltaSeconds);
     void Explode(const Projectile &projectile);
     std::int32_t AcquireProjectileSprite(std::int32_t tile,
                                          const BuildVector3 &position,
@@ -133,6 +136,9 @@ private:
     Duke3DWorldObjectSystem *worldObjects_ = nullptr;
     std::vector<Projectile> projectiles_;
     std::vector<Projectile> impacts_;
+    std::unordered_map<std::size_t, std::uint8_t> heavyBombPickupAges_;
+    double heavyBombPickupTicAccumulator_ = 0.0;
+    std::int32_t heavyBombPickupTile_ = -1;
     std::vector<WeaponVisual> visuals_;
     std::array<bool, static_cast<std::size_t>(Duke3DWeapon::Count)> visualOverrides_{};
     double fireCooldown_ = 0.0;

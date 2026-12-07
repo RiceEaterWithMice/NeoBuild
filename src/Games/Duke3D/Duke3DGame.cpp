@@ -940,6 +940,7 @@ bool Duke3DGame::StartGameplaySystems()
         ShutdownGameplaySystems();
         return false;
     }
+    weapons_.SetHeavyBombPickupTile(pluto_.GetDefineValue("HEAVYHBOMB"));
     struct ConWeaponPickup
     {
         const char *defineName;
