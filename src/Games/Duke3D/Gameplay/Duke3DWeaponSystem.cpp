@@ -1030,7 +1030,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
         for (std::size_t spriteIndex = 0;
              spriteIndex < imports_->world->sprites.size(); ++spriteIndex)
         {
-            const BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+            BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
             if (!sprite || sprite->status != 2 ||
                 sprite->texture != heavyBombPickupTile_ ||
                 sprite->xRepeat == 0 || sprite->yRepeat == 0 ||
@@ -1039,6 +1039,11 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
                 heavyBombPickupAges_.erase(spriteIndex);
                 continue;
             }
+
+            // Map actors have no owner in a map file. Atomic gives them
+            // themselves as the owner when it runs the native spawn setup.
+            if (sprite->owner < 0)
+                sprite->owner = static_cast<std::int16_t>(spriteIndex);
 
             std::uint8_t &age = heavyBombPickupAges_[spriteIndex];
             if (age < PickupDelayTics) ++age;
