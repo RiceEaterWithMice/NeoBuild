@@ -11,6 +11,12 @@
 #include <unordered_map>
 #include <vector>
 
+struct Duke3DHeavyBombRespawnSaveState
+{
+    std::size_t spriteIndex = 0;
+    std::int32_t ticsRemaining = 0;
+};
+
 class Duke3DActorSystem;
 class Duke3DPlayerController;
 class Duke3DWorldObjectSystem;
@@ -42,6 +48,13 @@ public:
     bool SetHeavyBombRespawnOptions(bool enabled, std::int32_t respawnTics,
                                     std::int32_t playerSpriteTile,
                                     std::int32_t transporterStarTile) noexcept;
+    std::vector<Duke3DHeavyBombRespawnSaveState>
+        CaptureHeavyBombRespawnSaveState() const;
+    bool ValidateHeavyBombRespawnSaveState(
+        const std::vector<Duke3DHeavyBombRespawnSaveState> &state,
+        const std::vector<BuildSprite> &sprites) const noexcept;
+    bool RestoreHeavyBombRespawnSaveState(
+        const std::vector<Duke3DHeavyBombRespawnSaveState> &state);
     void ClearFireInput() noexcept;
     void SelectDmoWeapon(Duke3DWeapon weapon) noexcept;
     void SelectWeaponFromScript(Duke3DWeapon weapon) noexcept;
