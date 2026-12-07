@@ -2875,7 +2875,7 @@ static void TestWeaponAndInventoryFramework()
     Duke3DWeaponSystem weapons;
     Require(weapons.Initialize(imports, player, actors), "weapon system initializes for framework test");
     weapons.SetHeavyBombPickupTile(362);
-    Require(weapons.SetHeavyBombDetonationOptions(128, 140, 360, 2219, 2570),
+    Require(weapons.SetHeavyBombDetonationOptions(128, 140, 360, 2219, 2570, 2390),
             "native pipe bombs use the Atomic blast, strength and Hand Remote definitions");
     Duke3DActorDefinition explosionDefinition;
     explosionDefinition.tile = 360;
@@ -3040,9 +3040,29 @@ static void TestWeaponAndInventoryFramework()
             return sprite.texture == 360 && sprite.owner == thrownPipeBombIndex &&
                 sprite.status == 5;
         });
+    const std::vector<BuildSprite> pipeBombScrap = [&world, thrownPipeBombIndex]()
+    {
+        std::vector<BuildSprite> result;
+        for (const BuildSprite &sprite : world.sprites)
+        {
+            if (sprite.owner == thrownPipeBombIndex && sprite.status == 5 &&
+                sprite.extra == std::numeric_limits<std::int16_t>::min() &&
+                sprite.texture >= 2390 && sprite.texture <= 2405)
+                result.push_back(sprite);
+        }
+        return result;
+    }();
     Require(detonatingPipeBomb && detonatingPipeBomb->yRepeat == 0 &&
-                spawnedPipeBombExplosion,
-            "native pipe-bomb detonation applies the blast and starts the CON explosion actor");
+                spawnedPipeBombExplosion && pipeBombScrap.size() == 8 &&
+                std::all_of(pipeBombScrap.begin(), pipeBombScrap.end(),
+                    [](const BuildSprite &scrap)
+                    {
+                        return scrap.xRepeat == 48 && scrap.yRepeat == 48 &&
+                            scrap.shade == -8 && scrap.clipDistance == 32 &&
+                            scrap.xVelocity >= 64 && scrap.xVelocity <= 127 &&
+                            scrap.zVelocity >= -2559 && scrap.zVelocity <= -512;
+                    }),
+            "native pipe-bomb detonation creates eight Atomic RANDOMSCRAP fragments");
 
     Duke3DActorDefinition transporterStarDefinition;
     transporterStarDefinition.tile = 1630;
