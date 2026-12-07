@@ -1754,21 +1754,24 @@ static void TestActorsWeaponsAndPickups()
                                  bombPickupPlayer.position.y,
                                  bombPickupPlayer.position.z };
     droppedPipeBomb.sector = bombPickupPlayer.sector;
-    droppedPipeBomb.status = 1;
+    droppedPipeBomb.status = 2;
     droppedPipeBomb.texture = 362;
-    droppedPipeBomb.xRepeat = 32;
-    droppedPipeBomb.yRepeat = 32;
+    droppedPipeBomb.shade = -17;
+    droppedPipeBomb.xRepeat = 9;
+    droppedPipeBomb.yRepeat = 9;
+    droppedPipeBomb.yVelocity = 4;
+    droppedPipeBomb.flags = 257u;
     droppedPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
     const std::int32_t droppedPipeBombIndex = imports.sprites->Create(droppedPipeBomb);
     Require(droppedPipeBombIndex >= 0,
             "tossweapon-style HEAVYHBOMB sprite is created for its dedicated pickup path");
-    for (int tic = 0; tic < 7; ++tic)
+    for (int tic = 0; tic < 8; ++tic)
         weapons.FixedUpdate(1.0 / 26.0);
     const BuildSprite *youngPipeBomb = imports.sprites->Get(
         static_cast<std::size_t>(droppedPipeBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == pipeBombAmmoBeforeDrop &&
                 youngPipeBomb && youngPipeBomb->texture == 362,
-            "a thrown HEAVYHBOMB is not collectible during its first seven actor tics");
+            "a thrown HEAVYHBOMB is not collectible during its first eight actor updates");
     weapons.FixedUpdate(1.0 / 26.0);
     const BuildSprite *collectedPipeBomb = imports.sprites->Get(
         static_cast<std::size_t>(droppedPipeBombIndex));
@@ -1776,7 +1779,7 @@ static void TestActorsWeaponsAndPickups()
                 player.GetState().GetCurrentWeapon() == Duke3DWeapon::PipeBomb &&
                 collectedPipeBomb && collectedPipeBomb->texture == -1 &&
                 (collectedPipeBomb->flags & 0x8000u) != 0,
-            "a settled tossed HEAVYHBOMB becomes collectible on the eighth actor tic");
+            "a tossed HEAVYHBOMB becomes collectible on the ninth actor update");
 
     const std::int32_t pipeBombAmmoBeforeStop =
         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
@@ -1785,10 +1788,13 @@ static void TestActorsWeaponsAndPickups()
                                 bombPickupPlayer.position.y,
                                 bombPickupPlayer.position.z };
     movingPipeBomb.sector = bombPickupPlayer.sector;
-    movingPipeBomb.status = 1;
+    movingPipeBomb.status = 2;
     movingPipeBomb.texture = 362;
-    movingPipeBomb.xRepeat = 32;
-    movingPipeBomb.yRepeat = 32;
+    movingPipeBomb.shade = -17;
+    movingPipeBomb.xRepeat = 9;
+    movingPipeBomb.yRepeat = 9;
+    movingPipeBomb.yVelocity = 4;
+    movingPipeBomb.flags = 257u;
     movingPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
     movingPipeBomb.xVelocity = 16;
     const std::int32_t movingPipeBombIndex = imports.sprites->Create(movingPipeBomb);
@@ -1813,10 +1819,13 @@ static void TestActorsWeaponsAndPickups()
                                   bombPickupPlayer.position.y,
                                   bombPickupPlayer.position.z };
     distantPipeBomb.sector = bombPickupPlayer.sector;
-    distantPipeBomb.status = 1;
+    distantPipeBomb.status = 2;
     distantPipeBomb.texture = 362;
-    distantPipeBomb.xRepeat = 32;
-    distantPipeBomb.yRepeat = 32;
+    distantPipeBomb.shade = -17;
+    distantPipeBomb.xRepeat = 9;
+    distantPipeBomb.yRepeat = 9;
+    distantPipeBomb.yVelocity = 4;
+    distantPipeBomb.flags = 257u;
     distantPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
     const std::int32_t distantPipeBombIndex = imports.sprites->Create(distantPipeBomb);
     Require(distantPipeBombIndex >= 0, "distant tossed pipe bomb is created");
@@ -1834,10 +1843,13 @@ static void TestActorsWeaponsAndPickups()
                                      bombPickupPlayer.position.y,
                                      bombPickupPlayer.position.z };
     longWaitingPipeBomb.sector = bombPickupPlayer.sector;
-    longWaitingPipeBomb.status = 1;
+    longWaitingPipeBomb.status = 2;
     longWaitingPipeBomb.texture = 362;
-    longWaitingPipeBomb.xRepeat = 32;
-    longWaitingPipeBomb.yRepeat = 32;
+    longWaitingPipeBomb.shade = -17;
+    longWaitingPipeBomb.xRepeat = 9;
+    longWaitingPipeBomb.yRepeat = 9;
+    longWaitingPipeBomb.yVelocity = 4;
+    longWaitingPipeBomb.flags = 257u;
     longWaitingPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
     const std::int32_t longWaitingPipeBombIndex =
         imports.sprites->Create(longWaitingPipeBomb);
@@ -1858,23 +1870,36 @@ static void TestActorsWeaponsAndPickups()
                 collectedLongWaitingPipeBomb && collectedLongWaitingPipeBomb->texture == -1,
             "a long-wait HEAVYHBOMB remains eligible after its eight-tic age has elapsed");
 
-    BuildSprite unownedPipeBomb;
-    unownedPipeBomb.position = { bombPickupPlayer.position.x + 96.0,
-                                 bombPickupPlayer.position.y,
-                                 bombPickupPlayer.position.z };
-    unownedPipeBomb.sector = bombPickupPlayer.sector;
-    unownedPipeBomb.status = 1;
-    unownedPipeBomb.texture = 362;
-    unownedPipeBomb.xRepeat = 32;
-    unownedPipeBomb.yRepeat = 32;
-    const std::int32_t unownedPipeBombIndex = imports.sprites->Create(unownedPipeBomb);
-    Require(unownedPipeBombIndex >= 0, "unowned HEAVYHBOMB sprite is created");
+    player.GetMutableState().SelectWeapon(Duke3DWeapon::Pistol);
+    BuildSprite mapOwnedPipeBomb;
+    mapOwnedPipeBomb.position = { bombPickupPlayer.position.x + 96.0,
+                                  bombPickupPlayer.position.y,
+                                  bombPickupPlayer.position.z };
+    mapOwnedPipeBomb.sector = bombPickupPlayer.sector;
+    mapOwnedPipeBomb.status = 2;
+    mapOwnedPipeBomb.texture = 362;
+    mapOwnedPipeBomb.shade = -17;
+    mapOwnedPipeBomb.xRepeat = 9;
+    mapOwnedPipeBomb.yRepeat = 9;
+    mapOwnedPipeBomb.yVelocity = 4;
+    mapOwnedPipeBomb.flags = 257u;
+    const std::int32_t mapOwnedPipeBombIndex = imports.sprites->Create(mapOwnedPipeBomb);
+    Require(mapOwnedPipeBombIndex >= 0, "map-owned HEAVYHBOMB actor is created");
+    BuildSprite *mapOwnedPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(mapOwnedPipeBombIndex));
+    Require(mapOwnedPipeBombSprite != nullptr, "map-owned HEAVYHBOMB sprite is available");
+    mapOwnedPipeBombSprite->owner = static_cast<std::int16_t>(mapOwnedPipeBombIndex);
+    const std::int32_t pipeBombAmmoBeforeMapPickup =
+        player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
     for (int tic = 0; tic < 9; ++tic)
         weapons.FixedUpdate(1.0 / 26.0);
-    const BuildSprite *unownedPipeBombSprite = imports.sprites->Get(
-        static_cast<std::size_t>(unownedPipeBombIndex));
-    Require(unownedPipeBombSprite && unownedPipeBombSprite->texture == 362,
-            "the local-player toss pickup path ignores map bombs without the player's owner");
+    const BuildSprite *collectedMapPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(mapOwnedPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
+                pipeBombAmmoBeforeMapPickup + 1 &&
+                player.GetState().GetCurrentWeapon() == Duke3DWeapon::Pistol &&
+                collectedMapPipeBomb && collectedMapPipeBomb->texture == -1,
+            "a map-owned HEAVYHBOMB grants ammo without switching an already-owned weapon");
 
     const std::int32_t maximumPipeBombAmmo =
         player.GetState().GetMaximumAmmo(Duke3DAmmo::PipeBombs);
@@ -1886,10 +1911,13 @@ static void TestActorsWeaponsAndPickups()
                                   bombPickupPlayer.position.y,
                                   bombPickupPlayer.position.z };
     fullAmmoPipeBomb.sector = bombPickupPlayer.sector;
-    fullAmmoPipeBomb.status = 1;
+    fullAmmoPipeBomb.status = 2;
     fullAmmoPipeBomb.texture = 362;
-    fullAmmoPipeBomb.xRepeat = 32;
-    fullAmmoPipeBomb.yRepeat = 32;
+    fullAmmoPipeBomb.shade = -17;
+    fullAmmoPipeBomb.xRepeat = 9;
+    fullAmmoPipeBomb.yRepeat = 9;
+    fullAmmoPipeBomb.yVelocity = 4;
+    fullAmmoPipeBomb.flags = 257u;
     fullAmmoPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
     const std::int32_t fullAmmoPipeBombIndex = imports.sprites->Create(fullAmmoPipeBomb);
     Require(fullAmmoPipeBombIndex >= 0, "full-ammo HEAVYHBOMB fixture is created");
