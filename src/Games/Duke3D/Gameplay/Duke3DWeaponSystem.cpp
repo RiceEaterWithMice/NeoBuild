@@ -56,6 +56,7 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     heavyBombPickupTile_ = -1;
     heavyBombRespawnItemTime_ = 0;
     playerSpriteTile_ = -1;
+    transporterStarTile_ = -1;
     respawnItems_ = false;
     visuals_.assign(WeaponCount, WeaponVisual{});
     visualOverrides_.fill(false);
@@ -292,16 +293,18 @@ void Duke3DWeaponSystem::SetHeavyBombPickupTile(std::int32_t tile) noexcept
 }
 
 bool Duke3DWeaponSystem::SetHeavyBombRespawnOptions(
-    bool enabled, std::int32_t respawnTics,
-    std::int32_t playerSpriteTile) noexcept
+    bool enabled, std::int32_t respawnTics, std::int32_t playerSpriteTile,
+    std::int32_t transporterStarTile) noexcept
 {
     if (playerSpriteTile < 0 || playerSpriteTile > INT16_MAX ||
-        (enabled && (respawnTics <= 0 || respawnTics > 32767)))
+        (enabled && (respawnTics <= 0 || respawnTics > 32767 ||
+                     transporterStarTile < 0 || transporterStarTile > INT16_MAX)))
         return false;
 
     respawnItems_ = enabled;
     heavyBombRespawnItemTime_ = enabled ? respawnTics : 0;
     playerSpriteTile_ = playerSpriteTile;
+    transporterStarTile_ = enabled ? transporterStarTile : -1;
     return true;
 }
 
@@ -989,6 +992,25 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
                 sounds_->PlayNumberedAt(teleporterSound->number, sprite->position,
                     sprite->sector, {}, false, static_cast<std::int32_t>(spriteIndex));
             }
+
+            BuildSprite transporterStar;
+            transporterStar.position = sprite->position;
+            transporterStar.sector = sprite->sector;
+            transporterStar.status = 5;
+            transporterStar.texture = static_cast<std::int16_t>(transporterStarTile_);
+            transporterStar.flags = 130u;
+            transporterStar.shade = -127;
+            transporterStar.clipDistance = 0;
+            transporterStar.xRepeat = 48;
+            transporterStar.yRepeat = 64;
+            transporterStar.angle = sprite->angle;
+            transporterStar.owner = static_cast<std::int16_t>(spriteIndex);
+            transporterStar.xVelocity = 128;
+            const std::int32_t starIndex = imports_->sprites->Create(transporterStar);
+            if (starIndex < 0 ||
+                !actors_->TrackActorSprite(static_cast<std::size_t>(starIndex), true))
+                throw std::runtime_error(
+                    "Duke3D could not create the CON transporter-star respawn effect");
         }
 
         // Atomic checks temp_data[0] before increasing it at the end of the
