@@ -1594,18 +1594,36 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
 
             BuildSprite dropped;
             dropped.position = playerSprite->position;
-            dropped.position.z -= 32.0 * 256.0;
             dropped.sector = playerSprite->sector;
             dropped.status = 1;
             dropped.texture = static_cast<std::int16_t>(tile);
-            dropped.palette = 0;
-            dropped.shade = -17;
-            dropped.xRepeat = 32;
-            dropped.yRepeat = 32;
-            dropped.zVelocity = -1024;
-            dropped.flags = static_cast<std::uint16_t>(random_() & 4u);
             dropped.owner = static_cast<std::int16_t>(playerSpriteIndex);
-            imports_->sprites->Create(dropped);
+
+            if (weaponSlot == 5)
+            {
+                // HEAVYHBOMB uses the normal actor setup, not the weapon-pickup setup.
+                dropped.xRepeat = 1;
+                dropped.yRepeat = 1;
+                dropped.clipDistance = 40;
+            } else
+            {
+                // These weapon sprites use the raised, falling pickup setup.
+                dropped.position.z -= 32.0 * 256.0;
+                dropped.shade = -17;
+                dropped.xRepeat = 32;
+                dropped.yRepeat = 32;
+                dropped.zVelocity = -1024;
+                dropped.flags = static_cast<std::uint16_t>(random_() & 4u);
+            }
+
+            const std::int32_t droppedIndex = imports_->sprites->Create(dropped);
+            if (droppedIndex < 0)
+                throw std::runtime_error("Duke3D could not create the tossed weapon sprite");
+
+            if (weaponSlot != 5 &&
+                (!actors_ || !actors_->TrackActorSprite(static_cast<std::size_t>(droppedIndex))))
+                throw std::runtime_error(
+                    "Duke3D could not register the tossed weapon's CON actor");
         } else if (weaponSlot == 4 || weaponSlot == 5)
         {
             const std::int32_t explosionTile = getTile("EXPLOSION2");
