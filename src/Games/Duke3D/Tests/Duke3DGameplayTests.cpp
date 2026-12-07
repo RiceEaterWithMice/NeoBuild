@@ -4977,7 +4977,7 @@ static void TestEnemyProjectiles()
     ranged.attackInterval = 0.25;
     ranged.painDuration = 0.1;
     ranged.attackType = Duke3DActorAttackType::Ranged;
-    ranged.projectileSpeed = 50000.0;
+    ranged.projectileSpeed = 12000.0;
     ranged.projectileDamage = 9;
     Require(actors.RegisterDefinition(ranged), "ranged enemy definition is accepted");
     Require(actors.BuildActorsFromMap() == 1, "ranged enemy is registered");
@@ -5016,6 +5016,24 @@ static void TestEnemyProjectiles()
         actors.FixedUpdate(1.0 / 30.0, player);
     Require(player.GetState().GetHealth() == healthAtSixtyUpdates,
             "enemy projectile damage is identical after equal elapsed time at 30 and 60 updates per second");
+
+    BuildSprite *endpointBlocker = imports.sprites->Get(
+        static_cast<std::size_t>(blockerIndex));
+    Require(endpointBlocker != nullptr,
+            "blocking sprite remains available for the segment endpoint test");
+    endpointBlocker->position = { 150.0, 0.0, -1536.0 };
+    endpointBlocker->flags = 1u;
+    endpointBlocker->xRepeat = 64;
+    endpointBlocker->yRepeat = 64;
+    endpointBlocker->clipDistance = 32;
+    actors.ResetTransientState();
+    Require(actors.RestoreSaveState(initialActorState),
+            "enemy returns to its initial state for the segment endpoint test");
+    player.GetMutableState().StartNewGame();
+    for (int frame = 0; frame < 40; ++frame)
+        actors.FixedUpdate(1.0 / 60.0, player);
+    Require(player.GetState().GetHealth() == 100,
+            "a blocker is hit before player contact when the projectile segment ends inside the hit sphere");
 
     actors.Shutdown();
     player.Shutdown();

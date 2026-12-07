@@ -1849,31 +1849,39 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
 
         const double segmentLengthSquared = movement.x * movement.x +
             movement.y * movement.y + movement.z * movement.z;
-        const double toPlayerX = playerPosition.x - projectile.position.x;
-        const double toPlayerY = playerPosition.y - projectile.position.y;
-        const double toPlayerZ = playerPosition.z - projectile.position.z;
-        const double segmentT = std::clamp((toPlayerX * movement.x +
-            toPlayerY * movement.y + toPlayerZ * movement.z) /
-            segmentLengthSquared, 0.0, 1.0);
-        const double nearestX = projectile.position.x + movement.x * segmentT;
-        const double nearestY = projectile.position.y + movement.y * segmentT;
-        const double nearestZ = projectile.position.z + movement.z * segmentT;
-        const double playerDX = nearestX - playerPosition.x;
-        const double playerDY = nearestY - playerPosition.y;
-        const double playerDZ = nearestZ - playerPosition.z;
-        const double playerDistanceSquared = playerDX * playerDX +
-            playerDY * playerDY + playerDZ * playerDZ;
+        const double relativeX = projectile.position.x - playerPosition.x;
+        const double relativeY = projectile.position.y - playerPosition.y;
+        const double relativeZ = projectile.position.z - playerPosition.z;
         const double playerRadiusSquared =
             PlayerProjectileRadius * PlayerProjectileRadius;
-        const bool hitPlayer = playerDistanceSquared <= playerRadiusSquared;
+        const double startDistanceSquared = relativeX * relativeX +
+            relativeY * relativeY + relativeZ * relativeZ;
+        double playerImpactT = 0.0;
+        bool hitPlayer = startDistanceSquared <= playerRadiusSquared;
+
+        // Find where the full movement segment first enters the player's hit sphere.
+        if (!hitPlayer)
+        {
+            const double linearTerm = 2.0 * (relativeX * movement.x +
+                relativeY * movement.y + relativeZ * movement.z);
+            const double constantTerm = startDistanceSquared - playerRadiusSquared;
+            const double discriminant = linearTerm * linearTerm -
+                4.0 * segmentLengthSquared * constantTerm;
+            if (discriminant >= 0.0)
+            {
+                const double entryT = (-linearTerm - std::sqrt(discriminant)) /
+                    (2.0 * segmentLengthSquared);
+                if (entryT >= 0.0 && entryT <= 1.0)
+                {
+                    playerImpactT = entryT;
+                    hitPlayer = true;
+                }
+            }
+        }
 
         const BuildRayHit hit = imports_->geometry->HitScan(
             projectile.position, projectile.sector, direction, distance, true, ActorClipMask);
-        const double distanceAlongSegment = distance * segmentT;
-        const double distanceOutsidePlayerRadius = std::sqrt(std::max(
-            0.0, playerRadiusSquared - playerDistanceSquared));
-        const double playerImpactDistance = std::max(
-            0.0, distanceAlongSegment - distanceOutsidePlayerRadius);
+        const double playerImpactDistance = distance * playerImpactT;
         // A wall or blocking sprite must stop a shot before it can reach the player.
         const bool playerHitFirst = hitPlayer &&
             (!hit.hit || playerImpactDistance < hit.distance);
@@ -1889,7 +1897,11 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
                 player.Damage(projectile.damage, Duke3DDamageType::Projectile);
                 if (sounds_) sounds_->Play("player_pain");
             }
-            impactPosition = { nearestX, nearestY, nearestZ };
+            impactPosition = {
+                projectile.position.x + movement.x * playerImpactT,
+                projectile.position.y + movement.y * playerImpactT,
+                projectile.position.z + movement.z * playerImpactT
+            };
             impacted = true;
         } else if (hit.hit)
         {
