@@ -991,9 +991,9 @@ bool Duke3DWeaponSystem::ThrowHeavyBomb(std::uint8_t holdDelay)
     const BuildRayHit nearHit = imports_->geometry->HitScan(
         playerSprite->position, playerSprite->sector, direction, 512.0, true,
         ProjectileClipMask);
-    if (nearHit.hit && nearHit.type == BuildRayHit::Type::Wall)
+    if (nearHit.hit)
     {
-        // Atomic's hits() adjustment applies to wall hits, not intervening sprites.
+        // Atomic's hits() uses CLIPMASK1 and reacts to any blocking hit.
         bomb.angle = static_cast<std::int16_t>((bomb.angle + 1024) & 2047);
         bomb.zVelocity = static_cast<std::int16_t>(bomb.zVelocity / 3);
         bomb.xVelocity = static_cast<std::int16_t>(bomb.xVelocity / 3);
