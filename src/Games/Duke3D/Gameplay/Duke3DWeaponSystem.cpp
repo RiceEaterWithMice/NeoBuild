@@ -1685,7 +1685,6 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
 
     // Sprites created by the bomb actor begin their own updates next tic.
     UpdateHeavyBombWaterSplashActors(spriteCount);
-    UpdateHeavyBombDetonations();
 }
 
 bool Duke3DWeaponSystem::StartHeavyBombDetonation(
@@ -1915,6 +1914,10 @@ void Duke3DWeaponSystem::UpdateHeavyBombDetonations()
             if (sprite->owner == static_cast<std::int32_t>(spriteIndex) &&
                 respawnItems_)
             {
+                // Atomic restores the bomb's pickup height before hiding it.
+                // Without this, the yrepeat=0 detonation frame would persist
+                // after respawn and leave the returned bomb inert.
+                sprite->yRepeat = 9;
                 const BuildSprite bombSnapshot = *sprite;
                 sprite->flags = HiddenSpriteFlag;
                 heavyBombRespawnTics_[spriteIndex] = heavyBombRespawnItemTime_;
@@ -2083,6 +2086,10 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
 
 
         }
+
+        // Detonations start after this tic's existing respawn countdown has
+        // advanced, so a newly hidden map bomb keeps its full initial timer.
+        UpdateHeavyBombDetonations();
 
         // Atomic checks temp_data[0] before increasing it at the end of the
         // actor update. Keeping that order makes the first pickup possible
