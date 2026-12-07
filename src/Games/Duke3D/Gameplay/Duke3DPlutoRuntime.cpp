@@ -1658,6 +1658,10 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
             explosion.position = playerSprite->position;
             explosion.sector = playerSprite->sector;
             explosion.angle = playerSprite->angle;
+            const double floorZ = imports_->geometry->GetFloorZ(
+                explosion.sector, explosion.position.x, explosion.position.y);
+            explosion.position.z = std::min(
+                explosion.position.z, floorZ - 12.0 * 256.0);
             explosion.status = 5;
             explosion.texture = static_cast<std::int16_t>(explosionTile);
             explosion.shade = -127;
@@ -1665,7 +1669,8 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
             explosion.yRepeat = 48;
             explosion.flags = static_cast<std::uint16_t>(128u | (random_() & 4u));
             explosion.owner = static_cast<std::int16_t>(playerSpriteIndex);
-            imports_->sprites->Create(explosion);
+            if (imports_->sprites->Create(explosion) < 0)
+                throw std::runtime_error("Duke3D could not create the tossweapon explosion");
         }
         return 0;
     }
