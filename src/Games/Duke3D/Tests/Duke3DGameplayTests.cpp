@@ -2779,6 +2779,15 @@ static void TestWeaponAndInventoryFramework()
 
     Duke3DWeaponSystem weapons;
     Require(weapons.Initialize(imports, player, actors), "weapon system initializes for framework test");
+    weapons.SetHeavyBombPickupTile(362);
+    Require(weapons.SetHeavyBombDetonationOptions(2500, 140, 360, 2219, 2570),
+            "native pipe bombs use the Atomic blast, strength and Hand Remote definitions");
+    Duke3DActorDefinition explosionDefinition;
+    explosionDefinition.tile = 360;
+    explosionDefinition.health = 1;
+    explosionDefinition.scriptControlled = true;
+    Require(actors.RegisterDefinition(explosionDefinition),
+            "the test registers the Atomic EXPLOSION2 CON actor");
     Require(weapons.GetState() == Duke3DWeaponState::Ready,
             "weapon starts in the ready state");
 
@@ -2841,9 +2850,49 @@ static void TestWeaponAndInventoryFramework()
 
     state.UnlockWeapon(Duke3DWeapon::PipeBomb);
     state.AddAmmo(Duke3DAmmo::PipeBombs, 1);
+    const std::size_t spritesBeforePipeBomb = world.sprites.size();
     fire(BuildKey::Digit6);
-    Require(weapons.GetActiveProjectileCount() == 1,
-            "pipe bomb creates one timed projectile");
+    std::int32_t thrownPipeBombIndex = -1;
+    for (std::size_t index = spritesBeforePipeBomb; index < world.sprites.size(); ++index)
+    {
+        const BuildSprite &candidate = world.sprites[index];
+        if (candidate.texture == 362 && candidate.status == 2 &&
+            candidate.owner == player.GetPlayerSpriteIndex())
+        {
+            thrownPipeBombIndex = static_cast<std::int32_t>(index);
+            break;
+        }
+    }
+    Require(thrownPipeBombIndex >= 0 && weapons.GetActiveProjectileCount() == 0 &&
+                weapons.GetHudTile() == 2570,
+            "pipe bomb creates a native HEAVYHBOMB and switches to the Hand Remote");
+
+    weapons.FixedUpdate(0.7);
+    BuildInputEvent remotePress;
+    remotePress.type = BuildInputEventType::MouseButtonDown;
+    remotePress.mouseButton = 1;
+    weapons.HandleInput(remotePress);
+    weapons.FixedUpdate(0.01);
+    BuildInputEvent remoteRelease;
+    remoteRelease.type = BuildInputEventType::MouseButtonUp;
+    remoteRelease.mouseButton = 1;
+    weapons.HandleInput(remoteRelease);
+    Require(weapons.GetPendingHeavyBombDetonationCount() == 1 &&
+                weapons.GetHudTile() == 2570,
+            "the Hand Remote marks the player's live HEAVYHBOMB for detonation");
+    weapons.UpdateHeavyBombPickups(1.0 / 26.0);
+    weapons.UpdateHeavyBombPickups(1.0 / 26.0);
+    const BuildSprite *detonatingPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(thrownPipeBombIndex));
+    const bool spawnedPipeBombExplosion = std::any_of(
+        world.sprites.begin(), world.sprites.end(), [thrownPipeBombIndex](const BuildSprite &sprite)
+        {
+            return sprite.texture == 360 && sprite.owner == thrownPipeBombIndex &&
+                sprite.status == 5;
+        });
+    Require(detonatingPipeBomb && detonatingPipeBomb->yRepeat == 0 &&
+                spawnedPipeBombExplosion,
+            "native pipe-bomb detonation applies the blast and starts the CON explosion actor");
 
     state.UnlockWeapon(Duke3DWeapon::Devastator);
     state.AddAmmo(Duke3DAmmo::DevastatorRounds, 2);
