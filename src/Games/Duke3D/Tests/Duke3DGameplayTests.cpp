@@ -3248,7 +3248,7 @@ static void TestWeaponAndInventoryFramework()
     world.sectors[0].floorZ = static_cast<std::int32_t>(
         bombForVerticalBlast->position.z + 4096.0);
     verticalBlastTarget->position = {
-        bombForVerticalBlast->position.x,
+        bombForVerticalBlast->position.x + 16.0,
         bombForVerticalBlast->position.y,
         bombForVerticalBlast->position.z + 1024.0
     };
@@ -3381,6 +3381,14 @@ static void TestWeaponAndInventoryFramework()
         targetHealthBeforeVerticalBlast - targetHealthAfterVerticalBlast;
     Require(verticalBlastDamage >= 70 && verticalBlastDamage <= 104,
             "HEAVYHBOMB uses Atomic's one-sixteenth vertical distance for mid-radius damage");
+
+    const double targetXBeforeBlastImpulse = verticalBlastTarget->position.x;
+    actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *knockedBackBlastTarget = imports.sprites->Get(
+        static_cast<std::size_t>(targetIndex));
+    Require(knockedBackBlastTarget &&
+                knockedBackBlastTarget->position.x >= targetXBeforeBlastImpulse + 500.0,
+            "HEAVYHBOMB applies the Atomic radial impulse to a living non-boss actor");
     world.sectors[0].ceilingZ = originalBlastTestCeiling;
     world.sectors[0].floorZ = originalBlastTestFloor;
 
