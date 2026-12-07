@@ -3100,10 +3100,11 @@ static void TestWeaponAndInventoryFramework()
             Require(thrown != world.sprites.end() &&
                         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
                             ammoBeforeThrow - 1 &&
-                        thrown->xVelocity == 300 &&
-                        thrown->angle == (world.camera.angle & 2047) &&
+                        thrown->xVelocity == 100 &&
+                        thrown->zVelocity == -170 &&
+                        thrown->angle == ((world.camera.angle + 1024) & 2047) &&
                         std::abs(thrown->position.z - world.camera.position.z) < 0.01,
-                    "a sprite obstruction does not reverse or slow the Atomic hand-bomb throw");
+                    "a blocking sprite within 512 units reverses and slows the Atomic hand-bomb throw");
 
             for (int tic = 0; tic < 8; ++tic)
                 weapons.FixedUpdate(WeaponTic);
