@@ -1493,8 +1493,13 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
             sprite->yRepeat = 9;
             sprite->yVelocity = 4;
             sprite->flags = static_cast<std::uint16_t>(sprite->flags | 257u);
-        } else if (sprite->xRepeat == 0 || sprite->yRepeat == 0)
+        } else if ((sprite->xRepeat == 0 || sprite->yRepeat == 0) &&
+                   heavyBombDetonationTics_.find(spriteIndex) ==
+                       heavyBombDetonationTics_.end())
+        {
+            // Atomic keeps moving the invisible bomb while its explosion timer runs.
             continue;
+        }
 
         // The original findplayer() distance uses the previous player
         // position, Manhattan horizontal distance and a 1/16 vertical term.
