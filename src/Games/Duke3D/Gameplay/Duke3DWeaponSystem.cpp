@@ -51,8 +51,12 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     projectiles_.clear();
     impacts_.clear();
     heavyBombPickupAges_.clear();
+    heavyBombRespawnTics_.clear();
     heavyBombPickupTicAccumulator_ = 0.0;
     heavyBombPickupTile_ = -1;
+    heavyBombRespawnItemTime_ = 0;
+    playerSpriteTile_ = -1;
+    respawnItems_ = false;
     visuals_.assign(WeaponCount, WeaponVisual{});
     visualOverrides_.fill(false);
 
@@ -167,8 +171,12 @@ void Duke3DWeaponSystem::Shutdown() noexcept
     sounds_ = nullptr;
     visuals_.clear();
     heavyBombPickupAges_.clear();
+    heavyBombRespawnTics_.clear();
     heavyBombPickupTicAccumulator_ = 0.0;
     heavyBombPickupTile_ = -1;
+    heavyBombRespawnItemTime_ = 0;
+    playerSpriteTile_ = -1;
+    respawnItems_ = false;
     fireCooldown_ = 0.0;
     fireAnimationRemaining_ = 0.0;
     switchRemaining_ = 0.0;
@@ -262,6 +270,7 @@ void Duke3DWeaponSystem::ResetTransientState() noexcept
     projectiles_.clear();
     impacts_.clear();
     heavyBombPickupAges_.clear();
+    heavyBombRespawnTics_.clear();
     heavyBombPickupTicAccumulator_ = 0.0;
     fireCooldown_ = 0.0;
     fireAnimationRemaining_ = 0.0;
@@ -280,6 +289,20 @@ void Duke3DWeaponSystem::SetHeavyBombPickupTile(std::int32_t tile) noexcept
     heavyBombPickupTile_ = configuredTile;
     heavyBombPickupAges_.clear();
     heavyBombPickupTicAccumulator_ = 0.0;
+}
+
+bool Duke3DWeaponSystem::SetHeavyBombRespawnOptions(
+    bool enabled, std::int32_t respawnTics,
+    std::int32_t playerSpriteTile) noexcept
+{
+    if (playerSpriteTile < 0 || playerSpriteTile > INT16_MAX ||
+        (enabled && (respawnTics <= 0 || respawnTics > 32767)))
+        return false;
+
+    respawnItems_ = enabled;
+    heavyBombRespawnItemTime_ = enabled ? respawnTics : 0;
+    playerSpriteTile_ = playerSpriteTile;
+    return true;
 }
 
 void Duke3DWeaponSystem::ClearFireInput() noexcept
