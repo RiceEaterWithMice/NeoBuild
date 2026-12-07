@@ -1000,6 +1000,39 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
         [](const Projectile &impact) { return impact.spriteIndex < 0; }), impacts_.end());
 }
 
+std::size_t Duke3DWeaponSystem::InitializeHeavyBombMapActors()
+{
+    if (!imports_ || !imports_->world || !imports_->sprites ||
+        heavyBombPickupTile_ < 0)
+        return 0;
+
+    std::size_t initialized = 0;
+    for (std::size_t spriteIndex = 0;
+         spriteIndex < imports_->world->sprites.size(); ++spriteIndex)
+    {
+        BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+        if (!sprite || sprite->texture != heavyBombPickupTile_ ||
+            sprite->sector < 0 ||
+            static_cast<std::size_t>(sprite->sector) >= imports_->world->sectors.size() ||
+            (sprite->flags & HiddenSpriteFlag) != 0 ||
+            sprite->status > 2)
+            continue;
+
+        // Atomic's map spawn path moves HEAVYHBOMB into the normal actor list.
+        sprite->status = 2;
+        sprite->owner = static_cast<std::int16_t>(spriteIndex);
+        sprite->shade = -17;
+        sprite->clipDistance = 0;
+        sprite->xRepeat = 9;
+        sprite->yRepeat = 9;
+        sprite->yVelocity = 4;
+        sprite->flags = static_cast<std::uint16_t>(sprite->flags | 257u);
+        ++initialized;
+    }
+
+    return initialized;
+}
+
 void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
 {
     if (!imports_ || !imports_->world || !imports_->sprites || !imports_->geometry ||
