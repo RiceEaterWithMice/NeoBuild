@@ -859,8 +859,10 @@ void Duke3DPlutoRuntime::ExecuteActorScriptsTic(double deltaSeconds)
             lua_pushvalue(state_, context);
             if (lua_pcall(state_, 1, 0, 0) != LUA_OK)
             {
+                const BuildSprite *currentSprite = imports_->sprites->Get(spriteIndex);
                 std::cerr << "Duke3D Pluto actor " << spriteIndex << " (tile "
-                          << sprite->texture << "): " << GetLuaError(state_) << '\n';
+                          << (currentSprite ? currentSprite->texture : -1)
+                          << "): " << GetLuaError(state_) << '\n';
                 lua_pop(state_, 1);
             }
 
@@ -875,7 +877,18 @@ void Duke3DPlutoRuntime::ExecuteActorScriptsTic(double deltaSeconds)
                 continue;
             }
 
-            const std::int16_t previousSector = sprite->sector;
+            // CON commands can append sprites and move the sprite vector.
+            // Reacquire this actor by index before applying its script changes.
+            BuildSprite *currentSprite = imports_->sprites->Get(spriteIndex);
+            if (!currentSprite)
+            {
+                lua_pop(state_, 1);
+                luaL_unref(state_, LUA_REGISTRYINDEX, handlerReference);
+                lua_settop(state_, base);
+                continue;
+            }
+
+            const std::int16_t previousSector = currentSprite->sector;
             UpdateScriptMovement(state_, context, spriteIndex, deltaSeconds);
             SetLuaNumber(state_, actorData, "count",
                          LuaFieldNumber(state_, actorData, "count") + 1.0);
@@ -885,9 +898,17 @@ void Duke3DPlutoRuntime::ExecuteActorScriptsTic(double deltaSeconds)
             if (lua_istable(state_, -1))
             {
                 const int spriteContext = lua_absindex(state_, -1);
-                ReadSpriteContext(state_, spriteContext, *sprite);
-                if (sprite->sector != previousSector)
-                    imports_->sprites->SetSector(spriteIndex, sprite->sector);
+                currentSprite = imports_->sprites->Get(spriteIndex);
+                if (!currentSprite)
+                {
+                    lua_pop(state_, 2);
+                    luaL_unref(state_, LUA_REGISTRYINDEX, handlerReference);
+                    lua_settop(state_, base);
+                    continue;
+                }
+                ReadSpriteContext(state_, spriteContext, *currentSprite);
+                if (currentSprite->sector != previousSector)
+                    imports_->sprites->SetSector(spriteIndex, currentSprite->sector);
             }
             lua_pop(state_, 1);
 
