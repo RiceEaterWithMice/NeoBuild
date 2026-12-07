@@ -1035,8 +1035,19 @@ std::size_t Duke3DWeaponSystem::InitializeHeavyBombMapActors()
             sprite->sector < 0 ||
             static_cast<std::size_t>(sprite->sector) >= imports_->world->sectors.size() ||
             (sprite->flags & HiddenSpriteFlag) != 0 ||
-            sprite->status > 2 || (sprite->status == 2 && sprite->owner >= 0))
+            sprite->status < 0 || sprite->status > 2)
             continue;
+
+        // Atomic removes palette variants in its single-player spawn path.
+        if (sprite->palette != 0)
+        {
+            sprite->status = 5;
+            sprite->xRepeat = 0;
+            sprite->yRepeat = 0;
+            continue;
+        }
+
+        if (sprite->status == 2 && sprite->owner >= 0) continue;
 
         // Atomic's map spawn path moves HEAVYHBOMB into the normal actor list.
         sprite->status = 2;
@@ -1252,7 +1263,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
         } else
             sprite->position.z = nextZ;
 
-        // Atomic raises a settled bomb slightly in a surface-water sector.
+        // Atomic offsets a settled bomb by 32 BUILD units in surface water.
         const BuildSector &movedSector =
             world.sectors[static_cast<std::size_t>(sprite->sector)];
         if (movedSector.lotag == 1 && sprite->zVelocity == 0)
