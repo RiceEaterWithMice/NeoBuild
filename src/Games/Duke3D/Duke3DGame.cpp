@@ -941,35 +941,9 @@ bool Duke3DGame::StartGameplaySystems()
         return false;
     }
     weapons_.SetHeavyBombPickupTile(pluto_.GetDefineValue("HEAVYHBOMB"));
-    struct ConWeaponPickup
-    {
-        const char *defineName;
-        Duke3DWeapon weapon;
-        std::int32_t ammoAmount;
-    };
-    static constexpr ConWeaponPickup ConWeaponPickups[] = {
-        { "FIRSTGUNSPRITE", Duke3DWeapon::Pistol, 48 },
-        { "SHOTGUNSPRITE", Duke3DWeapon::Shotgun, 10 },
-        { "CHAINGUNSPRITE", Duke3DWeapon::Chaingun, 50 },
-        { "RPGSPRITE", Duke3DWeapon::RPG, 5 },
-        { "SHRINKERSPRITE", Duke3DWeapon::Shrinker, 10 },
-        { "DEVISTATORSPRITE", Duke3DWeapon::Devastator, 15 },
-        { "TRIPBOMBSPRITE", Duke3DWeapon::TripMine, 1 },
-        { "FREEZESPRITE", Duke3DWeapon::FreezeRay, 25 }
-    };
-    for (const ConWeaponPickup &definition : ConWeaponPickups)
-    {
-        const std::int32_t tile = pluto_.GetDefineValue(definition.defineName);
-        if (tile < 0) continue;
-        if (!pickups_.RegisterWeaponPickup(tile, definition.weapon,
-                                            definition.ammoAmount))
-        {
-            std::cerr << "Duke3D: invalid CON weapon pickup tile '"
-                      << definition.defineName << "'\n";
-            ShutdownGameplaySystems();
-            return false;
-        }
-    }
+
+    // Weapon pickups are registered CON actors. Let their scripts handle the
+    // original pickup checks, weapon grants, quotes and respawn behavior.
 
     worldSimulation_.SetMapEventSystem(&mapEvents_);
     player_.SetActorSystem(&actors_);
