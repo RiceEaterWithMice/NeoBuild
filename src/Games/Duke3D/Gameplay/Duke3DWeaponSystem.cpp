@@ -937,8 +937,9 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
 void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
 {
     if (!imports_ || !imports_->world || !imports_->sprites || !imports_->geometry ||
-        !player_ || heavyBombPickupTile_ < 0 || !std::isfinite(deltaSeconds) ||
-        deltaSeconds <= 0.0)
+        !player_ || heavyBombPickupTile_ < 0 ||
+        (respawnItems_ && (!actors_ || transporterStarTile_ < 0)) ||
+        !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
         return;
 
     constexpr double ActorTicSeconds = 1.0 / 26.0;
@@ -1012,24 +1013,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
                 throw std::runtime_error(
                     "Duke3D could not create the CON transporter-star respawn effect");
 
-            BuildSprite transporterStar;
-            transporterStar.position = sprite->position;
-            transporterStar.sector = sprite->sector;
-            transporterStar.status = 5;
-            transporterStar.texture = static_cast<std::int16_t>(transporterStarTile_);
-            transporterStar.flags = 130u;
-            transporterStar.shade = -127;
-            transporterStar.clipDistance = 0;
-            transporterStar.xRepeat = 48;
-            transporterStar.yRepeat = 64;
-            transporterStar.angle = sprite->angle;
-            transporterStar.owner = static_cast<std::int16_t>(spriteIndex);
-            transporterStar.xVelocity = 128;
-            const std::int32_t starIndex = imports_->sprites->Create(transporterStar);
-            if (starIndex < 0 ||
-                !actors_->TrackActorSprite(static_cast<std::size_t>(starIndex), true))
-                throw std::runtime_error(
-                    "Duke3D could not create the CON transporter-star respawn effect");
+
         }
 
         // Atomic checks temp_data[0] before increasing it at the end of the
