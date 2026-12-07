@@ -153,6 +153,8 @@ private:
     void DetonateOwnedHeavyBombs() noexcept;
     bool StartHeavyBombDetonation(std::size_t spriteIndex) noexcept;
     void UpdateHeavyBombDetonations();
+    bool CreateHeavyBombRespawnMarker(std::size_t spriteIndex,
+                                      const BuildSprite &bomb);
     void ApplyHeavyBombBlast(std::size_t spriteIndex, const BuildSprite &bomb);
     void UpdateHeavyBombWaterSplashActors(std::size_t spriteCount);
     void Explode(const Projectile &projectile);
