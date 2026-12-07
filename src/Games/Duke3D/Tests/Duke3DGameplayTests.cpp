@@ -4706,6 +4706,18 @@ static void TestEnemyProjectiles()
     const std::int32_t enemyIndex = imports.sprites->Create(enemy);
     Require(enemyIndex >= 0, "ranged enemy sprite is created");
 
+    BuildSprite blocker;
+    blocker.position = { 600.0, 0.0, -1000.0 };
+    blocker.sector = 0;
+    blocker.status = 1;
+    blocker.texture = 1;
+    blocker.flags = 1;
+    blocker.xRepeat = 64;
+    blocker.yRepeat = 64;
+    blocker.clipDistance = 32;
+    const std::int32_t blockerIndex = imports.sprites->Create(blocker);
+    Require(blockerIndex >= 0, "blocking sprite is created between the enemy and player");
+
     Duke3DPlayerController player;
     Require(player.Initialize(imports), "player initializes for enemy projectile test");
     Duke3DActorSystem actors;
@@ -4721,7 +4733,7 @@ static void TestEnemyProjectiles()
     ranged.attackInterval = 0.25;
     ranged.painDuration = 0.1;
     ranged.attackType = Duke3DActorAttackType::Ranged;
-    ranged.projectileSpeed = 18000.0;
+    ranged.projectileSpeed = 50000.0;
     ranged.projectileDamage = 9;
     Require(actors.RegisterDefinition(ranged), "ranged enemy definition is accepted");
     Require(actors.BuildActorsFromMap() == 1, "ranged enemy is registered");
@@ -4730,11 +4742,27 @@ static void TestEnemyProjectiles()
     for (int frame = 0; frame < 40; ++frame)
         actors.FixedUpdate(1.0 / 60.0, player);
 
-    const std::int32_t healthAtSixtyUpdates = player.GetState().GetHealth();
-    Require(healthAtSixtyUpdates < 100,
-            "ranged enemy projectile can hit and damage the player");
+    Require(player.GetState().GetHealth() == 100,
+            "a blocking sprite stops an enemy projectile before it reaches the player");
     Require(actors.GetState(static_cast<std::size_t>(enemyIndex)) == Duke3DActorState::Attack,
             "ranged enemy enters its attack state");
+
+    BuildSprite *blockingSprite = imports.sprites->Get(
+        static_cast<std::size_t>(blockerIndex));
+    Require(blockingSprite != nullptr, "blocking sprite remains available for the open-path test");
+    blockingSprite->flags = static_cast<std::uint16_t>(blockingSprite->flags | 0x8000u);
+    blockingSprite->xRepeat = 0;
+    blockingSprite->yRepeat = 0;
+
+    actors.ResetTransientState();
+    Require(actors.RestoreSaveState(initialActorState),
+            "enemy returns to its initial state for the unobstructed projectile test");
+    player.GetMutableState().StartNewGame();
+    for (int frame = 0; frame < 40; ++frame)
+        actors.FixedUpdate(1.0 / 60.0, player);
+    const std::int32_t healthAtSixtyUpdates = player.GetState().GetHealth();
+    Require(healthAtSixtyUpdates < 100,
+            "an unobstructed enemy projectile can hit and damage the player");
 
     actors.ResetTransientState();
     Require(actors.RestoreSaveState(initialActorState),

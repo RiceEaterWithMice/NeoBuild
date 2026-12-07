@@ -1858,15 +1858,26 @@ void Duke3DActorSystem::UpdateProjectiles(double deltaSeconds,
         const double playerDX = nearestX - playerPosition.x;
         const double playerDY = nearestY - playerPosition.y;
         const double playerDZ = nearestZ - playerPosition.z;
-        const bool hitPlayer = playerDX * playerDX + playerDY * playerDY +
-            playerDZ * playerDZ <= PlayerProjectileRadius * PlayerProjectileRadius;
+        const double playerDistanceSquared = playerDX * playerDX +
+            playerDY * playerDY + playerDZ * playerDZ;
+        const double playerRadiusSquared =
+            PlayerProjectileRadius * PlayerProjectileRadius;
+        const bool hitPlayer = playerDistanceSquared <= playerRadiusSquared;
 
         const BuildRayHit hit = imports_->geometry->HitScan(
             projectile.position, projectile.sector, direction, distance, true, ActorClipMask);
+        const double distanceAlongSegment = distance * segmentT;
+        const double distanceOutsidePlayerRadius = std::sqrt(std::max(
+            0.0, playerRadiusSquared - playerDistanceSquared));
+        const double playerImpactDistance = std::max(
+            0.0, distanceAlongSegment - distanceOutsidePlayerRadius);
+        // A wall or blocking sprite must stop a shot before it can reach the player.
+        const bool playerHitFirst = hitPlayer &&
+            (!hit.hit || playerImpactDistance < hit.distance);
         bool impacted = false;
         BuildVector3 impactPosition = projectile.position;
         std::int32_t impactSector = projectile.sector;
-        if (hitPlayer)
+        if (playerHitFirst)
         {
             if (holoDuke)
                 player.DestroyHoloDuke();
