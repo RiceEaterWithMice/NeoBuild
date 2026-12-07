@@ -308,6 +308,9 @@ bool Duke3DActorSystem::TrackActorSprite(std::size_t spriteIndex,
     actor.spriteIndex = spriteIndex;
     actor.health = definition->health;
     actor.maximumHealth = definition->health;
+    if (sprite->extra < 0)
+        sprite->extra = static_cast<std::int16_t>(std::clamp(
+            actor.health, 0, static_cast<std::int32_t>(INT16_MAX)));
     actor.homePosition = sprite->position;
     actor.patrolOutbound = true;
     actor.falling = !definition->scriptControlled;
