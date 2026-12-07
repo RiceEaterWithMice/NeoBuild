@@ -1604,9 +1604,7 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
             dropped.zVelocity = -1024;
             dropped.flags = static_cast<std::uint16_t>(random_() & 4u);
             dropped.owner = static_cast<std::int16_t>(playerSpriteIndex);
-            const std::int32_t droppedIndex = imports_->sprites->Create(dropped);
-            if (droppedIndex >= 0 && actors_)
-                actors_->TrackActorSprite(static_cast<std::size_t>(droppedIndex));
+            imports_->sprites->Create(dropped);
         } else if (weaponSlot == 4 || weaponSlot == 5)
         {
             const std::int32_t explosionTile = getTile("EXPLOSION2");

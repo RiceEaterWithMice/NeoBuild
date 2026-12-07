@@ -1701,6 +1701,46 @@ static void TestActorsWeaponsAndPickups()
     player.SetTipTimer(0);
     weapons.ResetTransientState();
 
+    const BuildSprite *droppedPickupPlayer = imports.sprites->Get(
+        static_cast<std::size_t>(player.GetPlayerSpriteIndex()));
+    Require(droppedPickupPlayer && droppedPickupPlayer->sector >= 0,
+            "tossed pickup test has a valid player sprite");
+    const double droppedPickupFloor = imports.geometry->GetFloorZ(
+        droppedPickupPlayer->sector, droppedPickupPlayer->position.x + 128.0,
+        droppedPickupPlayer->position.y);
+    BuildSprite droppedRpgPickup;
+    droppedRpgPickup.position = {
+        droppedPickupPlayer->position.x + 128.0,
+        droppedPickupPlayer->position.y,
+        droppedPickupFloor - 32.0 * 256.0
+    };
+    droppedRpgPickup.sector = droppedPickupPlayer->sector;
+    droppedRpgPickup.status = 1;
+    droppedRpgPickup.texture = 23;
+    droppedRpgPickup.xRepeat = 32;
+    droppedRpgPickup.yRepeat = 32;
+    droppedRpgPickup.zVelocity = -1024;
+    const std::int32_t droppedRpgPickupIndex = imports.sprites->Create(droppedRpgPickup);
+    Require(droppedRpgPickupIndex >= 0,
+            "a tossed RPG pickup is created as a normal status-one sprite");
+    const std::int32_t rocketsBeforeDroppedPickup =
+        player.GetState().GetAmmo(Duke3DAmmo::Rockets);
+    for (int tic = 0; tic < 120; ++tic)
+        actors.FixedUpdate(1.0 / 26.0, player);
+    const BuildSprite *landedRpgPickup = imports.sprites->Get(
+        static_cast<std::size_t>(droppedRpgPickupIndex));
+    Require(landedRpgPickup && landedRpgPickup->zVelocity == 0 &&
+                std::abs(landedRpgPickup->position.z - droppedPickupFloor) <= 1024.0,
+            "tossed RPG pickup receives gravity and settles before collection");
+    std::size_t droppedPickupCount = 0;
+    for (int tic = 0; tic < 6; ++tic)
+        droppedPickupCount += pickups.FixedUpdate(player, 1.0 / 26.0);
+    Require(droppedPickupCount == 1 &&
+                imports.sprites->Get(static_cast<std::size_t>(droppedRpgPickupIndex))->texture == -1 &&
+                player.GetState().GetAmmo(Duke3DAmmo::Rockets) ==
+                    rocketsBeforeDroppedPickup + 5,
+            "the landed tossed RPG uses the regular pickup path and grants Atomic rocket ammo");
+
     const std::int32_t deadPlayerPickup = createDefaultPickup(1, 0, 64.0);
     Require(deadPlayerPickup >= 0, "dead-player pickup fixture is created");
     player.Damage(100, Duke3DDamageType::Generic);
