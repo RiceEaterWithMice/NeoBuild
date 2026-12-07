@@ -487,8 +487,10 @@ bool Duke3DActorSystem::ApplyRadiusKnockback(std::size_t spriteIndex,
         return false;
 
     const std::int32_t currentVelocity = std::max(0, actor->knockbackVelocity);
+    const std::int32_t addedVelocity = std::min(
+        static_cast<std::int32_t>(INT16_MAX), velocity);
     actor->knockbackVelocity = std::min(
-        static_cast<std::int32_t>(INT16_MAX), currentVelocity + velocity);
+        static_cast<std::int32_t>(INT16_MAX), currentVelocity + addedVelocity);
     actor->knockbackAngle = angle & 2047;
     return actor->knockbackVelocity > 0;
 }
@@ -1719,9 +1721,10 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
                 sprite->sector = static_cast<std::int16_t>(moved.sector);
         }
 
-        const std::int32_t friction =
-            imports_->world->sectors[static_cast<std::size_t>(sprite->sector)].lotag == 2
-                ? 10 : 5;
+        const bool underwater = sprite->sector >= 0 &&
+            static_cast<std::size_t>(sprite->sector) < imports_->world->sectors.size() &&
+            imports_->world->sectors[static_cast<std::size_t>(sprite->sector)].lotag == 2;
+        const std::int32_t friction = underwater ? 10 : 5;
         actor.knockbackVelocity = std::max(0, actor.knockbackVelocity - friction);
     }
 
