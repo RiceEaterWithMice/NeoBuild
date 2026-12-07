@@ -2042,6 +2042,23 @@ static void TestActorsWeaponsAndPickups()
                 conWeaponPickupSprite->texture == 21,
             "CON-owned weapon sprites are not consumed by the generic pickup system");
 
+    Require(conOwnedPickups.RegisterDefinition({
+                21, Duke3DPickupKind::Ammo, 5,
+                static_cast<std::int32_t>(Duke3DAmmo::Rockets) }),
+            "an explicit pickup rule can override a built-in CON weapon tile");
+    const std::int32_t overriddenWeaponRocketsBefore =
+        player.GetState().GetAmmo(Duke3DAmmo::Rockets);
+    std::size_t overriddenWeaponCollections = 0;
+    for (int tic = 0; tic < 6; ++tic)
+        overriddenWeaponCollections += conOwnedPickups.FixedUpdate(player, 1.0 / 26.0);
+    conWeaponPickupSprite = imports.sprites->Get(
+        static_cast<std::size_t>(conWeaponPickupIndex));
+    Require(overriddenWeaponCollections == 1 && conWeaponPickupSprite &&
+                conWeaponPickupSprite->texture == -1 &&
+                player.GetState().GetAmmo(Duke3DAmmo::Rockets) ==
+                    overriddenWeaponRocketsBefore + 5,
+            "an explicit pickup rule restores generic handling for its CON weapon tile");
+
     Require(conOwnedPickups.RegisterWeaponPickup(650, Duke3DWeapon::RPG, 5),
             "a custom weapon pickup can be registered beside the original CON tiles");
     BuildSprite customWeaponPickup;
