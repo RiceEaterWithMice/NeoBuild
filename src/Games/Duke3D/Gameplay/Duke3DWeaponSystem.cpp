@@ -271,7 +271,6 @@ void Duke3DWeaponSystem::ResetTransientState() noexcept
     projectiles_.clear();
     impacts_.clear();
     heavyBombPickupAges_.clear();
-    heavyBombRespawnTics_.clear();
     heavyBombPickupTicAccumulator_ = 0.0;
     fireCooldown_ = 0.0;
     fireAnimationRemaining_ = 0.0;
@@ -297,14 +296,80 @@ bool Duke3DWeaponSystem::SetHeavyBombRespawnOptions(
     std::int32_t transporterStarTile) noexcept
 {
     if (playerSpriteTile < 0 || playerSpriteTile > INT16_MAX ||
-        (enabled && (respawnTics <= 0 || respawnTics > 32767 ||
-                     transporterStarTile < 0 || transporterStarTile > INT16_MAX)))
+        respawnTics < 0 || respawnTics > 32767 ||
+        (enabled && (respawnTics == 0 || transporterStarTile < 0 ||
+                     transporterStarTile > INT16_MAX)) ||
+        (transporterStarTile < -1 || transporterStarTile > INT16_MAX))
         return false;
 
     respawnItems_ = enabled;
-    heavyBombRespawnItemTime_ = enabled ? respawnTics : 0;
+    heavyBombRespawnItemTime_ = respawnTics;
     playerSpriteTile_ = playerSpriteTile;
-    transporterStarTile_ = enabled ? transporterStarTile : -1;
+    transporterStarTile_ = transporterStarTile;
+    return true;
+}
+
+std::vector<Duke3DHeavyBombRespawnSaveState>
+Duke3DWeaponSystem::CaptureHeavyBombRespawnSaveState() const
+{
+    std::vector<Duke3DHeavyBombRespawnSaveState> state;
+    state.reserve(heavyBombRespawnTics_.size());
+    for (const auto &entry : heavyBombRespawnTics_)
+        state.push_back({ entry.first, entry.second });
+    std::sort(state.begin(), state.end(),
+        [](const Duke3DHeavyBombRespawnSaveState &left,
+           const Duke3DHeavyBombRespawnSaveState &right)
+        {
+            return left.spriteIndex < right.spriteIndex;
+        });
+    return state;
+}
+
+bool Duke3DWeaponSystem::ValidateHeavyBombRespawnSaveState(
+    const std::vector<Duke3DHeavyBombRespawnSaveState> &state,
+    const std::vector<BuildSprite> &sprites) const noexcept
+{
+    if (state.size() > sprites.size()) return false;
+    if (!state.empty() &&
+        (heavyBombPickupTile_ < 0 || transporterStarTile_ < 0 ||
+         !actors_ || heavyBombRespawnItemTime_ <= 0))
+        return false;
+
+    std::size_t previousIndex = 0;
+    bool first = true;
+    for (const Duke3DHeavyBombRespawnSaveState &entry : state)
+    {
+        if (entry.spriteIndex >= sprites.size() || entry.ticsRemaining <= 0 ||
+            entry.ticsRemaining > heavyBombRespawnItemTime_ ||
+            (!first && entry.spriteIndex <= previousIndex))
+            return false;
+
+        const BuildSprite &sprite = sprites[entry.spriteIndex];
+        if (sprite.status != 2 || sprite.texture != heavyBombPickupTile_ ||
+            sprite.owner != static_cast<std::int32_t>(entry.spriteIndex) ||
+            sprite.xRepeat == 0 || sprite.yRepeat == 0 ||
+            (sprite.flags & HiddenSpriteFlag) == 0)
+            return false;
+
+        previousIndex = entry.spriteIndex;
+        first = false;
+    }
+    return true;
+}
+
+bool Duke3DWeaponSystem::RestoreHeavyBombRespawnSaveState(
+    const std::vector<Duke3DHeavyBombRespawnSaveState> &state)
+{
+    if (!imports_ || !imports_->world ||
+        !ValidateHeavyBombRespawnSaveState(state, imports_->world->sprites))
+        return false;
+
+    heavyBombRespawnTics_.clear();
+    for (const Duke3DHeavyBombRespawnSaveState &entry : state)
+    {
+        heavyBombRespawnTics_.emplace(entry.spriteIndex, entry.ticsRemaining);
+        heavyBombPickupAges_.erase(entry.spriteIndex);
+    }
     return true;
 }
 
@@ -938,7 +1003,8 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
 {
     if (!imports_ || !imports_->world || !imports_->sprites || !imports_->geometry ||
         !player_ || heavyBombPickupTile_ < 0 ||
-        (respawnItems_ && (!actors_ || transporterStarTile_ < 0)) ||
+        ((!heavyBombRespawnTics_.empty() || respawnItems_) &&
+            (!actors_ || transporterStarTile_ < 0)) ||
         !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
         return;
 
