@@ -283,6 +283,7 @@ bool Duke3DPickupSystem::RegisterDefinition(const Duke3DPickupDefinition &defini
 
     definitions_[definition.tile] = definition;
     explicitPickupTiles_.insert(definition.tile);
+    conWeaponPickupTiles_.erase(definition.tile);
     return true;
 }
 
