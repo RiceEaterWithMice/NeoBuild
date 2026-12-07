@@ -378,6 +378,14 @@ bool Duke3DWeaponSystem::SetHeavyBombDetonationOptions(
     return true;
 }
 
+void Duke3DWeaponSystem::SetHeavyBombBlastTargetTiles(
+    const std::array<std::int32_t, 9> &tiles) noexcept
+{
+    for (std::size_t index = 0; index < heavyBombBlastTargetTiles_.size(); ++index)
+        heavyBombBlastTargetTiles_[index] =
+            tiles[index] >= 0 && tiles[index] <= INT16_MAX ? tiles[index] : -1;
+}
+
 std::size_t Duke3DWeaponSystem::GetPendingHeavyBombDetonationCount() const noexcept
 {
     return heavyBombDetonationTics_.size();
