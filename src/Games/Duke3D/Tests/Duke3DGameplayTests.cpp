@@ -1946,6 +1946,39 @@ static void TestActorsWeaponsAndPickups()
                 reflectedWallPipeBomb->position.x <= 4096.0,
             "HEAVYHBOMB reflects its direction and loses half its speed after a wall hit");
 
+    BuildSprite negativeFractionPipeBomb;
+    negativeFractionPipeBomb.position = {
+        bombPickupPlayer.position.x + 900.0,
+        bombPickupPlayer.position.y + 900.0,
+        bombPickupPlayer.position.z
+    };
+    negativeFractionPipeBomb.sector = bombPickupPlayer.sector;
+    negativeFractionPipeBomb.status = 2;
+    negativeFractionPipeBomb.clipDistance = 0;
+    negativeFractionPipeBomb.texture = 362;
+    negativeFractionPipeBomb.shade = -17;
+    negativeFractionPipeBomb.xRepeat = 9;
+    negativeFractionPipeBomb.yRepeat = 9;
+    negativeFractionPipeBomb.yVelocity = 4;
+    negativeFractionPipeBomb.flags = 257u;
+    negativeFractionPipeBomb.angle = 1728;
+    negativeFractionPipeBomb.xVelocity = 1;
+    negativeFractionPipeBomb.owner =
+        static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(negativeFractionPipeBomb);
+    const std::int32_t negativeFractionPipeBombIndex =
+        imports.sprites->Create(negativeFractionPipeBomb);
+    Require(negativeFractionPipeBombIndex >= 0 &&
+                world.sineTable[1728] < 0 && world.sineTable[1728] > -16384,
+            "a one-unit pipe-bomb velocity produces a negative fractional fixed-point step");
+    advancePipeBombTic();
+    const BuildSprite *negativeFractionPipeBombResult = imports.sprites->Get(
+        static_cast<std::size_t>(negativeFractionPipeBombIndex));
+    Require(negativeFractionPipeBombResult &&
+                negativeFractionPipeBombResult->position.y ==
+                    negativeFractionPipeBomb.position.y - 1.0,
+            "Atomic arithmetic shifting preserves a negative one-unit bomb movement step");
+
     const std::int32_t pipeBombAmmoBeforeDrop =
         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
     BuildSprite droppedPipeBomb;
