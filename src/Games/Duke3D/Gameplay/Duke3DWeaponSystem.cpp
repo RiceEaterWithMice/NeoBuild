@@ -1005,10 +1005,18 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
         [](const Projectile &impact) { return impact.spriteIndex < 0; }), impacts_.end());
 }
 
-void Duke3DWeaponSystem::SetHeavyBombWaterSplashTile(std::int32_t tile) noexcept
+bool Duke3DWeaponSystem::SetHeavyBombWaterSplashTile(std::int32_t tile) noexcept
 {
-    waterSplashTile_ = tile >= 0 && tile <= INT16_MAX - 4 ? tile : -1;
+    if (tile < 0 || tile > INT16_MAX - 4)
+    {
+        waterSplashTile_ = -1;
+        heavyBombInWater_.clear();
+        return false;
+    }
+
+    waterSplashTile_ = tile;
     heavyBombInWater_.clear();
+    return true;
 }
 
 std::size_t Duke3DWeaponSystem::InitializeHeavyBombMapActors()
