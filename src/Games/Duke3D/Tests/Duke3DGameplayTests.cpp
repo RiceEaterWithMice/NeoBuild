@@ -3257,6 +3257,8 @@ static void TestWeaponAndInventoryFramework()
             verticalBlastTarget->position.z - bombForVerticalBlast->position.z) >> 4;
     Require(targetDistanceFromBomb == 64,
             "the vertical blast fixture is halfway through the 128-unit Atomic radius");
+    const BuildVector3 blastTargetFixturePosition = verticalBlastTarget->position;
+    const std::int16_t blastTargetFixtureSector = verticalBlastTarget->sector;
 
     Duke3DActorDefinition bossBlastDefinition;
     bossBlastDefinition.tile = 1014;
@@ -3269,10 +3271,10 @@ static void TestWeaponAndInventoryFramework()
     BuildSprite bossBlastSprite;
     bossBlastSprite.position = {
         bombForVerticalBlast->position.x - 32.0,
-        verticalBlastTarget->position.y,
-        verticalBlastTarget->position.z
+        blastTargetFixturePosition.y,
+        blastTargetFixturePosition.z
     };
-    bossBlastSprite.sector = verticalBlastTarget->sector;
+    bossBlastSprite.sector = blastTargetFixtureSector;
     bossBlastSprite.status = 1;
     bossBlastSprite.texture = 1014;
     bossBlastSprite.flags = 257u;
@@ -3300,8 +3302,8 @@ static void TestWeaponAndInventoryFramework()
     Require(actors.RegisterDefinition(flammableActorDefinition),
             "a configured flammable actor definition is registered");
     BuildSprite flammableStatusOne;
-    flammableStatusOne.position = verticalBlastTarget->position;
-    flammableStatusOne.sector = verticalBlastTarget->sector;
+    flammableStatusOne.position = blastTargetFixturePosition;
+    flammableStatusOne.sector = blastTargetFixtureSector;
     flammableStatusOne.status = 1;
     flammableStatusOne.texture = 1012;
     flammableStatusOne.flags = 0;
@@ -3326,8 +3328,8 @@ static void TestWeaponAndInventoryFramework()
     Require(actors.RegisterDefinition(unarmedActorDefinition),
             "a passive actor definition is registered for radius eligibility testing");
     BuildSprite unarmedStatusOne;
-    unarmedStatusOne.position = verticalBlastTarget->position;
-    unarmedStatusOne.sector = verticalBlastTarget->sector;
+    unarmedStatusOne.position = blastTargetFixturePosition;
+    unarmedStatusOne.sector = blastTargetFixtureSector;
     unarmedStatusOne.status = 1;
     unarmedStatusOne.texture = 1010;
     unarmedStatusOne.flags = 0;
@@ -3347,8 +3349,8 @@ static void TestWeaponAndInventoryFramework()
     Require(actors.RegisterDefinition(missingExtraDefinition),
             "an actor definition is registered for missing extra eligibility testing");
     BuildSprite missingExtraStatusOne;
-    missingExtraStatusOne.position = verticalBlastTarget->position;
-    missingExtraStatusOne.sector = verticalBlastTarget->sector;
+    missingExtraStatusOne.position = blastTargetFixturePosition;
+    missingExtraStatusOne.sector = blastTargetFixtureSector;
     missingExtraStatusOne.status = 1;
     missingExtraStatusOne.texture = 1013;
     missingExtraStatusOne.flags = 257u;
@@ -3373,8 +3375,8 @@ static void TestWeaponAndInventoryFramework()
     Require(actors.RegisterDefinition(unsupportedStatusDefinition),
             "an actor definition is registered for an unsupported stat list");
     BuildSprite unsupportedStatus;
-    unsupportedStatus.position = verticalBlastTarget->position;
-    unsupportedStatus.sector = verticalBlastTarget->sector;
+    unsupportedStatus.position = blastTargetFixturePosition;
+    unsupportedStatus.sector = blastTargetFixtureSector;
     unsupportedStatus.status = 3;
     unsupportedStatus.texture = 1011;
     unsupportedStatus.flags = 257u;
