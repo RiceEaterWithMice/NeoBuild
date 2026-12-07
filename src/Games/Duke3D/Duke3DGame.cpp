@@ -991,6 +991,17 @@ bool Duke3DGame::StartGameplaySystems()
         ShutdownGameplaySystems();
         return false;
     }
+    weapons_.SetHeavyBombBlastTargetTiles({
+        pluto_.GetDefineValue("TRIPBOMB"),
+        pluto_.GetDefineValue("QUEBALL"),
+        pluto_.GetDefineValue("STRIPEBALL"),
+        pluto_.GetDefineValue("DUKELYINGDEAD"),
+        pluto_.GetDefineValue("BOX"),
+        pluto_.GetDefineValue("TREE1"),
+        pluto_.GetDefineValue("TREE2"),
+        pluto_.GetDefineValue("TIRE"),
+        pluto_.GetDefineValue("CONE")
+    });
     weapons_.InitializeHeavyBombMapActors();
     if (!weapons_.SetHeavyBombRespawnOptions(settings_.respawnItems,
             pluto_.GetDefineValue("RESPAWNITEMTIME"),
