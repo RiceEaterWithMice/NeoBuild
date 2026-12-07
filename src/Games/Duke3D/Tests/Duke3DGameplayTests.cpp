@@ -2100,6 +2100,7 @@ static void TestActorsWeaponsAndPickups()
         imports.sprites->Create(respawningMapPipeBomb);
     Require(respawningMapPipeBombIndex >= 0,
             "a map-owned HEAVYHBOMB is created for item respawn testing");
+    const std::size_t respawnMarkerStart = world.sprites.size();
     for (int tic = 0; tic < 9; ++tic)
         advancePipeBombTic();
     const BuildSprite *hiddenRespawningPipeBomb = imports.sprites->Get(
@@ -2107,13 +2108,53 @@ static void TestActorsWeaponsAndPickups()
     Require(hiddenRespawningPipeBomb && hiddenRespawningPipeBomb->texture == 362 &&
                 hiddenRespawningPipeBomb->flags == 0x8000u,
             "collecting a map-owned HEAVYHBOMB hides it without deleting its tile");
-    for (int tic = 0; tic < 767; ++tic)
+    auto respawnMarker = std::find_if(
+        world.sprites.begin() + static_cast<std::ptrdiff_t>(respawnMarkerStart),
+        world.sprites.end(),
+        [respawningMapPipeBombIndex](const BuildSprite &candidate)
+        {
+            return candidate.status == 1 && candidate.texture == 3190 &&
+                candidate.owner == respawningMapPipeBombIndex;
+        });
+    Require(respawnMarker != world.sprites.end() &&
+                respawnMarker->xRepeat == 24 && respawnMarker->yRepeat == 24 &&
+                respawnMarker->clipDistance == 0 && respawnMarker->hitag == 0,
+            "collecting a map-owned HEAVYHBOMB creates Atomic's red respawn marker");
+    const std::size_t respawnMarkerIndex = static_cast<std::size_t>(
+        std::distance(world.sprites.begin(), respawnMarker));
+
+    for (int tic = 0; tic < 383; ++tic)
+        advancePipeBombTic();
+    const BuildSprite *redRespawnMarker = imports.sprites->Get(respawnMarkerIndex);
+    Require(redRespawnMarker && redRespawnMarker->texture == 3190 &&
+                redRespawnMarker->hitag == 383,
+            "the Atomic respawn marker stays red through the first 383 tics");
+    advancePipeBombTic();
+    const BuildSprite *yellowRespawnMarker = imports.sprites->Get(respawnMarkerIndex);
+    Require(yellowRespawnMarker && yellowRespawnMarker->texture == 3200 &&
+                yellowRespawnMarker->hitag == 384,
+            "the Atomic respawn marker turns yellow at half the item timer");
+    for (int tic = 0; tic < 192; ++tic)
+        advancePipeBombTic();
+    yellowRespawnMarker = imports.sprites->Get(respawnMarkerIndex);
+    Require(yellowRespawnMarker && yellowRespawnMarker->texture == 3200 &&
+                yellowRespawnMarker->hitag == 576,
+            "the Atomic respawn marker remains yellow through three quarters of the timer");
+    advancePipeBombTic();
+    const BuildSprite *greenRespawnMarker = imports.sprites->Get(respawnMarkerIndex);
+    Require(greenRespawnMarker && greenRespawnMarker->texture == 3210 &&
+                greenRespawnMarker->hitag == 577,
+            "the Atomic respawn marker turns green after three quarters of the timer");
+    for (int tic = 0; tic < 190; ++tic)
         advancePipeBombTic();
     hiddenRespawningPipeBomb = imports.sprites->Get(
         static_cast<std::size_t>(respawningMapPipeBombIndex));
+    greenRespawnMarker = imports.sprites->Get(respawnMarkerIndex);
     Require(hiddenRespawningPipeBomb && hiddenRespawningPipeBomb->texture == 362 &&
-                hiddenRespawningPipeBomb->flags == 0x8000u,
-            "a map-owned HEAVYHBOMB remains hidden until its 768-tic respawn timer expires");
+                hiddenRespawningPipeBomb->flags == 0x8000u &&
+                greenRespawnMarker && greenRespawnMarker->texture == 3210 &&
+                greenRespawnMarker->hitag == 767,
+            "the map bomb and green respawn marker remain active one tic before respawn");
     const std::size_t respawnStarStart = world.sprites.size();
     advancePipeBombTic();
     BuildSprite *reappearedMapPipeBomb = imports.sprites->Get(
@@ -2137,6 +2178,11 @@ static void TestActorsWeaponsAndPickups()
                     std::distance(world.sprites.begin(), transporterStar))),
             "map bomb respawn creates a registered Atomic transporter-star actor");
     reappearedMapPipeBomb->position.x += 900.0;
+    advancePipeBombTic();
+    const BuildSprite *expiredRespawnMarker = imports.sprites->Get(respawnMarkerIndex);
+    Require(expiredRespawnMarker && expiredRespawnMarker->texture == -1 &&
+                expiredRespawnMarker->xRepeat == 0 && expiredRespawnMarker->yRepeat == 0,
+            "the Atomic respawn marker is removed after the item respawn timer expires");
 
     BuildSprite thrownWhileRespawning;
     thrownWhileRespawning.position = { bombPickupPlayer.position.x + 96.0,
