@@ -217,16 +217,7 @@ public:
         if (slot == slotEnd) return false;
 
         const BuildVoiceHandle handle = slot->handle;
-        const auto active = std::find_if(activeVoices_.begin(), activeVoices_.end(),
-            [handle, number](const ActiveVoice &voice)
-            {
-                return voice.handle == handle && voice.number == number &&
-                    voice.spriteOwned;
-            });
-        if (active != activeVoices_.end())
-            StopVoice(handle);
-        else if (handle > 0)
-            audio_->Stop(handle);
+        if (handle > 0) audio_->Stop(handle);
         return true;
     }
 

@@ -3678,7 +3678,14 @@ static void TestPlutoRuntime()
                 !sounds.HasActiveVoiceForOwner(mikeSoundActorIndex),
             "mikesnd waits while another actor occupies the numbered SoundOwner slots");
     Require(sounds.StopNumberedFromOwner(42, soundSourceActorIndex),
-            "the other actor releases the numbered sound owner slot");
+            "the other actor requests a stop for its numbered sound");
+    Require(sounds.HasActiveSpriteNumberedSound(42),
+            "stopenvsound keeps its SoundOwner count until the mixer callback arrives");
+    Require(imports.audio != nullptr,
+            "mikesnd test has access to the engine audio update");
+    imports.audio->Update();
+    Require(!sounds.HasActiveSpriteNumberedSound(42),
+            "the mixer completion callback releases the stopped SoundOwner slot");
     runtime.FixedUpdate(1.0 / 26.0);
     Require(sounds.HasActiveVoiceForOwner(mikeSoundActorIndex) &&
                 sounds.HasActiveSpriteNumberedSound(42),
