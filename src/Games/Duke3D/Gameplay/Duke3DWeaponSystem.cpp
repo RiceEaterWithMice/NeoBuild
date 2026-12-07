@@ -1184,6 +1184,8 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
 
     while (heavyBombPickupTicAccumulator_ + 1.0e-9 >= ActorTicSeconds)
     {
+        std::vector<std::size_t> respawnedThisTic;
+
         // Move native bomb actors before testing their pickup conditions.
         UpdateHeavyBombActorTic();
 
@@ -1207,6 +1209,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
 
             sprite->flags = 257u;
             heavyBombRespawnTics_.erase(respawn);
+            respawnedThisTic.push_back(spriteIndex);
             // A bomb keeps the age it had when Atomic hid it for respawn.
             heavyBombPickupAges_[spriteIndex] = PickupDelayTics;
 
@@ -1255,6 +1258,10 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
             for (std::size_t spriteIndex = 0;
                  spriteIndex < imports_->world->sprites.size(); ++spriteIndex)
             {
+                if (std::find(respawnedThisTic.begin(), respawnedThisTic.end(),
+                              spriteIndex) != respawnedThisTic.end())
+                    continue;
+
                 auto age = heavyBombPickupAges_.find(spriteIndex);
                 if (state.GetAmmo(Duke3DAmmo::PipeBombs) >= maximumAmmo)
                     break;
