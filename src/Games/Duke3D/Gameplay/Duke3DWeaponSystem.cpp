@@ -1198,6 +1198,8 @@ std::size_t Duke3DWeaponSystem::InitializeHeavyBombMapActors()
         sprite->yRepeat = 9;
         sprite->yVelocity = 4;
         sprite->flags = static_cast<std::uint16_t>(sprite->flags | 257u);
+        if (sprite->extra <= 0 && heavyBombStrength_ > 0)
+            sprite->extra = static_cast<std::int16_t>(heavyBombStrength_);
         ++initialized;
     }
 
@@ -1465,6 +1467,225 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
 
     // Sprites created by the bomb actor begin their own updates next tic.
     UpdateHeavyBombWaterSplashActors(spriteCount);
+}
+
+bool Duke3DWeaponSystem::StartHeavyBombDetonation(
+    std::size_t spriteIndex) noexcept
+{
+    if (!imports_ || !imports_->sprites || heavyBombPickupTile_ < 0 ||
+        heavyBombBlastRadius_ <= 0 || heavyBombStrength_ <= 0)
+        return false;
+
+    const BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+    if (!sprite || sprite->status != 2 ||
+        sprite->texture != heavyBombPickupTile_ ||
+        sprite->xRepeat == 0 || sprite->yRepeat == 0 ||
+        (sprite->flags & HiddenSpriteFlag) != 0)
+        return false;
+
+    return heavyBombDetonationTics_.emplace(spriteIndex, 0u).second;
+}
+
+void Duke3DWeaponSystem::DetonateOwnedHeavyBombs() noexcept
+{
+    if (!imports_ || !imports_->world || !player_) return;
+    const std::int32_t playerSpriteIndex = player_->GetPlayerSpriteIndex();
+    if (playerSpriteIndex < 0) return;
+
+    for (std::size_t spriteIndex = 0;
+         spriteIndex < imports_->world->sprites.size(); ++spriteIndex)
+    {
+        const BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+        if (sprite && sprite->owner == playerSpriteIndex)
+            StartHeavyBombDetonation(spriteIndex);
+    }
+}
+
+void Duke3DWeaponSystem::ApplyHeavyBombBlast(
+    std::size_t spriteIndex, const BuildSprite &bomb)
+{
+    if (!imports_ || !imports_->world || !imports_->sprites ||
+        !imports_->geometry || !actors_ || heavyBombBlastRadius_ <= 0)
+        return;
+
+    const std::int32_t strength = bomb.extra > 0
+        ? bomb.extra : heavyBombStrength_;
+    if (strength <= 0) return;
+
+    const std::int32_t damage1 = strength >> 2;
+    const std::int32_t damage2 = strength - (strength >> 1);
+    const std::int32_t damage3 = strength - (strength >> 2);
+    const std::int32_t damage4 = strength;
+    const double radius = static_cast<double>(heavyBombBlastRadius_);
+
+    actors_->ApplyRadiusDamage(bomb.position, bomb.sector, radius,
+        damage1, damage2, damage3, damage4);
+
+    const auto damageAtDistance = [this, radius, damage1, damage2,
+                                    damage3, damage4](double distance)
+    {
+        if (distance < radius / 3.0)
+        {
+            const std::int32_t upper = damage4 > damage3 ? damage4 : damage3 + 1;
+            return std::uniform_int_distribution<std::int32_t>(
+                damage3, upper - 1)(heavyBombRandom_);
+        }
+        if (distance < radius * 2.0 / 3.0)
+        {
+            const std::int32_t upper = damage3 > damage2 ? damage3 : damage2 + 1;
+            return std::uniform_int_distribution<std::int32_t>(
+                damage2, upper - 1)(heavyBombRandom_);
+        }
+        const std::int32_t upper = damage2 > damage1 ? damage2 : damage1 + 1;
+        return std::uniform_int_distribution<std::int32_t>(
+            damage1, upper - 1)(heavyBombRandom_);
+    };
+
+    const std::size_t spriteCount = imports_->world->sprites.size();
+    for (std::size_t targetIndex = 0; targetIndex < spriteCount; ++targetIndex)
+    {
+        if (targetIndex == spriteIndex) continue;
+        BuildSprite *target = imports_->sprites->Get(targetIndex);
+        if (!target || target->sector < 0 ||
+            static_cast<std::size_t>(target->sector) >= imports_->world->sectors.size() ||
+            target->texture < 0 || target->xRepeat == 0 || target->yRepeat == 0 ||
+            (target->flags & HiddenSpriteFlag) != 0)
+            continue;
+
+        const double dx = target->position.x - bomb.position.x;
+        const double dy = target->position.y - bomb.position.y;
+        const double distance = std::hypot(dx, dy);
+        if (distance >= radius) continue;
+
+        const BuildVector3 targetEye{
+            target->position.x, target->position.y, target->position.z - 8.0 * 256.0
+        };
+        const BuildVector3 blastEye{
+            bomb.position.x, bomb.position.y, bomb.position.z - 12.0 * 256.0
+        };
+        if (!imports_->geometry->CanSee(
+                targetEye, target->sector, blastEye, bomb.sector))
+            continue;
+
+        if (worldObjects_)
+            worldObjects_->ApplyDamage(targetIndex, damageAtDistance(distance));
+    }
+
+    if (player_ && imports_->world)
+    {
+        const BuildCamera &camera = imports_->world->camera;
+        if (camera.sector >= 0 &&
+            static_cast<std::size_t>(camera.sector) < imports_->world->sectors.size())
+        {
+            const double dx = camera.position.x - bomb.position.x;
+            const double dy = camera.position.y - bomb.position.y;
+            const double distance = std::hypot(dx, dy);
+            if (distance < radius)
+            {
+                const BuildVector3 playerEye{
+                    camera.position.x, camera.position.y,
+                    camera.position.z - 8.0 * 256.0
+                };
+                const BuildVector3 blastEye{
+                    bomb.position.x, bomb.position.y,
+                    bomb.position.z - 12.0 * 256.0
+                };
+                if (imports_->geometry->CanSee(
+                        playerEye, camera.sector, blastEye, bomb.sector))
+                    player_->Damage(damageAtDistance(distance),
+                                    Duke3DDamageType::Explosion);
+            }
+        }
+    }
+
+    if (sounds_)
+    {
+        const Duke3DSoundBank::NumberedSound *explosionSound =
+            sounds_->FindAliasDefinition("PIPEBOMB_EXPLODE");
+        if (!explosionSound || explosionSound->number < 0)
+            throw std::runtime_error(
+                "Duke3D is missing the required PIPEBOMB_EXPLODE sound definition");
+        sounds_->PlayNumberedAt(explosionSound->number, bomb.position, bomb.sector,
+            {}, false, static_cast<std::int32_t>(spriteIndex));
+    }
+}
+
+void Duke3DWeaponSystem::UpdateHeavyBombDetonations()
+{
+    if (!imports_ || !imports_->world || !imports_->sprites ||
+        !actors_ || explosionTile_ < 0 || explosionBottomTile_ < 0)
+        return;
+
+    std::vector<BuildSprite> pendingExplosions;
+    for (auto it = heavyBombDetonationTics_.begin();
+         it != heavyBombDetonationTics_.end(); )
+    {
+        const std::size_t spriteIndex = it->first;
+        BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+        if (!sprite || sprite->status != 2 ||
+            sprite->texture != heavyBombPickupTile_)
+        {
+            it = heavyBombDetonationTics_.erase(it);
+            continue;
+        }
+
+        const std::uint8_t tics = ++it->second;
+        if (tics == 2)
+        {
+            sprite->yRepeat = 0;
+            const BuildSprite bomb = *sprite;
+            ApplyHeavyBombBlast(spriteIndex, bomb);
+
+            BuildSprite explosion;
+            explosion.position = bomb.position;
+            explosion.sector = bomb.sector;
+            explosion.status = 5;
+            explosion.texture = static_cast<std::int16_t>(explosionTile_);
+            explosion.flags = 0;
+            explosion.shade = -127;
+            explosion.clipDistance = 0;
+            explosion.xRepeat = 48;
+            explosion.yRepeat = 48;
+            explosion.owner = static_cast<std::int16_t>(spriteIndex);
+            pendingExplosions.push_back(explosion);
+
+            if (bomb.zVelocity == 0)
+            {
+                explosion.texture = static_cast<std::int16_t>(explosionBottomTile_);
+                pendingExplosions.push_back(explosion);
+            }
+        }
+
+        if (tics > 20)
+        {
+            if (sprite->owner == static_cast<std::int32_t>(spriteIndex) &&
+                respawnItems_)
+            {
+                sprite->flags = HiddenSpriteFlag;
+                heavyBombRespawnTics_[spriteIndex] = heavyBombRespawnItemTime_;
+                heavyBombPickupAges_.erase(spriteIndex);
+            } else
+            {
+                sprite->texture = -1;
+                sprite->flags = static_cast<std::uint16_t>(
+                    sprite->flags | HiddenSpriteFlag);
+                sprite->xRepeat = 0;
+                sprite->yRepeat = 0;
+                heavyBombPickupAges_.erase(spriteIndex);
+            }
+            it = heavyBombDetonationTics_.erase(it);
+        } else
+            ++it;
+    }
+
+    for (const BuildSprite &effect : pendingExplosions)
+    {
+        const std::int32_t effectIndex = imports_->sprites->Create(effect);
+        if (effectIndex < 0 ||
+            !actors_->TrackActorSprite(static_cast<std::size_t>(effectIndex), true))
+            throw std::runtime_error(
+                "Duke3D could not start the CON explosion actor for a pipe bomb");
+    }
 }
 
 void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
