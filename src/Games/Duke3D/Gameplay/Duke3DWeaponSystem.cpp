@@ -275,6 +275,7 @@ void Duke3DWeaponSystem::ResetTransientState() noexcept
     projectiles_.clear();
     impacts_.clear();
     heavyBombPickupAges_.clear();
+    heavyBombInWater_.clear();
     heavyBombPickupTicAccumulator_ = 0.0;
     fireCooldown_ = 0.0;
     fireAnimationRemaining_ = 0.0;
@@ -1065,7 +1066,14 @@ void Duke3DWeaponSystem::UpdateHeavyBombWaterSplashActors(
         if (!sprite || sprite->status != 5 ||
             sprite->extra != TransientSpriteExtra ||
             sprite->texture < waterSplashTile_ ||
-            sprite->texture > waterSplashTile_ + 4)
+            sprite->texture > waterSplashTile_ + 4 ||
+            sprite->owner < 0 ||
+            static_cast<std::size_t>(sprite->owner) >= imports_->world->sprites.size())
+            continue;
+
+        const BuildSprite *sourceBomb = imports_->sprites->Get(
+            static_cast<std::size_t>(sprite->owner));
+        if (!sourceBomb || sourceBomb->status != 2)
             continue;
 
         if (sprite->sector < 0 ||
@@ -1263,6 +1271,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
                 splash.xRepeat = 12;
                 splash.yRepeat = 12;
                 splash.owner = static_cast<std::int16_t>(spriteIndex);
+                splash.angle = sprite->angle;
                 splash.extra = TransientSpriteExtra;
                 splash.position.z = imports_->geometry->GetFloorZ(
                     sprite->sector, sprite->position.x, sprite->position.y);
