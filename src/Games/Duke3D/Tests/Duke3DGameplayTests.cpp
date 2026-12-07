@@ -2001,6 +2001,54 @@ static void TestActorsWeaponsAndPickups()
                 reflectedWallPipeBomb->position.x <= 4096.0,
             "HEAVYHBOMB reflects its direction and loses half its speed after a wall hit");
 
+    BuildSprite spriteCollisionBlocker;
+    spriteCollisionBlocker.position = { 2700.0, 0.0,
+        imports.geometry->GetFloorZ(0, 2700.0, 0.0) - 256.0 };
+    spriteCollisionBlocker.sector = 0;
+    spriteCollisionBlocker.status = 1;
+    spriteCollisionBlocker.texture = 0;
+    spriteCollisionBlocker.flags = 1u;
+    spriteCollisionBlocker.xRepeat = 16;
+    spriteCollisionBlocker.yRepeat = 32;
+    spriteCollisionBlocker.clipDistance = 32;
+    const std::int32_t spriteCollisionBlockerIndex =
+        imports.sprites->Create(spriteCollisionBlocker);
+    Require(spriteCollisionBlockerIndex >= 0,
+            "a clipping sprite is created for HEAVYHBOMB collision-type testing");
+
+    BuildSprite spriteCollisionPipeBomb;
+    spriteCollisionPipeBomb.position = { 2500.0, 0.0,
+        imports.geometry->GetFloorZ(0, 2500.0, 0.0) - 256.0 };
+    spriteCollisionPipeBomb.sector = 0;
+    spriteCollisionPipeBomb.status = 2;
+    spriteCollisionPipeBomb.clipDistance = 0;
+    spriteCollisionPipeBomb.texture = 362;
+    spriteCollisionPipeBomb.shade = -17;
+    spriteCollisionPipeBomb.xRepeat = 9;
+    spriteCollisionPipeBomb.yRepeat = 9;
+    spriteCollisionPipeBomb.yVelocity = 4;
+    spriteCollisionPipeBomb.flags = 257u;
+    spriteCollisionPipeBomb.angle = 0;
+    spriteCollisionPipeBomb.xVelocity = 128;
+    spriteCollisionPipeBomb.owner =
+        static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    const std::int32_t spriteCollisionPipeBombIndex =
+        imports.sprites->Create(spriteCollisionPipeBomb);
+    Require(spriteCollisionPipeBombIndex >= 0,
+            "HEAVYHBOMB is created with a sprite directly in its path");
+    advancePipeBombTic();
+    const BuildSprite *spriteCollisionPipeBombResult = imports.sprites->Get(
+        static_cast<std::size_t>(spriteCollisionPipeBombIndex));
+    Require(spriteCollisionPipeBombResult &&
+                spriteCollisionPipeBombResult->position.x < 2700.0 &&
+                spriteCollisionPipeBombResult->angle == 0,
+            "HEAVYHBOMB stops at a sprite without applying the wall-reflection response");
+    Require(imports.sprites->Destroy(
+                static_cast<std::size_t>(spriteCollisionPipeBombIndex)) &&
+                imports.sprites->Destroy(
+                    static_cast<std::size_t>(spriteCollisionBlockerIndex)),
+            "HEAVYHBOMB sprite-collision fixtures are removed");
+
     BuildSprite negativeFractionPipeBomb;
     negativeFractionPipeBomb.position = {
         bombPickupPlayer.position.x + 900.0,
