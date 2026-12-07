@@ -52,8 +52,10 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     impacts_.clear();
     heavyBombPickupAges_.clear();
     heavyBombRespawnTics_.clear();
+    heavyBombInWater_.clear();
     heavyBombPickupTicAccumulator_ = 0.0;
     heavyBombPickupTile_ = -1;
+    waterSplashTile_ = -1;
     heavyBombRespawnItemTime_ = 0;
     playerSpriteTile_ = -1;
     transporterStarTile_ = -1;
@@ -173,8 +175,10 @@ void Duke3DWeaponSystem::Shutdown() noexcept
     visuals_.clear();
     heavyBombPickupAges_.clear();
     heavyBombRespawnTics_.clear();
+    heavyBombInWater_.clear();
     heavyBombPickupTicAccumulator_ = 0.0;
     heavyBombPickupTile_ = -1;
+    waterSplashTile_ = -1;
     heavyBombRespawnItemTime_ = 0;
     playerSpriteTile_ = -1;
     respawnItems_ = false;
@@ -1000,6 +1004,12 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
         [](const Projectile &impact) { return impact.spriteIndex < 0; }), impacts_.end());
 }
 
+void Duke3DWeaponSystem::SetHeavyBombWaterSplashTile(std::int32_t tile) noexcept
+{
+    waterSplashTile_ = tile >= 0 && tile <= INT16_MAX ? tile : -1;
+    heavyBombInWater_.clear();
+}
+
 std::size_t Duke3DWeaponSystem::InitializeHeavyBombMapActors()
 {
     if (!imports_ || !imports_->world || !imports_->sprites ||
@@ -1031,6 +1041,66 @@ std::size_t Duke3DWeaponSystem::InitializeHeavyBombMapActors()
     }
 
     return initialized;
+}
+
+void Duke3DWeaponSystem::UpdateHeavyBombWaterSplashActors(
+    std::size_t spriteCount)
+{
+    if (!imports_ || !imports_->world || !imports_->sprites || waterSplashTile_ < 0)
+        return;
+
+    spriteCount = std::min(spriteCount, imports_->world->sprites.size());
+    for (std::size_t spriteIndex = 0; spriteIndex < spriteCount; ++spriteIndex)
+    {
+        BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
+        if (!sprite || sprite->status != 5 ||
+            sprite->extra != TransientSpriteExtra ||
+            sprite->texture < waterSplashTile_ ||
+            sprite->texture > waterSplashTile_ + 4)
+            continue;
+
+        if (sprite->sector < 0 ||
+            static_cast<std::size_t>(sprite->sector) >= imports_->world->sectors.size())
+        {
+            sprite->texture = -1;
+            sprite->flags = HiddenSpriteFlag;
+            continue;
+        }
+
+        ++sprite->lotag;
+        if (sprite->lotag == 1)
+        {
+            const std::int16_t lotag =
+                imports_->world->sectors[static_cast<std::size_t>(sprite->sector)].lotag;
+            if (lotag != 1 && lotag != 2)
+            {
+                sprite->texture = -1;
+                sprite->flags = HiddenSpriteFlag;
+                continue;
+            }
+
+            if (sounds_)
+            {
+                const Duke3DSoundBank::NumberedSound *splashSound =
+                    sounds_->FindAliasDefinition("ITEM_SPLASH");
+                if (splashSound && splashSound->number >= 0)
+                    sounds_->PlayNumberedAt(splashSound->number, sprite->position,
+                        sprite->sector, {}, false, static_cast<std::int32_t>(spriteIndex));
+            }
+        }
+
+        if (sprite->lotag == 3)
+        {
+            sprite->lotag = 0;
+            ++sprite->hitag;
+            if (sprite->hitag >= 5)
+            {
+                sprite->texture = -1;
+                sprite->flags = HiddenSpriteFlag;
+            } else
+                sprite->texture = static_cast<std::int16_t>(waterSplashTile_ + sprite->hitag);
+        }
+    }
 }
 
 void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
@@ -1165,6 +1235,34 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
         } else
             sprite->position.z = nextZ;
 
+        // Atomic raises a settled bomb slightly in a surface-water sector.
+        const BuildSector &movedSector =
+            world.sectors[static_cast<std::size_t>(sprite->sector)];
+        if (movedSector.lotag == 1 && sprite->zVelocity == 0)
+        {
+            sprite->position.z += 32.0 * 256.0;
+            if (heavyBombInWater_.insert(spriteIndex).second && waterSplashTile_ >= 0)
+            {
+                BuildSprite splash;
+                splash.position = sprite->position;
+                splash.sector = sprite->sector;
+                splash.status = 5;
+                splash.texture = static_cast<std::int16_t>(waterSplashTile_);
+                splash.flags = 128u;
+                splash.shade = -16;
+                splash.clipDistance = 0;
+                splash.xRepeat = 12;
+                splash.yRepeat = 12;
+                splash.owner = static_cast<std::int16_t>(spriteIndex);
+                splash.extra = TransientSpriteExtra;
+                splash.position.z = imports_->geometry->GetFloorZ(
+                    sprite->sector, sprite->position.x, sprite->position.y);
+                if (imports_->sprites->Create(splash) < 0)
+                    throw std::runtime_error("Duke3D could not create the HEAVYHBOMB water splash");
+            }
+        } else
+            heavyBombInWater_.erase(spriteIndex);
+
         if (sprite->xVelocity > 0)
         {
             const std::int32_t friction = 5 + (sector.lotag == 2 ? 10 : 0);
@@ -1189,6 +1287,9 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
             }
         }
     }
+
+    // Sprites created by the bomb actor begin their own updates next tic.
+    UpdateHeavyBombWaterSplashActors(spriteCount);
 }
 
 void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
