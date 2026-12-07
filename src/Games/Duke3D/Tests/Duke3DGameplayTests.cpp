@@ -3013,6 +3013,12 @@ static void TestPlutoRuntime()
                         "enda\n"
                         "actor 146 50\n"
                         "    state TEST_TOSSWEAPON\n"
+                        "enda\n"
+                        "actor 350 50\n"
+                        "    fall\n"
+                        "enda\n"
+                        "actor 361 50\n"
+                        "    fall\n"
                         "enda\n")),
             "test GAME.CON is written");
     Require(fileSystem->WriteFile("DEFS.CON",
@@ -3093,7 +3099,7 @@ static void TestPlutoRuntime()
                 tossedPickups.RegisterWeaponPickup(rpgPickupTile, Duke3DWeapon::RPG, 5) &&
                 tossedPickups.RegisterWeaponPickup(
                     shrinkerPickupTile, Duke3DWeapon::Shrinker, 10),
-            "CON weapon sprite defines register their normal weapon pickup behavior");
+            "standalone pickup tests can register the synthetic CON weapon tiles");
 
     std::string musicTrack;
     Require(runtime.HasMusicDefinitions() &&
@@ -3767,6 +3773,8 @@ static void TestPlutoRuntime()
             "Atomic tossweapon exercises both the CON-defined RPG drop and explosion alternatives");
     const BuildSprite *spawnedRpgDrop = imports.sprites->Get(
         static_cast<std::size_t>(spawnedRpgDropIndex));
+    Require(actors.IsActor(static_cast<std::size_t>(spawnedRpgDropIndex)),
+            "tossweapon registers the dropped RPG so its original CON actor script runs");
     Require(spawnedRpgDrop && spawnedRpgDrop->sector == tossPlayerSprite.sector &&
                 spawnedRpgDrop->position.x == tossPlayerSprite.position.x &&
                 spawnedRpgDrop->position.y == tossPlayerSprite.position.y &&
