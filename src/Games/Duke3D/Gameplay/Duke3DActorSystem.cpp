@@ -566,6 +566,54 @@ std::int32_t Duke3DActorSystem::AddTransientEffect(
     return spriteIndex;
 }
 
+std::size_t Duke3DActorSystem::SpawnPipeBombScrap(
+    std::size_t sourceSprite, std::int32_t scrapTile, std::int32_t count,
+    std::mt19937 &random)
+{
+    if (!imports_ || !imports_->sprites || !imports_->world ||
+        scrapTile < 0 || scrapTile > INT16_MAX - 15 || count <= 0)
+        return 0;
+
+    const BuildSprite *source = imports_->sprites->Get(sourceSprite);
+    if (!source || source->sector < 0 ||
+        static_cast<std::size_t>(source->sector) >= imports_->world->sectors.size())
+        return 0;
+    const BuildSprite sourceState = *source;
+    const std::int16_t owner = static_cast<std::int16_t>(
+        std::min<std::size_t>(sourceSprite, static_cast<std::size_t>(INT16_MAX)));
+
+    std::size_t created = 0;
+    const std::int32_t amount = std::clamp(count, 0, 512);
+    for (std::int32_t index = 0; index < amount; ++index)
+    {
+        // Keep the RANDOMSCRAP random calls in the same field order as Atomic:
+        // x, y, z, tile, angle, x velocity, then z velocity.
+        BuildSprite fragment;
+        fragment.position.x = sourceState.position.x +
+            static_cast<double>(random() & 255u) - 128.0;
+        fragment.position.y = sourceState.position.y +
+            static_cast<double>(random() & 255u) - 128.0;
+        fragment.position.z = sourceState.position.z - 8.0 * 256.0 -
+            static_cast<double>(random() & 8191u);
+        fragment.sector = sourceState.sector;
+        fragment.texture = static_cast<std::int16_t>(
+            scrapTile + static_cast<std::int32_t>(random() & 15u));
+        fragment.shade = -8;
+        fragment.clipDistance = 32;
+        fragment.xRepeat = 48;
+        fragment.yRepeat = 48;
+        fragment.angle = static_cast<std::int16_t>(random() & 2047u);
+        fragment.xVelocity = static_cast<std::int16_t>(64u + (random() & 63u));
+        fragment.zVelocity = static_cast<std::int16_t>(
+            -512 - static_cast<std::int32_t>(random() & 2047u));
+        fragment.owner = owner;
+        fragment.flags = 0;
+        if (AddTransientEffect(fragment, TransientEffectKind::Scrap) >= 0)
+            ++created;
+    }
+    return created;
+}
+
 std::size_t Duke3DActorSystem::SpawnDebris(std::size_t sourceSprite,
                                            std::int32_t tile,
                                            std::int32_t count,
