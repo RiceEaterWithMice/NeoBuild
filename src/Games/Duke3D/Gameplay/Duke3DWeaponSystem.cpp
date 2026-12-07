@@ -63,6 +63,7 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     explosionTile_ = -1;
     explosionBottomTile_ = -1;
     handRemoteTile_ = -1;
+    heavyBombScrapTile_ = -1;
     heavyBombRemoteMode_ = false;
     heavyBombWeaponPhase_ = HeavyBombWeaponPhase::Ready;
     heavyBombWeaponTicAccumulator_ = 0.0;
@@ -345,13 +346,14 @@ void Duke3DWeaponSystem::SetHeavyBombPickupTile(std::int32_t tile) noexcept
 bool Duke3DWeaponSystem::SetHeavyBombDetonationOptions(
     std::int32_t blastRadius, std::int32_t strength,
     std::int32_t explosionTile, std::int32_t explosionBottomTile,
-    std::int32_t handRemoteTile) noexcept
+    std::int32_t handRemoteTile, std::int32_t scrapTile) noexcept
 {
     if (blastRadius <= 0 || blastRadius > 32767 ||
         strength <= 0 || strength > 32767 ||
         explosionTile < 0 || explosionTile > INT16_MAX ||
         explosionBottomTile < 0 || explosionBottomTile > INT16_MAX ||
-        handRemoteTile < 0 || handRemoteTile > INT16_MAX)
+        handRemoteTile < 0 || handRemoteTile > INT16_MAX ||
+        scrapTile < 0 || scrapTile > INT16_MAX - 15)
         return false;
 
     heavyBombBlastRadius_ = blastRadius;
@@ -359,6 +361,7 @@ bool Duke3DWeaponSystem::SetHeavyBombDetonationOptions(
     explosionTile_ = explosionTile;
     explosionBottomTile_ = explosionBottomTile;
     handRemoteTile_ = handRemoteTile;
+    heavyBombScrapTile_ = scrapTile;
     return true;
 }
 
@@ -1853,6 +1856,12 @@ void Duke3DWeaponSystem::ApplyHeavyBombBlast(
         sounds_->PlayNumberedAt(explosionSound->number, bomb.position, bomb.sector,
             {}, false, static_cast<std::int32_t>(spriteIndex));
     }
+
+    const std::size_t scrapCount = actors_->SpawnPipeBombScrap(
+        spriteIndex, heavyBombScrapTile_, 8, heavyBombRandom_);
+    if (scrapCount != 8)
+        throw std::runtime_error(
+            "Duke3D could not create all eight native pipe-bomb scrap fragments");
 }
 
 void Duke3DWeaponSystem::UpdateHeavyBombDetonations()
