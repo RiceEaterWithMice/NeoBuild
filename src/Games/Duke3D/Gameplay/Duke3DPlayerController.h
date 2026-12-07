@@ -86,6 +86,7 @@ public:
     std::uint8_t GetHardLandingCounter() const noexcept;
     std::uint8_t GetFallingCounter() const noexcept;
     void Damage(std::int32_t amount, Duke3DDamageType type = Duke3DDamageType::Generic) noexcept;
+    void ApplyRadiusKnockback(std::int32_t angle, std::int32_t damage) noexcept;
     float GetDamageFlashAlpha() const noexcept;
     std::uint8_t GetDamageFlashColor() const noexcept;
     void Heal(std::int32_t amount) noexcept;
