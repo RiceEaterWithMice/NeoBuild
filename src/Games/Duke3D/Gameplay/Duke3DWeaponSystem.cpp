@@ -65,6 +65,9 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     heavyBombRemoteMode_ = false;
     heavyBombRespawnItemTime_ = 0;
     playerSpriteTile_ = -1;
+    respawnMarkerRedTile_ = -1;
+    respawnMarkerYellowTile_ = -1;
+    respawnMarkerGreenTile_ = -1;
     transporterStarTile_ = -1;
     respawnItems_ = false;
     visuals_.assign(WeaponCount, WeaponVisual{});
@@ -188,6 +191,10 @@ void Duke3DWeaponSystem::Shutdown() noexcept
     waterSplashTile_ = -1;
     heavyBombRespawnItemTime_ = 0;
     playerSpriteTile_ = -1;
+    respawnMarkerRedTile_ = -1;
+    respawnMarkerYellowTile_ = -1;
+    respawnMarkerGreenTile_ = -1;
+    transporterStarTile_ = -1;
     respawnItems_ = false;
     fireCooldown_ = 0.0;
     fireAnimationRemaining_ = 0.0;
@@ -336,18 +343,32 @@ std::size_t Duke3DWeaponSystem::GetPendingHeavyBombDetonationCount() const noexc
 
 bool Duke3DWeaponSystem::SetHeavyBombRespawnOptions(
     bool enabled, std::int32_t respawnTics, std::int32_t playerSpriteTile,
-    std::int32_t transporterStarTile) noexcept
+    std::int32_t respawnMarkerRedTile, std::int32_t respawnMarkerYellowTile,
+    std::int32_t respawnMarkerGreenTile, std::int32_t transporterStarTile) noexcept
 {
+    const auto validOptionalTile = [](std::int32_t tile)
+    {
+        return tile >= -1 && tile <= INT16_MAX;
+    };
     if (playerSpriteTile < 0 || playerSpriteTile > INT16_MAX ||
+        !validOptionalTile(respawnMarkerRedTile) ||
+        !validOptionalTile(respawnMarkerYellowTile) ||
+        !validOptionalTile(respawnMarkerGreenTile) ||
+        !validOptionalTile(transporterStarTile) ||
         (enabled && (respawnTics <= 0 || respawnTics > 32767 ||
-                     transporterStarTile < 0 || transporterStarTile > INT16_MAX)) ||
-        (transporterStarTile < -1 || transporterStarTile > INT16_MAX) ||
-        (!enabled && respawnTics > 32767))
+                     respawnMarkerRedTile < 0 ||
+                     respawnMarkerYellowTile < 0 ||
+                     respawnMarkerGreenTile < 0 ||
+                     transporterStarTile < 0)) ||
+        (!enabled && (respawnTics < 0 || respawnTics > 32767)))
         return false;
 
     respawnItems_ = enabled;
     heavyBombRespawnItemTime_ = std::max(0, respawnTics);
     playerSpriteTile_ = playerSpriteTile;
+    respawnMarkerRedTile_ = respawnMarkerRedTile;
+    respawnMarkerYellowTile_ = respawnMarkerYellowTile;
+    respawnMarkerGreenTile_ = respawnMarkerGreenTile;
     transporterStarTile_ = transporterStarTile;
     return true;
 }
