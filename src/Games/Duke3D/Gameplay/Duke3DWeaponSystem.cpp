@@ -64,6 +64,12 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     explosionBottomTile_ = -1;
     handRemoteTile_ = -1;
     heavyBombRemoteMode_ = false;
+    heavyBombWeaponPhase_ = HeavyBombWeaponPhase::Ready;
+    heavyBombWeaponTicAccumulator_ = 0.0;
+    heavyBombWeaponFrame_ = 0;
+    heavyBombHoldDelay_ = 0;
+    heavyBombRapidFireHold_ = false;
+    heavyBombNeedsFireRelease_ = false;
     heavyBombRespawnItemTime_ = 0;
     playerSpriteTile_ = -1;
     respawnMarkerRedTile_ = -1;
@@ -295,6 +301,12 @@ void Duke3DWeaponSystem::ResetTransientState() noexcept
     heavyBombDetonationTics_.clear();
     heavyBombPickupTicAccumulator_ = 0.0;
     heavyBombRemoteMode_ = false;
+    heavyBombWeaponPhase_ = HeavyBombWeaponPhase::Ready;
+    heavyBombWeaponTicAccumulator_ = 0.0;
+    heavyBombWeaponFrame_ = 0;
+    heavyBombHoldDelay_ = 0;
+    heavyBombRapidFireHold_ = false;
+    heavyBombNeedsFireRelease_ = false;
     fireCooldown_ = 0.0;
     fireAnimationRemaining_ = 0.0;
     switchRemaining_ = 0.0;
@@ -315,6 +327,12 @@ void Duke3DWeaponSystem::SetHeavyBombPickupTile(std::int32_t tile) noexcept
     heavyBombInWater_.clear();
     heavyBombDetonationTics_.clear();
     heavyBombRemoteMode_ = false;
+    heavyBombWeaponPhase_ = HeavyBombWeaponPhase::Ready;
+    heavyBombWeaponTicAccumulator_ = 0.0;
+    heavyBombWeaponFrame_ = 0;
+    heavyBombHoldDelay_ = 0;
+    heavyBombRapidFireHold_ = false;
+    heavyBombNeedsFireRelease_ = false;
     heavyBombPickupTicAccumulator_ = 0.0;
 }
 
