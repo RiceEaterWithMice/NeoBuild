@@ -55,6 +55,8 @@ public:
                                        std::int32_t explosionBottomTile,
                                        std::int32_t handRemoteTile,
                                        std::int32_t scrapTile) noexcept;
+    void SetHeavyBombBlastTargetTiles(
+        const std::array<std::int32_t, 9> &tiles) noexcept;
     std::size_t GetPendingHeavyBombDetonationCount() const noexcept;
     std::size_t InitializeHeavyBombMapActors();
     bool SetHeavyBombRespawnOptions(bool enabled, std::int32_t respawnTics,
@@ -206,6 +208,9 @@ private:
     std::int32_t explosionBottomTile_ = -1;
     std::int32_t handRemoteTile_ = -1;
     std::int32_t heavyBombScrapTile_ = -1;
+    std::array<std::int32_t, 9> heavyBombBlastTargetTiles_{
+        -1, -1, -1, -1, -1, -1, -1, -1, -1
+    };
     std::mt19937 heavyBombRandom_{ 0x48424f4du };
     bool respawnItems_ = false;
     bool heavyBombRemoteMode_ = false;
