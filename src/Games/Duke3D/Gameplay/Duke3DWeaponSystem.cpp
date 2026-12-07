@@ -991,6 +991,12 @@ void Duke3DWeaponSystem::FireHitscan(const WeaponProfile &profile)
             continue;
 
         const std::size_t spriteIndex = static_cast<std::size_t>(hit.sprite);
+        const BuildSprite *hitSprite = imports_->sprites->Get(spriteIndex);
+        if (hitSprite && hitSprite->texture == heavyBombPickupTile_)
+        {
+            StartHeavyBombDetonation(spriteIndex);
+            continue;
+        }
         if (profile.effect != Duke3DActorEffect::None)
             actors_->ApplyEffect(spriteIndex, profile.effect, profile.effectDuration);
         if (profile.damage > 0 &&
@@ -1091,14 +1097,18 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
         {
             projectile.position = hit.position;
             projectile.sector = hit.sector;
-            if (projectile.explosionRadius > 0.0)
-                Explode(projectile);
-            else if (hit.type == BuildRayHit::Type::Sprite && hit.sprite >= 0)
+            if (hit.type == BuildRayHit::Type::Sprite && hit.sprite >= 0)
             {
                 const std::size_t spriteIndex = static_cast<std::size_t>(hit.sprite);
-                if (!actors_->ApplyDamage(spriteIndex, projectile.damage) && worldObjects_)
+                const BuildSprite *hitSprite = imports_->sprites->Get(spriteIndex);
+                if (hitSprite && hitSprite->texture == heavyBombPickupTile_)
+                    StartHeavyBombDetonation(spriteIndex);
+                else if (projectile.explosionRadius <= 0.0 &&
+                    !actors_->ApplyDamage(spriteIndex, projectile.damage) && worldObjects_)
                     worldObjects_->ApplyDamage(spriteIndex, projectile.damage);
             }
+            if (projectile.explosionRadius > 0.0)
+                Explode(projectile);
             ShowImpact(projectile, projectile.position, projectile.sector);
             projectile.active = false;
             continue;
@@ -1467,6 +1477,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
 
     // Sprites created by the bomb actor begin their own updates next tic.
     UpdateHeavyBombWaterSplashActors(spriteCount);
+    UpdateHeavyBombDetonations();
 }
 
 bool Duke3DWeaponSystem::StartHeavyBombDetonation(
