@@ -1756,6 +1756,11 @@ static void TestActorsWeaponsAndPickups()
     Require(bombPickupPlayerReference && bombPickupPlayerReference->sector >= 0,
             "dedicated pipe-bomb pickup has a valid local player");
     const BuildSprite bombPickupPlayer = *bombPickupPlayerReference;
+    const auto placePipeBombOnFloor = [&imports](BuildSprite &sprite)
+    {
+        sprite.position.z = imports.geometry->GetFloorZ(
+            sprite.sector, sprite.position.x, sprite.position.y) - 256.0;
+    };
     const std::int32_t pipeBombAmmoBeforeDrop =
         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
     BuildSprite droppedPipeBomb;
@@ -1772,6 +1777,7 @@ static void TestActorsWeaponsAndPickups()
     droppedPipeBomb.yVelocity = 4;
     droppedPipeBomb.flags = 257u;
     droppedPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(droppedPipeBomb);
     const std::int32_t droppedPipeBombIndex = imports.sprites->Create(droppedPipeBomb);
     Require(droppedPipeBombIndex >= 0,
             "tossweapon-style HEAVYHBOMB sprite is created for its dedicated pickup path");
@@ -1807,7 +1813,8 @@ static void TestActorsWeaponsAndPickups()
     movingPipeBomb.yVelocity = 4;
     movingPipeBomb.flags = 257u;
     movingPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
-    movingPipeBomb.xVelocity = 16;
+    movingPipeBomb.xVelocity = 64;
+    placePipeBombOnFloor(movingPipeBomb);
     const std::int32_t movingPipeBombIndex = imports.sprites->Create(movingPipeBomb);
     Require(movingPipeBombIndex >= 0, "moving HEAVYHBOMB pickup is created");
     for (int tic = 0; tic < 8; ++tic)
@@ -1839,6 +1846,7 @@ static void TestActorsWeaponsAndPickups()
     distantPipeBomb.yVelocity = 4;
     distantPipeBomb.flags = 257u;
     distantPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(distantPipeBomb);
     const std::int32_t distantPipeBombIndex = imports.sprites->Create(distantPipeBomb);
     Require(distantPipeBombIndex >= 0, "distant tossed pipe bomb is created");
     for (int tic = 0; tic < 9; ++tic)
@@ -1864,6 +1872,7 @@ static void TestActorsWeaponsAndPickups()
     longWaitingPipeBomb.yVelocity = 4;
     longWaitingPipeBomb.flags = 257u;
     longWaitingPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(longWaitingPipeBomb);
     const std::int32_t longWaitingPipeBombIndex =
         imports.sprites->Create(longWaitingPipeBomb);
     Require(longWaitingPipeBombIndex >= 0,
@@ -1897,6 +1906,7 @@ static void TestActorsWeaponsAndPickups()
     mapOwnedPipeBomb.yRepeat = 9;
     mapOwnedPipeBomb.yVelocity = 4;
     mapOwnedPipeBomb.flags = 257u;
+    placePipeBombOnFloor(mapOwnedPipeBomb);
     const std::int32_t mapOwnedPipeBombIndex = imports.sprites->Create(mapOwnedPipeBomb);
     Require(mapOwnedPipeBombIndex >= 0, "map-owned HEAVYHBOMB actor is created");
     const BuildSprite *mapOwnedPipeBombSprite = imports.sprites->Get(
@@ -1939,6 +1949,7 @@ static void TestActorsWeaponsAndPickups()
     respawningMapPipeBomb.yRepeat = 9;
     respawningMapPipeBomb.yVelocity = 4;
     respawningMapPipeBomb.flags = 257u;
+    placePipeBombOnFloor(respawningMapPipeBomb);
     const std::int32_t respawningMapPipeBombIndex =
         imports.sprites->Create(respawningMapPipeBomb);
     Require(respawningMapPipeBombIndex >= 0,
@@ -1996,6 +2007,7 @@ static void TestActorsWeaponsAndPickups()
     thrownWhileRespawning.flags = 257u;
     thrownWhileRespawning.owner =
         static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(thrownWhileRespawning);
     const std::int32_t thrownWhileRespawningIndex =
         imports.sprites->Create(thrownWhileRespawning);
     Require(thrownWhileRespawningIndex >= 0,
@@ -2035,6 +2047,7 @@ static void TestActorsWeaponsAndPickups()
     otherPlayerPipeBomb.yVelocity = 4;
     otherPlayerPipeBomb.flags = 257u;
     otherPlayerPipeBomb.owner = static_cast<std::int16_t>(otherPlayerOwnerIndex);
+    placePipeBombOnFloor(otherPlayerPipeBomb);
     const std::int32_t otherPlayerPipeBombIndex =
         imports.sprites->Create(otherPlayerPipeBomb);
     Require(otherPlayerPipeBombIndex >= 0,
@@ -2071,6 +2084,7 @@ static void TestActorsWeaponsAndPickups()
     fullAmmoPipeBomb.yVelocity = 4;
     fullAmmoPipeBomb.flags = 257u;
     fullAmmoPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(fullAmmoPipeBomb);
     const std::int32_t fullAmmoPipeBombIndex = imports.sprites->Create(fullAmmoPipeBomb);
     Require(fullAmmoPipeBombIndex >= 0, "full-ammo HEAVYHBOMB fixture is created");
 
@@ -2197,6 +2211,7 @@ static void TestActorsWeaponsAndPickups()
     deadPlayerPipeBomb.yVelocity = 4;
     deadPlayerPipeBomb.flags = 257u;
     deadPlayerPipeBomb.owner = static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(deadPlayerPipeBomb);
     const std::int32_t deadPlayerPipeBombIndex =
         imports.sprites->Create(deadPlayerPipeBomb);
     Require(deadPlayerPipeBombIndex >= 0,
