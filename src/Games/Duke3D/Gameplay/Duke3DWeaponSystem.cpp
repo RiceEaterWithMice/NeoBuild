@@ -57,6 +57,7 @@ bool Duke3DWeaponSystem::Initialize(const BuildGameImports &imports,
     heavyBombPickupTicAccumulator_ = 0.0;
     heavyBombPickupTile_ = -1;
     waterSplashTile_ = -1;
+    waterSplashSlimeTile_ = -1;
     heavyBombBlastRadius_ = 0;
     heavyBombStrength_ = 0;
     explosionTile_ = -1;
@@ -189,6 +190,7 @@ void Duke3DWeaponSystem::Shutdown() noexcept
     heavyBombPickupTicAccumulator_ = 0.0;
     heavyBombPickupTile_ = -1;
     waterSplashTile_ = -1;
+    waterSplashSlimeTile_ = -1;
     heavyBombRespawnItemTime_ = 0;
     playerSpriteTile_ = -1;
     respawnMarkerRedTile_ = -1;
@@ -1177,16 +1179,20 @@ void Duke3DWeaponSystem::UpdateProjectiles(double deltaSeconds)
         [](const Projectile &impact) { return impact.spriteIndex < 0; }), impacts_.end());
 }
 
-bool Duke3DWeaponSystem::SetHeavyBombWaterSplashTile(std::int32_t tile) noexcept
+bool Duke3DWeaponSystem::SetHeavyBombWaterSplashTile(
+    std::int32_t tile, std::int32_t slimeTile) noexcept
 {
-    if (tile < 0 || tile > INT16_MAX - 4)
+    if (tile < 0 || tile > INT16_MAX - 4 ||
+        slimeTile < -1 || slimeTile > INT16_MAX)
     {
         waterSplashTile_ = -1;
+        waterSplashSlimeTile_ = -1;
         heavyBombInWater_.clear();
         return false;
     }
 
     waterSplashTile_ = tile;
+    waterSplashSlimeTile_ = slimeTile;
     heavyBombInWater_.clear();
     return true;
 }
@@ -1481,8 +1487,14 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
                 splash.flags = 128u;
                 splash.shade = -16;
                 splash.clipDistance = 0;
-                splash.xRepeat = 12;
-                splash.yRepeat = 12;
+                const std::uint8_t splashRepeat = static_cast<std::uint8_t>(
+                    8u + (heavyBombRandom_() & 7u));
+                splash.xRepeat = splashRepeat;
+                splash.yRepeat = splashRepeat;
+                if (waterSplashSlimeTile_ >= 0 &&
+                    (movedSector.floorTexture == waterSplashSlimeTile_ ||
+                     movedSector.ceilingTexture == waterSplashSlimeTile_))
+                    splash.palette = 7;
                 splash.owner = static_cast<std::int16_t>(spriteIndex);
                 splash.angle = sprite->angle;
                 splash.extra = TransientSpriteExtra;
