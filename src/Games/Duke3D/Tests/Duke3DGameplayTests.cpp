@@ -1762,6 +1762,46 @@ static void TestActorsWeaponsAndPickups()
             sprite.sector, sprite.position.x, sprite.position.y) - 256.0;
     };
 
+    BuildSprite nearbyCollisionPipeBomb;
+    nearbyCollisionPipeBomb.position = { bombPickupPlayer.position.x + 500.0,
+                                         bombPickupPlayer.position.y,
+                                         bombPickupPlayer.position.z };
+    nearbyCollisionPipeBomb.sector = bombPickupPlayer.sector;
+    nearbyCollisionPipeBomb.status = 2;
+    nearbyCollisionPipeBomb.clipDistance = 0;
+    nearbyCollisionPipeBomb.texture = 362;
+    nearbyCollisionPipeBomb.shade = -17;
+    nearbyCollisionPipeBomb.xRepeat = 9;
+    nearbyCollisionPipeBomb.yRepeat = 9;
+    nearbyCollisionPipeBomb.yVelocity = 4;
+    nearbyCollisionPipeBomb.flags = 257u | 4u;
+    nearbyCollisionPipeBomb.owner =
+        static_cast<std::int16_t>(player.GetPlayerSpriteIndex());
+    placePipeBombOnFloor(nearbyCollisionPipeBomb);
+    const std::int32_t nearbyCollisionPipeBombIndex =
+        imports.sprites->Create(nearbyCollisionPipeBomb);
+    Require(nearbyCollisionPipeBombIndex >= 0,
+            "nearby HEAVYHBOMB fixture is created for its collision-state test");
+
+    BuildSprite distantCollisionPipeBomb = nearbyCollisionPipeBomb;
+    distantCollisionPipeBomb.position.x = bombPickupPlayer.position.x + 1200.0;
+    const std::int32_t distantCollisionPipeBombIndex =
+        imports.sprites->Create(distantCollisionPipeBomb);
+    Require(distantCollisionPipeBombIndex >= 0,
+            "distant HEAVYHBOMB fixture is created for its collision-state test");
+
+    advancePipeBombTic();
+    const BuildSprite *nearbyCollisionPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(nearbyCollisionPipeBombIndex));
+    const BuildSprite *distantCollisionPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(distantCollisionPipeBombIndex));
+    Require(nearbyCollisionPipeBombSprite &&
+                (nearbyCollisionPipeBombSprite->flags & 257u) == 0 &&
+                (nearbyCollisionPipeBombSprite->flags & 4u) != 0 &&
+                distantCollisionPipeBombSprite &&
+                (distantCollisionPipeBombSprite->flags & 257u) == 257u,
+            "HEAVYHBOMB clears collision bits within 1220 findplayer units and restores them beyond");
+
     Require(weapons.SetHeavyBombWaterSplashTile(1600),
             "water splash animation tile is configured for the native actor test");
     BuildSector &pipeBombWaterSector =
