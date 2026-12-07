@@ -2943,6 +2943,59 @@ static void TestWeaponAndInventoryFramework()
                 spawnedPipeBombExplosion,
             "native pipe-bomb detonation applies the blast and starts the CON explosion actor");
 
+    Duke3DActorDefinition transporterStarDefinition;
+    transporterStarDefinition.tile = 1630;
+    transporterStarDefinition.scriptControlled = true;
+    Require(actors.RegisterDefinition(transporterStarDefinition),
+            "the source CON transporter-star actor is registered for detonation respawn");
+    Require(weapons.SetHeavyBombRespawnOptions(true, 768, 1405,
+                3190, 3200, 3210, 1630),
+            "item respawn is enabled for the native detonation regression");
+
+    BuildSprite detonatedMapBomb;
+    detonatedMapBomb.position = { 400.0, 0.0, 8192.0 };
+    detonatedMapBomb.sector = 0;
+    detonatedMapBomb.status = 2;
+    detonatedMapBomb.texture = 362;
+    detonatedMapBomb.owner = -1;
+    detonatedMapBomb.flags = 257u;
+    detonatedMapBomb.clipDistance = 0;
+    detonatedMapBomb.shade = -17;
+    detonatedMapBomb.xRepeat = 9;
+    detonatedMapBomb.yRepeat = 9;
+    detonatedMapBomb.yVelocity = 4;
+    detonatedMapBomb.extra = 140;
+    const std::int32_t detonatedMapBombIndex =
+        imports.sprites->Create(detonatedMapBomb);
+    Require(detonatedMapBombIndex >= 0,
+            "a native map-owned bomb is created for weapon-hit respawn testing");
+    BuildSprite *detonatedMapBombOwner = imports.sprites->Get(
+        static_cast<std::size_t>(detonatedMapBombIndex));
+    Require(detonatedMapBombOwner != nullptr,
+            "the map-owned bomb has a writable owner field");
+    detonatedMapBombOwner->owner = static_cast<std::int16_t>(detonatedMapBombIndex);
+
+    fire(BuildKey::Digit2);
+    Require(weapons.GetPendingHeavyBombDetonationCount() == 1,
+            "a weapon hits the map-owned HEAVYHBOMB and starts its detonation state");
+    for (int tic = 0; tic < 21; ++tic)
+        weapons.UpdateHeavyBombPickups(1.0 / 26.0);
+    const BuildSprite *hiddenDetonatedMapBomb = imports.sprites->Get(
+        static_cast<std::size_t>(detonatedMapBombIndex));
+    const auto detonatedMapRespawnMarker = std::find_if(
+        world.sprites.begin(), world.sprites.end(),
+        [detonatedMapBombIndex](const BuildSprite &candidate)
+        {
+            return candidate.status == 1 && candidate.texture == 3190 &&
+                candidate.owner == detonatedMapBombIndex;
+        });
+    Require(hiddenDetonatedMapBomb && hiddenDetonatedMapBomb->texture == 362 &&
+                hiddenDetonatedMapBomb->flags == 0x8000u &&
+                detonatedMapRespawnMarker != world.sprites.end() &&
+                detonatedMapRespawnMarker->xRepeat == 24 &&
+                detonatedMapRespawnMarker->yRepeat == 24,
+            "a detonated map-owned HEAVYHBOMB creates the same red respawn marker as a pickup");
+
     state.UnlockWeapon(Duke3DWeapon::Devastator);
     state.AddAmmo(Duke3DAmmo::DevastatorRounds, 2);
     fire(BuildKey::Digit8);
