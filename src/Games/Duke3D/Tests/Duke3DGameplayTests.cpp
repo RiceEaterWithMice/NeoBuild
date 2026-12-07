@@ -2962,6 +2962,12 @@ static void TestWeaponAndInventoryFramework()
                 weapons.GetHudTile() == 2570,
             "pipe bomb creates a native HEAVYHBOMB and switches to the Hand Remote");
 
+    const BuildSprite *movingThrownPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(thrownPipeBombIndex));
+    Require(movingThrownPipeBomb && movingThrownPipeBomb->xVelocity > 0,
+            "the thrown HEAVYHBOMB retains its launch momentum before remote detonation");
+    const std::int16_t thrownPipeBombVelocity = movingThrownPipeBomb->xVelocity;
+
     weapons.FixedUpdate(0.7);
     BuildInputEvent remotePress;
     remotePress.type = BuildInputEventType::MouseButtonDown;
@@ -2972,9 +2978,13 @@ static void TestWeaponAndInventoryFramework()
     remoteRelease.type = BuildInputEventType::MouseButtonUp;
     remoteRelease.mouseButton = 1;
     weapons.HandleInput(remoteRelease);
+    const BuildSprite *remoteTriggeredPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(thrownPipeBombIndex));
     Require(weapons.GetPendingHeavyBombDetonationCount() == 1 &&
-                weapons.GetHudTile() == 2570,
-            "the Hand Remote marks the player's live HEAVYHBOMB for detonation");
+                weapons.GetHudTile() == 2570 &&
+                remoteTriggeredPipeBomb &&
+                remoteTriggeredPipeBomb->xVelocity == thrownPipeBombVelocity,
+            "the Hand Remote starts detonation without stopping normal bomb movement");
     weapons.UpdateHeavyBombPickups(1.0 / 26.0);
     weapons.UpdateHeavyBombPickups(1.0 / 26.0);
     const BuildSprite *detonatingPipeBomb = imports.sprites->Get(
