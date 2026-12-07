@@ -2080,6 +2080,9 @@ static void TestActorsWeaponsAndPickups()
     transporterStarDefinition.scriptControlled = true;
     Require(actors.RegisterDefinition(transporterStarDefinition),
             "the CON transporter-star actor definition is registered for respawn tests");
+    Require(!weapons.SetHeavyBombRespawnOptions(true, 32767, 1405,
+                3190, 3200, 3210, 1630),
+            "item respawn rejects a duration that cannot fit the marker's signed age field");
     Require(weapons.SetHeavyBombRespawnOptions(true, 768, 1405, 3190, 3200, 3210, 1630),
             "Atomic item respawn is enabled for map-owned pipe bombs");
     BuildSprite respawningMapPipeBomb;
