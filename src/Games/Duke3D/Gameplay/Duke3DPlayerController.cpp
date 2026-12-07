@@ -668,6 +668,21 @@ void Duke3DPlayerController::WackView() noexcept
     imports_->view->SetCamera(camera);
 }
 
+
+void Duke3DPlayerController::ApplyRadiusKnockback(
+    std::int32_t angle, std::int32_t damage) noexcept
+{
+    if (!imports_ || !imports_->world || damage <= 0) return;
+
+    const std::size_t direction =
+        static_cast<std::size_t>(angle & 2047);
+    const auto &sine = imports_->world->sineTable;
+    // Atomic adds damage * sine * 4 to the player's 16.14 movement velocity.
+    horizontalVelocityX_ += static_cast<std::int64_t>(damage) *
+        sine[(direction + 512u) & 2047u] * 4;
+    horizontalVelocityY_ += static_cast<std::int64_t>(damage) *
+        sine[direction] * 4;
+}
 void Duke3DPlayerController::Damage(std::int32_t amount, Duke3DDamageType type) noexcept
 {
     if (amount <= 0 || state_.GetHealth() <= 0) return;
