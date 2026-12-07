@@ -2903,12 +2903,49 @@ static void TestWeaponAndInventoryFramework()
         press.type = BuildInputEventType::MouseButtonDown;
         press.mouseButton = 1;
         weapons.HandleInput(press);
-        weapons.FixedUpdate(0.01);
 
-        BuildInputEvent release;
-        release.type = BuildInputEventType::MouseButtonUp;
-        release.mouseButton = 1;
-        weapons.HandleInput(release);
+        if (key == BuildKey::Digit6)
+        {
+            constexpr double WeaponTic = 1.0 / 26.0;
+            const std::size_t spritesBeforeThrow = world.sprites.size();
+            const std::int32_t ammoBeforeThrow =
+                player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
+            for (int tic = 0; tic < 5; ++tic)
+                weapons.FixedUpdate(WeaponTic);
+            weapons.FixedUpdate(WeaponTic);
+            Require(world.sprites.size() == spritesBeforeThrow &&
+                        player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == ammoBeforeThrow,
+                    "the Hand Bomb waits at animation frame six while fire remains held");
+
+            BuildInputEvent release;
+            release.type = BuildInputEventType::MouseButtonUp;
+            release.mouseButton = 1;
+            weapons.HandleInput(release);
+            for (int tic = 0; tic < 6; ++tic)
+                weapons.FixedUpdate(WeaponTic);
+
+            const auto thrown = std::find_if(
+                world.sprites.begin() + static_cast<std::ptrdiff_t>(spritesBeforeThrow),
+                world.sprites.end(), [](const BuildSprite &candidate)
+                {
+                    return candidate.texture == 362 && candidate.status == 2;
+                });
+            Require(thrown != world.sprites.end() &&
+                        player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
+                            ammoBeforeThrow - 1 &&
+                        thrown->xVelocity == 300,
+                    "the Hand Bomb is spawned on frame twelve with its held-charge velocity");
+
+            for (int tic = 0; tic < 8; ++tic)
+                weapons.FixedUpdate(WeaponTic);
+        } else
+        {
+            weapons.FixedUpdate(0.01);
+            BuildInputEvent release;
+            release.type = BuildInputEventType::MouseButtonUp;
+            release.mouseButton = 1;
+            weapons.HandleInput(release);
+        }
     };
 
     for (std::uint8_t index = 0; index < static_cast<std::uint8_t>(Duke3DWeapon::Count); ++index)
