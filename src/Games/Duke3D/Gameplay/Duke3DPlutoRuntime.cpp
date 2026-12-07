@@ -1577,7 +1577,8 @@ int Duke3DPlutoRuntime::ExecuteCommand(lua_State *state)
     }
     if (command == "tossweapon")
     {
-        // Atomic selects the player through the actor sprite's yvel field.
+        // This game module currently has player slot zero only.
+        // Atomic uses the actor sprite's yvel field to select the player.
         if (!player_ || !imports_->sprites || sprite->yVelocity != 0) return 0;
 
         const std::int32_t playerSpriteIndex = player_->GetPlayerSpriteIndex();
