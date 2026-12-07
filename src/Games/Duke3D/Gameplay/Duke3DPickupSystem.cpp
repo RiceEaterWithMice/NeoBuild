@@ -246,6 +246,7 @@ void Duke3DPickupSystem::Shutdown() noexcept
 {
     imports_ = nullptr;
     definitions_.clear();
+    explicitPickupTiles_.clear();
     collectedCount_ = 0;
     pickupTicAccumulator_ = 0.0;
     conWeaponPickupTiles_.clear();
