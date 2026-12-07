@@ -3490,7 +3490,8 @@ static void TestPlutoRuntime()
                 spawnedRpgExplosion = true;
         }
     };
-    for (int attempt = 0; attempt < 32 && spawnedRpgDropIndex < 0; ++attempt)
+    for (int attempt = 0; attempt < 64 &&
+         (spawnedRpgDropIndex < 0 || !spawnedRpgExplosion); ++attempt)
     {
         std::map<std::string, std::int32_t> tossWeaponMode = runtime.GetVariables();
         tossWeaponMode["TEST_TOSSWEAPON_MODE"] = 1;
@@ -3499,8 +3500,8 @@ static void TestPlutoRuntime()
         runtime.FixedUpdate(1.0 / 26.0);
         inspectTossWeaponResults();
     }
-    Require(spawnedRpgDropIndex >= 0,
-            "Atomic tossweapon creates a dropped RPG using the CON-defined RPGSPRITE tile");
+    Require(spawnedRpgDropIndex >= 0 && spawnedRpgExplosion,
+            "Atomic tossweapon exercises both the CON-defined RPG drop and explosion alternatives");
     const BuildSprite *spawnedRpgDrop = imports.sprites->Get(
         static_cast<std::size_t>(spawnedRpgDropIndex));
     Require(spawnedRpgDrop && spawnedRpgDrop->sector == tossPlayerSprite.sector &&

@@ -7,6 +7,7 @@
 #include <unordered_map>
 
 class Duke3DPlayerController;
+enum class Duke3DWeapon : std::uint8_t;
 
 enum class Duke3DPickupKind : std::uint8_t
 {

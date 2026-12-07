@@ -965,7 +965,7 @@ bool Duke3DGame::StartGameplaySystems()
                                             definition.ammoAmount))
         {
             std::cerr << "Duke3D: invalid CON weapon pickup tile '"
-                      << definition.defineName << "'\\n";
+                      << definition.defineName << "'\n";
             ShutdownGameplaySystems();
             return false;
         }
