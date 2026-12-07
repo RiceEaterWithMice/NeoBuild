@@ -2851,8 +2851,9 @@ const std::string &Duke3DPlutoRuntime::GetMessage() const noexcept
     return message_;
 }
 
-void Duke3DPlutoRuntime::SetMessage(std::string message)
+void Duke3DPlutoRuntime::SetMessage(std::string message, bool forceWhenDisabled)
 {
+    if (!messagesEnabled_ && !forceWhenDisabled) return;
     if (message.size() > MaximumMessageLength)
         message.resize(MaximumMessageLength);
     message_ = std::move(message);

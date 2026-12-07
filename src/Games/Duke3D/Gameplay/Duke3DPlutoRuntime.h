@@ -47,7 +47,9 @@ public:
 
     const std::string &GetMessage() const noexcept;
     std::uint32_t GetMessageSerial() const noexcept { return messageSerial_; }
-    void SetMessage(std::string message);
+    void SetMessagesEnabled(bool enabled) noexcept { messagesEnabled_ = enabled; }
+    bool AreMessagesEnabled() const noexcept { return messagesEnabled_; }
+    void SetMessage(std::string message, bool forceWhenDisabled = false);
     const std::map<std::string, std::int32_t> &GetVariables() const noexcept;
     bool RestoreVariables(const std::map<std::string, std::int32_t> &variables);
     bool GetConFileText(const std::string &fileName, std::string &source) const;
@@ -85,6 +87,7 @@ private:
     mutable std::map<std::string, std::int32_t> variables_;
     std::string message_;
     std::uint32_t messageSerial_ = 0;
+    bool messagesEnabled_ = true;
     std::uint32_t unsupportedCommandCount_ = 0;
     bool monstersOff_ = false;
     bool respawnMonsters_ = false;

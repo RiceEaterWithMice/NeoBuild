@@ -3400,6 +3400,20 @@ static void TestPlutoRuntime()
     Require(runtime.GetMessage() == "Keep this message",
             "an undefined quote ID does not replace the current message with a number");
     Require(setQuoteMode(0), "quote test actors are returned to idle");
+    const std::uint32_t messageSerialBeforeDisable = runtime.GetMessageSerial();
+    runtime.SetMessagesEnabled(false);
+    runtime.SetMessage("This quote is suppressed");
+    Require(runtime.GetMessage() == "Keep this message" &&
+                runtime.GetMessageSerial() == messageSerialBeforeDisable,
+            "disabled FTA messages ignore ordinary message requests");
+    runtime.SetMessage("MESSAGES: OFF", true);
+    Require(runtime.GetMessage() == "MESSAGES: OFF" &&
+                runtime.GetMessageSerial() == messageSerialBeforeDisable + 1,
+            "the F8 disabled confirmation can bypass the message filter");
+    runtime.SetMessagesEnabled(true);
+    runtime.SetMessage("MESSAGES: ON");
+    Require(runtime.AreMessagesEnabled() && runtime.GetMessage() == "MESSAGES: ON",
+            "reenabling FTA messages restores normal CON quote delivery");
     runtime.SetMessage("Pluto is running");
 
     player.Damage(10, Duke3DDamageType::Generic);
@@ -4477,7 +4491,7 @@ static void TestGameFlowAndMenu()
         "sound_volume 128\nmusic_volume 96\nduke_talk_enabled 0\n"
         "ambience_enabled 0\nreverse_stereo 1\nparental_lock 1\nmonsters_off 1\n"
         "respawn_monsters 1\nrespawn_items 0\nrespawn_inventory 1\n"
-        "parental_password hunter2\n", &error),
+        "messages_enabled 0\nparental_password hunter2\n", &error),
         "player and audio/video settings parse");
     Require(settings.mouseSensitivity == 3.5 && settings.invertMouse && settings.alwaysRun &&
                 !settings.detailHigh && !settings.shadowsEnabled &&
@@ -4488,7 +4502,8 @@ static void TestGameFlowAndMenu()
                 !settings.ambienceEnabled && settings.reverseStereo &&
                 settings.parentalLock && settings.monstersOff &&
                 settings.respawnMonsters && !settings.respawnItems &&
-                settings.respawnInventory && settings.parentalPassword == "hunter2",
+                settings.respawnInventory && !settings.messagesEnabled &&
+                settings.parentalPassword == "hunter2",
             "all original Options and Sounds controls and parental password load into runtime settings");
     const std::string savedSettings = settings.ToText();
     Require(savedSettings.find("parental_password hunter2\n") != std::string::npos &&
@@ -4517,6 +4532,7 @@ static void TestGameFlowAndMenu()
                 loadedSettings.respawnMonsters == settings.respawnMonsters &&
                 loadedSettings.respawnItems == settings.respawnItems &&
                 loadedSettings.respawnInventory == settings.respawnInventory &&
+                loadedSettings.messagesEnabled == settings.messagesEnabled &&
                 loadedSettings.parentalPassword == settings.parentalPassword &&
                 !loadedSettings.recordingDemo,
             "all persistent audio/video settings round trip without persisting live recording state");

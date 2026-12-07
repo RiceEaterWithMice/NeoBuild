@@ -438,6 +438,7 @@ bool Duke3DGame::Initialize(const BuildGameImports &imports)
         settings_ = {};
     }
     ApplySettings();
+    pluto_.SetMessagesEnabled(settings_.messagesEnabled);
     gameFlow_.Reset();
     sessionStarted_ = false;
     showAutomap_ = false;
@@ -1786,6 +1787,17 @@ void Duke3DGame::ProcessInput(const BuildInputEvent &event)
     }
 
     if (!sessionStarted_) return;
+
+    if (event.type == BuildInputEventType::KeyDown && !event.repeat &&
+        event.key == BuildKey::F8)
+    {
+        settings_.messagesEnabled = !settings_.messagesEnabled;
+        pluto_.SetMessagesEnabled(settings_.messagesEnabled);
+        pluto_.SetMessage(settings_.messagesEnabled
+            ? "MESSAGES: ON" : "MESSAGES: OFF", true);
+        SaveMenuSettings();
+        return;
+    }
 
     if (episode_.GetStage() == Duke3DEpisodeSystem::Stage::Intermission)
     {

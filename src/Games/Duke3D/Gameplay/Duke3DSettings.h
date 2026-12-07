@@ -37,6 +37,7 @@ struct Duke3DSettings
     bool respawnMonsters = false;
     bool respawnItems = false;
     bool respawnInventory = false;
+    bool messagesEnabled = true;
     std::string parentalPassword;
     bool recordingDemo = false;
 
