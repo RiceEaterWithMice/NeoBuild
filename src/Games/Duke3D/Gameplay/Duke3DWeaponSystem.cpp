@@ -1084,7 +1084,7 @@ bool Duke3DWeaponSystem::UpdateHeavyBombWeapon(double deltaSeconds)
                 heavyBombWeaponPhase_ = HeavyBombWeaponPhase::Ready;
                 heavyBombWeaponFrame_ = 0;
                 heavyBombWeaponTicAccumulator_ = 0.0;
-                heavyBombNeedsFireRelease_ = true;
+                heavyBombNeedsFireRelease_ = fireHeld_;
                 fireCooldown_ = 0.0;
                 fireAnimationRemaining_ = 0.0;
                 state_ = Duke3DWeaponState::Ready;
@@ -1102,7 +1102,7 @@ bool Duke3DWeaponSystem::UpdateHeavyBombWeapon(double deltaSeconds)
                 heavyBombWeaponPhase_ = HeavyBombWeaponPhase::Ready;
                 heavyBombWeaponFrame_ = 0;
                 heavyBombWeaponTicAccumulator_ = 0.0;
-                heavyBombNeedsFireRelease_ = true;
+                heavyBombNeedsFireRelease_ = fireHeld_;
                 fireCooldown_ = 0.0;
                 fireAnimationRemaining_ = 0.0;
                 state_ = Duke3DWeaponState::Ready;
