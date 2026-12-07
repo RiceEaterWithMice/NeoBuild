@@ -3802,6 +3802,11 @@ static void TestPlutoRuntime()
     Require(setQuoteMode(0), "quote test actors are returned to idle");
     const std::uint32_t messageSerialBeforeDisable = runtime.GetMessageSerial();
     runtime.SetMessagesEnabled(false);
+    Require(setQuoteMode(5), "disabled CON quote test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(runtime.GetMessage() == "Keep this message" &&
+                runtime.GetMessageSerial() == messageSerialBeforeDisable,
+            "disabled FTA messages ignore CON quote commands");
     runtime.SetMessage("This quote is suppressed");
     Require(runtime.GetMessage() == "Keep this message" &&
                 runtime.GetMessageSerial() == messageSerialBeforeDisable,
