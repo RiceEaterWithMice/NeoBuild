@@ -979,7 +979,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
 
                 const BuildSprite *pickupPlayer = imports_->sprites->Get(
                     static_cast<std::size_t>(playerSpriteIndex));
-                if (!pickupPlayer) return;
+                if (!pickupPlayer) continue;
 
                 const BuildSprite *ownerSprite = sprite->owner >= 0
                     ? imports_->sprites->Get(static_cast<std::size_t>(sprite->owner))
