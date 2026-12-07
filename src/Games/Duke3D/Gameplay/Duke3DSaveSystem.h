@@ -12,6 +12,7 @@ class Duke3DPlutoRuntime;
 class Duke3DWorldSimulation;
 class Duke3DWorldObjectSystem;
 class Duke3DEpisodeSystem;
+class Duke3DWeaponSystem;
 
 class Duke3DSaveSystem final
 {
@@ -27,6 +28,7 @@ public:
               const Duke3DWorldSimulation &worldSimulation,
               const Duke3DWorldObjectSystem &worldObjects,
               const Duke3DEpisodeSystem &episode,
+              const Duke3DWeaponSystem &weapons,
               const std::string &path,
               std::string *error = nullptr) const;
 
@@ -39,6 +41,7 @@ public:
               Duke3DWorldSimulation &worldSimulation,
               Duke3DWorldObjectSystem &worldObjects,
               Duke3DEpisodeSystem &episode,
+              Duke3DWeaponSystem &weapons,
               const std::string &path,
               std::string *error = nullptr) const;
 };
