@@ -957,6 +957,7 @@ bool Duke3DGame::StartGameplaySystems()
         return false;
     }
     weapons_.SetHeavyBombPickupTile(pluto_.GetDefineValue("HEAVYHBOMB"));
+    weapons_.InitializeHeavyBombMapActors();
     if (!weapons_.SetHeavyBombRespawnOptions(settings_.respawnItems,
             pluto_.GetDefineValue("RESPAWNITEMTIME"),
             pluto_.GetDefineValue("APLAYER"),
