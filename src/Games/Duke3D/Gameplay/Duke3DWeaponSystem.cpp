@@ -958,19 +958,30 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
 
     for (auto age = heavyBombPickupAges_.begin(); age != heavyBombPickupAges_.end();)
     {
-        BuildSprite *sprite = imports_->sprites->Get(age->first);
+        if (age->first >= imports_->world->sprites.size())
+            age = heavyBombPickupAges_.erase(age);
+        else
+            ++age;
+    }
+
+    // Resolve simultaneous pickups in sprite order, like the rest of the game
+    // world. This also keeps a limited remaining ammo slot deterministic.
+    for (std::size_t spriteIndex = 0;
+         spriteIndex < imports_->world->sprites.size(); ++spriteIndex)
+    {
+        auto age = heavyBombPickupAges_.find(spriteIndex);
+        if (age == heavyBombPickupAges_.end()) continue;
+
+        BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
         if (!sprite || sprite->status != 1 || sprite->texture != heavyBombPickupTile_ ||
             sprite->owner != playerSpriteIndex || sprite->xRepeat == 0 ||
             sprite->yRepeat == 0 || (sprite->flags & HiddenSpriteFlag) != 0)
         {
-            age = heavyBombPickupAges_.erase(age);
+            heavyBombPickupAges_.erase(age);
             continue;
         }
         if (age->second < PickupDelayTics || sprite->xVelocity != 0)
-        {
-            ++age;
             continue;
-        }
 
         const double dx = std::abs(sprite->position.x - camera.position.x);
         const double dy = std::abs(sprite->position.y - camera.position.y);
@@ -981,24 +992,18 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
             !imports_->geometry->CanSee(
                 { sprite->position.x, sprite->position.y, sprite->position.z - 8.0 * 256.0 },
                 sprite->sector, camera.position, camera.sector))
-        {
-            ++age;
             continue;
-        }
 
         const std::int32_t ammoBefore = state.GetAmmo(Duke3DAmmo::PipeBombs);
         state.AddAmmo(Duke3DAmmo::PipeBombs, 1);
         if (state.GetAmmo(Duke3DAmmo::PipeBombs) == ammoBefore)
-        {
-            ++age;
             continue;
-        }
 
         state.UnlockWeapon(Duke3DWeapon::PipeBomb);
         SelectWeaponFromScript(Duke3DWeapon::PipeBomb);
         sprite->texture = -1;
         sprite->flags = static_cast<std::uint16_t>(sprite->flags | HiddenSpriteFlag);
-        age = heavyBombPickupAges_.erase(age);
+        heavyBombPickupAges_.erase(age);
     }
 }
 
