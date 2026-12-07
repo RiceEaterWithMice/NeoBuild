@@ -3040,6 +3040,8 @@ static void TestWeaponAndInventoryFramework()
             return sprite.texture == 360 && sprite.owner == thrownPipeBombIndex &&
                 sprite.status == 5;
         });
+    const BuildSprite bombAtDetonation = detonatingPipeBomb
+        ? *detonatingPipeBomb : BuildSprite{};
     const std::vector<BuildSprite> pipeBombScrap = [&world, thrownPipeBombIndex]()
     {
         std::vector<BuildSprite> result;
@@ -3055,13 +3057,18 @@ static void TestWeaponAndInventoryFramework()
     Require(detonatingPipeBomb && detonatingPipeBomb->yRepeat == 0 &&
                 spawnedPipeBombExplosion && pipeBombScrap.size() == 8 &&
                 std::all_of(pipeBombScrap.begin(), pipeBombScrap.end(),
-                    [](const BuildSprite &scrap)
+                    [&bombAtDetonation](const BuildSprite &scrap)
                     {
-                        const BuildSprite *bomb = nullptr;
-                        (void)bomb;
+                        const double zOffset =
+                            bombAtDetonation.position.z - scrap.position.z;
                         return scrap.xRepeat == 48 && scrap.yRepeat == 48 &&
                             scrap.shade == -8 && scrap.clipDistance == 32 &&
                             scrap.angle >= 0 && scrap.angle < 2048 &&
+                            scrap.position.x >= bombAtDetonation.position.x - 128.0 &&
+                            scrap.position.x <= bombAtDetonation.position.x + 127.0 &&
+                            scrap.position.y >= bombAtDetonation.position.y - 128.0 &&
+                            scrap.position.y <= bombAtDetonation.position.y + 127.0 &&
+                            zOffset >= 2048.0 && zOffset <= 10239.0 &&
                             scrap.xVelocity >= 64 && scrap.xVelocity <= 127 &&
                             scrap.zVelocity >= -2559 && scrap.zVelocity <= -512;
                     }),
