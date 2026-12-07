@@ -1907,6 +1907,8 @@ void Duke3DWeaponSystem::ApplyHeavyBombBlast(
 
         const bool targetIsPlayer = playerSpriteTile_ >= 0 &&
             target->texture == playerSpriteTile_;
+        const double dx = target->position.x - bomb.position.x;
+        const double dy = target->position.y - bomb.position.y;
         const double distance = distanceFromBomb(target->position, targetIsPlayer);
         if (distance >= radius) continue;
 
