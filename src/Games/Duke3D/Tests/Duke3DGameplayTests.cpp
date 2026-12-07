@@ -6871,6 +6871,27 @@ static void TestSaveAndLoad()
             "save test script parses");
     scripts.TriggerMapStart();
 
+    Duke3DActorDefinition transporterStarDefinition;
+    transporterStarDefinition.tile = 1630;
+    transporterStarDefinition.scriptControlled = true;
+    Require(actors.RegisterDefinition(transporterStarDefinition),
+            "save test registers the CON transporter-star actor");
+    BuildSprite transientTransporterStar;
+    transientTransporterStar.position = { 128.0, 128.0, 0.0 };
+    transientTransporterStar.sector = 0;
+    transientTransporterStar.status = 5;
+    transientTransporterStar.texture = 1630;
+    transientTransporterStar.flags = 130u;
+    transientTransporterStar.extra = std::numeric_limits<std::int16_t>::min();
+    transientTransporterStar.xRepeat = 48;
+    transientTransporterStar.yRepeat = 64;
+    const std::int32_t transientTransporterStarIndex =
+        imports.sprites->Create(transientTransporterStar);
+    Require(transientTransporterStarIndex >= 0 &&
+                actors.TrackActorSprite(static_cast<std::size_t>(
+                    transientTransporterStarIndex), true),
+            "save test registers a transient CON transporter-star actor");
+
     BuildSprite transientProjectile;
     transientProjectile.position = { 128.0, 128.0, 0.0 };
     transientProjectile.sector = 0;
@@ -7002,6 +7023,8 @@ static void TestSaveAndLoad()
             "load restores actor health");
     Require(actors.GetEffect(static_cast<std::size_t>(enemyIndex)) == Duke3DActorEffect::Shrunk,
             "load restores actor status effects");
+    Require(!actors.IsActor(static_cast<std::size_t>(transientTransporterStarIndex)),
+            "load drops the transient transporter-star actor instead of keeping a stale sprite reference");
     const auto restoredRespawnTimers = weapons.CaptureHeavyBombRespawnSaveState();
     const BuildSprite *restoredRespawningPipeBomb = imports.sprites->Get(
         static_cast<std::size_t>(savedRespawningPipeBombIndex));
