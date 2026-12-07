@@ -3516,7 +3516,7 @@ static void TestPlutoRuntime()
     const BuildSprite *youngHeavyBomb = imports.sprites->Get(
         static_cast<std::size_t>(droppedHeavyBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
-                pipeBombAmmoBeforePickup + 0 &&
+                pipeBombAmmoBeforePickup &&
                 youngHeavyBomb && youngHeavyBomb->texture ==
                     runtime.GetDefineValue("HEAVYHBOMB"),
             "a dropped HEAVYHBOMB waits through its first eight actor updates");
