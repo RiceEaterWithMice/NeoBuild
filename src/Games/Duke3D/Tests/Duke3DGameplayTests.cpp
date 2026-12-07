@@ -2482,6 +2482,10 @@ static void TestPlutoRuntime()
                         "    ifvare TEST_SOUND_MODE 4\n"
                         "        globalsound 42\n"
                         "ends\n"
+                        "state TEST_MIKE_SOUND\n"
+                        "    ifvare TEST_SOUND_MODE 6\n"
+                        "        mikesnd\n"
+                        "ends\n"
                         "state TEST_IFNOSOUNDS\n"
                         "    ifvare TEST_SOUND_MODE 5\n"
                         "    {\n"
@@ -2763,6 +2767,9 @@ static void TestPlutoRuntime()
                         "actor 132 50\n"
                         "    state TEST_GLOBAL_SOUND\n"
                         "enda\n"
+                        "actor 151 50\n"
+                        "    state TEST_MIKE_SOUND\n"
+                        "enda\n"
                         "actor 150 50\n"
                         "    state TEST_IFNOSOUNDS\n"
                         "enda\n"
@@ -3043,6 +3050,8 @@ static void TestPlutoRuntime()
         131, { 3600.0, -3000.0, shooterZ }, 0, 16);
     const std::int32_t globalSoundActorIndex = createShootTestActor(
         132, { 3800.0, -3000.0, shooterZ }, 0, 16);
+    const std::int32_t mikeSoundActorIndex = createShootTestActor(
+        151, { 4600.0, -3000.0, shooterZ }, 0, 16);
     const std::int32_t soundOwnerConditionActorIndex = createShootTestActor(
         150, { 4400.0, -3000.0, shooterZ }, 0, 16);
     const std::int32_t quoteActorIndex = createShootTestActor(
@@ -3084,7 +3093,8 @@ static void TestPlutoRuntime()
                 endGamePlayerActorIndex >= 0 && crouchConditionActorIndex >= 0 &&
                 soundOnceFirstActorIndex >= 0 && soundOnceSecondActorIndex >= 0 &&
                 soundSourceActorIndex >= 0 && soundStopActorIndex >= 0 &&
-                globalSoundActorIndex >= 0 && soundOwnerConditionActorIndex >= 0 &&
+                globalSoundActorIndex >= 0 && mikeSoundActorIndex >= 0 &&
+                soundOwnerConditionActorIndex >= 0 &&
                 quoteActorIndex >= 0 &&
                 missingQuoteActorIndex >= 0 && breakableActorIndex >= 0 &&
                 addWeaponActorIndex >= 0 && dodgeMoveActorIndex >= 0 &&
@@ -3312,8 +3322,14 @@ static void TestPlutoRuntime()
                 actors.IsActor(static_cast<std::size_t>(soundSourceActorIndex)) &&
                 actors.IsActor(static_cast<std::size_t>(soundStopActorIndex)) &&
                 actors.IsActor(static_cast<std::size_t>(globalSoundActorIndex)) &&
+                actors.IsActor(static_cast<std::size_t>(mikeSoundActorIndex)) &&
                 actors.IsActor(static_cast<std::size_t>(soundOwnerConditionActorIndex)),
             "sound command fixture actors are registered");
+    BuildSprite *mikeSoundSprite = imports.sprites->Get(
+        static_cast<std::size_t>(mikeSoundActorIndex));
+    Require(mikeSoundSprite != nullptr,
+            "mikesnd fixture actor has a live sprite");
+    mikeSoundSprite->yVelocity = 42;
     Require(actors.IsActor(static_cast<std::size_t>(quoteActorIndex)) &&
                 actors.IsActor(static_cast<std::size_t>(missingQuoteActorIndex)),
             "quote command fixture actors are registered");
@@ -3649,6 +3665,26 @@ static void TestPlutoRuntime()
     Require(sounds.HasActiveVoiceForOwner(player.GetPlayerSpriteIndex()),
             "globalsound attaches its numbered voice to the player sprite");
     sounds.StopAllSounds();
+
+    const BuildSprite *mikeSoundSource = imports.sprites->Get(
+        static_cast<std::size_t>(soundSourceActorIndex));
+    Require(mikeSoundSource && sounds.PlayNumberedAt(
+                42, mikeSoundSource->position, mikeSoundSource->sector, {},
+                false, soundSourceActorIndex) > 0,
+            "mikesnd test begins with the numbered sound owned by another actor");
+    Require(setSoundMode(6), "mikesnd test mode is enabled");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(soundSourceActorIndex) &&
+                !sounds.HasActiveVoiceForOwner(mikeSoundActorIndex),
+            "mikesnd waits while another actor occupies the numbered SoundOwner slots");
+    Require(sounds.StopNumberedFromOwner(42, soundSourceActorIndex),
+            "the other actor releases the numbered sound owner slot");
+    runtime.FixedUpdate(1.0 / 26.0);
+    Require(sounds.HasActiveVoiceForOwner(mikeSoundActorIndex) &&
+                sounds.HasActiveSpriteNumberedSound(42),
+            "mikesnd plays the sound from sprite yvel after the owner count reaches zero");
+    sounds.StopAllSounds();
+    Require(setSoundMode(0), "mikesnd test mode is disabled");
 
     const BuildSprite *otherSoundOwner = imports.sprites->Get(
         static_cast<std::size_t>(soundOnceFirstActorIndex));
