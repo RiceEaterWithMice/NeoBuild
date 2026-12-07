@@ -3814,7 +3814,7 @@ static void TestPlutoRuntime()
     const std::size_t tossWeaponSpriteStart = world.sprites.size();
     const std::int32_t playerSpriteIndex = player.GetPlayerSpriteIndex();
     std::int32_t spawnedRpgDropIndex = -1;
-    bool spawnedRpgExplosion = false;
+    std::int32_t spawnedRpgExplosionIndex = -1;
     const auto inspectTossWeaponResults = [&]()
     {
         for (std::size_t index = tossWeaponSpriteStart; index < world.sprites.size(); ++index)
@@ -3824,11 +3824,11 @@ static void TestPlutoRuntime()
             if (candidate.texture == rpgPickupTile && candidate.status == 1)
                 spawnedRpgDropIndex = static_cast<std::int32_t>(index);
             else if (candidate.texture == 360 && candidate.status == 5)
-                spawnedRpgExplosion = true;
+                spawnedRpgExplosionIndex = static_cast<std::int32_t>(index);
         }
     };
     for (int attempt = 0; attempt < 64 &&
-         (spawnedRpgDropIndex < 0 || !spawnedRpgExplosion); ++attempt)
+         (spawnedRpgDropIndex < 0 || spawnedRpgExplosionIndex < 0); ++attempt)
     {
         std::map<std::string, std::int32_t> tossWeaponMode = runtime.GetVariables();
         tossWeaponMode["TEST_TOSSWEAPON_MODE"] = 1;
@@ -3837,8 +3837,19 @@ static void TestPlutoRuntime()
         runtime.FixedUpdate(1.0 / 26.0);
         inspectTossWeaponResults();
     }
-    Require(spawnedRpgDropIndex >= 0 && spawnedRpgExplosion,
+    Require(spawnedRpgDropIndex >= 0 && spawnedRpgExplosionIndex >= 0,
             "Atomic tossweapon exercises both the CON-defined RPG drop and explosion alternatives");
+    const BuildSprite *spawnedRpgExplosion = imports.sprites->Get(
+        static_cast<std::size_t>(spawnedRpgExplosionIndex));
+    const double tossExplosionFloor = imports.geometry->GetFloorZ(
+        tossPlayerSprite.sector, tossPlayerSprite.position.x, tossPlayerSprite.position.y);
+    Require(spawnedRpgExplosion &&
+                std::abs(spawnedRpgExplosion->position.z -
+                    std::min(tossPlayerSprite.position.z, tossExplosionFloor - 12.0 * 256.0)) < 0.01 &&
+                spawnedRpgExplosion->xRepeat == 48 && spawnedRpgExplosion->yRepeat == 48 &&
+                spawnedRpgExplosion->shade == -127 &&
+                (spawnedRpgExplosion->flags & 128u) != 0,
+            "tossweapon clamps RPG explosions above the floor and uses Atomic explosion presentation");
     const BuildSprite *spawnedRpgDrop = imports.sprites->Get(
         static_cast<std::size_t>(spawnedRpgDropIndex));
     Require(actors.IsActor(static_cast<std::size_t>(spawnedRpgDropIndex)),
