@@ -941,7 +941,18 @@ void Duke3DGame::PrepareMapSpritesForRendering() noexcept
 
 bool Duke3DGame::StartGameplaySystems()
 {
-    if (!imports_ || !player_.Initialize(*imports_)) return false;
+    if (!imports_) return false;
+
+    const std::int32_t heavyBombTile = pluto_.GetDefineValue("HEAVYHBOMB");
+    const BuildTile *heavyBombArt = imports_->assets && heavyBombTile >= 0
+        ? imports_->assets->GetTile(static_cast<std::size_t>(heavyBombTile)) : nullptr;
+    if (!heavyBombArt || heavyBombArt->width == 0 || heavyBombArt->height == 0)
+    {
+        std::cerr << "Duke3D: required HEAVYHBOMB ART tile is missing or invalid\\n";
+        return false;
+    }
+
+    if (!player_.Initialize(*imports_)) return false;
     player_.SetHoloDukeTile(pluto_.GetDefineValue("APLAYER"));
     actors_.SetSpawnSkill(difficulty_);
     player_.SetMovementOptions(settings_.alwaysRun, settings_.mouseSensitivity,
@@ -959,7 +970,7 @@ bool Duke3DGame::StartGameplaySystems()
         ShutdownGameplaySystems();
         return false;
     }
-    weapons_.SetHeavyBombPickupTile(pluto_.GetDefineValue("HEAVYHBOMB"));
+    weapons_.SetHeavyBombPickupTile(heavyBombTile);
     if (!weapons_.SetHeavyBombWaterSplashTile(
             pluto_.GetDefineValue("WATERSPLASH2"),
             pluto_.GetDefineValue("FLOORSLIME")))
