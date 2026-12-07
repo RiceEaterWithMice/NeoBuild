@@ -3846,8 +3846,11 @@ static void TestPlutoRuntime()
                 spawnedRpgDrop->position.x == tossPlayerSprite.position.x &&
                 spawnedRpgDrop->position.y == tossPlayerSprite.position.y &&
                 std::abs(spawnedRpgDrop->position.z -
-                    (tossPlayerSprite.position.z - 32.0 * 256.0)) < 0.01,
-            "tossweapon drops the RPG at the original player-relative pickup height");
+                    (tossPlayerSprite.position.z - 32.0 * 256.0)) < 0.01 &&
+                spawnedRpgDrop->xRepeat == 32 && spawnedRpgDrop->yRepeat == 32 &&
+                (spawnedRpgDrop->flags & ~4u) == 0 &&
+                spawnedRpgDrop->clipDistance == 0,
+            "tossweapon preserves the original RPG pickup size, cstat and clip distance");
 
     const double droppedRpgFloor = imports.geometry->GetFloorZ(
         spawnedRpgDrop->sector, spawnedRpgDrop->position.x, spawnedRpgDrop->position.y);
