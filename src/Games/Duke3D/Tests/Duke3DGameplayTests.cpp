@@ -3257,10 +3257,62 @@ static void TestWeaponAndInventoryFramework()
             verticalBlastTarget->position.z - bombForVerticalBlast->position.z) >> 4;
     Require(targetDistanceFromBomb == 64,
             "the vertical blast fixture is halfway through the 128-unit Atomic radius");
+
+    Duke3DActorDefinition unarmedActorDefinition;
+    unarmedActorDefinition.tile = 1010;
+    unarmedActorDefinition.health = 400;
+    unarmedActorDefinition.attackType = Duke3DActorAttackType::Passive;
+    Require(actors.RegisterDefinition(unarmedActorDefinition),
+            "a passive actor definition is registered for radius eligibility testing");
+    BuildSprite unarmedStatusOne;
+    unarmedStatusOne.position = verticalBlastTarget->position;
+    unarmedStatusOne.sector = verticalBlastTarget->sector;
+    unarmedStatusOne.status = 1;
+    unarmedStatusOne.texture = 1010;
+    unarmedStatusOne.flags = 0;
+    unarmedStatusOne.xRepeat = 16;
+    unarmedStatusOne.yRepeat = 32;
+    const std::int32_t unarmedStatusOneIndex =
+        imports.sprites->Create(unarmedStatusOne);
+    Require(unarmedStatusOneIndex >= 0 &&
+                actors.TrackActorSprite(
+                    static_cast<std::size_t>(unarmedStatusOneIndex), true),
+            "a status-one actor without a blocking cstat is registered");
+
+    Duke3DActorDefinition unsupportedStatusDefinition;
+    unsupportedStatusDefinition.tile = 1011;
+    unsupportedStatusDefinition.health = 400;
+    unsupportedStatusDefinition.attackType = Duke3DActorAttackType::Passive;
+    Require(actors.RegisterDefinition(unsupportedStatusDefinition),
+            "an actor definition is registered for an unsupported stat list");
+    BuildSprite unsupportedStatus;
+    unsupportedStatus.position = verticalBlastTarget->position;
+    unsupportedStatus.sector = verticalBlastTarget->sector;
+    unsupportedStatus.status = 3;
+    unsupportedStatus.texture = 1011;
+    unsupportedStatus.flags = 257u;
+    unsupportedStatus.xRepeat = 16;
+    unsupportedStatus.yRepeat = 32;
+    const std::int32_t unsupportedStatusIndex =
+        imports.sprites->Create(unsupportedStatus);
+    Require(unsupportedStatusIndex >= 0 &&
+                actors.TrackActorSprite(
+                    static_cast<std::size_t>(unsupportedStatusIndex), true),
+            "an actor outside Atomic's seven radius-damage stat lists is registered");
+
+    const std::int32_t unarmedHealthBeforeBlast =
+        actors.GetHealth(static_cast<std::size_t>(unarmedStatusOneIndex));
+    const std::int32_t unsupportedHealthBeforeBlast =
+        actors.GetHealth(static_cast<std::size_t>(unsupportedStatusIndex));
     weapons.UpdateHeavyBombPickups(1.0 / 26.0);
     weapons.UpdateHeavyBombPickups(1.0 / 26.0);
     const std::int32_t targetHealthAfterVerticalBlast = actors.GetHealth(
         static_cast<std::size_t>(targetIndex));
+    Require(actors.GetHealth(static_cast<std::size_t>(unarmedStatusOneIndex)) ==
+                unarmedHealthBeforeBlast &&
+                actors.GetHealth(static_cast<std::size_t>(unsupportedStatusIndex)) ==
+                    unsupportedHealthBeforeBlast,
+            "HEAVYHBOMB ignores non-bad-guy sprites without cstat and unsupported stat lists");
     const std::int32_t verticalBlastDamage =
         targetHealthBeforeVerticalBlast - targetHealthAfterVerticalBlast;
     Require(verticalBlastDamage >= 70 && verticalBlastDamage <= 104,
