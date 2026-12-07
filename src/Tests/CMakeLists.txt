@@ -7,6 +7,7 @@ set(NEOBUILD_TEST_SOURCES
 
 add_executable(neobuild_tests ${NEOBUILD_TEST_SOURCES})
 target_link_libraries(neobuild_tests PRIVATE BuildEngineRuntime BuildEditorCore)
+build_engine_enable_warnings(neobuild_tests)
 target_include_directories(neobuild_tests PRIVATE "${CMAKE_SOURCE_DIR}")
 target_compile_features(neobuild_tests PRIVATE cxx_std_17)
 target_compile_definitions(neobuild_tests PRIVATE

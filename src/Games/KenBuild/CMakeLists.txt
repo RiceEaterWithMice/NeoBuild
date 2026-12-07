@@ -8,12 +8,14 @@ file(GLOB_RECURSE KENBUILD_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR
 
 add_library(KenBuildGameplay STATIC ${KENBUILD_GAMEPLAY_SOURCES})
 target_link_libraries(KenBuildGameplay PUBLIC BuildGameSDK)
+build_engine_enable_warnings(KenBuildGameplay)
 target_include_directories(KenBuildGameplay PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(KenBuildGameplay PUBLIC cxx_std_17)
 set_target_properties(KenBuildGameplay PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 add_library(KenBuildGame SHARED ${KENBUILD_SOURCES} ${KENBUILD_HEADERS})
 target_link_libraries(KenBuildGame PRIVATE KenBuildGameplay)
+build_engine_enable_warnings(KenBuildGame)
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "KenBuild"
     FILES ${KENBUILD_SOURCES} ${KENBUILD_GAMEPLAY_SOURCES} ${KENBUILD_HEADERS})
 

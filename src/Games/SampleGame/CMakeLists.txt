@@ -3,6 +3,7 @@ file(GLOB_RECURSE SAMPLE_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/
 
 add_library(SampleBuildGame SHARED ${SAMPLE_SOURCES} ${SAMPLE_HEADERS})
 target_link_libraries(SampleBuildGame PRIVATE BuildGameSDK)
+build_engine_enable_warnings(SampleBuildGame)
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "SampleGame" FILES ${SAMPLE_SOURCES} ${SAMPLE_HEADERS})
 
 set_target_properties(SampleBuildGame PROPERTIES

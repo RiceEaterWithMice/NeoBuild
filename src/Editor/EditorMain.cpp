@@ -7,6 +7,7 @@
 #include "../Engine/Runtime/BuildGameSession.h"
 #include "../Engine/Runtime/BuildGameManifest.h"
 #include "../Engine/Platform/BuildPlatform.h"
+#include "../Engine/Platform/BuildPath.h"
 #include "../Engine/Systems/BuildDebugOverlay.h"
 #include "../Engine/Audio/BuildAudioBackend.h"
 #include "../Engine/Audio/BuildAudio.h"
@@ -185,12 +186,12 @@ int main(int argc, char **argv)
         {
             const char *v = value();
             if (!v) return 2;
-            gameDirectory = fs::u8path(v);
+            gameDirectory = BuildPathFromUtf8(v);
         } else if (argument == "--module")
         {
             const char *v = value();
             if (!v) return 2;
-            gameManifestPath = fs::u8path(v);
+            gameManifestPath = BuildPathFromUtf8(v);
         } else if (argument == "--width" || argument == "--height" || argument == "--frames")
         {
             const char *v = value();
@@ -205,13 +206,13 @@ int main(int argc, char **argv)
         {
             const char *v = value();
             if (!v) return 2;
-            screenshotPath = fs::u8path(v);
+            screenshotPath = BuildPathFromUtf8(v);
         } else if (!argument.empty() && argument[0] == '-')
         {
             std::cerr << "Unknown option: " << argument << '\n';
             PrintUsage(argv[0]);
             return 2;
-        } else mapPath = fs::u8path(std::string(argument));
+        } else mapPath = BuildPathFromUtf8(argument);
     }
 
     BuildEngine engine;
@@ -331,7 +332,7 @@ int main(int argc, char **argv)
     }
     char *basePath = SDL_GetBasePath();
     const fs::path iconFontPath = basePath
-        ? fs::u8path(basePath) / "Fonts" / "fa-solid-900.ttf" : fs::path{};
+        ? BuildPathFromUtf8(basePath) / "Fonts" / "fa-solid-900.ttf" : fs::path{};
     if (basePath) SDL_free(basePath);
     std::vector<std::uint8_t> iconFontData;
     if (iconFontPath.empty() || !engine.GetExports().fileSystem ||
@@ -401,7 +402,7 @@ int main(int argc, char **argv)
     fs::path preferenceDirectory;
     if (char *preferences = SDL_GetPrefPath("BuildEngine", "BuildEditor"))
     {
-        preferenceDirectory = fs::u8path(preferences);
+        preferenceDirectory = BuildPathFromUtf8(preferences);
         SDL_free(preferences);
     }
 
@@ -548,7 +549,7 @@ int main(int argc, char **argv)
                 {
                     std::string soundFontMessage;
                     if (gameEngine->GetExports().audio->Music().EnableDefaultSoundFont(
-                        { contentDirectory.u8string() }, &soundFontMessage))
+                        { BuildPathToUtf8(contentDirectory) }, &soundFontMessage))
                         ui.Post("Music: " + soundFontMessage);
                     else
                         ui.Post("Music: silent (" + soundFontMessage + ")");
@@ -576,7 +577,7 @@ int main(int argc, char **argv)
 
                 fs::path filename = document.GetPath().filename();
                 if (filename.empty() && !document.World().mapName.empty())
-                    filename = fs::u8path(document.World().mapName);
+                    filename = BuildPathFromUtf8(document.World().mapName);
                 if (filename.empty()) filename = "editor_play.map";
                 if (filename.extension().empty()) filename += ".map";
 

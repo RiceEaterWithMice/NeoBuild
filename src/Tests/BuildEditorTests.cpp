@@ -3,6 +3,7 @@
 #include "../Engine/Assets/BuildArtManager.h"
 #include "../Engine/Geometry/BuildGeometry.h"
 #include "../Engine/Systems/BuildDebugOverlay.h"
+#include "../Engine/Platform/BuildPath.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -34,6 +35,19 @@ static void ExpectSound(const EditorDocument &doc)
     const std::vector<std::string> problems = doc.Validate();
     for (const std::string &problem : problems) std::cerr << "problem: " << problem << '\n';
     assert(problems.empty());
+}
+
+static void TestUtf8PathConversions()
+{
+    const std::u8string encodedPath = u8"NeoBuild/\u65E5\u672C\u8A9E/\u00E9.map";
+    std::string utf8Path;
+    utf8Path.reserve(encodedPath.size());
+    for (const char8_t value : encodedPath)
+        utf8Path.push_back(static_cast<char>(value));
+
+    const fs::path path = BuildPathFromUtf8(utf8Path);
+    assert(!path.empty());
+    assert(BuildPathToUtf8(path) == utf8Path);
 }
 
 static std::int64_t Area2(const BuildWorld &world, std::size_t sector)
@@ -461,7 +475,7 @@ static void TestUiSmoke(const fs::path &temporary)
             std::ifstream recentItems(recentItemsFile);
             std::string firstRecentItem;
             assert(std::getline(recentItems, firstRecentItem));
-            assert(fs::u8path(firstRecentItem) == fs::absolute(temporary / "second.map").lexically_normal());
+            assert(BuildPathFromUtf8(firstRecentItem) == fs::absolute(temporary / "second.map").lexically_normal());
         }
         int uploads = 0;
         int releases = 0;
@@ -843,6 +857,7 @@ int RunBuildEditorTests()
     const fs::path fixtures = fs::path(BUILD_TEST_FIXTURE_DIR);
     const fs::path temporary = fs::temp_directory_path();
 
+    TestUtf8PathConversions();
     TestSnap();
     TestAddSector();
     TestLinkingAndSplit();

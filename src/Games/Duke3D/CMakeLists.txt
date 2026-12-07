@@ -28,6 +28,7 @@ file(GLOB_RECURSE DUKE3D_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/
 # loadable game module and its standalone gameplay test executable.
 add_library(Duke3DGameplay STATIC ${DUKE3D_GAMEPLAY_SOURCES})
 target_link_libraries(Duke3DGameplay PUBLIC BuildGameSDK)
+build_engine_enable_warnings(Duke3DGameplay)
 target_include_directories(Duke3DGameplay PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(Duke3DGameplay PUBLIC cxx_std_17)
 set_target_properties(Duke3DGameplay PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -39,6 +40,7 @@ source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" PREFIX "Duke3D Gameplay"
 
 add_executable(duke3d_content_check Tools/Duke3DContentCheck.cpp)
 target_link_libraries(duke3d_content_check PRIVATE BuildEngineRuntime)
+build_engine_enable_warnings(duke3d_content_check)
 target_compile_features(duke3d_content_check PRIVATE cxx_std_17)
 source_group("Tools" FILES Tools/Duke3DContentCheck.cpp)
 if(BUILD_TESTING)
@@ -48,6 +50,7 @@ install(TARGETS duke3d_content_check RUNTIME DESTINATION Tools)
 
 add_library(Duke3DGame SHARED ${DUKE3D_SOURCES} ${DUKE3D_HEADERS})
 target_link_libraries(Duke3DGame PRIVATE Duke3DGameplay)
+build_engine_enable_warnings(Duke3DGame)
 target_compile_features(Duke3DGame PRIVATE cxx_std_17)
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "Duke3D" FILES ${DUKE3D_SOURCES} ${DUKE3D_GAMEPLAY_SOURCES} ${DUKE3D_HEADERS})
 

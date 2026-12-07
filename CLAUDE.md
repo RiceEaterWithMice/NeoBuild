@@ -1,6 +1,6 @@
 # NeoBuild — agent instructions
 
-NeoBuild is a cross-platform C++17 BUILD-derived engine runtime with a
+NeoBuild is a cross-platform C++20 BUILD-derived engine runtime with a
 separately loaded host executable and game modules. Shared engine parity is
 recorded in doc/ENGINE_PARITY.md; Duke3D and KenBuild module parity is recorded
 in doc/GAME_MODULE_PARITY.md.
@@ -72,7 +72,7 @@ workflow regenerates them. Do not add `[skip ci]` to code changes.
 
 ## Code style and engineering
 
-- Use the surrounding C++17 style and four-space indentation.
+- Use the surrounding C++20 style and four-space indentation.
 - Keep comments in plain English and add them where they explain intent or a
   non-obvious decision. Avoid line-by-line comments and commented-out code.
 - Keep changes focused. Avoid broad formatting or unrelated refactors.

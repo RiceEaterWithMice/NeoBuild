@@ -334,10 +334,15 @@ if(BUILD_ENGINE_ENABLE_IMGUI)
     endif()
 endif()
 
+build_engine_enable_source_warnings(${RUNTIME_SOURCES}
+    Renderer/BuildOpenGLRenderer.cpp
+    Renderer/BuildGLCore.cpp)
+
 if(BUILD_ENGINE_BUILD_HOST)
     set(HOST_SOURCES Host/Main.cpp)
     add_executable(BuildEngineHost ${HOST_SOURCES})
     target_link_libraries(BuildEngineHost PRIVATE BuildEngineRuntime)
+    build_engine_enable_warnings(BuildEngineHost)
     set_target_properties(BuildEngineHost PROPERTIES OUTPUT_NAME "BuildEngine")
     source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} PREFIX "Host" FILES ${HOST_SOURCES})
 endif()

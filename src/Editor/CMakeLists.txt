@@ -40,6 +40,7 @@ target_include_directories(BuildEditorCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
     ${BUILD_EDITOR_ICON_FONT_HEADER_DIR}
     PRIVATE ${IMVIEWGUIZMO_DIR})
 target_link_libraries(BuildEditorCore PUBLIC BuildEngineRuntime BuildEditorImGui BuildEditorImGuizmo)
+build_engine_enable_warnings(BuildEditorCore)
 
 set(BUILD_EDITOR_CAN_BUILD_EXE OFF)
 if(BUILD_ENGINE_SDL2_FOUND AND BUILD_ENGINE_BUILD_EDITOR AND BUILD_ENGINE_ENABLE_OPENGL_RENDERER)
@@ -56,6 +57,7 @@ if(BUILD_EDITOR_CAN_BUILD_EXE)
         list(APPEND BUILD_EDITOR_SOURCES ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp)
     endif()
     add_executable(BuildEditor ${BUILD_EDITOR_SOURCES})
+    build_engine_enable_source_warnings(EditorMain.cpp)
     if(BUILD_ENGINE_SDL2_TARGET)
         target_link_libraries(BuildEditor PRIVATE ${BUILD_ENGINE_SDL2_TARGET})
     else()

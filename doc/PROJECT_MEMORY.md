@@ -18,7 +18,7 @@ This document stores durable NeoBuild decisions and working preferences. It is n
 - Keep engine services and game rules separate. Filesystem, resources, maps, geometry, renderer interfaces, audio, animation and demo facilities belong in the shared engine when they are reusable. Duke3D rules, sound IDs, menus, actors, weapons and map behavior belong in the Duke3D module.
 - Prefer explicit object ownership, clear lifecycle rules and typed import/export structures. Do not recreate the old global BUILD.H API with global state, compatibility wrappers or individual C-function forwarding shims.
 - Preserve the host/game-module and renderer/backend boundaries. A game module must not own the host window or graphics context, and engine code must not accumulate game-specific policy.
-- Use C++17 and standard-library facilities where they improve clarity and safety without changing required legacy behavior.
+- Use C++20 and standard-library facilities where they improve clarity and safety without changing required legacy behavior.
 
 ## C++ style and implementation preferences
 

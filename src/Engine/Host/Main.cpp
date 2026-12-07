@@ -1,4 +1,5 @@
 #include "../Runtime/BuildApplication.h"
+#include "../Platform/BuildPath.h"
 
 #if defined(BUILD_ENGINE_HAS_SDL2)
     #define SDL_MAIN_HANDLED
@@ -70,7 +71,7 @@ int main(int argc, char **argv)
         {
             const char *value = readValue("--game");
             if (!value) return 2;
-            options.gameModule = std::filesystem::u8path(value);
+            options.gameModule = BuildPathFromUtf8(value);
         } else if (argument == "--frames")
         {
             const char *value = readValue("--frames");

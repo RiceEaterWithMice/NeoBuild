@@ -1,4 +1,5 @@
 #include "BuildGameManifest.h"
+#include "../Platform/BuildPath.h"
 
 #include <charconv>
 #include <fstream>
@@ -162,7 +163,7 @@ bool BuildGameManifest::Load(const std::filesystem::path &path,
         if (error) *error = "Game manifest must define non-empty id, name and module strings";
         return false;
     }
-    result.module = std::filesystem::u8path(apiVersionText);
+    result.module = BuildPathFromUtf8(apiVersionText);
     if (result.module.is_absolute())
     {
         if (error) *error = "Game manifest module path must be relative to the manifest directory";
@@ -173,7 +174,7 @@ bool BuildGameManifest::Load(const std::filesystem::path &path,
     if (FindJsonString(source, "version", version)) result.version = version;
     std::string contentDirectory;
     if (FindJsonString(source, "contentDirectory", contentDirectory))
-        result.contentDirectory = std::filesystem::u8path(contentDirectory);
+        result.contentDirectory = BuildPathFromUtf8(contentDirectory);
     else
         result.contentDirectory = "Data";
 

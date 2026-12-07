@@ -1,6 +1,6 @@
 # NeoBuild
 
-NeoBuild is a cross-platform C++17 engine project built around a modernized BUILD-style world, renderer and game-module architecture. The standalone `BuildEngine` host loads game modules at runtime through the versioned BuildGame SDK. The host owns the process, platform window, graphics context, event loop and presentation; each game module owns its game-specific rules.
+NeoBuild is a cross-platform C++20 engine project built around a modernized BUILD-style world, renderer and game-module architecture. The standalone `BuildEngine` host loads game modules at runtime through the versioned BuildGame SDK. The host owns the process, platform window, graphics context, event loop and presentation; each game module owns its game-specific rules.
 
 **Project status:** the engine and module framework are under active development. Duke3D and KenBuild are incomplete ports. In particular, the Duke3D module is not yet 1:1 with any original edition. Build success, module startup and a playable map are not proof of full game compatibility.
 
@@ -48,7 +48,7 @@ Build success, module startup, a playable map and synthetic tests are engineerin
 
 - CMake 3.23 or newer.
 - Ninja for the checked-in CMake presets and helper scripts.
-- A C++17-capable MSVC, GCC or Clang toolchain.
+- A C++20-capable MSVC, GCC or Clang toolchain.
 - FluidSynth development files for native builds. FluidSynth is the required MIDI synthesizer; there is no alternate synthesizer fallback.
 - SDL2 and OpenGL 3.3 development/runtime support for windowed execution and the graphical editor. Headless configurations can disable those optional components.
 

@@ -7,6 +7,7 @@
 #include "../Renderer/BuildRenderer.h"
 #include "../Audio/BuildAudio.h"
 #include "../Platform/BuildPlatform.h"
+#include "../Platform/BuildPath.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -223,7 +224,7 @@ bool BuildGameSession::PlayFromEditorMap(const std::filesystem::path &mapPath,
         if (error) *error = "Could not resolve the edited map path";
         return false;
     }
-    const std::string path = absolutePath.u8string();
+    const std::string path = BuildPathToUtf8(absolutePath);
     if (!gameModule_.GetGame()->StartEditorMap(path))
     {
         if (error) *error = std::string(gameModule_.GetName() ? gameModule_.GetName() : "The game") +

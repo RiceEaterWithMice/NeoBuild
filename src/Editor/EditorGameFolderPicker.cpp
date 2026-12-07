@@ -1,5 +1,6 @@
 #include "EditorUi.h"
 #include "../Engine/Platform/BuildPlatform.h"
+#include "../Engine/Platform/BuildPath.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -12,7 +13,7 @@ void EditorUi::DrawGameFolderPicker()
 {
     if (openGameFolderPopup_)
     {
-        const std::string currentPath = dialogDirectory_.string();
+        const std::string currentPath = BuildPathToUtf8(dialogDirectory_);
         std::snprintf(gameFolderPathBuffer_.data(), gameFolderPathBuffer_.size(),
             "%s", currentPath.c_str());
         ImGui::OpenPopup("Browse game folder");
@@ -29,7 +30,7 @@ void EditorUi::DrawGameFolderPicker()
     ImGui::TextUnformatted("Choose a game folder. Assets can be in this folder or its Data subfolder.");
     const auto updatePath = [this]()
     {
-        const std::string currentPath = dialogDirectory_.string();
+        const std::string currentPath = BuildPathToUtf8(dialogDirectory_);
         std::snprintf(gameFolderPathBuffer_.data(), gameFolderPathBuffer_.size(),
             "%s", currentPath.c_str());
     };
@@ -37,26 +38,26 @@ void EditorUi::DrawGameFolderPicker()
     if (ImGui::InputText("Folder path", gameFolderPathBuffer_.data(),
         gameFolderPathBuffer_.size(), ImGuiInputTextFlags_EnterReturnsTrue))
     {
-        const fs::path entered = fs::u8path(gameFolderPathBuffer_.data());
+        const fs::path entered = BuildPathFromUtf8(gameFolderPathBuffer_.data());
         std::error_code pathError;
         if (fs::is_directory(entered, pathError))
         {
             dialogDirectory_ = entered;
             updatePath();
         } else
-            Post("Not a folder: " + entered.string());
+            Post("Not a folder: " + BuildPathToUtf8(entered));
     }
 
     if (ImGui::Button("Go"))
     {
-        const fs::path entered = fs::u8path(gameFolderPathBuffer_.data());
+        const fs::path entered = BuildPathFromUtf8(gameFolderPathBuffer_.data());
         std::error_code pathError;
         if (fs::is_directory(entered, pathError))
         {
             dialogDirectory_ = entered;
             updatePath();
         } else
-            Post("Not a folder: " + entered.string());
+            Post("Not a folder: " + BuildPathToUtf8(entered));
     }
     ImGui::SameLine();
     if (ImGui::Button("Up"))
@@ -73,12 +74,12 @@ void EditorUi::DrawGameFolderPicker()
     {
         const std::string home = BuildPlatform::GetEnvironmentVariable("HOME");
         if (!home.empty())
-            dialogDirectory_ = fs::u8path(home);
+            dialogDirectory_ = BuildPathFromUtf8(home);
 #if defined(_WIN32)
         else
         {
             const std::string profile = BuildPlatform::GetEnvironmentVariable("USERPROFILE");
-            if (!profile.empty()) dialogDirectory_ = fs::u8path(profile);
+            if (!profile.empty()) dialogDirectory_ = BuildPathFromUtf8(profile);
         }
 #endif
         updatePath();
@@ -100,7 +101,7 @@ void EditorUi::DrawGameFolderPicker()
         -ImGui::GetFrameHeightWithSpacing() * 2.0f), ImGuiChildFlags_Borders);
     for (const fs::path &directory : directories)
     {
-        const std::string label = "[" + directory.filename().string() + "]";
+        const std::string label = "[" + BuildPathToUtf8(directory.filename()) + "]";
         if (ImGui::Selectable(label.c_str(), false))
         {
             dialogDirectory_ = directory;
@@ -114,16 +115,16 @@ void EditorUi::DrawGameFolderPicker()
         EditorDataCandidate candidate;
         std::string error;
         if (!EditorDataDiscovery::Inspect(dialogDirectory_, candidate))
-            error = "No TILES000.ART or GRP archive was found in this folder or its Data subfolder: " + dialogDirectory_.string();
+            error = "No TILES000.ART or GRP archive was found in this folder or its Data subfolder: " + BuildPathToUtf8(dialogDirectory_);
         else if (!dataLoader_ || !dataLoader_(candidate, &error))
         {
             if (error.empty())
-                error = "Could not load game folder " + dialogDirectory_.string();
+                error = "Could not load game folder " + BuildPathToUtf8(dialogDirectory_);
         }
 
         if (error.empty())
         {
-            Post("Game folder: " + candidate.directory.string() + " (" + candidate.label + ")");
+            Post("Game folder: " + BuildPathToUtf8(candidate.directory) + " (" + candidate.label + ")");
             SetStartDirectory(candidate.directory);
             clearTexturesNextFrame_ = true;
             open = false;

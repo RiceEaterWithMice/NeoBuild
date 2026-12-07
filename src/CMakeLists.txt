@@ -23,10 +23,25 @@ else()
 endif()
 
 if(MSVC)
-	add_compile_options(/W4 /permissive- /Zc:__cplusplus)
-else()
-	add_compile_options(-Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+	add_compile_options(/permissive- /Zc:__cplusplus)
 endif()
+
+function(build_engine_enable_warnings target)
+	if(MSVC)
+		target_compile_options(${target} PRIVATE /W4)
+	else()
+		target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+	endif()
+endfunction()
+
+function(build_engine_enable_source_warnings)
+	if(MSVC)
+		set_source_files_properties(${ARGN} PROPERTIES COMPILE_OPTIONS /W4)
+	else()
+		set_source_files_properties(${ARGN} PROPERTIES
+			COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow")
+	endif()
+endfunction()
 
 if(BUILD_ENGINE_ENABLE_TESTING)
 	set(BUILD_TESTING ON)

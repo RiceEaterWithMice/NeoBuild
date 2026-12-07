@@ -1,6 +1,6 @@
 # NeoBuild — Copilot instructions
 
-NeoBuild is a cross-platform C++17 BUILD-derived engine and host. The
+NeoBuild is a cross-platform C++20 BUILD-derived engine and host. The
 `BuildEngine` executable loads separate game modules through the versioned
 BuildGame SDK. The repository contains the BuildEngine runtime, optional
 SDL2/OpenGL 3.3 core host backend, editor, KenBuild module, sample module and
@@ -90,7 +90,7 @@ Never point VS Code at the old `duke3dx.exe` layout.
   assets. Missing required data must produce a useful error.
 - Preserve native `.DMO` as the only Duke3D demo format; do not reintroduce
   the removed NeoBuild-only `.D3D` replay format.
-- Use the surrounding C++17 style: four-space indentation, `} else {`,
+- Use the surrounding C++20 style: four-space indentation, `} else {`,
   pointer/reference spacing such as `char *location`, and plain-English
   comments that explain intent.
 - Add regression tests for behavior, malformed external data and failure

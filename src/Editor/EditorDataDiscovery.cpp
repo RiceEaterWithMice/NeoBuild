@@ -1,5 +1,6 @@
 #include "EditorDataDiscovery.h"
 #include "../Engine/Platform/BuildPlatform.h"
+#include "../Engine/Platform/BuildPath.h"
 
 #include <algorithm>
 #include <array>
@@ -137,7 +138,7 @@ std::vector<fs::path> EditorDataDiscovery::DefaultRoots(const fs::path &executab
     std::vector<fs::path> roots;
     std::error_code ec;
     const std::string configured = BuildPlatform::GetEnvironmentVariable("BUILD_GAME_DIR");
-    if (!configured.empty()) roots.push_back(fs::u8path(configured));
+    if (!configured.empty()) roots.push_back(BuildPathFromUtf8(configured));
     roots.push_back(fs::current_path(ec));
     const fs::path exeDirectory = fs::absolute(executable, ec).parent_path();
     if (!exeDirectory.empty())
@@ -150,7 +151,7 @@ std::vector<fs::path> EditorDataDiscovery::DefaultRoots(const fs::path &executab
     const auto addFromEnvironment = [&roots](const char *variable, const char *suffix)
     {
         const std::string value = BuildPlatform::GetEnvironmentVariable(variable);
-        if (!value.empty()) roots.push_back(fs::u8path(value) / suffix);
+        if (!value.empty()) roots.push_back(BuildPathFromUtf8(value) / suffix);
     };
     addFromEnvironment("HOME", ".steam/steam/steamapps/common");
     addFromEnvironment("HOME", ".local/share/Steam/steamapps/common");
@@ -168,7 +169,7 @@ bool EditorDataDiscovery::LoadChoice(const fs::path &file, fs::path &directory)
     if (!stream || !std::getline(stream, line)) return false;
     while (!line.empty() && (line.back() == '\r' || line.back() == '\n' || line.back() == ' ')) line.pop_back();
     if (line.empty()) return false;
-    directory = fs::u8path(line);
+    directory = BuildPathFromUtf8(line);
     return true;
 }
 
@@ -178,6 +179,6 @@ bool EditorDataDiscovery::SaveChoice(const fs::path &file, const fs::path &direc
     if (file.has_parent_path()) fs::create_directories(file.parent_path(), ec);
     std::ofstream stream(file, std::ios::trunc);
     if (!stream) return false;
-    stream << directory.u8string() << '\n';
+    stream << BuildPathToUtf8(directory) << '\n';
     return static_cast<bool>(stream);
 }

@@ -1,5 +1,6 @@
 #include "EditorUi.h"
 #include "IconsFontAwesome6.h"
+#include "../Engine/Platform/BuildPath.h"
 
 #include <imgui_internal.h>
 
@@ -152,7 +153,7 @@ void EditorUi::LoadRecentItems()
     while (std::getline(stream, line) && recentItems_.size() < 12)
     {
         if (line.empty()) continue;
-        const fs::path path = fs::u8path(line).lexically_normal();
+        const fs::path path = BuildPathFromUtf8(line).lexically_normal();
         if (std::find(recentItems_.begin(), recentItems_.end(), path) == recentItems_.end())
             recentItems_.push_back(path);
     }
@@ -166,7 +167,7 @@ void EditorUi::SaveRecentItems() const
     std::ofstream stream(recentItemsFile_, std::ios::trunc);
     if (!stream) return;
     for (const fs::path &path : recentItems_)
-        stream << path.u8string() << '\n';
+        stream << BuildPathToUtf8(path) << '\n';
 }
 
 void EditorUi::AddRecentItem(const fs::path &path)
@@ -1642,7 +1643,7 @@ void EditorUi::SetGameCallbacks(GameStartCallback start, GameStopCallback stop,
 
 void EditorUi::SetGameManifestPath(const std::filesystem::path &path)
 {
-    const std::string value = path.u8string();
+    const std::string value = BuildPathToUtf8(path);
     if (gameActive_ && std::string(gameManifestPath_.data()) != value)
     {
         if (stopGame_) stopGame_();
@@ -1660,7 +1661,7 @@ bool EditorUi::LoadGameModule()
 {
     if (gameActive_) return true;
     const std::filesystem::path manifestPath =
-        std::filesystem::u8path(gameManifestPath_.data());
+        BuildPathFromUtf8(gameManifestPath_.data());
     if (manifestPath.empty() || !startGame_)
     {
         gameStatus_ = "Choose a game.json manifest first";
@@ -1821,7 +1822,7 @@ void EditorUi::TryAutosave()
     if (now - lastAutosave_ < std::chrono::minutes(autosaveIntervalMinutes_))
         return;
 
-    std::filesystem::path directory = std::filesystem::u8path(autosaveFolder_);
+    std::filesystem::path directory = BuildPathFromUtf8(autosaveFolder_);
     if (directory.is_relative())
     {
         const std::filesystem::path baseDirectory = projectDirectory_.empty()
@@ -1839,7 +1840,7 @@ void EditorUi::TryAutosave()
         return;
     }
 
-    std::string name = doc_.GetPath().stem().u8string();
+    std::string name = BuildPathToUtf8(doc_.GetPath().stem());
     if (name.empty() && !doc_.World().mapName.empty())
         name = doc_.World().mapName;
     if (name.empty())
@@ -1848,7 +1849,7 @@ void EditorUi::TryAutosave()
 
     std::string error;
     if (doc_.SaveCopy(autosavePath, &error))
-        Post("Autosaved " + autosavePath.u8string());
+        Post("Autosaved " + BuildPathToUtf8(autosavePath));
     else
         Post("Autosave failed: " + error);
     lastAutosave_ = now;

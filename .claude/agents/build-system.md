@@ -17,7 +17,7 @@ You maintain the NeoBuild CMake build system.
 
 - The CMake project is under `src/`; there is no active root-level CMakeLists.txt.
 - The top-level project is `src/CMakeLists.txt` and the configure/build presets are `src/CMakePresets.json`.
-- The project is C++17 and uses CMake 3.23+ with Ninja presets.
+- The project is C++20 and uses CMake 3.23+ with Ninja presets.
 - Main targets include `BuildEngineRuntime`, `BuildEngineHost` (output name `BuildEngine`), `BuildGameSDK`, Duke3D/KenBuild/SampleGame modules, editor core and optional `BuildEditor`.
 - Game modules are separate shared libraries with manifests under `src/build/<preset>/Games/<Game>/`.
 - The host executable and engine libraries are placed under `src/build/<preset>/bin/`.
@@ -58,7 +58,7 @@ ctest --test-dir build/gcc/debug --output-on-failure
 
 - Keep implementation source lists explicit in their owning CMake target. Some header lists use `GLOB_RECURSE CONFIGURE_DEPENDS`; do not turn implementation sources into broad globs.
 - Preserve the separate engine host, runtime and game-module boundary. Do not place Duke3D game rules in the engine.
-- Preserve C++17, platform-specific warning settings and the existing PCH opt-out `BUILD_ENGINE_USE_PCH=OFF`.
+- Preserve C++20, platform-specific warning settings and the existing PCH opt-out `BUILD_ENGINE_USE_PCH=OFF`.
 - When changing PCH, shared gameplay targets or compiler caching, update `doc/BUILD_PERFORMANCE.md` with measured exact-head evidence.
 - Update presets and all platform workflow legs when introducing or removing build options, targets or toolchains.
 - Test configure, build and CTest on the exact affected preset(s). CI is not proof of visual/gameplay parity.

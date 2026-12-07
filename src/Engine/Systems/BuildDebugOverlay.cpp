@@ -4,6 +4,7 @@
 #include "../Core/BuildEngineAPI.h"
 #include "../Core/BuildWorld.h"
 #include "../Platform/BuildPlatform.h"
+#include "../Platform/BuildPath.h"
 #include "../Resources/BuildFileSystem.h"
 
 #include <algorithm>
@@ -58,7 +59,7 @@ static ImFont *BuildLoadRobotoFont(const BuildEngineImports &imports)
 #if defined(BUILD_ENGINE_HAS_SDL2)
     if (char *basePath = SDL_GetBasePath())
     {
-        fontPath = std::filesystem::u8path(basePath) / "Fonts" / "Roboto-Medium.ttf";
+        fontPath = BuildPathFromUtf8(basePath) / "Fonts" / "Roboto-Medium.ttf";
         SDL_free(basePath);
     }
 #endif
