@@ -946,7 +946,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
             {
                 auto age = heavyBombPickupAges_.find(spriteIndex);
                 if (age == heavyBombPickupAges_.end() ||
-                    age->second <= PickupDelayTics)
+                    age->second < PickupDelayTics)
                     continue;
 
                 BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
