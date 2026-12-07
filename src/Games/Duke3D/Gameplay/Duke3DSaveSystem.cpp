@@ -7,6 +7,7 @@
 #include "Duke3DWorldSimulation.h"
 #include "Duke3DWorldObjectSystem.h"
 #include "Duke3DEpisodeSystem.h"
+#include "Duke3DWeaponSystem.h"
 
 #include <Core/BuildWorld.h>
 #include <Resources/BuildFileSystem.h>
@@ -23,7 +24,7 @@
 
 namespace
 {
-constexpr std::uint32_t SaveVersion = 11;
+constexpr std::uint32_t SaveVersion = 12;
 constexpr std::size_t MaximumSaveSize = 32u * 1024u * 1024u;
 constexpr std::uint32_t MaximumVariableCount = 64;
 constexpr std::uint32_t MaximumActorCount = 4096;
@@ -339,6 +340,7 @@ bool Duke3DSaveSystem::Save(const BuildGameImports &imports,
                             const Duke3DWorldSimulation &worldSimulation,
                             const Duke3DWorldObjectSystem &worldObjects,
                             const Duke3DEpisodeSystem &episode,
+                            const Duke3DWeaponSystem &weapons,
                             const std::string &path,
                             std::string *error) const
 {
@@ -463,6 +465,16 @@ bool Duke3DSaveSystem::Save(const BuildGameImports &imports,
     writer.U32(static_cast<std::uint32_t>(objectState.usedSwitches.size()));
     for (bool used : objectState.usedSwitches) writer.U8(used ? 1 : 0);
 
+    const auto heavyBombRespawnState = weapons.CaptureHeavyBombRespawnSaveState();
+    if (heavyBombRespawnState.size() > BuildMaxSprites)
+        return Fail(error, "too many pipe-bomb respawn timers to save");
+    writer.U32(static_cast<std::uint32_t>(heavyBombRespawnState.size()));
+    for (const Duke3DHeavyBombRespawnSaveState &respawn : heavyBombRespawnState)
+    {
+        writer.U32(static_cast<std::uint32_t>(respawn.spriteIndex));
+        writer.I32(respawn.ticsRemaining);
+    }
+
     const Duke3DEpisodeSystem::SaveState episodeState = episode.CaptureSaveState();
     if (!writer.String(episodeState.mapName)) return Fail(error, "episode map name is too long");
     writer.Double(episodeState.stats.elapsedSeconds);
@@ -500,6 +512,7 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
                             Duke3DWorldSimulation &worldSimulation,
                             Duke3DWorldObjectSystem &worldObjects,
                             Duke3DEpisodeSystem &episode,
+                            Duke3DWeaponSystem &weapons,
                             const std::string &path,
                             std::string *error) const
 {
@@ -758,6 +771,24 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
         objectState.usedSwitches[index] = used != 0;
     }
 
+    std::vector<Duke3DHeavyBombRespawnSaveState> heavyBombRespawnState;
+    if (version >= 12)
+    {
+        std::uint32_t respawnCount = 0;
+        if (!reader.U32(respawnCount) || respawnCount > BuildMaxSprites)
+            return Fail(error, "pipe-bomb respawn timer list is invalid");
+        heavyBombRespawnState.resize(respawnCount);
+        for (Duke3DHeavyBombRespawnSaveState &respawn : heavyBombRespawnState)
+        {
+            std::uint32_t spriteIndex = 0;
+            if (!reader.U32(spriteIndex) || !reader.I32(respawn.ticsRemaining) ||
+                spriteIndex >= spriteCount || respawn.ticsRemaining <= 0 ||
+                respawn.ticsRemaining > 32767)
+                return Fail(error, "pipe-bomb respawn timer data is invalid");
+            respawn.spriteIndex = spriteIndex;
+        }
+    }
+
     Duke3DEpisodeSystem::SaveState episodeState;
     if (!reader.String(episodeState.mapName, 64) ||
         !reader.Double(episodeState.stats.elapsedSeconds) ||
@@ -786,6 +817,8 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
         return Fail(error, "world simulation state does not match this map configuration");
     if (!worldObjects.ValidateSaveState(objectState))
         return Fail(error, "world object state does not match this map configuration");
+    if (!weapons.ValidateHeavyBombRespawnSaveState(heavyBombRespawnState, spriteState))
+        return Fail(error, "pipe-bomb respawn state does not match the saved map sprites");
     if (!episode.ValidateSaveState(episodeState))
         return Fail(error, "episode progress does not match the current map");
 
@@ -804,6 +837,8 @@ bool Duke3DSaveSystem::Load(const BuildGameImports &imports,
     }
     imports.world->sprites = std::move(spriteState);
     pickups.RestoreCollectedCount(collectedPickupCount);
+    if (!weapons.RestoreHeavyBombRespawnSaveState(heavyBombRespawnState))
+        return Fail(error, "pipe-bomb respawn timers could not be restored");
     actors.RestoreSaveState(actorState);
     interactions.RestoreSaveState(motionState);
     if (!worldSimulation.RestoreSaveState(worldState))
