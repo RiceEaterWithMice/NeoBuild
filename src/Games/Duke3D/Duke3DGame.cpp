@@ -835,18 +835,21 @@ void Duke3DGame::ApplySettings() noexcept
     pluto_.SetMonstersOff(settings_.monstersOff);
     pluto_.SetRespawnOptions(settings_.respawnMonsters, settings_.respawnItems,
                              settings_.respawnInventory);
-    const std::int32_t playerSpriteTile = pluto_.GetDefineValue("APLAYER");
-    const std::int32_t respawnItemTime = pluto_.GetDefineValue("RESPAWNITEMTIME");
-    const bool respawnOptionsValid = playerSpriteTile >= 0 &&
-        (!settings_.respawnItems || respawnItemTime > 0) &&
-        weapons_.SetHeavyBombRespawnOptions(settings_.respawnItems,
-            respawnItemTime, playerSpriteTile,
-            pluto_.GetDefineValue("TRANSPORTERSTAR"));
-    if (!respawnOptionsValid)
+    if (sessionStarted_)
     {
-        std::cerr << "Duke3D: item respawn settings could not be applied; "
-                     "the current map is missing required CON definitions\n";
-        menuMessage_ = "Item respawn settings could not be applied.";
+        const std::int32_t playerSpriteTile = pluto_.GetDefineValue("APLAYER");
+        const std::int32_t respawnItemTime = pluto_.GetDefineValue("RESPAWNITEMTIME");
+        const bool respawnOptionsValid = playerSpriteTile >= 0 &&
+            (!settings_.respawnItems || respawnItemTime > 0) &&
+            weapons_.SetHeavyBombRespawnOptions(settings_.respawnItems,
+                respawnItemTime, playerSpriteTile,
+                pluto_.GetDefineValue("TRANSPORTERSTAR"));
+        if (!respawnOptionsValid)
+        {
+            std::cerr << "Duke3D: item respawn settings could not be applied; "
+                         "the current map is missing required CON definitions\n";
+            menuMessage_ = "Item respawn settings could not be applied.";
+        }
     }
 
     if (!imports_) return;
@@ -959,7 +962,7 @@ bool Duke3DGame::StartGameplaySystems()
             pluto_.GetDefineValue("APLAYER"),
             pluto_.GetDefineValue("TRANSPORTERSTAR")))
     {
-        std::cerr << "Duke3D: required APLAYER or RESPAWNITEMTIME definition is invalid\n";
+        std::cerr << "Duke3D: required APLAYER, RESPAWNITEMTIME or TRANSPORTERSTAR definition is invalid\n";
         ShutdownGameplaySystems();
         return false;
     }
