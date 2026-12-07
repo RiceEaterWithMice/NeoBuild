@@ -74,14 +74,16 @@ public:
     BuildMoveResult ClipMove(const BuildVector3 &position, std::int32_t sector,
                              const BuildVector2 &delta, double radius,
                              double ceilingClearance, double floorClearance,
-                             std::uint32_t clipType = 0x00010001u) const noexcept;
+                             std::uint32_t clipType = 0x00010001u,
+                             std::int32_t ignoredSprite = -1) const noexcept;
     BuildMoveResult PushMove(const BuildVector3 &position, std::int32_t sector,
                              double radius, double ceilingClearance,
                              double floorClearance,
                              std::uint32_t clipType = 0x00010001u) const noexcept;
     BuildVerticalRange GetZRange(const BuildVector3 &position, std::int32_t sector,
                                  double wallDistance = 0.0,
-                                 std::uint32_t clipType = 0xffffffffu) const noexcept;
+                                 std::uint32_t clipType = 0xffffffffu,
+                                 std::int32_t ignoredSprite = -1) const noexcept;
     std::int32_t NextSectorNeighborZ(std::int32_t sector, double z,
                                      bool useFloor, bool searchAbove) const noexcept;
     int WallFront(std::int32_t firstWall, std::int32_t secondWall) const noexcept;
@@ -94,7 +96,8 @@ private:
     BuildMoveResult ClipMoveStep(const BuildVector3 &position, std::int32_t sector,
                                  const BuildVector2 &delta, double radius,
                                  double ceilingClearance, double floorClearance,
-                                 std::uint32_t clipType) const noexcept;
+                                 std::uint32_t clipType,
+                                 std::int32_t ignoredSprite) const noexcept;
 };
 
 class BUILD_ENGINE_API BuildGeometry final : public BuildIntersection, public BuildCollision
