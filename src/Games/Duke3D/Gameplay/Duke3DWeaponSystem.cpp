@@ -1081,7 +1081,6 @@ bool Duke3DWeaponSystem::UpdateHeavyBombWeapon(double deltaSeconds)
                     state_ = Duke3DWeaponState::Ready;
                     return true;
                 }
-                PlaySound("pipebomb_throw");
             } else if (heavyBombWeaponFrame_ < 12 && fireHeld_ &&
                        heavyBombHoldDelay_ < std::numeric_limits<std::uint8_t>::max())
             {
