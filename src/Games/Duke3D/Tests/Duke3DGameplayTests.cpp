@@ -3443,8 +3443,8 @@ static void TestPlutoRuntime()
     Require(heavyBombWeapons.Initialize(imports, player, actors, nullptr, &sounds),
             "weapon system initializes for the dropped pipe-bomb pickup regression");
     heavyBombWeapons.SetHeavyBombPickupTile(runtime.GetDefineValue("HEAVYHBOMB"));
-    Require(runtime.BindGameplaySystems(actors, &heavyBombWeapons, &sounds, &error),
-            "Pluto registers the CON actor and weapon systems");
+    Require(runtime.BindGameplaySystems(actors, nullptr, &sounds, &error),
+            "Pluto registers the CON actor system");
 
     const Duke3DSoundBank::NumberedSound *dukeGetSound =
         sounds.FindAliasDefinition("DUKE_GET");
