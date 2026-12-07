@@ -174,6 +174,7 @@ public:
     bool IsBadGuy(std::size_t spriteIndex) const noexcept;
     bool IsScriptControlledActor(std::size_t spriteIndex) const noexcept;
     std::int32_t GetHealth(std::size_t spriteIndex) const noexcept;
+    std::int32_t GetRadialKnockbackVelocity(std::size_t spriteIndex) const noexcept;
     Duke3DActorState GetState(std::size_t spriteIndex) const noexcept;
     Duke3DActorEffect GetEffect(std::size_t spriteIndex) const noexcept;
     std::size_t GetLivingActorCount() const noexcept;
