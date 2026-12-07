@@ -466,8 +466,9 @@ bool Duke3DSaveSystem::Save(const BuildGameImports &imports,
     for (bool used : objectState.usedSwitches) writer.U8(used ? 1 : 0);
 
     const auto heavyBombRespawnState = weapons.CaptureHeavyBombRespawnSaveState();
-    if (heavyBombRespawnState.size() > BuildMaxSprites)
-        return Fail(error, "too many pipe-bomb respawn timers to save");
+    if (heavyBombRespawnState.size() > BuildMaxSprites ||
+        !weapons.ValidateHeavyBombRespawnSaveState(heavyBombRespawnState, world.sprites))
+        return Fail(error, "pipe-bomb respawn state does not match the current map sprites");
     writer.U32(static_cast<std::uint32_t>(heavyBombRespawnState.size()));
     for (const Duke3DHeavyBombRespawnSaveState &respawn : heavyBombRespawnState)
     {
