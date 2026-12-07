@@ -1764,8 +1764,10 @@ static void TestActorsWeaponsAndPickups()
             "tossweapon-style HEAVYHBOMB sprite is created for its dedicated pickup path");
     for (int tic = 0; tic < 7; ++tic)
         weapons.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *youngPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(droppedPipeBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == pipeBombAmmoBeforeDrop &&
-                imports.sprites->Get(static_cast<std::size_t>(droppedPipeBombIndex))->texture == 362,
+                youngPipeBomb && youngPipeBomb->texture == 362,
             "a thrown HEAVYHBOMB is not collectible during its first seven actor tics");
     weapons.FixedUpdate(1.0 / 26.0);
     const BuildSprite *collectedPipeBomb = imports.sprites->Get(
@@ -1800,8 +1802,10 @@ static void TestActorsWeaponsAndPickups()
             "a thrown HEAVYHBOMB waits while it still has horizontal motion");
     movingPipeBombSprite->xVelocity = 0;
     weapons.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *collectedMovingPipeBomb = imports.sprites->Get(
+        static_cast<std::size_t>(movingPipeBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == pipeBombAmmoBeforeStop + 1 &&
-                imports.sprites->Get(static_cast<std::size_t>(movingPipeBombIndex))->texture == -1,
+                collectedMovingPipeBomb && collectedMovingPipeBomb->texture == -1,
             "a moving HEAVYHBOMB becomes collectible when its horizontal velocity reaches zero");
 
     BuildSprite distantPipeBomb;
@@ -1818,7 +1822,9 @@ static void TestActorsWeaponsAndPickups()
     Require(distantPipeBombIndex >= 0, "distant tossed pipe bomb is created");
     for (int tic = 0; tic < 9; ++tic)
         weapons.FixedUpdate(1.0 / 26.0);
-    Require(imports.sprites->Get(static_cast<std::size_t>(distantPipeBombIndex))->texture == 362,
+    const BuildSprite *distantPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(distantPipeBombIndex));
+    Require(distantPipeBombSprite && distantPipeBombSprite->texture == 362,
             "the dedicated HEAVYHBOMB pickup keeps the original shorter 788-unit range");
 
     BuildSprite unownedPipeBomb;
@@ -1834,14 +1840,17 @@ static void TestActorsWeaponsAndPickups()
     Require(unownedPipeBombIndex >= 0, "unowned HEAVYHBOMB sprite is created");
     for (int tic = 0; tic < 9; ++tic)
         weapons.FixedUpdate(1.0 / 26.0);
-    Require(imports.sprites->Get(static_cast<std::size_t>(unownedPipeBombIndex))->texture == 362,
+    const BuildSprite *unownedPipeBombSprite = imports.sprites->Get(
+        static_cast<std::size_t>(unownedPipeBombIndex));
+    Require(unownedPipeBombSprite && unownedPipeBombSprite->texture == 362,
             "the local-player toss pickup path ignores map bombs without the player's owner");
 
     const std::int32_t deadPlayerPickup = createDefaultPickup(1, 0, 64.0);
     Require(deadPlayerPickup >= 0, "dead-player pickup fixture is created");
     player.Damage(100, Duke3DDamageType::Generic);
-    Require(advancePickupTics() == 0 &&
-                imports.sprites->Get(static_cast<std::size_t>(deadPlayerPickup))->texture == 1,
+    const BuildSprite *pickupAfterDeath = imports.sprites->Get(
+        static_cast<std::size_t>(deadPlayerPickup));
+    Require(advancePickupTics() == 0 && pickupAfterDeath && pickupAfterDeath->texture == 1,
             "Atomic pickup actors ignore Duke after the player dies");
 
     weapons.Shutdown();
