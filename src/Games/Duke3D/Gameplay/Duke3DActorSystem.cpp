@@ -471,6 +471,28 @@ bool Duke3DActorSystem::HasLivingActorWithinRadius(const BuildVector3 &position,
     return false;
 }
 
+bool Duke3DActorSystem::ApplyRadiusKnockback(std::size_t spriteIndex,
+                                             std::int32_t angle,
+                                             std::int32_t velocity) noexcept
+{
+    if (velocity <= 0) return false;
+    Actor *actor = FindActor(spriteIndex);
+    if (!actor || !actor->alive) return false;
+
+    const BuildSprite *sprite = imports_ && imports_->sprites
+        ? imports_->sprites->Get(spriteIndex) : nullptr;
+    const Duke3DActorDefinition *definition = sprite
+        ? FindDefinition(sprite->texture) : nullptr;
+    if (!definition || definition->role == Duke3DActorRole::Boss)
+        return false;
+
+    const std::int32_t currentVelocity = std::max(0, actor->knockbackVelocity);
+    actor->knockbackVelocity = std::min(
+        static_cast<std::int32_t>(INT16_MAX), currentVelocity + velocity);
+    actor->knockbackAngle = angle & 2047;
+    return actor->knockbackVelocity > 0;
+}
+
 void Duke3DActorSystem::ApplyRadiusDamage(const BuildVector3 &position,
                                           std::int32_t sector,
                                           double radius,
@@ -1442,7 +1464,7 @@ std::vector<Duke3DActorSaveState> Duke3DActorSystem::CaptureSaveState() const
 
         state.push_back({ actor.spriteIndex, actor.health, actor.attackCooldown,
             actor.stateTimer, actor.effectRemaining, actor.state, actor.effect,
-            actor.alive });
+            actor.alive, actor.knockbackVelocity, actor.knockbackAngle });
     }
     return state;
 }
@@ -1481,7 +1503,9 @@ bool Duke3DActorSystem::RestoreSaveState(
             (saved.alive && saved.state == Duke3DActorState::Dead && !scriptDeathState) ||
             (!saved.alive && saved.state != Duke3DActorState::Dead) ||
             (saved.effect == Duke3DActorEffect::None && saved.effectRemaining != 0.0) ||
-            (saved.effect != Duke3DActorEffect::None && saved.effectRemaining <= 0.0))
+            (saved.effect != Duke3DActorEffect::None && saved.effectRemaining <= 0.0) ||
+            saved.knockbackVelocity < 0 || saved.knockbackVelocity > INT16_MAX ||
+            saved.knockbackAngle < 0 || saved.knockbackAngle > 2047)
             return false;
     }
 
@@ -1497,6 +1521,8 @@ bool Duke3DActorSystem::RestoreSaveState(
         actor.state = state[index].state;
         actor.effect = state[index].effect;
         actor.alive = state[index].alive;
+        actor.knockbackVelocity = state[index].knockbackVelocity;
+        actor.knockbackAngle = state[index].knockbackAngle;
         if (!actor.alive) ++killCount_;
     }
     return true;
@@ -1656,10 +1682,51 @@ void Duke3DActorSystem::UpdateActor(Actor &actor, double deltaSeconds,
 
     if (actor.effect == Duke3DActorEffect::Frozen)
         return;
+
+    if (!definition->scriptControlled)
+        UpdateVerticalMovement(actor, *sprite, deltaSeconds);
+
+    // Atomic keeps radius-blast momentum separate from the actor's facing
+    // angle. Apply that impulse before AI or CON logic can change direction.
+    if (actor.knockbackVelocity > 0)
+    {
+        const std::int32_t angle = actor.knockbackAngle & 2047;
+        const std::int64_t xProduct =
+            static_cast<std::int64_t>(actor.knockbackVelocity) *
+            imports_->world->sineTable[static_cast<std::size_t>((angle + 512) & 2047)];
+        const std::int64_t yProduct =
+            static_cast<std::int64_t>(actor.knockbackVelocity) *
+            imports_->world->sineTable[static_cast<std::size_t>(angle)];
+        const auto arithmeticShift14 = [](std::int64_t value)
+        {
+            return value >= 0 ? value / 16384
+                : -(((-value) + 16383) / 16384);
+        };
+        const BuildVector2 impulse{
+            static_cast<double>(arithmeticShift14(xProduct)),
+            static_cast<double>(arithmeticShift14(yProduct))
+        };
+        if (impulse.x != 0.0 || impulse.y != 0.0)
+        {
+            const BuildMoveResult moved = imports_->geometry->ClipMove(
+                sprite->position, sprite->sector, impulse,
+                definition->collisionRadius, MovementClipHeight,
+                MovementClipHeight, ActorClipMask,
+                static_cast<std::int32_t>(actor.spriteIndex));
+            sprite->position = moved.position;
+            if (moved.sector >= 0 &&
+                static_cast<std::size_t>(moved.sector) < imports_->world->sectors.size())
+                sprite->sector = static_cast<std::int16_t>(moved.sector);
+        }
+
+        const std::int32_t friction =
+            imports_->world->sectors[static_cast<std::size_t>(sprite->sector)].lotag == 2
+                ? 10 : 5;
+        actor.knockbackVelocity = std::max(0, actor.knockbackVelocity - friction);
+    }
+
     if (definition->scriptControlled)
         return;
-
-    UpdateVerticalMovement(actor, *sprite, deltaSeconds);
 
     if (actor.state == Duke3DActorState::Pain && actor.stateTimer > 0.0)
         return;
