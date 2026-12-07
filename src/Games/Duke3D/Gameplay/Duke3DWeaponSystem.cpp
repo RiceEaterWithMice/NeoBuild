@@ -1641,9 +1641,12 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
                 sprite->sector = static_cast<std::int16_t>(moved.sector);
         }
 
-        // movesprite applies one eighth of zvel per actor tic.
+        // Atomic defines TICSPERFRAME as 120 / 26 == 4. movesprite
+        // integrates zvel using (zvel * TICSPERFRAME) >> 3.
+        const std::int64_t verticalStep = ShiftRightArithmetic(
+            static_cast<std::int64_t>(sprite->zVelocity) * 4, 3);
         const double nextZ = sprite->position.z +
-            static_cast<double>(static_cast<std::int32_t>(sprite->zVelocity) >> 3);
+            static_cast<double>(verticalStep);
         if (nextZ > floorLimit && sprite->zVelocity >= 0)
         {
             sprite->position.z = floorLimit;
