@@ -3581,6 +3581,12 @@ static void TestPlutoRuntime()
     Require(heavyBombWeapons.Initialize(imports, player, actors, nullptr, &sounds),
             "weapon system initializes for the dropped pipe-bomb pickup regression");
     heavyBombWeapons.SetHeavyBombPickupTile(runtime.GetDefineValue("HEAVYHBOMB"));
+    const auto advanceRuntimePipeBombTic = [&heavyBombWeapons]()
+    {
+        constexpr double ActorTic = 1.0 / 26.0;
+        heavyBombWeapons.FixedUpdate(ActorTic);
+        heavyBombWeapons.UpdateHeavyBombPickups(ActorTic);
+    };
     Require(runtime.BindGameplaySystems(actors, nullptr, &sounds, &error),
             "Pluto registers the CON actor system");
 
@@ -3616,7 +3622,7 @@ static void TestPlutoRuntime()
     const std::int32_t pipeBombAmmoBeforePickup =
         player.GetState().GetAmmo(Duke3DAmmo::PipeBombs);
     for (int tic = 0; tic < 8; ++tic)
-        heavyBombWeapons.FixedUpdate(1.0 / 26.0);
+        advanceRuntimePipeBombTic();
     const BuildSprite *youngHeavyBomb = imports.sprites->Get(
         static_cast<std::size_t>(droppedHeavyBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
@@ -3624,7 +3630,7 @@ static void TestPlutoRuntime()
                 youngHeavyBomb && youngHeavyBomb->texture ==
                     runtime.GetDefineValue("HEAVYHBOMB"),
             "a dropped HEAVYHBOMB waits through its first eight actor updates");
-    heavyBombWeapons.FixedUpdate(1.0 / 26.0);
+    advanceRuntimePipeBombTic();
     const BuildSprite *collectedHeavyBomb = imports.sprites->Get(
         static_cast<std::size_t>(droppedHeavyBombIndex));
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) ==
