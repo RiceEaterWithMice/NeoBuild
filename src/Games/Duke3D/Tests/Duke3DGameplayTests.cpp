@@ -3382,7 +3382,11 @@ static void TestWeaponAndInventoryFramework()
     Require(verticalBlastDamage >= 70 && verticalBlastDamage <= 104,
             "HEAVYHBOMB uses Atomic's one-sixteenth vertical distance for mid-radius damage");
 
-    const double targetXBeforeBlastImpulse = verticalBlastTarget->position.x;
+    const BuildSprite *targetBeforeBlastImpulse = imports.sprites->Get(
+        static_cast<std::size_t>(targetIndex));
+    Require(targetBeforeBlastImpulse != nullptr,
+            "the blast target remains available before knockback movement");
+    const double targetXBeforeBlastImpulse = targetBeforeBlastImpulse->position.x;
     actors.FixedUpdate(1.0 / 26.0, player);
     const BuildSprite *knockedBackBlastTarget = imports.sprites->Get(
         static_cast<std::size_t>(targetIndex));
