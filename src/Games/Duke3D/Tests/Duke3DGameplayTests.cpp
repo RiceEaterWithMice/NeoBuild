@@ -3991,7 +3991,8 @@ static void TestPlutoRuntime()
                     std::min(tossPlayerSprite.position.z, tossExplosionFloor - 12.0 * 256.0)) < 0.01 &&
                 spawnedRpgExplosion->xRepeat == 48 && spawnedRpgExplosion->yRepeat == 48 &&
                 spawnedRpgExplosion->shade == -127 &&
-                (spawnedRpgExplosion->flags & 128u) != 0,
+                (spawnedRpgExplosion->flags & 128u) != 0 &&
+                spawnedRpgExplosion->clipDistance == 0,
             "tossweapon clamps RPG explosions above the floor and uses Atomic explosion presentation");
     const BuildSprite *spawnedRpgDrop = imports.sprites->Get(
         static_cast<std::size_t>(spawnedRpgDropIndex));
