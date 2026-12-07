@@ -1615,13 +1615,27 @@ void Duke3DWeaponSystem::UpdateHeavyBombActorTic()
             14);
         if (moveX != 0 || moveY != 0)
         {
+            // Atomic's movesprite clips from the top of the sprite, not its
+            // origin. The ART tile height and yrepeat determine that offset.
+            double clipZOffset = 0.0;
+            if (imports_->assets)
+            {
+                const BuildTile *tile = imports_->assets->GetTile(
+                    static_cast<std::size_t>(sprite->texture));
+                if (tile && tile->height > 0)
+                    clipZOffset = static_cast<double>(tile->height) *
+                        static_cast<double>(sprite->yRepeat) * 2.0;
+            }
+            BuildVector3 clipPosition = sprite->position;
+            clipPosition.z -= clipZOffset;
             moved = imports_->geometry->ClipMove(
-                sprite->position, sprite->sector,
+                clipPosition, sprite->sector,
                 { static_cast<double>(moveX), static_cast<double>(moveY) },
                 static_cast<double>(sprite->clipDistance) * 4.0,
                 MovementClearance, MovementClearance, BombClipMask,
                 static_cast<std::int32_t>(spriteIndex));
-            sprite->position = moved.position;
+            sprite->position.x = moved.position.x;
+            sprite->position.y = moved.position.y;
             if (moved.sector >= 0 &&
                 static_cast<std::size_t>(moved.sector) < world.sectors.size())
                 sprite->sector = static_cast<std::int16_t>(moved.sector);
