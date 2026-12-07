@@ -1898,6 +1898,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombDetonations()
     {
         std::size_t spriteIndex = 0;
         BuildSprite bomb;
+        bool createBottomExplosion = false;
     };
     std::vector<std::size_t> orderedBombIndices;
     orderedBombIndices.reserve(heavyBombDetonationTics_.size());
@@ -1905,7 +1906,6 @@ void Duke3DWeaponSystem::UpdateHeavyBombDetonations()
         orderedBombIndices.push_back(entry.first);
     std::sort(orderedBombIndices.begin(), orderedBombIndices.end());
 
-    std::vector<BuildSprite> pendingExplosions;
     std::vector<PendingBlast> pendingBlasts;
     for (const std::size_t spriteIndex : orderedBombIndices)
     {
@@ -1927,26 +1927,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombDetonations()
             sprite->yRepeat = 0;
             const BuildSprite bomb = *sprite;
             ApplyHeavyBombBlast(spriteIndex, bomb);
-            pendingBlasts.push_back({ spriteIndex, bomb });
-
-            BuildSprite explosion;
-            explosion.position = bomb.position;
-            explosion.sector = bomb.sector;
-            explosion.status = 5;
-            explosion.texture = static_cast<std::int16_t>(explosionTile_);
-            explosion.flags = 0;
-            explosion.shade = -127;
-            explosion.clipDistance = 0;
-            explosion.xRepeat = 48;
-            explosion.yRepeat = 48;
-            explosion.owner = static_cast<std::int16_t>(spriteIndex);
-            pendingExplosions.push_back(explosion);
-
-            if (bomb.zVelocity == 0)
-            {
-                explosion.texture = static_cast<std::int16_t>(explosionBottomTile_);
-                pendingExplosions.push_back(explosion);
-            }
+            pendingBlasts.push_back({ spriteIndex, bomb, bomb.zVelocity == 0 });
         }
 
         if (tics > 20)
@@ -1977,19 +1958,35 @@ void Duke3DWeaponSystem::UpdateHeavyBombDetonations()
         }
     }
 
-    for (const BuildSprite &effect : pendingExplosions)
-    {
-        const std::int32_t effectIndex = imports_->sprites->Create(effect);
-        if (effectIndex < 0 ||
-            !actors_->TrackActorSprite(static_cast<std::size_t>(effectIndex), true))
-            throw std::runtime_error(
-                "Duke3D could not start the CON explosion actor for a pipe bomb");
-    }
-
-    // Atomic creates both explosion sprites before playing the sound and
-    // creating its eight RANDOMSCRAP fragments.
+    // Atomic finishes one bomb's complete effect sequence before moving to
+    // the next actor in the status list.
     for (const PendingBlast &blast : pendingBlasts)
+    {
+        const auto createExplosion = [this, &blast](std::int32_t tile)
+        {
+            BuildSprite explosion;
+            explosion.position = blast.bomb.position;
+            explosion.sector = blast.bomb.sector;
+            explosion.status = 5;
+            explosion.texture = static_cast<std::int16_t>(tile);
+            explosion.flags = 0;
+            explosion.shade = -127;
+            explosion.clipDistance = 0;
+            explosion.xRepeat = 48;
+            explosion.yRepeat = 48;
+            explosion.owner = static_cast<std::int16_t>(blast.spriteIndex);
+            const std::int32_t index = imports_->sprites->Create(explosion);
+            if (index < 0 ||
+                !actors_->TrackActorSprite(static_cast<std::size_t>(index), true))
+                throw std::runtime_error(
+                    "Duke3D could not start the CON explosion actor for a pipe bomb");
+        };
+
+        createExplosion(explosionTile_);
+        if (blast.createBottomExplosion)
+            createExplosion(explosionBottomTile_);
         SpawnHeavyBombBlastEffects(blast.spriteIndex, blast.bomb);
+    }
 }
 
 void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
