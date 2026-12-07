@@ -1850,6 +1850,11 @@ void Duke3DWeaponSystem::ApplyHeavyBombBlast(
 
     const std::int32_t playerSpriteIndex = player_
         ? player_->GetPlayerSpriteIndex() : -1;
+    // Atomic chooses one vertical visibility offset for the whole hitradius pass.
+    const double radiusVisibilityOffset =
+        -16.0 * 256.0 +
+        static_cast<double>(std::uniform_int_distribution<std::int32_t>(
+            0, (32 * 256) - 1)(heavyBombRandom_));
     const std::size_t spriteCount = imports_->world->sprites.size();
     for (std::size_t targetIndex = 0; targetIndex < spriteCount; ++targetIndex)
     {
@@ -1903,15 +1908,39 @@ void Duke3DWeaponSystem::ApplyHeavyBombBlast(
         const double distance = distanceFromBomb(target->position, targetIsPlayer);
         if (distance >= radius) continue;
 
-        const BuildVector3 targetEye{
-            target->position.x, target->position.y, target->position.z - 8.0 * 256.0
-        };
-        const BuildVector3 blastEye{
-            bomb.position.x, bomb.position.y, bomb.position.z - 12.0 * 256.0
-        };
-        if (!imports_->geometry->CanSee(
-                targetEye, target->sector, blastEye, bomb.sector))
-            continue;
+        if (unconditionalStatus || flammable)
+        {
+            // Atomic only applies this additional visibility test to bad guys
+            // in the unconditional and flammable sprite lists.
+            if (actors_->IsBadGuy(targetIndex))
+            {
+                const BuildVector3 targetVisibility{
+                    target->position.x, target->position.y,
+                    target->position.z + radiusVisibilityOffset
+                };
+                const BuildVector3 bombVisibility{
+                    bomb.position.x, bomb.position.y,
+                    bomb.position.z + radiusVisibilityOffset
+                };
+                if (!imports_->geometry->CanSee(
+                        targetVisibility, target->sector,
+                        bombVisibility, bomb.sector))
+                    continue;
+            }
+        } else
+        {
+            const BuildVector3 targetEye{
+                target->position.x, target->position.y,
+                target->position.z - 8.0 * 256.0
+            };
+            const BuildVector3 blastEye{
+                bomb.position.x, bomb.position.y,
+                bomb.position.z - 12.0 * 256.0
+            };
+            if (!imports_->geometry->CanSee(
+                    targetEye, target->sector, blastEye, bomb.sector))
+                continue;
+        }
 
         const std::int32_t damage = damageAtDistance(distance);
         if (actors_->IsActor(targetIndex))
