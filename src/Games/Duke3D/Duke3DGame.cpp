@@ -957,6 +957,7 @@ bool Duke3DGame::StartGameplaySystems()
         return false;
     }
     weapons_.SetHeavyBombPickupTile(pluto_.GetDefineValue("HEAVYHBOMB"));
+    weapons_.SetHeavyBombWaterSplashTile(pluto_.GetDefineValue("WATERSPLASH2"));
     weapons_.InitializeHeavyBombMapActors();
     if (!weapons_.SetHeavyBombRespawnOptions(settings_.respawnItems,
             pluto_.GetDefineValue("RESPAWNITEMTIME"),
