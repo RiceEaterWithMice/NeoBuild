@@ -1869,6 +1869,14 @@ static void TestActorsWeaponsAndPickups()
     Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == maximumPipeBombAmmo &&
                 fullAmmoPipeBombSprite && fullAmmoPipeBombSprite->texture == 362,
             "a tossed HEAVYHBOMB remains in the world when pipe-bomb ammo is full");
+    Require(player.GetMutableState().SpendAmmo(Duke3DAmmo::PipeBombs, 1),
+            "one pipe bomb can be spent before retrying the waiting pickup");
+    weapons.FixedUpdate(1.0 / 26.0);
+    const BuildSprite *collectedAfterAmmoSpace = imports.sprites->Get(
+        static_cast<std::size_t>(fullAmmoPipeBombIndex));
+    Require(player.GetState().GetAmmo(Duke3DAmmo::PipeBombs) == maximumPipeBombAmmo &&
+                collectedAfterAmmoSpace && collectedAfterAmmoSpace->texture == -1,
+            "a waiting tossed HEAVYHBOMB is collected once ammo capacity becomes available");
 
     const std::int32_t deadPlayerPickup = createDefaultPickup(1, 0, 64.0);
     Require(deadPlayerPickup >= 0, "dead-player pickup fixture is created");
