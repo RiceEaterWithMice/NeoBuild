@@ -716,7 +716,10 @@ void Duke3DPlutoRuntime::ExecuteActorScriptsTic(double deltaSeconds)
         return;
 
     BuildWorld &world = *imports_->world;
-    for (std::size_t spriteIndex = 0; spriteIndex < world.sprites.size(); ++spriteIndex)
+    // A sprite created by a running CON actor starts on the next actor tic.
+    const std::size_t actorCountAtTicStart = world.sprites.size();
+    for (std::size_t spriteIndex = 0;
+         spriteIndex < actorCountAtTicStart; ++spriteIndex)
     {
         BuildSprite *sprite = imports_->sprites->Get(spriteIndex);
         if (!sprite || sprite->sector < 0 || !actors_->IsActor(spriteIndex))
