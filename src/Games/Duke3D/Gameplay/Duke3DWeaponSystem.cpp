@@ -976,13 +976,18 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
                         sprite->sector, camera.position, camera.sector))
                     continue;
 
+                const BuildSprite *pickupPlayer = imports_->sprites->Get(
+                    static_cast<std::size_t>(playerSpriteIndex));
+                const BuildSprite *ownerSprite = sprite->owner >= 0
+                    ? imports_->sprites->Get(static_cast<std::size_t>(sprite->owner))
+                    : nullptr;
+                const bool ownerIsPlayer = pickupPlayer && ownerSprite &&
+                    ownerSprite->texture == pickupPlayer->texture;
+
                 const Duke3DSoundBank::NumberedSound *pickupSound = nullptr;
-                const BuildSprite *pickupPlayer = nullptr;
                 if (sounds_)
                 {
                     pickupSound = sounds_->FindAliasDefinition("DUKE_GET");
-                    pickupPlayer = imports_->sprites->Get(
-                        static_cast<std::size_t>(playerSpriteIndex));
                     if (!pickupSound || pickupSound->number < 0 || !pickupPlayer)
                         throw std::runtime_error(
                             "Duke3D is missing the required DUKE_GET pickup sound definition");
@@ -1008,7 +1013,7 @@ void Duke3DWeaponSystem::UpdateHeavyBombPickups(double deltaSeconds)
                     state.UnlockWeapon(Duke3DWeapon::PipeBomb);
                     SelectWeaponFromScript(Duke3DWeapon::PipeBomb);
                 }
-                if (sprite->owner != playerSpriteIndex)
+                if (!ownerIsPlayer)
                     player_->SetPaletteFlash(32, 0, 32, 0);
 
                 sprite->texture = -1;
