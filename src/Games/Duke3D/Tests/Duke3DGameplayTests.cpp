@@ -3233,10 +3233,14 @@ static void TestWeaponAndInventoryFramework()
             "the vertical blast-distance regression has both sprites available");
     const std::int32_t targetHealthBeforeVerticalBlast = actors.GetHealth(
         static_cast<std::size_t>(targetIndex));
-    const std::int32_t originalBlastTestCeiling =
-        world.sectors[0].ceilingZ;
-    const std::int32_t originalBlastTestFloor =
-        world.sectors[0].floorZ;
+    const std::int32_t originalBlastTestCeiling = world.sectors[0].ceilingZ;
+    const std::int32_t originalBlastTestFloor = world.sectors[0].floorZ;
+    // Keep the bomb stationary horizontally and start it just above the floor.
+    // Its small gravity step must still leave the target in the middle damage tier.
+    bombForVerticalBlast->xVelocity = 0;
+    bombForVerticalBlast->yVelocity = 3;
+    bombForVerticalBlast->zVelocity = 0;
+    bombForVerticalBlast->position.z = originalBlastTestFloor - 256.0;
     world.sectors[0].ceilingZ = static_cast<std::int32_t>(
         bombForVerticalBlast->position.z - 4096.0);
     world.sectors[0].floorZ = static_cast<std::int32_t>(
